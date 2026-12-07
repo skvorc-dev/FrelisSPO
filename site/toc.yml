@@ -1,5 +1,7 @@
 - name: Home
   href: index.md
+- name: First steps
+  href: first-steps.md
 - name: Development status
   href: status.md
 - name: Feature comparison
@@ -46,6 +48,8 @@
   href: shipping-sqlite-apps.md
 - name: Speed
   href: performance.md
+- name: Benchmarks
+  href: benchmarks.md
 - name: Indexes and string lengths
   href: indexes.md
 - name: Text comparison and collations

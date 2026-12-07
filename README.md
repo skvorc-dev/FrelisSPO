@@ -21,24 +21,38 @@ The tested subset runs on SQLite and PostgreSQL (see [PostgreSQL](site/postgresq
 
 ## Where it is going (planned, not available)
 
-Frelis SPO is being reshaped (D-72). The design is in decisions D-74 to D-99; the [roadmap](docs/ROADMAP.md) groups the steps by release. In short:
+The [roadmap](docs/ROADMAP.md) groups the coming steps by release. In short:
 
 ```csharp
 [SpoEntity("0193a5c2-7e41-7b3c-9f1e-2d4c8a6b1e05")]
-public partial class Invoice : SPOBaseObject                  // one entity model (D-75)
+public partial class Invoice : SPOBaseObject                  // one base class, one entity model
 {
-    [SpoField(1)] public partial string Number { get; set; } // generated setter notices changes (D-76; works today)
-    [SpoField(2)] public partial decimal Total { get; set; }
+    private string number = "";
+    private decimal total;
 
-    protected override void AfterConstruction() => Total = 0m; // lifecycle hooks (D-78; works today)
+    [SpoField(1)]
+    public string Number
+    {
+        get => number;
+        set => SetPropertyValue(nameof(Number), ref number, value); // notices the change
+    }
+
+    [SpoField(2)]
+    public decimal Total
+    {
+        get => total;
+        set => SetPropertyValue(nameof(Total), ref total, value);
+    }
+
+    protected override void AfterConstruction() => Total = 0m; // lifecycle hooks
 }
 
 var definition = new SpoModelBuilder().AddModule<InvoiceModule>().Define();
 await using var factory = SpoDataLayers.Create(d => d.Default(definition, o => o.UseSqlite(connectionString)));
-using var space = factory.CreateObjectSpace();                 // one factory per application (D-85; works today)
-var invoice = space.CreateObject<Invoice>();                   // works today (D-80)
+using var space = factory.CreateObjectSpace();                 // one factory per application
+var invoice = space.CreateObject<Invoice>();
 invoice.Number = "2026-001";
-space.CommitChanges();                                         // or await CommitChangesAsync() (D-80, D-81; works today)
+space.CommitChanges();                                         // or await CommitChangesAsync()
 ```
 
 Data layers, configuration from `appsettings.json` and the generic host are on the main branch (step F9, experimental;

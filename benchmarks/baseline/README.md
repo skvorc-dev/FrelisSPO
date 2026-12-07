@@ -11,7 +11,9 @@ point in time. They are **not gated and not compared against**: the gate compare
 - `main-ed6a086.md`: `main` after P1.F6b.2: the get-by-key scenario before and after the statement cache, allocation only (the machine was loaded).
 - `main-fa94407.md`: `main` with P1.F6a.1: Dapper methods read into the plain `BenchmarkRow` class instead of `BenchmarkItem`.
 - `main-3399edc.md`: the nightly of 2026-12-05 (FrankenSPO and hand-written data access only): the standard scenarios, the line-of-business get by
-  key in three modes on SQLite and PostgreSQL, and the middle tier round trip. The numbers of `site/performance.md` (card P1.F6.13).
+  key in three modes on SQLite and PostgreSQL, and the middle tier round trip. Superseded on the site by `main-8a8e2f1`.
+- `main-8a8e2f1/`: a full run of 2026-12-07 at commit `8a8e2f1`, Frelis SPO, Dapper, EF Core and hand-written ADO.NET on SQLite, the
+  BenchmarkDotNet reports as they came out. The numbers of `site/benchmarks.md`.
 
 ## The baseline of the line-of-business scenarios (card P1.F6.1)
 

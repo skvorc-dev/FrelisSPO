@@ -3,40 +3,8 @@
 <!-- spo-feature: query_cache, batched_inserts, batched_updates_deletes -->
 Since `0.1.0-alpha.3`
 
-**Experimental.** Every number on this page comes from the committed baseline
-[`benchmarks/baseline/main-3399edc.md`](https://github.com/skvorc-dev/FrelisSPO/blob/main/benchmarks/baseline/main-3399edc.md):
-one nightly run of commit `3399edc7` on an Intel Core i5-7500T (4 cores), .NET 10.0.14. The commit is older than the newest code, one run is
-not an average, and your hardware, database and model give other numbers.
-
-## Get by key against hand-written data access
-
-The goal is at most 2.0 times the time of hand-written data access, with a new ObjectSpace for each call.
-
-| Suite and mode (SQLite) | Frelis SPO | Hand-written | Ratio |
-|---|---:|---:|---:|
-| Line-of-business, plain | 11.66 µs | 16.99 µs | 0.69 |
-| Line-of-business, company mode | 26.54 µs | 27.29 µs | 0.97 |
-| Line-of-business, secured | 24.87 µs | 20.66 µs | 1.20 |
-| Standard get-by-key scenario | 59.28 µs | 16.50 µs | **3.59 (above the goal)** |
-
-The standard get-by-key scenario is above the goal. It allocated 13.23 KB per call (hand-written: 1.62 KB); the line-of-business plain case
-allocated 4.84 KB (hand-written: 1.62 KB).
-
-On PostgreSQL the line-of-business get by key measured 11.07 ms (plain), 11.24 ms (company) and 11.10 ms (secured), with 45.98 to 53.06 KB
-per call; no hand-written PostgreSQL case ran, so there is no ratio.
-
-## Other measured scenarios (SQLite)
-
-| Scenario | Mean | Allocated |
-|---|---:|---:|
-| Insert 1 row and commit | 408.9 µs | 17.94 KB |
-| Insert 1000 rows and commit (median 6.90 ms; this case varied widely) | 9.42 ms | 2228.81 KB |
-| Load and update 100 rows | 2.453 ms | 182.81 KB |
-| Query 100 rows with a filter | 329.2 µs | 73.86 KB |
-| Project 100 rows to a DTO | 163.5 µs | 35.42 KB |
-
-Through the middle tier (client, in-process server, SQLite) a get by key measured 445.32 µs against 18.22 µs locally, and a commit of 100
-objects 4.265 ms against 1.237 ms: the wire costs more than a local database call does.
+**Experimental.** The measured numbers, against EF Core, Dapper and hand-written ADO.NET, are on [Benchmarks](benchmarks.md). This page
+explains what makes the calls fast and what is not done yet.
 
 ## What is cached, and why a hit cannot be wrong
 

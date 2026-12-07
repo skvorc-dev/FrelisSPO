@@ -12,11 +12,10 @@ title: Modern ORM for .NET
 
 Documentation: [spo.frelis.dev](https://spo.frelis.dev/).
 
-Start with the [development status](status.md) and the [documentation guide](setup.md). Source and updates live in the [GitHub repository](https://github.com/skvorc-dev/FrelisSPO).
+Start with [First steps](first-steps.md), the [development status](status.md) and the [benchmarks](benchmarks.md). Source and updates live in the [GitHub repository](https://github.com/skvorc-dev/FrelisSPO).
 
 ## Frelis SPO family
 
 - SPO: the ORM (this documentation)
 - [SPO MiddleTier](middle-tier.md): a remote ObjectSpace over HTTP and JSON, experimental, in the same repository
 - SPO WebAPI: OData and GraphQL endpoints, planned after `10.0.0-preview.1`, also in this repository
-- WebAPI — ASP.NET Core APIs: paused (private for now)
