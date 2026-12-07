@@ -26,9 +26,7 @@ export default {
       panel.className = 'frelis-family-menu';
       panel.hidden = true;
       const products = [
-        ['FrankenSPO','https://frankenspo.sferix.app/','core.svg'],
-        ['FrankenSPO MiddleTier Server','https://frankenspo-server.sferix.app/','server.svg'],
-        ['FrankenSPO WebAPI','https://frankenspo-webapi.sferix.app/','webapi.svg']
+        ['FrankenSPO','https://spo.frelis.dev/','core.svg']
       ];
       products.forEach(([label, url, icon]) => {
         const link = document.createElement('a');

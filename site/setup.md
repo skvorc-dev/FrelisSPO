@@ -17,6 +17,6 @@ The generated static website appears in `_site/`.
 
 The `Publish documentation` GitHub Actions workflow is **manual** until GitHub Pages and the custom domain have been configured. Use **Settings → Pages → Source: GitHub Actions**, then **Actions → Publish documentation → Run workflow**.
 
-Custom domain: `frankenspo.sferix.app`. Register the subdomain as a CNAME to `skvorc-dev.github.io` with the authoritative DNS host. In **Settings → Pages**, enter the same custom domain; wait until DNS and certificate provisioning have completed before enforcing HTTPS.
+Custom domain: `spo.frelis.dev`. Register the subdomain as a CNAME to `skvorc-dev.github.io` with the authoritative DNS host. In **Settings → Pages**, enter the same custom domain; wait until DNS and certificate provisioning have completed before enforcing HTTPS.
 
 A checked-in CNAME file does not configure the domain when using GitHub Actions for Pages. The custom domain must be configured in repository settings.
