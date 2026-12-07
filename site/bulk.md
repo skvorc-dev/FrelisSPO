@@ -3,7 +3,7 @@
 <!-- spo-feature: bulk_update_delete -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: `ExecuteUpdate` and `ExecuteDelete` are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-118 (4), D-137): their shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: `ExecuteUpdate` and `ExecuteDelete` are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
 `ExecuteUpdate` and `ExecuteDelete` run a single set-based SQL statement immediately on the database. A bulk call **never** loads objects into memory, **never** refreshes tracked objects already in the ObjectSpace, **never** invokes lifecycle hooks (`OnSaving`, `OnDeleting`, `OnSavingServer`, `OnSaved`, `OnDeleted`) or `Committing`, and **never** records per-object old values. It **always** enforces tenant mode, company mode, soft delete, named global filters, registered query filters, field access, set-based write gates, version/modified/deleted stamps (no version for an update that sets only [`[SpoNotVersioned]`](transactions.md#fields-that-do-not-move-the-row-version) properties), the row limit (`BulkAuditRowLimit`) and the `BulkExecuted` event. *(Built-in per-row audit entries belong to planned step F15; today, bulk statements stamp `ModifiedAt`/`ModifiedBy` and `DeletedAt`/`DeletedBy`.)*
 
@@ -57,7 +57,7 @@ public sealed class DraftOnlyBulkGate : ISpoWriteGate, ISpoBulkWriteGate
 ## Row limit and `BulkExecuted` event
 
 - **`SpoDataLayerOptions.BulkAuditRowLimit`** (default `10 000`): if a bulk statement affects more rows than the limit, Frelis SPO rolls back the statement (its transaction or savepoint) and throws `SPO1178`, naming the class, matched row count and limit.
-- **`ISpoObjectSpace.BulkExecuted`:** raised once after each bulk call with `SpoBulkExecutedEventArgs` (`EntityType`, `Operation` = `Update`/`Delete`/`Purge`, `AffectedRows`).
+- **`ISpoObjectSpace.BulkExecuted`:** raised once after each bulk call with `SpoBulkExecutedEventArgs` (`Type`, `Operation` = `Update`/`Delete`/`Purge`, `RowsAffected`).
 
 ## Purging soft-deleted rows
 

@@ -1,6 +1,6 @@
 # Comparison Benchmarks — Method and Fairness Rules
 
-This document defines the rules, schema, scenarios, licence audit, and verification gate for the isolated comparison benchmark solution (`benchmarks/Comparison.slnx`, see D-139). No benchmark numbers are published here; this file specifies how every subject is configured, verified, and timed across SQLite, PostgreSQL, and SQL Server so published runs are reproducible and fair.
+This document defines the rules, schema, scenarios, licence audit, and verification gate for the isolated comparison benchmark solution (`benchmarks/Comparison.slnx`). No benchmark numbers are published here; this file specifies how every subject is configured, verified, and timed across SQLite, PostgreSQL, and SQL Server so published runs are reproducible and fair.
 
 ## Isolation
 

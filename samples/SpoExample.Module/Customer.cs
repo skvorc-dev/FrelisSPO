@@ -5,7 +5,7 @@ namespace SpoExample.Module;
 
 /// <summary>
 /// A customer. The plain fields are written by hand: a backing field and <c>SetPropertyValue</c>, which stores the value and
-/// tells the ObjectSpace that it changed. The association is a <c>partial</c> property the source generator implements.
+/// tells the ObjectSpace that it changed. The collection of the association is get-only, written with <c>GetCollection</c>.
 /// </summary>
 [SpoEntity("3c0a1f7e-5b2d-4e8a-9f61-7d2c4b8e0a15")]
 public partial class Customer : SPOBaseObject

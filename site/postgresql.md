@@ -11,7 +11,7 @@ Frelis SPO supports PostgreSQL (version 17 and newer) through the `Frelis.SPO.Pr
 
 ## Setup with an NpgsqlDataSource
 
-PostgreSQL connections are managed through an application-owned `NpgsqlDataSource` (decision D-59). The application configures connection pooling, authentication, TLS certificates, connection timeouts, and search paths on the data source. Frelis SPO never creates its own connection pool and never disposes the application's data source:
+PostgreSQL connections are managed through an application-owned `NpgsqlDataSource`. The application configures connection pooling, authentication, TLS certificates, connection timeouts, and search paths on the data source. Frelis SPO never creates its own connection pool and never disposes the application's data source:
 
 ```csharp
 var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
@@ -22,7 +22,7 @@ var model = new SpoModelBuilder()
     .AddModule<CustomerModule>()
     .Build(provider);
 
-// Opens a connection from the application data source (D-59)
+// Opens a connection from the application data source
 using var space = model.OpenObjectSpace();
 ```
 
@@ -61,31 +61,31 @@ Frelis SPO maps .NET primitive types to PostgreSQL native types without precisio
 
 | .NET ClrType | SQLite storage | PostgreSQL storage | Storage notes |
 |---|---|---|---|
-| `Guid` | `BLOB` (16 bytes) | `uuid` | Stored as native 16-byte UUID, whatever `SpoGuidFormat` says (D-153) |
+| `Guid` | `BLOB` (16 bytes) | `uuid` | Stored as native 16-byte UUID, whatever `SpoGuidFormat` says |
 | `string` | `TEXT` | `text` | Collatable text; validated against NUL characters (`SPO1026`) |
 | `bool` | `INTEGER` (0 / 1) | `boolean` | Native boolean |
 | `int` | `INTEGER` | `integer` | 32-bit signed integer |
 | `long` | `INTEGER` | `bigint` | 64-bit signed integer |
 | `double` | `REAL` | `double precision` | IEEE 754 64-bit floating point |
-| `decimal` | `TEXT`, or `INTEGER` (value × 10^scale) with `SpoDecimalFormat.ScaledInteger` | `numeric`, or `numeric(p,s)` with `[SpoPrecision(p, s)]` | Queryable on PostgreSQL (D-61) and, as a scaled integer, on SQLite (D-67) |
-| `DateTime` | `INTEGER` (ticks) | `timestamp with time zone` | Stored as UTC `timestamptz`; microsecond precision (D-50) |
-| `DateTimeOffset` | `TEXT` (roundtrip) | `timestamp with time zone` | Stored as UTC `timestamptz`; queryable on PostgreSQL (D-61) |
-| `DateOnly` | `TEXT` (`yyyy-MM-dd`) | `date` | Plain date without time; a malformed stored text fails the read with `SPO1036` (D-65) |
-| `TimeOnly` | `TEXT` (`HH:mm:ss.fffffff`) | `time without time zone` | Time of day with microsecond precision; finer ticks are rejected with `SPO1037`, never rounded (D-65) |
+| `decimal` | `TEXT`, or `INTEGER` (value × 10^scale) with `SpoDecimalFormat.ScaledInteger` | `numeric`, or `numeric(p,s)` with `[SpoPrecision(p, s)]` | Queryable on PostgreSQL and, as a scaled integer, on SQLite |
+| `DateTime` | `INTEGER` (ticks) | `timestamp with time zone` | Stored as UTC `timestamptz`; microsecond precision |
+| `DateTimeOffset` | `TEXT` (roundtrip) | `timestamp with time zone` | Stored as UTC `timestamptz`; queryable on PostgreSQL |
+| `DateOnly` | `TEXT` (`yyyy-MM-dd`) | `date` | Plain date without time; a malformed stored text fails the read with `SPO1036` |
+| `TimeOnly` | `TEXT` (`HH:mm:ss.fffffff`) | `time without time zone` | Time of day with microsecond precision; finer ticks are rejected with `SPO1037`, never rounded |
 | `byte[]` | `BLOB` | `bytea` | Binary payload |
 | `enum` | `INTEGER` | `integer` | Integer value; or `text` if `SpoEnumFormat.TextCamelCase` or `TextPascalCase` |
 
-Timestamps on PostgreSQL are stored with microsecond resolution (10 ticks = 1 microsecond). Finer sub-microsecond ticks that cannot be represented exactly in PostgreSQL raise `SpoValueException` (`SPO1018`) to prevent silent loss of precision (D-50).
+Timestamps on PostgreSQL are stored with microsecond resolution (10 ticks = 1 microsecond). Finer sub-microsecond ticks that cannot be represented exactly in PostgreSQL raise `SpoValueException` (`SPO1018`) to prevent silent loss of precision.
 
 ## What differs from SQLite
 
-While Frelis SPO provides portable semantics across both providers (decision D-61), the following characteristics distinguish the PostgreSQL provider:
+While Frelis SPO provides portable semantics across both providers, the following characteristics distinguish the PostgreSQL provider:
 
 ### 1. Ordinal text collation via COLLATE "C"
 
 In C# and LINQ-to-objects, string comparison and sorting follow ordinal byte order (`StringComparer.Ordinal`). PostgreSQL databases default to locale-aware collations (such as `en_US.UTF-8` or `POSIX`), which sort letters differently from C# (e.g. ignoring case or punctuation differences in certain orders).
 
-To guarantee portable query semantics across providers (D-45, D-61):
+To guarantee portable query semantics across providers:
 - DDL creates collatable text columns with `COLLATE "C"`: `"name" text COLLATE "C" NOT NULL`.
 - `ORDER BY` queries explicitly append `COLLATE "C"` to collatable text keys: `"name" COLLATE "C" ASC NULLS FIRST`.
 
@@ -101,11 +101,11 @@ using var space = model.OpenObjectSpace();
 var ordered = space.Query<Shipment>().OrderBy(s => s.Code).Select(s => s.Code).ToList();
 ```
 
-Source: `PostgreSqlCheckOnlyCollationTests.OrderByUsesCollateCInCheckOnlyEvenWhenTableHasDefaultCollation`.
+Source: `PostgreSqlCheckOnlyCollationTests.OrderByOnCheckOnlyTableWithoutCollateMatchesLinqOrdinalOrder`.
 
 ### 2. Queryable decimal and timestamptz
 
-On SQLite, `decimal` is stored as TEXT and `DateTimeOffset` is stored as round-trip text strings. Because SQLite cannot accurately compare numbers or time offsets in text format, filtering or sorting on those types raises `SpoQueryNotSupportedException` (`SPO1013`, D-46).
+On SQLite, `decimal` is stored as TEXT and `DateTimeOffset` is stored as round-trip text strings. Because SQLite cannot accurately compare numbers or time offsets in text format, filtering or sorting on those types raises `SpoQueryNotSupportedException` (`SPO1013`).
 
 On PostgreSQL:
 - `decimal` is mapped to native `numeric`, which normalizes scale and precision.
@@ -119,7 +119,7 @@ var maxPrice = space.Query<Product>().Max(p => p.Price);
 var recent = space.Query<Product>().Where(p => p.Price >= 19.99m && p.CreatedAt > cutoff).ToList();
 ```
 
-Source: `AggregateTests.DecimalMinAndMaxAreComputedOnPostgreSql`.
+Source: `AggregateTests.DecimalMinAndMaxMatchLinqWhereTheDecimalIsNative`.
 
 `Sum` and `Average` work on `decimal` too. `Average` is the exact `SUM` divided by `COUNT` as a `decimal`, never a floating-point `AVG`. With `[SpoPrecision(p, s)]` the column is created as `numeric(p, s)`, and `CheckOnly` expects exactly that. A value that does not fit is rejected with `SPO1039`, never rounded. Source: `ScaledDecimalColumnTests`, `ScaledDecimalTests.MinMaxSumAndAverageMatchLinqToObjects`.
 
@@ -131,7 +131,7 @@ Frelis SPO intercepts text parameters before sending SQL to the server. If any s
 
 > *"Column '{1}' of table '{0}' got a text value containing the NUL character, which the provider cannot store; nothing was written."*
 
-Per security decisions D-32 and D-40:
+By design:
 - The exception reports only the table and column name, never the hostile input value.
 - Nothing is written to the database.
 - The ObjectSpace tracking state is rolled back to before the failed call, allowing the application to recover and retry saving valid data.

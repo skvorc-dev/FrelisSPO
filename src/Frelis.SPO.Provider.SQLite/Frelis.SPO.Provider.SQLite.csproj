@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>FrankenSPO SQLite provider (Microsoft.Data.Sqlite). In development (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO SQLite provider (Microsoft.Data.Sqlite). In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />

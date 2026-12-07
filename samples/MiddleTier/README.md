@@ -1,7 +1,7 @@
 # Middle-tier sample
 
-A server and a console client that use the same ObjectSpace API over HTTP and JSON (step F26). The server is an ASP.NET Core
-application with its **own** JWT sign-in; FrankenSPO's middle tier only sees the validated principal and maps it to an identity.
+A server and a console client that use the same ObjectSpace API over HTTP and JSON. The server is an ASP.NET Core
+application with its **own** JWT sign-in; Frelis SPO's middle tier only sees the validated principal and maps it to an identity.
 
 | Project | What it is |
 |---|---|
@@ -69,7 +69,7 @@ Refusal   InternalNote is not exposed: SPO1215
 - **Server only:** the database (SQLite), the allowlist (`Expose`), `MapIdentity`, the named action, the request log, the cursor keys, the signing key, every hook
   and rule of the model. The client never gets a connection string.
 - **Client only:** building queries and change sets, the local tracking of objects, the token callback.
-- **Not part of FrankenSPO:** the sign-in endpoint and the user store. Replace them with your identity provider; the middle tier needs only an authentication
+- **Not part of Frelis SPO:** the sign-in endpoint and the user store. Replace them with your identity provider; the middle tier needs only an authentication
   scheme and a `MapIdentity` that turns the principal's claims into `SpoRemoteIdentity`.
 
 ## Test and benchmark

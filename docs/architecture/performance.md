@@ -1,45 +1,43 @@
 # Caching and speed
 
 **Status: specified** for the 10.0 target. Available today: generated typed row readers and writers, prepared command
-reuse during a save, the schema check once per database, and the EF Core speed gate workflow (advisory).
-The statement and query cache, batched writes, the read-only fast path and the published comparison are planned.
+reuse during a save, the schema check once per database, the statement and query cache, batched writes, the EF Core
+speed gate workflow (advisory) and a comparison benchmark ([results](../benchmarks.md)).
 
-Sources: D-96, D-105 (7), D-107, D-108, D-115, D-122, D-133, D-134, D-139, step files
-P1-F2, P1-F6a, P1-F6b,
-P1-F6, P1-F13. Measured numbers are in
+ Measured numbers are in
 [benchmarks](../benchmarks.md); this page states only the design.
 
-## Policy (D-96)
+## Policy
 
 - Frelis SPO aims to be significantly faster than EF Core. Dapper is a direction, not a target.
 - Public speed claims quote measured numbers only, with hardware and versions.
-- No optimisation loops chasing one number. A speed card stops at its acceptance.
+- No optimisation loops chasing one number. Speed work stops at its agreed target.
 - Speed is never bought with a weaker rule: every cache and fast path keeps the same SQL text, results, tracking
   state and exceptions.
 
 ## What is fast by construction — Available
 
-- **No reflection and no boxing on the row path** (D-107). Rows are read and parameters written by generated, typed
+- **No reflection and no boxing on the row path**. Rows are read and parameters written by generated, typed
   code per class. Each class reads and writes its own slots after calling its base, so classes can live in different
   assemblies. Providers implement `ISpoRowReader` and `ISpoRowWriter`.
-- **Changes noticed in the setter** (D-106): a save knows the changed columns without comparing snapshots, and an
+- **Changes noticed in the setter**: a save knows the changed columns without comparing snapshots, and an
   unchanged loaded object allocates nothing extra ([tracking](tracking.md)).
 - **Only changed columns are written.**
-- **Quick wins of step F6a** (D-115): one prepared command per table and changed-column set during a save, lighter
+- **Prepared commands**: one prepared command per table and changed-column set during a save, lighter
   save bookkeeping, allocation-free single-column keys, projections read straight from the typed reader, old-value
   storage sized to the entity.
-- **Schema check once at start** (D-122): the full check runs once per model, database and mode. Checking at every
+- **Schema check once at start**: the full check runs once per model, database and mode. Checking at every
   open is an explicit opt-in.
-- **Classes without hooks cost nothing** in the commit: the generated hook mask lets it skip them (built with step F4).
+- **Classes without hooks cost nothing** in the commit: the generated hook mask lets it skip them .
 
-## The speed gate — Available as a workflow (D-108)
+## The speed gate — Available as a workflow
 
 A benchmark entity that maps the same table and columns in EF Core and Frelis SPO; the gate compares medians per
 standard scenario and fails only when Frelis SPO is more than 5 % slower, after one rerun. All ratios go to the job
 summary; Dapper is reported and never gated. It becomes a required check only after two weeks without a false
 failure.
 
-## Statement and query cache — Planned (steps F6b and F6, D-133)
+## Statement and query cache — Available
 
 Automatic, bounded and kept per data layer.
 
@@ -52,28 +50,26 @@ Automatic, bounded and kept per data layer.
 | A test-only verify mode renders cold on each hit in the conformance suites | The cache is proven equal to no cache |
 | Golden SQL is identical with the cache on and off | No behaviour change |
 
-- **Step F6b** (after `0.1.0-alpha.3`): the cache core, the get-by-key fast path, and simple filters on one entity
-  (`Where`, optional `OrderBy`, `Skip`, `Take`); `FindObject` uses the same cache.
-- **Step F6:** every statement kind and every LINQ shape, list parameters (typed arrays on PostgreSQL, padded buckets
-  on SQLite), prepared commands and command reuse, counters for caches and batches.
+It covers get-by-key, filters, every statement kind and LINQ shape, list parameters (typed arrays on PostgreSQL,
+padded buckets on SQLite), prepared commands and command reuse, and counts hits for the metrics.
 
-## Batched writes — Planned (step F6, D-133)
+## Batched writes — Available
 
 Inserts, updates and deletes are batched by default. A failure still names the exact row. A batch that fails but
 would succeed row by row fails the commit.
 
-## Read paths — Planned
+## Read paths
 
-- **Get-by-key** within 2× of hand-written data access, with a new ObjectSpace per call (step F6, D-105 (7), D-144).
-- **`GetMany`** for a list of keys, with allocation budgets (step F6).
-- **Read-only fast path** for `.ReadOnly()` queries (step F6; the API comes in step F5, see [query](query.md)).
+- **Get-by-key** within 2× of hand-written data access, with a new ObjectSpace per call.
+- **`GetObjectsByKey`** for a list of keys, with allocation budgets.
+- **Read-only fast path** for `.ReadOnly()` queries (see [query](query.md)).
 
-## An own SQLite access layer — only by measurement (D-134)
+## An own SQLite access layer — only by measurement
 
-A time-boxed spike in step F6. It is built only if it shows at least a 25 % median gain and passes the SQLite and
+A time-boxed spike. It is built only if it shows at least a 25 % median gain and passes the SQLite and
 conformance suites; otherwise nothing is merged.
 
-## Benchmarks and published comparisons — Planned (steps F6 and F13, D-139)
+## Benchmarks and published comparisons
 
 - A standard benchmark suite on SQLite and PostgreSQL with a hand-written ADO.NET baseline, in both lifecycles (a new
   ObjectSpace per call, and a long-lived one). PostgreSQL is report-only in CI and gated on the project's own runner.
@@ -86,5 +82,5 @@ conformance suites; otherwise nothing is merged.
 
 ## Not offered
 
-A second-level (shared) object cache or caching data layer before a real need (D-118 (10)); compiled-query APIs the
-developer must call by hand (the cache is automatic); runtime IL emission on the default path (D-101).
+A second-level (shared) object cache or caching data layer before a real need; compiled-query APIs the
+developer must call by hand (the cache is automatic); runtime IL emission on the default path.

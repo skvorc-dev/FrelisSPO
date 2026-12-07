@@ -204,7 +204,7 @@ Source: `RollbackAndStateTests`.
 
 ## Sync and async
 
-Every call that touches the database has a sync and an async form, and both do the same. A sync call is real sync code, not async code that is waited for: both forms run one shared core, and in a sync call that core never awaits and never blocks on a task (D-81).
+Every call that touches the database has a sync and an async form, and both do the same. A sync call is real sync code, not async code that is waited for: both forms run one shared core, and in a sync call that core never awaits and never blocks on a task.
 
 A class that overrides only the async form of a commit hook cannot be saved by a sync commit ([Lifecycle hooks](hooks.md)).
 
@@ -254,6 +254,6 @@ Source: `TraceTests`.
 ## Not covered
 
 - Blocks on a nested ObjectSpace: refused (`SPO1300`), see [Nested ObjectSpace](nested.md). Transactions that span several commits and row locks are on the [Transactions](transactions.md) page.
-- An ObjectSpace factory and dependency injection (step F9). Nested and non-persistent ObjectSpaces are on their own pages: [Nested ObjectSpace](nested.md), [Non-persistent classes and ObjectSpace](non-persistent.md).
-- A commit that returns what it saved (step F11). Use the `Committed` event until then.
+- An ObjectSpace factory and dependency injection. Nested and non-persistent ObjectSpaces are on their own pages: [Nested ObjectSpace](nested.md), [Non-persistent classes and ObjectSpace](non-persistent.md).
+- A commit that returns what it saved. Use the `Committed` event until then.
 - An opt-in for searches over pending changes is planned for the developer preview.

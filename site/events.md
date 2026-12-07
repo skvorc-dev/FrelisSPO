@@ -114,7 +114,7 @@ A refused call throws `SPO1085`, which names the call.
 
 ## Not covered
 
-- Change notifications of collections (step F5c). The events of a nested ObjectSpace, `NestedCommitting` and `NestedCommitted`, are described on [Nested ObjectSpace](nested.md#what-the-commit-does).
+- Change notifications of collections. The events of a nested ObjectSpace, `NestedCommitting` and `NestedCommitted`, are described on [Nested ObjectSpace](nested.md#what-the-commit-does).
 - A cancel flag on the events: a handler refuses a commit by rejecting or throwing.
 - Replacing the commit or rewriting its statements. This is not offered.
 

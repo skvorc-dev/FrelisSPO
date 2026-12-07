@@ -1,19 +1,18 @@
 # Audit and personal data
 
-**Status: specified** for the 10.0 target. Built today: created and modified times (Available) and the `CreatedBy`,
-`ModifiedBy`, `DeletedBy` stamps (built, not declared; the manifest keeps `audit_basics` planned), and the encryption of
-personal and privacy fields (step F16, `personal_data_fields` tested, in no tagged build yet). The audit trail and the
-request helpers are planned (steps F15, F17).
+**Status: tested, experimental**, in no tagged build: the audit trail (`audit_levels`), the encryption of personal and
+privacy fields (`personal_data_fields`) and the request helpers (`compliance_helpers`). The `CreatedBy`, `ModifiedBy`
+and `DeletedBy` stamps are built, not declared (the manifest keeps `audit_basics` planned). The user guides are
+[site/audit.md](../../site/audit.md), [site/personal-data.md](../../site/personal-data.md) and
+[site/privacy-requests.md](../../site/privacy-requests.md).
 
 Three features that depend on each other: the audit trail records what happened, encryption protects personal and
-confidential values (in the rows and in the trail), and the request helpers act per person. Sources: D-92, D-93, D-94,
-D-102, D-143, D-144, step files P1-F15, P1-F16,
-P1-F17.
+confidential values (in the rows and in the trail), and the request helpers act per person.
 
 Frelis SPO supports personal-data requests. It never claims that an application meets a law; the legal assessment is
 the operator's.
 
-## Audit trail — Planned (step F15, D-92)
+## Audit trail — Tested, experimental
 
 | Level | Records | Where |
 |---|---|---|
@@ -38,18 +37,18 @@ model where every class resolves to Basic has no audit tables and pays nothing.
   need a key provider unless the model says `NoSeals()`. The docs state the threat model: what this protects against
   and what it does not.
 - **Read audit fails closed.** At level Reads, a read whose audit row cannot be written fails by default.
-- **Reading the log.** `space.Audit` reads, decrypts and purges; before users and roles exist (step F14) only a system
+- **Reading the log.** `space.Audit` reads, decrypts and purges; before users and roles exist only a system
   ObjectSpace may. `GetStateAt` and `Revert` rebuild and undo from the log (first scope).
 - **Coverage.** Link changes, aggregated children, work on behalf of another user, migrations, level changes, system
-  work, key and number administration, and custom entries written by application code (card P1.F15.15).
+  work, key and number administration, and custom entries written by application code.
 - Audit tables are system tables in the Frelis SPO-owned migration stream. Audit in a separate store is after v1
-  (D-99).
+.
 
-## Personal-data and privacy fields — Tested (step F16, D-93)
+## Personal-data and privacy fields — Tested
 
 `[SpoGdpr]` marks personal data, `[SpoPrivacy]` confidential data, `[SpoDataSubject]` the class that is the person.
 
-**Built (step F16, cards P1.F16.1 to P1.F16.7):** the three attributes, their metadata and generator errors
+**Built:** the three attributes, their metadata and generator errors
 (`SPO0108`–`SPO0119`), and the path to the data subject (the object itself, or the only path of at most three
 references; `SubjectVia` picks among several). The build records a path it can see in full; activation resolves every
 path against the whole model, across assemblies (`SPO1312`). A protected value is **encrypted at the commit and
@@ -57,22 +56,22 @@ opened after the read** (see [Read and write path](#read-and-write-path)); a `Se
 hash that an equality finds (see [Searchable fields](#searchable-fields)). Keys can be rotated and
 checked (see [Key rotation and key check](#key-rotation-and-key-check)) and destroyed per person or per tenant (see
 [Destroying keys](#destroying-keys)). The chunked cipher for file content is built; file properties and stores come with
-step F5d. `personal_data_fields` is `tested` in `features.json`, in no tagged build yet. The user-facing page with all
+the file work. `personal_data_fields` is `tested` in `features.json`, in no tagged build yet. The user-facing page with all
 limits is [Personal-data fields](https://github.com/skvorc-dev/FrelisSPO/blob/main/site/personal-data.md). The erase,
-export and restrict workflows with their audit entries are step F17.
-**Built so far (cards P1.F16.1 to P1.F16.5):** the three attributes, their metadata and generator errors
+export and restrict workflows with their audit entries are the request helpers below.
+**Built so far:** the three attributes, their metadata and generator errors
 (`SPO0108`–`SPO0119`), and the path to the data subject (the object itself, or the only path of at most three
 references; `SubjectVia` picks among several). The build records a path it can see in full; activation resolves every
 path against the whole model, across assemblies (`SPO1312`). A protected value is now **encrypted at the commit and
-opened after the read** (card P1.F16.4, see [Read and write path](#read-and-write-path)); a `Searchable` field also has a keyed
-hash that an equality finds (card P1.F16.5, see [Searchable fields](#searchable-fields)). Rotation of
+opened after the read** (see [Read and write path](#read-and-write-path)); a `Searchable` field also has a keyed
+hash that an equality finds (see [Searchable fields](#searchable-fields)). Rotation of
 keys, erasure workflows, file content and the feature manifest follow; `personal_data_fields` stays `planned` until they
 are done.
 
-**Internal code** (cards P1.F16.2a, P1.F16.3a and P1.F16.3c): the value codec, and the key table with its store and its
+**Internal code**: the value codec, and the key table with its store and its
 chain. Their formats are under [Stored formats](#stored-formats).
 
-- **Encryption on the server only,** AES-256-GCM with .NET's own cryptography and no package (D-102).
+- **Encryption on the server only,** AES-256-GCM with .NET's own cryptography and no package.
 - **A key per value,** derived for one use and bound to tenant, company, entity, field and row: a ciphertext moved to
   another row, field, company or tenant fails to decrypt.
 - **A key chain** from a root key per tenant that the application supplies through a key provider, to company and
@@ -87,11 +86,11 @@ chain. Their formats are under [Stored formats](#stored-formats).
   throws for that tenant's encrypted fields while other tenants keep working.
 - **Nothing leaks.** Key material, plaintext and ciphertext never appear in logs, traces, exceptions, events or
   `ToSqlString()`.
-- **File content** is encrypted in chunks under the same keys (card P1.F16.2b, [format](#encrypted-file-content-card-p1f162b)). The stream cipher exists; wiring it into file properties comes with the file steps (F5d), which do not exist yet.
+- **File content** is encrypted in chunks under the same keys ([format](#encrypted-file-content)). The stream cipher exists; wiring it into file properties is not built yet.
 
 ### Read and write path
 
-*Card P1.F16.4.* A class with a protected field is read and written on the boxed way (never through the generated typed
+A class with a protected field is read and written on the boxed way (never through the generated typed
 row code), so every value passes one step on each side. Objects keep plain values in memory.
 
 - **Write.** In front of the first statement of a commit the values it will write are encrypted: the changed ones, and
@@ -106,7 +105,7 @@ row code), so every value passes one step on each side. Objects keep plain value
   tenant, or damaged) is `SPO1316`; a key id the tenant does not hold is `SPO1332`, never "erased".
 - **Erased.** A value whose key is destroyed reads as null, or as the type's default for a value type, and
   `IsErased(obj)` / `IsErased(obj, propertyName)` tell it. A save never writes an erased value back: only a changed one
-  is written, under a new key. (Destroying a key is storage-level in this card; the erasure workflows are step F17.)
+  is written, under a new key. (Destroying a key is storage-level here; the erasure workflows are the request helpers.)
 - **Queries.** A protected field in `Where`, `OrderBy`, `GroupBy`, an aggregate, a projection, `FindObject`, a bulk
   assignment, a `SpoFilter` or a text sort is `SPO1013` naming the property. Nothing is evaluated in memory. Selecting
   the whole entity is fine. Streaming (`AsEnumerable`) of such a class is refused: the key lookup needs the connection
@@ -116,7 +115,7 @@ row code), so every value passes one step on each side. Objects keep plain value
 
 ### Searchable fields
 
-*Card P1.F16.5.* `[SpoGdpr(Searchable = true)]` and `[SpoPrivacy(Searchable = true)]` keep, next to the ciphertext, a hidden
+`[SpoGdpr(Searchable = true)]` and `[SpoPrivacy(Searchable = true)]` keep, next to the ciphertext, a hidden
 column `<column>__h` of 32 bytes: `HMAC-SHA256(search key of the tenant, normalized value)`.
 
 - **What matches.** Two values match when their normalized bytes are equal, and only then. `SpoNormalize.None` takes the
@@ -146,7 +145,7 @@ column `<column>__h` of 32 bytes: `HMAC-SHA256(search key of the tenant, normali
 
 ### Key rotation and key check
 
-`factory.Keys` (`ISpoKeyMaintenance`, card P1.F16.3b) rotates a tenant's keys and checks which keys its values use. Every call is **system
+`factory.Keys` (`ISpoKeyMaintenance`) rotates a tenant's keys and checks which keys its values use. Every call is **system
 work**: it needs a reason (200 characters at most), runs on a system ObjectSpace of that one tenant (the layer must allow system
 ObjectSpaces, `SPO1131`), and reports through the model's trace like any other work. A per-batch hook for the audit step exists in the code
 (`KeyRotationBatchWritten`); nothing listens yet.
@@ -176,7 +175,7 @@ ObjectSpaces, `SPO1131`), and reports through the model's trace like any other w
 
 ### Destroying keys
 
-- **A subject** (`space.PersonalData.DestroySubjectKeyAsync(subject, reason)`, card P1.F16.6). On a **system ObjectSpace** that is not limited to
+- **A subject** (`space.PersonalData.DestroySubjectKeyAsync(subject, reason)`). On a **system ObjectSpace** that is not limited to
   some companies (`SPO1421` otherwise), in one transaction: every key of the person (the active one and the retired ones a rotation left) becomes a
   tombstone, and the searchable hashes of the person's non-retained personal values are set to NULL, with one statement per table on the person's
   path (the person's own row, and every table that reaches the person through its references, soft-deleted rows included). The tombstone keeps the
@@ -192,14 +191,14 @@ ObjectSpaces, `SPO1131`), and reports through the model's trace like any other w
   is written: if a reference in the middle of a path of more than one hop is changed to another person, the value is not sealed again until it
   is written. A restored backup holds the keys again; erasure is not applied to backups. Searchable hashes of a person that were cleared are not
   rebuilt.
-  nothing holds). Clearing hashes when a person is erased comes with card P1.F16.6.
+  nothing holds). Clearing hashes when a person is erased is part of erasing.
 
 ## Stored formats
 
 Version 1. This section is the one description of what is stored; the code and its test vectors follow it, and a change
 to anything here is a new version. Ids are 16 bytes in RFC 9562 (big-endian) order and integers are big-endian.
 
-### An encrypted value (card P1.F16.2a)
+### An encrypted value
 
 | Part | Content |
 |---|---|
@@ -226,7 +225,7 @@ Plain value, by the property's type (it carries no type or version of its own):
 | `DateTimeOffset` | The ticks of its clock time, 8, then the offset in minutes, 2 |
 | `string` (UTF-8), `byte[]` | A 4-byte length, the bytes, and zero bytes up to a multiple of 16 |
 
-### Encrypted file content (card P1.F16.2b)
+### Encrypted file content
 
 | Part | Content |
 |---|---|
@@ -243,10 +242,10 @@ written as a middle one), a header with no chunk and bytes after the last chunk 
 reasons apart. A chunk is checked when it is reached, so **content is complete only when a read reached its end without an
 exception**. A writer finishes a file only on an explicit completion call: one disposed without it leaves a file that cannot
 be read. The format does not detect that an older, complete version of the same file is put back; that is the job of the
-integrity values of the file row (size and SHA-256 of the plain content, step F5d). The file name is a protected field and
+integrity values of the file row (size and SHA-256 of the plain content). The file name is a protected field and
 goes through the value codec. A destroyed key makes opening the content `SPO1422`.
 
-### A searchable field's hash (card P1.F16.5)
+### A searchable field's hash
 
 | Part | Content |
 |---|---|
@@ -256,7 +255,7 @@ goes through the value codec. A destroyed key makes opening the content `SPO1422
 | Input, other types | The plain form of the type (above), except: a `decimal` without trailing zeros, a `DateTimeOffset` as the UTC moment in the `DateTime` form, a `double` with negative zero as zero |
 | Migration number | The hash column is identified in a migration snapshot by the number of its field plus 2 000 000 |
 
-### A wrapped key (card P1.F16.3a)
+### A wrapped key
 
 | Part | Content |
 |---|---|
@@ -273,7 +272,7 @@ index allows one active key per tenant, owner and kind. The tenant is an ordinar
 without tenant mode) that every statement names. A company key hangs under the tenant root; purpose keys and person keys
 of a company hang under the company key, all others under the root. The root key is not in the table.
 
-### A tenant's root key and key version (card P1.F16.3c)
+### A tenant's root key and key version
 
 | Part | Content |
 |---|---|
@@ -302,19 +301,19 @@ the cache pointing at a key that no row has. Zeroing covers the cache's own arra
 and copies the runtime made before Frelis SPO got the bytes, stay in memory until they are released. A value that names a
 key the table does not hold is `SPO1332`, never "erased".
 
-## Request helpers — In progress (step F17, D-94)
+## Request helpers — Tested, experimental
 
 A system ObjectSpace, created with a reason, offers per person through `PersonalData`:
 
 | Helper | Does |
 |---|---|
-| Export (cards P1.F17.3a, P1.F17.3b) | Everything stored about the person as one consistent snapshot (`RepeatableRead`), in a versioned JSON v1 form (`format: "frelis.spo.subject-export"`, `version: 1`): the person's own row (every stored non-confidential, non-excluded, granted field plus key; references as `{ type, key }`), related rows 1..3 hops away with their personal fields (retained included), many-to-many link rows, and incoming non-subject references. Files and read history arrive in `P1.F17.3c` once F5d and F15 land on `main`. |
+| Export | Everything stored about the person as one consistent snapshot (`RepeatableRead`), in a versioned JSON v1 form (`format: "frelis.spo.subject-export"`, `version: 1`): the person's own row (every stored non-confidential, non-excluded, granted field plus key; references as `{ type, key }`), related rows 1..3 hops away with their personal fields (retained included), many-to-many link rows, and incoming non-subject references. Files and read history are included on request. |
 | Erase | Destroys the person's key. Rows are kept. It is final: a returning person is a new row |
 | Restrict and lift | The person's data stays readable and cannot be changed; enforced by a built-in rule in the commit |
-| Inventory (card P1.F17.1) | The model's personal-data fields with purpose, retention and legal basis from `[SpoGdpr(Purpose, Retention, LegalBasis)]` |
+| Inventory | The model's personal-data fields with purpose, retention and legal basis from `[SpoGdpr(Purpose, Retention, LegalBasis)]` |
 | Retention search | Reports data past its retention, from policy rows per company. It only reports; erasing expired data is an explicit call and never destroys a person's key |
 
-### Subject export guarantees and limits (cards P1.F17.3a, P1.F17.3b)
+### Subject export guarantees and limits
 
 - **One snapshot transaction.** `ExportSubjectAsync<T>` / `ExportSubject<T>` opens its own `RepeatableRead` transaction (`SPO1476` if called inside an existing transaction) and reads rows and key records directly from that snapshot without consulting the key cache for key state or touching the identity map.
 - **Scope and field access.** Global filters and soft delete are bypassed (deleted rows still belong to the person), while tenant and company scope always apply (`SPO1421` outside a full single-tenant system ObjectSpace). Export is the one system-space operation that asks `ISpoFieldAccess` with the system context: columns denied for `Read` are never selected, alongside `[SpoPrivacy]` and export-excluded fields. No tenant or company ids appear in the JSON output.
@@ -329,12 +328,12 @@ entry, with its reason, in the same transaction as its change.
 
 ```mermaid
 flowchart LR
-    f["[SpoGdpr] / [SpoPrivacy] field"] --> enc["Encrypted in the row (F16)"]
-    f --> log["Encrypted in the audit entry (F15)"]
+    f["[SpoGdpr] / [SpoPrivacy] field"] --> enc["Encrypted in the row"]
+    f --> log["Encrypted in the audit entry"]
     key["Person's key"] --> enc
     key --> log
-    erase["Erase request (F17)"] -->|"destroys"| key
-    erase --> entry["Audit entry with reason (F15)"]
+    erase["Erase request"] -->|"destroys"| key
+    erase --> entry["Audit entry with reason"]
 ```
 
 Erasing a person makes that person's protected values unreadable in the rows and in the log alike. Identifiers in the
@@ -342,9 +341,8 @@ log (actor, row keys, reasons) stay readable on purpose.
 
 ## Key providers
 
-Step F16 builds the key-provider interface (`ISpoTenantKeyProvider`) and two built-in providers: a root key from
-configuration, and a root key stored in the database, wrapped by a server key when one is configured. D-93 and D-102
-also name cloud key services as providers built as Frelis SPO's own HTTP clients. The step file has no card for them,
+Frelis SPO has the key-provider interface (`ISpoTenantKeyProvider`) and two built-in providers: a root key from
+configuration, and a root key stored in the database, wrapped by a server key when one is configured. The design also names cloud key services as providers built as Frelis SPO's own HTTP clients. No work is scheduled for them,
 so they are not part of the planned 10.0 work described here.
 
 ## Not offered

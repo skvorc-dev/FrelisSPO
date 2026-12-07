@@ -3,7 +3,7 @@
 <!-- spo-feature: security_seams -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: the security seams are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-88): their shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: the security seams are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
 Frelis SPO enforces row filtering, write authorization and field-level access inside the ObjectSpace and SQL pipeline through three pluggable interfaces. Applications or security modules register them on `SpoDataLayerOptions`. For the built-in roles, row-level rules, protected fields and named operations package built on these seams, see [Security](security.md) (built-in sign-in remains planned).
 
@@ -80,7 +80,7 @@ With `UseSecurity`, the rules of a user's roles are compiled into one immutable 
 - **First database call:** creating an ObjectSpace does no database work. At its first call it reads the tenant's version (and a built-in user's stamp and active flag) when what the instance knows is older than `SecurityRefreshInterval` (2 seconds by default), then takes its sets from the cache or compiles them. A deactivated user or a changed stamp is `SpoSecurityContextExpiredException` (`SPO1311`) and the ObjectSpace stays unopened. An external identity has no stamp: ending its access is the application's sign-in's job.
 - **Commit:** inside the transaction, before the write gates, the version row is read under a shared lock (PostgreSQL, SQL Server; SQLite serializes writers) and the user checked again; a newer version recompiles first, so a write never uses a rule older than its own transaction sees, and a commit racing with a rule change is serialized before or after it. On a named data layer the re-check reads the default layer on another connection without a lock: a rule change in the last moments of the commit can be missed.
 - **Changes in this instance** evict the tenant's sets at once; other instances lag at most the interval for reads.
-- **Not yet:** the write gate that reads the sets is card P1.F14.7. A synchronous first call does not seed the roles defined in code; call `SeedRolesAsync` at onboarding.
+- **Not yet:** a synchronous first call does not seed the roles defined in code; call `SeedRolesAsync` at onboarding.
 
 ## Query filter and field access of the package (`UseSecurity`, experimental)
 

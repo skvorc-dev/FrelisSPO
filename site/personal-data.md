@@ -3,7 +3,7 @@
 <!-- spo-feature: personal_data_fields -->
 Planned, not released yet
 
-> **Alpha API.** This page shows `main`: encrypted personal-data fields are in no tagged build yet. They are experimental (D-64, D-93); the API may still change before the first preview.
+> **Alpha API.** This page shows `main`: encrypted personal-data fields are in no tagged build yet. They are experimental; the API may still change before the first preview.
 
 Frelis SPO **supports** privacy requests: it can encrypt personal and confidential fields, keep a key per person, and make a person's data unreadable by destroying that key. It never claims that an application meets a law. The legal assessment, the retention periods and the decision to erase belong to whoever runs the application.
 
@@ -15,15 +15,15 @@ Everything below runs on the server (the data layer that holds the keys). A midd
 [SpoEntity("…"), SpoDataSubject]
 public partial class Customer : SPOBaseObject
 {
-    [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public partial string Email { get; set; }
+    [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
 }
 
 public partial class Invoice : SPOBaseObject
 {
-    [SpoField(1), SpoAssociation("Customer-Invoices")] public partial Customer? Customer { get; set; }  // the path to the person
-    [SpoField(5), SpoGdpr(Retain = true)] public partial string CustomerName { get; set; }              // kept when the person is erased
-    [SpoField(6), SpoGdpr] public partial string? DeliveryNote { get; set; }                            // unreadable after erasure
-    [SpoField(7), SpoPrivacy] public partial string? InternalNote { get; set; }                         // confidential, not tied to a person
+    [SpoField(1), SpoAssociation("Customer-Invoices")] public Customer? Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); }  // the path to the person
+    [SpoField(5), SpoGdpr(Retain = true)] public string CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); } = "";              // kept when the person is erased
+    [SpoField(6), SpoGdpr] public string? DeliveryNote { get => field; set => SetPropertyValue(nameof(DeliveryNote), ref field, value); }                            // unreadable after erasure
+    [SpoField(7), SpoPrivacy] public string? InternalNote { get => field; set => SetPropertyValue(nameof(InternalNote), ref field, value); }                         // confidential, not tied to a person
 }
 ```
 
@@ -36,15 +36,15 @@ public partial class Invoice : SPOBaseObject
 
 ### Describing a field
 
-A personal or confidential field can say what it is for. The description changes no behavior of its own; it feeds the inventory, the retention search and the export of the later cards of step F17.
+A personal or confidential field can say what it is for. The description changes no behavior of its own; it feeds the inventory, the retention search and the export of the [personal-data requests](privacy-requests.md).
 
 ```csharp
 [SpoField(2), SpoGdpr(Purpose = "Billing", Retention = "P10Y", RetentionFrom = nameof(InvoiceDate),
                       LegalBasis = SpoLegalBasis.LegalObligation, Retain = true)]
-public partial string CustomerName { get; set; }
+public string CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); } = "";
 
-[SpoField(3), SpoGdpr(ExportExclude = true)] public partial string? DeliveryNote { get; set; }   // left out of the person's export
-[SpoField(4), SpoExportExclude] public partial string? InternalMemo { get; set; }                  // a plain field of a data-subject class
+[SpoField(3), SpoGdpr(ExportExclude = true)] public string? DeliveryNote { get => field; set => SetPropertyValue(nameof(DeliveryNote), ref field, value); }   // left out of the person's export
+[SpoField(4), SpoExportExclude] public string? InternalMemo { get => field; set => SetPropertyValue(nameof(InternalMemo), ref field, value); }                  // a plain field of a data-subject class
 ```
 
 - **`Purpose`** is a stable identifier of letters, digits and single dots (at most 64 characters): the key retention policy rows will use. Two purposes that differ only by case, and one purpose with two retentions or legal bases, are refused (`SPO0176`, `SPO0177`; `SPO1470`, `SPO1471` at activation across assemblies).
@@ -118,12 +118,12 @@ Limits: rotating the root while another instance of the application saves for th
 - **What is exported:** the subject's own row (every stored non-confidential, non-excluded, granted field plus key; references as `{ type, key }`), related rows 1..3 hops away with their personal fields (including `Retain = true`), many-to-many link rows, and incoming non-subject references (type, key, and reference name only). Soft-deleted rows are included; global filters are bypassed; tenant and company boundaries always apply; tenant and company ids never appear in the JSON.
 - **What is never exported:** `[SpoPrivacy]` confidential fields, `[SpoExportExclude]` / `ExportExclude = true` fields, fields denied for `Read` by `ISpoFieldAccess` (export asks `ISpoFieldAccess` with the system context and never selects denied columns), and **unattributed values** (when `SubjectRequired` is off, values under the unattributed key belong to no person and are never exported).
 - **Erased subjects:** when the subject's personal keys are destroyed, the export reports `state.value = "erased"` and includes only retained fields, keys and references.
-- **Files and read history** (`IncludeFiles`, `IncludeReads`) are not exported yet (cards `P1.F17.3c` and `P1.F5d.11`; see [File content](#file-content)).
+- **Files and read history:** both export forms include file metadata. `IncludeFiles` adds the contents of readable files when the export writes to a stream (up to `MaxFileBytes`, 256 MiB by default); `IncludeReads` adds the person's read audit history, up to `MaxRows` entries. Experimental.
 
 ## File content
 
 - **File and image content is stored as it is**, in whichever [store](files.md) holds it, **unless its file property carries
-  `[SpoGdpr]` or `[SpoPrivacy]`** (card P1.F5d.11): then the content is encrypted under the key a protected field of the owning class
+  `[SpoGdpr]` or `[SpoPrivacy]`**: then the content is encrypted under the key a protected field of the owning class
   would use (the person's, the retention, privacy or unattributed key), and destroying the person's key makes it unreadable
   (`SPO1422`). See [Encrypted content](files.md#encrypted-content).
 - **Export and erasure of a data subject do not include files yet.** The files an object owns, their names included, are neither
@@ -148,7 +148,7 @@ These are known and deliberate. Plan around them.
 - **No queries on encrypted values** except the exact match of a searchable field; streaming (`AsEnumerable`) of a class with a protected field and a projection of a protected member are refused.
 - **A class of an inheritance hierarchy cannot have a protected field** (`SPO1336`).
 - **Backups and logs** you keep outside the database are yours: erasure does not reach them.
-- **Request workflows and audit trail:** see [Personal-data requests](privacy-requests.md) for retention policies, subject export, final erasure, processing restriction, and retention search/erase, and [Audit trail](audit.md) for the tamper-evident audit log. File stores (step F5d) are planned.
+- **Request workflows and audit trail:** see [Personal-data requests](privacy-requests.md) for retention policies, subject export, final erasure, processing restriction, and retention search/erase, and [Audit trail](audit.md) for the tamper-evident audit log. File stores are planned.
 - **File content** uses these keys only for file properties marked `[SpoGdpr]` or `[SpoPrivacy]`; a data-key rotation leaves that content on the retired key and `CheckKeysAsync` does not count it (see [File content](#file-content)).
 
 ## Error codes

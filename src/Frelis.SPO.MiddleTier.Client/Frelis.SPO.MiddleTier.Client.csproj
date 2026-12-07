@@ -3,7 +3,7 @@
     <SpoPackageIcon>$(MSBuildThisFileDirectory)../../branding/frelis-middletier/nuget-icon-128.png</SpoPackageIcon>
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>FrankenSPO middle tier client: AddSpoMiddleTierClient gives an application the same ObjectSpace API against a Frelis.SPO.MiddleTier server over HTTP, with no connection string and no ASP.NET Core. In development (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO middle tier client: AddSpoMiddleTierClient gives an application the same ObjectSpace API against a Frelis.SPO.MiddleTier server over HTTP, with no connection string and no ASP.NET Core. In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier.Client" />

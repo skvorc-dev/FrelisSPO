@@ -1,7 +1,6 @@
 # Release acceptance checklist
 
-The release rules (LTS-only production, preview tags, NuGet pushed by the owner) are in
-DECISIONS.md.
+Production releases come only on an LTS .NET, previews carry a preview tag, and a maintainer pushes to NuGet by hand.
 
 - [ ] Built on an LTS .NET SDK (else mark as preview)
 - [ ] Verified code, public API and tests correspond to the same commit

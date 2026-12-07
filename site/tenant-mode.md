@@ -3,7 +3,7 @@
 <!-- spo-feature: tenant_company_mode -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: tenant mode is not in `0.1.0-alpha.2` or any earlier build. It is experimental (D-64, D-88): its shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: tenant mode is not in `0.1.0-alpha.2` or any earlier build. It is experimental: its shape may still change before the first preview.
 
 Tenant mode isolates every row in the database by a hidden `Guid` column (`TenantId`, or `tenant_id` under `SnakeCase`). Nothing is shared between tenants: every table, link table and sequential-number counter belongs to one tenant, and the database itself enforces the boundary through composite keys and composite foreign keys.
 

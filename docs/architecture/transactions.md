@@ -1,24 +1,22 @@
 # Transactions and locks
 
-**Status: tested, experimental** (step F7). Available: one transaction per save, optimistic concurrency, typed constraint
+**Status: tested, experimental**. Available: one transaction per save, optimistic concurrency, typed constraint
 errors, the uncertain-commit error, an ObjectSpace on the application's connection and transaction, transaction blocks,
 row locks, typed lock errors and the opt-in retry of a block. The user guide is `site/transactions.md`; the exact API
 and its limits are in [API stability](../api-stability.md).
 
-Sources: D-29, D-31, D-59, D-61, D-62, D-86, D-142, step file P1-F7.
-
 ## One transaction per commit — Available
 
-Each save runs in its own transaction (D-29, D-80): all changes of the unit are committed or none. A provider that
+Each save runs in its own transaction: all changes of the unit are committed or none. A provider that
 cannot do that fails closed at activation. The phases inside it are on the [commit pipeline](commit-pipeline.md) page.
 
-- **Isolation** is each provider's default: SQLite serializable, PostgreSQL read committed (D-61), SQL Server read
+- **Isolation** is each provider's default: SQLite serializable, PostgreSQL read committed, SQL Server read
   committed with row versions; it requires snapshot isolation at activation.
-- **The guarantee against lost updates is the version check** (D-31), not the isolation level: an update or delete
+- **The guarantee against lost updates is the version check**, not the isolation level: an update or delete
   whose row version moved is `SpoConcurrencyException` and writes nothing.
-- **An unknown `COMMIT` outcome** is `SpoCommitUncertainException` (SPO1014); the ObjectSpace is discarded (D-29).
+- **An unknown `COMMIT` outcome** is `SpoCommitUncertainException` (SPO1014); the ObjectSpace is discarded.
 
-## Transaction blocks — Available, experimental (D-86)
+## Transaction blocks — Available, experimental
 
 `ExecuteInTransaction` / `ExecuteInTransactionAsync` runs a block all-or-nothing.
 
@@ -42,8 +40,8 @@ same as outside a block. What the application is told (new, modified, original v
 are layered, one layer per running block: a nested block that fails undoes its layer, one that ends normally joins it
 to the layer below, and the outermost commit accepts what is left.
 
-Not yet: blocks on child and non-persistent ObjectSpaces (step F5b), numbers assigned inside a block (step F8), the
-write gate (step F10), returned values per inner commit (step F11).
+Not yet: blocks on child and non-persistent ObjectSpaces, numbers assigned inside a block, the
+write gate, returned values per inner commit.
 
 ## Row locks — Available, experimental
 
@@ -62,7 +60,7 @@ other, and both keep foreign-key checks unblocked. The user guide has the full t
 The wait is bounded: 10 seconds by default, per block or per call, with a no-wait option. On PostgreSQL the locked read
 runs behind a savepoint of its own, because a failed statement would otherwise abort the transaction. A server hook
 can ask for a lock on the rows being saved with `[SpoHook(SpoHookSide.Server, Lock = …)]`; those locks are taken in a
-fixed order (table, key) before the server hooks. Sequential numbers (step F8) are assigned behind the locks.
+fixed order (table, key) before the server hooks. Sequential numbers are assigned behind the locks.
 
 ## Typed lock errors and retry — Available, experimental
 
@@ -70,9 +68,9 @@ Deadlocks, lock timeouts and serialization failures are typed errors (`SpoTransi
 kinds), mapped at every call of an ObjectSpace that reaches the database. A block can opt in to retries
 (`SpoTransactionOptions.Retries`), which run the whole block again after such an error, on an ObjectSpace without
 unsaved changes. A failed `COMMIT` with an unknown outcome is never retried. Retry after a transient connection error
-outside a block is a separate, per-data-layer option (step F23; see [diagnostics and resilience](diagnostics.md)).
+outside a block is a separate, per-data-layer option (see [diagnostics and resilience](diagnostics.md)).
 
-## Application-owned connection and transaction — Available, experimental (D-59)
+## Application-owned connection and transaction — Available, experimental
 
 An ObjectSpace can be opened on a connection, and optionally a transaction, that the application owns. Frelis SPO then
 never opens, closes, commits or rolls back what it did not open; each save is a savepoint in the application's
@@ -83,4 +81,4 @@ again when the block ends.
 ## Not offered
 
 Sharing one transaction between several ObjectSpaces that Frelis SPO opened; distributed transactions; a public
-`Flush()` outside a block (D-29).
+`Flush()` outside a block.

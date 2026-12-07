@@ -3,7 +3,7 @@
 <!-- spo-feature: queries -->
 Since `0.1.0-alpha.1`
 
-> **Alpha API.** This page shows `main`: the sections on null columns, reference paths, lists, streaming, the server-mode collection, `ToSqlString`, conditions over children and `Distinct` are in `0.1.0-alpha.4.1` and are experimental (D-64, D-91). Loading related objects (lazy loading, `Include`, `Load`) is on the [associations](associations.md) page; read-only queries, `FindObject` and `OnlyDeleted()` are on the [ObjectSpace](objectspace.md) page.
+> **Alpha API.** This page shows `main`: the sections on null columns, reference paths, lists, streaming, the server-mode collection, `ToSqlString`, conditions over children and `Distinct` are in `0.1.0-alpha.4.1` and are experimental. Loading related objects (lazy loading, `Include`, `Load`) is on the [associations](associations.md) page; read-only queries, `FindObject` and `OnlyDeleted()` are on the [ObjectSpace](objectspace.md) page.
 
 **Status: tested on SQLite.** The subset below is covered by tests in `tests/Frelis.SPO.Tests.Conformance/QueryTests.cs`, run on SQLite.
 Anything outside it fails with `SpoQueryNotSupportedException` (code `SPO1013`); nothing is evaluated on the client. PostgreSQL queries are planned.
@@ -67,7 +67,7 @@ Sources: `QueryTests.StringsWithSpecialCharactersMatchLiterally` and `MatchingIs
 
 ## Built-in scalar functions
 
-Experimental and in no tagged build yet (P1.F18.26a). Use these operations on stored scalar fields in LINQ `Where` and `OrderBy` / `ThenBy`:
+Experimental and in no tagged build yet. Use these operations on stored scalar fields in LINQ `Where` and `OrderBy` / `ThenBy`:
 
 - `string.ToUpper()`, `ToLower()` (including their invariant forms), `Length` and parameterless `Trim()`.
 - `DateTime.Year`, `Month`, `Day`, `Hour`, `Minute`, `Second` and `Date` (midnight of the UTC day). The corresponding calendar parts of `DateOnly` and time parts of `TimeOnly` are also available.
@@ -94,7 +94,7 @@ Assert.Equal(["beta", "Alpha", "O'Brien", "", "delta"], Names(space.Query<Produc
 
 - `x.Rating == none` with a captured null is `IS NULL`, and `x.Rating > none` matches nothing (`QueryTests.NullCapturedValueFollowsCSharpSemantics`).
 - `x.Rating != 5` includes rows where `Rating` is null (`QueryTests.NotEqualOnNullableColumnIncludesNullRows`).
-- Two columns of the row compare the same way (card P1.F18.1): `x.A == x.B` is true when both are null, `x.A != x.B` when exactly one is, and `x.A < x.B` is false when either is null. Both columns must store the same type in the same form; text, `bool`, `Guid` and `byte[]` take only `==` and `!=`.
+- Two columns of the row compare the same way: `x.A == x.B` is true when both are null, `x.A != x.B` when exactly one is, and `x.A < x.B` is false when either is null. Both columns must store the same type in the same form; text, `bool`, `Guid` and `byte[]` take only `==` and `!=`.
 - A text match on a null column is false, so `!x.Note.Contains("a")` returns the rows whose `Note` is null (C# would throw). Every predicate is two-valued, so `!` around it returns exactly the other rows (`NullRuleTests`).
 
 The rule as one table, the same in LINQ, in text and JSON filters and `SpoFilter`, in SQL and in memory (`A` is a stored column, `c` a constant, `B` another column of the same stored type):
@@ -142,14 +142,14 @@ Assert.Equal(["gamma", "delta", "beta", "alpha", "O'Brien", "Alpha", ""],
 
 Source: `QueryTests.OrderByAndThenByUseColumns`.
 
-- Null values sort **first** when ascending and **last** when descending, as in LINQ to objects, on every provider. The provider renders `NULLS FIRST` / `NULLS LAST` explicitly, so the order never depends on a database default (D-61; `QueryTests.NullOrdersLikeLinqToObjects` compares against LINQ to objects for a nullable `int` and a nullable string).
+- Null values sort **first** when ascending and **last** when descending, as in LINQ to objects, on every provider. The provider renders `NULLS FIRST` / `NULLS LAST` explicitly, so the order never depends on a database default (`QueryTests.NullOrdersLikeLinqToObjects` compares against LINQ to objects for a nullable `int` and a nullable string).
 - Only a column of the entity can be the key. `OrderBy(x => x.Qty + 1)` and `OrderBy(x => x.Name.Length)` are not supported.
-- String order is ordinal (binary), so `"Alpha"` sorts before `"alpha"`, unless the column declares a collation or the query passes a culture comparer: `OrderBy(x => x.Name, StringComparer.Create(culture, ignoreCase))` sorts in that culture's order in SQL, on SQLite, PostgreSQL and SQL Server, when the model declares it (card P1.F18.12; see [Text comparison and collations](text-comparison.md#order-one-query-by-a-culture)). Any other comparer is refused (`SPO1013`), never ignored.
+- String order is ordinal (binary), so `"Alpha"` sorts before `"alpha"`, unless the column declares a collation or the query passes a culture comparer: `OrderBy(x => x.Name, StringComparer.Create(culture, ignoreCase))` sorts in that culture's order in SQL, on SQLite, PostgreSQL and SQL Server, when the model declares it (see [Text comparison and collations](text-comparison.md#order-one-query-by-a-culture)). Any other comparer is refused (`SPO1013`), never ignored.
 - With `OrderBy`, `Skip` or `Take`, the primary key is appended as the last key, so the order is deterministic. **Without `OrderBy`, rows come in database order**: no `ORDER BY` is sent (as in EF Core), so the order can differ between providers and plans; add an `OrderBy` wherever the order matters (`ToPage`, `ToPageAfter` and server-mode collections already require one). The key order of UUIDv7 keys is insertion order (`QueryTests.OrderByIdIsInsertionOrderForUuidV7`, which orders explicitly).
 - PostgreSQL renders `NULLS FIRST` / `NULLS LAST` only for a sort key that can be NULL (a nullable column, a column read through a reference path, or a column of an optional hierarchy level); on a key that cannot be NULL, plain `ASC` / `DESC` gives the same order and lets PostgreSQL use an index.
 - A `ThenBy` on a column that is already a sort key (with the same collation) is dropped: it cannot change the order, and SQL Server refuses a column repeated in `ORDER BY`. The first one stays, so `OrderBy(x => x.Qty).ThenByDescending(x => x.Qty)` sorts ascending.
-- Enums stored as text: `SpoEnumFormat.TextCamelCase` (D-50) can be filtered only with `==` and `!=` and cannot be ordered, because its text order is not the value order. `SpoEnumFormat.TextPascalCase` (TY-03) orders by name, with the C collation on both providers, so `Tuesday` sorts after `Monday` and before `Wednesday` whatever the values are; it accepts every comparison. Integer enums (the default) keep their value order.
-- `byte[]` columns can be compared with `==` and `!=` (and `null`) on every provider, byte by byte (D-153; `QueryTests.BytesCompareByEqualityAndInequalityOnly`): a 32-byte hash lookup finds exactly its row, an empty array is a value and not null, and `!=` keeps the rows with null, as C# does (D-46). They cannot be ordered, ranged or searched with `Contains` (`SPO1013`), and a `decimal` column on SQLite unless the model stores decimals as `SpoDecimalFormat.ScaledInteger` (D-67; PostgreSQL always can). A `DateTimeOffset` column can be only with the `TextUtc` storage format (`SpoStorageFormats.DateTimeOffset`, D-50); with the default `TextRoundTrip` it cannot. A `DateTime` column can be ordered and filtered in both `SpoStorageFormats.DateTime` formats; with `TextUtc` (D-52) the comparison is by instant. A `TextUtc` comparison is by instant, and a constant with sub-microsecond ticks makes the query fail. See [Not supported yet](#not-supported-yet).
+- Enums stored as text: `SpoEnumFormat.TextCamelCase` can be filtered only with `==` and `!=` and cannot be ordered, because its text order is not the value order. `SpoEnumFormat.TextPascalCase` (TY-03) orders by name, with the C collation on both providers, so `Tuesday` sorts after `Monday` and before `Wednesday` whatever the values are; it accepts every comparison. Integer enums (the default) keep their value order.
+- `byte[]` columns can be compared with `==` and `!=` (and `null`) on every provider, byte by byte (`QueryTests.BytesCompareByEqualityAndInequalityOnly`): a 32-byte hash lookup finds exactly its row, an empty array is a value and not null, and `!=` keeps the rows with null, as C# does. They cannot be ordered, ranged or searched with `Contains` (`SPO1013`), and a `decimal` column on SQLite unless the model stores decimals as `SpoDecimalFormat.ScaledInteger` (PostgreSQL always can). A `DateTimeOffset` column can be only with the `TextUtc` storage format (`SpoStorageFormats.DateTimeOffset`); with the default `TextRoundTrip` it cannot. A `DateTime` column can be ordered and filtered in both `SpoStorageFormats.DateTime` formats; with `TextUtc` the comparison is by instant. A `TextUtc` comparison is by instant, and a constant with sub-microsecond ticks makes the query fail. See [Not supported yet](#not-supported-yet).
 
 ## Skip and Take
 
@@ -284,7 +284,7 @@ Database views declared with `[SpoView]` and `SPOBaseView` / `SPOBaseView<TKey>`
 
 ## Lite objects
 
-A `SPOLiteObject<TKey>` entity has no soft delete and no version (D-110):
+A `SPOLiteObject<TKey>` entity has no soft delete and no version:
 
 - `Delete` and the next save remove the row for real. Queries have no deleted filter, so `IncludeDeleted()` on a lite object is `SpoQueryNotSupportedException` (SPO1013).
 - An update changes the changed columns by `Id` only. A save whose update or delete finds no row (it was removed since it was read) fails with `SpoObjectSpaceException` (SPO1021) and writes nothing.
@@ -294,8 +294,8 @@ A `SPOLiteObject<TKey>` entity has no soft delete and no version (D-110):
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e51")]
 public partial class LiteNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 ```
 
@@ -305,7 +305,7 @@ To get a version, use `SPOObject<TKey>` or `SPOBaseObject`: the `Version` column
 
 ## Switching off SPOBaseObject features
 
-A model can switch soft delete and versioning off for every `SPOObject<TKey>` and `SPOBaseObject` entity (D-52, D-77, D-110). The default keeps both. A class can switch either on or off for itself with `[SpoSoftDelete(bool)]` and `[SpoVersioning(bool)]`, and the class wins over the model:
+A model can switch soft delete and versioning off for every `SPOObject<TKey>` and `SPOBaseObject` entity. The default keeps both. A class can switch either on or off for itself with `[SpoSoftDelete(bool)]` and `[SpoVersioning(bool)]`, and the class wins over the model:
 
 ```csharp
 new SpoModelBuilder().UseSoftDelete(false).UseVersioning(false);
@@ -313,7 +313,7 @@ new SpoModelBuilder().UseSoftDelete(false).UseVersioning(false);
 
 - `UseSoftDelete(false)`: `Delete` removes the row, queries have no deleted filter, and `IncludeDeleted()` is SPO1013.
 - `UseVersioning(false)`: updates and deletes match by key alone. A row that was deleted elsewhere still fails the save with SPO1021.
-- Audit times (`CreatedAt`, `ModifiedAt`) cannot be switched off (D-92).
+- Audit times (`CreatedAt`, `ModifiedAt`) cannot be switched off.
 
 A switched-off feature has no columns: schema creation and CheckOnly leave them out, so an existing table only needs the remaining columns. A switch flipped on an existing database is not migrated; CheckOnly names the extra or missing columns.
 
@@ -325,8 +325,8 @@ Imports and sync often carry the times of the source system. `KeepSuppliedAuditT
 new SpoModelBuilder().UseBaseObject(o => o.KeepSuppliedAuditTimes());
 ```
 
-- The times reach the object through the entity's own code: `CreatedAt` and `ModifiedAt` have protected setters (D-125), so give the
-  entity a method that sets them, as shown under [tracking](tracking.md#system-fields-only-frankenspo-fills).
+- The times reach the object through the entity's own code: `CreatedAt` and `ModifiedAt` have protected setters, so give the
+  entity a method that sets them, as shown under [tracking](tracking.md#system-fields-only-frelis-spo-fills).
 - On an insert, a `CreatedAt` or `ModifiedAt` set to a non-default value is kept. A default value is stamped with the commit time.
 - On `Update`, a `ModifiedAt` the application changed since the entity was loaded or last saved is kept. A default value, or a `ModifiedAt` that is unchanged, is stamped with the save time.
 - `CreatedAt` and `CreatedBy` are kept at the insert only. A changed `CreatedAt` or `CreatedBy` on an object that was already saved is refused at the commit with SPO1083, with or without this setting (see [tracking](tracking.md)).
@@ -336,7 +336,7 @@ new SpoModelBuilder().UseBaseObject(o => o.KeepSuppliedAuditTimes());
 
 Source: `SuppliedAuditTimesTests`, which runs on SQLite and PostgreSQL.
 
-An entity can set its own switches with `[SpoSoftDelete]` and `[SpoVersioning]` (D-77). An entity's own value wins over the model's, and a switch it does not name keeps the model's setting:
+An entity can set its own switches with `[SpoSoftDelete]` and `[SpoVersioning]`. An entity's own value wins over the model's, and a switch it does not name keeps the model's setting:
 
 ```csharp
 [SpoEntity("...")]
@@ -354,7 +354,7 @@ A class can declare a rule that hides rows from every read, under a name:
 [SpoEntity("...")]
 public partial class Product : SPOObject<int>
 {
-    [SpoField(1)] public partial bool Active { get; set; }
+    [SpoField(1)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
 
     [SpoGlobalFilter("active", CanIgnore = true)]
     public static SpoFilter OnlyActive { get; } = SpoFilter.FromLambda<Product>(x => x.Active);
@@ -364,7 +364,7 @@ public partial class Product : SPOObject<int>
 Queries, counts, lazy loads and `GetObjectByKey` then do not see inactive products. `query.IgnoreFilter("active")` leaves
 that filter out of one query (its own rows; `Include`s keep every filter). A filter declared without `CanIgnore = true`
 cannot be ignored (`SPO1166`), an unknown name is `SPO1165`, and the tenant, the company and the registered query filters
-can never be ignored. It is experimental; see [security and tenancy](../docs/architecture/security-and-tenancy.md).
+can never be ignored. It is experimental; see [security and tenancy](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/security-and-tenancy.md).
 
 ## Soft-deleted rows and IncludeDeleted
 
@@ -425,7 +425,7 @@ var byName = await products.ToDictionaryAsync(p => p.Name, cancellationToken: ca
 
 ## Aggregates
 
-`Sum`, `Min`, `Max` and `Average` run in SQL over one column, after `Where`, `Skip` and `Take` (S-05b1). They follow LINQ: `Sum` of nothing is zero, `Min`, `Max` and `Average` of nothing throw `InvalidOperationException` for a non-nullable column and return null for a nullable one, and nulls are skipped. Each has an async twin that takes the selector and a `CancellationToken` last (`SumAsync`, `MinAsync`, and so on).
+`Sum`, `Min`, `Max` and `Average` run in SQL over one column, after `Where`, `Skip` and `Take`. They follow LINQ: `Sum` of nothing is zero, `Min`, `Max` and `Average` of nothing throw `InvalidOperationException` for a non-nullable column and return null for a nullable one, and nulls are skipped. Each has an async twin that takes the selector and a `CancellationToken` last (`SumAsync`, `MinAsync`, and so on).
 
 ```csharp
 var total = space.Query<Sale>().Where(s => s.Region == "north").Sum(s => s.Qty);
@@ -435,12 +435,12 @@ var latest = await space.Query<Sale>().MaxAsync(s => s.Due, cancellationToken);
 Source: `AggregateTests`, which compares each result with LINQ-to-objects over the same rows.
 
 - `Sum` and `Average` work on `int`, `long` and `double` columns and their nullable forms. An integer `Sum` that does not fit throws `OverflowException`, as LINQ does.
-- `Min` and `Max` also work on `DateTime`, and on `DateTimeOffset` only with the `TextUtc` storage format (D-50).
-- `Sum` and `Average` also work on `decimal` where the column is queryable (D-67): `Average` is the exact sum divided by the count as a `decimal`, never floating point (`ScaledDecimalTests.AnAverageIsExactDecimalAndNeverFloatingPoint`).
+- `Min` and `Max` also work on `DateTime`, and on `DateTimeOffset` only with the `TextUtc` storage format.
+- `Sum` and `Average` also work on `decimal` where the column is queryable: `Average` is the exact sum divided by the count as a `decimal`, never floating point (`ScaledDecimalTests.AnAverageIsExactDecimalAndNeverFloatingPoint`).
 - **Limit on SQLite:** a `decimal` sum is the sum of the scaled integers in 64 bits, so its largest value is about 9.2 × 10^18 divided by 10^scale (about 92 000 000 000 000 000 at scale 2). Past that, `Sum`, `Average` (also when the mean itself would fit), their `GroupBy` forms and page totals throw `OverflowException`, never a wrong number. PostgreSQL and SQL Server sum wider and return the value (`ScaledDecimalTests.ASumPastTheScaledRangeOfSqliteIsAnOverflowAndNeverAWrongNumber`).
-- Refused with `SPO1013`: `decimal` columns on SQLite with the default `Text` format (D-46), `string` and `enum` columns (LINQ orders strings by culture, SQL by bytes), `bool`, ordering `byte[]` (equality is allowed, D-153), a `DateTimeOffset` with the default `TextRoundTrip` storage, a selector that converts the column (`x => (long)x.Qty`), and an aggregate after `Select`.
+- Refused with `SPO1013`: `decimal` columns on SQLite with the default `Text` format, `string` and `enum` columns (LINQ orders strings by culture, SQL by bytes), `bool`, ordering `byte[]` (equality is allowed), a `DateTimeOffset` with the default `TextRoundTrip` storage, a selector that converts the column (`x => (long)x.Qty`), and an aggregate after `Select`.
 - Known differences from LINQ, not covered by a test: an `int` `Sum` is checked against the column's type only at the end, so a sum that goes past `int.MaxValue` on the way and comes back inside it is accepted here and throws in LINQ. `Average` of large `long` values may differ in the last digits, because SQLite accumulates in floating point.
-- Like `Count`, an aggregate reads the database. An entity deleted in the ObjectSpace but not yet saved is still counted. S-05c says such rows should be left out; that gap is in `Count` and is not fixed by this change.
+- Like `Count`, an aggregate reads the database. An entity deleted in the ObjectSpace but not yet saved is still counted. Such rows should be left out; that gap is in `Count` and is not fixed by this change.
 
 ## Select into a read-only shape
 
@@ -481,7 +481,7 @@ Source: `ReferenceQueryTests.TheThreeFormsCompareTheSameColumnWithTheSameStateme
 
 ## Comparing the element with an entity
 
-A query can compare the element itself with an entity (card P1.F5c.11, D-179 (3)). It is the key column compared with the
+A query can compare the element itself with an entity. It is the key column compared with the
 entity's key — the same statement as `Id == key` — so nothing is joined and nothing is loaded:
 
 ```csharp
@@ -498,7 +498,7 @@ Source: `ElementEntityQueryTests` (SQLite, PostgreSQL, SQL Server, remote); gold
 
 ## Reference paths
 
-A field of a referenced object, through up to three references, filters, sorts and projects a query in SQL (card P1.F18.2):
+A field of a referenced object, through up to three references, filters, sorts and projects a query in SQL:
 
 ```csharp
 space.Query<Order>()
@@ -519,11 +519,11 @@ Source: `ReferencePathTests` (SQLite, PostgreSQL, SQL Server), golden files `ref
 - Not yet: a fourth reference, a non-unique collection in a path, aggregates over a path (a path as a `GroupBy` key works, read as nullable: `GroupByAPathGroupsTheJoinedRowsAndAMissingReferenceIsTheNullGroup`), bulk statements with a path, and an explicit `Join` beside a path: all `SPO1013` (`ACollectionInAPathIsRefused`, `AFourthLevelAndABulkStatementThroughAPathAreRefused`).
 - A local text filter or sort can follow the collection side of a one-to-one. For example, `SpoFilter.Parse<Customer>("Profile.Name eq ?", ["Ada"])` and `OrderBy("Profile.Name")` use the collection named `Profile` when its dependent reference declares `Unique = true`. The path yields null for missing or soft-deleted dependents. Collections remain collections in C#.
 - In a local ObjectSpace, a path can reach the root or a derived class of an inheritance hierarchy. Own-table fields are joined as part of the target, and field grants and read filters apply to that class and its hierarchy.
-- **Read filters apply inside the join (card P1.F18.10):** the joined class's tenant, active companies, global filters and query filters of the data layer constrain the joined side, as the keyed load applies them. A row the context may not read does not match: the path reads as a null reference, the base row stays in the list, and no count, total, page, cursor or error changes or names it (`AHiddenTargetOfAPathActsAsANullReferenceInEveryForm`, `ATargetHiddenByAFilterActsAsANullReferenceThroughAPathInEveryListAndLeaksNothing`). A hidden target also hides the references behind it (`Customer.Country.Name` is null when the customer is hidden). A soft-deleted target stays readable through a path, as through every reference (D-83), and a query's `IgnoreFilter` or `IncludeDeleted` never widens a join. The reference itself is data of the base row: `Customer ne null` and `Customer.Id` say a reference is set and give its key, not whether the target is visible; `Customer.Name ne null` is false for a hidden target. Unsupported read-filter expressions still throw `SPO1013` and name the path.
+- **Read filters apply inside the join:** the joined class's tenant, active companies, global filters and query filters of the data layer constrain the joined side, as the keyed load applies them. A row the context may not read does not match: the path reads as a null reference, the base row stays in the list, and no count, total, page, cursor or error changes or names it (`AHiddenTargetOfAPathActsAsANullReferenceInEveryForm`, `ATargetHiddenByAFilterActsAsANullReferenceThroughAPathInEveryListAndLeaksNothing`). A hidden target also hides the references behind it (`Customer.Country.Name` is null when the customer is hidden). A soft-deleted target stays readable through a path, as through every reference, and a query's `IgnoreFilter` or `IncludeDeleted` never widens a join. The reference itself is data of the base row: `Customer ne null` and `Customer.Id` say a reference is set and give its key, not whether the target is visible; `Customer.Name ne null` is false for a hidden target. Unsupported read-filter expressions still throw `SPO1013` and name the path.
 
 ## Conditions over children: Any, All and Count
 
-`Where` takes a condition over a collection of the row (card P1.F18.11, D-165), for a one-to-many and a many-to-many collection:
+`Where` takes a condition over a collection of the row, for a one-to-many and a many-to-many collection:
 
 ```csharp
 orders.Where(o => o.Lines.Any());                       // at least one line
@@ -542,7 +542,7 @@ Refused with `SPO1013`: a child class in a class hierarchy, a reference path ins
 
 ## Subtype conditions in a filter
 
-A `SpoFilter` for a class of a hierarchy may hold a subtype condition (card P1.F18.25): `is(CreditNote, Reason eq 'damaged')` in text, `{ "is": "CreditNote", "filter": { … } }` in JSON, `x is CreditNote && ((CreditNote)x).Reason == "damaged"` in a filter lambda. `documents.Where(filter)` then returns the documents that are credit notes with that reason. With `not`, it returns every other document, also a credit note whose reason is null.
+A `SpoFilter` for a class of a hierarchy may hold a subtype condition: `is(CreditNote, Reason eq 'damaged')` in text, `{ "is": "CreditNote", "filter": { … } }` in JSON, `x is CreditNote && ((CreditNote)x).Reason == "damaged"` in a filter lambda. `documents.Where(filter)` then returns the documents that are credit notes with that reason. With `not`, it returns every other document, also a credit note whose reason is null.
 
 The condition is a lookup of the row's key among the subtype's rows. That lookup applies the subtype's tenant and company, its query filters, its global filters and its field grants, as a query of the subtype would. The text and JSON readers accept only the classes listed in `SpoFilterOptions.Subtypes`. A LINQ `Where` keeps its own rule: a field read through a cast needs `OfType<T>()` first. See [Subtype conditions](filters.md#subtype-conditions) for the grammar and the refusals.
 
@@ -605,7 +605,7 @@ var report = space.Query<Order>().Where(o => o.Total > 0)
 Source: `GroupByTests` (run on SQLite and PostgreSQL against LINQ-to-objects over the same rows) and `SqlRendererTests.AGroupedQueryIsOneStatementWithGroupByHavingAndAggregateOrdering`.
 
 - **One statement.** The whole query is one `SELECT … GROUP BY … HAVING … ORDER BY …` with parameters; nothing is grouped in memory. `Where` before `GroupBy` is the `WHERE`; `Where` on the group (`g.Key`, `g.Count()`, `g.Sum(x => x.Col)` …) is the `HAVING`.
-- **Keys.** One column (`GroupBy(x => x.Region)`) or several (`GroupBy(x => new { x.A, x.B })`, also a record or object initializer), each read as it is and comparable in SQL (`decimal` on SQLite only with `SpoDecimalFormat.ScaledInteger`, D-67). A NULL key is a group of its own, as in LINQ (`GroupByTests.NullKeysFormOneGroupAsInLinq`).
+- **Keys.** One column (`GroupBy(x => x.Region)`) or several (`GroupBy(x => new { x.A, x.B })`, also a record or object initializer), each read as it is and comparable in SQL (`decimal` on SQLite only with `SpoDecimalFormat.ScaledInteger`). A NULL key is a group of its own, as in LINQ (`GroupByTests.NullKeysFormOneGroupAsInLinq`).
 - **Result.** `Select` into an anonymous type, a record or an object initializer of keys and of `Count`, `LongCount`, `Sum`, `Min`, `Max` and `Average` over one column each, used as they are, or into one such value. The result types follow LINQ: `Sum` of nothing is `0`, `Min` and `Average` of a column with only NULLs are `null`, an `int` sum that overflows throws `OverflowException` (`GroupByTests.AnAllNullGroupSumsToZeroAndHasNoMinOrAverage`, `AnIntegerSumThatOverflowsAnInt32ThrowsOverflowExceptionAsLinqDoes`). Results are never tracked (`GroupedResultsAreNeverTrackedAndSavingWritesNothing`).
 - **Decimal.** `Average` of a decimal is the exact `SUM` divided by the `COUNT` as `decimal`, as in [Aggregates](#aggregates); because SQL cannot do that division exactly, `Where` or `OrderBy` on such a mean fails with `SPO1013` (`GroupByTests.TheMeanOfADecimalCannotBeFilteredOrOrderedInSql`, `ScaledDecimalGroupsAreExactAndMatchLinq`).
 - **Order and paging.** `OrderBy`, `ThenBy`, `Where` and `Skip`/`Take` work on the group before the `Select`, or on the members of its result after it (`FiltersAndOrderAfterTheSelectUseTheResultMembers`, `OrderByKeysAndAggregatesWithSkipAndTakeMatchLinq`). Without an order the groups come back by key, NULL first, so paging is deterministic. `Where` and `OrderBy` after `Skip` or `Take` fail with `SPO1013` (SQL would filter before paging, LINQ after).
@@ -655,7 +655,7 @@ Two analyzer warnings help find slow patterns at build time (both are normal war
 
 Each of these fails with `SpoQueryNotSupportedException`, code `SPO1013` (see [error codes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md)):
 
-- Ordering `byte[]` columns, ranges and `Contains` over them (equality with `==` and `!=` is supported, D-153), and `decimal` columns on SQLite unless stored as `ScaledInteger` (decisions D-46, D-67), and `DateTimeOffset` columns unless stored as `TextUtc` (D-50). Equality on the `decimal` and `DateTimeOffset` columns is rejected too.
+- Ordering `byte[]` columns, ranges and `Contains` over them (equality with `==` and `!=` is supported), and `decimal` columns on SQLite unless stored as `ScaledInteger`, and `DateTimeOffset` columns unless stored as `TextUtc`. Equality on the `decimal` and `DateTimeOffset` columns is rejected too.
 - `Last`, `LastOrDefault`, `ElementAt` and `ElementAtOrDefault` without an explicit order. `Min` and `Max` require supported column types. See [Additional terminals](#additional-terminals) and [Aggregates](#aggregates).
 - `Select` with anything but plain columns, and any operator after `Select` except the single-result and count operators. Source: `ProjectionTests.RejectedShapesFailWithSpo1013`.
 - `Distinct` after `Skip` or `Take`, and every `GroupBy` shape not listed under [GroupBy](#groupby). Source: `ProjectionTests.RejectedShapesFailWithSpo1013`, `GroupByTests.EveryOtherShapeIsRefusedWithSpo1013`.
@@ -665,6 +665,6 @@ Each of these fails with `SpoQueryNotSupportedException`, code `SPO1013` (see [e
 ## Choosing LINQ, a view or raw SQL
 
 - Start with **LINQ** (`space.Query<T>()`): it is type-safe, portable across SQLite, PostgreSQL and SQL Server, and automatically applies tenant mode, company mode, soft delete, global filters, query filters and field access.
-- Use a **mapped view** (planned, step F19) once available for reusable read-only reporting shapes.
+- Use a **mapped view** (planned) once available for reusable read-only reporting shapes.
 - Use **[raw SQL](raw-sql.md)** (`space.SqlQuery<T>`) when you need window functions, CTEs or database-specific SQL outside the LINQ subset. Raw SQL is an explicit trust boundary with its own rules and refusals.
 

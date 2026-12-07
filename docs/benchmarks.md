@@ -1,12 +1,12 @@
 # Frelis SPO Benchmarks
 
-> Speed policy: D-96. Frelis SPO aims to be significantly faster than EF Core; the [EF Core speed gate](#ef-core-speed-gate) checks it in CI.
+> Frelis SPO aims to be significantly faster than EF Core; the [EF Core speed gate](#ef-core-speed-gate) checks it in CI.
 
 This document describes the benchmark methodology and comparative performance numbers for Frelis SPO against **Dapper** and **Entity Framework Core (EF Core)** on SQLite.
 
 The benchmark suite lives in `benchmarks/Frelis.SPO.Benchmarks` and is built using [BenchmarkDotNet](https://benchmarkdotnet.org/). Dapper and EF Core SQLite are benchmark-only references; they are recorded in `THIRD-PARTY-NOTICES.md` and are never referenced by any Frelis SPO library.
 
-The benchmark project is included in `FrankenSPO.slnx` and is validated for compilation during CI. The five standard scenarios are gated in the [speed gate](#ef-core-speed-gate), the [line-of-business scenarios](#line-of-business-scenarios-card-p1f61) run in the same job and are reported; everything else runs by hand.
+The benchmark project is included in `FrankenSPO.slnx` and is validated for compilation during CI. The five standard scenarios are gated in the [speed gate](#ef-core-speed-gate), the [line-of-business scenarios](#line-of-business-scenarios) run in the same job and are reported; everything else runs by hand.
 
 ---
 
@@ -24,10 +24,10 @@ All benchmarks operate against a file-based SQLite database configured with prod
 
 ### Benchmark entity
 
-`BenchmarkItem` derives from `SPOBaseObject` (D-110) with soft delete and versioning switched off (`[SpoSoftDelete(false)]`,
+`BenchmarkItem` derives from `SPOBaseObject` with soft delete and versioning switched off (`[SpoSoftDelete(false)]`,
 `[SpoVersioning(false)]`), so each row carries `Id`, `CreatedAt`, `ModifiedAt`, `CreatedBy`, `ModifiedBy` (empty here) and the three data columns. The two time columns
-are the audit floor (D-92) and cannot be switched off. The Dapper and EF Core runs write and read the same table like for like
-(D-108): the EF Core model maps the same columns, ignores the base properties that have no column, Dapper reads into a plain `BenchmarkRow` class with the same columns (so it does not pay for Frelis SPO's setter change tracking), and both competitors set
+are the audit floor and cannot be switched off. The Dapper and EF Core runs write and read the same table like for like
+: the EF Core model maps the same columns, ignores the base properties that have no column, Dapper reads into a plain `BenchmarkRow` class with the same columns (so it does not pay for Frelis SPO's setter change tracking), and both competitors set
 `CreatedAt` and `ModifiedAt` themselves where Frelis SPO stamps them on save (insert: both times; update: `ModifiedAt`).
 
 The measured numbers of the current speed page, with the get-by-key ratio against hand-written data access, are in [`main-3399edc.md`](../benchmarks/baseline/main-3399edc.md).
@@ -94,11 +94,11 @@ Five core database operations are evaluated across all three frameworks:
 | | Dapper | 6.08 ms | 0.26 | 144.83 KB | 0.30 |
 | | EF Core | 33.97 ms | 1.47 | 848.80 KB | 1.78 |
 
-### What changed since the P1.F2.1 baseline
+### What changed since the first baseline
 
-The P1.F2.1 baseline (`main-26327db.md`) was taken after the benchmark entity was converted to the one entity model (P1.F3.8), before step F2. Since then F2 added change tracking by generated setters, generated typed row readers and writers for both providers, the typed connection path in Core, and a once-per-model schema check for SQLite file databases. Ratios are Frelis SPO / EF Core, medians, lower is better; both columns are single short-job runs on one workstation.
+The first baseline (`main-26327db.md`) was taken after the benchmark entity was converted to the one entity model. Since then Frelis SPO added change tracking by generated setters, generated typed row readers and writers for both providers, the typed connection path in Core, and a once-per-model schema check for SQLite file databases. Ratios are Frelis SPO / EF Core, medians, lower is better; both columns are single short-job runs on one workstation.
 
-| Scenario | `main-26327db` (P1.F3.8) | `main-3f0b1af` (after P1.F2.9) |
+| Scenario | `main-26327db` | `main-3f0b1af` (typed rows) |
 |---|---:|---:|
 | Insert, 1 row | 0.959 | 0.934 |
 | Insert, 1000 rows | 0.244 | 0.246 |
@@ -109,15 +109,15 @@ The P1.F2.1 baseline (`main-26327db.md`) was taken after the benchmark entity wa
 
 Reading it: reading rows through generated typed readers cut Frelis SPO's own time most where rows are read (get by key about 133 µs to 27 µs, projection about 242 µs to 131 µs). Update stays well ahead of EF Core; both medians fell (Frelis SPO 5.72 ms to 4.89 ms, EF Core 13.28 ms to 10.16 ms), so the ratio change is within run-to-run noise. The EF Core benchmark entity did not build from the audit-column change (#316) to #321, so no comparison exists for those commits. Read differences of a few percent as noise.
 
-**The QueryFilter scenario was unstable during F2.** Its ratio sat close to 1 and crossed it in some runs (for example a first run above 1.05 whose rerun passed, and a nightly run at 1.03); the gate's one rerun and 5 % margin absorbed it each time. The gate is therefore **not a required check** and stays advisory until QueryFilter is stable and the gate has run for two weeks without a false failure (D-08, D-108).
+**The QueryFilter scenario was unstable during that work.** Its ratio sat close to 1 and crossed it in some runs (for example a first run above 1.05 whose rerun passed, and a nightly run at 1.03); the gate's one rerun and 5 % margin absorbed it each time. The gate is therefore **not a required check** and stays advisory until QueryFilter is stable and the gate has run for two weeks without a false failure.
 
 ---
 
 ## EF Core speed gate
 
-The `benchmark-gate` workflow (`.github/workflows/benchmark-gate.yml`, D-96 and D-108) compares Frelis SPO with EF Core on the
+The `benchmark-gate` workflow (`.github/workflows/benchmark-gate.yml`) compares Frelis SPO with EF Core on the
 five standard scenarios: `InsertBenchmarks` (1 and 1000 rows, so two cases), `GetByKeyBenchmarks`, `UpdateBenchmarks`,
-`QueryFilterBenchmarks` and `ProjectionBenchmarks`. The large-model and PostgreSQL benchmarks are not part of it; the [line-of-business scenarios](#line-of-business-scenarios-card-p1f61) run beside it and are reported, not gated.
+`QueryFilterBenchmarks` and `ProjectionBenchmarks`. The large-model and PostgreSQL benchmarks are not part of it; the [line-of-business scenarios](#line-of-business-scenarios) run beside it and are reported, not gated.
 
 **When it runs.** On pull requests that touch `src/**`, `benchmarks/**` (which includes the gate scripts) or the workflow
 itself, and on every push to `main`. It needs a Linux runner, no secrets, and `contents: read` only.
@@ -136,13 +136,13 @@ itself, and on every push to `main`. It needs a Linux runner, no secrets, and `c
 
 **What you see.** The job summary (`$GITHUB_STEP_SUMMARY`) holds a table with the medians, Frelis SPO/EF Core, the rerun ratio
 where there was one, Frelis SPO/Dapper, and a pass or fail per case. Dapper is **reported but never gated**: it is a direction,
-not a target (D-96). A ratio below 1 means Frelis SPO is faster.
+not a target. A ratio below 1 means Frelis SPO is faster.
 
 **Limits.** The short job on a shared runner is noisy; the one rerun and the 5 % margin are what keep that from failing the
 build, not a promise that every run is exact. The gate says nothing about allocations, large models or PostgreSQL.
 
 **Not a required check yet.** Until it has run for two weeks without a false failure, and its QueryFilter scenario has been stable, it is advisory: a red gate is looked at,
-but does not block a merge (D-08). Then it becomes a required check, and its path filter moves inside the job so that it
+but does not block a merge. Then it becomes a required check, and its path filter moves inside the job so that it
 always reports (a required check that never starts would block every pull request that does not touch code).
 
 **Run it locally.** (`*GetByKeyBenchmarks*` also matches the line-of-business class `LobGetByKeyBenchmarks`; the compare step judges only the classes it is told to with `--scenarios`.)
@@ -158,14 +158,14 @@ python3 -m unittest discover -s benchmarks/tools -p 'test_gate_compare.py'
 ```
 
 **Baselines.** `benchmarks/baseline/` holds three reference summaries from the same scenarios: the commit before #276,
-`main` after P1.F3.8 and `main` after P1.F2.9. They are single runs on one workstation, for orientation only; the gate never reads them.
+`main-26327db` and `main-3f0b1af`. They are single runs on one workstation, for orientation only; the gate never reads them.
 
 ---
 
-## Line-of-business scenarios (card P1.F6.1)
+## Line-of-business scenarios
 
 The five standard scenarios measure one plain table. An application of the kind Frelis SPO is built for runs in company mode, under
-security rules and with field access, and reads includes and pages. These scenarios measure that, so the speed cards of step F6 show
+security rules and with field access, and reads includes and pages. These scenarios measure that, so later speed work shows
 a gain or a regression there. They live in the same project (`benchmarks/Frelis.SPO.Benchmarks`, the `Lob*` classes) and use the
 same job, the same JSON reports and the same script.
 
@@ -175,9 +175,9 @@ same job, the same JSON reports and the same script.
 |---|---|---|
 | Plain | `BenchmarkItem`, `PlainOwner`, `PlainChild` | nothing: no tenant, no company, no restriction |
 | Company | `CompanyItem`, `CompanyOwner`, `CompanyChild` | company mode, `[SpoCompanyOwned]`, three active companies, the rows spread over all three |
-| Secured | `SecuredItem`, `SecuredOwner`, `SecuredChild` | tenant mode; a query filter (`ISpoQueryFilter`, the F10 seam) that restricts items to `Value >= 10` and children to `Value >= 0` for reads and updates; field access (`ISpoFieldAccess`) that withholds `SecuredItem.Secret` |
+| Secured | `SecuredItem`, `SecuredOwner`, `SecuredChild` | tenant mode; a query filter (`ISpoQueryFilter`, the query-filter seam) that restricts items to `Value >= 10` and children to `Value >= 0` for reads and updates; field access (`ISpoFieldAccess`) that withholds `SecuredItem.Secret` |
 
-The secured mode uses the seams of the core, not the security package (step F14). EF Core mirrors each mode with the same columns and a
+The secured mode uses the seams of the core, not the security package. EF Core mirrors each mode with the same columns and a
 global query filter (the tenant or the active companies as a shadow property, the same value filters); Dapper and the hand-written
 baseline carry the same restriction in their SQL. Every value is a parameter.
 
@@ -212,17 +212,17 @@ reads or writes the wrong thing stops the run instead of producing a number.
 
 **The hand-written baseline.** `HandWritten` in the get-by-key scenario is plain ADO.NET (`HandWrittenBaseline.cs`): a new connection and
 command per call, parameters, ordinal reads, the same SQL shape as Frelis SPO's statement. The gate script shows Frelis SPO / HandWritten
-for it; D-105 (7) asks for at most 2. The ratio is read from the gated run (`gate_compare.py compare --hand-written-limit 2` fails a
+for it; the target is at most 2. The ratio is read from the gated run (`gate_compare.py compare --hand-written-limit 2` fails a
 gated run above it). The existing `GetByKeyBenchmarks` has the same method, for the plain table. The other baselines stay in the
-[comparison suite](../benchmarks/Comparison.slnx) (step F13).
+[comparison suite](../benchmarks/Comparison.slnx).
 
-**PostgreSQL (report only, D-144).** With `FRANKENSPO_PG` set to a connection string for a server, the same classes also run on
+**PostgreSQL (report only).** With `FRANKENSPO_PG` set to a connection string for a server, the same classes also run on
 PostgreSQL (the `Provider` parameter): each case creates its own schema, seeds it through Frelis SPO and drops it afterwards. Only the
 `Frelis SPO` method runs there (EF Core and Dapper on PostgreSQL are measured by the comparison suite), and the script reports the
 table without failing: `gate_compare.py compare --scenarios lob --report-only`. No connection string is committed, printed or put in a report.
 This path was written without a PostgreSQL server at hand and has not run yet; the first run on the test server is its test.
 
-**SQL Server (report only, card P1.F12.14).** With `FRANKENSPO_MSSQL` set to a connection string whose login may create databases, the same
+**SQL Server (report only).** With `FRANKENSPO_MSSQL` set to a connection string whose login may create databases, the same
 classes also run on SQL Server: each case creates a database of its own, seeds it through Frelis SPO and drops it afterwards. As on
 PostgreSQL only the `Frelis SPO` method runs and the table is reported, never gated; without the variable the cases are filtered out, so a
 runner that does not name a server does not run them. The models of the three modes activate on SQL Server; the scenarios themselves were
@@ -309,12 +309,12 @@ separate projects that reference only `Frelis.SPO.Abstractions` and the generato
 The generator's share grows roughly linearly with the entity count. Most of the elapsed time is the compiler working on the
 generated source, not the generator. These are single builds, not averages.
 
-## The statement cache (step F6b)
+## The statement cache
 
 Each data layer keeps a bounded statement cache ([user guide](../site/data-layers.md#the-statement-cache)). **What is cached so far:** the SQL
 text of `GetObjectByKey` on the typed row path, by shape (entity, tenant and company mode, filter pipeline, field-access mask), never by value;
 a hit renders no SQL, and the conformance suites run in verify mode, which renders every hit cold and compares it. **What is not cached yet:**
-simple filters and `FindObject` by statement text (their cache is the render cache of the speed step F6); a read through a query filter, a denied
+simple filters and `FindObject` by statement text (their render cache is later work); a read through a query filter, a denied
 field or a company-owned class is rendered as before and counted.
 
 **What was measured** ([`main-ed6a086.md`](../benchmarks/baseline/main-ed6a086.md), get-by-key on SQLite): allocation per get in a fresh
@@ -348,7 +348,7 @@ dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- -
 dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- --filter *Update*
 ```
 
-## Rendering share of the rare statement kinds (card P1.F6.3d)
+## Rendering share of the rare statement kinds
 
 Measured on SQLite in a transaction (`RareStatementRenderShareTests`, run with `SPO_MEASURE_RARE=1`): the time to render the statement text, against the
 whole call through the connection (render, bind, run). One run on the development machine; the share is what matters.

@@ -3,7 +3,7 @@
 <!-- spo-feature: objectspace_events -->
 Since `0.1.0-alpha.2`
 
-> **Alpha API.** This page shows `0.1.0-alpha.2`. An audit trail with levels is planned as a built-in feature (D-92); until then this is how an application writes its own.
+> **Alpha API.** This page shows `0.1.0-alpha.2`. An audit trail with levels is planned as a built-in feature; until then this is how an application writes its own.
 
 The `Committing` event of an ObjectSpace is raised when a commit starts, before any hook and before any SQL. Its handler sees every
 object the commit will write and may create more objects in the same ObjectSpace. They are written by the same commit, so an audit
@@ -15,9 +15,9 @@ row commits or rolls back together with the change it describes.
 [SpoEntity("8c2f4a6e-1b3d-4e5f-9a7b-2c4e6f8a0b31")]
 public partial class AuditRow : SPOBaseObject
 {
-    [SpoField(1)] public partial string Subject { get; set; } = "";
-    [SpoField(2)] public partial string Action { get; set; } = "";
-    [SpoField(3)] public partial string Who { get; set; } = "";
+    [SpoField(1)] public string Subject { get => field; set => SetPropertyValue(nameof(Subject), ref field, value); } = "";
+    [SpoField(2)] public string Action { get => field; set => SetPropertyValue(nameof(Action), ref field, value); } = "";
+    [SpoField(3)] public string Who { get => field; set => SetPropertyValue(nameof(Who), ref field, value); } = "";
 }
 
 public static class Audit
@@ -63,4 +63,4 @@ What to know:
 - A commit with nothing pending still raises `Committing`, with an empty `Pending`.
 - [Bulk statements](bulk.md) (`ExecuteUpdate`, `ExecuteDelete`) and [raw SQL writes](raw-sql.md#raw-sql-writes-executesql--executesqlasync) (`ExecuteSql`) run outside `CommitChanges` and do not raise `Committing` or `ObjectSaving`. Bulk calls stamp `ModifiedAt`/`ModifiedBy` or `DeletedAt`/`DeletedBy`, enforce `BulkAuditRowLimit` (`SPO1178`), and raise `ISpoObjectSpace.BulkExecuted` with the affected row count.
 
-Not covered: audit levels, who-changed-what reports, built-in per-row bulk/raw-write audit entries and retention. They belong to the planned audit trail (D-92, step F15). For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).
+Not covered: audit levels, who-changed-what reports, built-in per-row bulk/raw-write audit entries and retention. They belong to the planned audit trail. For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).

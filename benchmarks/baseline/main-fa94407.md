@@ -1,8 +1,8 @@
-## Baseline: main at fa94407 (P1.F6a.1)
+## Baseline: main at fa94407
 
-Commit `fa94407` with P1.F6a.1 (Dapper methods map to the plain `BenchmarkRow` class instead of `BenchmarkItem`, so Dapper no longer pays for FrankenSPO's setter change tracking). Runner: a developer workstation (AMD Ryzen 7 4800H, 16 logical cores), Linux, .NET 10.0.14, BenchmarkDotNet 0.15.8, short job, JSON exporter. Run on 2026-11-10 with the same commands and the same one-rerun rule as the `benchmark-gate` workflow; a slower case shows its rerun ratio. Single run, not an average: a short job on a shared machine is noisy. **Reference only: not gated, not a claim.**
+Commit `fa94407` with a benchmark change (Dapper methods map to the plain `BenchmarkRow` class instead of `BenchmarkItem`, so Dapper no longer pays for Frelis SPO's setter change tracking). Runner: a developer workstation (AMD Ryzen 7 4800H, 16 logical cores), Linux, .NET 10.0.14, BenchmarkDotNet 0.15.8, short job, JSON exporter. Run on 2026-11-10 with the same commands and the same one-rerun rule as the `benchmark-gate` workflow; a slower case shows its rerun ratio. Single run, not an average: a short job on a shared machine is noisy. **Reference only: not gated, not a claim.**
 
-Medians from BenchmarkDotNet. A ratio below 1 means FrankenSPO is faster. Gate: FrankenSPO/EF Core must not be more than 5 % above 1 (D-108); a slower case is rerun once and the rerun decides. Dapper is reported, never gated.
+Medians from BenchmarkDotNet. A ratio below 1 means FrankenSPO is faster. Gate: FrankenSPO/EF Core must not be more than 5 % above 1; a slower case is rerun once and the rerun decides. Dapper is reported, never gated.
 
 | Scenario | FrankenSPO | EF Core | FrankenSPO / EF Core | Rerun ratio | Dapper | FrankenSPO / Dapper | Result |
 |---|---:|---:|---:|---:|---:|---:|---|

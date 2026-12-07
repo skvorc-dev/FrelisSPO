@@ -120,7 +120,7 @@ Source: the `Builder` helper in `NamingConventionTests`.
 | `HTTPServer` | `http_server` | `httpserver` | same |
 | `Url2Fa` | `url2_fa` | `url2fa` | same |
 
-`SpoNamingConvention.None` is the default and keeps the C# names. `SnakeCase` puts underscores before word boundaries (D-48), while `LowerCase` lowers all letters without separators (`LastPlayed` → `lastplayed`, D-56). The naming convention is part of the model, so every ObjectSpace from that model uses the same names.
+`SpoNamingConvention.None` is the default and keeps the C# names. `SnakeCase` puts underscores before word boundaries, while `LowerCase` lowers all letters without separators (`LastPlayed` → `lastplayed`). The naming convention is part of the model, so every ObjectSpace from that model uses the same names.
 
 ## Choose a table name
 
@@ -130,19 +130,19 @@ A table name follows the convention unless the entity sets its own name. An expl
 [SpoEntity("7a2c9e41-0b3d-4f58-9e6a-1d4c8b2f7e90", Table = "media_items")]
 public partial class MediaItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial DateTime? LastPlayed { get; set; }
-    [SpoField(3)] public partial int DurationMs { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public DateTime? LastPlayed { get => field; set => SetPropertyValue(nameof(LastPlayed), ref field, value); }
+    [SpoField(3)] public int DurationMs { get => field; set => SetPropertyValue(nameof(DurationMs), ref field, value); }
 }
 ```
 
 Source: `NamingConventionTests.cs`. With `SnakeCase`, `MediaItem` maps to the table `media_items`, its columns to `last_played` and `duration_ms`.
 
-A property can name its column explicitly with `[SpoColumn("name")]` (D-52). The explicit name wins over the convention and is validated as an identifier (SPO1003). It applies to the entity's own properties. The base columns (`Id`, `CreatedAt`, `ModifiedAt`, `IsDeleted`, `DeletedAt`, `Version`) are renamed per entity with `[SpoBaseObject(ModifiedAtColumn = "updated_at")]`, or for the whole model with `UseBaseObject(o => o.Column(SpoBaseColumn.ModifiedAt, "updated_at"))`. The entity's name wins over the model's, and both win over the convention (D-52).
+A property can name its column explicitly with `[SpoColumn("name")]`. The explicit name wins over the convention and is validated as an identifier (SPO1003). It applies to the entity's own properties. The base columns (`Id`, `CreatedAt`, `ModifiedAt`, `IsDeleted`, `DeletedAt`, `Version`) are renamed per entity with `[SpoBaseObject(ModifiedAtColumn = "updated_at")]`, or for the whole model with `UseBaseObject(o => o.Column(SpoBaseColumn.ModifiedAt, "updated_at"))`. The entity's name wins over the model's, and both win over the convention.
 
 ## Table prefixes
 
-When several applications or modules share one database, table prefixes separate them (D-56):
+When several applications or modules share one database, table prefixes separate them:
 
 1. **Application prefix** (`SpoModelBuilder.UseTablePrefix("app_")`): configured per deployment.
 2. **Entity prefix** (`[SpoEntity(TablePrefix = "crm_")]`): set by the entity's developer.
@@ -176,8 +176,8 @@ Two properties of one entity that map to the same column name fail activation wi
 [SpoEntity("e9f5c3ba-6d28-4a10-8c4e-0b7f2d1a6e53")]
 public partial class ClashingNames : SPOBaseObject
 {
-    [SpoField(1)] public partial int HTTPServer { get; set; }
-    [SpoField(2)] public partial int HttpServer { get; set; }
+    [SpoField(1)] public int HTTPServer { get => field; set => SetPropertyValue(nameof(HTTPServer), ref field, value); }
+    [SpoField(2)] public int HttpServer { get => field; set => SetPropertyValue(nameof(HttpServer), ref field, value); }
 }
 ```
 
@@ -185,7 +185,7 @@ Source: `NamingConventionTests.cs`. `ColumnNamesThatCollideAreRejectedAtActivati
 
 ## Register SQL functions and collations on every connection
 
-A database can depend on SQL functions or collations that only the application provides, for example an index on `app_lower(Name)` or a column declared `COLLATE app_collation`. SQLite needs them on every connection that touches such a table, Frelis SPO's included. Register them in a hook that the provider runs on each connection it opens (D-57):
+A database can depend on SQL functions or collations that only the application provides, for example an index on `app_lower(Name)` or a column declared `COLLATE app_collation`. SQLite needs them on every connection that touches such a table, Frelis SPO's included. Register them in a hook that the provider runs on each connection it opens:
 
 ```csharp
 var provider = new SqliteProvider(o => o.OnConnectionOpened(connection =>
@@ -201,9 +201,9 @@ This is a trust boundary. The hook runs your code with full access to the connec
 
 ## Storage formats
 
-`UseStorageFormats` chooses how a model stores GUIDs, enums, `DateTimeOffset`, `DateTime` and `decimal`. The defaults are the D-44 formats, so an existing database needs nothing. A format is part of the model: `CheckOnly` checks it against the database and rejects a database written in another format (D-50, D-52).
+`UseStorageFormats` chooses how a model stores GUIDs, enums, `DateTimeOffset`, `DateTime` and `decimal`. The defaults are the standard formats, so an existing database needs nothing. A format is part of the model: `CheckOnly` checks it against the database and rejects a database written in another format.
 
-A format applies only where the provider has no native type for the value (D-153). On PostgreSQL and SQL Server a `Guid` stays `uuid` / `uniqueidentifier`, a `DateTime` or `DateTimeOffset` stays the native timestamp type, and a `decimal` stays `numeric` / `decimal`, whatever the format says. So one model configuration works on every provider (`NativeTypeFormatTests.TextFormatsFitADatabaseCreatedWithoutThemWhereTheProviderHasNativeTypes`). Enum formats apply on every provider:
+A format applies only where the provider has no native type for the value. On PostgreSQL and SQL Server a `Guid` stays `uuid` / `uniqueidentifier`, a `DateTime` or `DateTimeOffset` stays the native timestamp type, and a `decimal` stays `numeric` / `decimal`, whatever the format says. So one model configuration works on every provider (`NativeTypeFormatTests.TextFormatsFitADatabaseCreatedWithoutThemWhereTheProviderHasNativeTypes`). Enum formats apply on every provider:
 
 ```csharp
 new SpoModelBuilder().AddModule<TModule>()
@@ -240,14 +240,14 @@ Each format has its own rules, and the tests check them:
 
 ## Lite objects
 
-A `SPOLiteObject<TKey>` entity has its `Id` and its own properties only. It has no audit columns, no soft delete and no version. `Delete` removes the row, and the row is gone after the save (D-50, D-110):
+A `SPOLiteObject<TKey>` entity has its `Id` and its own properties only. It has no audit columns, no soft delete and no version. `Delete` removes the row, and the row is gone after the save:
 
 ```csharp
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e51")]
 public partial class LiteNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 ```
 
@@ -261,7 +261,7 @@ Source: `LiteObjectSaveTests`, the `LiteNote` class.
 
 ## Switch SPOBaseObject features
 
-A model can switch off soft delete and versioning for every `SPOObject<TKey>` and `SPOBaseObject` entity, and an entity can switch either on or off for itself with `[SpoSoftDelete(bool)]` and `[SpoVersioning(bool)]`. The model setting applies to every switch an entity does not name (D-52, D-77). Lite objects have neither switch (D-110). Audit times cannot be switched off:
+A model can switch off soft delete and versioning for every `SPOObject<TKey>` and `SPOBaseObject` entity, and an entity can switch either on or off for itself with `[SpoSoftDelete(bool)]` and `[SpoVersioning(bool)]`. The model setting applies to every switch an entity does not name. Lite objects have neither switch. Audit times cannot be switched off:
 
 ```csharp
 new SpoModelBuilder().AddModule<TModule>()
@@ -274,7 +274,7 @@ new SpoModelBuilder().AddModule<TModule>()
 [SpoSoftDelete(false)]
 public partial class Gizmo : SPOBaseObject
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 ```
 
@@ -284,15 +284,15 @@ A switched-off column is not in the schema, so `CheckOnly` expects a database wi
 
 ## Map columns
 
-A property can name its column with `[SpoColumn]`, and a base column can be renamed for one entity or for the whole model (D-52):
+A property can name its column with `[SpoColumn]`, and a base column can be renamed for one entity or for the whole model:
 
 ```csharp
 [SpoEntity("5e1c7a20-3b8d-4f61-9a2e-0c4d6b8f1a01")]
 public partial class Track : SPOBaseObject
 {
-    [SpoField(1)][SpoColumn("title_text")] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial int DurationMs { get; set; }
-    [SpoField(3)][SpoColumn("order")] public partial int Position { get; set; }
+    [SpoField(1)][SpoColumn("title_text")] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public int DurationMs { get => field; set => SetPropertyValue(nameof(DurationMs), ref field, value); }
+    [SpoField(3)][SpoColumn("order")] public int Position { get => field; set => SetPropertyValue(nameof(Position), ref field, value); }
 }
 ```
 
@@ -302,7 +302,7 @@ Source: `ColumnNameTests`, the `Track` class. An explicit name is used exactly a
 [SpoBaseObject(ModifiedAtColumn = "updated_at")]
 public partial class Invoice : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 new SpoModelBuilder().AddModule<BaseColumnModule>()
@@ -362,7 +362,7 @@ These are planned. Planned means unavailable: do not rely on them.
 
 - Storage formats other than the ones listed under [Storage formats](#storage-formats).
 - Composite primary keys. Not planned in this version.
-- Mapping a hierarchy onto an existing type column of another product, and an existing database that already stores a hierarchy in another shape (step F20). `CheckOnly` of a model with an [inheritance hierarchy](inheritance.md) or a [complex value type](value-types.md) names the missing `spo_type` column, derived column, own table or member column.
+- Mapping a hierarchy onto an existing type column of another product, and an existing database that already stores a hierarchy in another shape. `CheckOnly` of a model with an [inheritance hierarchy](inheritance.md) or a [complex value type](value-types.md) names the missing `spo_type` column, derived column, own table or member column.
 
 ## Gradual migration from existing data access (experimental)
 

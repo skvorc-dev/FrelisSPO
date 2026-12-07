@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>FrankenSPO SQL Server provider (Microsoft.Data.SqlClient). In development and not complete (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO SQL Server provider (Microsoft.Data.SqlClient). In development and not complete (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />

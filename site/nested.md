@@ -152,7 +152,7 @@ A child never writes to the database and never assigns numbers, so these are ref
 
 Other limits:
 
-- **Files and images (step F5d) are not wired.** F5d has no code yet, so a child cannot stage a file and nothing moves to the parent at the merge. The wiring comes with F5d.
+- **Files and images are not wired.** A child cannot stage a file and nothing moves to the parent at the merge; the wiring is planned.
 - A conflict is found at the child commit, not while editing.
 - Dialog controllers, OK and Cancel buttons and other UI helpers are not part of Frelis SPO.
 

@@ -93,7 +93,7 @@ migration steps started at once never both apply.
 
 ## A database per tenant: layers resolved at run time
 
-Experimental (card P1.F10.13). A layer can choose its database each time an ObjectSpace is created, from the ObjectSpace's
+Experimental. A layer can choose its database each time an ObjectSpace is created, from the ObjectSpace's
 execution context. Register it with a resolver instead of a provider:
 
 ```csharp

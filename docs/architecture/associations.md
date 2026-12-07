@@ -1,16 +1,13 @@
 # Associations
 
-**Status: tested** on SQLite and PostgreSQL, with the SQL Server wrappers in place (step F5c, D-83). Built: declaring by
+**Status: tested** on SQLite and PostgreSQL, with the SQL Server wrappers in place. Built: declaring by
 association name, the reference property as the stored field, live collections, lazy and batched loading with a strict mode,
 aggregated children, many-to-many through a generated link table, the guard in front of a real delete, and cycles with an
-optional reference. User guide: [site/associations.md](../../site/associations.md). Step file:
-P1-F5c.
+optional reference. User guide: [site/associations.md](../../site/associations.md).
 
 ## Purpose
 
-States how entities refer to each other, how related objects are loaded, changed, saved and deleted, so that every later
-step builds on one design. Decisions: D-63 (foreign keys, save order, soft delete on loads), D-66 (one-to-one), D-83 (the
-association model of step F5c), D-147 (what a load hook may read). Related: [keys](keys.md), [tracking](tracking.md),
+States how entities refer to each other, how related objects are loaded, changed, saved and deleted, so that the code builds on one design. Related: [keys](keys.md), [tracking](tracking.md),
 [entity model](entity-model.md) (hooks).
 
 Goals, in order: no reflection on the mapping path (metadata and accessors come from the generator); one stored truth per
@@ -28,7 +25,7 @@ owns (`CheckOnly`).
 ```csharp
 public partial class Invoice : SPOBaseObject
 {
-    [SpoField(1), SpoAssociation("Invoice-Customer")] public partial Customer Customer { get; set; }
+    [SpoField(1), SpoAssociation("Invoice-Customer")] public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
 
     [SpoKeyOf(nameof(Customer))] public partial Guid CustomerId { get; }
 
@@ -61,7 +58,7 @@ class and entity ID, the field number of the reference that stores the link (emp
 - **Reference column:** a foreign key to the target's `Id` without `ON DELETE`, and a plain index (`ix_<table>_<column>`) so
   the rows that refer to a target are found without a scan. A `Unique` reference gets a unique index instead
   (`ux_<table>_<column>`); on a class with soft delete it covers only the rows that are not soft-deleted, so a soft-deleted
-  dependent does not block a new one (card P1.F8.2a).
+  dependent does not block a new one.
 - **Link table** of a many-to-many association: named from the model's table prefix and the association name (what is not a
   letter, a digit or an underscore is dropped); two columns named after the classes, each with the key type of its class; the
   pair is the primary key; one foreign key per column; an index on the second column. The class whose name sorts first holds
@@ -69,7 +66,7 @@ class and entity ID, the field number of the reference that stores the link (emp
 - **Snapshot:** a reference is recorded by its field number and its target's entity ID, an index by field numbers (one with a condition also by
   its uniqueness and its terms), a link table by its association name. Sections that a model does not use are not written, so its hash does not change.
 - **`CheckOnly`** asks for the reference column, for the link table and for the indexes above, by name and shape (columns,
-  order, uniqueness, condition; D-130, card P1.F8.2a). It requires no foreign key, and Frelis SPO adds nothing to a table it
+  order, uniqueness, condition). It requires no foreign key, and Frelis SPO adds nothing to a table it
   did not create.
 
 ## In memory
@@ -97,7 +94,7 @@ A reference is stored inside its object as the key plus, when it is known, the t
 association path and chunk of keys (`WHERE key IN (…)`, split under the provider's parameter limit and padded to a bucket of
 1, 2, 4 … 64 keys, then steps of 128, on SQLite and SQL Server, so a list of any length is one of a few statement texts; one array
 parameter on PostgreSQL), through the identity map: a tracked instance wins with its values, and a child belongs to the owner its
-reference names in memory. A many-to-many load is the same path with a join to the link table. From step F10 the filter
+reference names in memory. A many-to-many load is the same path with a join to the link table. The filter
 pipeline sits on this path, so tenant, company and row restrictions cover every load
 ([security and tenancy](security-and-tenancy.md)).
 
@@ -120,7 +117,7 @@ every reference and collection of the class was batched.
 **Where a read never loads** (`SPO1033` in both modes): a read-only object, an object made with `new`, and an object whose
 ObjectSpace was disposed.
 
-**From hooks** (D-147). `OnLoaded` and `ObjectLoaded` run once the rows of a statement are read (every `OnLoading` first,
+**From hooks**. `OnLoaded` and `ObjectLoaded` run once the rows of a statement are read (every `OnLoading` first,
 then every `OnLoaded`, in row order), so they may read through the ObjectSpace; a read from `OnLoading` is `SPO1085`. A lazy
 read from `OnSaving`, `ObjectSaving` and the other hooks that may read is allowed; from `OnSavingServer` it runs inside the
 commit's transaction.
@@ -128,7 +125,7 @@ commit's transaction.
 **Browser.** A lazy read is a sync database call: in a single-threaded browser host it is `SPO1091`, which names the async
 form.
 
-**Soft delete on loads** (D-63). A reference loads its target also when the target is soft-deleted: a reference that read as
+**Soft delete on loads**. A reference loads its target also when the target is soft-deleted: a reference that read as
 null would look like a broken row. A collection hides soft-deleted children unless the query used `IncludeDeleted()`.
 
 ## Queries
@@ -139,11 +136,11 @@ null would look like a broken row. A collection hides soft-deleted children unle
 - `Query(parent, x => x.Collection)` is an `IQueryable` of the children restricted to the parent: it composes and runs in
   SQL, and loads nothing into the collection.
 - A `Join` on keys into a read-only shape works with or without a declared association.
-- Not yet: a field of the target other than its key, and conditions over children (card P1.F18.11).
+- Not yet: a field of the target other than its key, and conditions over children.
 
 ## Saving
 
-- **Order** (D-63): a target is written before the rows that refer to it, and referring rows are deleted before their
+- **Order**: a target is written before the rows that refer to it, and referring rows are deleted before their
   target. Unrelated rows keep their order.
 - **Cycles:** two new objects may refer to each other when at least one of the references is optional. The rows of a cycle
   are inserted last, ordered by their required references; an optional reference to a row that is inserted later is left
@@ -183,10 +180,10 @@ comparisons). The exception of the guard names classes and keys, never values.
 
 ## What later steps add
 
-Child ObjectSpaces, with their collections, links and owned objects (step F5b); files as
-owned rows (step F5d); delayed and alias properties and the repeated-statement warning (step F5e); tenant, company and row
-filters on the keyed-load path and on link tables (step F10); conditions over children in queries (card P1.F18.11); existing
-link tables with a chosen name (step F20).
+Child ObjectSpaces, with their collections, links and owned objects; files as
+owned rows; delayed and alias properties and the repeated-statement warning; tenant, company and row
+filters on the keyed-load path and on link tables; conditions over children in queries; existing
+link tables with a chosen name.
 
 ## Not in scope
 

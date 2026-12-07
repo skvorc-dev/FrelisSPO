@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <!-- dotnet publish -c Release -r linux-x64 -p:SampleAot=true publishes a native AOT build (P1.F9.4). -->
+    <!-- dotnet publish -c Release -r linux-x64 -p:SampleAot=true publishes a native AOT build. -->
     <PublishAot Condition="'$(SampleAot)' == 'true'">true</PublishAot>
   </PropertyGroup>
   <ItemGroup>
@@ -10,7 +10,7 @@
     <ProjectReference Include="../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
     <ProjectReference Include="../SpoExample.Module/SpoExample.Module.csproj" />
-    <!-- In the repository the generator comes as a project; from packages it arrives inside the Core package. It registers the referenced provider packages by key (P1.F9.2). -->
+    <!-- In the repository the generator comes as a project; from packages it arrives inside the Core package. It registers the referenced provider packages by key. -->
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

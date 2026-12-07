@@ -1,4 +1,4 @@
-# Middle tier client platforms (P1.F26.13)
+# Middle tier client platforms
 
 One round trip, run on every client platform of `Frelis.SPO.MiddleTier.Client`: open a remote ObjectSpace, create and commit a
 `PlatformTicket` (the server assigns its number), read it back, and ask `outcome`. The projects are **not** in `FrankenSPO.slnx`
@@ -19,4 +19,4 @@ scripts/platforms/android-build.sh     # needs the android workload; --aot for t
 ```
 
 Why a sample folder and not `tests/`: the projects are applications that a person can also start by hand, and
-`Microsoft.AspNetCore.Components.WebAssembly` is a build-only package of the Blazor sample (D-102: no package reaches a shipped library).
+`Microsoft.AspNetCore.Components.WebAssembly` is a build-only package of the Blazor sample (no package reaches a shipped library).

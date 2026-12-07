@@ -3,9 +3,9 @@
 <!-- spo-feature: transactions, optimistic_concurrency, explicit_transactions, row_locks -->
 Since `0.1.0-alpha.1`
 
-> **Alpha API.** This page shows `0.1.0-alpha.3`. Transaction blocks and row locks are experimental (D-86): their shape may still change before the first preview.
+> **Alpha API.** This page shows `0.1.0-alpha.3`. Transaction blocks and row locks are experimental: their shape may still change before the first preview.
 
-Each `CommitChanges` (and `CommitChangesAsync`) is one database transaction: all of its inserts, updates and deletes commit together, or none of them does (decision D-29). To run several commits and reads as one unit, put them in a block of `ExecuteInTransaction`. Inside a block, `GetForUpdate` reads a row and locks it. Examples below are copied from the tests named under each one.
+Each `CommitChanges` (and `CommitChangesAsync`) is one database transaction: all of its inserts, updates and deletes commit together, or none of them does. To run several commits and reads as one unit, put them in a block of `ExecuteInTransaction`. Inside a block, `GetForUpdate` reads a row and locks it. Examples below are copied from the tests named under each one.
 
 ## One commit is one transaction
 
@@ -78,7 +78,7 @@ The test uses an internal fault injection seam to make the commit fail. Applicat
 
 ## Version conflicts: SPO1017
 
-Every row of an `SPOObject<TKey>` or `SPOBaseObject` entity has a `Version`, unless versioning is switched off with `UseVersioning(false)` or `[SpoVersioning(false)]` (see [Querying](querying.md)). A `SPOLiteObject<TKey>` has no version (D-31, D-110). The version starts at 1 on insert and increments on every update and delete (except an update of only [fields that do not move it](#fields-that-do-not-move-the-row-version)). A commit whose row was changed or deleted by someone else since it was read fails with `SpoConcurrencyException` (`SPO1017`) and writes nothing. The exception names the entity and the key, and its `Object` is the tracked object whose check failed. The loser's pending changes are kept, and its in-memory version does not move on until a commit succeeds.
+Every row of an `SPOObject<TKey>` or `SPOBaseObject` entity has a `Version`, unless versioning is switched off with `UseVersioning(false)` or `[SpoVersioning(false)]` (see [Querying](querying.md)). A `SPOLiteObject<TKey>` has no version. The version starts at 1 on insert and increments on every update and delete (except an update of only [fields that do not move it](#fields-that-do-not-move-the-row-version)). A commit whose row was changed or deleted by someone else since it was read fails with `SpoConcurrencyException` (`SPO1017`) and writes nothing. The exception names the entity and the key, and its `Object` is the tracked object whose check failed. The loser's pending changes are kept, and its in-memory version does not move on until a commit succeeds.
 
 ```csharp
 using (var first = model.OpenObjectSpace(connectionString))
@@ -110,9 +110,9 @@ A view counter or a "last viewed" time makes every other writer's save conflict,
 [SpoEntity("9d5b1c27-6a0f-4f0e-9b2a-5b3e7c1d4a01")]
 public partial class Page : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoNotVersioned] public partial int Views { get; set; }
-    [SpoField(3), SpoNotVersioned] public partial DateTime? LastViewedAt { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoNotVersioned] public int Views { get => field; set => SetPropertyValue(nameof(Views), ref field, value); }
+    [SpoField(3), SpoNotVersioned] public DateTime? LastViewedAt { get => field; set => SetPropertyValue(nameof(LastViewedAt), ref field, value); }
 }
 ```
 
@@ -275,7 +275,7 @@ For an object the ObjectSpace already tracks:
 
 The one difference to remember: on SQL Server a request for `Exclusive` is granted while another transaction holds `Shared`; the change behind it then waits for the shared lock. On PostgreSQL the request itself waits. On both, two transactions that hold `Exclusive` cannot exist at once, and nobody changes a row that is locked in either mode.
 
-On every provider an `Exclusive` lock leaves foreign-key checks alone: another transaction can insert a row that refers to the locked row, because the `Id` of a row never changes (D-110).
+On every provider an `Exclusive` lock leaves foreign-key checks alone: another transaction can insert a row that refers to the locked row, because the `Id` of a row never changes.
 
 Sources: `GetForUpdateTests`, `RowLockTests` (PostgreSQL and SQL Server, with two real connections), golden SQL `row-locks.sql` of each provider.
 
@@ -312,7 +312,7 @@ Source: `SqliteWriteLockTests`.
 ## Not covered
 
 - Locking the rows of a query result or a list of keys; table locks; advisory locks.
-- Retrying a plain `CommitChanges`, and retrying after a lost connection (step F23).
+- Retrying a plain `CommitChanges`, and retrying after a lost connection.
 - Blocks on a nested or a remote ObjectSpace (later steps).
 - Distributed transactions across databases.
 - Reads that see changes pending in the ObjectSpace: queries read the database, as `Count` does (see [Querying](querying.md)).

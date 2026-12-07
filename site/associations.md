@@ -3,7 +3,7 @@
 <!-- spo-feature: associations, lazy_loading -->
 Since `0.1.0-alpha.1`
 
-> **Alpha API.** This page shows the association model of `0.1.0-alpha.3` (D-83, step F5c). It replaces the one of
+> **Alpha API.** This page shows the association model of `0.1.0-alpha.3`. It replaces the one of
 > `0.1.0-alpha.2`; the release notes list what was removed and what replaces it.
 
 **Status: tested on SQLite and PostgreSQL.** References, collections, one-to-one, many-to-many, aggregated children, lazy and
@@ -16,7 +16,7 @@ entities, shortened to the members shown. The tests named after each part are th
 ## Declaring associations
 
 An association has a **name**. The two ends carry the same name in `[SpoAssociation("…")]` and are paired by it. Both are
-`partial` properties that the source generator implements, so nothing is intercepted at run time.
+properties: a reference has a setter that calls `SetPropertyValue`, and a collection is a get-only `partial` property (or `GetCollection`) that the source generator implements, so nothing is intercepted at run time.
 
 ### A reference and its collection
 
@@ -24,7 +24,7 @@ An association has a **name**. The two ends carry the same name in `[SpoAssociat
 [SpoEntity("3c0a1f7e-5b2d-4e8a-9f61-7d2c4b8e0a15")]
 public partial class Customer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("Order-Customer")] public partial SpoCollection<Order> Orders { get; }
 }
@@ -32,7 +32,7 @@ public partial class Customer : SPOBaseObject
 [SpoEntity("3c0a1f7e-5b2d-4e8a-9f61-7d2c4b8e0a16")]
 public partial class Order : SPOBaseObject
 {
-    [SpoField(1), SpoAssociation("Order-Customer")] public partial Customer Customer { get; set; }
+    [SpoField(1), SpoAssociation("Order-Customer")] public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
 
     [SpoKeyOf(nameof(Customer))] public partial Guid CustomerId { get; }
 }
@@ -53,7 +53,7 @@ Sources: `ReferenceColumnTests.AReferenceIsOneColumnWithTheTargetsKeyTypeAndTheN
 
 ### Written by hand
 
-Both ends can also be written without `partial`, in the style of D-76 (`GetCollection`, `GetPropertyValue`, `SetPropertyValue`); the two styles mix freely, also across the two ends of one association. The metadata, the loading and the tracking are the same.
+A collection can also be written with `GetCollection`, and a reference without a backing field (`GetPropertyValue` and `SetPropertyValue`); the styles mix freely, also across the two ends of one association. The metadata, the loading and the tracking are the same.
 
 ```csharp
 [SpoAssociation("Order-Customer")]
@@ -67,7 +67,7 @@ public Customer? Customer
 }
 ```
 
-A reference may also keep its target in a backing field of its own (D-180); it is filled when its owner loads, see below and [tracking](tracking.md). A setter that passes something else by `ref` (not a field of the class with the property's type) is `SPO0095`. Source: `HandWrittenAssociationTests`.
+A reference may also keep its target in a backing field of its own; it is filled when its owner loads, see below and [tracking](tracking.md). A setter that passes something else by `ref` (not a field of the class with the property's type) is `SPO0095`. Source: `HandWrittenAssociationTests`.
 
 #### A reference with a backing field
 
@@ -96,7 +96,7 @@ Source: `BackingFieldReferenceTests` (Conformance, local and remote) and `Backin
 ### One-to-one
 
 ```csharp
-[SpoField(1), SpoAssociation("Passport-Customer", Unique = true)] public partial Customer Customer { get; set; }
+[SpoField(1), SpoAssociation("Passport-Customer", Unique = true)] public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
 ```
 
 `Unique = true` on the reference puts a unique index on its column instead of the plain index: at most one passport per
@@ -109,7 +109,7 @@ second reference. Source: `ReferenceColumnTests.AOneToOneReferenceAllowsOneRowPe
 A class may hold both ends of an association with itself: `Parent` and `Children` under one name.
 
 ```csharp
-[SpoField(2), SpoAssociation("Category-Tree")] public partial Category? Parent { get; set; }
+[SpoField(2), SpoAssociation("Category-Tree")] public Category? Parent { get => field; set => SetPropertyValue(nameof(Parent), ref field, value); }
 
 [SpoAssociation("Category-Tree")] public partial SpoCollection<Category> Children { get; }
 ```

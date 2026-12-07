@@ -18,7 +18,7 @@ A provider that is still being brought up can list known failures: give the envi
 `IReadOnlyDictionary<string, string> KnownFailures` from `Suite.TestName` to the reason. Those tests are skipped with
 "Known failure: <reason>"; keep the list in that one place and delete entries as the tests start to pass.
 
-## Running the suites remotely (card P1.F26.12a)
+## Running the suites remotely
 
 `tests/Frelis.SPO.Tests.Remote` runs the same suites through the middle tier: a `RemoteFixture` wraps a provider's fixture, and its
 `RemoteDatabase` serves each model a suite opens from an in-process ASP.NET Core test server over the same real database. The ObjectSpace
@@ -49,7 +49,7 @@ or `[ConformanceTheory]`, never plain `[Fact]`, so that they can be skipped by n
 
 With `SPO_REMOTE_DIAG` set to a file path, the test servers append their errors (the exception behind an `SPO1225`) to that file.
 
-### The remote tier's own tests (card P1.F26.12b)
+### The remote tier's own tests
 
 `tests/Frelis.SPO.Tests.Remote` also holds abstract classes that only make sense over the wire; each provider derives them in
 `*RemoteTierTests.cs`:

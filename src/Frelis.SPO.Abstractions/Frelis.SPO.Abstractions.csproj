@@ -5,7 +5,7 @@
     <IsTrimmable>true</IsTrimmable>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
-    <Description>FrankenSPO abstractions: entity attributes, metadata, the ObjectSpace and provider contracts. In development (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO abstractions: entity attributes, metadata, the ObjectSpace and provider contracts. In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Core" />

@@ -3,8 +3,8 @@
 <!-- spo-feature: middle_tier -->
 Since `0.1.0-alpha.4.2`
 
-The middle tier lets a .NET client use the same ObjectSpace API against a server instead of a database (step F26, D-163, D-164).
-It is experimental and part of `0.1.0-alpha.4.2` (D-172); the API may still change. This page holds the member table that the repository's tests keep complete: every member of `ISpoObjectSpace`
+The middle tier lets a .NET client use the same ObjectSpace API against a server instead of a database.
+It is experimental and part of `0.1.0-alpha.4.2`; the API may still change. This page holds the member table that the repository's tests keep complete: every member of `ISpoObjectSpace`
 and of the query surface has one row.
 
 `local` works in the client as it does against a database, `read` and `commit` go to the server, and `refused` throws `SPO1216` on a remote client before anything is sent. A named server action does such work on the server.
@@ -31,11 +31,11 @@ The server's model calls `UseMiddleTierRequestLog()`, which adds the request log
 | `CancellationToken` | local |  |
 | `Cancel` | local |  |
 | `CreateObject` | local |  |
-| `CreateNestedObjectSpace` | local | A child lives on the client only: it copies the parent's objects and reads through the parent's seam; its commit merges into the parent and sends nothing, and only the root commits to the server (cards P1.F5b.1 and P1.F5b.2b, D-82). |
+| `CreateNestedObjectSpace` | local | A child lives on the client only: it copies the parent's objects and reads through the parent's seam; its commit merges into the parent and sends nothing, and only the root commits to the server. |
 | `Parent` | local |  |
 | `IsNested` | local |  |
 | `IsNonPersistent` | local |  |
-| `CreateNonPersistentObjectSpace` | local | A non-persistent ObjectSpace lives on the client only: it reads through its link's seam like a child, its commit accepts the changes in memory and sends nothing (card P1.F5b.5). |
+| `CreateNonPersistentObjectSpace` | local | A non-persistent ObjectSpace lives on the client only: it reads through its link's seam like a child, its commit accepts the changes in memory and sends nothing. |
 | `Delete` | local |  |
 | `Restore` | local |  |
 | `Rollback` | local |  |
@@ -140,10 +140,10 @@ The server's model calls `UseMiddleTierRequestLog()`, which adds the request log
 | `CommitChanges` | commit |  |
 | `CommitChangesAsync` | commit |  |
 | `Purge` | refused |  |
-| `AuditReason` | local | sent with the commit; the server checks it again (card P1.F26.47) |
-| `AuditCorrelationId` | local | sent with the commit; the server checks it again (card P1.F26.47) |
-| `Audit` | refused | the audit trail is read, sealed, verified and purged on the server; a remote client is refused before any call (cards P1.F15.10 to P1.F15.13) |
-| `LoadDelayed` | refused | a delayed property (`[SpoDelayed]`) is not carried by the middle tier yet (card P1.F5e.1); the server withholds its value, so the client reads it as not granted (`SPO1169`) |
+| `AuditReason` | local | sent with the commit; the server checks it again |
+| `AuditCorrelationId` | local | sent with the commit; the server checks it again |
+| `Audit` | refused | the audit trail is read, sealed, verified and purged on the server; a remote client is refused before any call |
+| `LoadDelayed` | refused | a delayed property (`[SpoDelayed]`) is not carried by the middle tier yet; the server withholds its value, so the client reads it as not granted (`SPO1169`) |
 | `LoadDelayedAsync` | refused |  |
 | `GetForUpdate` | refused |  |
 | `GetForUpdateAsync` | refused |  |

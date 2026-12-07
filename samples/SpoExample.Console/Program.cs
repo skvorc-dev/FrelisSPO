@@ -305,7 +305,7 @@ internal static class Program
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Rollback SaveChanges failed: {ex.Message}");
+                Console.WriteLine($"Rollback CommitChanges failed: {ex.Message}");
             }
 
             using var after = OpenSpace(model, spaceConnectionString);

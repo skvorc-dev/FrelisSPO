@@ -1,6 +1,6 @@
 # Comparison Benchmark Results Layout
 
-This directory holds the raw and summarized output of the comparison benchmark suite (`benchmarks/Comparison.slnx`, card P1.F13.2, D-96).
+This directory holds the raw and summarized output of the comparison benchmark suite (`benchmarks/Comparison.slnx`).
 
 ## Directory Layout
 

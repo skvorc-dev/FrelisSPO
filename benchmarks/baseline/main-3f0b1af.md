@@ -1,8 +1,8 @@
 ## Baseline: main at 3f0b1af
 
-Commit `3f0b1af`, after P1.F2.9 (typed connection path) and the SQLite schema-check-once change. Runner: a developer workstation (AMD Ryzen 7 4800H, 16 logical cores), Linux, .NET 10.0.14, BenchmarkDotNet 0.15.8, short job, JSON exporter. Run on 2026-11-10 with the same commands as the `benchmark-gate` workflow; no case was slower than EF Core, so there was no rerun. Single run, not an average: a short job on a shared machine is noisy. **Reference only: not gated, not a claim.**
+Commit `3f0b1af`, after the typed connection path and the SQLite schema-check-once change. Runner: a developer workstation (AMD Ryzen 7 4800H, 16 logical cores), Linux, .NET 10.0.14, BenchmarkDotNet 0.15.8, short job, JSON exporter. Run on 2026-11-10 with the same commands as the `benchmark-gate` workflow; no case was slower than EF Core, so there was no rerun. Single run, not an average: a short job on a shared machine is noisy. **Reference only: not gated, not a claim.**
 
-Medians from BenchmarkDotNet. A ratio below 1 means FrankenSPO is faster. Gate: FrankenSPO/EF Core must not be more than 5 % above 1 (D-108); a slower case is rerun once and the rerun decides. Dapper is reported, never gated.
+Medians from BenchmarkDotNet. A ratio below 1 means FrankenSPO is faster. Gate: FrankenSPO/EF Core must not be more than 5 % above 1; a slower case is rerun once and the rerun decides. Dapper is reported, never gated.
 
 | Scenario | FrankenSPO | EF Core | FrankenSPO / EF Core | Rerun ratio | Dapper | FrankenSPO / Dapper | Result |
 |---|---:|---:|---:|---:|---:|---:|---|

@@ -11,7 +11,7 @@ body:
     id: product
     attributes:
       label: Product
-      placeholder: e.g. EF Core, Dapper, linq2db, NHibernate, RepoDB, FreeSql, SqlSugar, NPoco, FrankenSPO
+      placeholder: e.g. EF Core, Dapper, linq2db, NHibernate, RepoDB, FreeSql, SqlSugar, NPoco, Frelis SPO
     validations:
       required: true
   - type: input

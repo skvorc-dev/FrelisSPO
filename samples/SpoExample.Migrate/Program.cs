@@ -6,7 +6,7 @@ using Frelis.SPO.Core.Model;
 using Frelis.SPO.Hosting;
 using SpoExample.Module;
 
-// The one supported way to migrate without a middle tier (D-68): an explicit step the application runs at install, at upgrade or
+// The one supported way to migrate without a middle tier: an explicit step the application runs at install, at upgrade or
 // as its own command, never at ordinary startup. The application's normal start uses SchemaMode RequireCurrent and refuses an old
 // database; this step brings the database up to date.
 var configuration = new ConfigurationBuilder()

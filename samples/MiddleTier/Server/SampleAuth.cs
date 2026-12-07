@@ -10,7 +10,7 @@ using SpoExample.Module;
 
 namespace SpoExample.MiddleTier.Server;
 
-/// <summary>The application's own sign-in: a demo user store and HS256 JWTs. Not FrankenSPO's security; the middle tier only reads the validated user.</summary>
+/// <summary>The application's own sign-in: a demo user store and HS256 JWTs. Not Frelis SPO's security; the middle tier only reads the validated user.</summary>
 public static class SampleAuth
 {
     /// <summary>The authorization policy of the <c>MarkPaid</c> action: the <c>staff</c> role.</summary>

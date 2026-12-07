@@ -24,8 +24,8 @@ is kept in.
 [SpoEntity("…"), SpoDataSubject]
 public partial class Employee : SPOBaseObject
 {
-    [SpoField(4), SpoAssociation("Employee-Passport"), SpoGdpr] public partial SpoImage? Passport { get; set; }  // the employee's key
-    [SpoField(5), SpoAssociation("Employee-Contract"), SpoPrivacy] public partial SpoFile? Contract { get; set; } // the privacy key
+    [SpoField(4), SpoAssociation("Employee-Passport"), SpoGdpr] public SpoImage? Passport { get => field; set => SetPropertyValue(nameof(Passport), ref field, value); }  // the employee's key
+    [SpoField(5), SpoAssociation("Employee-Contract"), SpoPrivacy] public SpoFile? Contract { get => field; set => SetPropertyValue(nameof(Contract), ref field, value); } // the privacy key
 }
 ```
 

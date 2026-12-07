@@ -20,8 +20,8 @@ Use `[SpoNonPersistent]` instead of `[SpoEntity]` for a class that has an `Id`, 
 [SpoNonPersistent]
 public partial class ReportParameters : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoAssociation("ReportParameters-Customer")] public partial Customer? Customer { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoAssociation("ReportParameters-Customer")] public Customer? Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); }
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -165,7 +165,7 @@ An ObjectSpace with no link has **no database**: only the objects created in it 
 
 `ExecuteInTransaction`, `GetForUpdate`, `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSql` and the number administration (`AcceptSuppliedNumbers`, `SetNextNumber`, `CheckNumbers`) give `SPO1321` and send nothing. On a remote link the remote refusal comes first. The ObjectSpace is local: on a middle-tier client it never calls the server.
 
-**Files (step F5d) are not wired.** F5d has no code yet, so a non-persistent ObjectSpace cannot stage or read files today. The intended rule (it can stage and read, never store) is part of F5d.
+**Files are not wired.** A non-persistent ObjectSpace cannot stage or read files today. The planned rule is that it can stage and read, never store.
 
 Sources: `NonPersistentSpaceTests`, `NestedWiringTests` (`TheFactoryMakesANonPersistentObjectSpaceLinkedOrWithoutALink`, `ANonPersistentObjectSpaceWithoutALinkTakesTheTenantAndCompanyOfAContext`, `BlocksLocksAndNumberAdministrationAreTypedErrorsInAChildAndInAPreview`, `ANotGrantedFieldStaysNotGrantedInTheCopyAndIsNeverPartOfAMerge`), the isolation matrix rows of `IsolationMatrixTests`.
 

@@ -3,7 +3,7 @@
 <!-- spo-feature: declared_indexes, max_length -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: declared indexes and declared string lengths (D-130) are not in `0.1.0-alpha.2` or any earlier build, and may still change before the first preview.
+> **Alpha API.** This page shows `main`: declared indexes and declared string lengths are not in `0.1.0-alpha.2` or any earlier build, and may still change before the first preview.
 
 A class declares its indexes with `[SpoIndex]` and the length of a text property with `[SpoMaxLength]`. Both become part of the schema: created with it, checked by `CheckOnly`, and changed by migrations. Examples below are taken from the tests named under each one.
 
@@ -18,10 +18,10 @@ A class declares its indexes with `[SpoIndex]` and the length of a text property
 [SpoIndex(nameof(ExternalCode), Unique = true, Condition = SpoIndexCondition.NotNull, Name = "ux_customer_code")]
 public partial class Customer : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(200)] public partial string Email { get; set; } = "";
-    [SpoField(2), SpoMaxLength(100)] public partial string LastName { get; set; } = "";
-    [SpoField(3), SpoMaxLength(100)] public partial string FirstName { get; set; } = "";
-    [SpoField(4), SpoMaxLength(40)] public partial string? ExternalCode { get; set; }
+    [SpoField(1), SpoMaxLength(200)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(100)] public string LastName { get => field; set => SetPropertyValue(nameof(LastName), ref field, value); } = "";
+    [SpoField(3), SpoMaxLength(100)] public string FirstName { get => field; set => SetPropertyValue(nameof(FirstName), ref field, value); } = "";
+    [SpoField(4), SpoMaxLength(40)] public string? ExternalCode { get => field; set => SetPropertyValue(nameof(ExternalCode), ref field, value); }
 }
 ```
 
@@ -38,8 +38,8 @@ A member can be a reference: a reference is its stored field, so `nameof(Partner
 [SpoIndex(nameof(Partner), nameof(Code), Unique = true, Condition = SpoIndexCondition.NotDeleted)]
 public partial class Contact : SPOBaseObject
 {
-    [SpoField(1), SpoAssociation("Partner-Contacts")] public partial Partner? Partner { get; set; }
-    [SpoField(2)] public partial int Code { get; set; }
+    [SpoField(1), SpoAssociation("Partner-Contacts")] public Partner? Partner { get => field; set => SetPropertyValue(nameof(Partner), ref field, value); }
+    [SpoField(2)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
 }
 ```
 
@@ -72,7 +72,7 @@ A save that breaks a unique index of the model throws `SpoUniqueViolationExcepti
 
 ```csharp
 [SpoField(1), SpoMaxLength(200)]
-public partial string Name { get; set; } = "";
+public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 ```
 
 On a class, `[SpoMaxLength(n)]` sets the length of a `string` `Id`.

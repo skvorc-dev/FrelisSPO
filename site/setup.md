@@ -15,7 +15,7 @@ The generated static website appears in `_site/`.
 
 ## Deployment
 
-The `Publish documentation` GitHub Actions workflow is **manual** until GitHub Pages and the custom domain have been configured. Use **Settings → Pages → Source: GitHub Actions**, then **Actions → Publish documentation → Run workflow**.
+The `Publish documentation` GitHub Actions workflow publishes the site on every push to `main` that changes `site/`, `branding/` or `docfx.json`; it can also be run by hand from **Actions → Publish documentation → Run workflow**. A fork needs **Settings → Pages → Source: GitHub Actions** once.
 
 Custom domain: `spo.frelis.dev`. Register the subdomain as a CNAME to `skvorc-dev.github.io` with the authoritative DNS host. In **Settings → Pages**, enter the same custom domain; wait until DNS and certificate provisioning have completed before enforcing HTTPS.
 

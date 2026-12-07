@@ -3,7 +3,7 @@
 <!-- spo-feature: commit_result -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: the commit result is not in `0.1.0-alpha.2` or any earlier build. It is experimental (D-64, D-80).
+> **Alpha API.** This page shows `main`: the commit result is not in `0.1.0-alpha.2` or any earlier build. It is experimental.
 
 `CommitChanges()` and `CommitChangesAsync()` return a `SpoCommitResult`: what the commit saved. You may ignore it. Examples below are taken from the tests named under each one.
 
@@ -54,4 +54,4 @@ The apply routine is internal: a remote ObjectSpace of a later plan calls it. Te
 
 ## Not covered
 
-The wire format and the transport (later plan), results of failed commits (the errors carry their own details), a result for a whole block, file content (step F5d) and delayed slots (step F5e).
+The wire format and the transport (later plan), results of failed commits (the errors carry their own details), a result for a whole block, file content and delayed slots.

@@ -3,7 +3,7 @@
 <!-- spo-feature: compliance_helpers -->
 Planned, not released yet
 
-> **Alpha API.** This page describes `main`: the personal-data request helpers are experimental (D-64, D-94) and not yet in a tagged release.
+> **Alpha API.** This page describes `main`: the personal-data request helpers are experimental and not yet in a tagged release.
 
 Frelis SPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
 
@@ -19,14 +19,14 @@ public partial class Customer : SPOBaseObject
 {
     [SpoField(1), SpoGdpr(Purpose = "contact", Retention = "P2Y", RetentionFrom = nameof(ClosedOn),
                           LegalBasis = SpoLegalBasis.Contract, Searchable = true)]
-    public partial string? Email { get; set; }
+    public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
 
     [SpoField(2), SpoGdpr(Purpose = "billing", Retention = "P10Y", RetentionFrom = nameof(ClosedOn),
                           LegalBasis = SpoLegalBasis.LegalObligation, Retain = true)]
-    public partial string? TaxNumber { get; set; }
+    public string? TaxNumber { get => field; set => SetPropertyValue(nameof(TaxNumber), ref field, value); }
 
     [SpoField(3)]
-    public partial DateOnly? ClosedOn { get; set; }
+    public DateOnly? ClosedOn { get => field; set => SetPropertyValue(nameof(ClosedOn), ref field, value); }
 }
 ```
 
@@ -90,7 +90,7 @@ When read audit is enabled, `IncludeReads` adds a `reads` array containing recor
 `sys.PersonalData.EraseSubjectAsync<T>(key, reason)` / `EraseSubject<T>(key, reason)` runs in **one transaction**:
 
 1. Records `Erased` in `spo_subject_state` (overriding any active restriction and bumping `state_version`).
-2. Destroys all person keys (active and retired) and clears non-retained personal search hashes via F16 key destruction when a key provider is configured.
+2. Destroys all person keys (active and retired) and clears non-retained personal search hashes by key destruction when a key provider is configured.
 3. Writes a `SpoAuditKind.PrivacyErase` audit entry with the reason (no personal values).
 
 - **Rows and foreign keys stay intact.** Non-retained personal fields across all tables and prior audit entries read as erased (`IsErased == true`) and are no longer searchable.

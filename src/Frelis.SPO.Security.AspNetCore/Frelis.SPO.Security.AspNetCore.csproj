@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>FrankenSPO security ASP.NET Core hand-off: AddSpoAuthentication and UseSpoAuthentication seal the host's authenticated ClaimsPrincipal into a scoped SpoSecurityContext (external identity mode). In development (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO security ASP.NET Core hand-off: AddSpoAuthentication and UseSpoAuthentication seal the host's authenticated ClaimsPrincipal into a scoped SpoSecurityContext (external identity mode). In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Security" />

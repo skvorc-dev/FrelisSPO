@@ -13,8 +13,8 @@ SQLite and PostgreSQL. The design, phase by phase, is in the
 [SpoEntity("…")]
 public partial class Invoice : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; }
-    [SpoField(2)] public partial decimal Total { get; set; }
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 
     protected override void AfterConstruction() => Number = "draft";
 
@@ -53,7 +53,7 @@ class from another assembly is not called yet (class inheritance across assembli
 - **`OnLoading`** runs before the row is read: `IsLoading` is true and the row overwrites what the hook sets. **`OnLoaded`** runs
   after loading has ended, so a persistent property assigned there is a tracked change that the next commit writes; keep derived
   display values in a property that is not persistent. For the rows of one statement every `OnLoading` runs first, then every
-  `OnLoaded` in row order, once all rows are read: `OnLoaded` may therefore read through its ObjectSpace (D-147), and a read of
+  `OnLoaded` in row order, once all rows are read: `OnLoaded` may therefore read through its ObjectSpace, and a read of
   a reference there is batched over the rows of the statement ([associations](associations.md#loading)). Both run for `GetObjectByKey`, `FindObject`, queries, `Include`, `Load` and `ReloadObject`, not for an object found in
   the identity map and not for a projection. A hook that throws fails the read and the object is not tracked.
 
@@ -187,7 +187,7 @@ Source: `DeleteAndServerHookTests.OnSavingAndOnDeletingMayReadCreateAddAndDelete
 `OnSavingServerMayReadAndTheReadRunsInsideTheTransaction`, `AServerHookThatChangesAnotherSavedObjectFailsClosed`,
 `AServerHookThatCreatesAnObjectFailsClosedAndTheTrackingStateStays`,
 `ACallFromBelowAHooksOwnCallIsStillConcurrentUse`, `SavedHookTests.TheHooksMayReadAndChangeAndTheChangeWaitsForTheNextCommit`,
-`ACommitOrADisposeFromTheHooksIsRefusedAndTheCommitStands`, `CreateObjectAndLoadHookTests.TheObjectSpaceCannotBeCalledFromALoadHook`.
+`ACommitOrADisposeFromTheHooksIsRefusedAndTheCommitStands`, `CreateObjectAndLoadHookTests.TheObjectSpaceCannotBeCalledFromOnLoading`.
 
 ## Sync and async
 

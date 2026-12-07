@@ -3,7 +3,7 @@
 <!-- spo-feature: inheritance_mapping -->
 Since `0.1.0-alpha.4.1`
 
-> **Alpha API.** This page shows `main`: inheritance mapping (D-84) is in `0.1.0-alpha.4.1` and may still change before the first preview. It is experimental ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Alpha API.** This page shows `main`: inheritance mapping is in `0.1.0-alpha.4.1` and may still change before the first preview. It is experimental ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A persistent class may derive from another persistent class. The attribute `[SpoMapInheritance]` on every derived class decides where its fields are stored: as extra columns of an ancestor's table (`ParentTable`), or in a table of its own that is joined to the ancestor's table by `Id` (`OwnTable`). There is no default; a derived class without the attribute is the generator error `SPO0078`. Examples below are taken from the tests named under each one.
 
@@ -13,25 +13,25 @@ A persistent class may derive from another persistent class. The attribute `[Spo
 [SpoEntity("…")]                                              // the root: one table with a type column
 public abstract partial class HqDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("…"), SpoMapInheritance(SpoInheritance.ParentTable)]   // Total is a column of the document table
 public sealed partial class HqInvoice : HqDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 [SpoEntity("…"), SpoMapInheritance(SpoInheritance.OwnTable)]      // Reason is a column of the table HqCreditNote
 public partial class HqCreditNote : HqDocument
 {
-    [SpoField(3), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
 [SpoEntity("…"), SpoMapInheritance(SpoInheritance.ParentTable)]   // Share goes to the nearest ancestor with a table: HqCreditNote
 public sealed partial class HqPartialCredit : HqCreditNote
 {
-    [SpoField(4)] public partial int Share { get; set; }
+    [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 ```
 
@@ -104,6 +104,6 @@ Source: `HierarchyMigrationTests`.
 ## Not supported yet
 
 - Changing an object's class after it was saved, and switching a class between `ParentTable` and `OwnTable` on an existing database (`CheckOnly` names the difference; no migration for it).
-- Filters declared on a derived class in the keyed write statements (update, delete, lock) of that class: the statement carries the filter of the class that owns the table, and a filter declared further down is checked on load only (card P1.F2b.13 is open). Do not rely on a derived-class filter to stop a write by key.
+- Filters declared on a derived class in the keyed write statements (update, delete, lock) of that class: the statement carries the filter of the class that owns the table, and a filter declared further down is checked on load only (a known gap). Do not rely on a derived-class filter to stop a write by key.
 - Generic persistent classes.
-- Mapping onto an existing type column of another product (step F20).
+- Mapping onto an existing type column of another product.

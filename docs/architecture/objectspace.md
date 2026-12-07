@@ -1,33 +1,30 @@
 # ObjectSpace
 
-**Status: tested** on SQLite and PostgreSQL for the API of step F5 (`objectspace_crud`, `objectspace_events`,
+**Status: tested** on SQLite and PostgreSQL for the ObjectSpace API (`objectspace_crud`, `objectspace_events`,
 `sync_async_cancellation` and `readable_trace` in the feature manifest): identity map, tracking, create, read, update,
 delete and soft delete with restore and purge, one atomic commit per call, rollback, reload and refresh, state readers,
 read-only queries, events, cancellation per call, sync and async forms, a readable trace. The nested ObjectSpace and
-non-persistent classes and ObjectSpace of step F5b are **tested on SQLite, experimental, not in a tagged build**
+non-persistent classes and ObjectSpace are **tested on SQLite, experimental, not in a tagged build**
 (`nested_objectspace` and `non_persistent_objects`; the PostgreSQL and SQL Server wrappers compile and were not run).
 The user guides are [site/objectspace.md](../../site/objectspace.md), [site/events.md](../../site/events.md),
 [site/nested.md](../../site/nested.md) and [site/non-persistent.md](../../site/non-persistent.md).
 
-The ObjectSpace is the unit-of-work session: it loads, tracks and saves persistent objects. Sources: D-29, D-30, D-31,
-D-35, D-79, D-80, D-81, D-82, D-112, D-118 (8), D-142, D-144, step files P1-F4,
-P1-F5, P1-F5b,
-P1-F9.
+The ObjectSpace is the unit-of-work session: it loads, tracks and saves persistent objects.
 
 ## Guarantees
 
 1. **Identity map.** Within one ObjectSpace, loading the same entity type and key twice yields the same instance
-   (D-35). Across a hierarchy the map is keyed by root type and `Id`.
+. Across a hierarchy the map is keyed by root type and `Id`.
 2. **Tracking.** Objects loaded or created in an ObjectSpace are tracked by it ([tracking](tracking.md)). An object
-   belongs to one ObjectSpace; `GetObject(obj)` gives the object of another ObjectSpace for the same row (D-106).
+   belongs to one ObjectSpace; `GetObject(obj)` gives the object of another ObjectSpace for the same row.
    An object made with `new` belongs to none and is never tracked (the analyzer warns, SPO0047).
 3. **One unit of work.** Changes are collected in memory and written only by a commit, atomically
    ([commit pipeline](commit-pipeline.md)). Inside a transaction block a commit writes at once and is accepted when the
    block commits; a block that rolls back leaves the changes pending ([transactions](transactions.md)).
 4. **Honest state after a failure.** After a failed or cancelled commit the user's values stay and stay dirty; nothing is
-   reported as committed that was not (D-30).
+   reported as committed that was not.
 5. **Uncertain commit.** When the outcome of `COMMIT` cannot be known, the error is `SpoCommitUncertainException`
-   with a summary of the changes, and that ObjectSpace can no longer be used (D-29).
+   with a summary of the changes, and that ObjectSpace can no longer be used.
 6. **One thread per ObjectSpace.** Misuse is detected and reported (SPO1010).
 7. **No reflection** on the default path; metadata comes from the generator.
 8. Queries issued through an ObjectSpace follow the [query and security contract](query-security.md).
@@ -54,13 +51,13 @@ P1-F9.
 | `Cancel()`, `CancellationToken` | Cancel the call in flight (or the next one); the token of the call in flight | Tested |
 | Events | See [Events](#events) | Tested |
 | `Context` | The [execution context](execution-context.md) | Tested, experimental |
-| `ExecuteInTransaction`, `GetForUpdate` | [Transactions and locks](transactions.md) | Planned (step F7) |
-| `SqlQuery<T>`, `ExecuteSql`, `ExecuteUpdate`, `ExecuteDelete` | Raw SQL and bulk statements ([query](query.md)) | Planned (steps F21, F22) |
-| `CreateNestedObjectSpace()`, `Parent`, `IsNested`, `CreateNonPersistentObjectSpace()`, `IsNonPersistent` | See below | Tested, experimental (step F5b) |
+| `ExecuteInTransaction`, `GetForUpdate` | [Transactions and locks](transactions.md) | Experimental |
+| `SqlQuery<T>`, `ExecuteSql`, `ExecuteUpdate`, `ExecuteDelete` | Raw SQL and bulk statements ([query](query.md)) | Experimental |
+| `CreateNestedObjectSpace()`, `Parent`, `IsNested`, `CreateNonPersistentObjectSpace()`, `IsNonPersistent` | See below | Tested, experimental |
 
-Some members of the first alpha are gone: a one-time break on the alpha line (D-98). They are listed with their
+Some members of the first alpha are gone: a one-time break on the alpha line. They are listed with their
 replacements in the [release notes](../release-notes/0.1.0-alpha.2.md). Disposing an ObjectSpace discards its changes without an error
-(D-142); with a trace it leaves one line that names how many and of which classes.
+; with a trace it leaves one line that names how many and of which classes.
 
 ### Rules worth knowing
 
@@ -100,10 +97,10 @@ stateDiagram-v2
     ToDelete --> Unchanged: Rollback or Refresh
 ```
 
-A failed or cancelled commit moves nothing: every object keeps its state and its changed values (D-30, D-81, D-123).
+A failed or cancelled commit moves nothing: every object keeps its state and its changed values.
 A read-only object is outside this diagram: it is untracked and its setters throw (SPO1089).
 
-## Sync, async and cancellation (D-81)
+## Sync, async and cancellation
 
 - Every call that touches the database has a sync and an async form. A sync call is real sync code, not sync over
   async: both forms run one shared core, and with `async: false` that core never awaits and never blocks on a task.
@@ -122,7 +119,7 @@ A read-only object is outside this diagram: it is untracked and its setters thro
 
 ## Events
 
-Standard .NET events per ObjectSpace instance (D-79, D-142), raised on the thread the call runs on. An event without
+Standard .NET events per ObjectSpace instance, raised on the thread the call runs on. An event without
 subscribers allocates nothing; `Dispose` clears every handler list.
 
 | Group | Events |
@@ -131,7 +128,7 @@ subscribers allocates nothing; `Dispose` clears every handler list.
 | Changes and state | `ObjectChanged` (property, old and new value), `ObjectsChanged` (with a kind: created, delete-marked, undeleted, removed), `ModifiedChanged` |
 | Load and reload | `ObjectLoaded`, `ObjectReloaded`, `Refreshing`, `Refreshed` (the objects whose row was gone) |
 | Rollback | `RollingBack`, `RolledBack` |
-| Nested (step F5b, experimental) | `NestedCommitting`, `NestedCommitted` |
+| Nested (experimental) | `NestedCommitting`, `NestedCommitted` |
 
 - Events hang on the fixed phases of the [commit pipeline](commit-pipeline.md) and never change when a hook runs:
   `Committing` in phase 1, `ObjectSaving` and `ObjectDeleting` right after the object's own hook in phase 2,
@@ -150,20 +147,20 @@ subscribers allocates nothing; `Dispose` clears every handler list.
 ## Trace
 
 `SpoModelBuilder.UseTrace(ISpoTrace)` sends every statement to a trace: operation, entity class, SQL text, parameter
-names and types, rows and time; never a value (D-105), unless the data layer switched on `LogParameterValues` (redacted, D-190). Without a trace, or while it is not active, a statement costs
+names and types, rows and time; never a value, unless the data layer switched on `LogParameterValues` (redacted). Without a trace, or while it is not active, a statement costs
 one check. An exception of the trace never changes the result of a database call. The logger adapter, spans and
-metrics are planned ([diagnostics](diagnostics.md)).
+metrics are experimental ([diagnostics](diagnostics.md)).
 
 ## Where an ObjectSpace comes from
 
 - **Today:** `SpoModelBuilder.Build(provider)` gives a `SpoModel`, and `SpoModel.OpenObjectSpace(…)` an
   ObjectSpace, optionally with `SpoObjectSpaceOptions` (per-call timeout, request-aborted token, execution context).
   These entry points stay.
-- **Planned (step F9):** an ObjectSpace factory per data layer, from configuration or code, with one scoped
+- **Experimental:** an ObjectSpace factory per data layer, from configuration or code, with one scoped
   ObjectSpace per dependency-injection scope that is never committed automatically, and a system ObjectSpace created
   with a reason. See [modules and packages](modules.md).
 
-## Nested ObjectSpace — tested, experimental (step F5b, D-82, D-144)
+## Nested ObjectSpace — tested, experimental
 
 `CreateNestedObjectSpace()` gives a child unit of work at any depth, for a dialog or a wizard.
 
@@ -180,7 +177,7 @@ metrics are planned ([diagnostics](diagnostics.md)).
 - A child shares its parent's cancellation token and refuses transaction blocks, row locks and number administration.
 - A collection of a child's copy is read from its parent's loaded collection when there is one (no statement), else through the root;
   the child's many-to-many link changes move to the parent as pending links at the merge, and the commit returns a result with
-  `IsNestedCommit` set that the `NestedCommitted` event carries too. Files and images (step F5d) are not wired yet: F5d
+  `IsNestedCommit` set that the `NestedCommitted` event carries too. Files and images are not wired into the nested ObjectSpace yet.
   has no code, so a child cannot stage a file today.
 - Conflicts are found from per-object change versions that exist only once a space has had a child (an ObjectSpace
   without children pays nothing), and every system write (rollback, reload, root commit stamps, server changes) counts
@@ -188,11 +185,11 @@ metrics are planned ([diagnostics](diagnostics.md)).
 - A child refuses `ExecuteSql`, bulk statements, blocks, row locks and number administration with `SPO1300`.
   Guide: [Nested ObjectSpace](../../site/nested.md).
 
-## Non-persistent objects and ObjectSpace — tested, experimental (step F5b, D-82, D-112)
+## Non-persistent objects and ObjectSpace — tested, experimental
 
 - `[SpoNonPersistent]` classes behave like entities (an `Id`, tracking, hooks, notifications) and are never stored: no
   table, no migration, no statement, no number, and not in the commit result or the `Committed` lists. `Query<T>` on one
-  is `SPO1318` unless the application registered a source for the class (`AddNonPersistentSource`, card P1.F5b.11): then
+  is `SPO1318` unless the application registered a source for the class (`AddNonPersistentSource`): then
   lists, single results, counts and key lookups ask the source, in the process whose model registered it; the library
   evaluates no filter, sort or page. Generator errors `SPO0120` to `SPO0123`.
 - `CreateNonPersistentObjectSpace(link)` (on the factory, with `link` null for none, or with an execution context for the tenant and
@@ -206,7 +203,7 @@ metrics are planned ([diagnostics](diagnostics.md)).
 
 ## ObjectSpace on the application's connection and transaction (CONN-01) — tested, experimental
 
-For a gradual switch from existing data access (experimental, D-64). A consumer's spike showed the need: a write through Frelis SPO's own connection
+For a gradual switch from existing data access (experimental). A consumer's spike showed the need: a write through Frelis SPO's own connection
 fails with "database is locked" while the application holds an open write transaction on the same SQLite file. Decisions:
 
 - **Opt-in, typed to the provider.** Extension methods in the provider assemblies, because Core must not reference providers:
@@ -223,7 +220,7 @@ fails with "database is locked" while the application holds an open write transa
 - **Schema mode.** The model's mode is not applied to someone else's connection. The default check is `CheckOnly` (`RequireCurrent` if the model was built
   with it); the application may pass `CreateOrCheck` explicitly to create tables (inside its transaction); `Migrate` is refused (`ArgumentException`): upgrades
   run on a source Frelis SPO opens (`ApplyMigrations`). The check runs once per database and mode, as for a connection Frelis SPO opens
-  (D-122); tables that `CreateOrCheck` creates inside the application's transaction are not remembered, because a rollback removes them.
+; tables that `CreateOrCheck` creates inside the application's transaction are not remembered, because a rollback removes them.
 - **Connection hook (SQLite).** The provider's `OnConnectionOpened` hook is applied once per connection object (tracked weakly), so the application passes
   a connection it opened itself and the hook still runs. `foreign_keys` is switched on if it is off outside a transaction; inside an open transaction it cannot be
   changed, so it fails with SPO1064. Journal mode and busy timeout are the application's.
@@ -233,7 +230,7 @@ fails with "database is locked" while the application holds an open write transa
 ## Not offered
 
 - Sharing one ObjectSpace between threads.
-- Replacing the commit or rewriting its statements (D-79).
+- Replacing the commit or rewriting its statements.
 - HTTP endpoints for an ObjectSpace (WebAPI): planned after `10.0.0-preview.1`. The remote ObjectSpace itself is the experimental
   [middle tier](../../site/middle-tier.md).
 - A discard API after the application rolled back its own transaction: dispose the ObjectSpace and open a new one.

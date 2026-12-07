@@ -1,36 +1,34 @@
 # Entity model
 
 **Status: specified** for the 10.0 target. Available today: the three base classes, `[SpoEntity]` and `[SpoField]`,
-three of the four property styles, the soft delete and versioning switches, names and stored formats. Inheritance,
-value types, indexes, string length, delayed and alias properties and non-persistent classes are planned.
+persistent properties that call `SetPropertyValue`, the soft delete and versioning switches, names and stored formats,
+indexes and string length, inheritance, value types, delayed and alias properties and non-persistent classes (the last
+five experimental). Id tooling is planned.
 
-How a persistent class is declared and what the generator makes of it. Sources: D-37, D-74, D-75, D-76, D-77, D-84,
-D-106, D-107, D-110, D-119, D-130, D-131, step files P1-F3,
-P1-F2, P1-F2b, P1-F5e,
-P1-F8. Keys have their own page: [keys](keys.md).
+How a persistent class is declared and what the generator makes of it. Keys have their own page: [keys](keys.md).
 
 ## Everything on the class — Available
 
-The mapping is the class and its attributes (D-74). The source generator reads them at build time and emits metadata,
-tracked setters, a factory and typed row readers and writers. A module lists its classes once (D-36). There is no
+The mapping is the class and its attributes. The source generator reads them at build time and emits metadata,
+tracked setters, a factory and typed row readers and writers. A module lists its classes once. There is no
 context class and no configuration class.
 
 ```csharp
 [SpoEntity("0193a5c0-7b1e-7c3a-9d2f-4b6e8a1c2d3e")]
 public partial class Customer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 ```
 
-- `[SpoEntity("<guid>")]` gives the stable entity id. It never changes on a rename (D-37).
+- `[SpoEntity("<guid>")]` gives the stable entity id. It never changes on a rename.
 - `[SpoField(n)]` gives a positive field number, unique within the class and never reused. Entity field numbers are
-  below 1000000; base-class fields start at 1000001 (D-43).
+  below 1000000; base-class fields start at 1000001.
 - Only `[SpoField]` properties are stored. Get-only properties never are.
 - The generator reports missing, invalid or duplicate ids and non-partial classes as build errors. Duplicate entity
-  ids across referenced assemblies are found at build time (SPO0043, SPO0045; step F2c-1).
+  ids across referenced assemblies are found at build time (SPO0043, SPO0045).
 
-## Three base classes — Available (step F3, D-110)
+## Three base classes — Available
 
 | Base class | Has | Delete |
 |---|---|---|
@@ -39,34 +37,33 @@ public partial class Customer : SPOBaseObject
 | `SPOBaseObject` | `SPOObject<Guid>`; the default | soft by default |
 
 Every object has an `Id`, declared by `ISpoObject<TKey>`; `TKey` is `Guid`, `string`, `int` or `long`. There are no
-plain classes and no `[SpoKey]` (D-75, D-110).
+plain classes and no `[SpoKey]`.
 
-**Switches (D-77).** Soft delete and versioning are on by default on `SPOObject<TKey>`; `UseSoftDelete(false)` and
+**Switches.** Soft delete and versioning are on by default on `SPOObject<TKey>`; `UseSoftDelete(false)` and
 `UseVersioning(false)` switch them off for the model, `[SpoSoftDelete]` and `[SpoVersioning]` per class, and the class
 wins. A switched-off feature leaves the model: no column, no filter, no check. Created and modified times cannot be
-switched off; they are the audit floor (D-92).
+switched off; they are the audit floor.
 
-**Setters of `Id` and system fields — Planned (card P1.F3.R3).** On `SPOObject<TKey>` and `SPOBaseObject`, `Id` and
+**Setters of `Id` and system fields.** On `SPOObject<TKey>` and `SPOBaseObject`, `Id` and
 the fields Frelis SPO fills get no public setter; a chosen key goes through `CreateObject<T>(key)`. On
-`SPOLiteObject<TKey>` the application sets `Id`. The decision is being recorded with that card.
+`SPOLiteObject<TKey>` the application sets `Id`.
 
-## Persistent properties (D-76)
+## Persistent properties
 
 | Style | How | Status |
 |---|---|---|
-| Generated `partial` property (the default) | The generator writes the setter | Available |
-| Backing field | Hand-written, calls `SetPropertyValue(nameof(X), ref field, value)` | Available |
+| `field` keyword or backing field (the usual style) | The setter calls `SetPropertyValue(nameof(X), ref field, value)` | Available |
 | No backing field | `GetPropertyValue` / `SetPropertyValue` | Available (generator and unit tests; no ObjectSpace round-trip test yet) |
-| Delayed | `[SpoDelayed]`: left out of the default select, loaded on first read | Planned (step F5e) |
+| Delayed | `[SpoDelayed]` on a generated `partial` property: left out of the default select, loaded on first read | Experimental |
 
 A hand-written `[SpoField]` setter that never calls `SetPropertyValue` is a build error (SPO0042). How a change is
 noticed is on the [tracking](tracking.md) page.
 
 **Notifications.** Every entity raises `PropertyChanged` (Available). `PropertyChanging` and the `OnChanging` override
-(D-119) are built and not yet declared (step F4). They notify; they do not veto. Rules belong in `OnSaving` with
+ are built and not yet declared. They notify; they do not veto. Rules belong in `OnSaving` with
 `Reject` ([commit pipeline](commit-pipeline.md)).
 
-**Alias properties — Planned (step F5e, D-83, D-144).** `[SpoAlias]` marks a computed, expression-bodied property that
+**Alias properties — Experimental** (boolean conditions only). `[SpoAlias]` marks a computed, expression-bodied property that
 can be used in queries. The generator translates its C# body; it must give the same value in memory and in SQL on
 every provider, or it is a build or activation error.
 
@@ -79,20 +76,20 @@ tests behind them is `site/hooks.md`. The feature manifest lists `lifecycle_hook
 
 ## Names and stored formats — Available
 
-- **Names** (D-48, D-52, D-56): one naming convention per model (`None`, `SnakeCase`, `LowerCase`); an explicit table
+- **Names**: one naming convention per model (`None`, `SnakeCase`, `LowerCase`); an explicit table
   name on `[SpoEntity]`; `[SpoColumn]` per property; base columns renamed model-wide or per class; an application
   table prefix and an entity prefix that stack. Every resulting name passes the identifier rules (SPO1003) and a
   collision check.
-- **Stored formats** (D-44, D-50, D-52, D-65, D-67): each CLR type has one default stored form per provider, and
+- **Stored formats**: each CLR type has one default stored form per provider, and
   `SpoStorageFormats` offers a small fixed set of alternatives for existing schemas (for example `Guid` as text,
   `DateTime` as UTC text, `decimal` as a scaled integer with `[SpoPrecision]`). A value the stored form cannot hold is
   rejected when saved, never rounded or converted silently.
-- **Portable semantics** (D-61): empty string stays distinct from NULL, NULL ordering follows LINQ to Objects, string
+- **Portable semantics**: empty string stays distinct from NULL, NULL ordering follows LINQ to Objects, string
   comparison is ordinal and case-sensitive on every provider.
 
-## Indexes and string length (step F8, D-130)
+## Indexes and string length
 
-**Both are built: `[SpoIndex]` (card P1.F8.7) and `[SpoMaxLength]` (card P1.F8.8).**
+**Both are built: `[SpoIndex]` and `[SpoMaxLength]`.**
 
 `[SpoIndex(nameof(A), nameof(B), Unique = true, Name = "…", Condition = SpoIndexCondition.NotDeleted)]` on an entity class
 declares an index on the columns of the named persistent properties (fields, references, inherited system properties), in
@@ -114,7 +111,7 @@ their 250 characters the same way. A migration changes a length with `ChangeMaxL
 one needs `AllowDataLoss` and still fails, with nothing changed, when a stored text is longer. An index condition is a
 structured value rendered by the dialect, never text from input.
 
-## Inheritance — Available, experimental (step F2b, D-84, D-143)
+## Inheritance — Available, experimental
 
 A persistent class may derive from another persistent class. `[SpoMapInheritance(ParentTable | OwnTable)]` is required
 on every derived class (`SPO0078`): its fields become extra columns of the nearest ancestor table, or live in an own
@@ -134,12 +131,12 @@ table joined by `Id`. The guide is [inheritance mapping](../../site/inheritance.
 - A model without derived classes is untouched: no `spo_type` column and byte-identical SQL.
 - Limits: loading a base type joins every own table of its descendants; an object's class cannot change; switching a class
   between the two modes on an existing database has no migration; filters declared on a derived class are not yet part of
-  its keyed write statements (card P1.F2b.13).
+  its keyed write statements.
 
-An existing integer type column can carry the hierarchy instead (step F20, Planned; see
+An existing integer type column can carry the hierarchy instead (Planned; see
 [existing databases](existing-databases.md)).
 
-## Complex value types — Available, experimental (step F2b, D-131)
+## Complex value types — Available, experimental
 
 An immutable value type marked `[SpoValueType]` (an address, a money amount) is stored as columns
 `<property column>_<member column>` of its owner. A nullable value is null when all its columns are NULL, so a nullable
@@ -149,7 +146,7 @@ changed member columns; the original value is the whole value. Members are colum
 `GroupBy`, `Select`), in `SpoFilter` and in `[SpoIndex]` (path `"ShipTo.City"`); a whole value compares for equality
 and null and is projected by `Select`. The guide is [complex value types](../../site/value-types.md).
 
-## Non-persistent classes — Planned (step F5b, D-82)
+## Non-persistent classes — Experimental
 
 `[SpoNonPersistent]` classes behave like entities (an `Id`, tracking, hooks, notifications) and are never stored. They
 are left out of commit lists and audit. See nested and non-persistent ObjectSpaces on the
@@ -159,17 +156,16 @@ are left out of commit lists and audit. See nested and non-persistent ObjectSpac
 
 | Class | Purpose | Status |
 |---|---|---|
-| `SpoFile`, `SpoImage` | [Files](files.md) | Planned (step F5d) |
-| Users, roles, rules | [Security and tenancy](security-and-tenancy.md) | Planned (step F14) |
-| `SPOBaseView` | Read-only [views](query.md) | Planned (step F19) |
+| `SpoFile`, `SpoImage` | [Files](files.md) | Experimental |
+| Users, roles, rules | [Security and tenancy](security-and-tenancy.md) | Experimental (built-in sign-in is planned) |
+| `SPOBaseView` | Read-only [views](query.md) | Experimental |
 
 ## Id tooling
 
-The build-time duplicate check is Available (step F2c-1). An optional committed registry `spo-ids.json`, code fixes
-that insert a new entity id or the next free field number, and `dotnet new` templates are Planned (step F2c-2, D-97).
+The build-time duplicate check is Available. An optional committed registry `spo-ids.json`, code fixes
+that insert a new entity id or the next free field number, and `dotnet new` templates are Planned.
 
 ## Not offered
 
-Plain classes without a base class; composite keys in new models (only later, as a mapping for existing databases,
-D-118); per-class SQL overrides (D-105); JSON columns, runtime extension fields and per-property value converters
-before `10.0.0` (D-99, D-141).
+Plain classes without a base class; composite keys in new models (only later, as a mapping for existing databases); per-class SQL overrides; JSON columns, runtime extension fields and per-property value converters
+before `10.0.0`.

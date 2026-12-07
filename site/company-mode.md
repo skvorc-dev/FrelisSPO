@@ -3,7 +3,7 @@
 <!-- spo-feature: tenant_company_mode -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: company mode is not in `0.1.0-alpha.2` or any earlier build. It is experimental (D-64, D-88, D-156): its shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: company mode is not in `0.1.0-alpha.2` or any earlier build. It is experimental: its shape may still change before the first preview.
 
 Company mode partitions selected entity classes by company inside a tenant (or in a single-tenant database). Unlike tenant mode, where every table is isolated, company mode distinguishes **company-owned** classes from **shared** classes.
 
@@ -16,8 +16,8 @@ Enable company mode on the model builder and mark each owned class with `[SpoCom
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5d04")]
 public partial class Order : SPOLiteObject<int>
 {
-    [SpoField(1), SpoAssociation("Order-Customer")] public partial Customer? Customer { get; set; }
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
+    [SpoField(1), SpoAssociation("Order-Customer")] public Customer? Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); }
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 var definition = new SpoModelBuilder()
@@ -33,7 +33,7 @@ var definition = new SpoModelBuilder()
 
 ## Keys and database enforcement
 
-An `Id` belongs to one company within its tenant (D-156): two companies of the same tenant cannot hold the same `Id`, so an ObjectSpace that sees several active companies keeps one row per `Id` in its identity map.
+An `Id` belongs to one company within its tenant: two companies of the same tenant cannot hold the same `Id`, so an ObjectSpace that sees several active companies keeps one row per `Id` in its identity map.
 
 | Mode | Primary key | Unique key | Foreign key to owned table | Foreign key to shared table |
 |---|---|---|---|---|
@@ -60,19 +60,19 @@ using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context 
 - **Reads, updates, deletes and locks** filter company-owned tables to `ActiveCompanyIds` (`company_id = ANY(@companies)` on PostgreSQL, `IN (...)` on SQLite and SQL Server; an empty active set renders `FALSE`). This applies to keyed paths (`GetObjectByKey`, `GetForUpdate`, `ReloadObject`) as well: a row of an inactive company is not found.
 - **New top-level rows** are stamped with `CurrentCompanyId`. Before the first save, `space.SetCompanyOf(obj, companyB)` can place a new top-level row into another of the context's active companies (`SPO1160` if the company is not active, `SPO1161` if the class is not company-owned).
 - **Owned rows** (aggregated children and many-to-many link rows between company-owned classes) automatically take their **owner's** company, even when `CurrentCompanyId` differs. Calling `SetCompanyOf` on an owned row is refused (`SPO1163`).
-- **A saved row keeps its company (D-158):** calling `SetCompanyOf` on a saved row is refused (`SPO1162`) and nothing is written. To move data to another company, copy it into the target company with new `Id`s and delete the old rows.
+- **A saved row keeps its company:** calling `SetCompanyOf` on a saved row is refused (`SPO1162`) and nothing is written. To move data to another company, copy it into the target company with new `Id`s and delete the old rows.
 - `space.GetCompanyOf(obj)` returns the company `Guid` of a tracked company-owned object (`SPO1161` for a shared class).
 - **Sequential numbers:** counters for company-owned classes are stored per company in `spo_sequence` (shared classes use `Guid.Empty`).
 
 ## Switching company ownership through migrations
 
-`SpoMigrationScaffolder` scaffolds `MarkCompanyOwned`, `UnmarkCompanyOwned`, `EnableCompanyMode` and `DisableCompanyMode` (D-159) on SQLite, PostgreSQL and SQL Server:
+`SpoMigrationScaffolder` scaffolds `MarkCompanyOwned`, `UnmarkCompanyOwned`, `EnableCompanyMode` and `DisableCompanyMode` on SQLite, PostgreSQL and SQL Server:
 
 - **Marking a class with rows (`MarkCompanyOwned`):** the scaffold writes `#error` until you supply `existingRowsCompany` (`Guid.Empty` is refused). Existing rows get that company, keys/foreign keys/indexes are rebuilt in the company shape, and counter rows for the class move to that company.
 - **Unmarking (`UnmarkCompanyOwned`):** requires `AllowDataLoss = true`. Each counter series is merged at its highest `next_value` so no number is issued twice. If two companies used the same unique code or number, the database refuses the unique index and the switch fails as `SPO1152` with everything rolled back.
 - **Counter table (`EnableCompanyMode` / `DisableCompanyMode`) and SQL Server key lengths:** adds or removes the company column on `spo_sequence` and adjusts `series_key` length (`440↔432` without tenant mode, `432↔424` with tenant mode; `SPO1150` if a stored key is too long). On SQL Server, undeclared key/indexed `nvarchar` columns also shorten `450→442` (`442→434` with tenant mode) when turning company mode on and grow back when turning it off, preserving declared `[SpoMaxLength]` columns and refusing stored texts that exceed the new limit (`SPO1150`). `DisableCompanyMode` requires `AllowDataLoss = true` and is refused (`SPO1152`) while any counter still belongs to a company.
-- **Baseline (card P1.F10.21):** the application's baseline adopts a database created from the model before any migration existed (no `spo_migrations` table). Export the snapshot with `ExportSchemaSnapshot()`, which now carries tenant and company mode; adoption checks the database in the company shape, as `CheckOnly` does, and refuses a mismatch (`SPO1059`) before it stamps anything. An existing counter table (`[SpoSequential]` numbers) is checked and adopted with it (D-175).
-- **Module streams (card P1.F9.12):** a module scaffolds its migrations with `UseCompanyMode()`; see [Module streams in company mode](migrations.md#module-streams-in-company-mode).
+- **Baseline:** the application's baseline adopts a database created from the model before any migration existed (no `spo_migrations` table). Export the snapshot with `ExportSchemaSnapshot()`, which now carries tenant and company mode; adoption checks the database in the company shape, as `CheckOnly` does, and refuses a mismatch (`SPO1059`) before it stamps anything. An existing counter table (`[SpoSequential]` numbers) is checked and adopted with it.
+- **Module streams:** a module scaffolds its migrations with `UseCompanyMode()`; see [Module streams in company mode](migrations.md#module-streams-in-company-mode).
 - **Still refused (`SPO1159`):** a module's baseline, and a company switch in a module's migration.
 
 Source: `CompanySchemaTests`, `CompanyModeTests`, `CompanyCounterTests`, `CompanyMigrationTests`, `CompanySwitchTests`, `CompanyOwnedDiagnosticTests` (run on SQLite, PostgreSQL and SQL Server).

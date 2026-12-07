@@ -3,7 +3,7 @@
 <!-- spo-feature: global_query_filters -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: `SpoFilter` and named global query filters are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-88, D-91): their shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: `SpoFilter` and named global query filters are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
 The text and JSON forms, the sort text and the lists that use them (`ToPage`, `ToPageAfter`, the server-mode collection) are described together in [Querying](querying.md#pages-with-topage); this page is the reference for the filter itself.
 
@@ -32,7 +32,7 @@ Expressions outside this subset fail closed with `SpoQueryNotSupportedException`
 
 ## Conditions over children
 
-A filter may ask about the children in a collection (card P1.F18.11, D-165). From a lambda: `SpoFilter.FromLambda<Order>(o => o.Lines.Any(l => l.Amount > 100))`, `All(...)`, `Any()` and `Count()` compared with a constant. In the text grammar:
+A filter may ask about the children in a collection. From a lambda: `SpoFilter.FromLambda<Order>(o => o.Lines.Any(l => l.Amount > 100))`, `All(...)`, `Any()` and `Count()` compared with a constant. In the text grammar:
 
 ```text
 Lines.any(Amount gt 10)
@@ -45,7 +45,7 @@ The inner filter reads the child's fields and counts toward the same limits as t
 
 ## Subtype conditions
 
-> Not in any build yet: on `main` only (card P1.F18.25). Experimental.
+> Not in any build yet: on `main` only. Experimental.
 
 In a hierarchy, a filter for a class may ask whether a row is of a class below it, and test that class's own fields. The class is named by its model name: the full name (`Billing.CreditNote`) or the short name (`CreditNote`) when it is unique. It must be the filtered class itself or a class below it.
 
@@ -89,7 +89,7 @@ Every context value reaches SQL as a typed parameter, never interpolated into SQ
 
 ## Checking one object you hold
 
-`filter.ToPredicate<T>(model, context)` compiles a filter into a check of one object in memory (card P1.F18.30). It answers what the SQL of the same filter would answer for the object's current values, runs no statement and loads nothing.
+`filter.ToPredicate<T>(model, context)` compiles a filter into a check of one object in memory. It answers what the SQL of the same filter would answer for the object's current values, runs no statement and loads nothing.
 
 ```csharp
 var overdue = SpoFilter.FromLambda<Invoice>(i => i.DueDate < today && !i.Paid);
@@ -118,7 +118,7 @@ The class may be an entity or a `[SpoNonPersistent]` class. Experimental. Source
 
 ## The text and JSON forms (grammar reference)
 
-`SpoFilter.Parse<T>(text, args)` and `SpoFilter.FromJson<T>(json)` read input from outside (a query string, a grid, a saved view). Both forms use a closed grammar (D-91, D-32), and every value becomes a parameter. Built-in scalar functions are available in the JSON form and through `SpoFilter.FromLambda`. [Built-in scalar functions](querying.md#built-in-scalar-functions)
+`SpoFilter.Parse<T>(text, args)` and `SpoFilter.FromJson<T>(json)` read input from outside (a query string, a grid, a saved view). Both forms use a closed grammar, and every value becomes a parameter. Built-in scalar functions are available in the JSON form and through `SpoFilter.FromLambda`. [Built-in scalar functions](querying.md#built-in-scalar-functions)
 
 ```text
 filter     := or
@@ -146,7 +146,7 @@ value      := 'text' | number | true | false | null | ?
 
 ## Querying with a `SpoFilter` and saving it
 
-> Not in any build yet: on `main` only (card P1.F18.5b). Experimental.
+> Not in any build yet: on `main` only. Experimental.
 
 The same filter type works in a query and in `FindObject`, whether it was built from a lambda, from text with `SpoFilter.Parse`, or from JSON:
 
@@ -173,9 +173,9 @@ Declare a named global filter directly on an entity class using `[SpoGlobalFilte
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f11")]
 public partial class Item : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial bool Active { get; set; }
-    [SpoField(3)] public partial int Level { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(3)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 
     [SpoGlobalFilter("active", CanIgnore = true)]
     public static SpoFilter OnlyActive { get; } = SpoFilter.FromLambda<Item>(x => x.Active);

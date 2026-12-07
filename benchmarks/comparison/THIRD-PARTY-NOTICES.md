@@ -1,6 +1,6 @@
 # Third-Party Notices — Comparison Benchmarks
 
-This file records the third-party NuGet packages used exclusively by the isolated comparison benchmark solution (`benchmarks/Comparison.slnx`, see D-139). None of these comparison dependencies are shipped with FrankenSPO packages.
+This file records the third-party NuGet packages used exclusively by the isolated comparison benchmark solution (`benchmarks/Comparison.slnx`). None of these comparison dependencies are shipped with FrankenSPO packages.
 
 | Package | Version | Licence | Licence / Source Link |
 | --- | --- | --- | --- |

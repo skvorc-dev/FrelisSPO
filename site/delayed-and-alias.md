@@ -3,7 +3,7 @@
 <!-- spo-feature: delayed_properties, repeated_statement_warning, alias_properties -->
 Planned, not released yet
 
-> **Alpha API.** This page describes step F5e (D-76, D-83). Delayed properties, the repeated-statement warning and boolean alias properties
+> **Alpha API.** This page shows `main`. Delayed properties, the repeated-statement warning and boolean alias properties
 > are built and tested on SQLite; alias properties that calculate a value (arithmetic) are planned and are not described here until they work.
 
 ## Delayed properties
@@ -14,7 +14,7 @@ Mark a big column with `[SpoDelayed]` and it is left out of every ordinary read 
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0001")]
 public partial class Scan : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(2), SpoDelayed] public partial byte[]? Image { get; set; }
 }
 ```
@@ -43,7 +43,7 @@ var names = space.Query<Scan>().Where(s => s.Notes == "x").OrderBy(s => s.Notes)
 var images = space.Query<Scan>().Select(s => new { s.Title, s.Image }).ToList();
 ```
 
-**Not built yet.** Several delayed columns of one class loaded together (a group), and delayed values over the [middle tier](middle-tier.md) (`LoadDelayed` is `SPO1216` on a remote client, and the server withholds the value, so it reads as not granted there). File content has its own streaming (step F5d).
+**Not built yet.** Several delayed columns of one class loaded together (a group), and delayed values over the [middle tier](middle-tier.md) (`LoadDelayed` is `SPO1216` on a remote client, and the server withholds the value, so it reads as not granted there). File content has its own streaming.
 
 ### Groups
 
@@ -60,7 +60,7 @@ Experimental. Source: `DelayedGroupTests`.
 
 ## With protected fields
 
-Experimental (card P1.F5e.8).
+Experimental.
 
 - **A delayed protected field** (`[SpoDelayed, SpoGdpr]` or `[SpoDelayed, SpoPrivacy]`) is left out of the default select like any delayed column. The first read loads it with one keyed statement and opens it with the key of its data subject; the plain value never reaches the trace. If the subject's key was destroyed the property reads as empty and `space.IsErased(obj, nameof(...))` is true, as for any protected field; the stored bytes are never returned.
 - **A delayed searchable field** (`Searchable = true`) is found through its hidden hash column without loading the value: `Where(p => p.Email == x)` does not load `Email`. A write without a read changes the ciphertext and the hash together.
@@ -77,10 +77,10 @@ An alias is a get-only property written in ordinary C# that can also be used in 
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0010")]
 public partial class Order : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial OrderState State { get; set; }
-    [SpoField(2)] public partial bool Paid { get; set; }
-    [SpoField(3)] public partial int Qty { get; set; }
-    [SpoField(4)] public partial int? Reserved { get; set; }
+    [SpoField(1)] public OrderState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(2)] public bool Paid { get => field; set => SetPropertyValue(nameof(Paid), ref field, value); }
+    [SpoField(3)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(4)] public int? Reserved { get => field; set => SetPropertyValue(nameof(Reserved), ref field, value); }
 
     [SpoAlias] public bool IsOpenUnpaid => State == OrderState.Open && !Paid;
     [SpoAlias] public bool IsShort => Reserved < Qty;
@@ -91,7 +91,7 @@ var open = space.Query<Order>().Where(o => o.IsOpenUnpaid && o.Qty > 4).ToList()
 
 Source: `AliasPropertyTests` (`AlOrder`), `AliasGenerationTests`, `AliasDiagnosticTests`.
 
-**The first subset** (card P1.F5e.2a). The alias is an expression-bodied, get-only instance property of type `bool` on an entity class, a class of an inheritance hierarchy included. Its body is built only from:
+**The first subset**. The alias is an expression-bodied, get-only instance property of type `bool` on an entity class, a class of an inheritance hierarchy included. Its body is built only from:
 
 | Allowed | Notes |
 |---|---|
@@ -100,7 +100,7 @@ Source: `AliasPropertyTests` (`AlOrder`), `AliasGenerationTests`, `AliasDiagnost
 | `==`, `!=`, `<`, `<=`, `>`, `>=` | one side must be a property; enums and `Guid` only with `==` and `!=` |
 | `&&`, `||`, `!` and parentheses | |
 
-Everything else is a build error that names the alias and the construct (`SPO0150` to `SPO0167`): arithmetic, `?:`, `??`, `?.`, method calls, string operations, a member of another class (`Customer.Name`), a block body, `checked(...)` or `unchecked(...)` (the project-wide setting is ignored). Arithmetic and value aliases (`decimal Net => Total - Tax`) come later (card P1.F5e.2b) with a proof about overflow and the stored form of decimals; they are not accepted now rather than calculated differently in SQL.
+Everything else is a build error that names the alias and the construct (`SPO0150` to `SPO0167`): arithmetic, `?:`, `??`, `?.`, method calls, string operations, a member of another class (`Customer.Name`), a block body, `checked(...)` or `unchecked(...)` (the project-wide setting is ignored). Arithmetic and value aliases (`decimal Net => Total - Tax`) come later with a proof about overflow and the stored form of decimals; they are not accepted now rather than calculated differently in SQL.
 
 **In a query.** An alias works where a condition works: `Where`, `Any`, `All`, `Count(predicate)` and a filter built from a lambda, negated and combined with other conditions. It becomes the same SQL as the expression written out, so values are parameters, and the field access, tenant, company and read-filter rules apply to its inputs: an alias over a field the context may not read is `SPO1169`, like the field itself. Sorting, grouping, selecting or comparing an alias with a value (`o.IsShort == true`) is `SPO1456`; write the expression out or use the alias alone. A condition the provider cannot translate (a `decimal` stored as text on SQLite) is `SPO1458`, naming the alias. Nothing is ever calculated on the client.
 
@@ -108,13 +108,13 @@ Everything else is a build error that names the alias and the construct (`SPO015
 
 **Activation.** The model is refused for a hand-written alias whose expression does not build or does not return its type (`SPO1454`), that reads something other than a plain stored property (`SPO1455`), or that has the name of a stored property (`SPO1457`).
 
-**In filters of every form (card P1.F5e.5).** A boolean alias is a condition by itself in the text grammar (`IsOpenUnpaid`, `not IsShort`, `IsShort and Qty gt 4`), in the JSON form (`{ "alias": "IsShort" }`, which `ToJson` writes back) and in a lambda filter (`SpoFilter.FromLambda<Order>(o => o.IsShort)`). It takes no operator and no value (`IsShort eq true` is a syntax error). The renderer and the in-memory evaluator put the alias's expression in its place, so the SQL is the SQL of the LINQ form (golden `alias-conditions`), and field access, the tenant, the companies and the read filter apply to its inputs: an alias over a field the context may not read is `SPO1169`. `OrderBy("IsShort")` passes the name on and is `SPO1456`, as `OrderBy(o => o.IsShort)` is. Source: `AliasAndDelayedWiringTests`.
+**In filters of every form.** A boolean alias is a condition by itself in the text grammar (`IsOpenUnpaid`, `not IsShort`, `IsShort and Qty gt 4`), in the JSON form (`{ "alias": "IsShort" }`, which `ToJson` writes back) and in a lambda filter (`SpoFilter.FromLambda<Order>(o => o.IsShort)`). It takes no operator and no value (`IsShort eq true` is a syntax error). The renderer and the in-memory evaluator put the alias's expression in its place, so the SQL is the SQL of the LINQ form (golden `alias-conditions`), and field access, the tenant, the companies and the read filter apply to its inputs: an alias over a field the context may not read is `SPO1169`. `OrderBy("IsShort")` passes the name on and is `SPO1456`, as `OrderBy(o => o.IsShort)` is. Source: `AliasAndDelayedWiringTests`.
 
-**Not built yet.** An alias as a default property of a class (`SPO0046`: a lookup label needs a value alias, card P1.F5e.2b), aliases over references and over child collections, and in views. `[SpoAlias]` on a class that is no entity class is `SPO0153`.
+**Not built yet.** An alias as a default property of a class (`SPO0046`: a lookup label needs a value alias), aliases over references and over child collections, and in views. `[SpoAlias]` on a class that is no entity class is `SPO0153`.
 
 ## In an inheritance hierarchy
 
-Both work on every class of a [hierarchy](inheritance.md) (card P1.F5e.5). Source: `HierarchyAliasDelayedTests`, `HierarchyAliasDelayedGenerationTests`.
+Both work on every class of a [hierarchy](inheritance.md). Source: `HierarchyAliasDelayedTests`, `HierarchyAliasDelayedGenerationTests`.
 
 - **Delayed.** A delayed column may be in the root table, a parent-table column or a column of an own table. One statement returns rows of several classes, so a read of whole rows of any class of the hierarchy, by query or by key, selects every delayed column of the hierarchy as `NULL`. The first read loads the value from the table that stores it, joined to the root as the class's read is, under the same tenant, read filter (of the class and the classes above it) and field access; `LoadDelayed` with a list of objects of several classes is one statement. A delayed field of a parent entity is delayed in the classes below it too. Two own tables of sibling classes with a column of the same name, delayed in one and not in the other, are refused (`SPO1452`), because the read leaves columns out by name.
 - **Alias.** A class with a persistent parent declares aliases, which may read the stored fields it inherits from its root and its parents. A query over a class sees its own aliases and those of the classes above it, never those of a class below it: in a query over the root, `((Contract)d).IsMulti` is `SPO1013`, like a field of that class; write `OfType<Contract>()` first. A change of an inherited input raises `PropertyChanged` for the aliases of every class of the chain that read it. An alias with the name of one above it is refused (`SPO0013` by the generator, `SPO1457` for metadata written by hand). `[SpoAlias]` on a `[SpoBaseClass]` or `[SpoNonPersistent]` class stays `SPO0153`.
@@ -127,10 +127,10 @@ An alias is a get-only property written in ordinary C# that can also be used in 
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0010")]
 public partial class Order : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial OrderState State { get; set; }
-    [SpoField(2)] public partial bool Paid { get; set; }
-    [SpoField(3)] public partial int Qty { get; set; }
-    [SpoField(4)] public partial int? Reserved { get; set; }
+    [SpoField(1)] public OrderState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(2)] public bool Paid { get => field; set => SetPropertyValue(nameof(Paid), ref field, value); }
+    [SpoField(3)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(4)] public int? Reserved { get => field; set => SetPropertyValue(nameof(Reserved), ref field, value); }
 
     [SpoAlias] public bool IsOpenUnpaid => State == OrderState.Open && !Paid;
     [SpoAlias] public bool IsShort => Reserved < Qty;
@@ -141,7 +141,7 @@ var open = space.Query<Order>().Where(o => o.IsOpenUnpaid && o.Qty > 4).ToList()
 
 Source: `AliasPropertyTests` (`AlOrder`), `AliasGenerationTests`, `AliasDiagnosticTests`.
 
-**The first subset** (card P1.F5e.2a). The alias is an expression-bodied, get-only instance property of type `bool` on a root entity class. Its body is built only from:
+**The first subset**. The alias is an expression-bodied, get-only instance property of type `bool` on a root entity class. Its body is built only from:
 
 | Allowed | Notes |
 |---|---|
@@ -150,7 +150,7 @@ Source: `AliasPropertyTests` (`AlOrder`), `AliasGenerationTests`, `AliasDiagnost
 | `==`, `!=`, `<`, `<=`, `>`, `>=` | one side must be a property; enums and `Guid` only with `==` and `!=` |
 | `&&`, `||`, `!` and parentheses | |
 
-Everything else is a build error that names the alias and the construct (`SPO0150` to `SPO0167`): arithmetic, `?:`, `??`, `?.`, method calls, string operations, a member of another class (`Customer.Name`), a block body, `checked(...)` or `unchecked(...)` (the project-wide setting is ignored). Arithmetic and value aliases (`decimal Net => Total - Tax`) come later (card P1.F5e.2b) with a proof about overflow and the stored form of decimals; they are not accepted now rather than calculated differently in SQL.
+Everything else is a build error that names the alias and the construct (`SPO0150` to `SPO0167`): arithmetic, `?:`, `??`, `?.`, method calls, string operations, a member of another class (`Customer.Name`), a block body, `checked(...)` or `unchecked(...)` (the project-wide setting is ignored). Arithmetic and value aliases (`decimal Net => Total - Tax`) come later with a proof about overflow and the stored form of decimals; they are not accepted now rather than calculated differently in SQL.
 
 **In a query.** An alias works where a condition works: `Where`, `Any`, `All`, `Count(predicate)` and a filter built from a lambda, negated and combined with other conditions. It becomes the same SQL as the expression written out, so values are parameters, and the field access, tenant, company and read-filter rules apply to its inputs: an alias over a field the context may not read is `SPO1169`, like the field itself. Sorting, grouping, selecting or comparing an alias with a value (`o.IsShort == true`) is `SPO1456`; write the expression out or use the alias alone. A condition the provider cannot translate (a `decimal` stored as text on SQLite) is `SPO1458`, naming the alias. Nothing is ever calculated on the client.
 
@@ -158,7 +158,7 @@ Everything else is a build error that names the alias and the construct (`SPO015
 
 **Activation.** The model is refused for a hand-written alias whose expression does not build or does not return its type (`SPO1454`), that reads something other than a plain stored property (`SPO1455`), or that has the name of a stored property (`SPO1457`).
 
-**Not built yet.** Aliases in text filters, JSON filters and `OrderBy(string)` (card P1.F5e.5), an alias as a default property, aliases in class hierarchies, over references and over child collections, and in views.
+**Not built yet.** Aliases in text filters, JSON filters and `OrderBy(string)`, an alias as a default property, aliases in class hierarchies, over references and over child collections, and in views.
 
 ## The repeated-statement warning
 

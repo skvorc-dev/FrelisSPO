@@ -21,17 +21,13 @@ It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 
 
 The tested subset runs on SQLite and PostgreSQL (see [PostgreSQL](site/postgresql.md)), from source in this repository; each item is proven by the tests named in [features.json](docs/compatibility/features.json). A [SQL Server](site/sql-server.md) provider is being built; it is not complete and not available yet.
 
-**Works today (tested, current alpha API):** source-generated metadata for the three base classes (`SPOLiteObject<TKey>`, `SPOObject<TKey>`, `SPOBaseObject`); persistent properties in three styles (generated `partial`, hand-written with a backing field, hand-written without one; [guide](site/tracking.md)) with changes noticed in the setter, so a save writes only the changed columns, and generated typed row readers and writers on SQLite and PostgreSQL (the delayed style is not built); the ObjectSpace API (`CreateObject`, `GetObjectByKey`, `FindObject`, `Query`, `Delete`, `CommitChanges`, `Rollback`, `ReloadObject`, `Refresh`, `Restore`, `Purge`, state readers; soft delete with `IncludeDeleted()` and `OnlyDeleted()`; read-only queries; sync and async forms with cancellation per call; [guide](site/objectspace.md)); ObjectSpace events on the commit phases and for changes and state ([guide](site/events.md)); a readable trace of every statement without values; one transaction per `CommitChanges` with rollback and uncertain-commit reporting; optimistic concurrency with a version column; a LINQ query subset (`Where`, `OrderBy`, `Skip`/`Take`, `First`/`Single`/`Count`, projections into records, `Sum`/`Min`/`Max`/`Average`, `Join` on keys to a DTO); typed constraint-violation exceptions; storage formats for `Guid`, `DateTime`, `DateTimeOffset` and enums; column and table name mapping; `CheckOnly` against an existing schema; `DateOnly`/`TimeOnly`; `Guid`, `string`, `int` and `long` keys; schema migrations in C# (authoring, history, runner, adoption of existing databases); lifecycle hooks on the entity (`AfterConstruction`, load, saving passes with collected rejections, `OnSavingServer` inside the transaction, `OnDeleting`, `OnSaved`/`OnDeleted` after the commit; experimental API, [guide](site/hooks.md)); parameterized SQL with injection regression tests.
-
-**Implemented, not yet complete (experimental):** associations (references, collections, one-to-one; `Include`, `Load`); save order and foreign-key constraints are still missing.
+**Works today (tested, current alpha API):** source-generated metadata for the three base classes (`SPOLiteObject<TKey>`, `SPOObject<TKey>`, `SPOBaseObject`); persistent properties whose setter calls `SetPropertyValue` (with a backing field or the C# `field` keyword, or without one; [guide](site/tracking.md)), so changes are noticed in the setter and a save writes only the changed columns, and generated typed row readers and writers on SQLite and PostgreSQL; the ObjectSpace API (`CreateObject`, `GetObjectByKey`, `FindObject`, `Query`, `Delete`, `CommitChanges`, `Rollback`, `ReloadObject`, `Refresh`, `Restore`, `Purge`, state readers; soft delete with `IncludeDeleted()` and `OnlyDeleted()`; read-only queries; sync and async forms with cancellation per call; [guide](site/objectspace.md)); ObjectSpace events on the commit phases and for changes and state ([guide](site/events.md)); a readable trace of every statement without values; one transaction per `CommitChanges` with rollback and uncertain-commit reporting; optimistic concurrency with a version column; a LINQ query subset (`Where`, `OrderBy`, `Skip`/`Take`, `First`/`Single`/`Count`, projections into records, `Sum`/`Min`/`Max`/`Average`, `Join` on keys to a DTO); associations (references, collections, one-to-one, many-to-many) with lazy and batched loading, `Include`, `Load`, save order and foreign keys ([guide](site/associations.md)); typed constraint-violation exceptions; storage formats for `Guid`, `DateTime`, `DateTimeOffset` and enums; column and table name mapping; `CheckOnly` against an existing schema; `DateOnly`/`TimeOnly`; `Guid`, `string`, `int` and `long` keys; schema migrations in C# (authoring, history, runner, adoption of existing databases); lifecycle hooks on the entity (`AfterConstruction`, load, saving passes with collected rejections, `OnSavingServer` inside the transaction, `OnDeleting`, `OnSaved`/`OnDeleted` after the commit; experimental API, [guide](site/hooks.md)); parameterized SQL with injection regression tests.
 
 **Experimental, in `0.1.0-alpha.4.2`:** the [middle tier](site/middle-tier.md), a remote ObjectSpace over HTTP and JSON (`Frelis.SPO.MiddleTier` and `Frelis.SPO.MiddleTier.Client`, in this repository). It works for reads, commits and named server actions on the tested paths; it is not complete and its API may change.
 
-**Not yet:** a stable release or NuGet package; what is listed as planned below; views and stored procedures; audit of who changed what (only `CreatedAt`/`ModifiedAt` are set); composite and database-generated keys; web endpoints (OData, GraphQL; paused) and a middle tier that is complete (see its [limits](site/middle-tier.md)).
+**Not yet:** a stable release or NuGet package; stored procedures; built-in sign-in (passwords and second factors); composite keys; scaffolding classes from an existing database; web endpoints (OData, GraphQL; planned after `10.0.0-preview.1`) and a middle tier that is complete (see its [limits](site/middle-tier.md)).
 
-## Where it is going (planned, not available)
-
-The [roadmap](docs/ROADMAP.md) groups the coming steps by release. In short:
+## A first look
 
 ```csharp
 [SpoEntity("0193a5c2-7e41-7b3c-9f1e-2d4c8a6b1e05")]
@@ -65,32 +61,31 @@ invoice.Number = "2026-001";
 space.CommitChanges();                                         // or await CommitChangesAsync()
 ```
 
-Data layers, configuration from `appsettings.json` and the generic host are on the main branch (step F9, experimental;
-[data layers](site/data-layers.md), [configuration](site/configuration.md)).
+Data layers, configuration from `appsettings.json` and the generic host are experimental
+([data layers](site/data-layers.md), [configuration](site/configuration.md)).
 
-On the main branch since `0.1.0-alpha.2`: associations declared by name, with live collections, batched lazy loading,
-aggregated children and many-to-many ([guide](site/associations.md)); transaction blocks, row locks, typed lock errors
-and an opt-in retry ([guide](site/transactions.md)).
+In the tagged builds since `0.1.0-alpha.3`: transaction blocks, row locks, typed lock errors and an opt-in retry
+([guide](site/transactions.md)), gap-free [sequential numbers](site/sequential-numbers.md),
+[tenant](site/tenant-mode.md) and [company mode](site/company-mode.md), [security seams](site/security-seams.md), and
+[inheritance mapping](site/inheritance.md) and [complex value types](site/value-types.md) (since `0.1.0-alpha.4.1`), all experimental.
 
-On the main branch: inheritance mapping ([guide](site/inheritance.md)) and complex value types ([guide](site/value-types.md)), both experimental.
+On the main branch only, experimental: [files and images](site/files.md) (tested on SQLite; content is not encrypted yet
+and upload through the middle tier is not built), the [nested](site/nested.md) and
+[non-persistent](site/non-persistent.md) ObjectSpace, [views](site/views.md), [users, roles and rules](site/security.md),
+the [audit trail](site/audit.md), [encrypted personal-data fields](site/personal-data.md) and
+[privacy requests](site/privacy-requests.md). A [SQL Server](site/sql-server.md) provider is in development.
 
-On the main branch: files and images ([guide](site/files.md)), experimental and tested on SQLite. Content is not encrypted yet, and upload through the middle tier is not built.
-
-On the main branch: the nested ObjectSpace ([guide](site/nested.md)) and non-persistent classes and ObjectSpace ([guide](site/non-persistent.md)), both experimental and tested on SQLite.
-
-Planned: gap-free numbers, list helpers (paging, cursor, safe dynamic sort and filter), security
-seams with tenant and company mode, an audit trail with levels, compliance helpers (encrypted personal-data fields are built on `main`, in no release yet), opt-in users and roles, and the SQL Server provider (in development). The API is still alpha and may change in these
-steps (D-98); what changed in each build is in the [release notes](docs/release-notes/0.1.0-alpha.2.md).
+The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
+in the [release notes](docs/release-notes/0.1.0-alpha.4.2.md).
 
 ## Development
 
 Foundation and both proofs of concept (SQLite, PostgreSQL) are done; development builds `0.1.0-alpha.N` are GitHub
-pre-releases only, never on NuGet (D-69). The reshape runs step by step from `0.1.0-alpha.2` to the developer preview
-`10.0.0-preview.1` (D-98, D-116).
+pre-releases only, never on NuGet. The API changes step by step until the developer preview `10.0.0-preview.1`.
 
 Read [architecture](docs/architecture/OVERVIEW.md), [roadmap](docs/ROADMAP.md), [API stability](docs/api-stability.md), [contributing](CONTRIBUTING.md) and [current issues](https://github.com/skvorc-dev/FrelisSPO/issues). CI builds and tests the committed .NET 10 solution.
 
-## Companion projects
+## Middle tier and web endpoints
 
 - **Middle tier (experimental, in this repository).** Two packages, `Frelis.SPO.MiddleTier` (the ASP.NET Core server) and
   `Frelis.SPO.MiddleTier.Client` (a remote ObjectSpace over HTTP and JSON), let a .NET client use the ObjectSpace API without a

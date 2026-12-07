@@ -3,7 +3,7 @@
 <!-- spo-feature: complex_value_types -->
 Since `0.1.0-alpha.4.1`
 
-> **Alpha API.** This page shows `main`: complex value types (D-131) are in `0.1.0-alpha.4.1` and may still change before the first preview. They are experimental ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Alpha API.** This page shows `main`: complex value types are in `0.1.0-alpha.4.1` and may still change before the first preview. They are experimental ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A complex value type is a small immutable type, such as an address or a position, that an entity holds as one property and the database stores as several columns of the entity's own table. It has no `Id`, no table and no identity. Examples below are taken from the tests named under each one.
 
@@ -28,10 +28,10 @@ public sealed record VtGeo
 [SpoEntity("…")]
 public partial class VtCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial VtAddress ShipTo { get; set; }
-    [SpoField(3), SpoColumn("Bill")] public partial VtAddress? BillTo { get; set; }
-    [SpoField(4)] public partial VtGeo? Place { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public VtAddress ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
+    [SpoField(3), SpoColumn("Bill")] public VtAddress? BillTo { get => field; set => SetPropertyValue(nameof(BillTo), ref field, value); }
+    [SpoField(4)] public VtGeo? Place { get => field; set => SetPropertyValue(nameof(Place), ref field, value); }
 }
 ```
 

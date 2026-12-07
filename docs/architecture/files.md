@@ -1,10 +1,9 @@
 # Files and images
 
-**Status: specified** for the 10.0 target. Nothing on this page is available today; it is planned for step F5d.
+**Status: tested** on SQLite, experimental, not in a tagged build (`files_images` in the [feature manifest](../compatibility/features.json)). Content is not
+encrypted yet and upload through the middle tier is not built. The user guide is [site/files.md](../../site/files.md).
 
-Sources: D-90, D-102, D-143, step file P1-F5d.
-
-## Shape — Planned (step F5d)
+## Shape — Experimental
 
 `SpoFile` and `SpoImage` are built-in persistent classes in their own tables (`spo_file`, `spo_image`), extensible by
 inheritance. An object holds one as a property. A model that does not call `UseFileStorage` has no file tables and
@@ -22,7 +21,7 @@ pays nothing.
   stricter.
 - **Scan hook.** An optional scanner runs before content is stored; a scanner error stops the operation.
 
-## Stores — Planned (step F5d)
+## Stores — Experimental
 
 The store is chosen by an application enum, globally, per class or per property (the property wins), and recorded per
 row by name.
@@ -37,15 +36,15 @@ The stage-out phase sits between the saving passes and the transaction of the
 Orphans are removed by `CleanupOrphanFilesAsync` and files move between stores with `MoveFilesAsync`, both only when
 the application calls them.
 
-D-90 and D-102 also name S3-compatible and Azure stores as optional packages built as Frelis SPO's own HTTP clients.
-The step file has no card for them, so they are not part of the planned 10.0 work described here.
+The design also names S3-compatible and Azure stores as optional packages built as Frelis SPO's own HTTP clients.
+No work is scheduled for them, so they are not part of the planned 10.0 work described here.
 
 ## With other features
 
-- Tenant and company columns, the seams, transaction blocks and the commit result are wired in card P1.F5d.8.
-- Content of a personal-data or privacy file field is encrypted in chunks (card P1.F16.2b; see
+- Tenant and company columns, the seams, transaction blocks and the commit result are wired in.
+- Content of a personal-data or privacy file field is encrypted in chunks (see
   [audit and personal data](audit-and-personal-data.md)).
-- The audit trail records a file value as size and a keyed hash (step F15).
+- The audit trail records a file value as size and a keyed hash.
 - File tables are system tables in the Frelis SPO-owned migration stream ([migrations](migrations.md)).
 
 ## Not offered

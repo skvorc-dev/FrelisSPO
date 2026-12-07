@@ -1,10 +1,10 @@
 # Samples
 
-> **Current alpha API.** The samples use `0.1.0-alpha.1` (`SaveChanges`); they are updated in the reshape steps that change those APIs (D-75, D-80).
+> **Current alpha API.** The samples follow `main`; the API is still alpha and may change.
 
 ## SpoExample
 
-Projects that show FrankenSPO's working P1 features end to end on SQLite and PostgreSQL:
+Projects that show Frelis SPO's main features end to end on SQLite and PostgreSQL:
 
 - `SpoExample.Module` (class library): the one model assembly of every sample, with the one module `SampleModule : ISpoModule`
   that lists all business objects. `Customer : SPOBaseObject` has a string, a decimal, an enum and a nullable UTC `DateTime`;
@@ -20,7 +20,7 @@ Projects that show FrankenSPO's working P1 features end to end on SQLite and Pos
   soft-deletes one, and shows it hidden and visible again with `IncludeDeleted()`. It then shows `First`, `Count` and a
   projection into a record (`Select`), three orders, then the associations: one order loaded with its customer
   (`Include`, which loads ahead what first access would load anyway), a customer's orders loaded with `Load`, and a `Join` on the key into a record. It then shows a
-  `SaveChanges` that fails and is rolled back, and a second model that maps a table written by hand in snake_case and
+  `CommitChanges` that fails and is rolled back, and a second model that maps a table written by hand in snake_case and
   only checks it (`CheckOnly`).
   On SQLite, it creates and deletes two temporary files; on PostgreSQL, it creates and drops two temporary schemas.
   It exits with 0.
@@ -50,6 +50,7 @@ Query    first two Gold customers by name: Ada Lovelace, Edsger Dijkstra
 Deleted  Edsger Dijkstra (soft delete: the row stays)
 Hidden   first two Gold customers after the delete: Ada Lovelace, Grace Hopper
 Visible  first two Gold customers with IncludeDeleted(): Ada Lovelace, Edsger Dijkstra (deleted)
+Names    Ada Lovelace, Alan Turing, Grace Hopper
 First    Ada Lovelace, the first Gold customer by name
 Count    3 customers, soft-deleted ones left out
 Lines    Ada Lovelace 1350.75; Alan Turing 300; Grace Hopper 500
@@ -57,7 +58,7 @@ Added    three orders, two for Ada and one for Grace
 Include  order 3 belongs to Grace Hopper
 Load     Ada Lovelace has orders 1, 2
 Join     Ada Lovelace #1 40; Ada Lovelace #2 25.50; Grace Hopper #3 99.99
-Rollback SaveChanges failed: Column 'LastOrderAt' of table 'Customer' got a DateTime that is not UTC. Convert it to UTC before saving; nothing was written.
+Rollback CommitChanges failed: Column 'LastOrderAt' of table 'Customer' got a DateTime that is not UTC. Convert it to UTC before saving; nothing was written.
 Rollback 3 customers before, 3 after: nothing was written
 Legacy   Margaret Hamilton, tier Gold, in the snake_case table (CheckOnly)
 ```
@@ -79,7 +80,7 @@ An ASP.NET Core server with the application's own JWT sign-in and a console clie
 
 ## SpoExample.Migrate
 
-The one supported way to migrate without a middle tier (D-68): an explicit step that the application runs at install, at
+The one supported way to migrate without a middle tier: an explicit step that the application runs at install, at
 upgrade or as its own command, never at ordinary startup. The application's normal start uses `SchemaMode` `RequireCurrent`
 and refuses an old database; this step brings the database up to date.
 

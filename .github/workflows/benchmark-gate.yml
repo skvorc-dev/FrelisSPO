@@ -40,7 +40,7 @@ jobs:
           '*LobGetByKeyBenchmarks*' '*LobListBenchmarks*' '*LobReadOnlyListBenchmarks*' '*LobPageBenchmarks*' '*LobIncludeBenchmarks*'
           '*LobCommitOneBenchmarks*' '*LobCommitTenBenchmarks*'
           --job short --exporters json --artifacts "$RESULTS/first"
-      - name: Rerun once the scenarios in which FrankenSPO is slower than EF Core
+      - name: Rerun once the scenarios in which Frelis SPO is slower than EF Core
         run: |
           mapfile -t slower < <(python3 benchmarks/tools/gate_compare.py slower "$RESULTS/first" --scenarios all)
           if [ "${#slower[@]}" -eq 0 ]; then

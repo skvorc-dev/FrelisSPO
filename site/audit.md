@@ -3,7 +3,7 @@
 <!-- spo-feature: audit_levels -->
 Planned, not released yet
 
-> **Status:** Experimental (D-64, D-92). Planned, not released yet.
+> **Status:** Experimental. Planned, not released yet.
 
 Frelis SPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
 Audit rows are written **on the server in the save's transaction**: a rolled-back save leaves zero audit rows, and a commit never succeeds without its audit rows.
@@ -27,7 +27,7 @@ Precedence: **`[SpoAuditExclude]` > `[SpoGdpr]` / `[SpoPrivacy]` > `[SpoAuditMas
 | Marker / Type | Stored in `spo_audit_value` | Shown in `space.Audit` | Key |
 |---|---|---|---|
 | None (scalar / reference key) | Invariant text | The value | — |
-| `[SpoGdpr]` | AES-256-GCM ciphertext | `[gdpr]` | Person's key (step F16) |
+| `[SpoGdpr]` | AES-256-GCM ciphertext | `[gdpr]` | Person's key |
 | `[SpoPrivacy]` | AES-256-GCM ciphertext | `[privacy]` | Tenant privacy key |
 | `[SpoAuditMask]` | AES-256-GCM ciphertext + mask hint | `****1234` (last 4 chars) | Audit purpose key |
 | `[SpoAuditExclude]` | Nothing (`null`) | `[excluded]` | — |

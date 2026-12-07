@@ -21,7 +21,7 @@ public static class ClientFlow
     {
         using var lossy = new LosingHandler(handler);
 
-        // 1. The application's own sign-in. FrankenSPO only sees the bearer token that comes out of it.
+        // 1. The application's own sign-in. Frelis SPO only sees the bearer token that comes out of it.
         var token = await SignInAsync(handler, server, user, password);
         output.WriteLine($"Sign-in   {user}: got a token of {token.Length} characters");
 

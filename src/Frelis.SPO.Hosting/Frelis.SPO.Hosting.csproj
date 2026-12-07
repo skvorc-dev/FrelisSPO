@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>FrankenSPO hosting: AddSpo registers the factory of ObjectSpaces and one ObjectSpace per scope from configuration or code, with a startup check and a logging bridge (Microsoft.Extensions). In development (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO hosting: AddSpo registers the factory of ObjectSpaces and one ObjectSpace per scope from configuration or code, with a startup check and a logging bridge (Microsoft.Extensions). In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Hosting" />

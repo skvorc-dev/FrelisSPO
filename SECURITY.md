@@ -12,4 +12,4 @@ Key handling: personal-data and privacy fields are encrypted with AES-256-GCM un
 
 ## Audit trail threat model
 
-The audit trail (D-92) uses SHA-256 canonical entry hashes, keyed HMAC-SHA256 chained seals, and (on PostgreSQL) an append-only guard trigger (`SPO1381`). The trigger stops bugs and casual SQL, not a database administrator; production deployments should separate migration (owner) and runtime (`INSERT`/`SELECT`) database roles and store tenant root keys outside the database. Anyone possessing both database write privileges and the sealing key can rewrite history unless seal hashes are anchored externally.
+The audit trail uses SHA-256 canonical entry hashes, keyed HMAC-SHA256 chained seals, and (on PostgreSQL) an append-only guard trigger (`SPO1381`). The trigger stops bugs and casual SQL, not a database administrator; production deployments should separate migration (owner) and runtime (`INSERT`/`SELECT`) database roles and store tenant root keys outside the database. Anyone possessing both database write privileges and the sealing key can rewrite history unless seal hashes are anchored externally.

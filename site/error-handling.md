@@ -5,7 +5,7 @@ Since `0.1.0-alpha.1`
 
 > **Alpha API.** This page shows `0.1.0-alpha.2`.
 
-Frelis SPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages (decision D-62).
+Frelis SPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages.
 
 ## Typed constraint violations
 
@@ -36,7 +36,7 @@ Each constraint violation exception carries structured information reported by t
 
 ### Privacy and data leak prevention
 
-In accordance with decisions D-32, D-40, and D-62, **no row values or SQL statements ever appear in exception messages or properties**. Database-specific detail fields that might contain row values (such as PostgreSQL's `PostgresException.Detail`) are never exposed or copied.
+By design, **no row values or SQL statements ever appear in exception messages or properties**. Database-specific detail fields that might contain row values (such as PostgreSQL's `PostgresException.Detail`) are never exposed or copied.
 
 ## Catching constraint violations
 
@@ -109,7 +109,7 @@ Unrelated provider errors (such as syntax errors, missing columns, or connection
 
 ## Lock errors and retry
 
-When a statement loses against another transaction, the database's own error is mapped to a typed one, on every call of an ObjectSpace that reaches the database (D-86). The provider's exception is the `InnerException`; the message has no SQL and no values.
+When a statement loses against another transaction, the database's own error is mapped to a typed one, on every call of an ObjectSpace that reaches the database. The provider's exception is the `InnerException`; the message has no SQL and no values.
 
 | Error | Code | Meaning | PostgreSQL | SQL Server | SQLite |
 |---|---|---|---|---|---|

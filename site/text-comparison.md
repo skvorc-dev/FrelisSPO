@@ -3,7 +3,7 @@
 <!-- spo-feature: text_collations -->
 Since `0.1.0-alpha.4.1`
 
-> **Alpha API.** This page shows `main`: collations are in `0.1.0-alpha.4.1` and not in earlier builds. They are experimental (D-64, D-154) and work on SQLite, PostgreSQL and SQL Server.
+> **Alpha API.** This page shows `main`: collations are in `0.1.0-alpha.4.1` and not in earlier builds. They are experimental and work on SQLite, PostgreSQL and SQL Server.
 
 By default Frelis SPO compares text ordinally: by code point, case-sensitive, the same in every database and in memory. That is right for
 codes and keys, and wrong for names a person reads in a list: SQLite would sort "Čarobnjak" after "Zorro", and "ČOKOLADA" would not equal
@@ -16,9 +16,9 @@ codes and keys, and wrong for names a person reads in a list: SQLite would sort 
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class Word : SPOBaseObject
 {
-    [SpoField(1)][SpoCollation("hr-HR")] public partial string Text { get; set; } = "";
-    [SpoField(2)][SpoCollation(SpoCollationAttribute.Unicode)] public partial string Title { get; set; } = "";
-    [SpoField(3)][SpoCollation("hr-HR", IgnoreCase = true)] public partial string Code { get; set; } = "";
+    [SpoField(1)][SpoCollation("hr-HR")] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)][SpoCollation(SpoCollationAttribute.Unicode)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3)][SpoCollation("hr-HR", IgnoreCase = true)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
 }
 ```
 
@@ -170,8 +170,8 @@ var words = space.Query<Word>()
   `IgnoreNonSpace`) and a comparer on a column that is not text are refused with `SPO1013`: SQL would ignore them. A `null` comparer orders
   as without one.
 - On PostgreSQL the key renders `COLLATE "spo_hr_hr"`, the ICU collation of the schema; on SQL Server `COLLATE Croatian_100_CS_AS_SC`,
-  the mapped Windows collation (card P1.F18.20). A provider without Frelis SPO collations refuses it with `SPO1235`.
-- The text sort `OrderBy(string)` (card P1.F18.5) has no culture syntax; use the LINQ form.
+  the mapped Windows collation. A provider without Frelis SPO collations refuses it with `SPO1235`.
+- The text sort `OrderBy(string)` has no culture syntax; use the LINQ form.
 
 Tested in `CollationOrderingTests` and `SqliteCollationGoldenTests` (SQLite), `CollationConformanceTests` (all three providers), and
 `PostgreSqlCollationGoldenTests` and `SqlServerCollationGoldenTests`.

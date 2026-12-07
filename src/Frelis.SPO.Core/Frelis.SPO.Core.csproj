@@ -5,7 +5,7 @@
     <IsTrimmable>true</IsTrimmable>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
-    <Description>FrankenSPO core: model activation, the query translator and the ObjectSpace. Includes the source generator as an analyzer. In development (0.1.0-alpha builds, D-69).</Description>
+    <Description>Frelis SPO core: model activation, the query translator and the ObjectSpace. Includes the source generator as an analyzer. In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Unit" />

@@ -1157,7 +1157,7 @@
           "value": "no",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
-          "note": "Planned (P2 roadmap)"
+          "note": "Planned"
         },
         "efcore": {
           "value": "yes",
@@ -1412,13 +1412,13 @@
     {
       "section": "built_in_business_features",
       "feature": "Audit trail",
-      "frankenspo_feature_key": "audit_basics",
+      "frankenspo_feature_key": "audit_levels",
       "cells": {
         "frankenspo": {
-          "value": "no",
+          "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
-          "note": "Planned (P1.F10.10 / P2)"
+          "note": "Experimental, not in a tagged build yet"
         },
         "efcore": {
           "value": "not verified",
@@ -1889,7 +1889,7 @@
           "value": "no",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
-          "note": "Planned (P1.F12)"
+          "note": "Planned"
         },
         "efcore": {
           "value": "not verified",

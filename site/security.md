@@ -7,7 +7,7 @@ Planned, not released yet
 a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
 with `SPO1295`.
 
-> **Experimental (D-64).** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
+> **Experimental.** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
 > operations, sealed contexts, audit access, and middle-tier integration in both **external identity mode** and **built-in mode**.
 > Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is **planned and not yet available**.
 
@@ -154,7 +154,7 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
 
 ## Delegated security management and revocation invariants
 
-- **Company-scoped management (D-182)**: holding `security.manage` (or an administrative role) in company A lets a caller manage security
+- **Company-scoped management**: holding `security.manage` (or an administrative role) in company A lets a caller manage security
   rows belonging to company A only. Tenant-wide rows (empty company) require the right for the empty company. Updates are checked on both
   the original and new values of `Role`, `ImpliedRole`, and company so a row cannot be moved into or out of a company without rights on both
   sides (`SPO1306`, `SPO1307`). Only an administrative role may grant/revoke administrative roles or modify administrative users and

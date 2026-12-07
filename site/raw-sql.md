@@ -3,14 +3,14 @@
 <!-- spo-feature: raw_sql_read -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: raw SQL reads are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-118 (3), D-136): their shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: raw SQL reads are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
 Frelis SPO lets you run your own `SELECT` or `WITH` statement through `ISpoObjectSpace.SqlQuery<T>` when LINQ cannot express a report or database-specific query. Results are plain, untracked objects or scalars — never tracked entities, never saved back, and with no lifecycle hooks.
 
 ## Order of choices: LINQ, a view, then raw SQL
 
 1. **LINQ (`space.Query<T>()`)** first: type-safe, provider-portable, and automatically runs through tenant mode, company mode, soft delete, global filters, query filters and field access.
-2. **A mapped view** (planned, step F19) next, once available, for reusable read-only projections.
+2. **A mapped view** (planned) next, once available, for reusable read-only projections.
 3. **Raw SQL (`SqlQuery<T>`)** last, when you need window functions, CTEs, database-specific reporting SQL, or queries outside the LINQ subset.
 
 ## The trust boundary
@@ -119,7 +119,7 @@ int affected = await space.ExecuteSqlAsync(
 - **Refusal matrix (`SPO1180`):** same rules as raw reads (tenant/company mode requires a tenant-bound system ObjectSpace + `AcceptUnfiltered` + `Reason`; query filters, global filters and field access require `AcceptUnfiltered` + `Reason`), **plus** any registered `ISpoWriteGate` requires `AcceptUnfiltered` and a `Reason` because a raw statement has no objects for the gate to inspect. Soft-deleted rows are reachable; built-in soft delete alone does not trigger a refusal.
 - **Execution semantics:** runs immediately (inside an open transaction block behind a savepoint, or in its own transaction otherwise), never in `CommitChanges` and never retried. Stamps no `Version` or `ModifiedAt`/`ModifiedBy`, runs no hooks, and refreshes no tracked objects.
 - **`Tables` and security-change notice:** `SpoSqlWriteOptions.Tables` declares the entity classes the statement writes (Frelis SPO does not parse the SQL). When `affected > 0` and any listed class is marked `[SpoSecurityRelevant]`, registered `ISpoSecurityChangeSink` instances are notified.
-- **Audit (planned, step F15):** `AcceptUnaudited` and built-in `RawWrite` audit entries are not implemented yet because audit levels arrive in step F15.
+- **Audit (planned):** `AcceptUnaudited` and built-in `RawWrite` audit entries are not implemented yet.
 - **Build-time analyzer (`SPO0077`):** `RawSqlStringAnalyzer` warns on dynamically concatenated/formatted `string` SQL passed to `ExecuteSql` / `ExecuteSqlAsync` just as for `SqlQuery`.
 
 Source: `RawSqlQueryTests`, `RawSqlResultTests`, `RawSqlGuardTests`, `RawSqlInjectionTests`, `RawSqlWriteTests`, `SqlResultGenerationTests`, `RawSqlStringAnalyzerTests` (run on SQLite, PostgreSQL and SQL Server).

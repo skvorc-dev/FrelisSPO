@@ -1,6 +1,6 @@
 # Third-party notices and provenance
 
-No third-party source code is vendored yet. Reuse is allowed under D-101 as adapted source, never as a package (D-102; for example the DapperAOT generation approach from step F2); each reuse is listed here with its licence. Before adding dependencies or vendoring permitted source code, verify current licenses, record provenance, preserve required notices and document any changes. Never copy proprietary ORM implementations.
+No third-party source code is vendored yet. Reuse is allowed as adapted source, never as a package (for example the DapperAOT generation approach); each reuse is listed here with its licence. Before adding dependencies or vendoring permitted source code, verify current licenses, record provenance, preserve required notices and document any changes. Never copy proprietary ORM implementations.
 
 ## NuGet packages
 
@@ -71,14 +71,14 @@ restored into the build.
 
 No third-party source file is in the repository yet. When one lands, it is listed here with the project, the commit it
 was taken from, its licence, the FrankenSPO file and what was changed; the file itself keeps the original licence and
-copyright notice in its header (D-101).
+copyright notice in its header.
 
-Prepared for the SQL Server provider (step F12; the map of every piece is
+Prepared for the SQL Server provider (the map of every piece is
 [docs/architecture/sql-server-port-map.md](docs/architecture/sql-server-port-map.md)):
 
 | Source | Commit | Licence | Planned use | State |
 |--------|--------|---------|-------------|-------|
-| EF Core, `src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs` | `16f8a8be5a0f60a5282dde05d438d4ed879082d3` | MIT | The list of transient SQL Server error numbers (card P1.F12.10) | not taken yet |
+| EF Core, `src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs` | `16f8a8be5a0f60a5282dde05d438d4ed879082d3` | MIT | The list of transient SQL Server error numbers | not taken yet |
 
 Read for reference only, no source taken: linq2db (MIT), FluentMigrator (Apache-2.0), DbUp (MIT), RepoDB (Apache-2.0),
 and the other EF Core files the map names.

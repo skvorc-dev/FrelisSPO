@@ -1,6 +1,6 @@
 # P1 SQLite PoC — acceptance contract
 
-**Status: specified, not implemented.** This document is the minimum vertical-slice requirement, not a claim about existing code.
+**Status: done (historical).** This was the minimum vertical slice of the SQLite proof of concept. What works today is in the [feature manifest](compatibility/features.json).
 
 ## Functional
 
@@ -29,15 +29,3 @@
 - Working `SpoExample.Module` and `SpoExample.Console` code with documented run instructions.
 - Versioned feature manifest updated from `planned` only with corresponding test evidence.
 - README, samples and release notes describe exactly the same supported features.
-
-## Decisions that refine this contract
-
-- D-29: ObjectSpace: single-threaded, async-first, one transaction per save
-- D-30: Tracking: values stay dirty after a failed save
-- D-31: Optimistic concurrency with a version column
-- D-32: Queries: a fixed LINQ subset, escaped LIKE
-- D-33: Policies: no engine in P1, fail closed
-- D-34: Providers and schema: provider-neutral model, dialect DDL
-- D-35: Entities: SPOBaseObject with shared columns
-- D-36: Modules: explicit registration, no assembly scanning
-- D-37: Declaring entities: stable GUID and numbered fields

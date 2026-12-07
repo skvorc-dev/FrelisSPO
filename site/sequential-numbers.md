@@ -3,7 +3,7 @@
 <!-- spo-feature: sequential_numbers -->
 Since `0.1.0-alpha.3`
 
-> **Alpha API.** This page shows `main`: sequential numbers are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-87): their shape may still change before the first preview.
+> **Alpha API.** This page shows `main`: sequential numbers are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
 A sequential number is a property that the save fills with the next number of a series: 1, 2, 3, with no gap from a failed save. You declare it with `[SpoSequential]`; Frelis SPO keeps one counter per series in its own table and assigns the number inside the transaction of the commit. Examples below are taken from the tests named under each one.
 
@@ -15,17 +15,17 @@ Put `[SpoSequential]` on an `int`, `long`, `int?` or `long?` property. A value o
 [SpoEntity("9f4b5c63-4d5e-4f70-b182-8c9d0e1f2a01")]
 public partial class Invoice : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string DeviceCode { get; set; } = "";
-    [SpoField(2)] public partial int Year { get; set; }
-    [SpoField(3)] public partial int Status { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+    [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+    [SpoField(3)] public int Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
 
     // One series per device and year; the number comes when the invoice is finalized.
     [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode), nameof(Year) }, AssignWhen = nameof(IsFinalized))]
-    public partial long Number { get; set; }
+    public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     // One series for the whole class; the number comes with the insert.
     [SpoField(5), SpoSequential]
-    public partial int? Ticket { get; set; }
+    public int? Ticket { get => field; set => SetPropertyValue(nameof(Ticket), ref field, value); }
 
     public bool IsFinalized => Status == 2;
 }

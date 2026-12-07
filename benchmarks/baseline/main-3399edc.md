@@ -17,7 +17,7 @@ Only FrankenSPO and the hand-written data access of the same suites are recorded
 | Query 100 rows with a filter | 329.2 µs | 1.83 µs | 73.86 KB | – | – | – |
 | Project 100 rows to a DTO | 163.5 µs | 1.25 µs | 35.42 KB | – | – | – |
 
-## Line-of-business get by key (card P1.F6.1, `LobGetByKeyBenchmarks`)
+## Line-of-business get by key (`LobGetByKeyBenchmarks`)
 
 | Mode | Provider | Mean | StdDev | Allocated | Hand-written mean | Hand-written allocated | Ratio |
 |---|---|---:|---:|---:|---:|---:|---:|

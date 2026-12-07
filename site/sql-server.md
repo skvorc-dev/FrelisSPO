@@ -3,7 +3,7 @@
 <!-- spo-feature: provider:sqlserver -->
 Planned, not released yet
 
-> **In development, not released.** The SQL Server provider is being built (step F12). It is not part of any build yet, and it is not in [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json): **planned means unavailable.** This page describes what is built so far and what is still missing.
+> **In development, not released.** The SQL Server provider is being built. It is not part of any build yet, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `planned`: **planned means unavailable.** This page describes what is built so far and what is still missing.
 
 **Status: in development.** Built so far: the connection and the transaction, the activation checks, the creation of a missing database, schema creation and the schema check, migrations, reading and writing objects, and the typed constraint errors. The behaviour below is covered by `tests/Frelis.SPO.Tests.SqlServer`, which runs against a real SQL Server 2022. The first half of the shared conformance suites has its SQL Server wrappers (`SqlServerConformance.cs`); the rest follows. See [what is not built yet](#not-built-yet).
 
@@ -82,7 +82,7 @@ SQLite and PostgreSQL store a `decimal` without a declared size as it is. SQL Se
 
 ### Text
 
-- **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. A way to declare the length of a text column is planned (`[SpoMaxLength]`, step F8).
+- **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. A way to declare the length of a text column is planned (`[SpoMaxLength]`).
 - **Trailing spaces.** SQL Server ignores trailing spaces when it compares text: `'A'` equals `'A '`. Frelis SPO closes that difference in two places. A query's text comparison also compares the stored length, so `x.Name == "A"` does not find `"A "`. And in a column of a key, a unique key or a reference, a value that ends in a space is refused at save (`SPO1105`), because the index could not tell it from the value without the space. Other text columns keep their trailing spaces.
 - **Text matches up to 1 998 characters.** `StartsWith`, `EndsWith` and `Contains` (and `startswith`, `endswith` and `contains` in a [text or JSON filter](filters.md)) run as `LIKE`, whose pattern SQL Server limits to 8 000 bytes. A text to match that is longer than 1 998 characters is refused with `SPO1231` before any SQL is sent. The message names the table, the column and the limit, never the text. SQLite and PostgreSQL have no such limit. Equality, ordering and `in` take any length.
 - **A nullable unique key** is a filtered unique index, so several rows may have no value, as on the other providers.
@@ -137,13 +137,13 @@ Azure SQL is not part of the automated tests. Before you rely on it, check on yo
 2. `READ_COMMITTED_SNAPSHOT` and `ALLOW_SNAPSHOT_ISOLATION` are on (`SELECT is_read_committed_snapshot_on, snapshot_isolation_state_desc FROM sys.databases WHERE database_id = DB_ID()`).
 3. The compatibility level is 160 or higher.
 4. The first `OpenObjectSpace` succeeds: all activation checks pass.
-5. The SQL Server tests pass against it: set `FRANKENSPO_MSSQL` to a connection string whose login may create databases and run `dotnet test tests/Frelis.SPO.Tests.SqlServer -c Release` ([Development workflow](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/DEVELOPMENT_WORKFLOW.md)).
+5. The SQL Server tests pass against it: set `FRANKENSPO_MSSQL` to a connection string whose login may create databases and run `dotnet test tests/Frelis.SPO.Tests.SqlServer -c Release`.
 
 ## Not built yet
 
-- Automatic retry outside transaction blocks (step F23).
-- Security seeding and version re-check locks (step F14 is not built yet).
-- Files (step F5d), database-generated keys and the other legacy column forms (step F20), and the audit guard (card P1.F12.13).
-- A released package. Until the whole suite is green on SQL Server, the provider stays out of `features.json`.
+- Automatic retry outside transaction blocks.
+- Security seeding and version re-check locks (not built yet).
+- Files, database-generated keys and the other legacy column forms, and the audit guard.
+- A released package. Until the whole suite is green on SQL Server, the provider stays `planned` in `features.json`.
 
 Sources: `SqlServerActivationTests`, `SqlServerActivationRuleTests`, `SqlServerIndexSizeTests`, `SqlServerGuidOrderTests`, `SqlServerRowReaderWriterTests`, `SqlServerDialectTests`, `SqlServerGoldenSqlTests`, `SqlServerSchemaDdlTests`, `SqlServerCheckOnlyTests`, `SqlServerMigrationOperationTests`, `SqlServerConstraintMapTests`, `SqlServerConstraintViolationTests`, `SqlServerInjectionTests`, `SqlServerConnectionHookInjectionTests`, `SqlServerKeyListTests`, `SqlServerStreamingTests`, `SqlServerCounterXactAbortTests`, `SqlServerSequentialRaceTests`, `SqlServerIsolationTests`, `SqlServerRowLockTests`, `SqlServerLockErrorMapTests`, `SqlServerErrorMapTests`, `SqlServerTransientDialectTests`, `SqlServerErrorTests`, `SqlServerInnerCommitTests`.
