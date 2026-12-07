@@ -34,7 +34,7 @@
   </ItemGroup>
   <ItemGroup Label="Samples only (never shipped)">
     <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup Label="Platform samples only, built by scripts/platforms (never shipped, not in the solution)">
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
