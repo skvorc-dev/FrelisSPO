@@ -31,9 +31,9 @@
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",
-        "requested": "[4.0.1, )",
-        "resolved": "4.0.1",
-        "contentHash": "8CoAaZkniVekR1ycJyxn+hOz+6ZQCDPcoIsIs6ujd4WyFcBMlxGNU15Qb8Uxd4iO4UmOuETb0M6vzBbwX/mfLA=="
+        "requested": "[4.0.2, )",
+        "resolved": "4.0.2",
+        "contentHash": "zRaPcOvd5MTEJlYqRVf4J3zgr2yNL/QDUV13hNJAumjHOwEXvAnSBqSoWTkILdFXbWyQ+VJki7eTWoLJwv5AhQ=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -134,33 +134,33 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.4.1, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.4.2, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.1, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )"
         }
       },
       "frelis.spo.middletier": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.1, )",
-          "Frelis.SPO.Hosting": "[0.1.0-alpha.4.1, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )",
+          "Frelis.SPO.Hosting": "[0.1.0-alpha.4.2, )"
         }
       },
       "frelis.spo.middletier.client": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.1, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Data.Sqlite": "[10.0.15, )",
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.1, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )",
+          "Microsoft.Data.Sqlite": "[10.0.15, )"
         }
       },
       "Microsoft.Data.Sqlite": {
