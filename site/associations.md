@@ -130,7 +130,7 @@ public partial class Tag : SPOBaseObject
 }
 ```
 
-FrankenSPO generates the link table: named from the model's table prefix and the association name (`PostTags`), with one
+Frelis SPO generates the link table: named from the model's table prefix and the association name (`PostTags`), with one
 column per class holding its `Id`, the pair as primary key and a foreign key per column. Both classes must come from the
 same module (`SPO1109`). A link that needs fields of its own is an ordinary class with two references instead.
 Sources: `ManyToManyTests.TheLinkTableHasTwoKeyColumnsThePairAsPrimaryKeyAndTwoForeignKeys`,
@@ -282,7 +282,7 @@ space.Query<Order>().Where(o => o.CustomerId == id);
   inserted empty and set by one update in the same transaction. A cycle of only required references is an activation error
   (`SPO1038`). Sources: `DeleteGuardTests.TwoNewObjectsThatReferToEachOtherAreTwoInsertsAndOneUpdate`,
   `SaveOrderTests.ACycleOfRequiredReferencesFailsActivationWithSpo1038`.
-- **Foreign keys.** A schema FrankenSPO creates declares a foreign key for each reference, so the database refuses a row
+- **Foreign keys.** A schema Frelis SPO creates declares a foreign key for each reference, so the database refuses a row
   that refers to nothing (`SPO1029`). Source: `ReferenceColumnTests.AKeyOfARowThatDoesNotExistViolatesTheForeignKey`.
 
 ## Deleting
@@ -324,8 +324,8 @@ space.Query<Order>().Where(o => o.CustomerId == id);
 - **A collection in a query path** (`Where(o => o.Customer.Orders.Any())`) and the other limits of
   [reference paths](querying.md#reference-paths): `SPO1013`.
 - **`Query(parent, collection)` on a many-to-many collection:** `SPO1013`.
-- **`ON DELETE` actions.** FrankenSPO declares none; owned objects are deleted by the commit, not by the database.
-- **Existing databases.** FrankenSPO adds no foreign key and no index to a table it did not create. `CheckOnly` requires
+- **`ON DELETE` actions.** Frelis SPO declares none; owned objects are deleted by the commit, not by the database.
+- **Existing databases.** Frelis SPO adds no foreign key and no index to a table it did not create. `CheckOnly` requires
   the index of each reference column, by name and shape, and no foreign key. See [existing databases](existing-databases.md).
 - **Composite keys in associations.** Every key is one column.
 - **`Include` after a projection.** `Include` works on entity queries only.

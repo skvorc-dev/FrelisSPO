@@ -73,7 +73,7 @@ This note fixes the shape of that information and how it travels. Nothing here f
    P1.F10.1; the user stays text. `null` means "not set", which is a legitimate state (a system job has no user).
 2. **An extensible item bag**, typed by key: `bool TryGetItem<T>(string key, out T? value)` on the interface (read-only for consumers),
    filled with `SetItem` on the builder. Keys are case-sensitive and unique; a value of another type than requested is "not found",
-   never a cast exception. Companion repositories put their own data here (a request ID) without FrankenSPO knowing it.
+   never a cast exception. Companion repositories put their own data here (a request ID) without Frelis SPO knowing it.
 3. **`SpoExecutionContext`** is the default implementation, built with `Create` and immutable, plus a shared `Empty` instance.
 4. **Passed explicitly, never ambient.** `SpoModel.OpenObjectSpace(ISpoExecutionContext)` (a provider that owns its connection source,
    S-42/D-59) and `OpenObjectSpace(string connectionString, ISpoExecutionContext)`. No static, no `AsyncLocal`, no `HttpContext` lookups:
@@ -94,7 +94,7 @@ This note fixes the shape of that information and how it travels. Nothing here f
 
 - **MiddleTier resolver (tenant → source).** The middle tier owns a resolver `tenant → connection source` (a connection string, or a
   provider with its own source per D-59), calls `OpenObjectSpace(source, context)` per request, and uses `GetMigrationStatus` /
-  `ApplyMigrations` per source for rollouts. FrankenSPO supplies no catalog of tenants and no cache of opened sources.
+  `ApplyMigrations` per source for rollouts. Frelis SPO supplies no catalog of tenants and no cache of opened sources.
 - **Authorization.** The query filter, write gate and field access seams (step F10) receive the context; the context carries
   identity and roles, not permissions.
 - **Row policies and tenant filters** (D-33) read `Context.TenantId`, `CurrentCompanyId` and `ActiveCompanyIds`; they are separate cards. A declared policy the provider

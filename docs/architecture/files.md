@@ -37,7 +37,7 @@ The stage-out phase sits between the saving passes and the transaction of the
 Orphans are removed by `CleanupOrphanFilesAsync` and files move between stores with `MoveFilesAsync`, both only when
 the application calls them.
 
-D-90 and D-102 also name S3-compatible and Azure stores as optional packages built as FrankenSPO's own HTTP clients.
+D-90 and D-102 also name S3-compatible and Azure stores as optional packages built as Frelis SPO's own HTTP clients.
 The step file has no card for them, so they are not part of the planned 10.0 work described here.
 
 ## With other features
@@ -46,7 +46,7 @@ The step file has no card for them, so they are not part of the planned 10.0 wor
 - Content of a personal-data or privacy file field is encrypted in chunks (card P1.F16.2b; see
   [audit and personal data](audit-and-personal-data.md)).
 - The audit trail records a file value as size and a keyed hash (step F15).
-- File tables are system tables in the FrankenSPO-owned migration stream ([migrations](migrations.md)).
+- File tables are system tables in the Frelis SPO-owned migration stream ([migrations](migrations.md)).
 
 ## Not offered
 

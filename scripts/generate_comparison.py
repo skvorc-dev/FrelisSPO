@@ -51,7 +51,7 @@ def render_markdown(data: dict) -> str:
         f"Last updated: `{updated_on}`.",
         "",
         "This table compares **documented features**, not product quality, performance, or suitability. "
-        "FrankenSPO's column is derived directly from "
+        "Frelis SPO's column is derived directly from "
         "[`docs/compatibility/features.json`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) "
         "(**planned means unavailable**: only features marked `tested`, `provider-verified`, or `release-ready` appear as `yes`). "
         "Cells for other products stay `not verified` until checked against that product's current official documentation.",

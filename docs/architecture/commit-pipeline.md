@@ -62,7 +62,7 @@ The order is fixed: locks, numbers, `OnSavingServer`, gate, statements (D-78, D-
 
 - **Sequential numbers — Available (step F8, D-87; experimental).** An `int` or `long` property marked `[SpoSequential]` gets the next
   number of its series (`SeriesBy`, zero to four stored fields) when `AssignWhen` is true, or at insert without it.
-  The counter lives in the system table `spo_sequence`, in the FrankenSPO-owned migration stream. A failed save rolls
+  The counter lives in the system table `spo_sequence`, in the Frelis SPO-owned migration stream. A failed save rolls
   the counter back with the transaction, so there are no gaps. Once set, the number and its series fields are frozen.
   A unique index on series and number backs it in the database; soft-deleted rows stay in it. A series can be started
   from an older system's last number and only ever set upward. Formats, yearly resets and fiscal rules are the
@@ -110,7 +110,7 @@ The order is fixed: locks, numbers, `OnSavingServer`, gate, statements (D-78, D-
 - **Server-set values — Planned (step F11).** Every field the server side of a save changed (server hooks, numbers,
   stamps, the version) is marked in a bit mask. With a direct connection those values are already on the objects. For
   a remote client they are filtered by what the user may read and applied before the after-commit hooks. Only values
-  FrankenSPO sets flow back; database defaults and triggers are not read back here (see `[SpoDatabaseValue]` in
+  Frelis SPO sets flow back; database defaults and triggers are not read back here (see `[SpoDatabaseValue]` in
   [existing databases](existing-databases.md)).
 
 ## After a failure

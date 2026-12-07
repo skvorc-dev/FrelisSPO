@@ -5,7 +5,7 @@ check for declared policies, the experimental execution context, the experimenta
 experimental write gate (card P1.F10.8) and experimental field access (card P1.F10.9). Tenant and company mode and global filters
 are planned (step F10); users, roles and sign-in are planned (step F14).
 
-How FrankenSPO isolates tenants and companies, where a security policy plugs in, and what the optional users-and-roles
+How Frelis SPO isolates tenants and companies, where a security policy plugs in, and what the optional users-and-roles
 package adds. Sources: D-33, D-88, D-89, D-105 (8) and (9), D-111, D-127, D-128, D-129, D-142, D-144, step files
 P1-F10 and P1-F14.
 
@@ -67,7 +67,7 @@ user id as text, roles, an `IsSystem` flag that only the factory's system Object
   and is refused while a table holds more than one tenant (`SPO1151`). SQLite rebuilds the tables (card P1.F10.3b-1);
   PostgreSQL and SQL Server change them with `ALTER TABLE`, so a switched table has the tenant column last while a
   created one has it first, which `CheckOnly` does not compare (card P1.F10.3b-2).
-- Module streams (card P1.F10.15): a module writes its migrations without tenant mode, and FrankenSPO gives them the
+- Module streams (card P1.F10.15): a module writes its migrations without tenant mode, and Frelis SPO gives them the
   tenant shape when the model is in tenant mode, as the schema builder and the application's scaffold write it: the
   tenant column first, keys, foreign keys and unique keys led by it, every index led by it under the convention's tenant
   name (a drop follows that name). The checksum stays the module's own, so a module migration has one checksum in both
@@ -184,7 +184,7 @@ experimental:
   scaffolder writes the company shape explicitly: the hidden company column behind the tenant column, the primary key
   without it, the unique key ([tenant,] company, key), foreign keys between company-owned tables led by
   ([tenant,] company) and referring to that unique key, and indexes led by ([tenant,] company), except the plain index of
-  a reference to a shared class. FrankenSPO's counter table is created with the company column in company mode. A model in
+  a reference to a shared class. Frelis SPO's counter table is created with the company column in company mode. A model in
   company mode replays to the schema it creates (`Migrate`, `RequireCurrent`, `SpoMigrationVerifier.ReplayMatchesModel`).
 - Switching ownership of a class that has rows (card P1.F10.5c-1, D-159, SQLite): `MarkCompanyOwned(existingRowsCompany,
   column, tables, links, entityIds)` gives every existing row the named company (the scaffold writes `#error` until it is
@@ -413,7 +413,7 @@ application items to that sealed context (card P1.F26.45, [remote access](remote
 - **Hand-off to the web host** in `Frelis.SPO.Security.AspNetCore`.
 
 Two packages are referenced by `Frelis.SPO.Security` only, as recorded security exceptions (D-111): one for Argon2id
-and one for passkeys. Admin screens are not part of FrankenSPO. Without `UseSecurity` no table, column or cost is
+and one for passkeys. Admin screens are not part of Frelis SPO. Without `UseSecurity` no table, column or cost is
 added.
 
 ## How other features meet these rules

@@ -48,7 +48,7 @@ public abstract class AuditCustomEntryTests(ProviderFixture fixture) : Conforman
         public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>((byte[])root.Clone());
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task PendingCustomEntriesCommitWithTransactionClearOnRollbackAndVerifyInSealChain()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 15, 0, 0, TimeSpan.Zero));
@@ -121,7 +121,7 @@ public abstract class AuditCustomEntryTests(ProviderFixture fixture) : Conforman
         Assert.True(report.IsValid, string.Join("; ", report.Findings.Select(f => $"{f.Kind}:{f.Detail}")));
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task BasicOnlyModelRefusesCustomAuditWriteWithSpo1386()
     {
         var definition = new SpoModelBuilder()

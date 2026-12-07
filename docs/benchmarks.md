@@ -1,10 +1,10 @@
-# FrankenSPO Benchmarks
+# Frelis SPO Benchmarks
 
-> Speed policy: D-96. FrankenSPO aims to be significantly faster than EF Core; the [EF Core speed gate](#ef-core-speed-gate) checks it in CI.
+> Speed policy: D-96. Frelis SPO aims to be significantly faster than EF Core; the [EF Core speed gate](#ef-core-speed-gate) checks it in CI.
 
-This document describes the benchmark methodology and comparative performance numbers for FrankenSPO against **Dapper** and **Entity Framework Core (EF Core)** on SQLite.
+This document describes the benchmark methodology and comparative performance numbers for Frelis SPO against **Dapper** and **Entity Framework Core (EF Core)** on SQLite.
 
-The benchmark suite lives in `benchmarks/Frelis.SPO.Benchmarks` and is built using [BenchmarkDotNet](https://benchmarkdotnet.org/). Dapper and EF Core SQLite are benchmark-only references; they are recorded in `THIRD-PARTY-NOTICES.md` and are never referenced by any FrankenSPO library.
+The benchmark suite lives in `benchmarks/Frelis.SPO.Benchmarks` and is built using [BenchmarkDotNet](https://benchmarkdotnet.org/). Dapper and EF Core SQLite are benchmark-only references; they are recorded in `THIRD-PARTY-NOTICES.md` and are never referenced by any Frelis SPO library.
 
 The benchmark project is included in `FrankenSPO.slnx` and is validated for compilation during CI. The five standard scenarios are gated in the [speed gate](#ef-core-speed-gate), the [line-of-business scenarios](#line-of-business-scenarios-card-p1f61) run in the same job and are reported; everything else runs by hand.
 
@@ -27,8 +27,8 @@ All benchmarks operate against a file-based SQLite database configured with prod
 `BenchmarkItem` derives from `SPOBaseObject` (D-110) with soft delete and versioning switched off (`[SpoSoftDelete(false)]`,
 `[SpoVersioning(false)]`), so each row carries `Id`, `CreatedAt`, `ModifiedAt`, `CreatedBy`, `ModifiedBy` (empty here) and the three data columns. The two time columns
 are the audit floor (D-92) and cannot be switched off. The Dapper and EF Core runs write and read the same table like for like
-(D-108): the EF Core model maps the same columns, ignores the base properties that have no column, Dapper reads into a plain `BenchmarkRow` class with the same columns (so it does not pay for FrankenSPO's setter change tracking), and both competitors set
-`CreatedAt` and `ModifiedAt` themselves where FrankenSPO stamps them on save (insert: both times; update: `ModifiedAt`).
+(D-108): the EF Core model maps the same columns, ignores the base properties that have no column, Dapper reads into a plain `BenchmarkRow` class with the same columns (so it does not pay for Frelis SPO's setter change tracking), and both competitors set
+`CreatedAt` and `ModifiedAt` themselves where Frelis SPO stamps them on save (insert: both times; update: `ModifiedAt`).
 
 The measured numbers of the current speed page, with the get-by-key ratio against hand-written data access, are in [`main-3399edc.md`](../benchmarks/baseline/main-3399edc.md).
 
@@ -40,27 +40,27 @@ Five core database operations are evaluated across all three frameworks:
 
 1. **Insert 1 row and 1000 rows**:
    - Evaluates single-row insert and 1000-row batch insert in a single save / transaction.
-   - FrankenSPO: `space.CreateObject<BenchmarkItem>()`, the property assignments, then `space.CommitChanges()`.
+   - Frelis SPO: `space.CreateObject<BenchmarkItem>()`, the property assignments, then `space.CommitChanges()`.
    - Dapper: Parameterized `INSERT` executed over a single transaction.
    - EF Core: the entities are added to the `DbSet` and the context is saved once.
 2. **Get by key**:
    - Looks up a single row by its `Guid` primary key from a seeded 1000-row table.
-   - FrankenSPO: `space.GetObjectByKey<BenchmarkItem>(key)`.
+   - Frelis SPO: `space.GetObjectByKey<BenchmarkItem>(key)`.
    - Dapper: `connection.QuerySingleOrDefault<BenchmarkRow>("... WHERE id = @Id", ...)`.
    - EF Core: `context.Items.AsNoTracking().FirstOrDefault(x => x.Id == key)`.
 3. **Query 100 rows with a filter**:
    - Queries 100 rows matching `value >= 100 AND value < 200` from a 1000-row table.
-   - FrankenSPO: `space.Query<BenchmarkItem>().Where(...).ToList()`.
+   - Frelis SPO: `space.Query<BenchmarkItem>().Where(...).ToList()`.
    - Dapper: `connection.Query<BenchmarkRow>("... WHERE value >= 100 AND value < 200").AsList()`.
    - EF Core: `context.Items.AsNoTracking().Where(...).ToList()`.
 4. **Project 100 rows to a DTO**:
    - Queries 100 rows and projects `Name` and `Value` into a lightweight `BenchmarkDto`.
-   - FrankenSPO: `space.Query<BenchmarkItem>().Where(...).Select(x => new BenchmarkDto(x.Name, x.Value)).ToList()`.
+   - Frelis SPO: `space.Query<BenchmarkItem>().Where(...).Select(x => new BenchmarkDto(x.Name, x.Value)).ToList()`.
    - Dapper: `connection.Query<BenchmarkDto>("SELECT name AS Name, value AS Value ...").AsList()`.
    - EF Core: `context.Items.Where(...).Select(x => new BenchmarkDto(x.Name, x.Value)).ToList()`.
 5. **Update 100 rows**:
    - Modifies the `description` column across 100 existing rows in a single save / transaction.
-   - FrankenSPO: Loads 100 items in an `ObjectSpace`, modifies properties, and calls `space.CommitChanges()` (a commit writes only the columns whose change bit the property setters set).
+   - Frelis SPO: Loads 100 items in an `ObjectSpace`, modifies properties, and calls `space.CommitChanges()` (a commit writes only the columns whose change bit the property setters set).
    - Dapper: Loads 100 rows, updates in-memory list, and issues a parameterized batch `UPDATE` inside an explicit transaction.
    - EF Core: Loads 100 entities in `DbContext`, modifies property values, and saves the context once.
 
@@ -75,28 +75,28 @@ Five core database operations are evaluated across all three frameworks:
 
 | Operation | Framework | Mean | Ratio | Allocated | Alloc Ratio |
 |---|---|---:|---:|---:|---:|
-| **Insert 1 row** | FrankenSPO | 1.60 ms | 1.00 | 16.11 KB | 1.00 |
+| **Insert 1 row** | Frelis SPO | 1.60 ms | 1.00 | 16.11 KB | 1.00 |
 | | Dapper | 1.43 ms | 0.89 | 4.06 KB | 0.25 |
 | | EF Core | 2.11 ms | 1.32 | 55.75 KB | 3.46 |
-| **Insert 1000 rows** | FrankenSPO | 43.92 ms | 1.00 | 4,728.60 KB | 1.00 |
+| **Insert 1000 rows** | Frelis SPO | 43.92 ms | 1.00 | 4,728.60 KB | 1.00 |
 | | Dapper | 13.51 ms | 0.31 | 1,838.16 KB | 0.39 |
 | | EF Core | 137.26 ms | 3.12 | 8,520.52 KB | 1.80 |
-| **Get by key** | FrankenSPO | 231.99 µs | 1.00 | 12.59 KB | 1.00 |
+| **Get by key** | Frelis SPO | 231.99 µs | 1.00 | 12.59 KB | 1.00 |
 | | Dapper | 23.25 µs | 0.10 | 2.22 KB | 0.18 |
 | | EF Core | 746.83 µs | 3.22 | 48.21 KB | 3.83 |
-| **Query 100 rows (filter)** | FrankenSPO | 433.82 µs | 1.00 | 149.34 KB | 1.00 |
+| **Query 100 rows (filter)** | Frelis SPO | 433.82 µs | 1.00 | 149.34 KB | 1.00 |
 | | Dapper | 198.86 µs | 0.46 | 37.31 KB | 0.25 |
 | | EF Core | 492.70 µs | 1.14 | 107.20 KB | 0.72 |
-| **Project 100 rows (DTO)** | FrankenSPO | 352.67 µs | 1.00 | 41.05 KB | 1.00 |
+| **Project 100 rows (DTO)** | Frelis SPO | 352.67 µs | 1.00 | 41.05 KB | 1.00 |
 | | Dapper | 104.45 µs | 0.30 | 12.95 KB | 0.32 |
 | | EF Core | 420.08 µs | 1.19 | 77.97 KB | 1.90 |
-| **Update 100 rows** | FrankenSPO | 23.11 ms | 1.00 | 476.75 KB | 1.00 |
+| **Update 100 rows** | Frelis SPO | 23.11 ms | 1.00 | 476.75 KB | 1.00 |
 | | Dapper | 6.08 ms | 0.26 | 144.83 KB | 0.30 |
 | | EF Core | 33.97 ms | 1.47 | 848.80 KB | 1.78 |
 
 ### What changed since the P1.F2.1 baseline
 
-The P1.F2.1 baseline (`main-26327db.md`) was taken after the benchmark entity was converted to the one entity model (P1.F3.8), before step F2. Since then F2 added change tracking by generated setters, generated typed row readers and writers for both providers, the typed connection path in Core, and a once-per-model schema check for SQLite file databases. Ratios are FrankenSPO / EF Core, medians, lower is better; both columns are single short-job runs on one workstation.
+The P1.F2.1 baseline (`main-26327db.md`) was taken after the benchmark entity was converted to the one entity model (P1.F3.8), before step F2. Since then F2 added change tracking by generated setters, generated typed row readers and writers for both providers, the typed connection path in Core, and a once-per-model schema check for SQLite file databases. Ratios are Frelis SPO / EF Core, medians, lower is better; both columns are single short-job runs on one workstation.
 
 | Scenario | `main-26327db` (P1.F3.8) | `main-3f0b1af` (after P1.F2.9) |
 |---|---:|---:|
@@ -107,7 +107,7 @@ The P1.F2.1 baseline (`main-26327db.md`) was taken after the benchmark entity wa
 | Query, 100 rows with a filter | 0.921 | 0.929 |
 | Project, 100 rows to a DTO | 0.882 | 0.564 |
 
-Reading it: reading rows through generated typed readers cut FrankenSPO's own time most where rows are read (get by key about 133 µs to 27 µs, projection about 242 µs to 131 µs). Update stays well ahead of EF Core; both medians fell (FrankenSPO 5.72 ms to 4.89 ms, EF Core 13.28 ms to 10.16 ms), so the ratio change is within run-to-run noise. The EF Core benchmark entity did not build from the audit-column change (#316) to #321, so no comparison exists for those commits. Read differences of a few percent as noise.
+Reading it: reading rows through generated typed readers cut Frelis SPO's own time most where rows are read (get by key about 133 µs to 27 µs, projection about 242 µs to 131 µs). Update stays well ahead of EF Core; both medians fell (Frelis SPO 5.72 ms to 4.89 ms, EF Core 13.28 ms to 10.16 ms), so the ratio change is within run-to-run noise. The EF Core benchmark entity did not build from the audit-column change (#316) to #321, so no comparison exists for those commits. Read differences of a few percent as noise.
 
 **The QueryFilter scenario was unstable during F2.** Its ratio sat close to 1 and crossed it in some runs (for example a first run above 1.05 whose rerun passed, and a nightly run at 1.03); the gate's one rerun and 5 % margin absorbed it each time. The gate is therefore **not a required check** and stays advisory until QueryFilter is stable and the gate has run for two weeks without a false failure (D-08, D-108).
 
@@ -115,7 +115,7 @@ Reading it: reading rows through generated typed readers cut FrankenSPO's own ti
 
 ## EF Core speed gate
 
-The `benchmark-gate` workflow (`.github/workflows/benchmark-gate.yml`, D-96 and D-108) compares FrankenSPO with EF Core on the
+The `benchmark-gate` workflow (`.github/workflows/benchmark-gate.yml`, D-96 and D-108) compares Frelis SPO with EF Core on the
 five standard scenarios: `InsertBenchmarks` (1 and 1000 rows, so two cases), `GetByKeyBenchmarks`, `UpdateBenchmarks`,
 `QueryFilterBenchmarks` and `ProjectionBenchmarks`. The large-model and PostgreSQL benchmarks are not part of it; the [line-of-business scenarios](#line-of-business-scenarios-card-p1f61) run beside it and are reported, not gated.
 
@@ -126,17 +126,17 @@ itself, and on every push to `main`. It needs a Linux runner, no secrets, and `c
 
 1. The job first runs the unit tests of the gate script, then builds the benchmarks and runs the five scenario classes in
    Release with BenchmarkDotNet's short job and the JSON exporter.
-2. For each case, `benchmarks/tools/gate_compare.py` divides FrankenSPO's **median** by EF Core's median. A ratio of 1 or
+2. For each case, `benchmarks/tools/gate_compare.py` divides Frelis SPO's **median** by EF Core's median. A ratio of 1 or
    below passes at once.
-3. A case in which FrankenSPO is slower than EF Core is **rerun once** (its scenario class runs again, and both frameworks
+3. A case in which Frelis SPO is slower than EF Core is **rerun once** (its scenario class runs again, and both frameworks
    are measured again). The gate fails only if the rerun's median is **more than 5 %** slower than EF Core's. A case that is
    slower in the first run and within 5 % (or faster) in the rerun passes.
-4. A missing scenario, a missing `FrankenSPO` or `EFCore` method, or an unreadable report fails the gate with a message that
+4. A missing scenario, a missing `Frelis SPO` or `EFCore` method, or an unreadable report fails the gate with a message that
    names it.
 
-**What you see.** The job summary (`$GITHUB_STEP_SUMMARY`) holds a table with the medians, FrankenSPO/EF Core, the rerun ratio
-where there was one, FrankenSPO/Dapper, and a pass or fail per case. Dapper is **reported but never gated**: it is a direction,
-not a target (D-96). A ratio below 1 means FrankenSPO is faster.
+**What you see.** The job summary (`$GITHUB_STEP_SUMMARY`) holds a table with the medians, Frelis SPO/EF Core, the rerun ratio
+where there was one, Frelis SPO/Dapper, and a pass or fail per case. Dapper is **reported but never gated**: it is a direction,
+not a target (D-96). A ratio below 1 means Frelis SPO is faster.
 
 **Limits.** The short job on a shared runner is noisy; the one rerun and the 5 % margin are what keep that from failing the
 build, not a promise that every run is exact. The gate says nothing about allocations, large models or PostgreSQL.
@@ -164,7 +164,7 @@ python3 -m unittest discover -s benchmarks/tools -p 'test_gate_compare.py'
 
 ## Line-of-business scenarios (card P1.F6.1)
 
-The five standard scenarios measure one plain table. An application of the kind FrankenSPO is built for runs in company mode, under
+The five standard scenarios measure one plain table. An application of the kind Frelis SPO is built for runs in company mode, under
 security rules and with field access, and reads includes and pages. These scenarios measure that, so the speed cards of step F6 show
 a gain or a regression there. They live in the same project (`benchmarks/Frelis.SPO.Benchmarks`, the `Lob*` classes) and use the
 same job, the same JSON reports and the same script.
@@ -181,19 +181,19 @@ The secured mode uses the seams of the core, not the security package (step F14)
 global query filter (the tenant or the active companies as a shadow property, the same value filters); Dapper and the hand-written
 baseline carry the same restriction in their SQL. Every value is a parameter.
 
-**Columns.** Every side reads the columns FrankenSPO reads: all columns of the row, `CreatedBy`, `ModifiedBy` and the scope column
+**Columns.** Every side reads the columns Frelis SPO reads: all columns of the row, `CreatedBy`, `ModifiedBy` and the scope column
 (`CompanyId`, `TenantId`) among them; the withheld `SecuredItem.Secret` is read by none. The lists of Dapper and the hand-written baseline
-are in `LobSql`, and `tests/Frelis.SPO.Tests.Benchmarks` compares them and EF Core's statements with FrankenSPO's. The Dapper reads of the
+are in `LobSql`, and `tests/Frelis.SPO.Tests.Benchmarks` compares them and EF Core's statements with Frelis SPO's. The Dapper reads of the
 five standard scenarios and their `HandWritten` read the same columns of `benchmark_items`.
 
 **Earlier numbers had an unequal column count.** Until this change EF Core did not read `CreatedBy` and `ModifiedBy` in the
 line-of-business scenarios, Dapper and the hand-written baseline did not read them or the scope column, and Dapper's include read only
 `Id` and `Name` of an owner and no audit columns of a child. The Dapper and hand-written reads of the standard scenarios also left out
 `CreatedBy` and `ModifiedBy`. Line-of-business numbers and Dapper or hand-written ratios measured before it favor those sides and are not
-comparable with later ones. Writes still differ: in company and secured mode FrankenSPO stores the user's name in `CreatedBy` and
+comparable with later ones. Writes still differ: in company and secured mode Frelis SPO stores the user's name in `CreatedBy` and
 `ModifiedBy`, which EF Core and Dapper leave empty.
 
-**Scenarios.** Each one is a class with the methods `FrankenSPO` (the baseline), `EFCore` and `Dapper`, a new ObjectSpace, context or
+**Scenarios.** Each one is a class with the methods `Frelis SPO` (the baseline), `EFCore` and `Dapper`, a new ObjectSpace, context or
 connection per call, and the `Mode` and `Provider` parameters. The data is 1 000 items (values 0 to 999) and 10 owners with 10 children each.
 
 | Class | One call |
@@ -207,24 +207,24 @@ connection per call, and the `Mode` and `Provider` parameters. The data is 1 000
 | `LobCommitTenBenchmarks` | create 10 objects, commit |
 
 Before the first measurement every method of a scenario runs once and its result is checked (a row count, the value of the first row,
-the description read back after a commit, the item count after ten inserts), for FrankenSPO, EF Core and Dapper alike. A scenario that
+the description read back after a commit, the item count after ten inserts), for Frelis SPO, EF Core and Dapper alike. A scenario that
 reads or writes the wrong thing stops the run instead of producing a number.
 
 **The hand-written baseline.** `HandWritten` in the get-by-key scenario is plain ADO.NET (`HandWrittenBaseline.cs`): a new connection and
-command per call, parameters, ordinal reads, the same SQL shape as FrankenSPO's statement. The gate script shows FrankenSPO / HandWritten
+command per call, parameters, ordinal reads, the same SQL shape as Frelis SPO's statement. The gate script shows Frelis SPO / HandWritten
 for it; D-105 (7) asks for at most 2. The ratio is read from the gated run (`gate_compare.py compare --hand-written-limit 2` fails a
 gated run above it). The existing `GetByKeyBenchmarks` has the same method, for the plain table. The other baselines stay in the
 [comparison suite](../benchmarks/Comparison.slnx) (step F13).
 
 **PostgreSQL (report only, D-144).** With `FRANKENSPO_PG` set to a connection string for a server, the same classes also run on
-PostgreSQL (the `Provider` parameter): each case creates its own schema, seeds it through FrankenSPO and drops it afterwards. Only the
-`FrankenSPO` method runs there (EF Core and Dapper on PostgreSQL are measured by the comparison suite), and the script reports the
+PostgreSQL (the `Provider` parameter): each case creates its own schema, seeds it through Frelis SPO and drops it afterwards. Only the
+`Frelis SPO` method runs there (EF Core and Dapper on PostgreSQL are measured by the comparison suite), and the script reports the
 table without failing: `gate_compare.py compare --scenarios lob --report-only`. No connection string is committed, printed or put in a report.
 This path was written without a PostgreSQL server at hand and has not run yet; the first run on the test server is its test.
 
 **SQL Server (report only, card P1.F12.14).** With `FRANKENSPO_MSSQL` set to a connection string whose login may create databases, the same
-classes also run on SQL Server: each case creates a database of its own, seeds it through FrankenSPO and drops it afterwards. As on
-PostgreSQL only the `FrankenSPO` method runs and the table is reported, never gated; without the variable the cases are filtered out, so a
+classes also run on SQL Server: each case creates a database of its own, seeds it through Frelis SPO and drops it afterwards. As on
+PostgreSQL only the `Frelis SPO` method runs and the table is reported, never gated; without the variable the cases are filtered out, so a
 runner that does not name a server does not run them. The models of the three modes activate on SQL Server; the scenarios themselves were
 written without a server at hand and have not run yet.
 

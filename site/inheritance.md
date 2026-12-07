@@ -60,7 +60,7 @@ Source: `HierarchySchemaTests`, `TypeTableTests`.
 
 ## Save and load
 
-- An insert writes the root row first, with the type written by FrankenSPO, then each own table from the top of the chain down. An update always writes the root row (version and stamp) and then the own tables that changed. A hard delete (a lite class, soft delete off, or a purge) removes the own tables bottom-up and then the root row; a version conflict on the root row writes nothing. Soft delete touches the root row only. The type of a saved object cannot change.
+- An insert writes the root row first, with the type written by Frelis SPO, then each own table from the top of the chain down. An update always writes the root row (version and stamp) and then the own tables that changed. A hard delete (a lite class, soft delete off, or a purge) removes the own tables bottom-up and then the root row; a version conflict on the root row writes nothing. Soft delete touches the root row only. The type of a saved object cannot change.
 - A load reads `spo_type` first and creates the object of that class. `GetObjectByKey<Base>(id)` returns the derived instance; `GetObjectByKey<Derived>(id)` for a row of another class returns null. The identity map is keyed by the root and the `Id`. A row whose type the model does not know is a typed error on a query and on a key read.
 - Load hooks run once per object, with the hooks of the concrete class.
 

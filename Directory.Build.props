@@ -12,12 +12,16 @@
     <VersionSuffix>alpha.4.2</VersionSuffix>
     <!-- Only the library packages set IsPackable to true; tests, samples and the generator project stay out of the packages. -->
     <IsPackable>false</IsPackable>
-    <Authors>FrankenSPO contributors</Authors>
+    <Authors>Skvorc Dev</Authors>
+    <Product>Frelis SPO</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/skvorc-dev/FrelisSPO</PackageProjectUrl>
     <RepositoryUrl>https://github.com/skvorc-dev/FrelisSPO</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <!-- The package icon; the middle-tier packages set their own (branding/BRAND.md). -->
+    <SpoPackageIcon Condition="'$(SpoPackageIcon)' == ''">$(MSBuildThisFileDirectory)branding/frelis-spo/nuget-icon-128.png</SpoPackageIcon>
     <PackageTags>orm;sqlite;postgresql;source-generator</PackageTags>
     <!-- D-104: every package, direct and transitive, is pinned with its hash in packages.lock.json; CI (CI=true) restores in locked mode. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -33,6 +37,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <None Include="$(SpoPackageIcon)" Pack="true" PackagePath="icon.png" Visible="false" />
     <AdditionalFiles Include="PublicAPI.Shipped.txt" />
     <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
   </ItemGroup>

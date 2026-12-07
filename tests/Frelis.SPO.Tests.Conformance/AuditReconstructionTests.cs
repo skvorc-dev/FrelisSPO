@@ -35,7 +35,7 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
         public void Advance(TimeSpan delta) => current += delta;
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task GetStateAtReconstructsSeededSequenceAndMarksExcludedAndHashedUnknown()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
@@ -108,7 +108,7 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task RevertRestoresUpdateThroughNormalCommitAndEnforcesAllRefusals()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));

@@ -1,7 +1,7 @@
 # Keys
 
 **Status: tested** on SQLite and PostgreSQL for single-column keys of type `Guid`, `string`, `int` and `long` that the
-application assigns (or FrankenSPO fills, for an empty `Guid`). Database-generated keys are experimental
+application assigns (or Frelis SPO fills, for an empty `Guid`). Database-generated keys are experimental
 (step F20): new objects of such a class are saved
 and referred to; nested ObjectSpaces and the middle tier cannot create them yet.
 Composite keys are not part of 10.0.
@@ -11,7 +11,7 @@ Composite keys are not part of 10.0.
 | Part | Status |
 |---|---|
 | Every object has one key, `Id`, typed by the base class's `TKey` (D-110) | Available |
-| An empty `Guid` key is filled with a UUIDv7 when the object is tracked (D-35); every Guid FrankenSPO creates is version 7 | Available |
+| An empty `Guid` key is filled with a UUIDv7 when the object is tracked (D-35); every Guid Frelis SPO creates is version 7 | Available |
 | `Id` never changes after the first commit; a changed `Id` at commit is a typed error | Available |
 | `Get<T>(key)` | Available; renamed `GetObjectByKey` in step F5 |
 | `Id` without a public setter on `SPOObject<TKey>` and `SPOBaseObject` (a protected one for the entity's own code); a chosen key through `CreateObject<T>(key)`; `SPOLiteObject<TKey>` keeps the public setter (D-125) | Available |
@@ -77,11 +77,11 @@ Existing settings-style tables key rows by a text code or an integer. Every base
 - **`string` rules:** not null and not empty (a null or empty key identifies nothing): `CreateObject<T>(key)` throws `SpoObjectSpaceException` SPO1065 before
   anything is tracked. Keys are compared **ordinally**: `"a"`, `"A"` and `"a "` are three keys; the identity map compares ordinally and both
   providers compare text keys by exact bytes in lookups and in the primary key (SQLite `BINARY`, PostgreSQL's deterministic collations).
-  FrankenSPO sets no maximum length: the column is `TEXT` / `text` (`[SpoMaxLength]` does not exist yet; when it does, it applies to a key
+  Frelis SPO sets no maximum length: the column is `TEXT` / `text` (`[SpoMaxLength]` does not exist yet; when it does, it applies to a key
   like to any string). The database may: PostgreSQL takes about 2700 bytes for one btree index entry (after its own compression), and the
   primary key is such an index, so an insert with a longer key fails with `SpoValueException` SPO1084 and writes nothing; SQLite has no such
   limit. The key is trimmed of nothing and normalised in no way.
-  A row written outside FrankenSPO may have the empty key `''`: it loads, and its object is tracked, updated and deleted with that key.
+  A row written outside Frelis SPO may have the empty key `''`: it loads, and its object is tracked, updated and deleted with that key.
   The not-empty rule is for new objects.
 - **`int` and `long` rules:** any value, `0` and negative values included (a settings table may use them); two entities with the same key in one
   ObjectSpace are refused as for any key (`ArgumentException`), a duplicate in the database is the usual `SpoUniqueViolationException` (D-62).

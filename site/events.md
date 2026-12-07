@@ -72,7 +72,7 @@ After the database committed. They observe: the data is stored and nothing a han
 
 | Event | Raised when | Arguments |
 |---|---|---|
-| `ObjectChanged` | You change a property of a tracked object through its setter. Not while loading and not for values FrankenSPO sets itself. After the object's own `OnChanged` and `PropertyChanged`. | The object, the property name, the old and the new value |
+| `ObjectChanged` | You change a property of a tracked object through its setter. Not while loading and not for values Frelis SPO sets itself. After the object's own `OnChanged` and `PropertyChanged`. | The object, the property name, the old and the new value |
 | `ObjectsChanged` | The set of objects in the ObjectSpace changed | A kind and the objects |
 | `ObjectLoaded` | The ObjectSpace created an object from a row, after `OnLoaded`. Not for an object it already tracked, not for read-only objects. | The object |
 | `ModifiedChanged` | `IsModified` flips | none; read `IsModified` |

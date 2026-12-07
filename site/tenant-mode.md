@@ -31,7 +31,7 @@ using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context 
 
 ## What the database enforces
 
-In tenant mode, FrankenSPO adds the hidden, non-nullable tenant column to every table and rewrites keys, foreign keys and indexes:
+In tenant mode, Frelis SPO adds the hidden, non-nullable tenant column to every table and rewrites keys, foreign keys and indexes:
 
 | Mode | Primary key | Foreign key | Unique indexes |
 |---|---|---|---|
@@ -49,8 +49,8 @@ In tenant mode, FrankenSPO adds the hidden, non-nullable tenant column to every 
 
 Use `SpoMigrationScaffolder` to scaffold `EnableTenantMode` or `DisableTenantMode`:
 
-- **Enabling (`EnableTenantMode`):** the scaffolded C# class emits `#error` until you supply the `existingRowsTenant` `Guid` for rows already in the database (`Guid.Empty` is refused). Before changing any table, FrankenSPO checks that no `spo_sequence.series_key` exceeds the tenant-mode limit (`SPO1150`). On SQLite tables are rebuilt; on PostgreSQL and SQL Server tables are altered in place with `ALTER TABLE`.
-- **Disabling (`DisableTenantMode`):** drops the tenant column, so the migration requires `AllowDataLoss = true`. Before changing any table, FrankenSPO checks that every table holds at most one distinct tenant (`SPO1151`).
+- **Enabling (`EnableTenantMode`):** the scaffolded C# class emits `#error` until you supply the `existingRowsTenant` `Guid` for rows already in the database (`Guid.Empty` is refused). Before changing any table, Frelis SPO checks that no `spo_sequence.series_key` exceeds the tenant-mode limit (`SPO1150`). On SQLite tables are rebuilt; on PostgreSQL and SQL Server tables are altered in place with `ALTER TABLE`.
+- **Disabling (`DisableTenantMode`):** drops the tenant column, so the migration requires `AllowDataLoss = true`. Before changing any table, Frelis SPO checks that every table holds at most one distinct tenant (`SPO1151`).
 - **Module streams:** plain module migrations are lifted into the tenant shape at plan time with their original checksum; an application `EnableTenantMode` converts module tables too. See [Migrations](migrations.md#modules-and-tenant-mode).
 
 ## System ObjectSpace

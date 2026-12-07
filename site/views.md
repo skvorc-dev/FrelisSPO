@@ -5,7 +5,7 @@ Planned, not released yet
 
 > **Alpha API.** Views are experimental (D-100, D-64): their shape may still change before the first preview.
 
-A view gives a complex read a name in the database. You declare a class deriving from `SPOBaseView` or `SPOBaseView<TKey>` with a static LINQ `Define` method over your entities (or over other views). FrankenSPO translates `Define` through the same runtime query translator used for entity queries, creates a `CREATE VIEW` statement per provider, and lets you query the view with LINQ and every list helper without tracking or writing rows.
+A view gives a complex read a name in the database. You declare a class deriving from `SPOBaseView` or `SPOBaseView<TKey>` with a static LINQ `Define` method over your entities (or over other views). Frelis SPO translates `Define` through the same runtime query translator used for entity queries, creates a `CREATE VIEW` statement per provider, and lets you query the view with LINQ and every list helper without tracking or writing rows.
 
 ## Declaring a view
 
@@ -47,7 +47,7 @@ public sealed class BillingModule : ISpoModule
 
 ### Constants and why there are no parameters
 
-A SQL `CREATE VIEW` definition cannot take bound query parameters. Inside `Define`, every constant must be a compile-time literal, `const` field, or enum member (`SPO0106`, `SPO0107`). At activation, FrankenSPO renders each typed constant through the provider's dialect literal formatter (invariant numbers/booleans, escaped strings with NUL rejected on PostgreSQL, typed dates/GUIDs) — never from runtime input and never by concatenating raw strings.
+A SQL `CREATE VIEW` definition cannot take bound query parameters. Inside `Define`, every constant must be a compile-time literal, `const` field, or enum member (`SPO0106`, `SPO0107`). At activation, Frelis SPO renders each typed constant through the provider's dialect literal formatter (invariant numbers/booleans, escaped strings with NUL rejected on PostgreSQL, typed dates/GUIDs) — never from runtime input and never by concatenating raw strings.
 
 ### The `Id` rule and grouped views
 
@@ -105,7 +105,7 @@ Views participate in schema creation, migrations, and verification across SQLite
 
 - **Canonical definition hash:** stream snapshots record each view with a SHA-256 `ViewDefinitionHash` computed over entity/view IDs, field numbers, operator kinds, typed invariant literals, and storage formats. Renaming a CLR class or property does not change the hash; changing a filter constant, projection, or operator does.
 - **Drop and recreate in dependency order:** `SpoMigrationBuilder.CreateView(view, selectSql)` and `DropView(view)` carry no data loss (`LosesData == false`). When a view is removed, its definition hash changes, or any source table undergoes a structural change (dropped table, rename, dropped/altered column, tenant/company switch), the scaffolder drops affected views and their transitive dependents **before** table operations (dependents first) and recreates surviving/new views **after** table operations (dependencies first).
-- **`CheckOnly` and script API:** under `SpoSchemaMode.CheckOnly`, FrankenSPO never runs DDL. It lists the database's views and verifies that every model view exists (`SpoSchemaMismatchKind.MissingView`) and that its columns match in name and order (`SpoSchemaMismatchKind.ViewDiffers`), failing closed with `SPO1004` otherwise; each difference names the view. Storage types are compared where the provider reports one for a view column:
+- **`CheckOnly` and script API:** under `SpoSchemaMode.CheckOnly`, Frelis SPO never runs DDL. It lists the database's views and verifies that every model view exists (`SpoSchemaMismatchKind.MissingView`) and that its columns match in name and order (`SpoSchemaMismatchKind.ViewDiffers`), failing closed with `SPO1004` otherwise; each difference names the view. Storage types are compared where the provider reports one for a view column:
   - **PostgreSQL** reports a type for every column, so an expression column of another kind (text for a number, a decimal or double for an integer) is a difference. Lengths and precisions are not compared, and an integer column may read as another integer type, because aggregates widen it (`COUNT(*)` and `SUM` of an integer are `bigint`); `numeric` is accepted only where the model has a `bigint` (`SUM` of a `bigint`).
   - **SQLite** reports the declared type of a pass-through column, which is compared, and no type for an expression column, which is accepted while its name and position are still checked.
   - **SQL Server** reports a type for every column (`sys.columns`), so the same rule applies as on PostgreSQL: the kind of the type is compared, not its length, precision or scale; an integer column may read as another integer type (`COUNT_BIG` is `bigint`); a `decimal`, a `float` or a text type is never taken for an integer.

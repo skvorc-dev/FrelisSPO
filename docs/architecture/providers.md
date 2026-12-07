@@ -82,7 +82,7 @@ key difference names the key's columns.
 - **A connection string** per provider — Available.
 - **An application-owned connection source** (for example the application's own data source object), keeping its
   pooling and settings (D-59) — Available on PostgreSQL.
-- **The connection-opened hook** (D-57): application code runs on every connection FrankenSPO opens, before any of its
+- **The connection-opened hook** (D-57): application code runs on every connection Frelis SPO opens, before any of its
   SQL. A documented trust boundary — Available on SQLite.
 - **An ObjectSpace on the application's connection and transaction** — Available, experimental
   ([ObjectSpace](objectspace.md)).
@@ -104,7 +104,7 @@ What the two built providers do today, and what stays the application's choice. 
 **SQLite (`Microsoft.Data.Sqlite`)**
 - Its async methods complete synchronously: the driver has no real async I/O. `…Async` calls are safe to use but do
   not free a thread while the database works.
-- Every connection FrankenSPO opens gets `foreign_keys=ON` and a 5-second busy timeout; file databases also get the
+- Every connection Frelis SPO opens gets `foreign_keys=ON` and a 5-second busy timeout; file databases also get the
   WAL journal (D-34). A connection the application passes in keeps its journal mode and timeout.
 - One writer at a time. With WAL, readers do not block the writer, but a long-running read delays checkpoints, so the
   WAL file grows until the read ends. A second writer waits for the busy timeout and then fails.
@@ -113,7 +113,7 @@ What the two built providers do today, and what stays the application's choice. 
 **PostgreSQL (Npgsql)**
 - Async calls are real async I/O.
 - Isolation is read committed (D-61); the optimistic version check is the guarantee against lost updates (D-31).
-- FrankenSPO does not choose TLS settings: they come from the application's connection string or `NpgsqlDataSource`
+- Frelis SPO does not choose TLS settings: they come from the application's connection string or `NpgsqlDataSource`
   (D-57, D-59). Use `SSL Mode=VerifyFull` with a trusted root certificate in production. `Prefer` and `Require`
   encrypt but do not verify the server, so they do not stop a man-in-the-middle.
 
@@ -139,7 +139,7 @@ What the two built providers do today, and what stays the application's choice. 
   run. A provider implements one fixture; every conformance class states the capability it needs, and a provider that
   lacks it gets the class skipped with the reason shown, never silently passed.
 - **Planned (card P1.F24.2):** the provider contract is frozen and documented, with a guide for provider authors.
-  FrankenSPO then adds members to these contracts only with default implementations (D-64).
+  Frelis SPO then adds members to these contracts only with default implementations (D-64).
 
 ## Other databases
 

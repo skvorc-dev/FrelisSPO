@@ -114,8 +114,8 @@ await using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Co
 ```
 
 - **The target.** The resolver returns a key (a short, stable text such as the tenant id) and how to reach the database:
-  `FromProviderKey` or `FromFactory` (FrankenSPO makes the provider and releases it with the target) or `FromProvider` (a provider
-  the application owns, for example over its own data source; never disposed by FrankenSPO). FrankenSPO never builds a connection
+  `FromProviderKey` or `FromFactory` (Frelis SPO makes the provider and releases it with the target) or `FromProvider` (a provider
+  the application owns, for example over its own data source; never disposed by Frelis SPO). Frelis SPO never builds a connection
   string itself, and only the key ever appears in a message, log line or trace.
 - **One activated layer per key.** The first use of a key activates its database: the schema check runs once per database, and the
   layer has its own statement cache. Two concurrent first uses activate once; a failed activation is not remembered, and a failing

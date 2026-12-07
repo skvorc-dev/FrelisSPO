@@ -2,7 +2,7 @@
 
 Last updated: `2026-11-28`.
 
-This table compares **documented features**, not product quality, performance, or suitability. FrankenSPO's column is derived directly from [`docs/compatibility/features.json`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) (**planned means unavailable**: only features marked `tested`, `provider-verified`, or `release-ready` appear as `yes`). Cells for other products stay `not verified` until checked against that product's current official documentation.
+This table compares **documented features**, not product quality, performance, or suitability. Frelis SPO's column is derived directly from [`docs/compatibility/features.json`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) (**planned means unavailable**: only features marked `tested`, `provider-verified`, or `release-ready` appear as `yes`). Cells for other products stay `not verified` until checked against that product's current official documentation.
 
 Found a mistake or an outdated cell? Please [report a comparison correction](https://github.com/skvorc-dev/FrelisSPO/issues/new?template=comparison_correction.yml) with a link to the product's official documentation.
 
@@ -10,7 +10,7 @@ Found a mistake or an outdated cell? Please [report a comparison correction](htt
 
 ## Model and tracking
 
-| Feature | FrankenSPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
+| Feature | Frelis SPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Source-generated / compile-time metadata | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | [partly](https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#compiled-models) — Compiled models generated via 'dotnet ef dbcontext optimize' CLI / MSBuild task | [no](https://github.com/DapperLib/Dapper#features) | [no](https://linq2db.github.io/articles/get-started/index.html) | [no](https://nhibernate.info/doc/nhibernate-reference/architecture.html) | [no](https://repodb.net/features/class-mapping/) | [no](https://freesql.net/guide/entity-attribute.html) | [no](https://www.donet5.com/Home/Doc?typeId=1182) | [no](https://github.com/schotime/NPoco/wiki/Mapping) |
 | Unit of work / ObjectSpace CRUD | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | [yes](https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#the-dbcontext-lifetime) | [no](https://github.com/DapperLib/Dapper#features) | [no](https://linq2db.github.io/articles/general/managing-data-connection.html) | [yes](https://nhibernate.info/doc/nhibernate-reference/transactions.html#transactions-basics) | [no](https://repodb.net/features/targeted-operations/#why-it-exists) | [yes](https://freesql.net/guide/unit-of-work.html) | [partly](https://www.donet5.com/Home/Doc?typeId=2360) — SugarUnitOfWork (db.CreateContext()) wraps shared transactions and repositories, or db.Tracking(list) + db.GridSave(list); no general identity-map ObjectSpace | [no](https://github.com/schotime/NPoco/wiki/Create-Read-Update-Delete) |
@@ -21,7 +21,7 @@ Found a mistake or an outdated cell? Please [report a comparison correction](htt
 
 ## Mapping
 
-| Feature | FrankenSPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
+| Feature | Frelis SPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Table and column mapping | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | [yes](https://learn.microsoft.com/en-us/ef/core/modeling/entity-types#table-name) | [partly](https://github.com/DapperLib/Dapper#features) — Query-result column-to-property mapping by name, DefaultTypeMap.MatchNamesWithUnderscores, or CustomPropertyTypeMap; no table mapping in core Dapper | [yes](https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.TableAttribute.html) | [yes](https://nhibernate.info/doc/nhibernate-reference/mapping.html#mapping-declaration-class) | [yes](https://repodb.net/features/class-mapping/) | [yes](https://freesql.net/guide/entity-attribute.html#%E8%A1%A8%E5%90%8D) | [yes](https://www.donet5.com/Home/Doc?typeId=1182) | [yes](https://github.com/schotime/NPoco/wiki/Mapping) |
 | Associations (1:N, M:N) | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | [yes](https://learn.microsoft.com/en-us/ef/core/modeling/relationships) | [partly](https://github.com/DapperLib/Dapper#multi-mapping) — Manual multi-mapping via Query<TFirst, TSecond, TReturn>(sql, map, splitOn) on caller-written JOIN SQL; no declarative 1:N or M:N relationship metadata | [partly](https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.AssociationAttribute.html) — [Association] and fluent Association map 1:1 and 1:N relations (or custom query expressions) for LINQ joins and LoadWith; M:N requires an explicit link entity or query expression | [yes](https://nhibernate.info/doc/nhibernate-reference/associations.html) | [no](https://github.com/mikependon/RepoDB/blob/master/LIMITATIONS.md#join-query-support) | [yes](https://freesql.net/guide/navigate-attribute.html) | [yes](https://www.donet5.com/Home/Doc?typeId=1188) | [partly](https://github.com/schotime/NPoco/wiki/One-to-Many-Query-Helpers) — FetchOneToMany query helper hydrates a single 1:N list from caller-written JOIN SQL; no M:N or declarative relationship metadata |
@@ -33,7 +33,7 @@ Found a mistake or an outdated cell? Please [report a comparison correction](htt
 
 ## Querying
 
-| Feature | FrankenSPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
+| Feature | Frelis SPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | LINQ queries, projections and paging | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | [yes](https://learn.microsoft.com/en-us/ef/core/querying/pagination) | [no](https://github.com/DapperLib/Dapper#readme) — The documented API takes SQL text and maps the rows to objects; it has no LINQ provider, projection builder or paging helper. | [yes](https://github.com/linq2db/linq2db#queries) | [partly](https://nhibernate.info/doc/nhibernate-reference/querylinq.html) — The LINQ chapter documents queries and projections; paging is documented for HQL and SQL queries (SetFirstResult and SetMaxResults), not on the LINQ page. | [yes](https://repodb.net/operation/query) | [yes](https://github.com/dotnetcore/FreeSql#readme) | [yes](https://github.com/DotNetNext/SqlSugar#feature-characteristic) | [partly](https://github.com/schotime/NPoco/wiki/Query-Paging) — Paging (Page and SkipTake) and queries are written as SQL text; the wiki home lists Simple LINQ Queries and a Query Provider, but those pages could not be opened, so LINQ is not confirmed. |
 | Lazy loading | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | [yes](https://learn.microsoft.com/en-us/ef/core/querying/related-data/lazy) | [no](https://github.com/DapperLib/Dapper#readme) — The documented API only maps the rows a query returns; there is no tracked entity to load related data later. | not verified | [yes](https://nhibernate.info/doc/nhibernate-reference/performance.html) | not verified | [yes](https://github.com/dotnetcore/FreeSql#readme) | not verified | not verified |
@@ -46,7 +46,7 @@ Found a mistake or an outdated cell? Please [report a comparison correction](htt
 
 ## Built-in business features
 
-| Feature | FrankenSPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
+| Feature | Frelis SPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Soft delete and restore | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
 | Tenant and company mode | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
@@ -58,7 +58,7 @@ Found a mistake or an outdated cell? Please [report a comparison correction](htt
 
 ## Schema and platform
 
-| Feature | FrankenSPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
+| Feature | Frelis SPO | EF Core | Dapper | linq2db | NHibernate | RepoDB | FreeSql | SqlSugar | NPoco |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Schema migrations | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
 | Existing-database schema check (CheckOnly) | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |

@@ -40,7 +40,7 @@ Rules that hold for every call:
 
 `GetObjectByKey`, `GetObjectsByKey`, `FindObject`, `Load` and the query terminals have async forms.
 
-The `Guid` keys FrankenSPO fills are version-7 Guids that are ordered in the order they were made within one process, also within the same
+The `Guid` keys Frelis SPO fills are version-7 Guids that are ordered in the order they were made within one process, also within the same
 millisecond (RFC 9562 §6.2). Across processes and machines they are ordered by their time only.
 
 ### Reading by runtime type

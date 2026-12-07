@@ -9,7 +9,7 @@ D-73, D-101, D-102). Sources: step file P1-F12, [Providers](providers.md),
 
 ## The short answer
 
-The SQLite and PostgreSQL providers are FrankenSPO's own code on its own SQL model, with generated typed readers and
+The SQLite and PostgreSQL providers are Frelis SPO's own code on its own SQL model, with generated typed readers and
 writers; no third-party source is in the repository today. The SQL Server provider is built the same way: it follows
 the shape of the PostgreSQL provider, file by file. So almost every piece below is **own code**, and the open-source
 projects are **read for reference** (how they solved a SQL Server detail), not copied.
@@ -18,7 +18,7 @@ One piece is planned as **adapted source**: the list of transient SQL Server err
 it copies more than an idea from a file named here, that card adds the file to the "adapted" list below and to
 `THIRD-PARTY-NOTICES.md` in the same pull request.
 
-Whole providers are never taken: they are built around their own query models and runtime reflection, which FrankenSPO
+Whole providers are never taken: they are built around their own query models and runtime reflection, which Frelis SPO
 does not use (no reflection on the default path, D-107).
 
 ## Sources and licences
@@ -33,7 +33,7 @@ Licences were read from the licence file in each repository at the commit named 
 | DbUp | `DbUp/DbUp` | `41228ce747979fb52e1a59e3eec5823e6de869c8` | MIT | `license.txt` | none |
 | RepoDB | `mikependon/RepoDB` | `96b8c2aa042c15c5b3433c9fb711fa4f1db44d8b` | Apache-2.0 | `LICENSE.txt` | none at this commit |
 
-All five licences are compatible with FrankenSPO's MIT licence for adapted source with attribution. The database
+All five licences are compatible with Frelis SPO's MIT licence for adapted source with attribution. The database
 driver, `Microsoft.Data.SqlClient` (MIT), is a package dependency of the provider, like `Npgsql` (D-102); it and its
 transitive packages are listed in the notices by card P1.F12.1.
 
@@ -41,7 +41,7 @@ DbUp's SQL Server support lives in a separate repository that was not read; only
 
 ## The map
 
-"Reference" means: read to learn a SQL Server fact or pattern; FrankenSPO's code is written from scratch on its own
+"Reference" means: read to learn a SQL Server fact or pattern; Frelis SPO's code is written from scratch on its own
 model. "Adapt" means: source text is taken and reworked, under the rules of the last section.
 
 ### F12a: the core (cards P1.F12.1 to P1.F12.7)
@@ -87,19 +87,19 @@ Linq2db paths written with `…/SqlServer/` are under `Source/LinqToDB/Internal/
 
 Filled as files land. Each row is also an entry in `THIRD-PARTY-NOTICES.md`.
 
-| FrankenSPO file | Taken from | Licence | What changed | Card |
+| Frelis SPO file | Taken from | Licence | What changed | Card |
 |---|---|---|---|---|
 | (planned) `src/Frelis.SPO.Provider.SqlServer/Data/SqlServerTransientErrors.cs` | EF Core `SqlServerTransientExceptionDetector.cs` | MIT | The error numbers as a lookup; no dependency on EF Core types | P1.F12.10 |
 
 ## Rules for every card that adapts a file
 
 1. The original licence and copyright notice stay in the header of the adapted file, followed by a line that says the
-   file was changed by the FrankenSPO contributors and what for.
+   file was changed by the Frelis SPO contributors and what for.
 2. For an Apache-2.0 source the header keeps the Apache notice and the file states its changes; if the project has a
    `NOTICE` file at the commit taken, its text is carried into `THIRD-PARTY-NOTICES.md`. (FluentMigrator and RepoDB
    have none at the commits above; a card that adapts from a newer commit checks again.)
 3. The commit of the source is recorded in `THIRD-PARTY-NOTICES.md` next to the file.
-4. No name or logo of another project is used for a FrankenSPO package, namespace or public type.
+4. No name or logo of another project is used for a Frelis SPO package, namespace or public type.
 5. Nothing is taken from a source whose licence is not compatible with MIT distribution (copyleft or commercial
    licences), and nothing from any proprietary product, its documentation samples, decompiled code or binaries (D-73).
 6. Reading for reference creates no notice entry. Copying a non-trivial part of a file does: when in doubt, the card

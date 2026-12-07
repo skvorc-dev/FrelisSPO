@@ -5,7 +5,7 @@ Since `0.1.0-alpha.3`
 
 > **Alpha API.** This page shows `main`: raw SQL reads are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-118 (3), D-136): their shape may still change before the first preview.
 
-FrankenSPO lets you run your own `SELECT` or `WITH` statement through `ISpoObjectSpace.SqlQuery<T>` when LINQ cannot express a report or database-specific query. Results are plain, untracked objects or scalars — never tracked entities, never saved back, and with no lifecycle hooks.
+Frelis SPO lets you run your own `SELECT` or `WITH` statement through `ISpoObjectSpace.SqlQuery<T>` when LINQ cannot express a report or database-specific query. Results are plain, untracked objects or scalars — never tracked entities, never saved back, and with no lifecycle hooks.
 
 ## Order of choices: LINQ, a view, then raw SQL
 
@@ -81,12 +81,12 @@ The **database** is the security boundary; the keyword guard is only a first lin
 
 ## Tenant mode, company mode, filters and soft delete
 
-Raw SQL bypasses FrankenSPO's filter pipeline:
+Raw SQL bypasses Frelis SPO's filter pipeline:
 
 - **Soft delete:** raw reads **see soft-deleted rows** (`IsDeleted = true`). Filter `IsDeleted` yourself when needed. Built-in soft delete alone does not require `AcceptUnfiltered`.
 - **Tenant mode and company mode:** a raw read on an ordinary ObjectSpace is refused (`SPO1180`). Only a **system ObjectSpace** bound to a tenant (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`) may run a raw read, and only with `new SpoSqlOptions { AcceptUnfiltered = true, Reason = "..." }`.
 - **Registered query filters, named global filters, field access:** any ObjectSpace must pass `AcceptUnfiltered = true` and a non-empty `Reason` (`SPO1180` otherwise). An accepted unfiltered read emits a trace warning (`SpoTraceEvent.RawUnfiltered`) with the reason and a hash of the SQL text (never SQL text or values).
-- **`Tables`:** `SpoSqlOptions.Tables` lets you declare which entity classes the query reads for telemetry/observers; FrankenSPO does not parse the SQL to infer tables.
+- **`Tables`:** `SpoSqlOptions.Tables` lets you declare which entity classes the query reads for telemetry/observers; Frelis SPO does not parse the SQL to infer tables.
 
 ## Stored formats in raw SQL
 
@@ -118,7 +118,7 @@ int affected = await space.ExecuteSqlAsync(
 - **Column lists:** in `UPDATE ... SET` and `INSERT INTO ... (...)`, use `SpoSql.Identifier("ColumnName")` rather than `SpoSql.Column<T>(...)` (which renders a table-qualified name that SQLite and PostgreSQL refuse in target column lists).
 - **Refusal matrix (`SPO1180`):** same rules as raw reads (tenant/company mode requires a tenant-bound system ObjectSpace + `AcceptUnfiltered` + `Reason`; query filters, global filters and field access require `AcceptUnfiltered` + `Reason`), **plus** any registered `ISpoWriteGate` requires `AcceptUnfiltered` and a `Reason` because a raw statement has no objects for the gate to inspect. Soft-deleted rows are reachable; built-in soft delete alone does not trigger a refusal.
 - **Execution semantics:** runs immediately (inside an open transaction block behind a savepoint, or in its own transaction otherwise), never in `CommitChanges` and never retried. Stamps no `Version` or `ModifiedAt`/`ModifiedBy`, runs no hooks, and refreshes no tracked objects.
-- **`Tables` and security-change notice:** `SpoSqlWriteOptions.Tables` declares the entity classes the statement writes (FrankenSPO does not parse the SQL). When `affected > 0` and any listed class is marked `[SpoSecurityRelevant]`, registered `ISpoSecurityChangeSink` instances are notified.
+- **`Tables` and security-change notice:** `SpoSqlWriteOptions.Tables` declares the entity classes the statement writes (Frelis SPO does not parse the SQL). When `affected > 0` and any listed class is marked `[SpoSecurityRelevant]`, registered `ISpoSecurityChangeSink` instances are notified.
 - **Audit (planned, step F15):** `AcceptUnaudited` and built-in `RawWrite` audit entries are not implemented yet because audit levels arrive in step F15.
 - **Build-time analyzer (`SPO0077`):** `RawSqlStringAnalyzer` warns on dynamically concatenated/formatted `string` SQL passed to `ExecuteSql` / `ExecuteSqlAsync` just as for `SqlQuery`.
 

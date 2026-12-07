@@ -42,7 +42,7 @@ their own cases: every input form of step F18, key lists of step F5c, the warm c
 
 ## Trust boundaries
 
-Application code that FrankenSPO runs or trusts, each documented as such:
+Application code that Frelis SPO runs or trusts, each documented as such:
 
 | Boundary | Status |
 |---|---|

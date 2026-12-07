@@ -1,10 +1,10 @@
-# FrankenSPO architecture overview: the 10.0 design
+# Frelis SPO architecture overview: the 10.0 design
 
 **Status: design spec for `10.0.0`.** Part of it is built and tested today; most of it is planned. Every page says
 which is which. **Planned means unavailable:** a planned API cannot be used, and its shape may still change before its
 step is built. The only statement of what works is the [feature manifest](../compatibility/features.json).
 
-This is the entry point of the design spec. It shows how the parts of FrankenSPO fit together when `10.0.0` ships. The
+This is the entry point of the design spec. It shows how the parts of Frelis SPO fit together when `10.0.0` ships. The
 rules themselves live in the numbered decisions (DECISIONS.md, cited as D-xx) and in
 the step files of the plan (board, cited as step Fxx or card `P1.Fxx.n`). The spec links
 to them and does not repeat them. Where the spec and a decision differ, the decision wins.
@@ -18,7 +18,7 @@ to them and does not repeat them. Where the spec and a decision differ, the deci
 | **Planned (step Fxx)** | Designed in the decisions and the step file. Not built. Unavailable. |
 | **Later** | After `10.0.0` or only on real need. Not part of this spec beyond a mention. |
 
-## What FrankenSPO is
+## What Frelis SPO is
 
 A modular object-relational mapper for .NET 10 LTS and newer (D-103, D-116, D-118):
 
@@ -35,7 +35,7 @@ A modular object-relational mapper for .NET 10 LTS and newer (D-103, D-116, D-11
 - **Business features built in, off by default where they cost something:** tenant and company isolation, security
   seams, audit trail, personal-data encryption, files, gap-free numbers.
 
-FrankenSPO is not a UI framework, a remote server or a SaaS platform (D-74). Those build on it.
+Frelis SPO is not a UI framework, a remote server or a SaaS platform (D-74). Those build on it.
 
 ## The parts
 

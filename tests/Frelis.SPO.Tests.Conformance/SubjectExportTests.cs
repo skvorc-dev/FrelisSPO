@@ -110,7 +110,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         return Encoding.UTF8.GetString(bytes);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task PreparedSubjectMatchesCommittedGoldenJson()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
@@ -198,7 +198,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         Assert.DoesNotContain("ExcludedPlain", json, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task ErasedSubjectExportsStateRetainedFieldsKeysAndReferencesOnly()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
@@ -248,7 +248,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(appId.ToString("D"), refs[0].GetProperty("key").GetString());
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task RefusedOutsideSystemSpace()
     {
         var factory = BuildFactory<SeModule>();
@@ -263,7 +263,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(SpoObjectSpaceException.PersonalDataNeedsSystemSpace, exSync.Code);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task AuditSeamIsCalledOnceInsideSnapshotTransactionWithSystemReason()
     {
         var factory = BuildFactory<SeModule>();
@@ -292,7 +292,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     }
 
     // Adversarial (1): Shared address of another person is referenced as { type, key }, never expanded to the other person's data.
-    [Fact]
+    [ConformanceFact]
     public async Task SharedAddressOfAnotherPersonIsNotExpanded()
     {
         var factory = BuildFactory<SeModule>();
@@ -328,7 +328,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     }
 
     // Adversarial (2): Line of another customer's invoice is not exported (+ positive control after moving the Line).
-    [Fact]
+    [ConformanceFact]
     public async Task LineOfAnotherCustomersInvoiceIsNotExportedAndAppearsAfterMoving()
     {
         var factory = BuildFactory<SeModule>();
@@ -388,7 +388,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
 
     // P1.F16.8: Middle-hop reassignment re-seals 2-hop leaf value under B's key in the same commit,
     // so exporting B includes it and exporting A omits it.
-    [Fact]
+    [ConformanceFact]
     public async Task ReassignedMiddleHopValueIsResealedAndIncludedInNewSubjectExport()
     {
         var factory = BuildFactory<SeModule>();
@@ -444,7 +444,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
 
     // Adversarial (3): Out-of-band FK reassignment (bypassing ORM commit) leaves a 2-hop leaf value under A's key;
     // exporting B must omit A's foreign-key value rather than leaking it or failing.
-    [Fact]
+    [ConformanceFact]
     public async Task OutOfBandForeignKeyValueIsOmittedFromExport()
     {
         var factory = BuildFactory<SeModule>();
@@ -490,7 +490,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     // P1.F16.8: PostgreSQL and SQL Server allow one open reader per connection, so the walk must read each statement fully before the
     // next one. A value sealed under another person's key makes the walk look that key up while the related-row statement is being read;
     // the wrapper refuses a statement while a row stream of the connection is open, which SQLite itself would allow.
-    [Fact]
+    [ConformanceFact]
     public async Task ExportReadsEachStatementFullyBeforeTheNextOne()
     {
         Guid aId, bId, invId;
@@ -534,7 +534,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     }
 
     // Adversarial (4): Non-subject path reference (Approver) lists only type, key, and via — never its own fields.
-    [Fact]
+    [ConformanceFact]
     public async Task NonSubjectPathReferenceListsOnlyTypeAndKey()
     {
         var factory = BuildFactory<SeModule>();
@@ -568,7 +568,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     }
 
     // Adversarial (5): Same key in another tenant is never exported, and tenant ids never appear in JSON.
-    [Fact]
+    [ConformanceFact]
     public async Task SameKeyInOtherTenantIsNotExported()
     {
         var factory = BuildFactory<SsStringKeyModule>(tenantMode: true);
@@ -602,7 +602,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     }
 
     // Adversarial (6): Unattributed value under null path is never exported.
-    [Fact]
+    [ConformanceFact]
     public async Task UnattributedValueUnderNullPathIsNotExported()
     {
         var factory = BuildFactory<SeModule>(subjectRequired: false);

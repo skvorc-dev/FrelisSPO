@@ -40,7 +40,7 @@ public abstract class AuditTamperTests(ProviderFixture fixture) : ConformanceTes
         public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>((byte[])root.Clone());
     }
 
-    [Fact]
+    [ConformanceFact]
     public void ActivationRefusesAuditWithoutKeyProviderUnlessNoSealsIsSet()
     {
         var definition = new SpoModelBuilder()
@@ -70,7 +70,7 @@ public abstract class AuditTamperTests(ProviderFixture fixture) : ConformanceTes
         Assert.Contains(report.Findings, f => f.Kind == SpoAuditVerifyFindingKind.NoSeals);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task SealRespectsLagVerifyPassesAndDetectsChangedDeletedReorderedAndUnsealedEntries()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
@@ -202,7 +202,7 @@ public abstract class AuditTamperTests(ProviderFixture fixture) : ConformanceTes
         Assert.Contains(tamperedSealReport.Findings, f => f.Kind == SpoAuditVerifyFindingKind.SealHashMismatch);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task VerifyDetectsReorderedAndInsertedEntries()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 14, 0, 0, TimeSpan.Zero));

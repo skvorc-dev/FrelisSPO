@@ -69,7 +69,7 @@ class and entity ID, the field number of the reference that stores the link (emp
 - **Snapshot:** a reference is recorded by its field number and its target's entity ID, an index by field numbers (one with a condition also by
   its uniqueness and its terms), a link table by its association name. Sections that a model does not use are not written, so its hash does not change.
 - **`CheckOnly`** asks for the reference column, for the link table and for the indexes above, by name and shape (columns,
-  order, uniqueness, condition; D-130, card P1.F8.2a). It requires no foreign key, and FrankenSPO adds nothing to a table it
+  order, uniqueness, condition; D-130, card P1.F8.2a). It requires no foreign key, and Frelis SPO adds nothing to a table it
   did not create.
 
 ## In memory
@@ -93,7 +93,7 @@ A reference is stored inside its object as the key plus, when it is known, the t
 ## Loading
 
 **One keyed-load path.** "The targets of association A for these owners" is the only code that reads related rows:
-`Include`, `ThenInclude`, `Load`, `LoadAsync`, lazy reads, batched reads and the loads FrankenSPO runs itself. One statement per
+`Include`, `ThenInclude`, `Load`, `LoadAsync`, lazy reads, batched reads and the loads Frelis SPO runs itself. One statement per
 association path and chunk of keys (`WHERE key IN (…)`, split under the provider's parameter limit and padded to a bucket of
 1, 2, 4 … 64 keys, then steps of 128, on SQLite and SQL Server, so a list of any length is one of a few statement texts; one array
 parameter on PostgreSQL), through the identity map: a tracked instance wins with its values, and a child belongs to the owner its
@@ -115,7 +115,7 @@ nothing; an object that a call returned on its own (`GetObjectByKey` from the da
 every reference and collection of the class was batched.
 
 **Strict mode.** `SpoModelBuilder.UseExplicitLoading()`: reading what is not loaded is `SPO1033`; `Include`, `Load` and
-`LoadAsync` load. The loads FrankenSPO runs itself are not subject to it.
+`LoadAsync` load. The loads Frelis SPO runs itself are not subject to it.
 
 **Where a read never loads** (`SPO1033` in both modes): a read-only object, an object made with `new`, and an object whose
 ObjectSpace was disposed.

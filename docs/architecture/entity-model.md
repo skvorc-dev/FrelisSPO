@@ -47,7 +47,7 @@ wins. A switched-off feature leaves the model: no column, no filter, no check. C
 switched off; they are the audit floor (D-92).
 
 **Setters of `Id` and system fields — Planned (card P1.F3.R3).** On `SPOObject<TKey>` and `SPOBaseObject`, `Id` and
-the fields FrankenSPO fills get no public setter; a chosen key goes through `CreateObject<T>(key)`. On
+the fields Frelis SPO fills get no public setter; a chosen key goes through `CreateObject<T>(key)`. On
 `SPOLiteObject<TKey>` the application sets `Id`. The decision is being recorded with that card.
 
 ## Persistent properties (D-76)

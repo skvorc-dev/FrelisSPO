@@ -11,7 +11,7 @@ P1-F6, P1-F13. Measured numbers are in
 
 ## Policy (D-96)
 
-- FrankenSPO aims to be significantly faster than EF Core. Dapper is a direction, not a target.
+- Frelis SPO aims to be significantly faster than EF Core. Dapper is a direction, not a target.
 - Public speed claims quote measured numbers only, with hardware and versions.
 - No optimisation loops chasing one number. A speed card stops at its acceptance.
 - Speed is never bought with a weaker rule: every cache and fast path keeps the same SQL text, results, tracking
@@ -34,8 +34,8 @@ P1-F6, P1-F13. Measured numbers are in
 
 ## The speed gate — Available as a workflow (D-108)
 
-A benchmark entity that maps the same table and columns in EF Core and FrankenSPO; the gate compares medians per
-standard scenario and fails only when FrankenSPO is more than 5 % slower, after one rerun. All ratios go to the job
+A benchmark entity that maps the same table and columns in EF Core and Frelis SPO; the gate compares medians per
+standard scenario and fails only when Frelis SPO is more than 5 % slower, after one rerun. All ratios go to the job
 summary; Dapper is reported and never gated. It becomes a required check only after two weeks without a false
 failure. CI is paused at present, so the gate runs locally.
 

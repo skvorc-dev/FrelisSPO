@@ -4,7 +4,7 @@
 Planned, not released yet
 
 This page is for an application that ships with a SQLite file on one computer, used by one or several copies of the application at
-the same time, with a local ObjectSpace. The customer's data lives in that file, so this page says what FrankenSPO sets when it opens
+the same time, with a local ObjectSpace. The customer's data lives in that file, so this page says what Frelis SPO sets when it opens
 the file, what that guarantees, what it does not, and the order of steps for an update.
 
 **Experimental.** The API may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
@@ -55,7 +55,7 @@ ObjectSpace reuses a connection that already has its text functions, collations 
   user to try again, or run the work again with `Retries`. Reads keep working while the other copy writes (WAL).
 - **The file is not a SQLite database, or its header is damaged:** a `SpoDatabaseFileException` (`SPO1194`) when the connection is
   opened, with `Problem` set to `NotADatabase` or `Corrupt`. Nothing is written to the file, no table is created, nothing is
-  half-migrated. The application should offer to restore the last backup. FrankenSPO does not repair a file.
+  half-migrated. The application should offer to restore the last backup. Frelis SPO does not repair a file.
 
 A file that is a valid SQLite database but belongs to another program, or to a newer or older version of your application, is not a
 file error: the schema check reports it (`RequireCurrent` fails, `GetMigrationStatusAsync` names the state) and changes nothing.
@@ -88,7 +88,7 @@ It guarantees:
 - A committed transaction is on the disk when `CommitChanges` returns (`synchronous=FULL`), and a crash at any moment leaves a file
   SQLite recovers at the next open.
 - A save either happens whole or not at all, also when another copy of the application interferes.
-- A file that is not a database is never changed by FrankenSPO.
+- A file that is not a database is never changed by Frelis SPO.
 
 It does not:
 

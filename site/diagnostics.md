@@ -5,7 +5,7 @@ Planned, not released yet
 
 **Experimental.** The API may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
-FrankenSPO says what it does on three channels. Each costs one check while nobody listens, and none of them needs a package of FrankenSPO's
+Frelis SPO says what it does on three channels. Each costs one check while nobody listens, and none of them needs a package of Frelis SPO's
 beyond what you already reference: the logger, the tracer and the metrics exporter are your application's.
 
 | Channel | What it is | How to listen |
@@ -29,7 +29,7 @@ builder.Services.AddOpenTelemetry()
 ## What is never shown
 
 No event, log line, span or measurement carries a connection string, a file path of a SQLite database, a database's error text or an exception's
-message: any of them may quote a value. A failure is named by FrankenSPO's error code and the exception's type. SQL text has parameter markers
+message: any of them may quote a value. A failure is named by Frelis SPO's error code and the exception's type. SQL text has parameter markers
 only. A tag of a metric is never a key, a value or SQL text.
 
 Parameter **values** appear only for a data layer that switched them on with `LogParameterValues()` (one warning is logged for it), and then
@@ -106,10 +106,10 @@ recorded by type and code only. `db.namespace` names a server database, never a 
 | `spo.objects.updated` | objects a commit updated |
 | `spo.objects.deleted` | objects a commit deleted |
 | `spo.datalayer` | a named data layer |
-| `error.type` | FrankenSPO's error code, or the exception's type |
+| `error.type` | Frelis SPO's error code, or the exception's type |
 | `exception` | the event of a failure |
 | `exception.type` | the exception's type |
-| `spo.error.code` | FrankenSPO's error code |
+| `spo.error.code` | Frelis SPO's error code |
 | `db.query.parameter.` | the prefix of one parameter value, only with values switched on, redacted |
 | `spo.retry` | the event of one retry after a transient error, with `spo.retry.attempt` and `spo.error.code` |
 <!-- tags:end -->

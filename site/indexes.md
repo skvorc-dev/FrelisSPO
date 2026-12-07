@@ -79,15 +79,15 @@ On a class, `[SpoMaxLength(n)]` sets the length of a `string` `Id`.
 
 - **The counting rule.** The length is counted as .NET counts it: `string.Length`, in UTF-16 units. A character outside the Basic Multilingual Plane (many emoji) counts as two.
 - **A longer value** fails the commit with `SpoValueException` `SPO1077` before a transaction is opened; nothing is written, and the object keeps its value. The message names the table, the column and the limit, never the value.
-- **Columns.** PostgreSQL: `varchar(n)`. SQL Server: `nvarchar(n)` up to 4 000, `nvarchar(max)` above. SQLite: `TEXT`; SQLite stores no length, so there the rule lives only in FrankenSPO's check.
+- **Columns.** PostgreSQL: `varchar(n)`. SQL Server: `nvarchar(n)` up to 4 000, `nvarchar(max)` above. SQLite: `TEXT`; SQLite stores no length, so there the rule lives only in Frelis SPO's check.
 - A reference column and a link table column take the length of the key they hold.
 
 Source: `MaxLengthTests`.
 
 ### Provider differences
 
-- **PostgreSQL** counts `varchar(n)` in characters, .NET in UTF-16 units. A text FrankenSPO lets through always fits the column; the column alone would also accept some texts FrankenSPO refuses.
-- **SQLite** has no length on the column. A value written past FrankenSPO (raw SQL, another tool) can be longer than the declared length.
+- **PostgreSQL** counts `varchar(n)` in characters, .NET in UTF-16 units. A text Frelis SPO lets through always fits the column; the column alone would also accept some texts Frelis SPO refuses.
+- **SQLite** has no length on the column. A value written past Frelis SPO (raw SQL, another tool) can be longer than the declared length.
 - **SQL Server** cannot index `nvarchar(max)`: a text column in a declared index, and a text series field of a sequential number, needs a declared length (`SPO1122`).
 
 ### Widening and narrowing

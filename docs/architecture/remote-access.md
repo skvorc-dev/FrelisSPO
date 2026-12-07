@@ -7,7 +7,7 @@
 
 ## Goal
 
-Two ways to reach a FrankenSPO model over the network, both on the same server pipeline:
+Two ways to reach a Frelis SPO model over the network, both on the same server pipeline:
 
 | Package | For | Client sees |
 |---|---|---|
@@ -76,7 +76,7 @@ the client sends the model fingerprint at the start; a mismatch is a typed error
   (`SPO1200` before any object is touched). The factory's outcome call, without a company, gets the status alone. A
   commit that writes nothing leaves no marker, so a lost answer to it is voided and reported not done (`SPO1223`);
   nothing was written, and the next `CommitChanges` sends any pending change again under a new request id.
-- **The commit result** is the one of step F11: the values FrankenSPO set during the commit (generated keys, sequential
+- **The commit result** is the one of step F11: the values Frelis SPO set during the commit (generated keys, sequential
   numbers, versions, audit times and "by" columns), filtered by the caller's row and field read access, plus the rows
   that server hooks created. The client applies them to its tracked objects in place: **an invoice number assigned on
   the server is in the client's object when `CommitChanges` returns, with no reload.** A committed object whose entry was
@@ -138,7 +138,7 @@ Built by card P1.F26.45; guide and limits in [site/middle-tier.md](../../site/mi
 - **Sealed contexts:** the security package's context takes the items through an internal Core seam and stays the same sealed context;
   narrowing it drops them.
 - **Not run** for the ping and for `outcome` without a company in company mode, so a lost commit can always be settled.
-- **Reserved:** keys starting with `spo.` are FrankenSPO's own, so a remote request carries no audit reason or correlation item.
+- **Reserved:** keys starting with `spo.` are Frelis SPO's own, so a remote request carries no audit reason or correlation item.
 
 ### Values on the wire
 

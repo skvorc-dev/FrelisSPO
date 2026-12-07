@@ -1,8 +1,8 @@
-# FrankenSPO
+# Frelis SPO
 
-![FrankenSPO](assets/banner.svg)
+![Frelis SPO: modern ORM for .NET](assets/hero.png)
 
-**Modular .NET persistence engine.**
+**Modern ORM for .NET.**
 
 > **In development: no stable release yet.** Development builds are GitHub pre-releases; see the feature matrix for what is tested.
 
@@ -10,7 +10,7 @@ Documentation: [spo.frelis.dev](https://spo.frelis.dev/).
 
 Start with the [development status](status.md) and the [documentation guide](setup.md). Source and updates live in the [GitHub repository](https://github.com/skvorc-dev/FrelisSPO).
 
-## FrankenSPO family
+## Frelis SPO family
 
-- [FrankenSPO — ORM and middle tier](https://spo.frelis.dev/)
+- [Frelis SPO — ORM and middle tier](https://spo.frelis.dev/)
 - WebAPI — ASP.NET Core APIs: paused (private for now)

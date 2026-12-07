@@ -103,7 +103,7 @@ object or creates one and calls `init`.
 
 ## Tenants and companies
 
-FrankenSPO keeps no catalog of your tenants or companies; you own it. In tenant mode or company mode a script (and a seeder) runs once for
+Frelis SPO keeps no catalog of your tenants or companies; you own it. In tenant mode or company mode a script (and a seeder) runs once for
 each tenant or company, so tell the update which exist:
 
 ```csharp

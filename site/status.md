@@ -1,6 +1,6 @@
 # Development status
 
-**In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases (D-69); FrankenSPO is being reshaped (D-72, decisions D-74 to D-99), so the current alpha API changes step by step.
+**In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases (D-69); Frelis SPO is being reshaped (D-72, decisions D-74 to D-99), so the current alpha API changes step by step.
 
 **No stable release yet:** the tested subset runs on SQLite and PostgreSQL (CRUD through an ObjectSpace with soft delete, a LINQ query subset, associations, migrations). A [SQL Server](sql-server.md) provider is being built and is not available yet. There is no production-ready or published package. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested` or `implemented` there is not available.
 

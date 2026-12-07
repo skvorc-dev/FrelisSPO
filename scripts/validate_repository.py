@@ -325,3 +325,12 @@ if not any("requires an https:// source link" in p for p in neg_problems):
     raise SystemExit(f"The feature comparison rule did not reject a 'no' cell without a source link: {neg_problems}")
 
 print("FrankenSPO repository validation passed")
+
+# The shared conformance suites run on every provider, also where a provider's server is missing: a plain [Fact] or [Theory]
+# there fails instead of skipping, so they use [ConformanceFact] and [ConformanceTheory] (the public CI has no SQL Server).
+plain_fact = re.compile(r"^\s*\[(Fact|Theory)(\(|\])", re.MULTILINE)
+for suite in sorted((root / "tests/Frelis.SPO.Tests.Conformance").rglob("*.cs")):
+    if "/obj/" in suite.as_posix() or "/bin/" in suite.as_posix():
+        continue
+    if plain_fact.search(suite.read_text(encoding="utf-8")):
+        raise SystemExit(f"{suite.relative_to(root)}: use [ConformanceFact] or [ConformanceTheory], not [Fact] or [Theory]")

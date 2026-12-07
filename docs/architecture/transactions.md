@@ -74,7 +74,7 @@ outside a block is a separate, per-data-layer option (step F23; see [diagnostics
 
 ## Application-owned connection and transaction — Available, experimental (D-59)
 
-An ObjectSpace can be opened on a connection, and optionally a transaction, that the application owns. FrankenSPO then
+An ObjectSpace can be opened on a connection, and optionally a transaction, that the application owns. Frelis SPO then
 never opens, closes, commits or rolls back what it did not open; each save is a savepoint in the application's
 transaction. The details and the limits are on the [ObjectSpace](objectspace.md) page. A block there is a savepoint in the
 application's transaction; an isolation level and retries are refused, and the session's lock wait is the application's
@@ -82,5 +82,5 @@ again when the block ends.
 
 ## Not offered
 
-Sharing one transaction between several ObjectSpaces that FrankenSPO opened; distributed transactions; a public
+Sharing one transaction between several ObjectSpaces that Frelis SPO opened; distributed transactions; a public
 `Flush()` outside a block (D-29).

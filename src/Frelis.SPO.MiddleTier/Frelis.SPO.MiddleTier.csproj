@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <SpoPackageIcon>$(MSBuildThisFileDirectory)../../branding/frelis-middletier/nuget-icon-128.png</SpoPackageIcon>
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
     <Description>FrankenSPO middle tier server: AddSpoMiddleTier and MapSpoMiddleTier serve the ObjectSpace operations of a model to .NET clients over HTTP, under the server's identity, allowlist and limits (ASP.NET Core). In development (0.1.0-alpha builds, D-69).</Description>

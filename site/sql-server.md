@@ -27,15 +27,15 @@ var model = new SpoModelBuilder()
 using var space = model.OpenObjectSpace();
 ```
 
-- **A connection string** is the usual way. FrankenSPO opens and closes its connections; the driver pools them.
-- **A connection factory** (`new SqlServerProvider(() => myConnection)`) leaves the connection string, the credentials and the pooling with the application. FrankenSPO never creates a database through a factory.
+- **A connection string** is the usual way. Frelis SPO opens and closes its connections; the driver pools them.
+- **A connection factory** (`new SqlServerProvider(() => myConnection)`) leaves the connection string, the credentials and the pooling with the application. Frelis SPO never creates a database through a factory.
 - **The application's own connection and transaction:** `model.OpenObjectSpace(connection, transaction)`. A commit then uses a savepoint inside the application's transaction and never commits or rolls back that transaction itself.
-- **`UseSchema(name)`** puts the tables in that schema; the default is `dbo`. The schema must exist: FrankenSPO does not create it.
-- **`OnConnectionOpened(hook)`** runs the application's code on each connection FrankenSPO opens. A hook that throws closes the connection (`SPO1023`).
+- **`UseSchema(name)`** puts the tables in that schema; the default is `dbo`. The schema must exist: Frelis SPO does not create it.
+- **`OnConnectionOpened(hook)`** runs the application's code on each connection Frelis SPO opens. A hook that throws closes the connection (`SPO1023`).
 
 Multiple active result sets are not supported: a connection string that turns them on is refused when the provider is created (`SPO1100`).
 
-## The database FrankenSPO needs
+## The database Frelis SPO needs
 
 | Setting | Required | Refused with |
 |---|---|---|
@@ -44,13 +44,13 @@ Multiple active result sets are not supported: a connection string that turns th
 | `ALLOW_SNAPSHOT_ISOLATION` | `ON` | `SPO1097` |
 | Compatibility level | 160 or higher | `SPO1098` |
 
-**An existing database is never changed.** FrankenSPO checks these settings at the first open and refuses a database that lacks one; it does not alter it.
+**An existing database is never changed.** Frelis SPO checks these settings at the first open and refuses a database that lacks one; it does not alter it.
 
 The binary collation makes text compare by code point, as on SQLite and PostgreSQL: `"a"` and `"A"` are different, and an index orders text the way .NET's ordinal comparison does. The two snapshot settings make readers and writers not block each other.
 
 ### Creating the database
 
-With a connection string and the schema mode `CreateOrCheck` or `Migrate`, FrankenSPO creates a missing database with all four settings. In any other case a missing database is `SPO1102`.
+With a connection string and the schema mode `CreateOrCheck` or `Migrate`, Frelis SPO creates a missing database with all four settings. In any other case a missing database is `SPO1102`.
 
 To create it yourself:
 
@@ -83,13 +83,13 @@ SQLite and PostgreSQL store a `decimal` without a declared size as it is. SQL Se
 ### Text
 
 - **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. A way to declare the length of a text column is planned (`[SpoMaxLength]`, step F8).
-- **Trailing spaces.** SQL Server ignores trailing spaces when it compares text: `'A'` equals `'A '`. FrankenSPO closes that difference in two places. A query's text comparison also compares the stored length, so `x.Name == "A"` does not find `"A "`. And in a column of a key, a unique key or a reference, a value that ends in a space is refused at save (`SPO1105`), because the index could not tell it from the value without the space. Other text columns keep their trailing spaces.
+- **Trailing spaces.** SQL Server ignores trailing spaces when it compares text: `'A'` equals `'A '`. Frelis SPO closes that difference in two places. A query's text comparison also compares the stored length, so `x.Name == "A"` does not find `"A "`. And in a column of a key, a unique key or a reference, a value that ends in a space is refused at save (`SPO1105`), because the index could not tell it from the value without the space. Other text columns keep their trailing spaces.
 - **Text matches up to 1 998 characters.** `StartsWith`, `EndsWith` and `Contains` (and `startswith`, `endswith` and `contains` in a [text or JSON filter](filters.md)) run as `LIKE`, whose pattern SQL Server limits to 8 000 bytes. A text to match that is longer than 1 998 characters is refused with `SPO1231` before any SQL is sent. The message names the table, the column and the limit, never the text. SQLite and PostgreSQL have no such limit. Equality, ordering and `in` take any length.
 - **A nullable unique key** is a filtered unique index, so several rows may have no value, as on the other providers.
 
 ### Guids
 
-SQL Server orders `uniqueidentifier` values by a byte order of its own, not from the first byte to the last. FrankenSPO therefore stores a Guid with its bytes in a fixed, reversible arrangement, so that the server orders Guids the way their text is ordered. The version-7 Guids FrankenSPO creates then arrive in time order, which keeps the clustered key from fragmenting.
+SQL Server orders `uniqueidentifier` values by a byte order of its own, not from the first byte to the last. Frelis SPO therefore stores a Guid with its bytes in a fixed, reversible arrangement, so that the server orders Guids the way their text is ordered. The version-7 Guids Frelis SPO creates then arrive in time order, which keeps the clustered key from fragmenting.
 
 Your objects always hold the normal .NET value. The arrangement only matters when you query the database by hand:
 
@@ -117,7 +117,7 @@ A constraint the database refuses reaches the application as the same typed exce
 | 547 (check constraint) | `SpoCheckViolationException` |
 | 8152, 2628 (value too long) | `SpoValueException` (`SPO1261`) |
 
-The driver's message is never shown, because it can quote a value (including the truncated value in error 2628). The exception names the table, the entity and, where the constraint is one FrankenSPO created, the constraint.
+The driver's message is never shown, because it can quote a value (including the truncated value in error 2628). The exception names the table, the entity and, where the constraint is one Frelis SPO created, the constraint.
 
 ## Transactions and row locks
 
@@ -133,7 +133,7 @@ The driver's message is never shown, because it can quote a value (including the
 
 Azure SQL is not part of the automated tests. Before you rely on it, check on your own database:
 
-1. The database was created with the collation `Latin1_General_100_BIN2`. Choose it when the database is created: FrankenSPO does not change it later.
+1. The database was created with the collation `Latin1_General_100_BIN2`. Choose it when the database is created: Frelis SPO does not change it later.
 2. `READ_COMMITTED_SNAPSHOT` and `ALLOW_SNAPSHOT_ISOLATION` are on (`SELECT is_read_committed_snapshot_on, snapshot_isolation_state_desc FROM sys.databases WHERE database_id = DB_ID()`).
 3. The compatibility level is 160 or higher.
 4. The first `OpenObjectSpace` succeeds: all activation checks pass.

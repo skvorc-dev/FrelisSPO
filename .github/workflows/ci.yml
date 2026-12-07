@@ -22,9 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux only while the repository is private (Actions minutes); restore windows-latest and macos-latest when public.
-        os: [ubuntu-latest]
+        # Public repository: all three systems (free minutes). Windows and macOS report without failing the run until their first
+        # green runs; then drop continue-on-error.
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0

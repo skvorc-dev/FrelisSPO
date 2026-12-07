@@ -90,7 +90,7 @@ public abstract class AliasValueTests(ProviderFixture fixture) : ConformanceTest
         return rows;
     }
 
-    [Fact]
+    [ConformanceFact]
     public void ValueAliasesInWhereOrderBySelectGroupByAndAggregatesMatchInMemory()
     {
         var model = BuildModel();
@@ -168,7 +168,7 @@ public abstract class AliasValueTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(grpMem, grpSql);
     }
 
-    [Fact]
+    [ConformanceFact]
     public void GroupedValueAliasesWithHavingOrderAndPagingMatchInMemory()
     {
         var model = BuildModel();
@@ -195,7 +195,7 @@ public abstract class AliasValueTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(pagedMem, pagedSql);
     }
 
-    [Fact]
+    [ConformanceFact]
     public void TextFilterAndTextSortOnValueAliasesMatchLinqAndResistInjection()
     {
         var model = BuildModel();
@@ -222,7 +222,7 @@ public abstract class AliasValueTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(5, space.Query<AvOrder>().Count());
     }
 
-    [Fact]
+    [ConformanceFact]
     public void PropertyChangedFiresForValueAliasesAndTransitiveAliases()
     {
         var model = BuildModel();
@@ -252,7 +252,7 @@ public abstract class AliasValueTests(ProviderFixture fixture) : ConformanceTest
                 : SpoFieldGrant.Granted;
     }
 
-    [Fact]
+    [ConformanceFact]
     public void FieldAccessDeniesValueAliasReadingAWithheldInput()
     {
         var model = BuildModel(new DenyTaxFieldAccess());
@@ -267,7 +267,7 @@ public abstract class AliasValueTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(5, space.Query<AvOrder>().Where(o => o.BoundedTotalUnits >= 0).Count());
     }
 
-    [Fact]
+    [ConformanceFact]
     public void DecimalAliasFailsActivationWhenProviderDecimalStorageIsNotExact()
     {
         var provider = NewProvider();

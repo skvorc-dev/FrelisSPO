@@ -5,7 +5,7 @@ Since `0.1.0-alpha.1`
 
 > **Alpha API.** This page shows `0.1.0-alpha.2`.
 
-FrankenSPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages (decision D-62).
+Frelis SPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages (decision D-62).
 
 ## Typed constraint violations
 
@@ -28,7 +28,7 @@ Constructors of these exceptions are internal (base constructor is `private prot
 Each constraint violation exception carries structured information reported by the provider:
 
 - `Table`: The name of the table where the violation occurred (`string?`), or `null` when unknown.
-- `Constraint`: The name of the constraint or index that failed (`string?`), or `null` when unknown. A foreign key FrankenSPO created is named `fk_<table>_<columns>` (shortened at the identifier limit) on every provider. SQLite does not report which foreign key failed: there `Constraint` is that name only when the table has one foreign key. A database created before `0.1.0-alpha.3` keeps the names it has (on PostgreSQL `<table>_<column>_fkey`) until it is recreated.
+- `Constraint`: The name of the constraint or index that failed (`string?`), or `null` when unknown. A foreign key Frelis SPO created is named `fk_<table>_<columns>` (shortened at the identifier limit) on every provider. SQLite does not report which foreign key failed: there `Constraint` is that name only when the table has one foreign key. A database created before `0.1.0-alpha.3` keeps the names it has (on PostgreSQL `<table>_<column>_fkey`) until it is recreated.
 - `Columns`: The column names involved (`IReadOnlyList<string>`, empty list when unknown, never null).
 - `Entity`: The entity's CLR name being saved (`string?`), or `null` when unknown.
 - `Code`: The stable runtime code (`SPO1027`–`SPO1031`).

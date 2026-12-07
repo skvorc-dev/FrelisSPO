@@ -5,7 +5,7 @@ Planned, not released yet
 
 > **Status:** Experimental (D-64, D-92). Planned, not released yet.
 
-FrankenSPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
+Frelis SPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
 Audit rows are written **on the server in the save's transaction**: a rolled-back save leaves zero audit rows, and a commit never succeeds without its audit rows.
 
 ## Levels
@@ -52,7 +52,7 @@ Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer w
   ObjectSpace writes nothing: its values are not carried to the parent, set them on the root. A value that is empty, too long or holds a control character is `SPO1393`: nothing is cut. Without a
   correlation id nothing is invented (a transaction block still supplies its own); passing the current trace id
   (`Activity.Current?.TraceId.ToString()`) links the entries to your traces. They cover the entries a `CommitChanges` writes (custom entries
-  included), not bulk or raw writes. A value set here wins over the context's item; a reason FrankenSPO writes itself (a revert) stays.
+  included), not bulk or raw writes. A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
   A remote ObjectSpace works the same way ([middle tier](middle-tier.md#audit-reason-and-correlation-id)). Reasons stay readable: no personal data.
 
   ```csharp
@@ -64,11 +64,11 @@ Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer w
 
 ## Threat model and tamper evidence
 
-FrankenSPO provides layered tamper evidence with clear boundaries (the database guard triggers are created together with the audit tables, also when `Migrate` creates an empty PostgreSQL database; a database an earlier build created that way has none):
+Frelis SPO provides layered tamper evidence with clear boundaries (the database guard triggers are created together with the audit tables, also when `Migrate` creates an empty PostgreSQL database; a database an earlier build created that way has none):
 
-1. **Append-only API**: FrankenSPO exposes no update or delete operation for audit rows except the audited, system-only `Purge`.
+1. **Append-only API**: Frelis SPO exposes no update or delete operation for audit rows except the audited, system-only `Purge`.
 2. **PostgreSQL guard trigger (`SPO1381`)**: Refuses raw `UPDATE` and `DELETE` on audit tables unless `SET LOCAL spo.audit_purge = 'on'` is set, and permits only one-time `seq` assignment (`NULL -> non-NULL`) on `spo_audit`. This protects against application bugs and casual SQL, **not** against a database superuser who can disable triggers. For production deployments, split database roles so a migration role owns the tables and the runtime role holds only `INSERT` and `SELECT` (plus the narrow `seq` update). SQLite has no guard trigger.
-3. **SQL Server guard trigger (`SPO1381`)**: An `AFTER UPDATE, DELETE` trigger on each audit table refuses the statement unless the session value `spo.audit_purge` equals the current transaction's id (the purge sets it and clears it afterwards, so a value left behind opens nothing), and permits only the one-time `seq` assignment on `spo_audit` with every other column unchanged. A refusal rolls the whole transaction back; through FrankenSPO's own writes it is a `SpoObjectSpaceException` with code `SPO1381`. The limits are those of PostgreSQL: the trigger does not protect against someone who owns the tables, `TRUNCATE TABLE` fires none, and the database role split is the protection. The trigger is created with the table; tables that exist already get none.
+3. **SQL Server guard trigger (`SPO1381`)**: An `AFTER UPDATE, DELETE` trigger on each audit table refuses the statement unless the session value `spo.audit_purge` equals the current transaction's id (the purge sets it and clears it afterwards, so a value left behind opens nothing), and permits only the one-time `seq` assignment on `spo_audit` with every other column unchanged. A refusal rolls the whole transaction back; through Frelis SPO's own writes it is a `SpoObjectSpaceException` with code `SPO1381`. The limits are those of PostgreSQL: the trigger does not protect against someone who owns the tables, `TRUNCATE TABLE` fires none, and the database role split is the protection. The trigger is created with the table; tables that exist already get none.
 4. **SHA-256 entry hashes (`entry_hash`)**: Computed on every entry and its value rows in canonical format version 1 when written.
 5. **Keyed HMAC-SHA256 seal chain (`spo_audit_seal`)**: A background sealer (or `systemSpace.Audit.Seal()`) assigns monotonic `seq` values to entries older than `SealLag` (must exceed `UseLockWait`, `SPO1380`) and appends chained HMAC seals keyed from the tenant's key chain. Without a tenant key provider, activation fails closed (`SPO1387`) unless you explicitly opt out with `UseAudit(..., a => a.NoSeals())`.
 6. **What remains possible**: Anyone holding **both** write access to the database **and** the sealing key (including unwrapped database-stored root keys) can forge a new chain. Protect root keys outside the database and publish or archive seal hashes externally if your threat model includes full database compromise.

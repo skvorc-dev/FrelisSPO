@@ -5,7 +5,7 @@ Since `0.1.0-alpha.2`
 
 > **Alpha API.** This page shows `0.1.0-alpha.2`.
 
-FrankenSPO notices a change when a property is set, not by comparing copies of the rows at save time (decision D-106). This page explains what that means for your classes and your code. Examples are copied from the tests named under each one.
+Frelis SPO notices a change when a property is set, not by comparing copies of the rows at save time (decision D-106). This page explains what that means for your classes and your code. Examples are copied from the tests named under each one.
 
 ## Four ways to write a persistent property
 
@@ -40,7 +40,7 @@ public string Title
 
 Use this style when the getter or setter needs your own code. Source: `TypedRowPathTests` (`TrCounted`), `TrackedPropertyGenerationTests.ABackingFieldPassedToSetPropertyValueIsAssignedDirectly`.
 
-When loading and saving, FrankenSPO reads and writes that field directly, but only when the call names this very property (or leaves the name to the compiler) and the field has the property's type. A setter may therefore set a second property first, and a field of another type (an `int` behind an enum property, a `string?` behind a `string`) is fine: such a property is loaded and saved through its getter and setter instead. Source: `SetterRowBindingTests` (`ASetterThatSetsAnotherPropertyFirstRoundTripsBothValues`, `FieldsOfAnotherTypeAndKeywordNamesRoundTrip`).
+When loading and saving, Frelis SPO reads and writes that field directly, but only when the call names this very property (or leaves the name to the compiler) and the field has the property's type. A setter may therefore set a second property first, and a field of another type (an `int` behind an enum property, a `string?` behind a `string`) is fine: such a property is loaded and saved through its getter and setter instead. Source: `SetterRowBindingTests` (`ASetterThatSetsAnotherPropertyFirstRoundTripsBothValues`, `FieldsOfAnotherTypeAndKeywordNamesRoundTrip`).
 
 **3. Hand-written, without a backing field.** The object keeps the value for you; read it with `GetPropertyValue<T>` and write it with `SetPropertyValue`:
 
@@ -90,13 +90,13 @@ A `[SpoField]` written as a plain auto-property (`{ get; set; }` without `partia
 
 ## What a commit writes
 
-`CommitChanges` inserts new objects with all their columns. For a loaded object it writes only the columns whose change bit is set, plus the columns FrankenSPO sets itself: `ModifiedAt`, `ModifiedBy`, the `Version`, and on a soft delete `IsDeleted`, `DeletedAt` and `DeletedBy`. An object with no changes writes nothing.
+`CommitChanges` inserts new objects with all their columns. For a loaded object it writes only the columns whose change bit is set, plus the columns Frelis SPO sets itself: `ModifiedAt`, `ModifiedBy`, the `Version`, and on a soft delete `IsDeleted`, `DeletedAt` and `DeletedBy`. An object with no changes writes nothing.
 
-The values FrankenSPO sets itself (audit times and "by" columns, the version, soft delete, a generated `Guid` key) never mark the object as changed and raise no event. The `ObjectSaving` event and `GetOriginalValue` give each changed field with the value it had before its first change next to its current value (see [Events](events.md) and [ObjectSpace](objectspace.md#state-readers)).
+The values Frelis SPO sets itself (audit times and "by" columns, the version, soft delete, a generated `Guid` key) never mark the object as changed and raise no event. The `ObjectSaving` event and `GetOriginalValue` give each changed field with the value it had before its first change next to its current value (see [Events](events.md) and [ObjectSpace](objectspace.md#state-readers)).
 
-### System fields only FrankenSPO fills
+### System fields only Frelis SPO fills
 
-On `SPOObject<TKey>` and `SPOBaseObject` the fields FrankenSPO fills (`CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `IsDeleted`,
+On `SPOObject<TKey>` and `SPOBaseObject` the fields Frelis SPO fills (`CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `IsDeleted`,
 `DeletedAt`, `DeletedBy`, `Version`) and the `Id` have **no public setter** (D-125): `order.CreatedAt = …` or `order.Id = …` outside the
 entity does not compile. Their setters are `protected`, so the entity's own code can still set them on purpose, for example in a
 method that imports existing data:
@@ -137,7 +137,7 @@ Only a successful save clears the change bits and the old values. After a failed
 ## The `Id`
 
 - **Who may set the `Id`.** An entity on `SPOLiteObject<TKey>` has a public `Id` setter: it is the level where the application defines
-  its own key. On `SPOObject<TKey>` and `SPOBaseObject` FrankenSPO fills a `Guid` key itself, and a key you choose is given to
+  its own key. On `SPOObject<TKey>` and `SPOBaseObject` Frelis SPO fills a `Guid` key itself, and a key you choose is given to
   `CreateObject<T>(key)`; the setter is `protected`, for the entity's own code (D-125). The rules below hold for every way of setting it.
   Source: `BaseLevelKeyTests.CreateObjectWithAKeyGivesAFullLevelEntityThatKeyAndTheRowMatchesAfterAReload`.
 - **A new object's `Id` may change until its first successful save.** Setting it moves the object in the ObjectSpace at once: `GetObjectByKey` finds it under the new `Id`, and the old `Id` is free for another object. If another tracked object of the same class already has the new `Id`, the setter throws and stores nothing. To swap two new objects' `Id`s, go through a free value.

@@ -18,7 +18,7 @@ Every subject in `benchmarks/Comparison.slnx` must obey these rules:
 5. **Randomized run order:** Subjects are shuffled before each scenario's timing pass to prevent thermal, cache, or ordering bias.
 6. **Multiple runs, median + spread:** Timing runs execute at least 3 measured iterations and report median alongside spread (IQR and min–max) and managed memory allocations.
 7. **No unfair result caches:** Second-level or cross-session result caches are disabled. Identity maps within a single unit of work are allowed only when explicitly labeled as `LongLived` / `Tracked`.
-8. **Tracked vs untracked labeled separately:** Where a library offers both tracked and untracked reads (for example FrankenSPO `ReadOnly()`, EF Core `AsNoTracking()`, and NHibernate `IStatelessSession`), both modes are registered and labeled separately (`Tracked` vs `Untracked`).
+8. **Tracked vs untracked labeled separately:** Where a library offers both tracked and untracked reads (for example Frelis SPO `ReadOnly()`, EF Core `AsNoTracking()`, and NHibernate `IStatelessSession`), both modes are registered and labeled separately (`Tracked` vs `Untracked`).
 9. **Short-lived vs long-lived unit of work:** Where a library has a unit of work, both `ShortLived` (fresh unit of work per operation) and `LongLived` (reused unit of work) are measured and labeled separately.
 10. **Honest "not available":** A scenario or provider a library does not support is recorded in `IComparisonSubject.UnsupportedReasons` / `IComparisonSubject.UnsupportedProviders` and reported as `not available`, never faked with a slow workaround.
 11. **Idiomatic patterns linked to official docs:** Each subject follows the library's documented recommended pattern and links the official documentation page in its source file and below.
@@ -44,9 +44,9 @@ Every subject in `benchmarks/Comparison.slnx` must obey these rules:
 | Subject ID | Library | Lifecycle | Tracking | Version | Official Docs | Not Available |
 | --- | --- | --- | --- | --- | --- | --- |
 | `adonet` | ADO.NET (`Microsoft.Data.Sqlite`, `Npgsql`, `Microsoft.Data.SqlClient`) | Stateless | Untracked | `10.0.15` / `10.0.3` / `7.1.2` | [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/) | None (reference baseline) |
-| `frankenspo-short-tracked` | FrankenSPO | ShortLived | Tracked | `project` | [FrankenSPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | None |
-| `frankenspo-short-readonly` | FrankenSPO | ShortLived | Untracked (`ReadOnly()`) | `project` | [FrankenSPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | Write scenarios (`Insert*`, `Update*`, `Delete100`) |
-| `frankenspo-long-tracked` | FrankenSPO | LongLived | Tracked | `project` | [FrankenSPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | `ColdStart` |
+| `frankenspo-short-tracked` | Frelis SPO | ShortLived | Tracked | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | None |
+| `frankenspo-short-readonly` | Frelis SPO | ShortLived | Untracked (`ReadOnly()`) | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | Write scenarios (`Insert*`, `Update*`, `Delete100`) |
+| `frankenspo-long-tracked` | Frelis SPO | LongLived | Tracked | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | `ColdStart` |
 | `efcore-short-tracked` | EF Core | ShortLived | Tracked | `10.0.15` | [EF Core Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying) | None |
 | `efcore-short-notracking` | EF Core | ShortLived | Untracked (`AsNoTracking()`) | `10.0.15` | [EF Core Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying) | Write scenarios (`Insert*`, `Update*`, `Delete100`) |
 | `efcore-long-tracked` | EF Core | LongLived | Tracked | `10.0.15` | [EF Core Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying) | `ColdStart` |
@@ -66,7 +66,7 @@ Every compared library and database driver was audited for benchmark publication
 
 | Product | Package(s) | Licence | Licence Link | Benchmark Publication Clause |
 | --- | --- | --- | --- | --- |
-| FrankenSPO | `Frelis.SPO.*` | MIT | [LICENSE](https://github.com/skvorc-dev/FrelisSPO/blob/main/LICENSE) | No such clause (standard MIT grant: permission to use, copy, modify, merge, publish, distribute). |
+| Frelis SPO | `Frelis.SPO.*` | MIT | [LICENSE](https://github.com/skvorc-dev/FrelisSPO/blob/main/LICENSE) | No such clause (standard MIT grant: permission to use, copy, modify, merge, publish, distribute). |
 | ADO.NET drivers | `Microsoft.Data.Sqlite.Core` (`10.0.15`), `Npgsql` (`10.0.3`), `Microsoft.Data.SqlClient` (`7.1.2`) | MIT / PostgreSQL / MIT | [efcore LICENSE.txt](https://github.com/dotnet/efcore/blob/main/LICENSE.txt), [npgsql LICENSE.txt](https://github.com/npgsql/npgsql/blob/main/LICENSE.txt), [SqlClient LICENSE.txt](https://github.com/dotnet/SqlClient/blob/main/LICENSE.txt) | No such clause (standard MIT and PostgreSQL licence grants). |
 | EF Core | `Microsoft.EntityFrameworkCore.Sqlite` (`10.0.15`), `Npgsql.EntityFrameworkCore.PostgreSQL` (`10.0.3`), `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.15`) | MIT | [dotnet/efcore LICENSE.txt](https://github.com/dotnet/efcore/blob/main/LICENSE.txt), [efcore.pg LICENSE.txt](https://github.com/npgsql/efcore.pg/blob/main/LICENSE.txt) | No such clause (standard MIT grant: *"without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute"*). |
 | Dapper | `Dapper` (`2.1.89`) | Apache-2.0 | [DapperLib/Dapper License.txt](https://github.com/DapperLib/Dapper/blob/main/License.txt) | No such clause (standard Apache License, Version 2.0 text). |

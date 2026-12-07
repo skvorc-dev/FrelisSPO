@@ -3,7 +3,7 @@
 No calendar release dates are committed. Work is ordered by verified gates (D-04, D-98). The decisions behind the
 steps are D-74 to D-120.
 
-FrankenSPO is being reshaped (D-72): one entity model on a base class, generated property setters, lifecycle hooks,
+Frelis SPO is being reshaped (D-72): one entity model on a base class, generated property setters, lifecycle hooks,
 an ObjectSpace with events, sync and async calls, and built-in audit, files and personal-data support. Everything below
 the `0.1.0-alpha.2` row is **planned and not available**; that row is built in this repository and not released yet. The steps a single-user application on SQLite needs come first (D-114); every card still builds SQLite and PostgreSQL together where it covers both. Built so far, in this order: F3 (base class only), F2 (setters, typed readers and writers, speed gate), F2c-1 (ID build checks), F4 (hooks), F5 (ObjectSpace API) (D-109, D-114).
 

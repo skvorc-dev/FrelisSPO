@@ -125,7 +125,7 @@ that fails after content was written to a folder or a store of your own leaves i
 
 ## Isolation: what restricts an owner
 
-A file row carries none of the rules of the object that owns it. FrankenSPO therefore refuses rather than lets a rule be
+A file row carries none of the rules of the object that owns it. Frelis SPO therefore refuses rather than lets a rule be
 bypassed.
 
 | Restriction on a class that owns files | What happens |

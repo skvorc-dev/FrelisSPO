@@ -73,7 +73,7 @@ See [Indexes and string lengths](indexes.md) and [Sequential numbers](sequential
 ## Modules and tenant mode
 
 Experimental (card P1.F10.15). A module scaffolds its migrations in its own stream without knowing whether an application turns
-tenant mode on. In a model with `UseTenantMode()`, FrankenSPO gives them the tenant shape when it plans them: a created table gets
+tenant mode on. In a model with `UseTenantMode()`, Frelis SPO gives them the tenant shape when it plans them: a created table gets
 the tenant column first, its keys, foreign keys and indexes lead with it, and an index named by the convention gets the tenant
 name (a later `DropIndex` of it follows). The checksum is the module's own, so the same migration is valid in both modes.
 
@@ -89,7 +89,7 @@ or a baseline.
 
 Experimental (card P1.F9.12). Company ownership is declared on a module's classes, so a module scaffolds its migrations with
 `UseCompanyMode()` and they carry the company shape: the hidden company column, the unique key with it and the composite
-foreign keys. Without tenant mode they run as written; with tenant mode FrankenSPO puts the tenant column in front, as above.
+foreign keys. Without tenant mode they run as written; with tenant mode Frelis SPO puts the tenant column in front, as above.
 Scaffold a module without tenant mode in both cases.
 
 - Streams run in module registration order; say what a migration needs from another stream with its `after` value.

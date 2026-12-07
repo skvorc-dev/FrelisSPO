@@ -41,7 +41,7 @@ options.UseServerChangeSink(new MySink()); // on SpoDataLayerOptions
 
 - **What is in it.** One `SpoServerChangeEntry` per object: the operation, the entity ID, the key, the version and the fields the server side changed, by field number, with the typed CLR value the column stores (a `decimal` with its scale, a `DateTime` with its kind, an enum as its integer, a reference as its target's key). A write of a value equal to the current one is not a change. Values you set yourself are not in it.
 - **What is left out, and why.** An entry for a row the committing context may not read (a registered read query filter, evaluated in memory) is dropped and counted nowhere, so the set does not tell that the row exists. A field the context may not read is left out; the version of a readable row stays. The hidden tenant and company columns are not fields.
-- **Only values FrankenSPO sets.** Values the database fills on its own (defaults, computed columns, triggers) are not read back.
+- **Only values Frelis SPO sets.** Values the database fills on its own (defaults, computed columns, triggers) are not read back.
 - **A transaction block** hands over one set at its end, with one entry per object; a rollback hands over nothing. A sink that throws does not undo the commit: its exception joins `SpoAfterCommitException`.
 
 Tests: `ServerChangeCaptureTests`.

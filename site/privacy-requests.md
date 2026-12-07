@@ -5,7 +5,7 @@ Planned, not released yet
 
 > **Alpha API.** This page describes `main`: the personal-data request helpers are experimental (D-64, D-94) and not yet in a tagged release.
 
-FrankenSPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
+Frelis SPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
 
 Every helper below requires a **system ObjectSpace** scoped to a single tenant and all companies (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`). Calling any helper from a normal ObjectSpace, a nested ObjectSpace, or a middle-tier client is refused with `SPO1421`.
 
@@ -48,7 +48,7 @@ The built-in schema stream `frankenspo-personal-data` creates `spo_retention_pol
 
 ## The subject set
 
-At activation, FrankenSPO indexes every 1-to-3-hop reference path ending at a `[SpoDataSubject]` root class (`SubjectPathIndex`). For a person `P`, their subject set is:
+At activation, Frelis SPO indexes every 1-to-3-hop reference path ending at a `[SpoDataSubject]` root class (`SubjectPathIndex`). For a person `P`, their subject set is:
 
 ```text
 Subject P (the person's own row)

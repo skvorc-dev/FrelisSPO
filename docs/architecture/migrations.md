@@ -12,11 +12,11 @@ snapshot diff (card P1.F9.4b, D-145). The script API for pending migrations and 
 | Schema modes `CreateOrCheck` (default), `CheckOnly`, `Migrate`, `RequireCurrent` | Available |
 | Forward-only numbered C# migrations in streams, one per module plus the application's | Available |
 | All pending migrations in one transaction, under a database lock, verified against the model before commit | Available |
-| History table `<application prefix>spo_migrations`, written only by FrankenSPO | Available |
+| History table `<application prefix>spo_migrations`, written only by Frelis SPO | Available |
 | Adoption of an existing database at a declared baseline | Available |
 | Read-only migration status per source (`GetMigrationStatus`) | Available, experimental |
 | Schema check once per model, database and mode; check at every open as an opt-in (D-117, D-122) | Available |
-| **A FrankenSPO-owned stream for system tables**, `frankenspo`: its migrations are built in, it comes in front of every other stream, and it exists only in a model that needs one of its tables. Version 1 creates the counter table of sequential numbers, `<application prefix>spo_sequence` (card P1.F8.2b) | Available (the counter table) |
+| **A Frelis SPO-owned stream for system tables**, `frankenspo`: its migrations are built in, it comes in front of every other stream, and it exists only in a model that needs one of its tables. Version 1 creates the counter table of sequential numbers, `<application prefix>spo_sequence` (card P1.F8.2b) | Available (the counter table) |
 | More system tables in that stream: files and images (step F5d), encryption keys (step F16), audit (step F15), security (step F14) | Planned |
 | Indexes with an optional condition in the schema model, snapshots, migrations (`CreateIndex` and `CreateUniqueIndex` with a `SchemaIndexCondition`) and `CheckOnly`; the unique index of a one-to-one reference (D-130, card P1.F8.2a) | Available |
 | Declared indexes (`[SpoIndex]`): in the schema, in snapshots (a declared name is recorded), checked by `CheckOnly` (D-130, card P1.F8.7) | Available |
@@ -39,12 +39,12 @@ snapshot diff (card P1.F9.4b, D-145). The script API for pending migrations and 
 | SQL Server migrations; PostgreSQL creates a missing database in `CreateOrCheck` and `Migrate` | Planned (step F12) |
 | Down-migrations; per-migration transactions; providers without transactional DDL | Not offered in 10.0 |
 
-Under `CheckOnly` FrankenSPO never runs DDL: it checks, and the script API gives the SQL for the application's own
+Under `CheckOnly` Frelis SPO never runs DDL: it checks, and the script API gives the SQL for the application's own
 process (D-49). The rest of this page is the full design note for the parts that are built.
 
 ## Purpose
 
-States how FrankenSPO upgrades an existing application database in place when the model changes, so that every later
+States how Frelis SPO upgrades an existing application database in place when the model changes, so that every later
 migrations card builds on one design. Today a schema is only created in an empty database (`CreateOrCheck`) or checked
 (`CheckOnly`); any other difference is a `SpoSchemaMismatchException` and nothing changes. Sources: D-29 (transactions, uncertain
 commit), D-34 (Core builds the schema model, providers render DDL), D-36 (modules, no assembly scanning), D-37 (stable entity and
@@ -59,7 +59,7 @@ databases in place with every release. That is the yardstick for this design.
 Goals, in order:
 
 1. **Never lose or corrupt data silently.** A change that can lose data runs only when the migration says so explicitly; a change
-   FrankenSPO cannot do safely is refused with a code, never approximated.
+   Frelis SPO cannot do safely is refused with a code, never approximated.
 2. **All or nothing.** On a provider with transactional DDL (SQLite, PostgreSQL) an upgrade either commits completely, history
    included, or leaves the database exactly as it was.
 3. **Reviewable.** Every migration is a C# file in the application's repository; the SQL it will run can be generated as a script
@@ -73,7 +73,7 @@ Goals, in order:
 
 ## The design in one paragraph
 
-A migration is a **forward-only, numbered C# class** with a list of provider-neutral operations. FrankenSPO **scaffolds** it from the
+A migration is a **forward-only, numbered C# class** with a list of provider-neutral operations. Frelis SPO **scaffolds** it from the
 difference between a committed **model snapshot** and the current model; because entities and fields have stable IDs (D-37), a
 renamed table or column is recognised exactly, never guessed. The developer may edit the file and add hand-written steps (data
 updates, raw SQL). At start the application chooses a schema mode: `Migrate` applies pending migrations under a database lock, in
@@ -202,7 +202,7 @@ All DDL is rendered by the provider's dialect (D-60); Core and the migration run
 | `ChangeMaxLength` (card P1.F8.8) | no statement: text has no length. A shorter length runs one check that fails when a stored text is longer | `ALTER TABLE … ALTER COLUMN … TYPE varchar(n)` (or `text`), with `COLLATE "C"`; PostgreSQL refuses a shorter type itself when a stored text is longer. SQL Server: a check for a longer stored text, then `ALTER COLUMN … nvarchar(n)` with collation and nullability; an index on the column is dropped before and created after |
 | `ResetSequence(entityId, fieldNumber)` (card P1.F8.3b) | `DELETE` of the counters of one sequential property from the counter table, run only when that table exists. For the migration that changes `SeriesBy` (behind `DropIndex` and `CreateUniqueIndex`) or removes `[SpoSequential]` (behind `DropIndex`): the series start again behind the highest stored number. No stored number changes | the same `DELETE`, guarded by `to_regclass` on PostgreSQL and `OBJECT_ID` on SQL Server |
 | `MakeNullable` (card P1.F9.4b) | refused with `SPO1141`: SQLite drops `NOT NULL` only by rebuilding the table, which is not built | `ALTER TABLE … ALTER COLUMN … DROP NOT NULL`; SQL Server: `ALTER COLUMN` with the type, collation and `NULL` |
-| `EnableTenantMode(existingRows, column, tables)` / `DisableTenantMode(column, tables)` (card P1.F10.3b-1) | Each listed table, and FrankenSPO's counter table when it exists in the shape before the switch, is rebuilt from what the catalog reports: create under a temporary name, copy, drop, rename, indexes. The key, every foreign key (found by shape, re-created with the convention name) and every index get the tenant column in front, or lose it; an index named by the convention takes the convention's new name, any other keeps its name; a condition is this database's own text. Before any DDL: a series key longer than 432 characters is refused (`SPO1150`), and turning the mode off with more than one tenant in a table (`SPO1151`). An expression index, a check, a generated column, an `ON DELETE` action or a foreign key to a table outside the switch is refused (`SPO1152`). Foreign-key enforcement is off for the whole upgrade transaction (it can be set only before `BEGIN`), and `foreign_key_check` decides before the commit. A model in tenant mode creates the counter table in the tenant shape | `ALTER TABLE` in place (card P1.F10.3b-2): the same shape from the catalog (on PostgreSQL the condition from `pg_get_expr`, on SQL Server `filter_definition`), the same checks before any DDL; then the foreign keys are dropped, then indexes, unique constraints and the primary key, the tenant column is added with the given tenant and its default removed (or dropped), and keys, indexes and last the foreign keys are created again, which checks every row. A switched table has the tenant column **last**, where a created one has it first; `CheckOnly` does not compare the order of columns. SQL Server: an undeclared key text shrinks from `nvarchar(450)` to `nvarchar(442)` after the check that no stored text is longer (`SPO1150`), and grows back when the mode is turned off, except a column the target model declares as 442; the counter table's series key goes from 440 to 432 characters and back (on PostgreSQL too). Refused (`SPO1152`, named by table and part): an expression or `INCLUDE` index, another index method, operator class, collation or sort order, an exclusion or deferrable key, a foreign key with an action, `MATCH FULL` or to a table outside the switch |
+| `EnableTenantMode(existingRows, column, tables)` / `DisableTenantMode(column, tables)` (card P1.F10.3b-1) | Each listed table, and Frelis SPO's counter table when it exists in the shape before the switch, is rebuilt from what the catalog reports: create under a temporary name, copy, drop, rename, indexes. The key, every foreign key (found by shape, re-created with the convention name) and every index get the tenant column in front, or lose it; an index named by the convention takes the convention's new name, any other keeps its name; a condition is this database's own text. Before any DDL: a series key longer than 432 characters is refused (`SPO1150`), and turning the mode off with more than one tenant in a table (`SPO1151`). An expression index, a check, a generated column, an `ON DELETE` action or a foreign key to a table outside the switch is refused (`SPO1152`). Foreign-key enforcement is off for the whole upgrade transaction (it can be set only before `BEGIN`), and `foreign_key_check` decides before the commit. A model in tenant mode creates the counter table in the tenant shape | `ALTER TABLE` in place (card P1.F10.3b-2): the same shape from the catalog (on PostgreSQL the condition from `pg_get_expr`, on SQL Server `filter_definition`), the same checks before any DDL; then the foreign keys are dropped, then indexes, unique constraints and the primary key, the tenant column is added with the given tenant and its default removed (or dropped), and keys, indexes and last the foreign keys are created again, which checks every row. A switched table has the tenant column **last**, where a created one has it first; `CheckOnly` does not compare the order of columns. SQL Server: an undeclared key text shrinks from `nvarchar(450)` to `nvarchar(442)` after the check that no stored text is longer (`SPO1150`), and grows back when the mode is turned off, except a column the target model declares as 442; the counter table's series key goes from 440 to 432 characters and back (on PostgreSQL too). Refused (`SPO1152`, named by table and part): an expression or `INCLUDE` index, another index method, operator class, collation or sort order, an exclusion or deferrable key, a foreign key with an action, `MATCH FULL` or to a table outside the switch |
 | `RenameTable` / `RenameColumn` | `ALTER TABLE … RENAME [COLUMN]` | same |
 | `DropColumn` | `ALTER TABLE … DROP COLUMN` (refused by SQLite on key, indexed, unique or foreign-key columns: the migration drops the index first or the operation is refused) | same |
 | `DropTable` | `DROP TABLE` | same |
@@ -229,7 +229,7 @@ All DDL is rendered by the provider's dialect (D-60); Core and the migration run
 
 ## History table
 
-One table per database and application prefix, created and written **only by FrankenSPO**: `<application prefix>spo_migrations`
+One table per database and application prefix, created and written **only by Frelis SPO**: `<application prefix>spo_migrations`
 (the naming convention does not apply; the name is fixed so tools can find it).
 
 | Column | Type (neutral) | Meaning |
@@ -244,7 +244,7 @@ One table per database and application prefix, created and written **only by Fra
 | `additive` | boolean | The migration only adds (see diff). |
 | `state` | text | `applied`; `unrecorded` on the `install` rows of a new database until its update scripts are recorded as skipped (card P1.F9.10); `started` only on providers without transactional DDL. |
 | `applied_at` | text, UTC `yyyy-MM-ddTHH:mm:ss.ffffffZ` | From the model's `TimeProvider` (D-35), same text on every provider (D-50 `TextUtc` form). |
-| `spo_version` | text | FrankenSPO version that applied it. |
+| `spo_version` | text | Frelis SPO version that applied it. |
 | `duration_ms` | 64-bit integer | Time the migration took. |
 
 - Each row is inserted **in the same transaction as its migration**, so the history can never claim a migration that did not commit,
@@ -310,8 +310,8 @@ decides from the history.
 
 ## Baseline and adoption
 
-An application may already have databases in the field before it uses FrankenSPO migrations: created by `CreateOrCheck`, owned by
-`CheckOnly`, or created and upgraded by the application's own interim SQL migrator with **its own version table**. FrankenSPO must take
+An application may already have databases in the field before it uses Frelis SPO migrations: created by `CreateOrCheck`, owned by
+`CheckOnly`, or created and upgraded by the application's own interim SQL migrator with **its own version table**. Frelis SPO must take
 such a database over at a known point and continue with its own migrations from there, without touching the data.
 
 **Declaring a baseline.** A stream declares one baseline migration, `[SpoBaseline("app", 2026120101, "AdoptFromInterim")]`. It is
@@ -324,14 +324,14 @@ baseline changes nothing (the database is created from the current model, as alw
 - *Without a foreign version table* (databases of `CreateOrCheck`/`CheckOnly` users): the structure check alone decides.
 - *With a foreign version table* (an interim migrator): the application registers an **adoption source**: the foreign version table's
   name (validated like any identifier) and a reader that returns the database's foreign version as text, plus the list of foreign
-  versions that equal the baseline (`"42"` → `app:2026120101`). The reader is application code, called in FrankenSPO's transaction
+  versions that equal the baseline (`"42"` → `app:2026120101`). The reader is application code, called in Frelis SPO's transaction
   with a parameterised command runner: a documented trust boundary like raw SQL (security.md). When the foreign table's format is
   known, a declarative reader (table, version column, how to pick the latest row) can replace the callback for that format; the API
   takes either.
 - A foreign version that is not in the list (older: the interim migrator must finish first; newer: unknown changes) fails closed with
   a code naming the foreign version, never a guess.
 
-**Verifying.** Under the migration lock (step 2 of [applying an upgrade](#applying-an-upgrade)), FrankenSPO reads the foreign version,
+**Verifying.** Under the migration lock (step 2 of [applying an upgrade](#applying-an-upgrade)), Frelis SPO reads the foreign version,
 then runs the **`CheckOnly` structure check against the baseline's snapshot** (not the current model): every table and column of the
 snapshot must exist with the expected type, nullability and key; extra tables (the foreign version table among them), extra nullable
 or defaulted columns, triggers and indexes the model does not declare are tolerated, exactly as `CheckOnly` does today.
@@ -346,16 +346,16 @@ migrations after the baseline are applied and the result is verified against the
 and the following upgrade are therefore one all-or-nothing step, and a second process waiting on the lock finds the history and
 does nothing.
 
-**The foreign version table is left alone.** FrankenSPO never writes, renames or drops it; it is an extra table to `CheckOnly`. Once
+**The foreign version table is left alone.** Frelis SPO never writes, renames or drops it; it is an extra table to `CheckOnly`. Once
 every database is adopted, the application may remove it with a hand-written migration (`DropTable` with `AllowDataLoss = true`). A
-database that has both a FrankenSPO history and a foreign version table is treated by the history only.
+database that has both a Frelis SPO history and a foreign version table is treated by the history only.
 
 `Migrate` adopts automatically when a baseline is declared and the database has tables but no history, so unattended customer
 upgrades need no extra step; `AdoptAsync(stream)` does the same explicitly (deployment step, then `RequireCurrent`), and
 `GenerateScript` can emit the adoption (check queries are not scriptable, so the script starts with a comment naming the foreign
 version it assumes and the history row it writes).
 
-**As built (MG-12):** a baseline is registered with `SpoModelBuilder.UseBaseline(new SpoBaselineRegistration(stream, version, name, snapshotJson, source))`; the `[SpoBaseline]` attribute with generator emission and the scaffolded snapshot file are not built yet. Get the snapshot text with `SpoModel.ExportSchemaSnapshot()`: export it once, at the version you baseline, then commit it as a file or constant. `SpoAdoptionSource(name, foreignTable, readVersion, baselineVersions)`; the reader gets an `ISpoAdoptionReader.ReadText(sql)` that only reads. A missing foreign table or an unreadable or unknown version is SPO1060; a structure difference is SPO1059; both write nothing. The `adopted` row's `checksum` is the hash of the baseline snapshot and its `model_hash` is the stream's current model hash; `adopted_from` is `name:foreignVersion`, or `structure`. **Tenant and company mode (card P1.F10.21):** `ExportSchemaSnapshot()` writes `tenantMode` and `companyMode` when on (a model without them exports what it did before), and a baseline whose snapshot carries them is checked in that shape: the tenant column first, the company column of a company-owned table, and the primary key ([tenant,] key). The application's baseline works in company mode; a module's baseline still does not (`SPO1159`, card P1.F10.18). Adoption also adopts FrankenSPO's own streams (counter table, type table, request log) whose tables already exist: each is checked against the model's shape and stamped `adopted` at its latest version (D-175); a different shape is `SPO1059`, a missing table is created by its stream. `SpoModel.ApplyMigrations` adopts too; `Adopt` is the same work but requires a declared baseline. An adopted database is not checked against a baseline of a stream it has no baseline for. Streams without a baseline in an adopted database get their migrations applied from the start.
+**As built (MG-12):** a baseline is registered with `SpoModelBuilder.UseBaseline(new SpoBaselineRegistration(stream, version, name, snapshotJson, source))`; the `[SpoBaseline]` attribute with generator emission and the scaffolded snapshot file are not built yet. Get the snapshot text with `SpoModel.ExportSchemaSnapshot()`: export it once, at the version you baseline, then commit it as a file or constant. `SpoAdoptionSource(name, foreignTable, readVersion, baselineVersions)`; the reader gets an `ISpoAdoptionReader.ReadText(sql)` that only reads. A missing foreign table or an unreadable or unknown version is SPO1060; a structure difference is SPO1059; both write nothing. The `adopted` row's `checksum` is the hash of the baseline snapshot and its `model_hash` is the stream's current model hash; `adopted_from` is `name:foreignVersion`, or `structure`. **Tenant and company mode (card P1.F10.21):** `ExportSchemaSnapshot()` writes `tenantMode` and `companyMode` when on (a model without them exports what it did before), and a baseline whose snapshot carries them is checked in that shape: the tenant column first, the company column of a company-owned table, and the primary key ([tenant,] key). The application's baseline works in company mode; a module's baseline still does not (`SPO1159`, card P1.F10.18). Adoption also adopts Frelis SPO's own streams (counter table, type table, request log) whose tables already exist: each is checked against the model's shape and stamped `adopted` at its latest version (D-175); a different shape is `SPO1059`, a missing table is created by its stream. `SpoModel.ApplyMigrations` adopts too; `Adopt` is the same work but requires a declared baseline. An adopted database is not checked against a baseline of a stream it has no baseline for. Streams without a baseline in an adopted database get their migrations applied from the start.
 
 ## Fresh installs and large models
 
@@ -388,16 +388,16 @@ views.
   diff, and record applied migrations in a history table (migration ID and product version). Renames are guessed from names and often
   scaffolded as drop + add, which the developer must notice. `Migrate()` applies at start; idempotent scripts and executable bundles
   serve review and deployment; recent versions take a database lock while migrating. On SQLite, operations SQLite cannot do are
-  emulated by rebuilding the table. FrankenSPO keeps the snapshot-and-scaffold idea but detects renames exactly by stable ID, has no
+  emulated by rebuilding the table. Frelis SPO keeps the snapshot-and-scaffold idea but detects renames exactly by stable ID, has no
   `Down`, and refuses instead of rebuilding in the first version.
 - **FluentMigrator** has hand-written C# migrations with a numeric version attribute, `Up` and optional `Down`, a version table, many
-  database dialects and profiles; there is no model, so no diff. FrankenSPO's operation list is close to its builder style, generated
+  database dialects and profiles; there is no model, so no diff. Frelis SPO's operation list is close to its builder style, generated
   from the model instead of written by hand.
 - **DbUp** runs embedded SQL scripts in name order once each, journals them in a table, and is forward-only with no model and no
-  down-scripts. FrankenSPO shares the forward-only rule and the journal, and offers raw SQL only as a step inside a typed migration.
+  down-scripts. Frelis SPO shares the forward-only rule and the journal, and offers raw SQL only as a step inside a typed migration.
 - **Automatic schema update at connect** compares persistent classes with the database at connect and creates missing tables and columns,
   never dropping or changing existing ones and keeping no version history; application frameworks built on such ORMs add module updater
-  classes keyed by module version for data and other changes. FrankenSPO does not change a schema without a migration: automatic
+  classes keyed by module version for data and other changes. Frelis SPO does not change a schema without a migration: automatic
   additive updates hide DDL in a normal start and race between instances. Its per-module updaters correspond to streams here.
 
 ## Proposed build cards

@@ -28,10 +28,14 @@ public sealed class BrowserPlatformTests
     {
         // <dotnet>/shared/Microsoft.NETCore.App/<version>/System.Private.CoreLib.dll -> <dotnet>/sdk/<version>/Sdks/Microsoft.NET.Sdk/analyzers
         var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "..", "..", ".."));
+        // A machine may have several SDKs (the CI runners have 8, 9 and 10): take the newest one of the running runtime's major version,
+        // compared as versions, because an older SDK's analyzer does not know this target framework and stays silent.
         var path = Directory.Exists(Path.Combine(root, "sdk"))
             ? Directory.EnumerateDirectories(Path.Combine(root, "sdk"))
-                .Select(sdk => Path.Combine(sdk, "Sdks", "Microsoft.NET.Sdk", "analyzers", "Microsoft.CodeAnalysis.NetAnalyzers.dll"))
-                .Where(File.Exists).Order(StringComparer.Ordinal).LastOrDefault()
+                .Select(sdk => (Version: Version.TryParse(Path.GetFileName(sdk).Split('-')[0], out var v) ? v : null,
+                    Analyzer: Path.Combine(sdk, "Sdks", "Microsoft.NET.Sdk", "analyzers", "Microsoft.CodeAnalysis.NetAnalyzers.dll")))
+                .Where(sdk => sdk.Version?.Major == Environment.Version.Major && File.Exists(sdk.Analyzer))
+                .OrderBy(sdk => sdk.Version).Select(sdk => sdk.Analyzer).LastOrDefault()
             : null;
         Assert.True(path is not null, $"The .NET SDK's analyzers were not found under '{root}'; this test needs the SDK that runs it.");
         var type = Assembly.LoadFrom(path!).GetType("Microsoft.NetCore.Analyzers.InteropServices.PlatformCompatibilityAnalyzer", throwOnError: true)!;

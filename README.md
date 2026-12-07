@@ -1,11 +1,11 @@
-<p align="center"><img src="branding/banner.svg" alt="FrankenSPO — Persistence, Reimagined" width="100%"/></p>
+<p align="center"><img src="https://raw.githubusercontent.com/skvorc-dev/FrelisSPO/main/branding/frelis-spo/social-preview-1280x640.png" alt="Frelis SPO: modern ORM for .NET" width="100%"/></p>
 
-# FrankenSPO
+# Frelis SPO
 
-**FrankenSPO by Frelis** is an early-stage, MIT-licensed, modular, general-purpose .NET object-relational mapping project.
+**Frelis SPO** by Skvorc Dev is an early-stage, MIT-licensed, modular, general-purpose .NET object-relational mapping project.
 It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 with C# 14) and does not support older .NET versions or .NET Framework.
 
-> **In development, no stable release yet:** both proofs of concept (SQLite, PostgreSQL) are done and FrankenSPO is in development toward its first developer preview. Development builds are GitHub pre-releases only; nothing is on NuGet and nothing is production-ready. See [verified feature declarations](docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested` or `implemented` there is not available.
+> **In development, no stable release yet:** both proofs of concept (SQLite, PostgreSQL) are done and Frelis SPO is in development toward its first developer preview. Development builds are GitHub pre-releases only; nothing is on NuGet and nothing is production-ready. See [verified feature declarations](docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested` or `implemented` there is not available.
 
 ## What works today, and what does not
 
@@ -21,7 +21,7 @@ The tested subset runs on SQLite and PostgreSQL (see [PostgreSQL](site/postgresq
 
 ## Where it is going (planned, not available)
 
-FrankenSPO is being reshaped (D-72). The design is in decisions D-74 to D-99; the [roadmap](docs/ROADMAP.md) groups the steps by release. In short:
+Frelis SPO is being reshaped (D-72). The design is in decisions D-74 to D-99; the [roadmap](docs/ROADMAP.md) groups the steps by release. In short:
 
 ```csharp
 [SpoEntity("0193a5c2-7e41-7b3c-9f1e-2d4c8a6b1e05")]
@@ -72,7 +72,7 @@ Read [architecture](docs/architecture/OVERVIEW.md), [roadmap](docs/ROADMAP.md), 
   `Frelis.SPO.MiddleTier.Client` (a remote ObjectSpace over HTTP and JSON), let a .NET client use the ObjectSpace API without a
   database connection. It is experimental and part of the `0.1.0-alpha.4.2` pre-release, not of an earlier build; the API may
   change. What it does and cannot do: [middle tier](site/middle-tier.md); sample: [samples/MiddleTier](samples/MiddleTier/README.md).
-- FrankenSPO.WebApi — planned (OData and GraphQL, after `10.0.0-preview.1`); paused and private for now (D-72). Planned means unavailable.
+- Frelis SPO WebAPI — planned (OData and GraphQL, after `10.0.0-preview.1`); paused and private for now (D-72). Planned means unavailable.
 
 ## Public contributions
 

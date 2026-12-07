@@ -1,6 +1,6 @@
-# Contributing to FrankenSPO
+# Contributing to Frelis SPO
 
-FrankenSPO is in initial development.
+Frelis SPO is in initial development.
 
 - **Issues are welcome:** bugs, questions, documentation gaps and feature ideas, using the issue forms.
 - **Pull requests from outside contributors are accepted only on a maintainer's request** until the first developer

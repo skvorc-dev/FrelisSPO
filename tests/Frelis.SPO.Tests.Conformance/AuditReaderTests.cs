@@ -78,7 +78,7 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
             type.Id == AuditReadDoc.SpoMetadata.Id ? SpoFilter.False : null;
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task ForObjectQueryReadsOfDecryptAndPermissionsWorkEndToEnd()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
@@ -242,7 +242,7 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task PurgeRemovesOnlyWholeSealedRangesKeepsItsOwnEntryAndVerifies()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));

@@ -27,7 +27,7 @@ int removed = await space.Query<LogLine>()
 
 ## Refusals (`SPO1177`)
 
-Before any SQL runs, FrankenSPO refuses bulk calls that cannot safely honor a class's rules:
+Before any SQL runs, Frelis SPO refuses bulk calls that cannot safely honor a class's rules:
 
 | Class or model rule | What is refused (`SPO1177`) | How to opt out |
 |---|---|---|
@@ -56,7 +56,7 @@ public sealed class DraftOnlyBulkGate : ISpoWriteGate, ISpoBulkWriteGate
 
 ## Row limit and `BulkExecuted` event
 
-- **`SpoDataLayerOptions.BulkAuditRowLimit`** (default `10 000`): if a bulk statement affects more rows than the limit, FrankenSPO rolls back the statement (its transaction or savepoint) and throws `SPO1178`, naming the class, matched row count and limit.
+- **`SpoDataLayerOptions.BulkAuditRowLimit`** (default `10 000`): if a bulk statement affects more rows than the limit, Frelis SPO rolls back the statement (its transaction or savepoint) and throws `SPO1178`, naming the class, matched row count and limit.
 - **`ISpoObjectSpace.BulkExecuted`:** raised once after each bulk call with `SpoBulkExecutedEventArgs` (`EntityType`, `Operation` = `Update`/`Delete`/`Purge`, `AffectedRows`).
 
 ## Purging soft-deleted rows

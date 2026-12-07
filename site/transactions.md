@@ -56,7 +56,7 @@ next call, so a connection in an unknown state is never reused; an ObjectSpace t
 
 ## An uncertain commit: SPO1014 and SPO1015
 
-If the database fails while the commit is in progress, FrankenSPO cannot tell whether the commit reached the database. It throws `SpoCommitUncertainException` (`SPO1014`) with a summary of the changes (`Changes`) and the underlying exception as `InnerException`. The ObjectSpace is then discarded: every call except `Dispose` throws `SpoObjectSpaceException` with code `SPO1015`.
+If the database fails while the commit is in progress, Frelis SPO cannot tell whether the commit reached the database. It throws `SpoCommitUncertainException` (`SPO1014`) with a summary of the changes (`Changes`) and the underlying exception as `InnerException`. The ObjectSpace is then discarded: every call except `Dispose` throws `SpoObjectSpaceException` with code `SPO1015`.
 
 ```csharp
 try
@@ -232,9 +232,9 @@ Sources: `TransactionBlockRuleTests.ABlockRunsAtTheLevelItAsksFor`, `PostgreSqlI
 
 ### On the application's own transaction
 
-When the ObjectSpace was opened on a transaction the application owns (see [ObjectSpace](objectspace.md)), a block is a savepoint in that transaction. The block's end keeps or undoes its own writes; the application's commit or rollback decides about all of them. `Isolation` and `Retries` are refused there (`SPO1111`): FrankenSPO did not start that transaction.
+When the ObjectSpace was opened on a transaction the application owns (see [ObjectSpace](objectspace.md)), a block is a savepoint in that transaction. The block's end keeps or undoes its own writes; the application's commit or rollback decides about all of them. `Isolation` and `Retries` are refused there (`SPO1111`): Frelis SPO did not start that transaction.
 
-If the application rolls its transaction back, FrankenSPO is not told: the objects still look saved. Dispose the ObjectSpace and open a new one.
+If the application rolls its transaction back, Frelis SPO is not told: the objects still look saved. Dispose the ObjectSpace and open a new one.
 
 Source: `ApplicationConnectionTests.ABlockCommitsIntoTheApplicationsTransactionAndItsCommitMakesTheRowsVisible`.
 
@@ -299,7 +299,7 @@ Source: `HookLockTests`.
 
 ## SQLite: one writer at a time
 
-SQLite has no row locks. Every transaction FrankenSPO opens there, a plain `CommitChanges` too, takes the database write lock when it starts (`BEGIN IMMEDIATE`), so a save never fails half-way on a lock.
+SQLite has no row locks. Every transaction Frelis SPO opens there, a plain `CommitChanges` too, takes the database write lock when it starts (`BEGIN IMMEDIATE`), so a save never fails half-way on a lock.
 
 - The wait for the write lock is the lock wait in force (10 seconds by default). Its shortest value on SQLite is one second.
 - If another connection holds the write lock longer, the call throws `SpoLockTimeoutException` (`SPO1113`). Nothing was written; the changes stay pending.

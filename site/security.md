@@ -4,7 +4,7 @@
 Planned, not released yet
 
 `Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
-a FrankenSPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
+a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
 with `SPO1295`.
 
 > **Experimental (D-64).** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
@@ -71,7 +71,7 @@ plus the query filter, field access, write gate, and security data hooks.
 ### External identity mode (`o.ExternalIdentity()`)
 
 Use external mode when the application signs users in itself (OIDC, SAML, JWT, Windows authentication) and hands the resulting identity to
-FrankenSPO:
+Frelis SPO:
 
 ```csharp
 var context = security.CreateContext(new SpoExternalIdentity

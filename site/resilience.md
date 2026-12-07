@@ -13,11 +13,11 @@ Planned, not released yet
 - **`SpoTransientLockException`**: a lock wait that ran out (`SpoLockTimeoutException`), a deadlock (`SpoDeadlockException`) or a
   serialization failure (`SpoSerializationException`). Nothing was wrong with the data.
 
-## What FrankenSPO retries
+## What Frelis SPO retries
 
 Only a **transaction block that asks for it**: `SpoTransactionOptions.Retries` (0 by default) runs the block again when it ends with one of the
 errors above before the commit. Before a new run the transaction is rolled back, the ObjectSpace's unsaved changes are discarded, and a short
-pause follows (about 50, 150 and 400 milliseconds). The block must be safe to run again. Only the outermost block of a transaction FrankenSPO
+pause follows (about 50, 150 and 400 milliseconds). The block must be safe to run again. Only the outermost block of a transaction Frelis SPO
 opened may set it (`SPO1111`).
 
 ## What is never retried, and why

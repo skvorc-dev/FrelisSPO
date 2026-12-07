@@ -12,7 +12,7 @@ not an average, and your hardware, database and model give other numbers.
 
 The goal is at most 2.0 times the time of hand-written data access, with a new ObjectSpace for each call.
 
-| Suite and mode (SQLite) | FrankenSPO | Hand-written | Ratio |
+| Suite and mode (SQLite) | Frelis SPO | Hand-written | Ratio |
 |---|---:|---:|---:|
 | Line-of-business, plain | 11.66 µs | 16.99 µs | 0.69 |
 | Line-of-business, company mode | 26.54 µs | 27.29 µs | 0.97 |

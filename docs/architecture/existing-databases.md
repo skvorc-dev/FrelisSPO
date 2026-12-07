@@ -5,7 +5,7 @@ choices, the connection-opened hook, adoption of an existing database by the mig
 ObjectSpace on the application's connection, and (experimental) database-generated keys. Legacy forms of system
 columns, other schemas, database-filled columns and scaffolding are planned.
 
-How an application puts FrankenSPO onto a database that something else created, possibly while that other data layer
+How an application puts Frelis SPO onto a database that something else created, possibly while that other data layer
 still writes to it. Sources: D-48, D-50, D-52, D-56, D-57, D-59, D-68, D-118 (1), D-120 (3), D-135, step files
 P1-F20 and P1-F2c-2. The user guide is
 [site/existing-databases.md](../../site/existing-databases.md).
@@ -14,12 +14,12 @@ P1-F20 and P1-F2c-2. The user guide is
 
 | Need | Mechanism |
 |---|---|
-| Never change the schema | `SpoSchemaMode.CheckOnly`: FrankenSPO runs no DDL and reports missing or extra columns ([migrations](migrations.md)) |
+| Never change the schema | `SpoSchemaMode.CheckOnly`: Frelis SPO runs no DDL and reports missing or extra columns ([migrations](migrations.md)) |
 | Other names | Naming convention, `Table =` on `[SpoEntity]`, `[SpoColumn]`, renamed base columns, table prefixes (D-48, D-52, D-56) |
 | Other stored forms | `SpoStorageFormats`: a fixed set of alternatives per CLR type (D-50, D-52, D-67) |
 | Text, `int` or `long` keys | The key type is the `TKey` of the base class ([keys](keys.md)) |
 | No soft delete, no version column | The switches of D-77 ([entity model](entity-model.md)) |
-| Application SQL functions or collations | The connection-opened hook runs on every connection before any FrankenSPO SQL (D-57); a documented trust boundary |
+| Application SQL functions or collations | The connection-opened hook runs on every connection before any Frelis SPO SQL (D-57); a documented trust boundary |
 | The application's pooling and settings | A provider can take an application-owned connection source (D-59) |
 | Switching gradually | An ObjectSpace on the application's connection and transaction (experimental; [ObjectSpace](objectspace.md)) |
 | Taking over an existing version history | Adoption at a declared baseline in `Migrate` (D-68) |
@@ -82,9 +82,9 @@ reads, `NULL` as 0 (card P1.F18.4d).
 A class with a legacy delete marker or lock counter keeps the audit floor (D-92), but its created and modified times and
 "by" columns are all nullable and have no default, so the other application's inserts, which name none of them, keep
 working. An existing table gets the columns through one scaffolded additive migration, or under `CheckOnly` through its
-script. FrankenSPO fills them on its own inserts and updates as always. A NULL reads as "unknown": `CreatedAt` and
+script. Frelis SPO fills them on its own inserts and updates as always. A NULL reads as "unknown": `CreatedAt` and
 `ModifiedAt` are `default(DateTime)` and the "by" properties null; this is the one place where a NULL in a non-nullable
-property is not an error. While both applications run, these columns describe FrankenSPO's writes only: a row the other
+property is not an error. While both applications run, these columns describe Frelis SPO's writes only: a row the other
 application changed keeps the values written before, or NULL.
 
 In queries, `== default` and `!= default` find the unknown and the known rows; a range comparison does not match an
@@ -99,7 +99,7 @@ same table name in two schemas is two tables, and every statement quotes both pa
 rules (`SPO1003`). Migrations take an optional `schema:` argument, which the scaffolder writes. PostgreSQL creates a
 missing schema with `CreateOrCheck` and `Migrate`; `CheckOnly` reports it (`MissingSchema`).
 
-Limits: SQLite and SQL Server refuse a model or a migration with a schema (`SPO1001`). FrankenSPO's own system tables and
+Limits: SQLite and SQL Server refuse a model or a migration with a schema (`SPO1001`). Frelis SPO's own system tables and
 views stay in the default schema. The scaffolder refuses to move an existing table to another schema (`SchemaChange`).
 Tenant and company switches refuse tables in a named schema. A model with schemas is not skipped by the schema
 fingerprint: where the check runs at every open, it runs in full.
@@ -115,7 +115,7 @@ A model that uses none of these attributes has byte-identical SQL and schema.
 | An existing type column | An existing integer type column can carry inheritance; its type ids are kept per data layer and bound as parameters |
 | Existing column types | A list of accepted column types per CLR type; anything else is a typed error |
 | Existing link tables | Mapped as many-to-many associations (card P1.F20.8a) |
-| An existing view | A view class may map a view that FrankenSPO never changes; in tenant or company mode a view without those columns is refused |
+| An existing view | A view class may map a view that Frelis SPO never changes; in tenant or company mode a view without those columns is refused |
 
 Every name taken from the application (marker and counter columns, schema names, view names) is validated as an
 identifier before any SQL. The step is proven side by side with a second, hand-written SQL client on the same

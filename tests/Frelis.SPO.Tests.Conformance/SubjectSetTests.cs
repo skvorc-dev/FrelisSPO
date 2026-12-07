@@ -111,7 +111,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         where T : SPOLiteObject =>
         ((SpoObjectSpace)space).ReadSubjectSetAsync<T>(async, key, maxRows);
 
-    [Fact]
+    [ConformanceFact]
     public async Task OwnRowContainsPlainPersonalRetainedWithoutConfidentialOrExcluded()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -145,7 +145,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.False(byName.ContainsKey(nameof(SsCustomer.HiddenNote)));
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task RowsOneTwoAndThreeReferencesAwayAreCollected()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -213,7 +213,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.DoesNotContain(set.RelatedRows, r => Equals(r.Key.ValueAt(0), otherInvId));
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task HierarchySubjectResolvesConcreteDerivedRowAndRelatedRows()
     {
         var (factory, _) = BuildFactory<SsHierarchyModule>();
@@ -244,7 +244,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal("VIP note", related.Cells.Single(c => c.Property.ClrName == nameof(SsPersonNote.Detail)).Value);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task LinkRowsAreIncludedWithoutExpandingOtherEnd()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -272,7 +272,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.DoesNotContain(set.RelatedRows, r => r.Entity.Metadata.ClrName == typeof(SsTag).FullName);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task RowReachedThroughNonSubjectPathIsOnlyAReference()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -300,7 +300,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(nameof(SsApproval.Approver), reference.Via);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task UnattributedValueIsInNoSet()
     {
         var (factory, _) = BuildFactory<SsMainModule>(subjectRequired: false);
@@ -332,7 +332,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Empty(set.RelatedRows);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task SoftDeletedRowIsStillInTheSet()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -364,7 +364,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal("Still stored", related.Cells.Single(c => c.Property.ClrName == nameof(SsInvoice.DeliveryNote)).Value);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task OtherTenantRowsWithSameKeyAreNotInTheSet()
     {
         var (factory, _) = BuildFactory<SsStringKeyModule>(tenantMode: true);
@@ -400,7 +400,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal("Note A", noteA.Cells.Single(c => c.Property.ClrName == nameof(SsCodeNote.Note)).Value);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task CompanyOwnedRowsOfEveryCompanyAreInTheSet()
     {
         var (factory, _) = BuildFactory<SsCompanyModule>(tenantMode: true, companyMode: true);
@@ -443,7 +443,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(["Addr A", "Addr B"], addresses);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task DeniedFieldIsNotSelected()
     {
         var recorder = new SqlRecorder();
@@ -469,7 +469,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
             Assert.DoesNotContain(nameof(SsCustomer.DeniedField), cmd.Sql, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task IndexPlanUsesForeignKeyIndex()
     {
         var (factory, providerName) = BuildFactory<SsMainModule>();
@@ -507,7 +507,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task ExportDuringEraseSeesBeforeOrAfterNeverAMix()
     {
         using var enteredRelated = new ManualResetEventSlim(false);
@@ -598,7 +598,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal("Race Retained", invRetained2.Value);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task RefusedOutsideSystemSpaceOrCompanyLimitedOrAllTenants()
     {
         var (factory, _) = BuildFactory<SsCompanyModule>(tenantMode: true, companyMode: true);
@@ -637,7 +637,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task RefusedInsideTransactionBlock()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -648,7 +648,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(SpoObjectSpaceException.SubjectExportNeedsOwnTransaction, ex.Code);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task MissingSubjectThrowsSubjectNotFound()
     {
         var (factory, _) = BuildFactory<SsMainModule>();
@@ -661,7 +661,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         Assert.DoesNotContain(missingKey.ToString("D"), ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task HostileStringKeyStaysParameter()
     {
         var recorder = new SqlRecorder();
@@ -689,7 +689,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
             Assert.DoesNotContain("OR 1=1", cmd.Sql, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task OverMaxRowsThrowsSubjectExportTooLarge()
     {
         var (factory, _) = BuildFactory<SsMainModule>();

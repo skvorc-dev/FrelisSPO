@@ -4,11 +4,11 @@
 Since `0.1.0-alpha.1`
 
 **Status: tested on SQLite.** The behaviour below is covered by `tests/Frelis.SPO.Tests.SQLite/SchemaCheckOnlyTests.cs`, `NamingConventionTests.cs`, `TablePrefixTests.cs`, `StorageFormatTests.cs`, `DateTimeTextUtcTests.cs`, `LiteObjectSaveTests.cs`, `PerEntityBaseObjectTests.cs`, `BaseObjectSwitchTests.cs`, `ColumnNameTests.cs` and `BaseColumnNameTests.cs`, and the name rules by `tests/Frelis.SPO.Tests.Unit/NameConversionTests.cs`.
-FrankenSPO can open a database whose schema is owned by your own migration scripts. It can also create the schema when the database is empty. Both modes check the model against the database and fail closed.
+Frelis SPO can open a database whose schema is owned by your own migration scripts. It can also create the schema when the database is empty. Both modes check the model against the database and fail closed.
 
 ## Check the schema instead of creating it
 
-Use `CheckOnly` when migration scripts own the schema. FrankenSPO then runs no DDL, ever:
+Use `CheckOnly` when migration scripts own the schema. Frelis SPO then runs no DDL, ever:
 
 ```csharp
 new SpoModelBuilder().AddModule<ShipmentModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(new SqliteProvider())
@@ -65,7 +65,7 @@ Source: `SchemaCheckAtFirstOpenTests`, `SchemaCheckOnceTests`, `PostgreSqlSchema
 ### Checking at every open
 
 **Experimental** ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). To find a schema change made
-outside FrankenSPO at the next open, without a restart, turn the per-open check on when you build the model:
+outside Frelis SPO at the next open, without a restart, turn the per-open check on when you build the model:
 
 ```csharp
 var model = new SpoModelBuilder()
@@ -185,7 +185,7 @@ Source: `NamingConventionTests.cs`. `ColumnNamesThatCollideAreRejectedAtActivati
 
 ## Register SQL functions and collations on every connection
 
-A database can depend on SQL functions or collations that only the application provides, for example an index on `app_lower(Name)` or a column declared `COLLATE app_collation`. SQLite needs them on every connection that touches such a table, FrankenSPO's included. Register them in a hook that the provider runs on each connection it opens (D-57):
+A database can depend on SQL functions or collations that only the application provides, for example an index on `app_lower(Name)` or a column declared `COLLATE app_collation`. SQLite needs them on every connection that touches such a table, Frelis SPO's included. Register them in a hook that the provider runs on each connection it opens (D-57):
 
 ```csharp
 var provider = new SqliteProvider(o => o.OnConnectionOpened(connection =>
@@ -195,9 +195,9 @@ var provider = new SqliteProvider(o => o.OnConnectionOpened(connection =>
 }));
 ```
 
-The hook runs right after the connection is opened and before FrankenSPO runs any SQL on it. That includes the connection CheckOnly uses. Without it, Add and Delete fail on such a table, because SQLite cannot evaluate the index expression. Source: `ConnectionHookTests`.
+The hook runs right after the connection is opened and before Frelis SPO runs any SQL on it. That includes the connection CheckOnly uses. Without it, Add and Delete fail on such a table, because SQLite cannot evaluate the index expression. Source: `ConnectionHookTests`.
 
-This is a trust boundary. The hook runs your code with full access to the connection, and FrankenSPO does not check what it registers. Functions used in an index expression must be deterministic, which the hook declares with `isDeterministic: true`. If the hook throws, the connection is closed and the open fails with `SPO1023`, and the hook's exception is the inner exception. A later `OnConnectionOpened` call replaces the earlier hook.
+This is a trust boundary. The hook runs your code with full access to the connection, and Frelis SPO does not check what it registers. Functions used in an index expression must be deterministic, which the hook declares with `isDeterministic: true`. If the hook throws, the connection is closed and the open fails with `SPO1023`, and the hook's exception is the inner exception. A later `OnConnectionOpened` call replaces the earlier hook.
 
 ## Storage formats
 
@@ -315,16 +315,16 @@ Source: `BaseColumnNameTests`, the `Invoice` class and the model. `Invoice` stor
 ## Associations on an existing schema
 
 A reference property is one column that holds the target's `Id`, named after the property (`Customer`) or by `[SpoColumn]`
-([associations](associations.md)). On a schema FrankenSPO did not create:
+([associations](associations.md)). On a schema Frelis SPO did not create:
 
 - **`CheckOnly` asks for the column**, with the target's key type and the nullability of the property, and names it when it is
   missing. It does not require the foreign key and does not check it.
-- **`CheckOnly` asks for the index of the column**, under the name FrankenSPO gives it: `ix_<table>_<column>`, or the unique
+- **`CheckOnly` asks for the index of the column**, under the name Frelis SPO gives it: `ix_<table>_<column>`, or the unique
   index `ux_<table>_<column>` of a one-to-one reference, which on a class with soft delete covers only the rows that are not
   soft-deleted (`WHERE <IsDeleted column> = false`; on SQL Server also `<column> IS NOT NULL` for a nullable column). A
   missing index is reported as `MissingIndex`, one with other columns, another order, another uniqueness or another
   condition as `IndexDiffers`, each with the index name in `SpoSchemaDifference.Index`. An index the model does not have is
-  never a difference. FrankenSPO adds none of them to a table it did not create: create them with your own tool or with a
+  never a difference. Frelis SPO adds none of them to a table it did not create: create them with your own tool or with a
   migration (`CreateIndex`, `CreateUniqueIndex`). A database that an earlier release created with a `UNIQUE` clause for a
   one-to-one reference needs the unique index under that name once. Sources:
   `ReferenceColumnTests.CheckOnlyNamesAMissingReferenceColumn`,
@@ -336,7 +336,7 @@ A reference property is one column that holds the target's `Id`, named after the
   connection inserts at the same moment is not stopped: only a foreign key covers that race.
 - **Without the index** a collection load and the delete guard scan the child table. Create an index on each reference
   column.
-- **A many-to-many association needs its link table**: the name FrankenSPO derives from the table prefix and the
+- **A many-to-many association needs its link table**: the name Frelis SPO derives from the table prefix and the
   association name, one column per class named after the class, with the key type of that class, and the pair as primary
   key. The schema check names a missing link table. Source: `ManyToManyTests.AMissingLinkTableIsNamedByTheSchemaCheck`.
 - A migration adds a reference column with its foreign key and its index
@@ -366,8 +366,8 @@ These are planned. Planned means unavailable: do not rely on them.
 
 ## Gradual migration from existing data access (experimental)
 
-An application that already holds a connection, and perhaps an open transaction, can open an ObjectSpace on it, so FrankenSPO and the existing
-code write in one transaction while you switch over. This is the fix for "database is locked" when FrankenSPO's own connection tries to write while
+An application that already holds a connection, and perhaps an open transaction, can open an ObjectSpace on it, so Frelis SPO and the existing
+code write in one transaction while you switch over. This is the fix for "database is locked" when Frelis SPO's own connection tries to write while
 your transaction holds the SQLite write lock.
 
 ```csharp
@@ -389,9 +389,9 @@ transaction.Commit();               // your commit makes both visible; your roll
 
 Rules, all covered by `ApplicationConnectionTests` on SQLite and PostgreSQL:
 
-- FrankenSPO never opens, closes, commits, rolls back or disposes your connection or transaction; both stay usable after the ObjectSpace is disposed.
+- Frelis SPO never opens, closes, commits, rolls back or disposes your connection or transaction; both stay usable after the ObjectSpace is disposed.
 - With a transaction, each `CommitChanges` is a savepoint inside it: it is undone if that commit fails, and your other work in the transaction stays.
 - After you roll back, dispose the ObjectSpace and open a new one: its tracking does not know the rows are gone.
-- The schema is checked, never created or migrated, on your connection (`CheckOnly`, or `RequireCurrent` if the model was built with it). Pass `schemaMode: SpoSchemaMode.CreateOrCheck` to create tables in an empty database. `Migrate` is refused; run `ApplyMigrations` on a source FrankenSPO opens.
+- The schema is checked, never created or migrated, on your connection (`CheckOnly`, or `RequireCurrent` if the model was built with it). Pass `schemaMode: SpoSchemaMode.CreateOrCheck` to create tables in an empty database. `Migrate` is refused; run `ApplyMigrations` on a source Frelis SPO opens.
 - A closed connection fails with SPO1062, a transaction of another connection with SPO1063, and on SQLite foreign keys that are off inside your open transaction with SPO1064.
 - On SQLite the provider's connection hook is applied once to a connection you pass.

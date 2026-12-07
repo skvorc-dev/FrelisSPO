@@ -10,7 +10,7 @@ confidential values (in the rows and in the trail), and the request helpers act 
 D-102, D-143, D-144, step files P1-F15, P1-F16,
 P1-F17.
 
-FrankenSPO supports personal-data requests. It never claims that an application meets a law; the legal assessment is
+Frelis SPO supports personal-data requests. It never claims that an application meets a law; the legal assessment is
 the operator's.
 
 ## Audit trail — Planned (step F15, D-92)
@@ -42,7 +42,7 @@ model where every class resolves to Basic has no audit tables and pays nothing.
   ObjectSpace may. `GetStateAt` and `Revert` rebuild and undo from the log (first scope).
 - **Coverage.** Link changes, aggregated children, work on behalf of another user, migrations, level changes, system
   work, key and number administration, and custom entries written by application code (card P1.F15.15).
-- Audit tables are system tables in the FrankenSPO-owned migration stream. Audit in a separate store is after v1
+- Audit tables are system tables in the Frelis SPO-owned migration stream. Audit in a separate store is after v1
   (D-99).
 
 ## Personal-data and privacy fields — Tested (step F16, D-93)
@@ -292,14 +292,14 @@ is logged at every start.** With a server key a copy of the database is useless 
 root: the stored keys are the check values. A root that does not open it is `SPO1331`; a provider that fails or returns
 nothing is `SPO1330`; both for that tenant only. A tenant with no key yet has nothing to check, so the root is trusted
 until its first key exists. The first root of a tenant is made by the explicit call `factory.CreateTenantKeysAsync(tenant)`,
-which returns it once; FrankenSPO never makes a root on a first save, and never replaces one (`SPO1334`).
+which returns it once; Frelis SPO never makes a root on a first save, and never replaces one (`SPO1334`).
 
 **Cache.** Unwrapped keys stay in memory for a short time (5 minutes by default, `UseTenantKeys(..., cacheTime)`). On a
 cache hit the tenant's `keys_version` is read at most once per interval (10 seconds by default), so a key destroyed through
 another instance is dropped there within that interval; the destroying instance drops it at once. Key bytes are zeroed
 when they leave the cache. A key made inside a transaction is held until it commits, so a rolled-back save never leaves
 the cache pointing at a key that no row has. Zeroing covers the cache's own arrays: a plain value in a tracked object,
-and copies the runtime made before FrankenSPO got the bytes, stay in memory until they are released. A value that names a
+and copies the runtime made before Frelis SPO got the bytes, stay in memory until they are released. A value that names a
 key the table does not hold is `SPO1332`, never "erased".
 
 ## Request helpers — In progress (step F17, D-94)
@@ -344,7 +344,7 @@ log (actor, row keys, reasons) stay readable on purpose.
 
 Step F16 builds the key-provider interface (`ISpoTenantKeyProvider`) and two built-in providers: a root key from
 configuration, and a root key stored in the database, wrapped by a server key when one is configured. D-93 and D-102
-also name cloud key services as providers built as FrankenSPO's own HTTP clients. The step file has no card for them,
+also name cloud key services as providers built as Frelis SPO's own HTTP clients. The step file has no card for them,
 so they are not part of the planned 10.0 work described here.
 
 ## Not offered

@@ -99,7 +99,7 @@ belongs to no registered layer is an unknown key.
 
 ## Connection strings are never logged
 
-No FrankenSPO message, log line, trace event or exception contains a connection string or any part of one. That includes values
+No Frelis SPO message, log line, trace event or exception contains a connection string or any part of one. That includes values
 from configuration. A driver failure while a layer opens is `SPO1132`: it names the layer, the setting and the type of the driver's
 exception, and the driver's exception stays as `InnerException`. Keep the connection string itself in a secret store, an
 environment variable or user secrets, and refer to it with `ConnectionStringName`.

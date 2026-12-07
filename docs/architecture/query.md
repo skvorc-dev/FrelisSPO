@@ -156,9 +156,9 @@ whose static `Define` returns a LINQ query over entities.
 - Tenant and company are forced into every view as hidden columns. A view over a restricted source without its own
   rule is an activation error. A view row whose restricted source the user may not see is dropped.
 - A view's SQL contains literals, each rendered by the dialect from a typed value of the compiled definition.
-- Views are recreated by a definition hash through migrations. Under `CheckOnly` FrankenSPO never runs DDL: it checks
+- Views are recreated by a definition hash through migrations. Under `CheckOnly` Frelis SPO never runs DDL: it checks
   the view and offers the script.
-- A view class may also map an existing database view that FrankenSPO never changes (step F20).
+- A view class may also map an existing database view that Frelis SPO never changes (step F20).
 
 Materialized views and stored procedures are later backlog (D-99, D-120).
 

@@ -5,7 +5,7 @@ Since `0.1.0-alpha.3`
 
 > **Alpha API.** This page shows `main`: the security seams are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-88): their shape may still change before the first preview.
 
-FrankenSPO enforces row filtering, write authorization and field-level access inside the ObjectSpace and SQL pipeline through three pluggable interfaces. Applications or security modules register them on `SpoDataLayerOptions`. For the built-in roles, row-level rules, protected fields and named operations package built on these seams, see [Security](security.md) (built-in sign-in remains planned).
+Frelis SPO enforces row filtering, write authorization and field-level access inside the ObjectSpace and SQL pipeline through three pluggable interfaces. Applications or security modules register them on `SpoDataLayerOptions`. For the built-in roles, row-level rules, protected fields and named operations package built on these seams, see [Security](security.md) (built-in sign-in remains planned).
 
 ```csharp
 var factory = SpoDataLayers.Create(d => d.Default(definition, o => o
@@ -69,7 +69,7 @@ Database [views](views.md) go through the same query-filter and field-access sea
 
 ## Security-change notice (`ISpoSecurityChangeSink`)
 
-Mark permission/role/membership tables with `[SpoSecurityRelevant]` and register an `ISpoSecurityChangeSink` via `UseSecurityChangeSink`. After a commit that changes any marked class succeeds, FrankenSPO notifies every sink with `(tenantId, changedTypes)` so the application can bump `SecurityVersion` or invalidate its policy cache.
+Mark permission/role/membership tables with `[SpoSecurityRelevant]` and register an `ISpoSecurityChangeSink` via `UseSecurityChangeSink`. After a commit that changes any marked class succeeds, Frelis SPO notifies every sink with `(tenantId, changedTypes)` so the application can bump `SecurityVersion` or invalidate its policy cache.
 
 Source: `QueryFilterSeamTests`, `WriteGateTests`, `FieldAccessTests`, `IsolationMatrixTests`, `SystemObjectSpaceTests` (run on SQLite, PostgreSQL and SQL Server).
 

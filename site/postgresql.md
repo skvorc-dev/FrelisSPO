@@ -7,11 +7,11 @@ Since `0.1.0-alpha.1`
 
 **Status: tested on PostgreSQL.** The behaviour below is covered by `tests/Frelis.SPO.Tests.PostgreSQL`: `PostgreSqlConformance.cs` (all conformance suites), `PostgreSqlCheckOnlyTests.cs`, `PostgreSqlCheckOnlyCollationTests.cs`, `PostgreSqlConnectionHookTests.cs`, and `PostgreSqlSecurityConformance.cs`.
 
-FrankenSPO supports PostgreSQL (version 17 and newer) through the `Frelis.SPO.Provider.PostgreSQL` package, powered by [Npgsql](https://www.npgsql.org/).
+Frelis SPO supports PostgreSQL (version 17 and newer) through the `Frelis.SPO.Provider.PostgreSQL` package, powered by [Npgsql](https://www.npgsql.org/).
 
 ## Setup with an NpgsqlDataSource
 
-PostgreSQL connections are managed through an application-owned `NpgsqlDataSource` (decision D-59). The application configures connection pooling, authentication, TLS certificates, connection timeouts, and search paths on the data source. FrankenSPO never creates its own connection pool and never disposes the application's data source:
+PostgreSQL connections are managed through an application-owned `NpgsqlDataSource` (decision D-59). The application configures connection pooling, authentication, TLS certificates, connection timeouts, and search paths on the data source. Frelis SPO never creates its own connection pool and never disposes the application's data source:
 
 ```csharp
 var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
@@ -28,7 +28,7 @@ using var space = model.OpenObjectSpace();
 
 Source: `PostgreSqlDatabase.cs` and `PostgreSqlCheckOnlyTests.OpenCheckOnly`.
 
-In a data layer, `o.UsePostgreSql(dataSource)` takes the application's data source, which FrankenSPO never disposes. A layer chosen
+In a data layer, `o.UsePostgreSql(dataSource)` takes the application's data source, which Frelis SPO never disposes. A layer chosen
 by key (`"Database": "postgresql"` with a connection string, see [Configuration](configuration.md)) or `o.UsePostgreSql(connectionString)`
 builds its own data source, and the factory disposes it with itself. The settings under `Options` are `SchemaChangeCounter`
 (`true` or `false`; see below), `MaintenanceDatabase` (default `postgres`) and `MaxAutoPrepare` (default `50`; see below); any other key is `SPO1135`, which never repeats a value.
@@ -38,7 +38,7 @@ Each `OpenObjectSpace` call opens an `NpgsqlConnection` from the data source, an
 
 ### Automatic statement preparation
 
-A data source that FrankenSPO builds from a connection string sets Npgsql's `Max Auto Prepare=50` and `Auto Prepare Min Usages=2`, so a statement used twice is prepared on the server and later runs skip parsing and planning. Change it with `Max Auto Prepare` or `Auto Prepare Min Usages` in the connection string (a value the string sets is never overridden), with `PostgreSqlProviderOptions.MaxAutoPrepare`, or with the `MaxAutoPrepare` provider setting; `0` turns it off. An application-owned `NpgsqlDataSource` is never changed: set `Max Auto Prepare` on it yourself. Npgsql re-prepares a statement after a schema change (including a migration run in the same process) and when a pooled connection is reset. **PgBouncer in transaction mode** cannot keep server-side prepared statements: set `MaxAutoPrepare` to `0` (or `Max Auto Prepare=0`) there. Source: `PostgreSqlAutoPrepareTests`.
+A data source that Frelis SPO builds from a connection string sets Npgsql's `Max Auto Prepare=50` and `Auto Prepare Min Usages=2`, so a statement used twice is prepared on the server and later runs skip parsing and planning. Change it with `Max Auto Prepare` or `Auto Prepare Min Usages` in the connection string (a value the string sets is never overridden), with `PostgreSqlProviderOptions.MaxAutoPrepare`, or with the `MaxAutoPrepare` provider setting; `0` turns it off. An application-owned `NpgsqlDataSource` is never changed: set `Max Auto Prepare` on it yourself. Npgsql re-prepares a statement after a schema change (including a migration run in the same process) and when a pooled connection is reset. **PgBouncer in transaction mode** cannot keep server-side prepared statements: set `MaxAutoPrepare` to `0` (or `Max Auto Prepare=0`) there. Source: `PostgreSqlAutoPrepareTests`.
 
 ### Batched updates and deletes: one statement
 
@@ -47,8 +47,8 @@ A commit of consecutive updates (also soft deletes and restores) or real deletes
 ### Creating a missing database
 
 When the provider owns the connection string (`UsePostgreSql(connectionString)` or the `postgresql` provider key) and the target database does not exist yet:
-- In `CreateOrCheck` and `Migrate`, FrankenSPO validates the database name from the parsed connection string with its SQL identifier rules (`SPO1003` before any connection or statement runs), connects to `MaintenanceDatabase` (default `postgres`, configurable via `PostgreSqlProviderOptions.MaintenanceDatabase` or the `MaintenanceDatabase` provider setting) with the same credentials, runs `CREATE DATABASE`, and proceeds with schema creation or migrations. Two factories starting at once both succeed (`42P04` / `23505` is treated as already created).
-- Encoding and collation stay the server's defaults: FrankenSPO's ordinal string rules use explicit `COLLATE "C"` and do not depend on the database collation on PostgreSQL.
+- In `CreateOrCheck` and `Migrate`, Frelis SPO validates the database name from the parsed connection string with its SQL identifier rules (`SPO1003` before any connection or statement runs), connects to `MaintenanceDatabase` (default `postgres`, configurable via `PostgreSqlProviderOptions.MaintenanceDatabase` or the `MaintenanceDatabase` provider setting) with the same credentials, runs `CREATE DATABASE`, and proceeds with schema creation or migrations. Two factories starting at once both succeed (`42P04` / `23505` is treated as already created).
+- Encoding and collation stay the server's defaults: Frelis SPO's ordinal string rules use explicit `COLLATE "C"` and do not depend on the database collation on PostgreSQL.
 - Missing `create database` rights fail with `SpoModelException` (`SPO1250`), naming the missing right (`create database`) and the database's name, never the connection string.
 - `CheckOnly` and `RequireCurrent` never create a database: a missing database fails with `SPO1132` (`DataLayerOpenFailed`).
 - With an application-owned `NpgsqlDataSource` (`new PostgreSqlProvider(dataSource)` or `UsePostgreSql(dataSource)`), nothing is created in any mode: the application owns its database (`SPO1251` in `CreateOrCheck` and `Migrate`, `SPO1132` in `CheckOnly` and `RequireCurrent`).
@@ -57,7 +57,7 @@ Source: `PostgreSqlDatabaseCreationTests`.
 
 ## Type mapping
 
-FrankenSPO maps .NET primitive types to PostgreSQL native types without precision or scale loss:
+Frelis SPO maps .NET primitive types to PostgreSQL native types without precision or scale loss:
 
 | .NET ClrType | SQLite storage | PostgreSQL storage | Storage notes |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Timestamps on PostgreSQL are stored with microsecond resolution (10 ticks = 1 mi
 
 ## What differs from SQLite
 
-While FrankenSPO provides portable semantics across both providers (decision D-61), the following characteristics distinguish the PostgreSQL provider:
+While Frelis SPO provides portable semantics across both providers (decision D-61), the following characteristics distinguish the PostgreSQL provider:
 
 ### 1. Ordinal text collation via COLLATE "C"
 
@@ -127,7 +127,7 @@ Source: `AggregateTests.DecimalMinAndMaxAreComputedOnPostgreSql`.
 
 PostgreSQL's text data type is UTF-8 encoded and cannot store the ASCII NUL character (`\0` or `0x00`). Attempting to pass `\0` to PostgreSQL normally results in database error `22021: invalid byte sequence for encoding "UTF8": 0x00`.
 
-FrankenSPO intercepts text parameters before sending SQL to the server. If any string value contains `\0`, `PostgreSqlValueConverter` immediately throws `SpoValueException` with code **`SPO1026`**:
+Frelis SPO intercepts text parameters before sending SQL to the server. If any string value contains `\0`, `PostgreSqlValueConverter` immediately throws `SpoValueException` with code **`SPO1026`**:
 
 > *"Column '{1}' of table '{0}' got a text value containing the NUL character, which the provider cannot store; nothing was written."*
 
@@ -157,7 +157,7 @@ Source: `ValueInjectionTests.NulByteInTextIsRejectedByPostgreSql`.
 ### 4. A text key has a length limit (SPO1084)
 
 A `string` `Id` is a `text` primary key, and PostgreSQL takes about 2700 bytes for one btree index entry (after its own compression of
-long values). An insert with a longer key is refused by the server; FrankenSPO maps that refusal to `SpoValueException` `SPO1084`, which
+long values). An insert with a longer key is refused by the server; Frelis SPO maps that refusal to `SpoValueException` `SPO1084`, which
 names the table and the column, never the value. Nothing is written and the ObjectSpace stays usable. SQLite has no such limit. Keep
 text keys short: a code or a name, not a document.
 
@@ -169,12 +169,12 @@ Source: `KeyAndSystemFieldReviewTests.ATextKeyTooLongForTheIndexIsATypedErrorAnd
 - **Row locks:** `GetForUpdate` with `SpoLockMode.Exclusive` renders `FOR NO KEY UPDATE`, with `Shared` it renders `FOR SHARE`, and no wait adds `NOWAIT`. `FOR NO KEY UPDATE` is the lock an `UPDATE` of non-key columns takes; it does not block the foreign-key check of another transaction that inserts a row referring to the locked row. The locked read runs behind a savepoint of its own: a lock that cannot be had fails the statement, and without the savepoint that failure would abort the whole transaction.
 - **Lock wait:** a transaction block runs `SET LOCAL lock_timeout` with its lock wait (10 seconds by default), so every statement of the block is bounded; the setting ends with the transaction. A `GetForUpdate` with its own wait sets it for that statement and puts the block's value back. On the application's own transaction the value the application had is put back when the block ends. A wait of zero for a whole block is one millisecond, because `lock_timeout = 0` means "wait for ever"; no wait for one call is the `NOWAIT` clause.
 - **Lock errors:** `55P03` is `SpoLockTimeoutException`, `40P01` is `SpoDeadlockException`, `40001` is `SpoSerializationException` (see [Error handling](error-handling.md#lock-errors-and-retry)).
-- **Optimistic concurrency:** FrankenSPO's optimistic version check (the `Version` column of `SPOObject<TKey>` and `SPOBaseObject`, on by default; a `SPOLiteObject<TKey>` has none) provides row-level consistency across multiple writers. If a concurrent save updates or deletes a row, a `SpoConcurrencyException` (`SPO1017`) is thrown and the batch is rolled back.
-- **Uncertain commits:** If a connection or server error occurs during the commit phase, FrankenSPO throws `SpoCommitUncertainException` (`SPO1014`) containing the pending changes (`Changes`).
+- **Optimistic concurrency:** Frelis SPO's optimistic version check (the `Version` column of `SPOObject<TKey>` and `SPOBaseObject`, on by default; a `SPOLiteObject<TKey>` has none) provides row-level consistency across multiple writers. If a concurrent save updates or deletes a row, a `SpoConcurrencyException` (`SPO1017`) is thrown and the batch is rolled back.
+- **Uncertain commits:** If a connection or server error occurs during the commit phase, Frelis SPO throws `SpoCommitUncertainException` (`SPO1014`) containing the pending changes (`Changes`).
 
 ## CheckOnly on PostgreSQL
 
-In `CheckOnly` mode (`SpoSchemaMode.CheckOnly`), FrankenSPO inspects an existing PostgreSQL schema through `information_schema.columns` and `information_schema.table_constraints` without running any DDL:
+In `CheckOnly` mode (`SpoSchemaMode.CheckOnly`), Frelis SPO inspects an existing PostgreSQL schema through `information_schema.columns` and `information_schema.table_constraints` without running any DDL:
 
 ```csharp
 var model = new SpoModelBuilder()
@@ -198,7 +198,7 @@ Source: `PostgreSqlCheckOnlyTests.OpenCheckOnly`.
 
 By default a model checks the data source's database once, at its first open, and later opens run no schema statement; restart the
 application after a migration (see [Existing databases](existing-databases.md#when-the-check-runs)). To find a schema change made outside
-FrankenSPO at the next open instead, turn the per-open check on. On PostgreSQL it has three ways of working:
+Frelis SPO at the next open instead, turn the per-open check on. On PostgreSQL it has three ways of working:
 
 | Way | What each open runs | When |
 |-----|---------------------|------|
@@ -228,7 +228,7 @@ these numbers for your server):
 1. A database administrator runs [`docs/sql/postgresql-schema-change-counter.sql`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/sql/postgresql-schema-change-counter.sql)
    once in each database, as a superuser. It creates the schema `frankenspo` with a one-row counter table, a trigger function and two
    event triggers (`ddl_command_end` and `sql_drop`) that raise the counter on every committed schema change. The script can be run again
-   at any time by the same role, and its last section removes everything. FrankenSPO never creates, changes or removes these objects itself.
+   at any time by the same role, and its last section removes everything. Frelis SPO never creates, changes or removes these objects itself.
    The script builds only on objects of the role that runs it: when the schema `frankenspo`, the table or the function already exists and
    belongs to another role, it stops and changes nothing. Look at what is there, drop it or change its owner, and run the script again.
 2. The application switches the option on:
@@ -244,7 +244,7 @@ var provider = new PostgreSqlProvider(dataSource, options => options.UseSchemaCh
   search path); one owner for the schema, the table, the function and the event triggers; a plain table without triggers, rules or
   row-level security, with one row the application's role may read. Otherwise the open reads the fingerprint, exactly as without the
   option; it never opens without a check. The same holds when the script was never run. A script you changed yourself counts as not
-  trusted: the function must be the one of the script that ships with your FrankenSPO version, so run the new script after an upgrade.
+  trusted: the function must be the one of the script that ships with your Frelis SPO version, so run the new script after an upgrade.
 - **Tampering is seen.** A trigger that was disabled and enabled again, a replaced function, and a counter that was deleted or set by
   hand all count as a change, so the fingerprint is read again.
 - **Any schema change costs one fingerprint.** The counter covers the whole database: a change to a table outside the model makes the
@@ -263,7 +263,7 @@ Source: `PostgreSqlSchemaChangeCounterTests` (all three ways with the same outsi
 
 ## Application connection hooks and database functions
 
-Because the application owns the `NpgsqlDataSource`, custom database functions, triggers, and constraints can be installed prior to opening an ObjectSpace. FrankenSPO safely interoperates with application-level database logic:
+Because the application owns the `NpgsqlDataSource`, custom database functions, triggers, and constraints can be installed prior to opening an ObjectSpace. Frelis SPO safely interoperates with application-level database logic:
 
 ```csharp
 // Application initializes database with custom functions and expression indexes:

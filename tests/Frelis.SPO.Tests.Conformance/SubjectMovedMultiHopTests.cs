@@ -45,7 +45,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         return Encoding.UTF8.GetString(ms.ToArray());
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task TwoHopMiddleReferenceMoveResealsDownstreamAndExportIncludesIt()
     {
         var factory = BuildFactory();
@@ -142,7 +142,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task ThreeHopMiddleReferenceMoveAtBothHopsResealsLeafInSameCommit()
     {
         var factory = BuildFactory();
@@ -253,7 +253,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task CycleGuardHandlesCyclicReferenceGraphWithoutLooping()
     {
         var factory = BuildFactory();
@@ -315,7 +315,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task ClearingMiddleReferenceWithSubjectRequiredFailsClosedAndRollsBack()
     {
         var factory = BuildFactory(subjectRequired: true);
@@ -358,7 +358,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task AlreadyErasedDownstreamValueIsNotOverwrittenOnMiddleMove()
     {
         var factory = BuildFactory();
@@ -410,7 +410,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         }
     }
 
-    [Fact]
+    [ConformanceFact]
     public async Task BatchedMultiHopResealHandlesMoreThanOneBatch()
     {
         const int count = 210;

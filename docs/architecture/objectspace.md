@@ -206,23 +206,23 @@ metrics are planned ([diagnostics](diagnostics.md)).
 
 ## ObjectSpace on the application's connection and transaction (CONN-01) — tested, experimental
 
-For a gradual switch from existing data access (experimental, D-64). A consumer's spike showed the need: a write through FrankenSPO's own connection
+For a gradual switch from existing data access (experimental, D-64). A consumer's spike showed the need: a write through Frelis SPO's own connection
 fails with "database is locked" while the application holds an open write transaction on the same SQLite file. Decisions:
 
 - **Opt-in, typed to the provider.** Extension methods in the provider assemblies, because Core must not reference providers:
   `model.OpenObjectSpace(SqliteConnection, SqliteTransaction? = null, ISpoExecutionContext? = null, SpoSchemaMode? = null)` and the Npgsql
   equivalent. They use an internal seam of `SpoModel`; nothing in Core or Abstractions names a provider type.
-- **Ownership.** FrankenSPO never opens, closes, commits, rolls back or disposes what it did not open. Disposing the ObjectSpace leaves the
+- **Ownership.** Frelis SPO never opens, closes, commits, rolls back or disposes what it did not open. Disposing the ObjectSpace leaves the
   connection and the transaction as they were. With a transaction, reads and commits run inside it; **`CommitChanges` is a savepoint** in the
   application's transaction (`SAVEPOINT` / `RELEASE` on success, `ROLLBACK TO` on failure), so a failed commit leaves nothing behind and, on PostgreSQL,
   clears the aborted state a failed statement would leave in the application's transaction. The application commits. Without a transaction, each
-  commit uses its own transaction on the application's connection, as for a connection FrankenSPO opened.
+  commit uses its own transaction on the application's connection, as for a connection Frelis SPO opened.
 - **After the application rolls back,** the ObjectSpace's tracking is not told: saved objects still look saved but their rows are gone, and a later
   commit would update rows that do not exist. The rule is to dispose the ObjectSpace and open a new one after a rollback (tested and documented; no
   discard API, to keep the surface small).
 - **Schema mode.** The model's mode is not applied to someone else's connection. The default check is `CheckOnly` (`RequireCurrent` if the model was built
   with it); the application may pass `CreateOrCheck` explicitly to create tables (inside its transaction); `Migrate` is refused (`ArgumentException`): upgrades
-  run on a source FrankenSPO opens (`ApplyMigrations`). The check runs once per database and mode, as for a connection FrankenSPO opens
+  run on a source Frelis SPO opens (`ApplyMigrations`). The check runs once per database and mode, as for a connection Frelis SPO opens
   (D-122); tables that `CreateOrCheck` creates inside the application's transaction are not remembered, because a rollback removes them.
 - **Connection hook (SQLite).** The provider's `OnConnectionOpened` hook is applied once per connection object (tracked weakly), so the application passes
   a connection it opened itself and the hook still runs. `foreign_keys` is switched on if it is off outside a transaction; inside an open transaction it cannot be

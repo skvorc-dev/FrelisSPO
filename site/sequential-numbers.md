@@ -5,7 +5,7 @@ Since `0.1.0-alpha.3`
 
 > **Alpha API.** This page shows `main`: sequential numbers are not in `0.1.0-alpha.2` or any earlier build. They are experimental (D-64, D-87): their shape may still change before the first preview.
 
-A sequential number is a property that the save fills with the next number of a series: 1, 2, 3, with no gap from a failed save. You declare it with `[SpoSequential]`; FrankenSPO keeps one counter per series in its own table and assigns the number inside the transaction of the commit. Examples below are taken from the tests named under each one.
+A sequential number is a property that the save fills with the next number of a series: 1, 2, 3, with no gap from a failed save. You declare it with `[SpoSequential]`; Frelis SPO keeps one counter per series in its own table and assigns the number inside the transaction of the commit. Examples below are taken from the tests named under each one.
 
 ## Declare a number
 
@@ -147,7 +147,7 @@ Source: `SequentialAdminTests.CheckNumbersReportsACounterBehindAndASeriesWithout
 
 ## Migrations
 
-In a database under migrations, FrankenSPO's own stream creates the counter table; the application writes no migration for it. The application's migration creates the unique index of each number, like any other index:
+In a database under migrations, Frelis SPO's own stream creates the counter table; the application writes no migration for it. The application's migration creates the unique index of each number, like any other index:
 
 - **Adding the attribute:** `CreateUniqueIndex` over the series columns and the number, with the condition "the number is set". On a table whose rows hold a number twice within a series it fails closed with `SPO1126`, which names the index; make the data unique first.
 - **Changing `SeriesBy`:** `DropIndex`, `CreateUniqueIndex` for the new columns, and `ResetSequence(entityId, fieldNumber)`, which deletes the counters of that property so that every series starts again behind its highest stored number.
@@ -159,7 +159,7 @@ Source: `SequentialMigrationTests`, `SequenceSchemaTests`.
 
 ## What stays the application's
 
-FrankenSPO gives the number. Three things around it are business rules and stay in the application:
+Frelis SPO gives the number. Three things around it are business rules and stay in the application:
 
 - **The format.** A document number such as `2026-DEV1-000123` is built by the application, for example in `OnSavingServer`, from the number and the series fields.
 - **Yearly resets.** There is no reset call. A series per year is a `Year` series field, as in the example above: the first invoice of 2027 is in a new series and gets 1. The application sets `Year` (from the document date, the fiscal year, whatever its rule is) before the number is assigned.

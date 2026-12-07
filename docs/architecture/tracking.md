@@ -26,7 +26,7 @@ Consequences:
 - A save writes only the changed columns.
 - Setting a value back to its original keeps the bit set.
 - A `byte[]` edited in place is not noticed; assign a new array.
-- Values FrankenSPO writes itself (stamps, version, soft delete, a generated key) never mark the object as changed.
+- Values Frelis SPO writes itself (stamps, version, soft delete, a generated key) never mark the object as changed.
 - An object is not thread-safe and belongs to one ObjectSpace.
 
 ## Baselines — Available (D-30)
