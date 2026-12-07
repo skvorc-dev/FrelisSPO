@@ -625,6 +625,12 @@
   <data name="ObjectSpaceSubjectExportTooLarge" xml:space="preserve">
     <value>Izvoz za '{0}' premašio je ograničenje od {1} redaka (SPO1475). Povećajte MaxRows ili suzite model.</value>
   </data>
+  <data name="ObjectSpaceSubjectExportNeedsStream" xml:space="preserve">
+    <value>Sadržaj datoteka zahtijeva preopterećenje ExportSubject ili ExportSubjectAsync koje prima odredišni tok.</value>
+  </data>
+  <data name="ObjectSpaceSubjectExportFileLimit" xml:space="preserve">
+    <value>Izvoz za {0} premašuje ograničenje od {1} bajtova sadržaja datoteka. Ništa nije zapisano.</value>
+  </data>
   <data name="ObjectSpaceSubjectExportNeedsOwnTransaction" xml:space="preserve">
     <value>Izvoz ispitanika traži vlastitu transakciju snimke stanja (SPO1476): pozovite ga izvan ExecuteInTransaction i izvan transakcije aplikacije.</value>
   </data>

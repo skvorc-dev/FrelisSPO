@@ -230,8 +230,8 @@ written without a server at hand and have not run yet.
 
 **In the gate.** The workflow runs these classes in the same job as the five standard ones. The five stay gated; the `Lob*` classes are
 reported (`--scenarios lob --report-only`, a second table in the job summary) until the speed cards have brought every mode ahead of EF
-Core, and are then gated by switching the compare step to `--scenarios all`. While CI is paused, run the commands below locally and paste the
-summary into the pull request.
+Core, and are then gated by switching the compare step to `--scenarios all`. To check a change before it reaches CI, run the
+commands below locally.
 
 ```bash
 dotnet build benchmarks/Frelis.SPO.Benchmarks -c Release

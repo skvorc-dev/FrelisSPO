@@ -51,9 +51,6 @@ internal sealed record SetReference(
     SpoKeyValue Key,
     string Via);
 
-/// <summary>Placeholder reference for a file owned by a data subject (populated once file storage F5d lands).</summary>
-internal sealed record OwnedFileReference(string Id, string? Name, long? Length);
-
 /// <summary>
 /// The complete snapshot-consistent set of rows, links, references, and owner-key records for one data subject (card P1.F17.3a).
 /// </summary>
@@ -65,5 +62,4 @@ internal sealed record SubjectSet(
     IReadOnlyList<SetRow> RelatedRows,
     IReadOnlyList<SetLink> Links,
     IReadOnlyList<SetReference> References,
-    IReadOnlyList<OwnedFileReference> Files,
     IReadOnlyList<KeyRecord> OwnerKeys);

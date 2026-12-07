@@ -7,9 +7,7 @@ Planned, not released yet
 
 Frelis SPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
 
-Every helper below requires a **system ObjectSpace** scoped to a single tenant and all companies (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`). Calling any helper from a normal ObjectSpace, a nested ObjectSpace, or a middle-tier client is refused with `SPO1421`.
-
-**Files are not covered yet.** File and image content is stored as it is, not encrypted, and the export and the erasure of a person do not include files or their names (card P1.F5d.11; see [Files and images](files.md)).
+Every helper below requires a **system ObjectSpace** scoped to a single tenant and all companies (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`). With a normal local ObjectSpace the operation is refused with `SPO1421`. A middle-tier ObjectSpace refuses subject export with `SPO1216`.
 
 ## Describing fields and the inventory
 
@@ -67,7 +65,25 @@ Subject P (the person's own row)
 - Ignores global query filters and soft delete (stored = exported); tenant and company scopes always apply.
 - Excludes `[SpoPrivacy]` (confidential), `[SpoExportExclude]` / `ExportExclude = true`, and fields denied for `SpoOperation.Read` by `ISpoFieldAccess`. No tenant or company ids appear in the JSON.
 - `WriteJsonAsync(stream)` / `WriteJson(stream)` streams versioned JSON (`"format": "frelis.spo.subject-export"`, `"version": 1`) with stable ordering and canonical invariant values.
-- An erased subject exports its state, retained fields, keys, and references only.
+- For an erased subject, only retained values, keys, references and file metadata are included. Content whose key was destroyed is withheld.
+
+### Files and read history
+
+Both export forms include metadata for file and image properties of objects in the subject set. The optional JSON `files` array identifies each file and its owner and includes its name, media type, size, hash and image dimensions where available. When the file is confidential or the export caller cannot read its content, the metadata sets `withheld` to true.
+
+Use the overload with a destination stream to include file contents. The same snapshot transaction captures rows and writes the JSON. The `content` array holds consecutive base64 chunks. Decode each chunk in order to recover the original bytes. `MaxFileBytes` is the total readable file content budget. It defaults to 256 MiB. Exceeding it raises `SPO1484` before writing any output. Asking the handle form for file content raises `SPO1483`.
+
+```csharp
+var options = new SpoSubjectExportOptions
+{
+    IncludeFiles = true,
+    IncludeReads = true,
+    MaxFileBytes = 128L * 1024 * 1024,
+};
+await system.PersonalData.ExportSubjectAsync<Customer>(customerId, options, destination, cancellationToken);
+```
+
+When read audit is enabled, `IncludeReads` adds a `reads` array containing recorded readers for the subject set, newest first. `MaxRows` also limits the number of read entries, and `readsTruncated` indicates that matching reads were omitted. An individual entry's `keysTruncated` indicates that the original audit record reached its own key limit. With the audit trail enabled, the transaction records `PrivacyExport` and the system ObjectSpace's reason.
 
 ## Erase (final, rows kept)
 
@@ -111,6 +127,8 @@ Nothing expires or is erased automatically in the background: search reports, an
 | `SPO1477`–`SPO1480` | Retention policy validation, duplicate key, missing backdate reason, company mode required |
 | `SPO1481` | Write to a personal, non-retained field of an erased data subject (`SpoSubjectErasedException`) |
 | `SPO1482` | Write touching a restricted data subject's set (`SpoSubjectRestrictedException`) |
+| `SPO1483` | File content requested from the handle export |
+| `SPO1484` | Readable file content exceeded `MaxFileBytes` |
 
 See also [Personal-data fields](personal-data.md), [Audit trail](audit.md), and [Error codes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
 

@@ -72,8 +72,8 @@ Read [architecture](docs/architecture/OVERVIEW.md), [roadmap](docs/ROADMAP.md), 
   `Frelis.SPO.MiddleTier.Client` (a remote ObjectSpace over HTTP and JSON), let a .NET client use the ObjectSpace API without a
   database connection. It is experimental and part of the `0.1.0-alpha.4.2` pre-release, not of an earlier build; the API may
   change. What it does and cannot do: [middle tier](site/middle-tier.md); sample: [samples/MiddleTier](samples/MiddleTier/README.md).
-- Frelis SPO WebAPI — planned (OData and GraphQL, after `10.0.0-preview.1`); paused and private for now (D-72). Planned means unavailable.
+- Frelis SPO WebAPI — planned (OData and GraphQL, after `10.0.0-preview.1`), in this repository like the middle tier. Planned means unavailable.
 
 ## Public contributions
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [MIT License](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md). Nothing here implies a registered company or any unpublished customer/application integration.
+Ideas, suggestions and bug reports are welcome as [issues](https://github.com/skvorc-dev/FrelisSPO/issues). Pull requests open with `10.0.0-preview.1`, once the public API is locked. See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [MIT License](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md). Nothing here implies a registered company or any unpublished customer/application integration.

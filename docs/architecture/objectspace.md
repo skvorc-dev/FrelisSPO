@@ -234,6 +234,6 @@ fails with "database is locked" while the application holds an open write transa
 
 - Sharing one ObjectSpace between threads.
 - Replacing the commit or rewriting its statements (D-79).
-- A remote ObjectSpace or HTTP endpoints in this repository: companion work, paused until the remote protocol design
-  is approved (D-72).
+- HTTP endpoints for an ObjectSpace (WebAPI): planned after `10.0.0-preview.1`. The remote ObjectSpace itself is the experimental
+  [middle tier](../../site/middle-tier.md).
 - A discard API after the application rolled back its own transaction: dispose the ObjectSpace and open a new one.

@@ -611,7 +611,7 @@ internal static class AuditReader
             transactionId, correlationId, causationId, reason, clientInfo, values);
     }
 
-    private static SpoAuditReadEntry ReadAuditReadEntry(SchemaTable table, bool companyMode, IReadOnlyList<object?> row)
+    internal static SpoAuditReadEntry ReadAuditReadEntry(SchemaTable table, bool companyMode, IReadOnlyList<object?> row)
     {
         var id = (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.Id)]!;
         var companyId = companyMode ? row[AuditSealer.ColumnIndexOf(table, AuditTables.CompanyId)] as Guid? : null;

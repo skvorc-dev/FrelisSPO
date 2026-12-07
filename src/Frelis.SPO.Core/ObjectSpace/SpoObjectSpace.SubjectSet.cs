@@ -23,7 +23,7 @@ internal sealed partial class SpoObjectSpace
     {
         var info = model.FindEntity(typeof(T))
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).FullName ?? typeof(T).Name));
-        return ReadSubjectSetAsync(async, info, key, maxRows, null, null, cancellationToken);
+        return ReadSubjectSetAsync(async, info, key, maxRows, null, cancellationToken);
     }
 
     /// <summary>
@@ -35,8 +35,7 @@ internal sealed partial class SpoObjectSpace
         EntityInfo subjectInfo,
         SpoKeyValue key,
         int maxRows = 100_000,
-        IOwnedFileSource? fileSource = null,
-        Func<SubjectSet, ISpoConnection, ISpoTransaction, ValueTask>? inTransactionHook = null,
+        Func<SubjectSet, ISpoConnection, ISpoTransaction, FieldGrants?, CancellationToken, ValueTask>? inTransactionHook = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subjectInfo);
@@ -63,9 +62,10 @@ internal sealed partial class SpoObjectSpace
             {
                 cancellationToken = BeginCall(nested, cancellationToken, async, async ? "PersonalData.ExportSubjectAsync" : "PersonalData.ExportSubject");
                 await EnsureOpenAsync(async, cancellationToken);
-                var result = await ReadSubjectSetInSnapshotAsync(async, subjectInfo, key, rowKey, maxRows, fileSource ?? EmptyOwnedFileSource.Instance, cancellationToken);
+                var exportGrants = FieldGrants.ForExport(model, Context, this);
+                var result = await ReadSubjectSetInSnapshotAsync(async, subjectInfo, key, rowKey, maxRows, exportGrants, cancellationToken);
                 if (inTransactionHook is not null)
-                    await inTransactionHook(result, connection, block!.Transaction);
+                    await inTransactionHook(result, connection, block!.Transaction, exportGrants, cancellationToken);
                 return result;
             }
             finally
@@ -93,12 +93,11 @@ internal sealed partial class SpoObjectSpace
         SpoKeyValue key,
         object rowKey,
         int maxRows,
-        IOwnedFileSource fileSource,
+        FieldGrants? exportGrants,
         CancellationToken ct)
     {
         var subjectRootId = RootOf(subjectInfo.Metadata);
         var subjectRoot = model.FindEntity(subjectRootId.Value) ?? subjectInfo;
-        var exportGrants = FieldGrants.ForExport(model, Context, this);
 
         // (1) Own row: if hierarchy, probe the root view for the concrete type first, then select the concrete view.
         var concreteSubject = subjectInfo;
@@ -384,9 +383,6 @@ internal sealed partial class SpoObjectSpace
             }
         }
 
-        // (6) Owned files seam (empty until F5d).
-        var files = await fileSource.ListAsync(async, connection, subjectRootId, key, ct);
-
         return new SubjectSet(
             concreteSubject,
             subjectRoot,
@@ -395,7 +391,6 @@ internal sealed partial class SpoObjectSpace
             relatedRows,
             links,
             references,
-            files,
             keyContext.AllSubjectKeyRecords());
     }
 

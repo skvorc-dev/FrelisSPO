@@ -13,7 +13,11 @@ internal sealed record SubjectExportContent(
     SubjectStateInfo State,
     IReadOnlyList<ExportRow> Rows,
     IReadOnlyList<ExportLink> Links,
-    IReadOnlyList<ExportReference> References);
+    IReadOnlyList<ExportReference> References)
+{
+    public ExportReadHistory? ReadHistory { get; init; }
+    public IReadOnlyList<ExportFile> Files { get; init; } = [];
+}
 
 internal sealed record ExportRow(
     string Type,
@@ -38,6 +42,20 @@ internal sealed record ExportEntityRef(string Type, string Key);
 internal sealed record ExportLink(string Association, ExportEntityRef First, ExportEntityRef Second);
 
 internal sealed record ExportReference(string Type, string Key, string Via);
+
+internal sealed record ExportFile(
+    Guid Id,
+    string Type,
+    ExportEntityRef Owner,
+    string Member,
+    string Name,
+    string MimeType,
+    long Size,
+    byte[] Sha256,
+    int? Width,
+    int? Height,
+    bool Withheld,
+    Func<bool, CancellationToken, ValueTask<Stream>>? OpenContent);
 
 /// <summary>Transforms a snapshot <see cref="SubjectSet"/> into a deterministically ordered <see cref="SubjectExportContent"/> (card P1.F17.3b).</summary>
 internal static class SubjectExporter

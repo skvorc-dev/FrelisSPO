@@ -195,6 +195,12 @@ public sealed class SpoObjectSpaceException : Exception
     /// </summary>
     public const string SubjectExportTooLarge = "SPO1475";
 
+    /// <summary>File content was requested from the handle form of a subject export. Use the stream overload.</summary>
+    public const string SubjectExportNeedsStream = "SPO1483";
+
+    /// <summary>The readable file content of the subject exceeded the export's byte budget.</summary>
+    public const string SubjectExportFileLimit = "SPO1484";
+
     /// <summary>
     /// A data-subject export was called inside a running <c>ExecuteInTransaction</c> block or an application transaction (card P1.F17.3a): it must
     /// open its own snapshot transaction so every table and key is read at one point in time.

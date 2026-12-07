@@ -625,6 +625,12 @@
   <data name="ObjectSpaceSubjectExportTooLarge" xml:space="preserve">
     <value>The export of '{0}' exceeded the limit of {1} rows (SPO1475). Raise MaxRows or narrow the model.</value>
   </data>
+  <data name="ObjectSpaceSubjectExportNeedsStream" xml:space="preserve">
+    <value>File content requires the ExportSubject or ExportSubjectAsync overload that takes a destination stream.</value>
+  </data>
+  <data name="ObjectSpaceSubjectExportFileLimit" xml:space="preserve">
+    <value>The subject export for {0} exceeds its file content limit of {1} bytes. No output was written.</value>
+  </data>
   <data name="ObjectSpaceSubjectExportNeedsOwnTransaction" xml:space="preserve">
     <value>Exporting a data subject needs its own snapshot transaction (SPO1476): call it outside ExecuteInTransaction and outside an application transaction.</value>
   </data>

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Frelis.SPO.Abstractions.Entities;
 
 namespace Frelis.SPO.Abstractions.ObjectSpace;
@@ -46,6 +47,7 @@ public interface ISpoPersonalData
     /// export-excluded fields (<c>[SpoExportExclude]</c> / <c>ExportExclude = true</c>) are never selected or exported. Unattributed values
     /// belong to no person and are never exported.
     /// </remarks>
+    [SuppressMessage("ApiDesign", "RS0027", Justification = "The stream overload requires an explicit destination and cancellation token. Existing calls stay unambiguous.")]
     Task<SpoSubjectExport> ExportSubjectAsync<T>(SpoKeyValue key, SpoSubjectExportOptions? options = null, CancellationToken cancellationToken = default)
         where T : SPOLiteObject;
 
@@ -54,8 +56,27 @@ public interface ISpoPersonalData
     /// <param name="key">The primary key of the data subject.</param>
     /// <param name="options">Optional export settings.</param>
     /// <returns>The snapshot export.</returns>
+    [SuppressMessage("ApiDesign", "RS0027", Justification = "The stream overload requires an explicit third argument. Existing calls stay unambiguous.")]
     SpoSubjectExport ExportSubject<T>(SpoKeyValue key, SpoSubjectExportOptions? options = null)
         where T : SPOLiteObject;
+
+    /// <summary>Writes the versioned export directly to a stream in one snapshot transaction, including readable file content when requested.</summary>
+    /// <typeparam name="T">A class marked <c>[SpoDataSubject]</c> (or derived from one).</typeparam>
+    /// <param name="key">The primary key of the data subject.</param>
+    /// <param name="options">Export settings, or null for the defaults.</param>
+    /// <param name="destination">The writable stream. It remains open.</param>
+    /// <param name="cancellationToken">Cancels reading and writing the export.</param>
+    /// <remarks>Requires a local system ObjectSpace scoped to one tenant and all companies. Use the resulting JSON only after this call succeeds.</remarks>
+    Task ExportSubjectAsync<T>(SpoKeyValue key, SpoSubjectExportOptions? options, Stream destination, CancellationToken cancellationToken)
+        where T : SPOLiteObject => throw new NotSupportedException();
+
+    /// <summary>Writes the versioned export directly to a stream in one snapshot transaction, including readable file content when requested.</summary>
+    /// <typeparam name="T">A class marked <c>[SpoDataSubject]</c> (or derived from one).</typeparam>
+    /// <param name="key">The primary key of the data subject.</param>
+    /// <param name="options">Export settings, or null for the defaults.</param>
+    /// <param name="destination">The writable stream. It remains open.</param>
+    void ExportSubject<T>(SpoKeyValue key, SpoSubjectExportOptions? options, Stream destination)
+        where T : SPOLiteObject => throw new NotSupportedException();
 
     /// <summary>Append-only retention policy rows and checks on a system ObjectSpace (D-94, card P1.F17.2).</summary>
     /// <remarks>Experimental (D-64). Default interface member so external implementations keep compiling.</remarks>

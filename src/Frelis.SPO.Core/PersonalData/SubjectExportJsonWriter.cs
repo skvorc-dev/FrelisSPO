@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 using Frelis.SPO.Core.Remote;
@@ -13,88 +14,157 @@ internal static class SubjectExportJsonWriter
     public const string FormatName = "frelis.spo.subject-export";
     public const int FormatVersion = 1;
     private const int FlushThresholdBytes = 16 * 1024;
+    private const int FileChunkBytes = 48 * 1024;
 
     private static readonly JsonWriterOptions WriterOptions = new()
     {
         Indented = true,
     };
 
-    public static async Task WriteAsync(Stream stream, SubjectExportContent content, CancellationToken cancellationToken = default)
+    public static Task WriteAsync(Stream stream, SubjectExportContent content, CancellationToken cancellationToken = default) =>
+        WriteCoreAsync(true, stream, content, cancellationToken);
+
+    public static void Write(Stream stream, SubjectExportContent content) =>
+        WriteCoreAsync(false, stream, content, CancellationToken.None).GetAwaiter().GetResult();
+
+    internal static async Task WriteCoreAsync(bool async, Stream stream, SubjectExportContent content, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(content);
 
-        await using var writer = new Utf8JsonWriter(stream, WriterOptions);
-        WriteHeader(writer, content);
-
-        writer.WriteStartArray("rows");
-        for (var i = 0; i < content.Rows.Count; i++)
+        var writer = new Utf8JsonWriter(stream, WriterOptions);
+        try
         {
-            WriteRow(writer, content.Rows[i]);
-            if (writer.BytesPending >= FlushThresholdBytes)
-                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+            WriteHeader(writer, content);
+            await WriteArrayAsync(async, writer, "rows", content.Rows, WriteRow, ct).ConfigureAwait(false);
+            await WriteArrayAsync(async, writer, "links", content.Links, WriteLink, ct).ConfigureAwait(false);
+            await WriteArrayAsync(async, writer, "references", content.References, WriteReference, ct).ConfigureAwait(false);
+            if (content.Files.Count > 0)
+                await WriteFilesAsync(async, writer, content.Files, ct).ConfigureAwait(false);
+            if (content.ReadHistory is { } history)
+            {
+                await WriteArrayAsync(async, writer, "reads", history.Entries, WriteRead, ct).ConfigureAwait(false);
+                writer.WriteBoolean("readsTruncated", history.Truncated);
+            }
+            writer.WriteEndObject();
+            await FlushAsync(async, writer, ct).ConfigureAwait(false);
         }
-        writer.WriteEndArray();
-
-        writer.WriteStartArray("links");
-        for (var i = 0; i < content.Links.Count; i++)
+        finally
         {
-            WriteLink(writer, content.Links[i]);
-            if (writer.BytesPending >= FlushThresholdBytes)
-                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (async)
+                await writer.DisposeAsync().ConfigureAwait(false);
+            else
+                writer.Dispose();
         }
-        writer.WriteEndArray();
-
-        writer.WriteStartArray("references");
-        for (var i = 0; i < content.References.Count; i++)
-        {
-            WriteReference(writer, content.References[i]);
-            if (writer.BytesPending >= FlushThresholdBytes)
-                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        writer.WriteEndArray();
-
-        writer.WriteEndObject();
-        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public static void Write(Stream stream, SubjectExportContent content)
+    private static async ValueTask WriteArrayAsync<T>(
+        bool async, Utf8JsonWriter writer, string name, IReadOnlyList<T> items, Action<Utf8JsonWriter, T> write, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(stream);
-        ArgumentNullException.ThrowIfNull(content);
-
-        using var writer = new Utf8JsonWriter(stream, WriterOptions);
-        WriteHeader(writer, content);
-
-        writer.WriteStartArray("rows");
-        for (var i = 0; i < content.Rows.Count; i++)
+        writer.WriteStartArray(name);
+        for (var i = 0; i < items.Count; i++)
         {
-            WriteRow(writer, content.Rows[i]);
+            write(writer, items[i]);
             if (writer.BytesPending >= FlushThresholdBytes)
-                writer.Flush();
+                await FlushAsync(async, writer, ct).ConfigureAwait(false);
         }
         writer.WriteEndArray();
+    }
 
-        writer.WriteStartArray("links");
-        for (var i = 0; i < content.Links.Count; i++)
+    private static async ValueTask WriteFilesAsync(bool async, Utf8JsonWriter writer, IReadOnlyList<ExportFile> files, CancellationToken ct)
+    {
+        byte[]? buffer = null;
+        writer.WriteStartArray("files");
+        try
         {
-            WriteLink(writer, content.Links[i]);
-            if (writer.BytesPending >= FlushThresholdBytes)
-                writer.Flush();
+            foreach (var file in files)
+            {
+                ct.ThrowIfCancellationRequested();
+                writer.WriteStartObject();
+                writer.WriteString("id", file.Id);
+                writer.WriteString("type", file.Type);
+                writer.WriteStartObject("owner");
+                writer.WriteString("type", file.Owner.Type);
+                writer.WriteString("key", file.Owner.Key);
+                writer.WriteEndObject();
+                writer.WriteString("member", file.Member);
+                writer.WriteString("name", file.Name);
+                writer.WriteString("mimeType", file.MimeType);
+                writer.WriteNumber("size", file.Size);
+                writer.WriteString("sha256", Convert.ToHexStringLower(file.Sha256));
+                if (file.Width is { } width && file.Height is { } height)
+                {
+                    writer.WriteNumber("width", width);
+                    writer.WriteNumber("height", height);
+                }
+                writer.WriteBoolean("withheld", file.Withheld);
+                if (file.OpenContent is { } open)
+                {
+                    buffer ??= ArrayPool<byte>.Shared.Rent(FileChunkBytes);
+                    await WriteFileContentAsync(async, writer, open, buffer, ct).ConfigureAwait(false);
+                }
+                writer.WriteEndObject();
+                if (writer.BytesPending >= FlushThresholdBytes)
+                    await FlushAsync(async, writer, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (buffer is not null)
+                ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
         }
         writer.WriteEndArray();
+    }
 
-        writer.WriteStartArray("references");
-        for (var i = 0; i < content.References.Count; i++)
+    private static async ValueTask WriteFileContentAsync(
+        bool async, Utf8JsonWriter writer, Func<bool, CancellationToken, ValueTask<Stream>> open, byte[] buffer, CancellationToken ct)
+    {
+        var stream = await open(async, ct).ConfigureAwait(false);
+        try
         {
-            WriteReference(writer, content.References[i]);
-            if (writer.BytesPending >= FlushThresholdBytes)
-                writer.Flush();
+            writer.WriteStartArray("content");
+            var bytes = buffer.AsMemory(0, FileChunkBytes);
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                var count = async
+                    ? await stream.ReadAtLeastAsync(bytes, FileChunkBytes, throwOnEndOfStream: false, ct).ConfigureAwait(false)
+                    : stream.ReadAtLeast(bytes.Span, FileChunkBytes, throwOnEndOfStream: false);
+                if (count == 0)
+                    break;
+                writer.WriteBase64StringValue(bytes.Span[..count]);
+                await FlushAsync(async, writer, ct).ConfigureAwait(false);
+            }
+            writer.WriteEndArray();
         }
-        writer.WriteEndArray();
+        finally
+        {
+            if (async)
+                await stream.DisposeAsync().ConfigureAwait(false);
+            else
+                stream.Dispose();
+        }
+    }
 
+    private static void WriteRead(Utf8JsonWriter writer, Frelis.SPO.Abstractions.Audit.SpoAuditReadEntry entry)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("id", entry.Id);
+        writer.WriteString("at", FormatUtc(new DateTimeOffset(entry.OccurredAtUtc, TimeSpan.Zero)));
+        writer.WriteString("actor", entry.Actor);
+        writer.WriteString("type", entry.EntityName);
+        if (entry.KeysTruncated)
+            writer.WriteBoolean("keysTruncated", true);
         writer.WriteEndObject();
-        writer.Flush();
+    }
+
+    private static async ValueTask FlushAsync(bool async, Utf8JsonWriter writer, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (async)
+            await writer.FlushAsync(ct).ConfigureAwait(false);
+        else
+            writer.Flush();
     }
 
     private static void WriteHeader(Utf8JsonWriter writer, SubjectExportContent content)

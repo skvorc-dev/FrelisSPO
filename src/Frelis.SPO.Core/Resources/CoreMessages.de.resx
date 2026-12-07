@@ -625,6 +625,12 @@
   <data name="ObjectSpaceSubjectExportTooLarge" xml:space="preserve">
     <value>Der Export von '{0}' hat das Limit von {1} Zeilen überschritten (SPO1475). Erhöhen Sie MaxRows oder grenzen Sie das Modell ein.</value>
   </data>
+  <data name="ObjectSpaceSubjectExportNeedsStream" xml:space="preserve">
+    <value>Dateiinhalte erfordern die Überladung von ExportSubject oder ExportSubjectAsync mit einem Zielstream.</value>
+  </data>
+  <data name="ObjectSpaceSubjectExportFileLimit" xml:space="preserve">
+    <value>Der Export für {0} überschreitet das Limit von {1} Byte für Dateiinhalte. Es wurde keine Ausgabe geschrieben.</value>
+  </data>
   <data name="ObjectSpaceSubjectExportNeedsOwnTransaction" xml:space="preserve">
     <value>Der Export einer betroffenen Person braucht eine eigene Snapshot-Transaktion (SPO1476): Rufen Sie ihn außerhalb von ExecuteInTransaction und außerhalb einer Anwendungstransaktion auf.</value>
   </data>

@@ -1751,6 +1751,8 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoKeyMaintenance.DestroyTenantKeysAsync(Sy
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.PersonalData.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData
 Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.DestroySubjectKeyAsync(Frelis.SPO.Abstractions.Entities.SPOLiteObject! subject, string! reason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.ExportSubject<T>(Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions? options, System.IO.Stream! destination) -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.ExportSubjectAsync<T>(Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions? options, System.IO.Stream! destination, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.ExportSubject<T>(Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions? options = null) -> Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExport!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.ExportSubjectAsync<T>(Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExport!>!
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExport
@@ -1764,9 +1766,16 @@ Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExport.RowCount.get -> int
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExport.WriteJson(System.IO.Stream! stream) -> void
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExport.WriteJsonAsync(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions
+Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.IncludeFiles.get -> bool
+Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.IncludeFiles.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.IncludeReads.get -> bool
+Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.IncludeReads.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.MaxFileBytes.get -> long
+Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.MaxFileBytes.init -> void
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.MaxRows.get -> int
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.MaxRows.init -> void
 Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.SpoSubjectExportOptions() -> void
+const Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.DefaultMaxFileBytes = 268435456 -> long
 const Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.DefaultMaxRows = 100000 -> int
 const Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.MaxAllowedRows = 10000000 -> int
 const Frelis.SPO.Abstractions.ObjectSpace.SpoSubjectExportOptions.MinMaxRows = 1 -> int

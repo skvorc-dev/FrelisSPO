@@ -76,7 +76,7 @@ internal sealed class KeyTombstoneSubjectStateSource : ISubjectStateSource
     }
 }
 
-/// <summary>Seam for recording an export audit entry inside the snapshot transaction; no-op until F15 audit wiring lands (P1.F17.3c).</summary>
+/// <summary>Test observer for the export audit entry inside the snapshot transaction (P1.F17.3c).</summary>
 internal interface IExportAuditSink
 {
     ValueTask RecordExportAsync(
@@ -90,24 +90,4 @@ internal interface IExportAuditSink
         int linkCount,
         int referenceCount,
         CancellationToken cancellationToken);
-}
-
-/// <summary>Default no-op export audit sink.</summary>
-internal sealed class NoOpExportAuditSink : IExportAuditSink
-{
-    public static readonly NoOpExportAuditSink Instance = new();
-
-    private NoOpExportAuditSink() { }
-
-    public ValueTask RecordExportAsync(
-        bool async,
-        ISpoConnection connection,
-        ISpoTransaction transaction,
-        EntityInfo subject,
-        SpoKeyValue key,
-        string? reason,
-        int rowCount,
-        int linkCount,
-        int referenceCount,
-        CancellationToken cancellationToken) => ValueTask.CompletedTask;
 }

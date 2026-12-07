@@ -14,25 +14,28 @@ export default {
       toggle.className = 'frelis-family-button';
       toggle.setAttribute('aria-expanded', 'false');
       toggle.setAttribute('aria-haspopup', 'true');
-      toggle.setAttribute('aria-label', 'Frelis Family');
+      toggle.setAttribute('aria-label', 'SPO documentation');
       const desktop = document.createElement('span');
       desktop.className = 'frelis-family-long';
-      desktop.textContent = 'Frelis Family';
+      desktop.textContent = 'SPO docs';
       const mobile = document.createElement('span');
       mobile.className = 'frelis-family-short';
-      mobile.textContent = 'Family';
+      mobile.textContent = 'Docs';
       toggle.append(desktop, mobile, document.createTextNode(' ▾'));
       const panel = document.createElement('div');
       panel.className = 'frelis-family-menu';
       panel.hidden = true;
+      // One site for the whole SPO family: the menu switches between the documentation sections, not between sites.
       const products = [
-        ['FrankenSPO','https://spo.frelis.dev/','core.svg']
+        ['SPO', 'index.html', 'core.svg'],
+        ['SPO MiddleTier', 'middle-tier.html', 'server.svg']
       ];
-      products.forEach(([label, url, icon]) => {
+      const page = location.pathname.split('/').pop() || 'index.html';
+      products.forEach(([label, file, icon]) => {
         const link = document.createElement('a');
         link.className = 'frelis-family-item';
-        link.href = url;
-        if (location.hostname === new URL(url).hostname) {
+        link.href = '/' + file;
+        if (page === file) {
           link.setAttribute('aria-current', 'page');
           link.classList.add('frelis-current');
         }
@@ -41,6 +44,7 @@ export default {
         img.alt = '';
         img.width = 24;
         img.height = 24;
+        img.addEventListener('error', () => img.remove(), { once: true });
         link.append(img, document.createTextNode(label));
         panel.appendChild(link);
       });

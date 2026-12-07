@@ -113,5 +113,5 @@ All tooling is analyzers, code fixes, templates and APIs. No command-line tool i
 
 ## Not offered
 
-Assembly scanning; a context class or model-building callbacks (D-74); companion repositories for a remote
-ObjectSpace and web endpoints, paused until the remote protocol design is approved (D-72).
+Assembly scanning; a context class or model-building callbacks (D-74). The remote ObjectSpace (MiddleTier, experimental) and the
+planned web endpoints (WebAPI) live in this repository, not in companion repositories.

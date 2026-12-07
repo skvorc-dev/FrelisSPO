@@ -1,0 +1,40 @@
+name: Pull request welcome
+
+# Until 10.0.0-preview.1 the maintainers write the code. A pull request from outside the project gets a friendly
+# note and is closed; the idea is welcome as an issue. No code from the pull request is checked out or run here.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  welcome:
+    if: >-
+      github.repository == 'skvorc-dev/FrelisSPO' &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+      github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Thank the author and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          cat > body.md <<BODY
+          Thank you for this pull request, @$AUTHOR, and for your interest in Frelis SPO!
+
+          The project is in initial development and its public API is not locked yet, so for now the maintainers write
+          the code themselves. Pull requests open with the first developer preview, \`10.0.0-preview.1\`.
+
+          Your idea is very welcome in the meantime: please open an [issue](https://github.com/$GH_REPO/issues/new/choose)
+          that describes the change and why you need it, and link this pull request there. We read every issue, and a
+          good suggestion counts just as much as code. See [CONTRIBUTING.md](https://github.com/$GH_REPO/blob/main/CONTRIBUTING.md).
+
+          This pull request is closed for that reason only, not because of its content.
+          BODY
+          gh pr comment "$NUMBER" --body-file body.md
+          gh pr close "$NUMBER"

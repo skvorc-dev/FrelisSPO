@@ -1,8 +1,10 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
@@ -66,12 +68,34 @@ internal sealed partial class SpoObjectSpace
             where T : SPOLiteObject
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return space.ExportSubjectCoreAsync<T>(async: true, key, options, cancellationToken);
+            return space.ExportSubjectHandleAsync<T>(async: true, key, options, cancellationToken);
         }
 
         public SpoSubjectExport ExportSubject<T>(SpoKeyValue key, SpoSubjectExportOptions? options = null)
             where T : SPOLiteObject =>
-            space.ExportSubjectCoreAsync<T>(async: false, key, options, CancellationToken.None).GetAwaiter().GetResult();
+            space.ExportSubjectHandleAsync<T>(async: false, key, options, CancellationToken.None).GetAwaiter().GetResult();
+
+        public Task ExportSubjectAsync<T>(SpoKeyValue key, SpoSubjectExportOptions? options, Stream destination, CancellationToken cancellationToken)
+            where T : SPOLiteObject
+        {
+            ValidateExportDestination(destination);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.ExportSubjectCoreAsync<T>(async: true, key, options, destination, cancellationToken);
+        }
+
+        public void ExportSubject<T>(SpoKeyValue key, SpoSubjectExportOptions? options, Stream destination)
+            where T : SPOLiteObject
+        {
+            ValidateExportDestination(destination);
+            space.ExportSubjectCoreAsync<T>(async: false, key, options, destination, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        private static void ValidateExportDestination(Stream destination)
+        {
+            ArgumentNullException.ThrowIfNull(destination);
+            if (!destination.CanWrite)
+                throw new ArgumentException("The destination stream must be writable.", nameof(destination));
+        }
 
         public ISpoRetentionPolicies Policies => new RetentionPolicyOperations(space);
 
@@ -301,41 +325,66 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private async Task<SpoSubjectExport> ExportSubjectCoreAsync<T>(bool async, SpoKeyValue key, SpoSubjectExportOptions? options, CancellationToken ct)
+    private async Task<SpoSubjectExport> ExportSubjectHandleAsync<T>(bool async, SpoKeyValue key, SpoSubjectExportOptions? options, CancellationToken ct)
         where T : SPOLiteObject
     {
+        var content = await ExportSubjectCoreAsync<T>(async, key, options, null, ct).ConfigureAwait(false);
+        return SubjectExporter.CreateHandle(key, content);
+    }
+
+    private async Task<SubjectExportContent> ExportSubjectCoreAsync<T>(
+        bool async, SpoKeyValue key, SpoSubjectExportOptions? options, Stream? destination, CancellationToken ct)
+        where T : SPOLiteObject
+    {
+        RefuseRemote("PersonalData.ExportSubject");
+        RequirePersonalDataSystemSpace();
         var info = model.FindEntity(typeof(T))
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).FullName ?? typeof(T).Name));
-        var maxRows = (options ?? new SpoSubjectExportOptions()).MaxRows;
-        var auditSink = ExportAuditSink ?? NoOpExportAuditSink.Instance;
+        var settings = options ?? new SpoSubjectExportOptions();
+        if (settings.IncludeFiles && destination is null)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectExportNeedsStream, CoreMessages.ObjectSpaceSubjectExportNeedsStream);
+
         SubjectExportContent? built = null;
-        var set = await ReadSubjectSetAsync(
-            async,
-            info,
-            key,
-            maxRows,
-            EmptyOwnedFileSource.Instance,
-            async (subjectSet, conn, tx) =>
-            {
-                built = SubjectExporter.Build(
-                    subjectSet,
-                    model.TimeProvider.GetUtcNow(),
-                    AttributeRetentionSource.Instance,
-                    KeyTombstoneSubjectStateSource.Instance);
-                await auditSink.RecordExportAsync(
-                    async,
-                    conn,
-                    tx,
-                    subjectSet.Subject,
-                    key,
-                    SystemReason,
-                    built.Rows.Count,
-                    built.Links.Count,
-                    built.References.Count,
-                    ct);
-            },
-            ct);
-        return SubjectExporter.CreateHandle(set.Key, built!);
+        await ReadSubjectSetAsync(async, info, key, settings.MaxRows, async (set, conn, tx, grants, token) =>
+        {
+            built = SubjectExporter.Build(set, model.TimeProvider.GetUtcNow(), AttributeRetentionSource.Instance, KeyTombstoneSubjectStateSource.Instance);
+            var reads = settings.IncludeReads
+                ? await SubjectExportAudit.ReadAsync(async, model, conn, KeyTenant, set, settings.MaxRows, token).ConfigureAwait(false)
+                : null;
+            var files = await ReadSubjectExportFilesAsync(async, set, built.State, grants, settings, token).ConfigureAwait(false);
+            built = built with { ReadHistory = reads, Files = files };
+
+            await RecordSubjectExportAuditAsync(async, set, conn, tx, token).ConfigureAwait(false);
+            if (ExportAuditSink is { } observer)
+                await observer.RecordExportAsync(async, conn, tx, set.Subject, key, SystemReason, built.Rows.Count, built.Links.Count,
+                    built.References.Count, token).ConfigureAwait(false);
+            if (destination is not null)
+                await SubjectExportJsonWriter.WriteCoreAsync(async, destination, built, token).ConfigureAwait(false);
+        }, ct).ConfigureAwait(false);
+        return built!; // The hook constructs it before the snapshot can commit.
+    }
+
+    private async ValueTask RecordSubjectExportAuditAsync(
+        bool async, SubjectSet set, ISpoConnection conn, ISpoTransaction tx, CancellationToken ct)
+    {
+        var entity = set.Subject.Metadata;
+        var keyText = BoundData.RowKeyText(set.Key.ValueAt(0)!);
+        await AuditWriter.WriteAdminEntryAsync(async, model, conn, tx, context, SystemReason, SpoAuditKind.PrivacyExport, entity.Id.Value,
+            entity.ClrName, keyText, SystemReason, ct).ConfigureAwait(false);
+
+        if (model.AuditReadTable is null)
+            return;
+        // A privacy export records its reads in this transaction even when the ordinary read logger uses a background channel.
+        var cap = model.AuditOptions.ReadKeyCapValue + 1;
+        foreach (var group in set.RelatedRows.Prepend(set.OwnRow).GroupBy(row => row.Entity))
+        {
+            var metadata = group.Key.Metadata;
+            if (model.ResolveAuditLevel(metadata) < SpoAuditLevel.Reads)
+                continue;
+            var keys = group.Take(cap).Select(row => BoundData.RowKeyText(row.Key.ValueAt(0)!)).ToArray();
+            await ReadAuditRecorder.RecordAsync(async, model, conn, tx, null, context, SystemReason, metadata.Id.Value, metadata.ClrName,
+                "privacy-export", group.Count(), keys, ct).ConfigureAwait(false);
+        }
     }
 
     private async Task<SpoSubjectEraseResult> EraseSubjectCoreAsync<T>(bool async, SpoKeyValue key, string reason, CancellationToken ct)

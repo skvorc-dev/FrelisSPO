@@ -24,15 +24,17 @@ internal sealed class FieldGrants
     private readonly ISpoExecutionContext context;
     private readonly IReadOnlyList<ISpoFieldAccess> accesses;
     private readonly ISpoObjectSpace? space;
+    private readonly bool subjectExport;
     private readonly Dictionary<EntityInfo, Answer?> answers = [];
     private readonly Lock gate = new();
 
-    private FieldGrants(SpoModel model, ISpoExecutionContext context, IReadOnlyList<ISpoFieldAccess> accesses, ISpoObjectSpace? space)
+    private FieldGrants(SpoModel model, ISpoExecutionContext context, IReadOnlyList<ISpoFieldAccess> accesses, ISpoObjectSpace? space, bool subjectExport = false)
     {
         this.space = space;
         this.model = model;
         this.context = context;
         this.accesses = accesses;
+        this.subjectExport = subjectExport;
     }
 
     /// <summary>The grants of an ObjectSpace; null when the data layer has no field access or the ObjectSpace is a system one.</summary>
@@ -41,7 +43,7 @@ internal sealed class FieldGrants
 
     /// <summary>The grants for a data-subject export (card P1.F17.3a): asks the data layer's field accesses with the system context, so fields denied for read are never selected.</summary>
     public static FieldGrants? ForExport(SpoModel model, ISpoExecutionContext context, ISpoObjectSpace? space = null) =>
-        model.FieldAccess.Count == 0 ? null : new(model, context, model.FieldAccess, space);
+        model.FieldAccess.Count == 0 ? null : new(model, context, model.FieldAccess, space, subjectExport: true);
 
     /// <summary>Forgets every answer, so the next statement asks the field accesses again (card P1.F14.6b, the commit re-check installed newer knowledge).</summary>
     public void Forget()
@@ -169,7 +171,10 @@ internal sealed class FieldGrants
                 continue;
             // The key, the version and the system fields of the base classes (field numbers above 1000000) are what a save needs.
             var required = info.IsKeyColumn(column) || property.Number > 1_000_000 || (info.HasVersion && column == info.VersionColumn);
-            if (required || (!readable && !model.GuardsReads(info, property)))
+            // A snapshot export never materializes the owner object. It can withhold an owned file's content without withholding a field the ORM needs.
+            var fileInExport = subjectExport && info.Metadata.Associations.Any(association =>
+                association.ForeignKeyFieldNumbers is [var number] && number == property.Number && Files.FileOwnership.IsFileReference(association));
+            if (required || (!readable && !fileInExport && !model.GuardsReads(info, property)))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.FieldAccessRequired,
                     CoreMessages.FieldAccessRequired(info.Metadata.ClrName, property.ClrName)) { EntityName = info.Metadata.ClrName, PropertyName = property.ClrName };
             (read ??= new bool[properties.Count])[column] = !readable;

@@ -1,7 +1,7 @@
 # Caching and speed
 
 **Status: specified** for the 10.0 target. Available today: generated typed row readers and writers, prepared command
-reuse during a save, the schema check once per database, and the EF Core speed gate workflow (advisory; CI is paused).
+reuse during a save, the schema check once per database, and the EF Core speed gate workflow (advisory).
 The statement and query cache, batched writes, the read-only fast path and the published comparison are planned.
 
 Sources: D-96, D-105 (7), D-107, D-108, D-115, D-122, D-133, D-134, D-139, step files
@@ -37,7 +37,7 @@ P1-F6, P1-F13. Measured numbers are in
 A benchmark entity that maps the same table and columns in EF Core and Frelis SPO; the gate compares medians per
 standard scenario and fails only when Frelis SPO is more than 5 % slower, after one rerun. All ratios go to the job
 summary; Dapper is reported and never gated. It becomes a required check only after two weeks without a false
-failure. CI is paused at present, so the gate runs locally.
+failure.
 
 ## Statement and query cache — Planned (steps F6b and F6, D-133)
 

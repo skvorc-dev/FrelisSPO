@@ -711,6 +711,11 @@ internal static class CoreMessages
     internal static string ObjectSpaceSubjectExportTooLarge(string entity, int maxRows) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceSubjectExportTooLarge)), entity, maxRows);
 
+    internal static string ObjectSpaceSubjectExportNeedsStream => Get(nameof(ObjectSpaceSubjectExportNeedsStream));
+
+    internal static string ObjectSpaceSubjectExportFileLimit(string entity, long maxBytes) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceSubjectExportFileLimit)), entity, maxBytes);
+
     internal static string ObjectSpaceSubjectExportNeedsOwnTransaction => Get(nameof(ObjectSpaceSubjectExportNeedsOwnTransaction));
 
     internal static string ScaffoldChangeRefused(string target, string kind, string provider) =>

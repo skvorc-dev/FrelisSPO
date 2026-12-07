@@ -12,7 +12,30 @@ public sealed class SpoSubjectExportOptions
     /// <summary>The largest allowed value for <see cref="MaxRows"/>.</summary>
     public const int MaxAllowedRows = 10_000_000;
 
+    /// <summary>The default total content budget in bytes for files streamed by an export (256 MiB).</summary>
+    public const long DefaultMaxFileBytes = 256L * 1024 * 1024;
+
     private int maxRows = DefaultMaxRows;
+    private long maxFileBytes = DefaultMaxFileBytes;
+
+    /// <summary>Includes the contents of readable files when the export writes to a destination stream.</summary>
+    /// <remarks>Both forms include file metadata. A handle export with this option is refused.</remarks>
+    public bool IncludeFiles { get; init; }
+
+    /// <summary>Includes the subject's available read audit history, up to <see cref="MaxRows"/> entries.</summary>
+    public bool IncludeReads { get; init; }
+
+    /// <summary>The maximum total number of readable file bytes the stream form may export.</summary>
+    /// <remarks>Defaults to <see cref="DefaultMaxFileBytes"/>. Zero allows only empty content.</remarks>
+    public long MaxFileBytes
+    {
+        get => maxFileBytes;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            maxFileBytes = value;
+        }
+    }
 
     /// <summary>
     /// The maximum number of rows (the subject's own row plus related rows) the export may collect before failing with
