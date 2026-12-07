@@ -448,4 +448,7 @@
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>The input cannot be converted to or from single-column key text (SPO1505).</value>
   </data>
+  <data name="ViewKeyTextInvalid" xml:space="preserve">
+    <value>The grouped view key text is malformed or does not match the requested part types (SPO1505).</value>
+  </data>
 </root>

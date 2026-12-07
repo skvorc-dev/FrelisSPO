@@ -12,12 +12,12 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.SQLite;
 
-/// <summary>One temp file database for one test; the pools are cleared before the files are deleted.</summary>
+/// <summary>One temp file database for one test, with no idle connections held by the model or the driver.</summary>
 public sealed class SqliteDatabase : ProviderDatabase
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"spo-cf-{Guid.NewGuid():N}.db");
 
-    public override string ConnectionString => $"Data Source={_path}";
+    public override string ConnectionString => $"Data Source={_path};Pooling=False";
 
     public override ISpoProvider CreateProvider() => new SqliteProvider();
 
@@ -167,28 +167,38 @@ public sealed class SqliteDatabase : ProviderDatabase
 
     public override void Dispose()
     {
-        SqliteConnection.ClearAllPools();
-        foreach (var file in new[] { _path, _path + "-wal", _path + "-shm" })
+        foreach (var file in new[] { _path, _path + "-wal", _path + "-shm", _path + "-journal" })
             File.Delete(file);
     }
 
-    // The raw handle is often the first to open the file, before any provider connection, and the driver's pool keeps it open. Opened in
-    // rollback-journal mode, it learns of the WAL the provider sets only at a later read, and in remote mode that read can overlap the test
-    // server closing its WAL connection after the response is already back: the handle then reads without the WAL and with its stale, empty
-    // schema ("no such table"). WAL from the first open means no handle ever switches modes while the server works (P1.F26.29).
-    private int _walSet;
+    // A raw connection can open the file before the provider does. Start it in WAL mode to avoid a journal-mode switch during
+    // a test that uses the file from both the raw fixture and the remote server (P1.F26.29).
+    private readonly Lock _walGate = new();
+    private bool _walSet;
 
     private SqliteConnection Open()
     {
         var raw = new SqliteConnection(ConnectionString);
-        raw.Open();
-        if (Interlocked.Exchange(ref _walSet, 1) == 0)
+        try
         {
-            using var wal = raw.CreateCommand();
-            wal.CommandText = "PRAGMA journal_mode = WAL";
-            wal.ExecuteNonQuery();
+            raw.Open();
+            lock (_walGate)
+            {
+                if (!_walSet)
+                {
+                    using var wal = raw.CreateCommand();
+                    wal.CommandText = "PRAGMA journal_mode = WAL";
+                    wal.ExecuteNonQuery();
+                    _walSet = true;
+                }
+            }
+            return raw;
         }
-        return raw;
+        catch
+        {
+            raw.Dispose();
+            throw;
+        }
     }
 }
 

@@ -89,39 +89,7 @@ internal sealed partial class SpoObjectSpace
         {
             // In a browser host a sync database call would block the only thread: the typed error names the async way (P1.F5.3).
             ct = BeginCall(nested, ct, async, "LoadDelayedAsync");
-            await EnsureOpenAsync(async, ct);
-            var info = InfoFor(type);
-            var column = info.FindColumn(propertyName);
-            if (column < 0 || Array.IndexOf(info.Delayed, column) < 0)
-                throw new SpoObjectSpaceException(SpoObjectSpaceException.NotDelayed, CoreMessages.ObjectSpaceNotDelayed(info.Metadata.ClrName, propertyName));
-            // Card P1.F5e.6: the delayed columns of the property's group load with it, with one statement.
-            var group = info.DelayedGroupOf(column);
-            // All objects are checked before anything is read, so a bad one in the list loads nothing.
-            var pending = new Dictionary<SpoKeyValue, (SPOLiteObject Entity, List<int> Columns)>();
-            foreach (var entity in entities)
-            {
-                ArgumentNullException.ThrowIfNull(entity, nameof(entities));
-                if (!TryRecord(info, entity, out var tracked))
-                {
-                    throw byRead
-                        ? SpoNavigationNotLoadedException.ForDelayed(entity.SpoEntityName, propertyName)
-                        : new SpoObjectSpaceException(SpoObjectSpaceException.LoadNotTracked, CoreMessages.ObjectSpaceLoadNotTracked(info.Metadata.ClrName));
-                }
-                var slots = info.Slots(entity);
-                var slot = slots[column];
-                // The stronger state: a field the context may not read is never loaded (SPO1169).
-                if (slot >= 0 && entity.SpoIsNotGranted(slot))
-                    throw new SpoFieldNotGrantedException(info.Metadata.ClrName, propertyName);
-                // Loaded, written since the load, or new: nothing to read. Another member of the group that may not be read stays unloaded.
-                var wanted = group.Where(c => slots[c] is var other and >= 0 && entity.SpoIsDelayedUnloaded(other) && !entity.SpoIsNotGranted(other)).ToList();
-                if (wanted.Count > 0)
-                    pending[tracked.Key] = (entity, wanted);
-            }
-            foreach (var member in group)
-                PullFromAncestors(info, member, pending);
-            if (pending.Count == 0)
-                return;
-            await ReadDelayedAsync(async, info, column, pending, byRead, ct);
+            await LoadDelayedInCallAsync(async, entities, type, propertyName, ct, byRead);
         }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {
@@ -131,6 +99,43 @@ internal sealed partial class SpoObjectSpace
         {
             Leave(nested);
         }
+    }
+
+    private async Task LoadDelayedInCallAsync(bool async, IReadOnlyList<SPOLiteObject> entities, Type type, string propertyName, CancellationToken ct, bool byRead)
+    {
+        await EnsureOpenAsync(async, ct);
+        var info = InfoFor(type);
+        var column = info.FindColumn(propertyName);
+        if (column < 0 || Array.IndexOf(info.Delayed, column) < 0)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.NotDelayed, CoreMessages.ObjectSpaceNotDelayed(info.Metadata.ClrName, propertyName));
+        // Card P1.F5e.6: the delayed columns of the property's group load with it, with one statement.
+        var group = info.DelayedGroupOf(column);
+        // All objects are checked before anything is read, so a bad one in the list loads nothing.
+        var pending = new Dictionary<SpoKeyValue, (SPOLiteObject Entity, List<int> Columns)>();
+        foreach (var entity in entities)
+        {
+            ArgumentNullException.ThrowIfNull(entity, nameof(entities));
+            if (!TryRecord(info, entity, out var tracked))
+            {
+                throw byRead
+                    ? SpoNavigationNotLoadedException.ForDelayed(entity.SpoEntityName, propertyName)
+                    : new SpoObjectSpaceException(SpoObjectSpaceException.LoadNotTracked, CoreMessages.ObjectSpaceLoadNotTracked(info.Metadata.ClrName));
+            }
+            var slots = info.Slots(entity);
+            var slot = slots[column];
+            // The stronger state: a field the context may not read is never loaded (SPO1169).
+            if (slot >= 0 && entity.SpoIsNotGranted(slot))
+                throw new SpoFieldNotGrantedException(info.Metadata.ClrName, propertyName);
+            // Loaded, written since the load, or new: nothing to read. Another member of the group that may not be read stays unloaded.
+            var wanted = group.Where(c => slots[c] is var other and >= 0 && entity.SpoIsDelayedUnloaded(other) && !entity.SpoIsNotGranted(other)).ToList();
+            if (wanted.Count > 0)
+                pending[tracked.Key] = (entity, wanted);
+        }
+        foreach (var member in group)
+            PullFromAncestors(info, member, pending);
+        if (pending.Count == 0)
+            return;
+        await ReadDelayedAsync(async, info, column, pending, byRead, ct);
     }
 
     // One statement per batch of keys: the key and the columns still wanted, through the row scope (tenant, companies, read filter, field access),

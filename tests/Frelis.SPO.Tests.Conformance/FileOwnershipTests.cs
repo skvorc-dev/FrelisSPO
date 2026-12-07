@@ -74,6 +74,23 @@ public abstract class FileOwnershipTests(ProviderFixture fixture) : ConformanceT
         return file;
     }
 
+    [ConformanceFact]
+    public void CloningTheOwnerLeavesItsFilesAndImagesEmpty()
+    {
+        var model = Model();
+        using var space = Open(model);
+        var card = space.CreateObject<FoCard>();
+        (card.Name, card.Photo) = ("card", NewFile<SpoImage>(space, "photo"));
+        var attachment = NewFile<FoAttachment>(space, "attachment");
+        card.Attachments.Add(attachment);
+        var copy = space.Clone(card);
+        Assert.Equal(card.Name, copy.Name);
+        Assert.Null(copy.Photo);
+        Assert.Empty(copy.Attachments);
+        Assert.Same(attachment, Assert.Single(card.Attachments));
+        Assert.NotNull(card.Photo);
+    }
+
     private (Guid Card, Guid Photo) Seed(SpoModel model)
     {
         using var space = Open(model);

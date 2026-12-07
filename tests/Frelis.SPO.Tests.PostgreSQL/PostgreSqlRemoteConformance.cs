@@ -175,3 +175,5 @@ public sealed class ColumnNameInjectionTests(PostgreSqlRemoteFixture fixture) : 
 public sealed class QueryAndSchemaInjectionTests(PostgreSqlRemoteFixture fixture) : Conformance.Security.QueryAndSchemaInjectionTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class IdentifierInjectionTests(PostgreSqlRemoteFixture fixture) : Conformance.Security.IdentifierInjectionTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class StorageFormatInjectionTests(PostgreSqlRemoteFixture fixture) : Conformance.Security.StorageFormatInjectionTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+
+public sealed class CloneTests(PostgreSqlRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Data.SqlClient;
@@ -27,6 +28,12 @@ public sealed class SqlServerOpenFailureDialectTests
 
     private static void AssertTransient(Exception? error)
     {
+        if (error is SqlException unmapped)
+        {
+            var numbers = string.Join(", ", unmapped.Errors.Cast<SqlError>().Select(e => $"{e.Number}/{e.Class}"));
+            var nativeCode = (unmapped.InnerException as Win32Exception)?.NativeErrorCode;
+            Assert.Fail($"Unmapped SqlClient open error. Number/class: {numbers}. Native code: {nativeCode}.");
+        }
         var transient = Assert.IsType<SpoTransientException>(error);
         Assert.Equal(("SPO1260", SpoTransientPhase.BeforeSend), (transient.Code, transient.Phase));
         var driver = Assert.IsType<SqlException>(transient.InnerException);
@@ -80,6 +87,28 @@ public sealed class SqlServerOpenFailureDialectTests
     [InlineData(229)] // permission denied
     public void ARefusalTheApplicationHasToCorrectStaysTheDriversError(int number) =>
         Assert.Null(SqlServerErrorMap.MapOpenError(SqlServerTestErrors.Create(number)));
+
+    [Fact]
+    public void ANativeWindowsConnectionRefusalIsTransientOnlyAtOpen()
+    {
+        var nativeRefusal = SqlServerTestErrors.Create(1225, severity: 20);
+        AssertTransient(SqlServerErrorMap.MapOpenError(nativeRefusal));
+        Assert.Null(SqlServerErrorMap.MapTransientError(nativeRefusal));
+
+        var invalidLockMode = SqlServerTestErrors.Create(1225, severity: 16);
+        Assert.Null(SqlServerErrorMap.MapOpenError(invalidLockMode));
+        Assert.Null(SqlServerErrorMap.MapTransientError(invalidLockMode));
+    }
+
+    [Fact]
+    public void AZeroNumberCanCarryTheWindowsConnectionRefusalAsItsCause()
+    {
+        var nativeRefusal = new Win32Exception(1225);
+        var mapped = SqlServerErrorMap.MapOpenError([0], 20, nativeRefusal, nativeRefusal);
+
+        Assert.Equal(SpoTransientPhase.BeforeSend, Assert.IsType<SpoTransientException>(mapped).Phase);
+        Assert.Null(SqlServerErrorMap.MapOpenError([0], 20, new Win32Exception(5), nativeRefusal));
+    }
 
     [Fact]
     public void AFailedLoginIsNotTransientEvenBesideARetryableNumber()

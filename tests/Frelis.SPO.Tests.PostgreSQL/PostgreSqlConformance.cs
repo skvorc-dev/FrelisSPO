@@ -272,3 +272,5 @@ public sealed class ViewCheckOnlyTests(PostgreSqlFixture fixture) : Conformance.
 
     protected override bool ComparesPassThroughColumnTypes => true;
 }
+
+public sealed class CloneTests(PostgreSqlFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<PostgreSqlFixture>;

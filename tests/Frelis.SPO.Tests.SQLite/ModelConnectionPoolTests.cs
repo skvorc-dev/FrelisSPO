@@ -47,6 +47,16 @@ public sealed class ModelConnectionPoolTests : IDisposable
     }
 
     [Fact]
+    public void TheConformanceDatabaseDoesNotLeaveAConnectionInTheModelPool()
+    {
+        using var model = new SpoModelBuilder().AddModule<TransactionModule>().Build(new SqliteProvider());
+        using var database = new SqliteDatabase();
+        Seed(model, database.ConnectionString);
+
+        Assert.Equal(0, model.ConnectionPoolCount);
+    }
+
+    [Fact]
     public void ASecondOpenReusesThePhysicalConnectionAndItsPreparedCommands()
     {
         var hooks = 0;
@@ -170,10 +180,16 @@ public sealed class ModelConnectionPoolTests : IDisposable
     }
 
     [Fact]
-    public void AFileDeletedWhileItsConnectionsAreIdleIsNotServedFromTheOldContent()
+    public void ARecreatedFileIsNotServedFromTheOldContent()
     {
         var provider = new SqliteProvider();
-        Seed(Model(provider), Cs(File1));
+        var original = Model(provider);
+        Seed(original, Cs(File1));
+
+        // Windows holds the file open for the idle connections. Unix also lets us exercise the pool's handling of an unlink.
+        if (OperatingSystem.IsWindows())
+            original.ClearConnectionPools();
+
         File.Delete(File1);
         foreach (var suffix in new[] { "-wal", "-shm" })
             File.Delete(File1 + suffix);

@@ -175,3 +175,5 @@ public sealed class ColumnNameInjectionTests(SqliteRemoteFixture fixture) : Conf
 public sealed class QueryAndSchemaInjectionTests(SqliteRemoteFixture fixture) : Conformance.Security.QueryAndSchemaInjectionTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class IdentifierInjectionTests(SqliteRemoteFixture fixture) : Conformance.Security.IdentifierInjectionTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class StorageFormatInjectionTests(SqliteRemoteFixture fixture) : Conformance.Security.StorageFormatInjectionTests(fixture), IClassFixture<SqliteRemoteFixture>;
+
+public sealed class CloneTests(SqliteRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqliteRemoteFixture>;

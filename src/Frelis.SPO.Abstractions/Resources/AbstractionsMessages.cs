@@ -44,6 +44,7 @@ internal static class AbstractionsMessages
     internal static string EntityIdEmpty => Get(nameof(EntityIdEmpty));
 
     internal static string KeyTextInvalid => Get(nameof(KeyTextInvalid));
+    internal static string ViewKeyTextInvalid => Get(nameof(ViewKeyTextInvalid));
 
     internal static string KeyValueInvalid => Get(nameof(KeyValueInvalid));
 

@@ -10,6 +10,7 @@
   "features": {
     "source_generated_metadata": "tested",
     "objectspace_crud": "tested",
+    "objectspace_clone": "experimental",
     "transactions": "tested",
     "optimistic_concurrency": "tested",
     "queries": "tested",
@@ -261,7 +262,8 @@
     ],
     "connection_resilience": [
       "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): TransientErrorTests, TransactionBlockTests, AvailabilityTests, RetryTests (the retry of whole reads: once and twice, the maximum, the back-off cap, the per-call timeout, cancellation, nothing in a block or on an application connection, the counter and the warning), CommitRetryTests (the retry of whole commits)",
-      "Tests.SQLite: SqliteTransientDialectTests"
+      "Tests.SQLite: SqliteTransientDialectTests",
+      "Tests.SqlServer: SqlServerOpenFailureDialectTests (offline connection-open classification, including Windows native connection refusal)"
     ],
     "application_connection": [
       "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ApplicationConnectionTests"
@@ -361,6 +363,7 @@
       "Golden SQL per provider: SqliteGoldenSqlTests, PostgreSqlGoldenSqlTests and SqlServerGoldenSqlTests (personal-data-schema, subject-restriction-exists, retention-erase)"
     ],
     "views": [
+      "Composite grouped-view IDs (experimental): SpoViewKey.Parse restores the original typed parts. LiteralRenderingTests cover the format and malformed input. ViewDefinitionTests cover provider-generated IDs on SQLite, with PostgreSQL and SQL Server in the provider gate.",
       "Tests.Generators: ViewGenerationTests, ViewDiagnosticTests (SPO0098 to SPO0107, [SpoView], SPOBaseView/SPOBaseView<TKey>, ISpoView<TSelf>.Define, [DefaultProperty], [SpoViewFilter], [SpoViewUnrestricted])",
       "Tests.Unit: ViewActivationTests (SPO1337 to SPO1341), LiteralRenderingTests (dialect literal rendering and SQL injection payloads across SQLite, PostgreSQL and SQL Server)",
       "Tests.Conformance, run on SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): ViewDefinitionTests, ViewQueryTests (Query, FindObject, GetObjectByKey, ToPage, ToPageAfter, SpoFilter, OrderBy string, ToLookupList, chunked streaming, CreateServerCollection, writes refused SPO1390), ViewSecurityTests (hidden tenant/company columns, grouped company key SPO1391, joined company dropped-row rule, [SpoViewFilter]/ISpoQueryFilter/SPO1339, ISpoFieldAccess, [SpoViewUnrestricted]), ViewMigrationTests (ViewDefinitionHash, CreateView/DropView dependency order, Migrate replay, CheckOnly MissingView/ViewDiffers, script API, ISpoModule.DependsOnStreams SPO1392), ViewCheckOnlyTests (CheckOnly names a missing and a differing view with no DDL in the command log, expression column types per provider, the scaffolded script of new views run by hand), IsolationMatrixTests (view rows)",

@@ -322,6 +322,7 @@ public sealed partial class SpoMetadataGenerator
                     name, associationName!, "Reference", reference.TargetType, reference.TargetEntityId,
                     new(ImmutableArray.Create(field.Number)), IsUnique(association), aggregated, null, string.Empty, string.Empty)
                 {
+                    IsNotCloned = IsNotCloned(property),
                     FileStore = FileStoreExpression(NavigationAttribute(property, FileStorageAttribute)),
                     FileLimit = FileLimitExpression(NavigationAttribute(property, FileLimitAttribute)),
                     ContentProtection = ContentProtectionOf(semanticModel.Compilation.Assembly, symbol, property, displayName, location, diagnostics, ct),
@@ -392,6 +393,7 @@ public sealed partial class SpoMetadataGenerator
                 new(other.Value.ReferenceNumber is { } number ? ImmutableArray.Create(number) : ImmutableArray<int>.Empty),
                 false, aggregated, null, header?.Header ?? string.Empty, header?.GetKeyword ?? string.Empty)
             {
+                IsNotCloned = IsNotCloned(property),
                 HandWritten = header is null,
             });
         }
@@ -745,6 +747,8 @@ public sealed partial class SpoMetadataGenerator
             }
             else
                 sb.Append("                static o => ((").Append(e).Append(")o).").Append(SetterCalls.Identifier(a.Name)).Append(')');
+            if (a.IsNotCloned)
+                initializers.Add("IsNotCloned = true");
             if (a.IsAggregated)
                 initializers.Add("IsAggregated = true");
             if (a.FileStore is { } store)

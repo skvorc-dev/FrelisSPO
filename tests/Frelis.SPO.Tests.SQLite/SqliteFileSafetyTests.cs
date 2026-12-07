@@ -221,29 +221,38 @@ public sealed class SqliteFileSafetyTests : IDisposable
         Assert.Equal(garbage, File.ReadAllBytes(path));
     }
 
-    // Every OpenObjectSpace by connection string opens through here: while the database is open, an open reads no file header (before: a stream
-    // of 4 KB for 16 bytes, about 8000 bytes an open on 64-bit .NET 10; now about 3600).
+    // The warm driver pool makes the per-open allocation small enough to detect a 4 KB file buffer. Give this test its own
+    // pool lifetime so the temporary file can be deleted when the fixture is disposed.
     [Fact]
     public void AnOpenOfAnOpenDatabaseAllocatesNoFileBuffer()
     {
         var provider = new SqliteProvider();
-        using var first = provider.Open(_db.ConnectionString);
-        Pragma(first, "CREATE TABLE t(v INTEGER)");
-        for (var i = 0; i < 50; i++)
-            provider.Open(_db.ConnectionString).Dispose();
-        var best = long.MaxValue;
-        for (var round = 0; round < 5; round++)
+        var connectionString = new SqliteConnectionStringBuilder(_db.ConnectionString) { Pooling = true }.ToString();
+        using var poolKey = new SqliteConnection(connectionString);
+        try
         {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 100; i++)
-                provider.Open(_db.ConnectionString).Dispose();
-            best = Math.Min(best, (GC.GetAllocatedBytesForCurrentThread() - before) / 100);
-        }
+            using var first = provider.Open(connectionString);
+            Pragma(first, "CREATE TABLE t(v INTEGER)");
+            for (var i = 0; i < 50; i++)
+                provider.Open(connectionString).Dispose();
+            var best = long.MaxValue;
+            for (var round = 0; round < 5; round++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 100; i++)
+                    provider.Open(connectionString).Dispose();
+                best = Math.Min(best, (GC.GetAllocatedBytesForCurrentThread() - before) / 100);
+            }
 
-        // On 64-bit .NET 10 this measured 4,240 bytes before the two text functions and 5,552 with their cached delegates.
-        // The driver still allocates its registration objects on direct opens. Keep the original 1,260-byte margin.
-        const long budget = 5552 + (5500 - 4240);
-        Assert.True(best < budget, $"one open allocated {best} bytes");
+            // On 64-bit .NET 10 this measured 4,240 bytes before the two text functions and 5,552 with their cached delegates.
+            // The driver still allocates its registration objects on direct opens. Keep the original 1,260-byte margin.
+            const long budget = 5552 + (5500 - 4240);
+            Assert.True(best < budget, $"one open allocated {best} bytes");
+        }
+        finally
+        {
+            SqliteConnection.ClearPool(poolKey);
+        }
     }
 
     [Fact]

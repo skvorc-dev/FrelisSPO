@@ -58,6 +58,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             members.Add("IsDelayed = true");
         if (p.DelayedGroup is not null)
             members.Add("DelayedGroup = " + SymbolDisplay.FormatLiteral(p.DelayedGroup, quote: true));
+        if (p.IsNotCloned)
+            members.Add("IsNotCloned = true");
         if (p.IsNotVersioned)
             members.Add("IsNotVersioned = true");
         return members.Count == 0 ? ")" : ") { " + string.Join(", ", members) + " }";
@@ -532,6 +534,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                     // Card P1.F5e.5: a delayed field of a persistent parent entity is delayed in the class below too, whose reads leave it out and whose objects load it.
                     IsDelayed = (own || IsEntityClass(type)) && reference is null && valueType is null && IsDelayed(property),
                     DelayedGroup = (own || IsEntityClass(type)) && reference is null && valueType is null && IsDelayed(property) ? DelayedGroupOf(property) : null,
+                    IsNotCloned = IsNotCloned(property),
                     IsNotVersioned = reference is null && valueType is null && IsNotVersioned(property),
                     // Card P1.F2b.10: a parent's numbered field is the parent's metadata entry, so the class below it counts in the same series.
                     DeclaringType = !own && IsPersistentParent(type) && property.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == SequentialAttribute)
@@ -574,6 +577,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         // D-76, card P1.F5e.1: where [SpoDelayed] may stand.
         AnalyzeDelayed(symbol, displayName, classLocation, isBaseClass, diagnostics, ct);
         // D-183 (2), card P1.F5b.9: where [SpoNotVersioned] may stand.
+        AnalyzeNotCloned(symbol, displayName, classLocation, diagnostics, ct);
         AnalyzeNotVersioned(symbol, displayName, classLocation, isNonPersistent, diagnostics, ct);
         // D-83, card P1.F5e.2a: [SpoAlias] properties, on an entity class (card P1.F5e.5: a class of a hierarchy too).
         var aliases = AnalyzeAliases(symbol, displayName, classLocation, !isBaseClass && !isNonPersistent, ctx.SemanticModel, diagnostics, ct);

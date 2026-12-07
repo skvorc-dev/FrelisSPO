@@ -94,35 +94,7 @@ internal sealed partial class SpoObjectSpace
         {
             // In a browser host a sync database call would block the only thread: the typed error names the async way (P1.F5.3).
             ct = BeginCall(nested, ct, async, "LoadAsync");
-            await EnsureOpenAsync(async, ct);
-            var info = InfoFor(entity.GetType());
-            var associations = info.Metadata.Associations;
-            var position = 0;
-            while (position < associations.Count && associations[position].Name != propertyName)
-                position++;
-            if (position == associations.Count)
-                throw new SpoNavigationNotLoadedException(entity.SpoEntityName, propertyName);
-            var association = associations[position];
-            if (association.GetIsLoaded(entity))
-                return; // loaded meanwhile, for example by a hook of this very call
-            // The same path as Include and Load, so the identity map and the soft-delete rule are the same: a soft-deleted reference
-            // target loads, soft-deleted children stay hidden.
-            var target = InfoFor(association.TargetClrType);
-            // Card P1.F5b.4: objects of a non-persistent class are only the ones in this ObjectSpace, which join their owners' collections
-            // as they are created; nothing is read.
-            if (target.IsNonPersistent)
-            {
-                if (association.Kind == AssociationKind.Collection)
-                    entity.SpoFindCollectionCore(association.AssociationName)?.SpoMarkLoaded(true);
-                else if (TryTracked(entity, out var owner))
-                    _ = ReferenceTarget(owner, association, resolve: true);
-                return;
-            }
-            var owners = LazyOwners(info, entity, association, position);
-            var loaded = await LoadAssociationAsync(async, info, association, target, owners, includeDeleted: false, ct);
-            // D-180: the loaded objects are owners too (a collection's items, a generated reference's target).
-            if (loaded.Count > 0 && Fills(target))
-                await FillAtLoadAsync(async, loaded, ct);
+            await LoadNavigationInCallAsync(async, entity, propertyName, ct);
         }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {
@@ -132,5 +104,38 @@ internal sealed partial class SpoObjectSpace
         {
             Leave(nested);
         }
+    }
+
+    private async Task LoadNavigationInCallAsync(bool async, SPOLiteObject entity, string propertyName, CancellationToken ct)
+    {
+        await EnsureOpenAsync(async, ct);
+        var info = InfoFor(entity.GetType());
+        var associations = info.Metadata.Associations;
+        var position = 0;
+        while (position < associations.Count && associations[position].Name != propertyName)
+            position++;
+        if (position == associations.Count)
+            throw new SpoNavigationNotLoadedException(entity.SpoEntityName, propertyName);
+        var association = associations[position];
+        if (association.GetIsLoaded(entity))
+            return; // loaded meanwhile, for example by a hook of this very call
+        // The same path as Include and Load, so the identity map and the soft-delete rule are the same: a soft-deleted reference
+        // target loads, soft-deleted children stay hidden.
+        var target = InfoFor(association.TargetClrType);
+        // Card P1.F5b.4: objects of a non-persistent class are only the ones in this ObjectSpace, which join their owners' collections
+        // as they are created; nothing is read.
+        if (target.IsNonPersistent)
+        {
+            if (association.Kind == AssociationKind.Collection)
+                entity.SpoFindCollectionCore(association.AssociationName)?.SpoMarkLoaded(true);
+            else if (TryTracked(entity, out var owner))
+                _ = ReferenceTarget(owner, association, resolve: true);
+            return;
+        }
+        var owners = LazyOwners(info, entity, association, position);
+        var loaded = await LoadAssociationAsync(async, info, association, target, owners, includeDeleted: false, ct);
+        // D-180: the loaded objects are owners too (a collection's items, a generated reference's target).
+        if (loaded.Count > 0 && Fills(target))
+            await FillAtLoadAsync(async, loaded, ct);
     }
 }

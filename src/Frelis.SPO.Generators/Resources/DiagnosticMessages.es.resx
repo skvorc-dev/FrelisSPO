@@ -1123,4 +1123,10 @@
   <data name="SPO0191_Message" xml:space="preserve">
     <value>[SpoDelayed] en '{0}.{1}' indica un grupo con nombre vacío; dele un nombre o quite Group</value>
   </data>
+  <data name="SPO0192_Title" xml:space="preserve">
+    <value>Una clave no puede declarar SpoNotCloned</value>
+  </data>
+  <data name="SPO0192_Message" xml:space="preserve">
+    <value>La propiedad '{1}' de '{0}' es una clave y no puede declarar [SpoNotCloned].</value>
+  </data>
 </root>

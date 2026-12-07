@@ -448,4 +448,7 @@
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>Die Eingabe kann nicht in oder aus einem einspaltigen Schlüsseltext konvertiert werden (SPO1505).</value>
   </data>
+  <data name="ViewKeyTextInvalid" xml:space="preserve">
+    <value>Der Schlüsseltext der gruppierten Sicht ist ungültig oder entspricht nicht den angeforderten Teiltypen (SPO1505).</value>
+  </data>
 </root>

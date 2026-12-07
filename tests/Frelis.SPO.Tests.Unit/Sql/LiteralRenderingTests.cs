@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Sql;
@@ -122,4 +123,44 @@ public sealed class LiteralRenderingTests
         var id = new Guid("0199E3B0-19A4-7C00-8000-00000000C001");
         Assert.Equal("0199e3b0-19a4-7c00-8000-00000000c001|2026", SpoViewKey.Of(id, 2026));
     }
+
+    [Fact]
+    public void CombinedViewKeysParseEscapesNullsAndBoundaryValues()
+    {
+        var id = Guid.Parse("0199e3b0-19a4-7c00-8000-00000000c001");
+        var key = SpoViewKey.Of(id, int.MinValue, long.MaxValue, @"a|\N\");
+        Assert.Equal(new object?[] { id, int.MinValue, long.MaxValue, @"a|\N\" },
+            SpoViewKey.Parse(key, [typeof(Guid), typeof(int), typeof(long), typeof(string)]));
+
+        var nullable = SpoViewKey.Of<int?, string?, string, string>(null, null, "", @"\N");
+        Assert.Equal(new object?[] { null, null, "", @"\N" },
+            SpoViewKey.Parse(nullable, [typeof(int?), typeof(string), typeof(string), typeof(string)]));
+        Assert.Equal(new object?[] { id, 42L },
+            SpoViewKey.Parse(SpoViewKey.Of<Guid?, long?>(id, 42), [typeof(Guid?), typeof(long?)]));
+    }
+
+    [Theory]
+    [InlineData(@"part\q|7")]
+    [InlineData(@"part|7\")]
+    [InlineData(@"part\N|7")]
+    [InlineData(@"part|\N")]
+    [InlineData("part|+7")]
+    [InlineData("part|2147483648")]
+    [InlineData("part|7|unexpected")]
+    [InlineData("malformed-key-without-separator")]
+    public void CombinedViewKeysRefuseInvalidShapesAndValues(string text)
+    {
+        var error = Assert.Throws<SpoKeyTextException>(() => SpoViewKey.Parse(text, [typeof(string), typeof(int)]));
+        Assert.Equal(SpoKeyTextException.ErrorCode, error.Code);
+        Assert.DoesNotContain(text, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CombinedViewKeysRefuseUnsupportedTypesAndArities()
+    {
+        Assert.Throws<SpoKeyTextException>(() => SpoViewKey.Parse("1|2", [typeof(int), typeof(decimal)]));
+        Assert.Throws<SpoKeyTextException>(() => SpoViewKey.Parse("1|2", [typeof(int)]));
+        Assert.Throws<SpoKeyTextException>(() => SpoViewKey.Parse("1|2|3|4|5", Enumerable.Repeat(typeof(int), 5).ToArray()));
+    }
+
 }

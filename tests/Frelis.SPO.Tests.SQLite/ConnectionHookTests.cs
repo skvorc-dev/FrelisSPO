@@ -26,7 +26,7 @@ public sealed class AccountModule : ISpoModule
 public sealed class ConnectionHookTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"spo-hook-{Guid.NewGuid():N}.db");
-    private string ConnectionString => $"Data Source={_path}";
+    private string ConnectionString => $"Data Source={_path};Pooling=False";
 
     // The application's functions and collation. They must be deterministic to be used in an index expression.
     private static void RegisterApp(SqliteConnection connection)
@@ -37,7 +37,6 @@ public sealed class ConnectionHookTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
         foreach (var file in new[] { _path, _path + "-wal", _path + "-shm" })
             File.Delete(file);
     }

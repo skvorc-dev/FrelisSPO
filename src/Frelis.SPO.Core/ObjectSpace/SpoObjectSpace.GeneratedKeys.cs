@@ -37,7 +37,9 @@ internal sealed partial class SpoObjectSpace
     private bool TryRecord(EntityInfo info, SPOLiteObject entity, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Tracked? tracked)
     {
         tracked = null;
-        if ((pendingKeys is null || !pendingKeys.TryGetValue(entity, out var key)) && !info.TryKeyOf(entity, out key))
+        if ((rare?.PendingKeys is not { } pending || !pending.TryGetValue(entity, out var key))
+            && (rare?.DeferredCloneKeys is not { } deferred || !deferred.TryGetValue(entity, out key))
+            && !info.TryKeyOf(entity, out key))
             return false;
         return map.TryGetValue((info.Identity, key), out tracked) && ReferenceEquals(tracked.Entity, entity);
     }

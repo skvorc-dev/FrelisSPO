@@ -282,3 +282,5 @@ public sealed class ViewCheckOnlyTests(SqlServerFixture fixture) : Conformance.V
 
     protected override bool ComparesPassThroughColumnTypes => true;
 }
+
+public sealed class CloneTests(SqlServerFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqlServerFixture>;

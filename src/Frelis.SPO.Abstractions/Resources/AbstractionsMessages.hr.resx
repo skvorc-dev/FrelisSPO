@@ -448,4 +448,7 @@
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>Ulaz se ne može pretvoriti u tekst jednostupčanog ključa ni iz njega (SPO1505).</value>
   </data>
+  <data name="ViewKeyTextInvalid" xml:space="preserve">
+    <value>Tekst ključa grupiranog pogleda nije valjan ili ne odgovara traženim vrstama dijelova (SPO1505).</value>
+  </data>
 </root>

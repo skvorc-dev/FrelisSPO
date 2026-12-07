@@ -58,6 +58,8 @@
   href: sequential-numbers.md
 - name: ObjectSpace
   href: objectspace.md
+- name: Clone an object
+  href: clone.md
 - name: Commit result and server changes
   href: commit-result.md
 - name: ObjectSpace events

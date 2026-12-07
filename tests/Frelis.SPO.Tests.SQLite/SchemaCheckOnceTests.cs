@@ -16,7 +16,6 @@ public sealed class SchemaCheckOnceTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
         foreach (var file in new[] { _path, _path + "-wal", _path + "-shm" })
             File.Delete(file);
     }
@@ -44,7 +43,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     public void TheSecondOpenOfAFileDatabaseRunsNoSchemaStatement()
     {
         var statements = new List<string>();
-        var model = DefaultModel(statements);
+        using var model = DefaultModel(statements);
         using (model.OpenObjectSpace(ConnectionString)) { }
         Assert.Contains(statements, ReadsTheSchema);
 
@@ -62,7 +61,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
         var statements = new List<string>();
         var provider = new SqliteProvider(options => options.OnConnectionOpened(connection =>
             SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => statements.Add(sql.utf8_to_string()), null)));
-        var model = new SpoModelBuilder().AddModule<AccountModule>().CheckSchemaOnEveryOpen().Build(provider);
+        using var model = new SpoModelBuilder().AddModule<AccountModule>().CheckSchemaOnEveryOpen().Build(provider);
         for (var i = 0; i < 3; i++)
             using (model.OpenObjectSpace(ConnectionString)) { }
 
@@ -77,7 +76,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void AChangeOutsideIsNotLookedForAfterTheFirstOpenByDefault()
     {
-        var model = DefaultModel();
+        using var model = DefaultModel();
         using (model.OpenObjectSpace(ConnectionString)) { }
 
         Run("ALTER TABLE \"Account\" ADD COLUMN \"Extra\" INTEGER");
@@ -89,7 +88,8 @@ public sealed class SchemaCheckOnceTests : IDisposable
         }
 
         // A new model, as after a restart, checks again and refuses the column.
-        Assert.Throws<SpoSchemaMismatchException>(() => DefaultModel().OpenObjectSpace(ConnectionString));
+        using var restarted = DefaultModel();
+        Assert.Throws<SpoSchemaMismatchException>(() => restarted.OpenObjectSpace(ConnectionString));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
         try
         {
             var statements = new List<string>();
-            var model = DefaultModel(statements);
+            using var model = DefaultModel(statements);
             using (model.OpenObjectSpace(ConnectionString)) { }
             statements.Clear();
 
@@ -115,7 +115,6 @@ public sealed class SchemaCheckOnceTests : IDisposable
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             foreach (var file in new[] { other, other + "-wal", other + "-shm" })
                 File.Delete(file);
         }
@@ -124,7 +123,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void TheSameFileThroughAnotherConnectionStringIsOneDatabase()
     {
-        var model = DefaultModel();
+        using var model = DefaultModel();
         using (model.OpenObjectSpace(ConnectionString)) { }
         using (model.OpenObjectSpace($"Data Source={_path};Mode=ReadWrite")) { }
         using (model.OpenObjectSpace($"DataSource={_path};Cache=Private")) { }
@@ -135,7 +134,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void AnInMemoryDatabaseIsCreatedAtEveryOpenByDefault()
     {
-        var model = DefaultModel();
+        using var model = DefaultModel();
         for (var i = 0; i < 3; i++)
         {
             // Each connection has its own empty database: without the check at this open the table would not exist.
@@ -154,9 +153,9 @@ public sealed class SchemaCheckOnceTests : IDisposable
     public void ASharedInMemoryDatabaseIsCheckedAtEveryOpenByDefault(string format)
     {
         var connectionString = string.Format(System.Globalization.CultureInfo.InvariantCulture, format, Guid.NewGuid().ToString("N"));
-        var model = DefaultModel();
+        using var model = DefaultModel();
         // The named in-memory database lives while one connection to it is open.
-        using var keepAlive = new SqliteConnection(connectionString);
+        using var keepAlive = new SqliteConnection(connectionString + ";Pooling=False");
         keepAlive.Open();
         using (model.OpenObjectSpace(connectionString)) { }
         using (model.OpenObjectSpace(connectionString)) { }
@@ -174,8 +173,8 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void AnApplicationsInMemoryConnectionIsCheckedAtEveryOpenByDefault()
     {
-        var model = DefaultModel();
-        using var connection = new SqliteConnection("Data Source=:memory:");
+        using var model = DefaultModel();
+        using var connection = new SqliteConnection("Data Source=:memory:;Pooling=False");
         connection.Open();
         using (model.OpenObjectSpace(connection, schemaMode: SpoSchemaMode.CreateOrCheck)) { }
         using (var command = connection.CreateCommand())
@@ -191,9 +190,9 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void AnApplicationsFileConnectionIsCheckedOnceByDefault()
     {
-        var model = DefaultModel();
+        using var model = DefaultModel();
         using (model.OpenObjectSpace(ConnectionString)) { }
-        using var connection = new SqliteConnection(ConnectionString);
+        using var connection = new SqliteConnection(ConnectionString + ";Pooling=False");
         connection.Open();
         var statements = new List<string>();
         SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => statements.Add(sql.utf8_to_string()), null);
@@ -213,7 +212,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
 
     private void Run(string sql)
     {
-        using var raw = new SqliteConnection(ConnectionString);
+        using var raw = new SqliteConnection(ConnectionString + ";Pooling=False");
         raw.Open();
         using var command = raw.CreateCommand();
         command.CommandText = sql;
@@ -223,7 +222,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void WithTheOptInAFileDatabaseIsCheckedOnceAcrossOpens()
     {
-        var model = Model();
+        using var model = Model();
         for (var i = 0; i < 3; i++)
         {
             using var space = model.OpenObjectSpace(ConnectionString);
@@ -237,7 +236,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void AReplacedFileWithTheSameSchemaVersionIsCheckedAgain()
     {
-        var model = Model(SpoSchemaMode.CheckOnly);
+        using var model = Model(SpoSchemaMode.CheckOnly);
         Run("CREATE TABLE \"Account\" (\"Id\" BLOB NOT NULL PRIMARY KEY, \"Name\" TEXT NOT NULL)");
         using (model.OpenObjectSpace(ConnectionString)) { }
         using (model.OpenObjectSpace(ConnectionString)) { }
@@ -245,7 +244,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
 
         // The file is replaced (a restore, a redeploy) by a database that also took one schema statement, so it has the same
         // schema_version, but its table lacks a model column.
-        SqliteConnection.ClearAllPools();
+        model.ClearConnectionPools();
         File.Delete(_path);
         Run("CREATE TABLE \"Account\" (\"Id\" BLOB NOT NULL PRIMARY KEY)");
 
@@ -255,11 +254,11 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void AReplacedFileWithTheSameTablesIsNotCheckedAgain()
     {
-        var model = Model(SpoSchemaMode.CheckOnly);
+        using var model = Model(SpoSchemaMode.CheckOnly);
         const string ddl = "CREATE TABLE \"Account\" (\"Id\" BLOB NOT NULL PRIMARY KEY, \"Name\" TEXT NOT NULL)";
         Run(ddl);
         using (model.OpenObjectSpace(ConnectionString)) { }
-        SqliteConnection.ClearAllPools();
+        model.ClearConnectionPools();
         File.Delete(_path);
         Run(ddl);
 
@@ -274,7 +273,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     {
         // Card P1.F19.5b: the token hashes the model's views too, so a file with the same path, schema version and tables but another
         // view is checked again and the view's difference is found.
-        var model = new SpoModelBuilder().AddModule<Conformance.VcoTotalsModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).CheckSchemaOnEveryOpen()
+        using var model = new SpoModelBuilder().AddModule<Conformance.VcoTotalsModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).CheckSchemaOnEveryOpen()
             .Build(new SqliteProvider());
         var dialect = Frelis.SPO.Provider.SQLite.Sql.SqliteDialect.Instance;
         var view = model.Schema.Views.Single();
@@ -294,7 +293,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
         using (model.OpenObjectSpace(ConnectionString)) { }
         Assert.Equal(1, model.CheckedSchemaCount);
 
-        SqliteConnection.ClearAllPools();
+        model.ClearConnectionPools();
         File.Delete(_path);
         Create(view.Select.Replace("AS \"Total\"", "AS \"Other\"", StringComparison.Ordinal));
 
@@ -305,7 +304,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void SchemaChangedOutsideIsFoundAtTheNextOpen()
     {
-        var model = Model();
+        using var model = Model();
         using (model.OpenObjectSpace(ConnectionString)) { }
 
         Run("ALTER TABLE \"Account\" ADD COLUMN \"Extra\" INTEGER NOT NULL DEFAULT 0");
@@ -317,7 +316,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
     [Fact]
     public void UnrelatedSchemaChangeIsCheckedAgainAndAccepted()
     {
-        var model = Model(SpoSchemaMode.CheckOnly);
+        using var model = Model(SpoSchemaMode.CheckOnly);
         Run("CREATE TABLE \"Account\" (\"Id\" BLOB NOT NULL, \"Name\" TEXT NOT NULL, PRIMARY KEY (\"Id\"))");
         using (model.OpenObjectSpace(ConnectionString)) { }
 
@@ -333,14 +332,16 @@ public sealed class SchemaCheckOnceTests : IDisposable
         Run("CREATE TABLE \"Account\" (\"Id\" BLOB NOT NULL, \"Name\" TEXT NOT NULL, \"Extra\" INTEGER, PRIMARY KEY (\"Id\"))");
 
         // CheckOnly allows a nullable extra column; CreateOrCheck needs an exact match. Each model keeps its own record.
-        using (Model(SpoSchemaMode.CheckOnly).OpenObjectSpace(ConnectionString)) { }
-        Assert.Throws<SpoSchemaMismatchException>(() => Model().OpenObjectSpace(ConnectionString));
+        using var checkOnly = Model(SpoSchemaMode.CheckOnly);
+        using var createOrCheck = Model();
+        using (checkOnly.OpenObjectSpace(ConnectionString)) { }
+        Assert.Throws<SpoSchemaMismatchException>(() => createOrCheck.OpenObjectSpace(ConnectionString));
     }
 
     [Fact]
     public void InMemoryDatabaseIsCheckedAtEveryOpenWithTheOptIn()
     {
-        var model = Model();
+        using var model = Model();
         using (model.OpenObjectSpace("Data Source=:memory:")) { }
         using (model.OpenObjectSpace("Data Source=:memory:")) { }
 

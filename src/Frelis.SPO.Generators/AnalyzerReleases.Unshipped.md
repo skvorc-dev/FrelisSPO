@@ -161,3 +161,4 @@ SPO0188 | Frelis.SPO | Error | [SpoNotVersioned] on a system property
 SPO0189 | Frelis.SPO | Error | [SpoNotVersioned] on a property that is not a stored field
 SPO0190 | Frelis.SPO | Error | A [SpoDelayed] group with one member
 SPO0191 | Frelis.SPO | Error | A [SpoDelayed] group with an empty name
+SPO0192 | Frelis.SPO | Error | [SpoNotCloned] on a key

@@ -74,6 +74,9 @@ public sealed class AssociationMetadata
     /// <summary>Whether the other side belongs to this object (<see cref="SpoAggregatedAttribute"/>). The owned objects are deleted, purged and restored with it.</summary>
     public bool IsAggregated { get => aggregated; init => aggregated = value; }
 
+    /// <summary>Whether the application excludes this association end when its owner is cloned.</summary>
+    public bool IsNotCloned { get; init; }
+
     private bool aggregated;
 
     /// <summary>The store <see cref="SpoFileStorageAttribute"/> names on a file property, or null (D-90, card P1.F5d.3).</summary>

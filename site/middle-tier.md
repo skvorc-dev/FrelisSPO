@@ -31,6 +31,8 @@ The server's model calls `UseMiddleTierRequestLog()`, which adds the request log
 | `CancellationToken` | local |  |
 | `Cancel` | local |  |
 | `CreateObject` | local |  |
+| `Clone` | local | Copies the object graph into the client ObjectSpace. Reads use the existing read operations and persistence uses the normal commit. File and image content is excluded. |
+| `CloneAsync` | local | The asynchronous form uses the same reads and commit behavior. |
 | `CreateNestedObjectSpace` | local | A child lives on the client only: it copies the parent's objects and reads through the parent's seam; its commit merges into the parent and sends nothing, and only the root commits to the server. |
 | `Parent` | local |  |
 | `IsNested` | local |  |

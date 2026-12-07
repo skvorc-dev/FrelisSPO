@@ -50,8 +50,9 @@ public sealed class ViewDiagnosticTests
     [InlineData("Other = row.Id", "Other = DateTime.UtcNow == default ? row.Id : row.Id", "SPO0107")]
     public void InvalidViewReportsOneShapeError(string before, string after, string id)
     {
-        Assert.Contains(before, View, StringComparison.Ordinal);
-        var view = View.Replace(before, after, StringComparison.Ordinal);
+        var normalized = View.ReplaceLineEndings("\n");
+        Assert.Contains(before, normalized, StringComparison.Ordinal);
+        var view = normalized.Replace(before, after, StringComparison.Ordinal);
         var result = GeneratorHarness.Run(Source(view) + "\npublic class ViewParent : SPOBaseView { }");
         Assert.Equal(id, Assert.Single(result.GeneratorDiagnosticIds));
         Assert.DoesNotContain(result.GeneratedTrees, t => t.FilePath.EndsWith(".SpoView.g.cs", StringComparison.Ordinal));

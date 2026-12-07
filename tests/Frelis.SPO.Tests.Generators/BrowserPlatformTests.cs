@@ -124,7 +124,7 @@ public sealed class BrowserPlatformTests
 
         var marked = methods.Where(Marked).Select(m => m.Name).Distinct().Order(StringComparer.Ordinal).ToList();
 
-        Assert.Equal(["CheckNumbers", "CommitChanges", "ExecuteInTransaction", "FindObject", "GetForUpdate", "GetObject", "GetObjectByKey", "GetObjectsByKey", "Load", "LoadDelayed", "Refresh", "ReloadObject", "SetNextNumber"], marked);
+        Assert.Equal(["CheckNumbers", "Clone", "CommitChanges", "ExecuteInTransaction", "FindObject", "GetForUpdate", "GetObject", "GetObjectByKey", "GetObjectsByKey", "Load", "LoadDelayed", "Refresh", "ReloadObject", "SetNextNumber"], marked);
         Assert.DoesNotContain(methods, m => Marked(m) && typeof(Task).IsAssignableFrom(m.ReturnType));
     }
 }

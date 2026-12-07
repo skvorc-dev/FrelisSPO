@@ -83,6 +83,8 @@ internal sealed record PropertyModel(int Number, string Name, string ClrTypeExpr
     /// <summary>The group a delayed property loads with (card P1.F5e.6), or null.</summary>
     public string? DelayedGroup { get; init; }
 
+    public bool IsNotCloned { get; init; }
+
     /// <summary>Whether a change of the property alone does not move the row version (<c>[SpoNotVersioned]</c>, card P1.F5b.9).</summary>
     public bool IsNotVersioned { get; init; }
 
@@ -169,6 +171,8 @@ internal sealed record AssociationModel(
     string Header,
     string GetKeyword)
 {
+    public bool IsNotCloned { get; init; }
+
     /// <summary><c>Index = false</c> on a plain reference (card P1.F8.7).</summary>
     public bool NoIndex { get; init; }
 

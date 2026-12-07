@@ -955,4 +955,10 @@
   <data name="ModelFileOwnerDatabaseKey" xml:space="preserve">
     <value>Die Klasse {0} hat einen von der Datenbank erzeugten Schlüssel und kann daher noch keine Dateien haben (SPO1632).</value>
   </data>
+  <data name="ObjectSpaceCloneSourceRefused" xml:space="preserve">
+    <value>Ein gelöschtes Objekt vom Typ '{0}' kann nicht geklont werden.</value>
+  </data>
+  <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
+    <value>Beim Klonen von '{0}' muss SpoCloneOptions.{1} einen gültigen Anwendungsschlüssel liefern (SPO1635).</value>
+  </data>
 </root>

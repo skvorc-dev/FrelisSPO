@@ -23,17 +23,20 @@ public sealed class EntityIdClashTests
         public partial class Order : SPOLiteObject<System.Guid> { }
         """;
 
-    [Fact]
-    public void LocalIdUsedByReferenceIsAnErrorAtTheLocalAttribute()
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void LocalIdUsedByReferenceIsAnErrorAtTheLocalAttribute(string lineEnding)
     {
         var library = GeneratorHarness.NamedReferenceOf("Sales.Module", Library("Sales", "Invoice", SharedId));
 
-        var run = GeneratorHarness.RunAs("App", [library], LocalEntity);
+        var source = LocalEntity.ReplaceLineEndings(lineEnding);
+        var run = GeneratorHarness.RunAs("App", [library], source);
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics, d => d.Id == "SPO0043");
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         var span = diagnostic.Location.SourceSpan;
-        Assert.Equal("SpoEntity(\"" + SharedId + "\")", LocalEntity.ReplaceLineEndings("\n").Substring(span.Start, span.Length));
+        Assert.Equal("SpoEntity(\"" + SharedId + "\")", source.Substring(span.Start, span.Length));
         var message = diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
         Assert.Contains("App.Order", message, StringComparison.Ordinal);
         Assert.Contains("Sales.Invoice", message, StringComparison.Ordinal);

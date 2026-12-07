@@ -117,22 +117,28 @@ public sealed class PingRouteTests
     public async Task AnAuthorizationRequirementOnTheGroupDoesNotApplyToThePing()
     {
         var (app, path) = TestServerHost.Build(services: s => s.AddAuthorization());
-        await using var _app = app;
-        app.UseAuthorization();
-        app.MapSpoMiddleTier("/spo").RequireAuthorization();
-        await app.StartAsync();
         try
         {
-            using var client = app.GetTestClient();
-            using var ping = await client.GetAsync(Route);
-            using var session = await client.PostAsync("/spo/v1/session", new StringContent("{}"));
+            await using var host = app;
+            host.UseAuthorization();
+            host.MapSpoMiddleTier("/spo").RequireAuthorization();
+            await host.StartAsync();
+            try
+            {
+                using var client = host.GetTestClient();
+                using var ping = await client.GetAsync(Route);
+                using var session = await client.PostAsync("/spo/v1/session", new StringContent("{}"));
 
-            Assert.Equal(System.Net.HttpStatusCode.OK, ping.StatusCode);
-            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, session.StatusCode);
+                Assert.Equal(System.Net.HttpStatusCode.OK, ping.StatusCode);
+                Assert.Equal(System.Net.HttpStatusCode.Unauthorized, session.StatusCode);
+            }
+            finally
+            {
+                await host.StopAsync();
+            }
         }
         finally
         {
-            await app.StopAsync();
             foreach (var file in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
                 File.Delete(file);
         }

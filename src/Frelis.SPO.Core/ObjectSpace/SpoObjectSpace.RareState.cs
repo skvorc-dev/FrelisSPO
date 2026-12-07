@@ -12,6 +12,7 @@ internal sealed partial class SpoObjectSpace
     {
         public Activity? OperationSpan;
         public Dictionary<SPOLiteObject, SpoKeyValue>? PendingKeys;
+        public Dictionary<SPOLiteObject, SpoKeyValue>? DeferredCloneKeys;
         public List<(Tracked Tracked, SpoKeyValue Pending, object Zero)>? GeneratedKeys;
         public int? CommitMarker;
         public FileWork? Files;
@@ -38,6 +39,17 @@ internal sealed partial class SpoObjectSpace
         {
             if (value is not null || rare is not null)
                 (rare ??= new()).PendingKeys = value;
+        }
+    }
+
+    // A clone whose supplied key is already tracked holds a separate map entry until the commit checks its actual Id.
+    private Dictionary<SPOLiteObject, SpoKeyValue>? deferredCloneKeys
+    {
+        get => rare?.DeferredCloneKeys;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).DeferredCloneKeys = value;
         }
     }
 

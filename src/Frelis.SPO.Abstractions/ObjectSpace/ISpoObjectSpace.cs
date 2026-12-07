@@ -214,6 +214,21 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <remarks>The instance comes from the generated factory; no reflection. Experimental (D-64, D-80).</remarks>
     SPOLiteObject CreateObject(Type type);
 
+    /// <summary>Creates a new tracked object of the source's concrete class and clones its owned objects.</summary>
+    /// <param name="source">The object tracked by this ObjectSpace.</param>
+    /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
+    /// <returns>The new object. A later commit saves it and the new owned objects.</returns>
+    /// <remarks>References and many-to-many links keep their targets. Keys, system values and file or image properties are not copied.</remarks>
+    [UnsupportedOSPlatform("browser")]
+    T Clone<T>(T source, SpoCloneOptions? options = null) where T : SPOLiteObject;
+
+    /// <summary>Clones a tracked object and its owned graph, loading any required associations asynchronously.</summary>
+    /// <param name="source">The object tracked by this ObjectSpace.</param>
+    /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
+    /// <param name="cancellationToken">Cancels the clone and its source loads.</param>
+    /// <returns>The new object. Keys, system values and file or image properties are not copied.</returns>
+    Task<T> CloneAsync<T>(T source, SpoCloneOptions? options = null, CancellationToken cancellationToken = default) where T : SPOLiteObject;
+
     /// <summary>Marks a tracked object for delete; the next commit soft-deletes an entity with soft delete (sets <c>IsDeleted</c> and <c>DeletedAt</c>) and deletes the row of any other.</summary>
     /// <param name="obj">The tracked object. A new, never committed object is untracked at once and gets no hook; marking a marked object again does nothing.</param>
     /// <remarks>An object this ObjectSpace does not track throws a <c>SpoObjectSpaceException</c> (SPO1012). A soft-deleted row is kept; it is only hidden.</remarks>

@@ -488,6 +488,8 @@ public abstract class ObjectSpaceTests(ProviderFixture fixture) : ConformanceTes
         public Task<Frelis.SPO.Abstractions.ObjectSpace.SpoNumberCheck> CheckNumbersAsync<T>(System.Linq.Expressions.Expression<Func<T, int>> property, bool repair = false, CancellationToken cancellationToken = default) where T : SPOLiteObject => throw new NotSupportedException();
         public Frelis.SPO.Abstractions.ObjectSpace.SpoNumberCheck CheckNumbers<T>(System.Linq.Expressions.Expression<Func<T, int?>> property, bool repair = false) where T : SPOLiteObject => throw new NotSupportedException();
         public Task<Frelis.SPO.Abstractions.ObjectSpace.SpoNumberCheck> CheckNumbersAsync<T>(System.Linq.Expressions.Expression<Func<T, int?>> property, bool repair = false, CancellationToken cancellationToken = default) where T : SPOLiteObject => throw new NotSupportedException();
+        public T Clone<T>(T source, SpoCloneOptions? options = null) where T : SPOLiteObject => throw new NotSupportedException();
+        public Task<T> CloneAsync<T>(T source, SpoCloneOptions? options = null, CancellationToken cancellationToken = default) where T : SPOLiteObject => throw new NotSupportedException();
         public T CreateObject<T>(SpoKeyValue key) where T : SPOLiteObject => throw new NotSupportedException();
         public void Delete(SPOLiteObject obj) => throw new NotSupportedException();
         public void Delete(IEnumerable<SPOLiteObject> objects) => throw new NotSupportedException();

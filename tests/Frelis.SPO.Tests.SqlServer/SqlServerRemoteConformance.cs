@@ -182,3 +182,5 @@ public sealed class ColumnNameInjectionTests(SqlServerRemoteFixture fixture) : C
 public sealed class QueryAndSchemaInjectionTests(SqlServerRemoteFixture fixture) : Conformance.Security.QueryAndSchemaInjectionTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class IdentifierInjectionTests(SqlServerRemoteFixture fixture) : Conformance.Security.IdentifierInjectionTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class StorageFormatInjectionTests(SqlServerRemoteFixture fixture) : Conformance.Security.StorageFormatInjectionTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+
+public sealed class CloneTests(SqlServerRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqlServerRemoteFixture>;

@@ -293,6 +293,40 @@ public abstract class IsolationMatrixTests(ProviderFixture fixture) : Conformanc
             clash.CreateObject<IxDoc>(s.ForeignCompanyDoc).Name = "clash";
             s.AssertFailsWithoutLeak(() => clash.CommitChanges());
         }),
+        new("Clone", "both forms copy the cell's values and links, and refuse a source tracked by another space", s =>
+        {
+            using var space = s.User();
+            using var otherTenant = s.OtherTenant();
+            using var otherCompany = s.Open(s.Tenant, 1 - s.Company);
+            var source = space.GetObjectByKey<IxDoc>(s.OwnIds[0])!;
+            var foreignTenant = otherTenant.GetObjectByKey<IxDoc>(source.Id)!;
+            var foreignCompany = otherCompany.GetObjectByKey<IxDoc>(s.ForeignCompanyDoc)!;
+            var options = new SpoCloneOptions { KeyFactory = _ => 50 };
+            var tenantError = Assert.Throws<SpoObjectSpaceException>(() => space.Clone(foreignTenant, options));
+            var companyError = Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.CloneAsync(foreignCompany, options)).GetAwaiter().GetResult();
+            foreach (var error in new[] { tenantError, companyError })
+            {
+                Assert.Equal(SpoObjectSpaceException.NotTracked, error.Code);
+                s.AssertNoLeak(error.Message);
+            }
+            Assert.False(space.IsModified);
+
+            var first = space.Clone(source, options);
+            var second = space.CloneAsync(source, new SpoCloneOptions { KeyFactory = _ => 51 }).GetAwaiter().GetResult();
+            space.CommitChanges();
+            using var read = s.User();
+            foreach (var copy in new[] { first, second })
+            {
+                var saved = read.GetObjectByKey<IxDoc>(copy.Id)!;
+                Assert.Equal(source.Name, saved.Name);
+                Assert.Equal(source.Amount, saved.Amount);
+                Assert.Equal(s.OwnTag, Assert.Single(saved.Tags).Id);
+                Assert.Equal(IsolationScenario.Tenants[s.Tenant], read.GetTenantOf(saved));
+                Assert.Equal(IsolationScenario.Companies[s.Company], read.GetCompanyOf(saved));
+                Assert.Null(otherTenant.GetObjectByKey<IxDoc>(saved.Id));
+                Assert.Null(otherCompany.GetObjectByKey<IxDoc>(saved.Id));
+            }
+        }),
         new("CommitChanges", "updates and inserts reach the cell's rows only", s =>
         {
             using var space = s.User();

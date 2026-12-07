@@ -448,4 +448,7 @@
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>La entrada no se puede convertir a texto de clave de una sola columna ni desde él (SPO1505).</value>
   </data>
+  <data name="ViewKeyTextInvalid" xml:space="preserve">
+    <value>El texto de la clave de la vista agrupada no es válido o no coincide con los tipos de componentes solicitados (SPO1505).</value>
+  </data>
 </root>

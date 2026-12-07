@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.ComponentModel;
 using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.Data;
@@ -195,14 +196,18 @@ internal static class SqlServerErrorMap
 
     private const int CannotOpenDatabase = 4060;
     private const int LoginFailed = 18456;
+    private const int Win32ConnectionRefused = 1225;
 
-    // On Linux a refused connection has no error number of its own: number 0, a fatal class (20 or more) and the socket's error as cause.
+    // The managed SNI reports a refused connection as number 0 with a SocketException. Windows native SNI can report the Win32
+    // error as number 1225. The SQL engine also uses 1225 for an invalid application lock mode (severity 16).
     internal static SpoTransientException? MapOpenError(IReadOnlyList<int> numbers, byte severity, Exception? cause, Exception exception)
     {
         if (numbers.Any(static n => n is CannotOpenDatabase or LoginFailed))
             return null;
         var unreachable = numbers.Any(IsTransientErrorNumber)
-            || (severity >= 20 && numbers.All(static n => n == 0) && cause is System.Net.Sockets.SocketException);
+            || (severity >= 20 && (numbers.Contains(Win32ConnectionRefused)
+                || (numbers.All(static n => n == 0)
+                    && cause is System.Net.Sockets.SocketException or Win32Exception { NativeErrorCode: Win32ConnectionRefused })));
         return unreachable ? new SpoTransientException(exception, SpoTransientPhase.BeforeSend) : null;
     }
 

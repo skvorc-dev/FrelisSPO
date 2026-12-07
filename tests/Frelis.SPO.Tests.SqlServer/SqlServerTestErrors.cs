@@ -9,7 +9,7 @@ namespace Frelis.SPO.Tests.SqlServer;
 /// </summary>
 internal static class SqlServerTestErrors
 {
-    public static SqlException Create(int number)
+    public static SqlException Create(int number, byte severity = 0)
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         var assembly = typeof(SqlException).Assembly;
@@ -20,6 +20,7 @@ internal static class SqlServerTestErrors
         var arguments = errorConstructor.GetParameters().Select(p => p.ParameterType switch
         {
             var t when t == typeof(int) && p.Name == "infoNumber" => (object?)number,
+            var t when t == typeof(byte) && p.Name == "errorClass" => severity,
             var t when t == typeof(string) => p.Name == "message" ? "test error" : "test",
             var t when t == typeof(Exception) => null,
             var t when t.IsValueType => Activator.CreateInstance(t),

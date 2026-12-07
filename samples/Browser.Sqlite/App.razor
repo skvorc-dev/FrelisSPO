@@ -1,0 +1,92 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+
+<main>
+    <h1>SQLite in the browser</h1>
+    <dl id="result" data-state="@state" data-persistence="@persistence">
+        <dt>Native SQLite</dt><dd id="native-result">@nativeResult</dd>
+        <dt>In-memory async CRUD</dt><dd id="async-result">@asyncResult</dd>
+        <dt>Sync database guards</dt><dd id="sync-result">@syncResult</dd>
+        <dt>OPFS reload</dt><dd id="persistence-result">@persistenceResult</dd>
+        <dt>Startup</dt><dd id="start-ms">@startMilliseconds ms</dd>
+        <dt>Checks complete</dt><dd id="complete-ms">@completeMilliseconds ms</dd>
+    </dl>
+</main>
+
+@code {
+    private string state = "running";
+    private string persistence = "pending";
+    private string nativeResult = "Pending";
+    private string asyncResult = "Pending";
+    private string syncResult = "Pending";
+    private string persistenceResult = "Pending";
+    private long startMilliseconds;
+    private long completeMilliseconds;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        startMilliseconds = (long)await Js.InvokeAsync<double>("performance.now");
+        nativeResult = Run(() => "Passed, SQLite " + SqliteChecks.ReadNativeVersion());
+        asyncResult = await RunAsync(SqliteChecks.VerifyAsync);
+        var syncGuardVerified = false;
+        try
+        {
+            syncResult = await SqliteChecks.VerifySyncBrowserGuardsAsync();
+            syncGuardVerified = true;
+        }
+        catch (Exception failure)
+        {
+            syncResult = Describe(failure);
+        }
+
+        try
+        {
+            persistence = await SqliteChecks.VerifySnapshotAsync(Js);
+            persistenceResult = persistence == "restored" ? "Restored committed row after reload" : "Database snapshot saved";
+        }
+        catch (Exception failure)
+        {
+            persistence = "unavailable";
+            persistenceResult = Describe(failure);
+        }
+
+        completeMilliseconds = (long)await Js.InvokeAsync<double>("performance.now");
+        state = nativeResult.StartsWith("Passed", StringComparison.Ordinal) && asyncResult == "Passed" && syncGuardVerified
+            ? "passed" : "failed";
+        StateHasChanged();
+    }
+
+    private static string Run(Func<string> probe)
+    {
+        try
+        {
+            return probe();
+        }
+        catch (Exception failure)
+        {
+            return Describe(failure);
+        }
+    }
+
+    private static async Task<string> RunAsync(Func<Task> probe)
+    {
+        try
+        {
+            await probe();
+            return "Passed";
+        }
+        catch (Exception failure)
+        {
+            return Describe(failure);
+        }
+    }
+
+    private static string Describe(Exception failure) =>
+        failure.InnerException is { } inner
+            ? $"{failure.GetType().Name}: {failure.Message} ({inner.GetType().Name}: {inner.Message})"
+            : $"{failure.GetType().Name}: {failure.Message}";
+}

@@ -955,4 +955,10 @@
   <data name="ModelFileOwnerDatabaseKey" xml:space="preserve">
     <value>Klasa {0} ima ključ koji stvara baza podataka pa još ne može imati datoteke (SPO1632).</value>
   </data>
+  <data name="ObjectSpaceCloneSourceRefused" xml:space="preserve">
+    <value>Obrisani objekt vrste '{0}' ne može se klonirati.</value>
+  </data>
+  <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
+    <value>Za kloniranje objekta klase '{0}' opcija SpoCloneOptions.{1} mora dati valjan ključ koji dodjeljuje aplikacija (SPO1635).</value>
+  </data>
 </root>

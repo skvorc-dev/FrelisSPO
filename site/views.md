@@ -58,16 +58,18 @@ Every view row must have a non-null, unique `Id` (`SPO0104`, `SPO1337`). For a v
 public partial class CustomerTotalsView : SPOBaseView<string>, ISpoView<CustomerTotalsView>
 {
     public partial int CustomerId { get; init; }
+    public partial string Region { get; init; }
     public partial int InvoiceCount { get; init; }
     public partial int SumTotal { get; init; }
 
     public static IQueryable<CustomerTotalsView> Define(ISpoViewSource s) =>
         s.Query<Invoice>()
-         .GroupBy(i => i.CustomerId)
+         .GroupBy(i => new { i.CustomerId, i.Region })
          .Select(g => new CustomerTotalsView
          {
-             Id = SpoViewKey.Of(g.Key),
-             CustomerId = g.Key,
+             Id = SpoViewKey.Of(g.Key.CustomerId, g.Key.Region),
+             CustomerId = g.Key.CustomerId,
+             Region = g.Key.Region,
              InvoiceCount = g.Count(),
              SumTotal = g.Sum(x => x.Total),
          });
@@ -75,6 +77,16 @@ public partial class CustomerTotalsView : SPOBaseView<string>, ISpoView<Customer
 ```
 
 In tests, call `await space.AssertUniqueIdsAsync<CustomerTotalsView>()` (`SpoViewAssertions`) to verify that the view produces unique keys against real sample data.
+
+Use `SpoViewKey.Parse` to read the original parts of a combined view ID. Supply the part types in the order used in the view definition.
+
+```csharp
+var parts = SpoViewKey.Parse(row.Id, [typeof(int), typeof(string)]);
+var customerId = (int)parts[0]!;
+var region = (string)parts[1]!;
+```
+
+The result preserves separator characters, backslashes, empty strings and nullable parts. Invalid text, part counts or types raise `SpoKeyTextException` (SPO1505).
 
 ## Querying views
 

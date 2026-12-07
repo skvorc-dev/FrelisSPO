@@ -148,6 +148,20 @@ public abstract class CompanyModeTests(ProviderFixture fixture) : ConformanceTes
 
     private int Rows(string sql) => Convert.ToInt32(Db.Scalar(sql), System.Globalization.CultureInfo.InvariantCulture);
 
+    [ConformanceFact]
+    public void CloningUsesTheCurrentTenantAndCompany()
+    {
+        var model = Seeded(tenantMode: true);
+        using var space = Open(model, CompanyB, CompanyA);
+        var source = Assert.IsType<CmCustomer>(space.GetObjectByKey<CmCustomer>(1));
+        var copy = space.Clone(source, new SpoCloneOptions { KeyFactory = _ => 47 });
+        space.CommitChanges();
+        Assert.Equal(CompanyA, space.GetCompanyOf(source));
+        Assert.Equal(CompanyB, space.GetCompanyOf(copy));
+        Assert.Equal(Tenant, space.GetTenantOf(copy));
+        Assert.Equal(source.Name, copy.Name);
+    }
+
     [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]

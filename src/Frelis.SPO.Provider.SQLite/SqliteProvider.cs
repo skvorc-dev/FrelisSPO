@@ -200,10 +200,23 @@ public sealed class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoLaye
     private void AssertHandleSettings(SqliteConnection connection)
     {
         var handle = connection.Handle;
-        if (SQLitePCL.raw.sqlite3_db_config(handle, DbConfigEnableForeignKeys, 1, out var fkOn) != SQLitePCL.raw.SQLITE_OK || fkOn != 1)
+        var foreignKeysEnabled = OperatingSystem.IsBrowser()
+            ? EnableBrowserForeignKeys(connection)
+            : SQLitePCL.raw.sqlite3_db_config(handle, DbConfigEnableForeignKeys, 1, out var fkOn) == SQLitePCL.raw.SQLITE_OK && fkOn == 1;
+        if (!foreignKeysEnabled)
             throw new InvalidOperationException("SQLite did not turn foreign key enforcement on.");
         if (SQLitePCL.raw.sqlite3_busy_timeout(handle, busyTimeoutMilliseconds) != SQLitePCL.raw.SQLITE_OK)
             throw new InvalidOperationException("SQLite did not accept the busy timeout.");
+    }
+
+    // WebAssembly does not expose the variadic sqlite3_db_config entry point.
+    private static bool EnableBrowserForeignKeys(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA foreign_keys = ON";
+        command.ExecuteNonQuery();
+        command.CommandText = "PRAGMA foreign_keys";
+        return command.ExecuteScalar() is 1L;
     }
 
     /// <summary>Opens a connection and applies the provider's settings.</summary>
@@ -246,7 +259,7 @@ public sealed class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoLaye
 
             Text.SqliteText.Register(connection, collations.Values);
             RunConnectionHook(connection);
-            // Foreign keys and busy timeout go straight to the handle (no statement); both are asserted on every open.
+            // Assert foreign keys and the busy timeout on every open.
             AssertHandleSettings(connection);
             if (IsFileDatabase(builder))
             {

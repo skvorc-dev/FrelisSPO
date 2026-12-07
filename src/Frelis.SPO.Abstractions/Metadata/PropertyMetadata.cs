@@ -90,6 +90,9 @@ public sealed class PropertyMetadata
     /// </remarks>
     public bool GuardsReads { get; init; }
 
+    /// <summary>Whether the application excludes this property when its owner is cloned.</summary>
+    public bool IsNotCloned { get; init; }
+
     /// <summary>The declaration of a sequential property (<see cref="SpoSequentialAttribute"/>, D-87), or null when the property is not one.</summary>
     /// <remarks>Set by the generator. The commit assigns the number from it. Experimental (D-64).</remarks>
     public SequentialMetadata? Sequential { get; init; }

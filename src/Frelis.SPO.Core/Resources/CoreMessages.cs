@@ -459,6 +459,12 @@ internal static class CoreMessages
     internal static string ObjectSpaceKeyMismatch(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceKeyMismatch)), entity);
 
+    internal static string ObjectSpaceCloneSourceRefused(string entity) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceCloneSourceRefused)), entity);
+
+    internal static string ObjectSpaceCloneKeyRequired(string entity, string option) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceCloneKeyRequired)), entity, option);
+
     internal static string ObjectSpaceKeyRequired(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceKeyRequired)), entity);
 

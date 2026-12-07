@@ -2574,3 +2574,18 @@ Frelis.SPO.Abstractions.Metadata.PropertyMetadata.DelayedGroup.get -> string?
 Frelis.SPO.Abstractions.Metadata.PropertyMetadata.DelayedGroup.init -> void
 Frelis.SPO.Abstractions.Metadata.SpoDelayedAttribute.Group.get -> string?
 Frelis.SPO.Abstractions.Metadata.SpoDelayedAttribute.Group.set -> void
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.IsNotCloned.get -> bool
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.IsNotCloned.init -> void
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.IsNotCloned.get -> bool
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.IsNotCloned.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoNotClonedAttribute
+Frelis.SPO.Abstractions.Metadata.SpoNotClonedAttribute.SpoNotClonedAttribute() -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions
+Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions.SpoCloneOptions() -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions.IncludeProtected.get -> bool
+Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions.IncludeProtected.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions.KeyFactory.get -> System.Func<object!, object!>?
+Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions.KeyFactory.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Clone<T>(T! source, Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions? options = null) -> T!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.CloneAsync<T>(T! source, Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T!>!
+static Frelis.SPO.Abstractions.Entities.SpoViewKey.Parse(string! text, System.Collections.Generic.IReadOnlyList<System.Type!>! partTypes) -> System.Collections.Generic.IReadOnlyList<object?>!

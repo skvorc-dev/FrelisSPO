@@ -1123,4 +1123,10 @@
   <data name="SPO0191_Message" xml:space="preserve">
     <value>[SpoDelayed] na '{0}.{1}' navodi grupu praznog imena; dajte joj ime ili izostavite Group</value>
   </data>
+  <data name="SPO0192_Title" xml:space="preserve">
+    <value>Ključ ne može deklarirati SpoNotCloned</value>
+  </data>
+  <data name="SPO0192_Message" xml:space="preserve">
+    <value>Svojstvo '{1}' klase '{0}' je ključ i ne može deklarirati [SpoNotCloned].</value>
+  </data>
 </root>

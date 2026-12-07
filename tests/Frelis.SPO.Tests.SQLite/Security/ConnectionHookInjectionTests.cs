@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
@@ -15,9 +14,10 @@ public sealed class ConnectionHookInjectionTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"spo-hk-{Guid.NewGuid():N}.db");
 
+    private string ConnectionString => $"Data Source={_path};Pooling=False";
+
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
         foreach (var file in new[] { _path, _path + "-wal", _path + "-shm" })
             File.Delete(file);
     }
@@ -38,7 +38,7 @@ public sealed class ConnectionHookInjectionTests : IDisposable
 
     private ISpoObjectSpace Open() =>
         new SpoModelBuilder().AddModule<FormatModule>().UseStorageFormats(TextFormats)
-            .Build(HookedProvider()).OpenObjectSpace($"Data Source={_path}");
+            .Build(HookedProvider()).OpenObjectSpace(ConnectionString);
 
     private static FormatRecord Record(ISpoObjectSpace space, string name)
     {
@@ -74,7 +74,7 @@ public sealed class ConnectionHookInjectionTests : IDisposable
         }
 
         // The hook's function receives the payload as a bound value and returns it lower-cased, never as SQL text.
-        using var connection = HookedProvider().Open($"Data Source={_path}");
+        using var connection = HookedProvider().Open(ConnectionString);
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT app_lower($p)";
         command.Parameters.AddWithValue("$p", payload);

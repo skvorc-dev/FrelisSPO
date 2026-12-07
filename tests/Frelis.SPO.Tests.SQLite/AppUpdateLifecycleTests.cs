@@ -193,11 +193,12 @@ public sealed class AppUpdateLifecycleTests
 
         // The verify helper: every shipped migration replayed on an empty database gives the model of the last release.
         using var replayed = new AlApplication();
-        SpoMigrationVerifier.ReplayMatchesModel(AlApplication.Model(AlRelease.Last), replayed.ConnectionString);
+        using var replayModel = AlApplication.Model(AlRelease.Last);
+        SpoMigrationVerifier.ReplayMatchesModel(replayModel, replayed.ConnectionString);
         Assert.Equal(migrated.Schema().Where(NotFrankenSpo), replayed.Schema().Where(NotFrankenSpo));
 
         // Both databases pass the full structure check of the last release.
-        var check = AlApplication.Model(AlRelease.Last, SpoSchemaMode.CheckOnly);
+        using var check = AlApplication.Model(AlRelease.Last, SpoSchemaMode.CheckOnly);
         foreach (var database in new[] { migrated, created })
             check.OpenObjectSpace(database.ConnectionString, AlApplication.Context(AlApplication.Units[0])).Dispose();
 

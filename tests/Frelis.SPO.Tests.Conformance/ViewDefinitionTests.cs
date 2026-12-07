@@ -583,6 +583,18 @@ public abstract class ViewDefinitionTests(ProviderFixture fixture) : Conformance
     }
 
     [ConformanceFact]
+    public void AGroupedViewIdParsesIntoTheOriginalColumnValues()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var row = space.GetObjectByKey<VdPairView>(SpoViewKey.Of("a|b", "c"))!;
+        var parts = SpoViewKey.Parse(row.Id, [typeof(string), typeof(string)]);
+        Assert.Equal(new object?[] { row.Region, row.Number }, parts);
+        Assert.Equal(row.Id, SpoViewKey.Of((string)parts[0]!, (string)parts[1]!));
+    }
+
+    [ConformanceFact]
     public async Task ACombinedKeyGivesDistinctIdsForPartsThatContainTheSeparatorAndTheHelperFindsADuplicate()
     {
         Assert.NotEqual(SpoViewKey.Of("a|b", "c"), SpoViewKey.Of("a", "b|c"));

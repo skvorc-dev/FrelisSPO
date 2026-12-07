@@ -322,7 +322,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // D-78, D-80: the generated factory makes the instance, the key rules are those of AddCore, and AfterConstruction runs last. A given
     // key is checked before the instance exists, so a refused key leaves nothing behind.
     // A server apply (card P1.F26.6) knows the class by its entity id only, so it passes the EntityInfo instead of a type.
-    private SPOLiteObject CreateCore(Type? type, SpoKeyValue? key, EntityInfo? known = null)
+    private SPOLiteObject CreateCore(Type? type, SpoKeyValue? key, EntityInfo? known = null, Action<Tracked>? onCreated = null,
+        bool deferKeyCollision = false)
     {
         EntityInfo info;
         SPOLiteObject entity;
@@ -356,7 +357,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[info.KeyColumns[0]].Name, keyLength);
                 if (value is Guid guid && guid == Guid.Empty)
                     key = null; // filled below, by AddCore
-                else if (map.ContainsKey((info.Identity, key)))
+                else if (!deferKeyCollision && map.ContainsKey((info.Identity, key)))
                     throw new ArgumentException(CoreMessages.ObjectSpaceKeyAlreadyTracked(info.Metadata.ClrName), nameof(key));
             }
 
@@ -364,7 +365,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             entity = (SPOLiteObject)info.Metadata.CreateInstance!();
             if (key is not null)
                 entity.SystemAssignId(key.ValueAt(0));
-            tracked = AddCore(entity);
+            tracked = AddCore(entity, deferKeyCollision);
+            onCreated?.Invoke(tracked);
         }
         finally
         {
@@ -401,7 +403,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     // Starts tracking the instance CreateObject just made. Nothing else reaches this (P1.F5.8): an object made with new, or one of
     // another ObjectSpace, never joins; GetObject brings a row into this ObjectSpace instead.
-    private Tracked AddCore(SPOLiteObject entity)
+    private Tracked AddCore(SPOLiteObject entity, bool deferKeyCollision = false)
     {
         var info = InfoFor(entity.GetType());
         // The application assigns every key but a Guid, which is filled here when empty; a null or empty string key identifies nothing (KEY-01).
@@ -420,7 +422,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         // D-135: a key the database generates is pending until the insert; its record has a key of its own, so two never collide on 0.
         var key = (info.Identity, info.Metadata.KeyGeneratedByDatabase ? NewPendingKey(entity) : info.KeyOf(entity));
         if (map.ContainsKey(key))
-            throw new ArgumentException(CoreMessages.ObjectSpaceKeyAlreadyTracked(info.Metadata.ClrName), nameof(entity));
+        {
+            if (!deferKeyCollision)
+                throw new ArgumentException(CoreMessages.ObjectSpaceKeyAlreadyTracked(info.Metadata.ClrName), nameof(entity));
+            // Keep the existing identity-map entry. The clone's actual Id is available on the object, and the normal commit key rules
+            // promote this placeholder if the key becomes free or refuse the insert attempt when it is still taken.
+            var placeholder = new SpoKeyValue(new object());
+            (deferredCloneKeys ??= new(ReferenceEqualityComparer.Instance))[entity] = placeholder;
+            key = (info.Identity, placeholder);
+        }
         entity.SpoAttach(this, SlotCountOf(info, entity));
         var tracked = parent is null ? new Tracked(info, entity, key.Item2, isNew: true) : new NestedTracked(info, entity, key.Item2, isNew: true, source: null);
         MapW[key] = tracked;
@@ -435,6 +445,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private void Forget(Tracked tracked)
     {
         pendingKeys?.Remove(tracked.Entity);
+        deferredCloneKeys?.Remove(tracked.Entity);
         if (tracked.IsNew)
             ReleaseStaged(tracked.Entity); // content of a file that will never be written (card P1.F5d.3)
         LeaveCollections(tracked); // it is nobody's child any more (D-83)
@@ -490,7 +501,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         if (map.TryGetValue((identity, key), out var holder) && !ReferenceEquals(holder, tracked))
             throw new ArgumentException(CoreMessages.ObjectSpaceKeyAlreadyTracked(name), "value"); // the setter's own parameter
         map.Remove((identity, tracked.Key));
-        RetiredW[(identity, tracked.Key)] = tracked;
+        if (deferredCloneKeys?.Remove(entity) != true)
+            RetiredW[(identity, tracked.Key)] = tracked;
         retiredKeys.Remove((identity, key));
         tracked.Key = key;
         MapW[(identity, key)] = tracked;
@@ -1644,7 +1656,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             var name = info.Metadata.ClrName;
             CheckReadGranted(info); // D-178 (1): before the identity map and any statement
             // D-135: a key-pending object of this ObjectSpace is returned as it is; one of another ObjectSpace has no row (SPO1090 below).
-            if (IsKeyPending(obj) && TryRecord(info, obj, out _))
+            if ((IsKeyPending(obj) || deferredCloneKeys?.ContainsKey(obj) == true) && TryRecord(info, obj, out _))
                 return obj;
             var hasKey = info.TryKeyOf(obj, out var key);
             // An object that is new in an ancestor of this nested ObjectSpace has a copy here, although it has no row (D-82).
@@ -3688,6 +3700,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             map.Remove((tracked.Info.Identity, tracked.Key));
         foreach (var (tracked, key) in moves)
         {
+            deferredCloneKeys?.Remove(tracked.Entity);
             tracked.Key = key;
             MapW[(tracked.Info.Identity, key)] = tracked;
         }

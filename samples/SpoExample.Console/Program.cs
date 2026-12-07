@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Query;
 using Microsoft.Data.Sqlite;
 using Npgsql;
@@ -160,6 +161,9 @@ internal static class Program
             customer.Credit = 1250.75m;
             customer.Tier = CustomerTier.Standard;
             customer.LastOrderAt = lastOrder;
+            var copy = space.Clone(customer);
+            Console.WriteLine($"Clone    {copy.Name}, new key: {copy.Id != customer.Id}");
+            space.Discard(copy);
             space.CommitChanges();
             id = customer.Id;
             Console.WriteLine($"Added    {customer.Id} {customer.Name}, tier {customer.Tier}, credit {customer.Credit}");
@@ -286,6 +290,10 @@ internal static class Program
                     (o, c) => new OrderLine(c.Name, o.Number, o.Total))
                 .ToList();
             Console.WriteLine($"Join     {string.Join("; ", lines.OrderBy(l => l.Number).Select(l => $"{l.CustomerName} #{l.Number} {l.Total}"))}");
+
+            var groupedId = SpoViewKey.Of("north|west", id);
+            var viewKeyParts = SpoViewKey.Parse(groupedId, [typeof(string), typeof(Guid)]);
+            Console.WriteLine($"View key {viewKeyParts[0]}, customer {viewKeyParts[1]}");
         }
 
         using (var rollback = OpenSpace(model, spaceConnectionString))

@@ -280,6 +280,9 @@ internal static class Diagnostics
     // Card P1.F5e.8b (owner 2026-11-30): delayed base-class fields are not built yet, so they fail closed instead of becoming ordinary columns.
     public static readonly DiagnosticDescriptor DelayedOnBaseClass = Error("SPO0181");
 
+    // Card P1.F5.12: [SpoNotCloned].
+    public static readonly DiagnosticDescriptor NotClonedOnKey = Error("SPO0192");
+
     // Card P1.F5b.9: [SpoNotVersioned].
     public static readonly DiagnosticDescriptor NotVersionedOnSystemField = Error("SPO0188");
 

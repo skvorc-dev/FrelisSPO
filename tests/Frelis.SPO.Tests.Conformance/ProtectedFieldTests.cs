@@ -131,6 +131,29 @@ public abstract class ProtectedFieldTests(ProviderFixture fixture) : Conformance
         public void Message(SpoTraceEvent id, string message) => Texts.Add(message);
     }
 
+    [ConformanceFact]
+    public void CloningAProtectedValueNeedsBothTheOptionAndReadAccess()
+    {
+        Guid sourceId;
+        using (var seed = Space(Model()))
+        {
+            var employee = seed.CreateObject<PfEmployee>();
+            employee.Name = "Original";
+            employee.Secret = Marker;
+            seed.CommitChanges();
+            sourceId = employee.Id;
+        }
+        using (var allowed = Space(Model()))
+        {
+            var source = Assert.IsType<PfEmployee>(allowed.GetObjectByKey<PfEmployee>(sourceId));
+            Assert.Null(allowed.Clone(source).Secret);
+            Assert.Equal(Marker, allowed.Clone(source, new SpoCloneOptions { IncludeProtected = true }).Secret);
+        }
+        using var denied = Space(Model(access: new DenySecret()));
+        var hidden = Assert.IsType<PfEmployee>(denied.GetObjectByKey<PfEmployee>(sourceId));
+        Assert.Null(denied.Clone(hidden, new SpoCloneOptions { IncludeProtected = true }).Secret);
+    }
+
     private SpoModel Model(ISpoProvider? provider = null, ISpoFieldAccess? access = null, bool subjectRequired = true, ISpoTrace? trace = null, bool tenants = false)
     {
         var builder = new SpoModelBuilder().AddModule<PfModule>().UseTablePrefix("pf_").UseTenantKeys(new FixedRoot(), TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(10));

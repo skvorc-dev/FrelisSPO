@@ -14,6 +14,12 @@ public sealed class SpoObjectSpaceException : Exception
 
     // SPO1009 (an update affected no row) is retired since S-10: that case is SpoConcurrencyException (SPO1017).
 
+    /// <summary>The source is deleted.</summary>
+    public const string CloneSourceRefused = "SPO1634";
+
+    /// <summary>A clone needs a valid application-assigned key from the key factory.</summary>
+    public const string CloneKeyRequired = "SPO1635";
+
     /// <summary>A call was made while another call on the same ObjectSpace was running.</summary>
     public const string ConcurrentUse = "SPO1010";
 

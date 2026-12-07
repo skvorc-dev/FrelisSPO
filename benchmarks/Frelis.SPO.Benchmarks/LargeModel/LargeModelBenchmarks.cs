@@ -102,7 +102,11 @@ public class SqliteFirstOpenBenchmarks
     }
 
     [GlobalCleanup]
-    public void Cleanup() => LargeModelSetup.DeleteSqliteFiles(_paths);
+    public void Cleanup()
+    {
+        _model.Dispose();
+        LargeModelSetup.DeleteSqliteFiles(_paths);
+    }
 }
 
 /// <summary>Opens an existing SQLite file that matches the model in <c>CheckOnly</c> mode (PERF-01).</summary>
@@ -140,7 +144,12 @@ public class SqliteCheckOnlyBenchmarks
     }
 
     [GlobalCleanup]
-    public void Cleanup() => LargeModelSetup.DeleteSqliteFiles(_paths);
+    public void Cleanup()
+    {
+        _check.Dispose();
+        _create.Dispose();
+        LargeModelSetup.DeleteSqliteFiles(_paths);
+    }
 }
 
 /// <summary>The first <c>OpenObjectSpace</c> on an empty PostgreSQL schema, <c>CreateOrCheck</c> (PERF-01). Needs <c>FRANKENSPO_PG</c>.</summary>

@@ -118,27 +118,16 @@ public sealed class SqliteConnectionPoolTests : IDisposable
     public void DisposingTheLayerPoolClosesEveryIdleConnectionAndTheFileCanBeDeleted()
     {
         var provider = new SqliteProvider();
-        var layer = ((ISpoLayerDatabase)provider).OpenLayerPool(ConnectionString);
-        using (Rent(provider, ConnectionString))
-        {
-        }
+        using var layer = ((ISpoLayerDatabase)provider).OpenLayerPool(ConnectionString);
+        SQLitePCL.sqlite3 handle;
+        using (var rented = Rent(provider, ConnectionString))
+            handle = rented.Pooled!.Connection.Handle!;
         Assert.Equal(1, provider.LayerPool(ConnectionString)!.IdleCount);
+        Assert.False(handle.IsClosed);
         layer.Dispose();
         Assert.Null(provider.LayerPool(ConnectionString));
-        Assert.DoesNotContain(Directory.GetFiles("/proc/self/fd").Select(SafeLink), l => l?.EndsWith(Path.GetFileName(_path), StringComparison.Ordinal) == true);
+        Assert.True(handle.IsClosed);
         File.Delete(_path);
-    }
-
-    private static string? SafeLink(string fd)
-    {
-        try
-        {
-            return new FileInfo(fd).LinkTarget;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
     }
 
     [Fact]
