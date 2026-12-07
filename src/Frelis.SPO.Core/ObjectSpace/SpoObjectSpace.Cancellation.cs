@@ -11,6 +11,7 @@ internal sealed partial class SpoObjectSpace
     private readonly CancellationToken requestAborted = options?.RequestAborted ?? default;
     private CancellationTokenSource? callSource; // only when the caller's token, the request-aborted token or the timeout can cancel
     private CancellationToken callToken;
+    private ITimer? callTimeoutTimer;
     private bool inCall;
     private bool cancelNext; // Cancel() with no call in flight: the next database call is cancelled, once
     private int cancelRequested; // Cancel() during the call in flight; read without the lock at every statement boundary
@@ -20,6 +21,9 @@ internal sealed partial class SpoObjectSpace
 
     /// <summary>True in a browser host, where a sync database call cannot run; a test sets it to cover the refusal.</summary>
     internal bool IsBrowserHost { get; set; } = OperatingSystem.IsBrowser();
+
+    /// <summary>The clock that schedules a call deadline. Tests supply a clock they can advance without waiting.</summary>
+    internal TimeProvider CallTimeoutClock { get; set; } = TimeProvider.System;
 
     /// <summary>The linked sources that exist right now: one while a cancellable call runs, none otherwise and none after dispose.</summary>
     internal int LiveCancellationSources => Volatile.Read(ref liveSources);
@@ -188,7 +192,14 @@ internal sealed partial class SpoObjectSpace
                     : CancellationTokenSource.CreateLinkedTokenSource(caller, linked);
                 Interlocked.Increment(ref liveSources);
                 if ((timeoutLeftTicks >= 0 ? TimeSpan.FromTicks(timeoutLeftTicks) : callTimeout) is { } timeout)
-                    callSource.CancelAfter(timeout < TimeSpan.Zero ? TimeSpan.Zero : timeout);
+                {
+                    var dueTime = timeout < TimeSpan.Zero ? TimeSpan.Zero : timeout;
+                    if (ReferenceEquals(CallTimeoutClock, TimeProvider.System))
+                        callSource.CancelAfter(dueTime);
+                    else
+                        callTimeoutTimer = CallTimeoutClock.CreateTimer(static state => CancelQuietly((CancellationTokenSource)state!),
+                            callSource, dueTime, Timeout.InfiniteTimeSpan);
+                }
                 callToken = callSource.Token;
             }
             else
@@ -215,6 +226,8 @@ internal sealed partial class SpoObjectSpace
         lock (cancelGate)
         {
             inCall = false;
+            callTimeoutTimer?.Dispose();
+            callTimeoutTimer = null;
             if (callSource is { } source)
             {
                 callSource = null;

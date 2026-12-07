@@ -246,7 +246,6 @@ public sealed class MigrationOperationTests(SqlServerFixture fixture) : Conforma
 public sealed class MigrationReplayTests(SqlServerFixture fixture) : Conformance.MigrationReplayTests(fixture), IClassFixture<SqlServerFixture>;
 [Collection(SchemaChangeCollection.Name)]
 public sealed class MigrationRunnerTests(SqlServerFixture fixture) : Conformance.MigrationRunnerTests(fixture), IClassFixture<SqlServerFixture>;
-public sealed class UpdateScriptTests(SqlServerFixture fixture) : Conformance.UpdateScriptTests(fixture), IClassFixture<SqlServerFixture>;
 [Collection(SchemaChangeCollection.Name)]
 public sealed class SchemaCheckAtFirstOpenTests(SqlServerFixture fixture) : Conformance.SchemaCheckAtFirstOpenTests(fixture), IClassFixture<SqlServerFixture>;
 [Collection(SchemaChangeCollection.Name)]

@@ -12,6 +12,7 @@ namespace Frelis.SPO.Tests.SqlServer;
 /// The counter batch on application connections that run with <c>XACT_ABORT ON</c> (D-59, D-87): the duplicate key of a series two
 /// savers start at once is caught without dooming the application's transaction, and the setting is back as it was.
 /// </summary>
+[Collection(LockTestCollection.Name)]
 public sealed class SqlServerCounterXactAbortTests(SqlServerFixture fixture) : ConformanceTests(fixture), IClassFixture<SqlServerFixture>
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
@@ -44,10 +45,12 @@ public sealed class SqlServerCounterXactAbortTests(SqlServerFixture fixture) : C
     {
         var model = Model();
         model.OpenObjectSpace().Dispose(); // creates the tables
+        CheckSchemaOnApplicationConnection(model);
         var connectionString = Db.ConnectionString;
 
         using var first = AppConnection(connectionString);
         using var second = AppConnection(connectionString);
+        var firstSession = Convert.ToInt16(Scalar(first, null, "SELECT @@SPID"), CultureInfo.InvariantCulture);
         var secondSession = Convert.ToInt16(Scalar(second, null, "SELECT @@SPID"), CultureInfo.InvariantCulture);
         using var firstTransaction = first.BeginTransaction();
         using var secondTransaction = second.BeginTransaction();
@@ -59,27 +62,37 @@ public sealed class SqlServerCounterXactAbortTests(SqlServerFixture fixture) : C
             space.CommitChanges();
         }
 
-        // The second saver starts the same series and waits for the first's new counter key.
+        using var limit = new CancellationTokenSource(Limit);
+        await using var watcher = new SqlConnection(connectionString);
+        await watcher.OpenAsync(limit.Token);
+        using var wait = watcher.CreateCommand();
+        wait.CommandText = "SELECT count(*) FROM sys.dm_exec_requests " +
+            "WHERE session_id = @second AND blocking_session_id = @first AND wait_type LIKE N'LCK[_]M[_]%'";
+        wait.Parameters.Add(new SqlParameter("@second", System.Data.SqlDbType.SmallInt) { Value = secondSession });
+        wait.Parameters.Add(new SqlParameter("@first", System.Data.SqlDbType.SmallInt) { Value = firstSession });
+
+        // The second saver starts the same series. Release the first transaction after SQL Server reports that it is blocking the second.
         var saving = Task.Run(() =>
         {
             using var space = model.OpenObjectSpace(second, secondTransaction);
             Invoice(space, "XA1");
             space.CommitChanges();
         });
-        using (var watcher = new SqlConnection(connectionString))
+        try
         {
-            watcher.Open();
-            var waited = DateTime.UtcNow;
-            while (Convert.ToInt32(Scalar(watcher, null, $"SELECT count(*) FROM sys.dm_os_waiting_tasks WHERE session_id = {secondSession}"), CultureInfo.InvariantCulture) == 0)
+            while (Convert.ToInt32(await wait.ExecuteScalarAsync(limit.Token), CultureInfo.InvariantCulture) == 0)
             {
                 Assert.False(saving.IsCompleted, saving.Exception?.ToString() ?? "the second saver did not wait for the first");
-                Assert.True(DateTime.UtcNow - waited < Limit, "the second saver never waited");
-                await Task.Yield();
+                await Task.WhenAny(saving, Task.Delay(10, limit.Token));
             }
+            firstTransaction.Commit();
         }
-
-        firstTransaction.Commit();
-        await saving.WaitAsync(Limit);
+        finally
+        {
+            if (firstTransaction.Connection is not null)
+                firstTransaction.Rollback();
+            await saving.WaitAsync(Limit);
+        }
 
         // The duplicate key was caught: the transaction is still committable and XACT_ABORT is on again.
         Assert.Equal(1, Convert.ToInt32(Scalar(second, secondTransaction, "SELECT XACT_STATE()"), CultureInfo.InvariantCulture));

@@ -326,25 +326,91 @@ public abstract class CancellationTests(ProviderFixture fixture) : ConformanceTe
 
     // ---- timeout and the request-aborted token ----
 
+    private sealed class DeadlineClock : TimeProvider
+    {
+        private long ticks;
+        private DeadlineTimer? latestTimer;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Assert.Equal(Timeout.InfiniteTimeSpan, period);
+            var timer = new DeadlineTimer(callback, state, Interlocked.Read(ref ticks) + dueTime.Ticks);
+            Volatile.Write(ref latestTimer, timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan span)
+        {
+            var now = Interlocked.Add(ref ticks, span.Ticks);
+            Volatile.Read(ref latestTimer)?.Fire(now);
+        }
+
+        private sealed class DeadlineTimer(TimerCallback callback, object? state, long due) : ITimer
+        {
+            private int finished;
+
+            internal void Fire(long now)
+            {
+                if (now >= due && Interlocked.Exchange(ref finished, 1) == 0)
+                    callback(state);
+            }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) => throw new NotSupportedException();
+
+            public void Dispose() => Interlocked.Exchange(ref finished, 1);
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+
     [ConformanceFact]
     public async Task ACallThatOutlivesThePerCallTimeoutIsCancelledAndALongLivedSpaceStillRunsAShortCall()
     {
         var model = Model();
         _ = Script;
-        // Three seconds: a short remote call on SQL Server went over one second under the parallel gate run (gate of #879, 2026-12-04).
-        await using var space = Db.OpenObjectSpace(model, new SpoObjectSpaceOptions { Timeout = TimeSpan.FromSeconds(3) });
+        var timeout = TimeSpan.FromSeconds(3);
+        var clock = new DeadlineClock();
+        await using var space = Db.OpenObjectSpace(model, new SpoObjectSpaceOptions { Timeout = timeout });
+        Core(space).CallTimeoutClock = clock;
         Item(space, "slow");
-        // The hook waits until the call's own token ends the wait: the timeout, and nothing else, cancels it.
-        Script.SavingAsync = async save => await Task.Delay(Timeout.InfiniteTimeSpan, save.CancellationToken);
+        var savingEntered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Script.SavingAsync = async save =>
+        {
+            savingEntered.TrySetResult(save.CancellationToken);
+            await Task.Delay(Timeout.InfiniteTimeSpan, save.CancellationToken);
+        };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.CommitChangesAsync());
+        var saving = space.CommitChangesAsync();
+        try
+        {
+            Assert.Same(savingEntered.Task, await Task.WhenAny(savingEntered.Task, saving).WaitAsync(TimeSpan.FromSeconds(30)));
+            var token = await savingEntered.Task;
+            clock.Advance(timeout - TimeSpan.FromTicks(1));
+            Assert.False(token.IsCancellationRequested);
+            clock.Advance(TimeSpan.FromTicks(1));
+            Assert.True(token.IsCancellationRequested);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => saving.WaitAsync(TimeSpan.FromSeconds(30)));
+        }
+        finally
+        {
+            if (!saving.IsCompleted)
+            {
+                space.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => saving.WaitAsync(TimeSpan.FromSeconds(30)));
+            }
+        }
+
         Assert.True(Core(space).LastCommitWasCancelled);
         Assert.Equal(0, Count());
         Assert.Equal(0, Core(space).LiveCancellationSources);
 
         // The ObjectSpace has now lived longer than its timeout; the limit is per call.
         Script.SavingAsync = null;
-        await Task.Delay(TimeSpan.FromMilliseconds(3200));
+        clock.Advance(timeout);
         await space.CommitChangesAsync();
         Assert.Equal(1, Count());
         Assert.Single(await space.Query<CnItem>().ToListAsync());

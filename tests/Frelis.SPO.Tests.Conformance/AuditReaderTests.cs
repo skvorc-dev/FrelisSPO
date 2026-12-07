@@ -48,9 +48,9 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
 {
     private sealed class FixedClock(DateTimeOffset start) : TimeProvider
     {
-        private DateTimeOffset current = start;
-        public override DateTimeOffset GetUtcNow() => current;
-        public void Advance(TimeSpan delta) => current += delta;
+        private long utcTicks = start.UtcTicks;
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref utcTicks), TimeSpan.Zero);
+        public void Advance(TimeSpan delta) => Interlocked.Add(ref utcTicks, delta.Ticks);
     }
 
     private sealed class FixedRoot(byte[] root) : ISpoTenantKeyProvider
@@ -252,8 +252,8 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         var definition = new SpoModelBuilder()
             .AddModule<AuditReaderTestModule>()
             .UseTimeProvider(clock)
-            // The background sealer runs on a real timer: out of the way, or it seals what the test is about to seal (card P1.F12.19c).
-            .UseAudit(SpoAuditLevel.Values, a => a.SealLag(TimeSpan.FromSeconds(30)).SealInterval(TimeSpan.FromDays(1)))
+            // The background worker honors the lag. The clock moves by five minutes in this test, so only the explicit seals can see these entries.
+            .UseAudit(SpoAuditLevel.Values, a => a.SealLag(TimeSpan.FromMinutes(10)))
             .Define();
 
         var provider = Db.CreateProvider();
@@ -275,7 +275,7 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
 
         // Seal batch 1
         clock.Advance(TimeSpan.FromMinutes(2));
-        var seal1 = await sys.Audit.SealAsync();
+        var seal1 = await sys.Audit.SealAsync(ignoreLag: true);
         Assert.True(seal1.EntriesSealed > 0);
 
         var cutoff = clock.GetUtcNow().UtcDateTime;
@@ -290,7 +290,7 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         await sys.CommitChangesAsync();
 
         clock.Advance(TimeSpan.FromMinutes(2));
-        var seal2 = await sys.Audit.SealAsync();
+        var seal2 = await sys.Audit.SealAsync(ignoreLag: true);
         Assert.True(seal2.EntriesSealed > 0);
 
         // Purge everything before cutoff (only seal 1 qualifies; seal 2 stays)

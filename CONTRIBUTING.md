@@ -14,6 +14,8 @@ The rules below apply from `10.0.0-preview.1` on.
   you wrote the change or have the right to submit it under the MIT licence. PRs from forks are checked for it.
 - Link your pull request to its issue. Maintain tests, public documentation, reproducible examples and the capability
   manifest alongside code changes.
+- Run `dotnet restore FrankenSPO.slnx --locked-mode` to check the committed dependency hashes. The repository uses nuget.org
+  for package restore, including on SDK installations that provide an offline library-packs directory.
 - Respect MIT and record third-party dependency and source provenance in `THIRD-PARTY-NOTICES.md`.
 - Do not submit private data, secret material or proprietary framework implementation code.
 - **Clean room:** write your change from public documentation and your own work. Never use source code,

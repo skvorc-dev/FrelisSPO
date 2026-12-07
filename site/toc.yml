@@ -18,6 +18,8 @@
   href: diagnostics.md
 - name: Retries and transient errors
   href: resilience.md
+- name: In the browser (WebAssembly)
+  href: browser.md
 - name: PostgreSQL
   href: postgresql.md
 - name: SQL Server

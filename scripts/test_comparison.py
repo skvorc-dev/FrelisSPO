@@ -72,9 +72,11 @@ class FeatureComparisonTests(unittest.TestCase):
 
     def test_validator_rejects_frankenspo_mismatch_with_features_json(self) -> None:
         data = copy.deepcopy(self.comparison)
+        features = copy.deepcopy(self.features)
+        features["features"]["views"] = "planned"
         planned_row = next(r for r in data["rows"] if r["frankenspo_feature_key"] == "views")
         planned_row["cells"]["frankenspo"]["value"] = "yes"
-        problems = validate_repository.check_feature_comparison(data, self.features)
+        problems = validate_repository.check_feature_comparison(data, features)
         self.assertTrue(any("expected 'no' from features.json" in p for p in problems), msg=str(problems))
 
     def test_generator_omits_section_whose_cells_are_all_not_verified(self) -> None:

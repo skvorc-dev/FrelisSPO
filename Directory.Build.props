@@ -25,6 +25,8 @@
     <PackageTags>orm;sqlite;postgresql;source-generator</PackageTags>
     <!-- D-104: every package, direct and transitive, is pinned with its hash in packages.lock.json; CI (CI=true) restores in locked mode. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The SDK adds library-packs after NuGet source configuration. Keep locked package hashes tied to nuget.org. -->
+    <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 

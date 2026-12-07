@@ -24,6 +24,11 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
 
     private readonly RecordingTrace trace = new();
 
+    private sealed class CacheClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch;
+    }
+
     private sealed class Env(SpoModelDefinition definition, ISpoObjectSpaceFactory factory, ISpoSecurity security, bool external) : IDisposable
     {
         internal SpoModelDefinition Definition { get; } = definition;
@@ -41,7 +46,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
     // Clerk: Read | Write on QfDoc where Amount < 100 (no Create, no Delete, no Restore, no Secret write); Read on QfShared where Level < 5.
     // Creator: Read | Create on QfDoc where Amount < 100 (no Write, no Delete).
     // Reader: Read on QfShared only.
-    private async Task<Env> MakeAsync(SecurityCase shape)
+    private async Task<Env> MakeAsync(SecurityCase shape, TimeProvider? clock = null)
     {
         var definition = new SpoModelBuilder().UseSecurity(o =>
         {
@@ -57,7 +62,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
                 r.Add("Wg.Creator").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Create, d => d.Amount < 100);
                 r.Add("Wg.Reader").Allow<QfShared>(SpoOperations.Read);
             });
-        }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace).Define();
+        }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace).UseTimeProvider(clock ?? TimeProvider.System).Define();
         var provider = NewProvider();
         var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
         var security = SpoSecurity.Create(definition, factory);
@@ -342,7 +347,8 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
     [InlineData(SecurityCase.External)]
     public async Task CanAsyncAgreesWithWriteGateOnTenPreparedCases(SecurityCase shape)
     {
-        using var env = await MakeAsync(shape);
+        // Cache freshness must stay constant between warming the cache and counting statements.
+        using var env = await MakeAsync(shape, new CacheClock());
         var manager = await ActorAsync(env, ["Wg.Manager"], ["Wg.Manager"]);
         var clerk = await ActorAsync(env, ["Wg.Clerk"], ["Wg.Clerk"]);
         var creator = await ActorAsync(env, ["Wg.Creator"], ["Wg.Creator"]);

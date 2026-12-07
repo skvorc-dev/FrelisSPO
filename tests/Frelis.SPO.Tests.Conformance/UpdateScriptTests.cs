@@ -365,18 +365,41 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
         Assert.Equal(3, runs);
     }
 
+    protected static readonly TimeSpan ConcurrentUpdateLimit = TimeSpan.FromSeconds(30);
+
+    private sealed class PausedUpdateScript : ISpoUpdateScript
+    {
+        private int runs;
+        public int Runs => Volatile.Read(ref runs);
+        public TaskCompletionSource<ISpoObjectSpace> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string Id => "race-fix";
+        public string Description => "Test script held during a concurrent update";
+        public int Order => 1;
+        public SpoUpdatePhase Phase => SpoUpdatePhase.AfterSchema;
+
+        public void Run(SpoUpdateContext context) => throw new NotSupportedException("This script is for the async update test.");
+
+        public async Task RunAsync(SpoUpdateContext context, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref runs);
+            Entered.TrySetResult(context.ObjectSpace);
+            await Release.Task.WaitAsync(cancellationToken);
+            AddNote(context, "once");
+        }
+    }
+
+    // SQL Server can report the real lock wait. The shared test always starts the contender while the first script holds the lock.
+    protected virtual Task ObserveConcurrentUpdateAsync(ISpoObjectSpace lockHolder, Task contender) => Task.CompletedTask;
+
     [ConformanceFact]
     public async Task TwoConcurrentUpdatesWaitOnTheUpdateLockAndRunTheScriptOnce()
     {
         InstallRelease1();
-        var scriptRuns = 0;
+        var script = new PausedUpdateScript();
         var seederRuns = 0;
-        UpdateNoteModule.Scripts.Value = [Script("race-fix", 1, SpoUpdatePhase.AfterSchema, c =>
-        {
-            Interlocked.Increment(ref scriptRuns);
-            Thread.Sleep(150);
-            AddNote(c, "once");
-        })];
+        UpdateNoteModule.Scripts.Value = [script];
         UpdateNoteModule.SeederList.Value = [new TestSeeder("race-seed", c =>
         {
             Interlocked.Increment(ref seederRuns);
@@ -386,10 +409,26 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
         var model2 = Builder(false).Build(NewProvider());
 
         var first = Task.Run(() => Db.ApplyMigrationsAsync(model1));
-        var second = Task.Run(() => Db.ApplyMigrationsAsync(model2));
-        await Task.WhenAll(first, second);
+        var second = Task.CompletedTask;
+        try
+        {
+            Assert.Same(script.Entered.Task, await Task.WhenAny(script.Entered.Task, first).WaitAsync(ConcurrentUpdateLimit));
+            var contenderStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            second = Task.Run(() =>
+            {
+                contenderStarted.SetResult();
+                return Db.ApplyMigrationsAsync(model2);
+            });
+            await contenderStarted.Task.WaitAsync(ConcurrentUpdateLimit);
+            await ObserveConcurrentUpdateAsync(await script.Entered.Task, second);
+        }
+        finally
+        {
+            script.Release.TrySetResult();
+            await Task.WhenAll(first, second).WaitAsync(ConcurrentUpdateLimit);
+        }
 
-        Assert.Equal(1, scriptRuns);
+        Assert.Equal(1, script.Runs);
         Assert.Equal(1, seederRuns);
         Assert.Equal(2, Count("UpdateNote"));
         Assert.Equal(2, Count(RecordTable));
