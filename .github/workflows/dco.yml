@@ -7,7 +7,7 @@ permissions:
 jobs:
   sign-off:
     # Only external contributions (PRs from forks) must be signed off (D-22).
-    if: github.event.pull_request.head.repo.full_name != github.repository
+    if: github.repository == 'skvorc-dev/FrelisSPO' && (github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     steps:
       - name: Check Signed-off-by on every commit

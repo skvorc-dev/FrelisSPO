@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   docs:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,6 +21,7 @@ jobs:
       - run: python scripts/validate_repository.py
   # GitHub service containers run on Linux runners only, so the PostgreSQL tests have their own job. Elsewhere they skip (no server).
   postgresql:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -50,7 +52,7 @@ jobs:
   # connection string is in the repository. The container needs Microsoft's licence terms accepted: the job runs only when the
   # repository variable MSSQL_ACCEPT_EULA is set to Y, which is the owner's decision, and is skipped until then.
   sqlserver:
-    if: vars.MSSQL_ACCEPT_EULA == 'Y'
+    if: github.repository == 'skvorc-dev/FrelisSPO' && (vars.MSSQL_ACCEPT_EULA == 'Y')
     runs-on: ubuntu-latest
     env:
       FRANKENSPO_MSSQL_REQUIRED: '1'
@@ -79,6 +81,7 @@ jobs:
         run: dotnet test tests/Frelis.SPO.Tests.SqlServer --configuration Release --no-build
 
   package-smoke:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
     runs-on: ubuntu-latest
     services:
       postgres:

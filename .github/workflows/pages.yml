@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -6,7 +6,7 @@ permissions:
 jobs:
   dependency-review:
     # Needs GitHub Advanced Security on private repositories; NU1903 in the build still fails on vulnerable packages.
-    if: ${{ !github.event.repository.private }}
+    if: github.repository == 'skvorc-dev/FrelisSPO' && !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

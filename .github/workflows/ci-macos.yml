@@ -11,6 +11,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
+    # Public repository only: the private development repository runs no GitHub CI (its merge gate runs elsewhere).
+    if: github.repository == 'skvorc-dev/FrelisSPO'
     uses: ./.github/workflows/build.yml
     with:
       os: macos-latest

@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   benchmark-gate:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
