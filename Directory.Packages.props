@@ -9,7 +9,7 @@
   <ItemGroup Label="Shipped: provider drivers">
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageVersion Include="Npgsql" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup Label="Shipped: hosting (D-85, P1.F9.3a, P1.F9.3b)">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
