@@ -1,0 +1,1 @@
+SELECT "Id", "Word", "Code", "Title", "Plain" FROM "Word" WHERE (("Code" IS NOT DISTINCT FROM @p0) AND ("Code" IS NOT NULL AND left("Code", length(@p1)) COLLATE "C" = (@p1) COLLATE "C")) ORDER BY "Word" COLLATE "spo_hr_hr" ASC, "Plain" COLLATE "C" DESC NULLS LAST, "Id" ASC LIMIT @p2

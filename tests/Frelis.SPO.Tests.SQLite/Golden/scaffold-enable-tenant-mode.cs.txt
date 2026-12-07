@@ -1,0 +1,15 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using System;
+using Frelis.SPO.Abstractions.Migrations;
+
+namespace Migrations;
+
+[SpoMigration("app", 2, "EnableTenantMode")]
+public sealed class EnableTenantMode : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+#error Fill in the tenant that owns the existing rows in existingRows, then delete this line.
+        m.EnableTenantMode(existingRows: Guid.Empty, "TenantId", ["TnCustomer", "TnTag", "TnOrder", "TnPassport", "TnCustomerTags"]);
+    }
+}

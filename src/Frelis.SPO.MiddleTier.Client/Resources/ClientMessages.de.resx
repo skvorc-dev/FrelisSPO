@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+    <data name="SyncTokenMissing" xml:space="preserve">
+    <value>Ein synchroner Aufruf braucht AccessTokenSync: der Client wartet nie auf den asynchronen Token-Callback (SPO1241). Setzen Sie AccessTokenSync oder nutzen Sie die asynchrone Form.</value>
+  </data>
+  <data name="Redirected" xml:space="preserve">
+    <value>Der Server antwortete mit einer Weiterleitung (HTTP {0}); der Client folgt keiner, damit das Token an der Basisadresse bleibt (SPO1242).</value>
+  </data>
+  <data name="ResponseTooLarge" xml:space="preserve">
+    <value>Eine Antwort ist länger als die Grenze von {0} Bytes (MaxResponseBytes) und wurde nicht gelesen (SPO1243).</value>
+  </data>
+  <data name="Unreachable" xml:space="preserve">
+    <value>Der Server war nicht erreichbar oder die Verbindung brach vor einer Antwort ab (SPO1244).</value>
+  </data>
+  <data name="UnexpectedAnswer" xml:space="preserve">
+    <value>Der Server antwortete mit HTTP {0} und einer Antwort, die keine Middle-Tier-Antwort ist (SPO1244).</value>
+  </data>
+  <data name="NotCommitted" xml:space="preserve">
+    <value>Der Commit fand nicht statt: der Server hat keinen Commit zu dieser Anfrage-ID und lehnt künftig einen ab (SPO1223). Nichts wurde gespeichert; committen Sie erneut.</value>
+  </data>
+  <data name="ServerRefused" xml:space="preserve">
+    <value>Der Server lehnte die Anfrage mit {0} ab (HTTP {1}).</value>
+  </data>
+  <data name="BaseAddressInvalid" xml:space="preserve">
+    <value>Die Basisadresse muss eine absolute http- oder https-Adresse der Middle-Tier-Route sein (SPO1240).</value>
+  </data>
+  <data name="HttpNotAllowed" xml:space="preserve">
+    <value>Eine http-Basisadresse sendet das Token im Klartext; nutzen Sie https oder setzen Sie AllowInsecureHttp für einen lokalen Entwicklungsserver (SPO1240).</value>
+  </data>
+  <data name="LimitInvalid" xml:space="preserve">
+    <value>MaxResponseBytes und Timeout müssen positiv und SessionCacheDuration darf nicht negativ sein (SPO1240).</value>
+  </data>
+  <data name="HandlerRedirects" xml:space="preserve">
+    <value>Ein übergebener Handler folgt Weiterleitungen (AllowAutoRedirect) und würde das Token an eine andere Adresse senden; setzen Sie AllowAutoRedirect auf false (SPO1240).</value>
+  </data>
+  <data name="ActionNameInvalid" xml:space="preserve">
+    <value>Der Name einer Serveraktion muss mit einem ASCII-Buchstaben beginnen und darf danach höchstens 63 ASCII-Buchstaben, Ziffern, Unterstriche, Punkte oder Bindestriche enthalten.</value>
+  </data>
+  <data name="ActionRequestIdInvalid" xml:space="preserve">
+    <value>Die Anfrage-ID einer Serveraktion muss eine UUIDv7 sein (Guid.CreateVersion7()).</value>
+  </data>
+  <data name="ActionTypeUnknown" xml:space="preserve">
+    <value>Der JSON-Kontext, der RunServerActionAsync übergeben wird, enthält den Typ '{0}' nicht: Fügen Sie ihn mit [JsonSerializable] hinzu.</value>
+  </data>
+  <data name="ClientAlreadyAdded" xml:space="preserve">
+    <value>AddSpoMiddleTierClient wurde für diese Dienstsammlung bereits aufgerufen; rufen Sie es einmal auf, da ein zweiter Aufruf stillschweigend ignoriert würde, und setzen Sie alle Optionen in der Konfigurationsaktion.</value>
+  </data>
+</root>

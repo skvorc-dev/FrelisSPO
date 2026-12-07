@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM (SELECT 1 FROM "HqDocument" AS "h" WHERE ("h"."spo_type" IN ('4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa03'::uuid, '4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa04'::uuid, '4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa05'::uuid))) AS t

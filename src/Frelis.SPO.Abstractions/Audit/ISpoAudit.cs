@@ -1,0 +1,112 @@
+using System.Runtime.Versioning;
+using Frelis.SPO.Abstractions.Entities;
+
+namespace Frelis.SPO.Abstractions.Audit;
+
+/// <summary>
+/// Audit trail operations on an ObjectSpace: reading history, decrypting protected values, purging sealed ranges,
+/// sealing and verifying the tamper-evident chain, and reconstructing or reverting historical states (D-92, cards P1.F15.10/13/11).
+/// </summary>
+/// <remarks>
+/// Experimental (D-64). Reading requires <see cref="SpoAuditPermission.Read"/> (or a system ObjectSpace); decrypting requires
+/// <see cref="SpoAuditPermission.Decrypt"/> (or a system ObjectSpace); <see cref="Purge"/>, <see cref="Seal"/>, and
+/// <see cref="Verify"/> require a system ObjectSpace.
+/// </remarks>
+public interface ISpoAudit
+{
+    /// <summary>Reads the audit history of <paramref name="obj"/>, newest first, with values in shown form.</summary>
+    [UnsupportedOSPlatform("browser")]
+    IReadOnlyList<SpoAuditEntry> ForObject(SPOLiteObject obj, bool includeAggregated = false);
+
+    /// <summary>Async twin of <see cref="ForObject"/>.</summary>
+    Task<IReadOnlyList<SpoAuditEntry>> ForObjectAsync(SPOLiteObject obj, bool includeAggregated = false, CancellationToken cancellationToken = default);
+
+    /// <summary>Starts a filtered query over audit entries.</summary>
+    SpoAuditQuery Query();
+
+    /// <summary>Reads the level-Reads audit entries that returned row <paramref name="key"/> of <typeparamref name="T"/>.</summary>
+    [UnsupportedOSPlatform("browser")]
+    IReadOnlyList<SpoAuditReadEntry> ReadsOf<T>(SpoKeyValue key) where T : SPOLiteObject;
+
+    /// <summary>Async twin of <see cref="ReadsOf{T}"/>.</summary>
+    Task<IReadOnlyList<SpoAuditReadEntry>> ReadsOfAsync<T>(SpoKeyValue key, CancellationToken cancellationToken = default) where T : SPOLiteObject;
+
+    /// <summary>
+    /// Returns copies of <paramref name="entries"/> with protected and masked values decrypted (or marked erased when a key was destroyed),
+    /// and writes one <see cref="SpoAuditKind.AuditDecrypt"/> entry for the call.
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    IReadOnlyList<SpoAuditEntry> Decrypt(IEnumerable<SpoAuditEntry> entries);
+
+    /// <summary>Async twin of <see cref="Decrypt"/>.</summary>
+    Task<IReadOnlyList<SpoAuditEntry>> DecryptAsync(IEnumerable<SpoAuditEntry> entries, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Purges whole sealed ranges older than <paramref name="olderThanUtc"/> (system ObjectSpace only), writing an
+    /// <see cref="SpoAuditKind.AuditPurge"/> entry and a purge seal in the same transaction.
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    SpoAuditPurgeResult Purge(DateTime olderThanUtc);
+
+    /// <summary>Async twin of <see cref="Purge"/>.</summary>
+    Task<SpoAuditPurgeResult> PurgeAsync(DateTime olderThanUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Seals pending audit entries on demand (system ObjectSpace only). Pass <paramref name="ignoreLag"/> = true only when
+    /// writes have stopped (e.g. tests or maintenance).
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    SpoAuditSealResult Seal(bool ignoreLag = false);
+
+    /// <summary>Async twin of <see cref="Seal"/>.</summary>
+    Task<SpoAuditSealResult> SealAsync(bool ignoreLag = false, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Verifies entry hashes, <c>entries_hash</c>, sequence continuity, and HMAC seal chain (system ObjectSpace only),
+    /// and writes one <see cref="SpoAuditKind.AuditVerify"/> entry with the summary.
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    SpoAuditVerifyReport Verify(DateTime? fromUtc = null, DateTime? toUtc = null);
+
+    /// <summary>Async twin of <see cref="Verify"/>.</summary>
+    Task<SpoAuditVerifyReport> VerifyAsync(DateTime? fromUtc = null, DateTime? toUtc = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reconstructs the state of <paramref name="obj"/> at <paramref name="atUtc"/> by walking value entries backwards.
+    /// Returns null when the object was created after <paramref name="atUtc"/>.
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    SpoAuditSnapshot<T>? GetStateAt<T>(T obj, DateTime atUtc) where T : SPOLiteObject;
+
+    /// <summary>Async twin of <see cref="GetStateAt{T}"/>.</summary>
+    Task<SpoAuditSnapshot<T>?> GetStateAtAsync<T>(T obj, DateTime atUtc, CancellationToken cancellationToken = default) where T : SPOLiteObject;
+
+    /// <summary>
+    /// Applies the old values of an <see cref="SpoAuditKind.Update"/> commit (<paramref name="transactionId"/>) onto the live tracked
+    /// <paramref name="obj"/> so the next commit saves it as <see cref="SpoAuditKind.Revert"/> through normal hooks and gates.
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    void Revert<T>(T obj, Guid transactionId, bool force = false) where T : SPOLiteObject;
+
+    /// <summary>Async twin of <see cref="Revert{T}"/>.</summary>
+    Task RevertAsync<T>(T obj, Guid transactionId, bool force = false, CancellationToken cancellationToken = default) where T : SPOLiteObject;
+
+    /// <summary>
+    /// Enqueues a custom application audit entry (<see cref="SpoAuditKind.Custom"/>) to be written atomically with the ObjectSpace's next
+    /// <c>CommitChanges</c>, sharing its transaction id (D-92, card P1.F15.15). Cleared on <c>Rollback</c>.
+    /// </summary>
+    /// <param name="code">Stable event code: 1–128 ASCII letters, digits, dots (<c>.</c>), or hyphens (<c>-</c>).</param>
+    /// <param name="message">Optional readable message (control characters removed, capped to fit the reason column; must not contain personal data).</param>
+    /// <param name="about">Optional tracked entity this event is about (recorded by entity id and key).</param>
+    void Write(string code, string? message = null, SPOLiteObject? about = null);
+
+    /// <summary>
+    /// Writes a custom application audit entry (<see cref="SpoAuditKind.Custom"/>) immediately in its own short transaction
+    /// (or joins an active <c>ExecuteInTransaction</c> block) (D-92, card P1.F15.15).
+    /// </summary>
+    [UnsupportedOSPlatform("browser")]
+    void WriteNow(string code, string? message = null, SPOLiteObject? about = null);
+
+    /// <summary>Async twin of <see cref="WriteNow"/>.</summary>
+    Task WriteAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default);
+}

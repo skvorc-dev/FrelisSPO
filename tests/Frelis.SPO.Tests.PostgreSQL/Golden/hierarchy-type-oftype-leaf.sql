@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "spo_type", "Name", "Pages", "Genre", "Weight" FROM "HtItem" WHERE (("spo_type" = '4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fb05'::uuid) AND ("IsDeleted" IS NOT DISTINCT FROM @p0)) LIMIT @p1

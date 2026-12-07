@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Text", "Amount", "Folder" FROM "QfNote" WHERE "TenantId" = $p0 AND ((("Text" IS $p1) AND (("CreatedBy" IS $p2) AND ("Amount" < $p3)))) ORDER BY "Id" ASC NULLS FIRST LIMIT $p4

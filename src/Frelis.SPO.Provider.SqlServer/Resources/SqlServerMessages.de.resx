@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ServerNotSupported" xml:space="preserve">
+    <value>FrankenSPO benötigt SQL Server 2022 (Version 16) oder neuer, Azure SQL-Datenbank oder Azure SQL Managed Instance. Dieser Server meldet Version {0} und Engine-Edition {1}. Verwenden Sie einen unterstützten Server.</value>
+  </data>
+  <data name="ReadCommittedSnapshotOff" xml:space="preserve">
+    <value>READ_COMMITTED_SNAPSHOT ist in dieser Datenbank ausgeschaltet; FrankenSPO benötigt es eingeschaltet. Schalten Sie es mit ALTER DATABASE ... SET READ_COMMITTED_SNAPSHOT ON ein, oder lassen Sie FrankenSPO die Datenbank erstellen.</value>
+  </data>
+  <data name="SnapshotIsolationOff" xml:space="preserve">
+    <value>Snapshot-Isolation ist in dieser Datenbank nicht erlaubt; FrankenSPO benötigt sie. Schalten Sie sie mit ALTER DATABASE ... SET ALLOW_SNAPSHOT_ISOLATION ON ein, oder lassen Sie FrankenSPO die Datenbank erstellen.</value>
+  </data>
+  <data name="CompatibilityLevelTooLow" xml:space="preserve">
+    <value>Der Kompatibilitätsgrad der Datenbank ist {0}; FrankenSPO benötigt 160 oder höher. Erhöhen Sie ihn mit ALTER DATABASE ... SET COMPATIBILITY_LEVEL = 160.</value>
+  </data>
+  <data name="SessionOptionOff" xml:space="preserve">
+    <value>Die Sitzungsoption {0} ist auf dieser Verbindung ausgeschaltet; FrankenSPO benötigt sie eingeschaltet (gefilterte Indizes hängen davon ab). Schalten Sie sie weder im Verbindungs-Hook noch auf einer übergebenen Verbindung aus.</value>
+  </data>
+  <data name="SessionOptionOn" xml:space="preserve">
+    <value>Die Sitzungsoption {0} ist auf dieser Verbindung eingeschaltet; FrankenSPO benötigt sie ausgeschaltet (gefilterte Indizes hängen davon ab). Schalten Sie sie weder im Verbindungs-Hook noch auf einer übergebenen Verbindung ein.</value>
+  </data>
+  <data name="MultipleActiveResultSets" xml:space="preserve">
+    <value>Die Verbindungszeichenfolge schaltet mehrere aktive Resultsets ein; FrankenSPO unterstützt das nicht. Entfernen Sie MultipleActiveResultSets aus der Verbindungszeichenfolge.</value>
+  </data>
+  <data name="DatabaseCollation" xml:space="preserve">
+    <value>Die Sortierung der Datenbank ist '{0}'; FrankenSPO benötigt Latin1_General_100_BIN2. Eine vorhandene Datenbank wird nie geändert: Erstellen Sie eine neue Datenbank mit dieser Sortierung, oder lassen Sie FrankenSPO sie erstellen.</value>
+  </data>
+  <data name="DatabaseMissing" xml:space="preserve">
+    <value>Die Datenbank existiert nicht. FrankenSPO erstellt sie in den Schemamodi CreateOrCheck und Migrate, wenn der Provider eine Verbindungszeichenfolge erhalten hat; andernfalls erstellen Sie sie zuerst.</value>
+  </data>
+  <data name="DatabaseNameMissing" xml:space="preserve">
+    <value>Die Verbindungszeichenfolge nennt keine Datenbank; FrankenSPO kann daher keine erstellen. Ergänzen Sie Initial Catalog in der Verbindungszeichenfolge.</value>
+  </data>
+  <data name="DecimalPrecisionMissing" xml:space="preserve">
+    <value>Die Spalte '{1}' der Tabelle '{0}' ist ein decimal ohne deklarierte Genauigkeit, die SQL Server benötigt. Deklarieren Sie sie mit [SpoPrecision(precision, scale)]; die Genauigkeit darf höchstens 28 sein.</value>
+  </data>
+  <data name="DecimalPrecisionTooLarge" xml:space="preserve">
+    <value>Die Spalte '{1}' der Tabelle '{0}' deklariert eine decimal-Genauigkeit von {2}; auf SQL Server darf die Genauigkeit höchstens 28 sein, damit jeder Wert in ein .NET-decimal passt. Verringern Sie sie in [SpoPrecision].</value>
+  </data>
+  <data name="ConnectionHookFailed" xml:space="preserve">
+    <value>Der Verbindungs-Hook der Anwendung ist fehlgeschlagen; die Verbindung wurde geschlossen und nichts wurde darauf ausgeführt.</value>
+  </data>
+  <data name="ConnectionFactoryReturnedNull" xml:space="preserve">
+    <value>Die Verbindungs-Factory hat keine Verbindung zurückgegeben.</value>
+  </data>
+  <data name="ConnectionStringNotUsed" xml:space="preserve">
+    <value>Der SQL Server-Provider hat seine Verbindungszeichenfolge oder Verbindungs-Factory bei der Erstellung erhalten; übergeben Sie hier keine Verbindungszeichenfolge.</value>
+  </data>
+  <data name="NotSqlServerModel" xml:space="preserve">
+    <value>Das Modell wurde nicht mit dem SQL Server-Provider erstellt.</value>
+  </data>
+  <data name="MigrateOnApplicationConnection" xml:space="preserve">
+    <value>Migrationen werden nicht auf der Verbindung der Anwendung angewendet; verwenden Sie ApplyMigrations auf einer Verbindung, die FrankenSPO öffnet.</value>
+  </data>
+  <data name="IndexKeyTooLarge" xml:space="preserve">
+    <value>Der Schlüssel oder eindeutige Index der Tabelle '{0}' auf ({1}) kann {2} Bytes belegen; SQL Server erlaubt {3}. Eine Textspalte in einem Schlüssel oder Index zählt 900 Bytes (450 Zeichen). Verwenden Sie darin weniger oder kleinere Spalten.</value>
+  </data>
+  <data name="EnumNameTooLong" xml:space="preserve">
+    <value>Die Spalte '{1}' der Tabelle '{0}' speichert ein Enum als Text, und einer seiner Membernamen ist länger als die {2} Zeichen, die die Spalte auf SQL Server aufnimmt. Kürzen Sie den Namen, oder speichern Sie das Enum als Zahl.</value>
+  </data>
+  <data name="KeyColumnRequired" xml:space="preserve">
+    <value>Die Tabelle '{0}' benötigt für diesen Vorgang einen Primärschlüssel.</value>
+  </data>
+  <data name="KeyValueCountMismatch" xml:space="preserve">
+    <value>Die Tabelle '{0}' hat {1} Schlüsselspalten, aber {2} Schlüsselwerte wurden angegeben.</value>
+  </data>
+  <data name="ValueCountMismatch" xml:space="preserve">
+    <value>Die Tabelle '{0}' hat {1} Spalten, aber {2} Werte wurden angegeben.</value>
+  </data>
+  <data name="UnknownColumn" xml:space="preserve">
+    <value>Die Tabelle '{0}' hat keine Spalte '{1}'.</value>
+  </data>
+  <data name="IndexColumnUnbounded" xml:space="preserve">
+    <value>Der Index '{0}' der Tabelle '{1}' liegt auf der Textspalte '{2}', die keine Länge hat. SQL Server speichert eine solche Spalte als nvarchar(max) und kann sie nicht indizieren. Geben Sie der Spalte eine Länge oder nehmen Sie sie aus dem Index.</value>
+  </data>
+  <data name="TransactionDoomed" xml:space="preserve">
+    <value>Die SQL-Server-Transaktion ist nicht mehr verwendbar und kann nicht auf einen Sicherungspunkt zurückgesetzt werden.</value>
+  </data>
+  <data name="AuditTableAppendOnly" xml:space="preserve">
+    <value>Eine Audit-Tabelle erlaubt nur das Anfügen (SPO1381): Das Ändern oder Löschen wurde abgelehnt und die Transaktion zurückgerollt.</value>
+  </data>
+</root>

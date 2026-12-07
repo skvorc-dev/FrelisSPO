@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <ProjectReference Include="../../src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

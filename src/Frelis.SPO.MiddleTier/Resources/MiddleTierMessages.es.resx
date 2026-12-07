@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuthenticationMissing" xml:space="preserve">
+    <value>La capa intermedia necesita un esquema de autenticación: cada solicitud debe venir de un usuario autenticado. Añada el inicio de sesión de la aplicación (por ejemplo AddAuthentication().AddJwtBearer()) antes de MapSpoMiddleTier.</value>
+  </data>
+  <data name="IdentityMappingMissing" xml:space="preserve">
+    <value>La capa intermedia necesita MapIdentity: construye el usuario, los roles, el inquilino y las empresas de una solicitud a partir del usuario validado.</value>
+  </data>
+  <data name="AnonymousOutsideDevelopment" xml:space="preserve">
+    <value>AllowAnonymousInDevelopment solo funciona en el entorno Development; este entorno es '{0}'.</value>
+  </data>
+  <data name="ExposedClassUnknown" xml:space="preserve">
+    <value>La clase expuesta '{0}' no es una entidad del modelo que sirve la capa intermedia.</value>
+  </data>
+  <data name="ExposedSecurityTable" xml:space="preserve">
+    <value>La capa intermedia se niega a exponer '{0}': la raíz de su jerarquía es una tabla de seguridad, y las tablas de seguridad nunca se sirven a distancia.</value>
+  </data>
+  <data name="MiddleTierNotAdded" xml:space="preserve">
+    <value>MapSpoMiddleTier necesita AddSpoMiddleTier en la colección de servicios.</value>
+  </data>
+  <data name="DefaultLayerMissing" xml:space="preserve">
+    <value>La capa intermedia sirve la capa de datos predeterminada, y AddSpo no registró ninguna.</value>
+  </data>
+  <data name="RequestLogMissing" xml:space="preserve">
+    <value>La capa intermedia necesita el registro de solicitudes para su ruta de commit: llame a UseMiddleTierRequestLog() en el SpoModelBuilder del modelo servido, para que sus migraciones creen la tabla de sistema spo_requests.</value>
+  </data>
+  <data name="CursorKeysMissing" xml:space="preserve">
+    <value>El nivel intermedio firma los cursores keyset con las claves de cursor de la capa de datos, y en el entorno '{0}' no hay ninguna configurada (la clave aleatoria del proceso haría fallar los cursores en otra instancia del servidor o tras un reinicio). Llame a UseCursorKeys en SpoHostingOptions o SpoModelBuilder con uno a ocho secretos de 32 a 1 024 bytes.</value>
+  </data>
+  <data name="ActionNameInvalid" xml:space="preserve">
+    <value>El nombre de una acción de servidor debe empezar por una letra ASCII y seguir con un máximo de 63 letras ASCII, dígitos, guiones bajos, puntos o guiones.</value>
+  </data>
+  <data name="ActionNameMapped" xml:space="preserve">
+    <value>La acción de servidor '{0}' ya está registrada.</value>
+  </data>
+  <data name="ActionPolicyMissing" xml:space="preserve">
+    <value>La acción de servidor '{0}' no tiene directiva de autorización: pase a MapAction el nombre de una directiva de autorización de ASP.NET Core.</value>
+  </data>
+  <data name="AuthorizationMissing" xml:space="preserve">
+    <value>La capa intermedia registra acciones de servidor, pero no hay servicios de autorización registrados: llame a AddAuthorization() y añada las directivas que nombran las acciones.</value>
+  </data>
+  <data name="ActionPolicyUnknown" xml:space="preserve">
+    <value>La acción de servidor '{0}' nombra la directiva de autorización '{1}', que no está registrada: añádala con AddAuthorization().</value>
+  </data>
+  <data name="ActionTypeIsEntity" xml:space="preserve">
+    <value>La acción de servidor '{0}' rechaza el tipo '{1}': los argumentos y el resultado de una acción son tipos de transferencia de datos, nunca una clase de entidad ni un tipo que la contenga.</value>
+  </data>
+  <data name="ActionTypeUnknown" xml:space="preserve">
+    <value>La acción de servidor '{0}' necesita el tipo '{1}' en el contexto JSON pasado a MapAction: añádalo con [JsonSerializable].</value>
+  </data>
+  <data name="MiddleTierAlreadyAdded" xml:space="preserve">
+    <value>AddSpoMiddleTier ya se llamó en esta colección de servicios; llámelo una sola vez y establezca todas las opciones en su acción de configuración.</value>
+  </data>
+  <data name="SecurityServiceMissing" xml:space="preserve">
+    <value>El modelo servido utiliza seguridad (UseSecurity), pero no se ha creado ningún servicio de seguridad para él (SPO1370). Créelo con SpoSecurity.Create o regístrelo con AddSpoSecurity antes de iniciar la capa intermedia.</value>
+  </data>
+  <data name="ContextItemKeyInvalid" xml:space="preserve">
+    <value>La clave '{0}' de un elemento de contexto no está permitida (SPO1245): una clave tiene de 1 a 128 caracteres, no está en blanco y no empieza por 'spo.'.</value>
+  </data>
+  <data name="ContextItemTypeRefused" xml:space="preserve">
+    <value>El elemento de contexto '{0}' no se puede compartir con el cliente (SPO1245). Un valor compartido es un bool, int, long, decimal, string, Guid, DateTimeOffset o DateOnly, o un HashSet, FrozenSet o ImmutableHashSet de string, Guid o int con el comparador predeterminado (ordinal), sin null.</value>
+  </data>
+  <data name="SharedItemsTooLarge" xml:space="preserve">
+    <value>Los elementos de contexto compartidos superan un límite en '{0}' (SPO1246): como máximo {1} elementos y {2} bytes, el valor de MaxSharedItemBytes.</value>
+  </data>
+</root>

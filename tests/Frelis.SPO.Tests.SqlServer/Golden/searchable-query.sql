@@ -1,0 +1,1 @@
+SELECT [Id], [Email] FROM [dbo].[Contact] WHERE [TenantId] = @p0 AND (([Email__h] IS NOT NULL AND [Email__h] = @p1 AND DATALENGTH([Email__h]) = DATALENGTH(@p1))) ORDER BY [Id] ASC OFFSET @p2 ROWS FETCH NEXT @p3 ROWS ONLY

@@ -1,0 +1,847 @@
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.PersonalData;
+using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Resources;
+using Frelis.SPO.Core.Sql;
+
+namespace Frelis.SPO.Core.ObjectSpace;
+
+// Erasing a data subject by destroying their key (D-93, card P1.F16.6), and destroying every key of a tenant. The keys become tombstones (the retired ones of the
+// subject too), and the searchable hashes of the subject's personal values are set to NULL with one statement per table on the subject's path, in one transaction.
+internal sealed partial class SpoObjectSpace
+{
+    /// <inheritdoc />
+    public ISpoPersonalData PersonalData => new PersonalDataOperations(this); // no field: the state of an ObjectSpace stays small
+
+    /// <summary>Optional seams for tests and later cards (P1.F17.2 / P1.F17.3c); zero instance fields on SpoObjectSpace.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SpoObjectSpace, IExportAuditSink> exportAuditSinks = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SpoObjectSpace, Func<CancellationToken, ValueTask>> eraseBeforeAuditHooks = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SpoObjectSpace, Stack<string>> restrictionOverrides = new();
+
+    internal string? CurrentRestrictionOverrideReason =>
+        restrictionOverrides.TryGetValue(this, out var stack) && stack.Count > 0 ? stack.Peek() : null;
+
+    internal IExportAuditSink? ExportAuditSink
+    {
+        get => exportAuditSinks.TryGetValue(this, out var sink) ? sink : null;
+        set
+        {
+            if (value is null)
+                exportAuditSinks.Remove(this);
+            else
+                exportAuditSinks.AddOrUpdate(this, value);
+        }
+    }
+
+    internal Func<CancellationToken, ValueTask>? EraseBeforeAuditHook
+    {
+        get => eraseBeforeAuditHooks.TryGetValue(this, out var hook) ? hook : null;
+        set
+        {
+            if (value is null)
+                eraseBeforeAuditHooks.Remove(this);
+            else
+                eraseBeforeAuditHooks.AddOrUpdate(this, value);
+        }
+    }
+
+    private sealed class PersonalDataOperations(SpoObjectSpace space) : ISpoPersonalData
+    {
+        public Task DestroySubjectKeyAsync(SPOLiteObject subject, string reason, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(subject);
+            ArgumentNullException.ThrowIfNull(reason);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.DestroySubjectKeyCoreAsync(subject, reason, cancellationToken);
+        }
+
+        public Task<SpoSubjectExport> ExportSubjectAsync<T>(SpoKeyValue key, SpoSubjectExportOptions? options = null, CancellationToken cancellationToken = default)
+            where T : SPOLiteObject
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.ExportSubjectCoreAsync<T>(async: true, key, options, cancellationToken);
+        }
+
+        public SpoSubjectExport ExportSubject<T>(SpoKeyValue key, SpoSubjectExportOptions? options = null)
+            where T : SPOLiteObject =>
+            space.ExportSubjectCoreAsync<T>(async: false, key, options, CancellationToken.None).GetAwaiter().GetResult();
+
+        public ISpoRetentionPolicies Policies => new RetentionPolicyOperations(space);
+
+        public Task<SpoSubjectEraseResult> EraseSubjectAsync<T>(SpoKeyValue key, string reason, CancellationToken cancellationToken = default)
+            where T : SPOLiteObject
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.EraseSubjectCoreAsync<T>(async: true, key, reason, cancellationToken);
+        }
+
+        public SpoSubjectEraseResult EraseSubject<T>(SpoKeyValue key, string reason)
+            where T : SPOLiteObject
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            return space.EraseSubjectCoreAsync<T>(async: false, key, reason, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        public Task<bool> RestrictSubjectAsync<T>(SpoKeyValue key, string reason, CancellationToken cancellationToken = default)
+            where T : SPOLiteObject
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.RestrictSubjectCoreAsync<T>(async: true, key, reason, cancellationToken);
+        }
+
+        public bool RestrictSubject<T>(SpoKeyValue key, string reason)
+            where T : SPOLiteObject
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            return space.RestrictSubjectCoreAsync<T>(async: false, key, reason, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        public Task<bool> LiftRestrictionAsync<T>(SpoKeyValue key, string reason, CancellationToken cancellationToken = default)
+            where T : SPOLiteObject
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.LiftRestrictionCoreAsync<T>(async: true, key, reason, cancellationToken);
+        }
+
+        public bool LiftRestriction<T>(SpoKeyValue key, string reason)
+            where T : SPOLiteObject
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            return space.LiftRestrictionCoreAsync<T>(async: false, key, reason, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        public IDisposable OverrideRestriction(string reason)
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            return space.BeginRestrictionOverride(reason);
+        }
+
+        public Task<SpoExpiredReport> FindExpiredAsync(DateOnly? asOf = null, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.FindExpiredCoreAsync(async: true, asOf, cancellationToken);
+        }
+
+        public SpoExpiredReport FindExpired(DateOnly? asOf = null) =>
+            space.FindExpiredCoreAsync(async: false, asOf, CancellationToken.None).GetAwaiter().GetResult();
+
+        public Task<SpoRetentionEraseResult> EraseExpiredAsync(IEnumerable<SpoExpiredItem> items, string reason, int batchSize = 100, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(reason);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.EraseExpiredCoreAsync(async: true, items, reason, batchSize, cancellationToken);
+        }
+
+        public SpoRetentionEraseResult EraseExpired(IEnumerable<SpoExpiredItem> items, string reason, int batchSize = 100)
+        {
+            ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(reason);
+            return space.EraseExpiredCoreAsync(async: false, items, reason, batchSize, CancellationToken.None).GetAwaiter().GetResult();
+        }
+    }
+
+    private sealed class RetentionPolicyOperations(SpoObjectSpace space) : ISpoRetentionPolicies
+    {
+        public Task<SpoRetentionPolicy> SetAsync(
+            Guid? companyId,
+            string purpose,
+            SpoRetentionPeriod? retention,
+            SpoLegalBasis? legalBasis,
+            string? lawReference,
+            DateOnly validFrom,
+            string reason,
+            string? backdate = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(purpose);
+            ArgumentNullException.ThrowIfNull(reason);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.SetRetentionPolicyCoreAsync(true, companyId, purpose, retention, legalBasis, lawReference, validFrom, reason, backdate, cancellationToken);
+        }
+
+        public SpoRetentionPolicy Set(
+            Guid? companyId,
+            string purpose,
+            SpoRetentionPeriod? retention,
+            SpoLegalBasis? legalBasis,
+            string? lawReference,
+            DateOnly validFrom,
+            string reason,
+            string? backdate = null)
+        {
+            ArgumentNullException.ThrowIfNull(purpose);
+            ArgumentNullException.ThrowIfNull(reason);
+            return space.SetRetentionPolicyCoreAsync(false, companyId, purpose, retention, legalBasis, lawReference, validFrom, reason, backdate, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        public Task<SpoEffectiveRetention> GetEffectiveAsync(Guid? companyId, string purpose, DateOnly date, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(purpose);
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.GetEffectiveRetentionCoreAsync(true, companyId, purpose, date, cancellationToken);
+        }
+
+        public SpoEffectiveRetention GetEffective(Guid? companyId, string purpose, DateOnly date)
+        {
+            ArgumentNullException.ThrowIfNull(purpose);
+            return space.GetEffectiveRetentionCoreAsync(false, companyId, purpose, date, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        public Task<IReadOnlyList<SpoRetentionPolicy>> ListAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.ListRetentionPoliciesCoreAsync(true, cancellationToken);
+        }
+
+        public IReadOnlyList<SpoRetentionPolicy> List() =>
+            space.ListRetentionPoliciesCoreAsync(false, CancellationToken.None).GetAwaiter().GetResult();
+
+        public Task<SpoPolicyCheckReport> CheckAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return space.CheckRetentionPoliciesCoreAsync(true, cancellationToken);
+        }
+
+        public SpoPolicyCheckReport Check() =>
+            space.CheckRetentionPoliciesCoreAsync(false, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    private async Task<SpoRetentionPolicy> SetRetentionPolicyCoreAsync(
+        bool async,
+        Guid? companyId,
+        string purpose,
+        SpoRetentionPeriod? retention,
+        SpoLegalBasis? legalBasis,
+        string? lawReference,
+        DateOnly validFrom,
+        string reason,
+        string? backdate,
+        CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.Policies.Set");
+        RefuseNested("PersonalData.Policies.Set");
+        RequirePersonalDataSystemSpace();
+        var nested = Enter(CallKind.Change, "PersonalData.Policies.Set");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.SetAsync" : "PersonalData.Policies.Set");
+            await EnsureOpenAsync(async, ct).ConfigureAwait(false);
+            return await PolicyStore.SetAsync(
+                async, model, connection, block?.Transaction, context, SystemReason, KeyTenant,
+                companyId, purpose, retention, legalBasis, lawReference, validFrom, reason, backdate, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<SpoEffectiveRetention> GetEffectiveRetentionCoreAsync(bool async, Guid? companyId, string purpose, DateOnly date, CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.Policies.GetEffective");
+        RefuseNested("PersonalData.Policies.GetEffective");
+        RequirePersonalDataSystemSpace();
+        var nested = Enter(CallKind.Read, "PersonalData.Policies.GetEffective");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.GetEffectiveAsync" : "PersonalData.Policies.GetEffective");
+            await EnsureOpenAsync(async, ct).ConfigureAwait(false);
+            return await PolicyStore.GetEffectiveAsync(async, model, connection, KeyTenant, companyId, purpose, date, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<IReadOnlyList<SpoRetentionPolicy>> ListRetentionPoliciesCoreAsync(bool async, CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.Policies.List");
+        RefuseNested("PersonalData.Policies.List");
+        RequirePersonalDataSystemSpace();
+        var nested = Enter(CallKind.Read, "PersonalData.Policies.List");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.ListAsync" : "PersonalData.Policies.List");
+            await EnsureOpenAsync(async, ct).ConfigureAwait(false);
+            return await PolicyStore.ListAsync(async, model, connection, KeyTenant, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<SpoPolicyCheckReport> CheckRetentionPoliciesCoreAsync(bool async, CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.Policies.Check");
+        RefuseNested("PersonalData.Policies.Check");
+        RequirePersonalDataSystemSpace();
+        var nested = Enter(CallKind.Read, "PersonalData.Policies.Check");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.CheckAsync" : "PersonalData.Policies.Check");
+            await EnsureOpenAsync(async, ct).ConfigureAwait(false);
+            return await PolicyStore.CheckAsync(async, model, connection, KeyTenant, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<SpoSubjectExport> ExportSubjectCoreAsync<T>(bool async, SpoKeyValue key, SpoSubjectExportOptions? options, CancellationToken ct)
+        where T : SPOLiteObject
+    {
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).FullName ?? typeof(T).Name));
+        var maxRows = (options ?? new SpoSubjectExportOptions()).MaxRows;
+        var auditSink = ExportAuditSink ?? NoOpExportAuditSink.Instance;
+        SubjectExportContent? built = null;
+        var set = await ReadSubjectSetAsync(
+            async,
+            info,
+            key,
+            maxRows,
+            EmptyOwnedFileSource.Instance,
+            async (subjectSet, conn, tx) =>
+            {
+                built = SubjectExporter.Build(
+                    subjectSet,
+                    model.TimeProvider.GetUtcNow(),
+                    AttributeRetentionSource.Instance,
+                    KeyTombstoneSubjectStateSource.Instance);
+                await auditSink.RecordExportAsync(
+                    async,
+                    conn,
+                    tx,
+                    subjectSet.Subject,
+                    key,
+                    SystemReason,
+                    built.Rows.Count,
+                    built.Links.Count,
+                    built.References.Count,
+                    ct);
+            },
+            ct);
+        return SubjectExporter.CreateHandle(set.Key, built!);
+    }
+
+    private async Task<SpoSubjectEraseResult> EraseSubjectCoreAsync<T>(bool async, SpoKeyValue key, string reason, CancellationToken ct)
+        where T : SPOLiteObject
+    {
+        RefuseRemote("PersonalData.EraseSubject");
+        RefuseNested("PersonalData.EraseSubject");
+        RequirePersonalDataSystemSpace();
+        var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).FullName ?? typeof(T).Name));
+        if (!info.Metadata.IsDataSubject && !IsDerivedFromDataSubject(info))
+            throw new ArgumentException("The class is not marked as a data subject.", typeof(T).Name);
+        if (key.Count != 1 || key.ValueAt(0) is not { } rowKey)
+            throw new ArgumentException("A data subject key has one non-null value.", nameof(key));
+        if (info.KeyColumns.Count != 1)
+            throw new ArgumentException("A data subject must have a single-column key.", typeof(T).Name);
+
+        var nested = Enter(CallKind.Change, "PersonalData.EraseSubject");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.EraseSubjectAsync" : "PersonalData.EraseSubject");
+            await EnsureOpenAsync(async, ct);
+
+            // Verify subject exists (ignoring global filters and soft delete) and capture its company id.
+            var stored = RowScope.StoredOf(info.Table);
+            var keyCol = info.Table.Columns[info.KeyColumns[0]].Name;
+            var companyCol = stored.CompanyColumn;
+            SpoPredicate keyPred = new SpoComparisonPredicate(keyCol, SpoComparisonOperator.Equal, rowKey);
+            if (info.Table.TypeFilter is { } typeFilter)
+                keyPred = new SpoAndPredicate(typeFilter, keyPred);
+            var where = rowScope.Where(info.Table, keyPred, filtered: false);
+            IReadOnlyList<string> cols = companyCol is not null ? [keyCol, companyCol] : [keyCol];
+            var lookup = new SpoQuery(stored, where, [], null, 1) { Columns = cols };
+            var rows = async
+                ? await connection.QueryAsync(lookup, ct)
+                : connection.Query(lookup);
+            if (rows.Count == 0)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectNotFound, CoreMessages.ObjectSpaceSubjectNotFound(info.Metadata.ClrName));
+
+            var companyId = companyCol is not null && rows[0][1] is Guid c ? c : Guid.Empty;
+            var rootEntityId = RootOf(info.Metadata).Value;
+            var subjectKeyText = BoundData.RowKeyText(rowKey);
+            var hashClearing = HashClearing(info, rowKey);
+            if (hashClearing.Count > 0 && connection is not IBulkConnection)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "provider"));
+
+            Checkpoint(ct);
+            SpoSubjectEraseResult? result = null;
+            try
+            {
+                await RunWriteAsync(async, async transaction =>
+                {
+                    result = await SubjectEraser.EraseInTransactionAsync(
+                        async,
+                        model,
+                        connection,
+                        transaction,
+                        () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints),
+                        Context,
+                        SystemReason,
+                        KeyTenant,
+                        companyId,
+                        info.Metadata,
+                        rootEntityId,
+                        rowKey,
+                        subjectKeyText,
+                        hashClearing,
+                        cleaned,
+                        holder => TraceAs(SpoTraceOperation.Update, holder),
+                        EraseBeforeAuditHook,
+                        ct);
+                    return 0;
+                }, ct);
+            }
+            finally
+            {
+                model.TenantKeys?.Evict(KeyTenant);
+                model.SubjectStateCache.Invalidate(KeyTenant);
+            }
+
+            if (!result!.AlreadyErased)
+                ForgetCleanTrackedAfterErase();
+
+            return result;
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<bool> RestrictSubjectCoreAsync<T>(bool async, SpoKeyValue key, string reason, CancellationToken ct)
+        where T : SPOLiteObject
+    {
+        RefuseRemote("PersonalData.RestrictSubject");
+        RefuseNested("PersonalData.RestrictSubject");
+        RequirePersonalDataSystemSpace();
+        var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).FullName ?? typeof(T).Name));
+        if (!info.Metadata.IsDataSubject && !IsDerivedFromDataSubject(info))
+            throw new ArgumentException("The class is not marked as a data subject.", typeof(T).Name);
+        if (key.Count != 1 || key.ValueAt(0) is not { } rowKey)
+            throw new ArgumentException("A data subject key has one non-null value.", nameof(key));
+        if (info.KeyColumns.Count != 1)
+            throw new ArgumentException("A data subject must have a single-column key.", typeof(T).Name);
+
+        var nested = Enter(CallKind.Change, "PersonalData.RestrictSubject");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.RestrictSubjectAsync" : "PersonalData.RestrictSubject");
+            await EnsureOpenAsync(async, ct);
+
+            var companyId = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
+            var rootEntityId = RootOf(info.Metadata).Value;
+            var subjectKeyText = BoundData.RowKeyText(rowKey);
+
+            Checkpoint(ct);
+            var restricted = false;
+            try
+            {
+                await RunWriteAsync(async, async transaction =>
+                {
+                    restricted = await SubjectRestriction.RestrictInTransactionAsync(
+                        async, model, connection, transaction, Context, SystemReason,
+                        KeyTenant, companyId, info.Metadata, rootEntityId, subjectKeyText, cleaned, ct);
+                    return 0;
+                }, ct);
+            }
+            finally
+            {
+                model.SubjectStateCache.Invalidate(KeyTenant);
+            }
+            return restricted;
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<bool> LiftRestrictionCoreAsync<T>(bool async, SpoKeyValue key, string reason, CancellationToken ct)
+        where T : SPOLiteObject
+    {
+        RefuseRemote("PersonalData.LiftRestriction");
+        RefuseNested("PersonalData.LiftRestriction");
+        RequirePersonalDataSystemSpace();
+        var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).FullName ?? typeof(T).Name));
+        if (!info.Metadata.IsDataSubject && !IsDerivedFromDataSubject(info))
+            throw new ArgumentException("The class is not marked as a data subject.", typeof(T).Name);
+        if (key.Count != 1 || key.ValueAt(0) is not { } rowKey)
+            throw new ArgumentException("A data subject key has one non-null value.", nameof(key));
+        if (info.KeyColumns.Count != 1)
+            throw new ArgumentException("A data subject must have a single-column key.", typeof(T).Name);
+
+        var nested = Enter(CallKind.Change, "PersonalData.LiftRestriction");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.LiftRestrictionAsync" : "PersonalData.LiftRestriction");
+            await EnsureOpenAsync(async, ct);
+
+            _ = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
+            var rootEntityId = RootOf(info.Metadata).Value;
+            var subjectKeyText = BoundData.RowKeyText(rowKey);
+
+            Checkpoint(ct);
+            var lifted = false;
+            try
+            {
+                await RunWriteAsync(async, async transaction =>
+                {
+                    lifted = await SubjectRestriction.LiftInTransactionAsync(
+                        async, model, connection, transaction, Context, SystemReason,
+                        KeyTenant, info.Metadata, rootEntityId, subjectKeyText, cleaned, ct);
+                    return 0;
+                }, ct);
+            }
+            finally
+            {
+                model.SubjectStateCache.Invalidate(KeyTenant);
+            }
+            return lifted;
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async ValueTask<Guid> VerifySubjectAndReadCompanyAsync(bool async, EntityInfo info, object rowKey, CancellationToken ct)
+    {
+        var stored = RowScope.StoredOf(info.Table);
+        var keyCol = info.Table.Columns[info.KeyColumns[0]].Name;
+        var companyCol = stored.CompanyColumn;
+        SpoPredicate keyPred = new SpoComparisonPredicate(keyCol, SpoComparisonOperator.Equal, rowKey);
+        if (info.Table.TypeFilter is { } typeFilter)
+            keyPred = new SpoAndPredicate(typeFilter, keyPred);
+        var where = rowScope.Where(info.Table, keyPred, filtered: false);
+        IReadOnlyList<string> cols = companyCol is not null ? [keyCol, companyCol] : [keyCol];
+        var lookup = new SpoQuery(stored, where, [], null, 1) { Columns = cols };
+        var rows = async
+            ? await connection.QueryAsync(lookup, ct)
+            : connection.Query(lookup);
+        if (rows.Count == 0)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectNotFound, CoreMessages.ObjectSpaceSubjectNotFound(info.Metadata.ClrName));
+        return companyCol is not null && rows[0][1] is Guid c ? c : Guid.Empty;
+    }
+
+    private IDisposable BeginRestrictionOverride(string reason)
+    {
+        RefuseRemote("PersonalData.OverrideRestriction");
+        RefuseNested("PersonalData.OverrideRestriction");
+        RequirePersonalDataSystemSpace();
+        var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
+        var stack = restrictionOverrides.GetOrCreateValue(this);
+        stack.Push(cleaned);
+        return new RestrictionOverrideScope(stack);
+    }
+
+    private sealed class RestrictionOverrideScope(Stack<string> stack) : IDisposable
+    {
+        private bool disposed;
+        public void Dispose()
+        {
+            if (disposed)
+                return;
+            disposed = true;
+            if (stack.Count > 0)
+                stack.Pop();
+        }
+    }
+
+    private async Task<SpoExpiredReport> FindExpiredCoreAsync(bool async, DateOnly? asOf, CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.FindExpired");
+        RefuseNested("PersonalData.FindExpired");
+        RequirePersonalDataSystemSpace();
+        var nested = Enter(CallKind.Read, "PersonalData.FindExpired");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.FindExpiredAsync" : "PersonalData.FindExpired");
+            await EnsureOpenAsync(async, ct);
+            return await RetentionSearch.FindExpiredAsync(async, model, rowScope, connection, KeyTenant, asOf, ct);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async Task<SpoRetentionEraseResult> EraseExpiredCoreAsync(bool async, IEnumerable<SpoExpiredItem> items, string reason, int batchSize, CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.EraseExpired");
+        RefuseNested("PersonalData.EraseExpired");
+        RequirePersonalDataSystemSpace();
+        if (batchSize < 1)
+            throw new ArgumentOutOfRangeException(nameof(batchSize), "Batch size must be at least 1.");
+        var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
+        var list = items as IReadOnlyList<SpoExpiredItem> ?? [.. items];
+        if (list.Count == 0)
+            return new SpoRetentionEraseResult(0, 0, 0, []);
+
+        var nested = Enter(CallKind.Change, "PersonalData.EraseExpired");
+        try
+        {
+            ct = BeginCall(nested, ct, async, async ? "PersonalData.EraseExpiredAsync" : "PersonalData.EraseExpired");
+            await EnsureOpenAsync(async, ct);
+            if (connection is not IBulkConnection)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused("PersonalData", "provider"));
+
+            // Load live restricted subjects for this tenant.
+            var restrictedRows = await SubjectStateStore.ReadTenantStatesAsync(async, model, connection, KeyTenant, SubjectStateKind.Restricted, ct);
+            var restrictedSet = new HashSet<(string Entity, string SubjectKey)>();
+            foreach (var r in restrictedRows)
+            {
+                var name = model.FindEntity(r.EntityId)?.Metadata.ClrName ?? r.EntityId.ToString("D");
+                restrictedSet.Add((name, r.SubjectKey));
+            }
+
+            var overrideReason = CurrentRestrictionOverrideReason;
+            int totalErased = 0, totalSkippedChanged = 0, totalSkippedRestricted = 0;
+            var skippedItems = new List<SpoExpiredItem>();
+
+            for (var offset = 0; offset < list.Count; offset += batchSize)
+            {
+                ct.ThrowIfCancellationRequested();
+                var count = Math.Min(batchSize, list.Count - offset);
+                var batch = new SpoExpiredItem[count];
+                for (var i = 0; i < count; i++)
+                    batch[i] = list[offset + i];
+
+                int batchErased = 0, batchSkippedChanged = 0, batchSkippedRestricted = 0;
+                await RunWriteAsync(async, async transaction =>
+                {
+                    (batchErased, batchSkippedChanged, batchSkippedRestricted) = await RetentionEraser.EraseBatchInTransactionAsync(
+                        async, model, rowScope, connection, transaction, Context, SystemReason,
+                        KeyTenant, batch, restrictedSet, overrideReason, cleaned, skippedItems, ct);
+                    return batchErased;
+                }, ct);
+
+                totalErased += batchErased;
+                totalSkippedChanged += batchSkippedChanged;
+                totalSkippedRestricted += batchSkippedRestricted;
+            }
+
+            return new SpoRetentionEraseResult(totalErased, totalSkippedChanged, totalSkippedRestricted, skippedItems);
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private void ForgetCleanTrackedAfterErase()
+    {
+        if (map is null || map.Count == 0)
+            return;
+        List<Tracked>? toForget = null;
+        foreach (var tracked in map.Values)
+        {
+            if (!tracked.IsNew && !tracked.PendingDelete && !tracked.PendingRestore && !tracked.Entity.SpoHasChanges)
+                (toForget ??= []).Add(tracked);
+        }
+        if (toForget is null)
+            return;
+        foreach (var tracked in toForget)
+            Forget(tracked);
+    }
+
+    private async Task DestroySubjectKeyCoreAsync(SPOLiteObject subject, string reason, CancellationToken ct)
+    {
+        RefuseRemote("PersonalData.DestroySubjectKey");
+        RefuseNested("PersonalData.DestroySubjectKey");
+        // A system ObjectSpace limited to some companies or without a single tenant cannot promise complete results.
+        RequirePersonalDataSystemSpace();
+        var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
+        var chain = model.TenantKeys ?? throw new InvalidOperationException("Erasing a subject needs a tenant key provider.");
+        var nested = Enter(CallKind.Change, "PersonalData.DestroySubjectKey");
+        try
+        {
+            ct = BeginCall(nested, ct, true, "PersonalData.DestroySubjectKeyAsync");
+            await EnsureOpenAsync(true, ct);
+            var tracked = TrackedOf(subject);
+            if (tracked.IsNew)
+                throw new ArgumentException("The subject is not saved yet.", nameof(subject));
+            var info = tracked.Info;
+            if (!info.Metadata.IsDataSubject)
+                throw new ArgumentException("The object is not of a class marked as a data subject.", nameof(subject));
+            var rowKey = tracked.Key.ValueAt(0);
+            var owner = KeyStore.Slot.Person(RootOf(info.Metadata), rowKey, Guid.Empty).Owner;
+            var clearing = HashClearing(info, rowKey);
+            if (clearing.Count > 0 && connection is not IBulkConnection)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "provider"));
+
+            Checkpoint(ct);
+            trace?.Set(SpoTraceOperation.Update, model.KeyTable!.Name);
+            try
+            {
+                await RunWriteAsync(true, async transaction =>
+                {
+                    await chain.DestroyOwnerKeysAsync(true, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant,
+                        KeyKind.Person, owner, cleaned, ct);
+                    foreach (var (holder, command) in clearing)
+                    {
+                        Checkpoint(ct);
+                        TraceAs(SpoTraceOperation.Update, holder);
+                        await ((IBulkConnection)connection).ExecuteBulkAsync(transaction, command, ct);
+                    }
+                    return 0;
+                }, ct);
+            }
+            finally
+            {
+                chain.Evict(KeyTenant);
+            }
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    /// <summary>Destroys every key of the tenant (see <see cref="ISpoKeyMaintenance.DestroyTenantKeysAsync"/>).</summary>
+    internal async Task<int> DestroyTenantKeysAsync(string reason, CancellationToken ct)
+    {
+        var chain = model.TenantKeys ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
+        var nested = Enter(CallKind.Change, "DestroyTenantKeys");
+        try
+        {
+            ct = BeginCall(nested, ct, true, "DestroyTenantKeysAsync");
+            await EnsureOpenAsync(true, ct);
+            Checkpoint(ct);
+            trace?.Set(SpoTraceOperation.Update, model.KeyTable!.Name);
+            var destroyed = 0;
+            try
+            {
+                await RunWriteAsync(true, async transaction =>
+                {
+                    destroyed = await chain.DestroyAllKeysAsync(true, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant,
+                        reason, ct);
+                    return destroyed;
+                }, ct);
+            }
+            finally
+            {
+                chain.Evict(KeyTenant);
+            }
+            return destroyed;
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    // One statement per table (and path) that holds searchable personal values of the subject: the hash columns of the values that are not retained become NULL.
+    private List<(EntityInfo Holder, BulkCommand Command)> HashClearing(EntityInfo subjectInfo, object rowKey)
+    {
+        var subjectRoot = RootOf(subjectInfo.Metadata);
+        var groups = new Dictionary<(EntityInfo Holder, string Path), (IReadOnlyList<int> Path, List<BulkAssignment> Sets)>();
+        foreach (var holder in model.ProtectedEntities)
+        {
+            foreach (var column in holder.Protected)
+            {
+                if (column.HashColumn is not { } hash || !column.Protection.IsPersonalData || column.Protection.Retain || column.SubjectPath is not { } path)
+                    continue;
+                if (PathTarget(holder, path) is not { } target || RootOf(target.Metadata) != subjectRoot)
+                    continue;
+                var key = (holder, string.Join(',', path));
+                if (!groups.TryGetValue(key, out var group))
+                    groups[key] = group = (path, []);
+                group.Sets.Add(new BulkAssignment(hash, new BulkConstant(null)));
+            }
+        }
+        var commands = new List<(EntityInfo, BulkCommand)>();
+        foreach (var ((holder, _), (path, sets)) in groups)
+        {
+            var where = rowScope.Where(holder.Table, SubjectCondition(holder, path, 0, rowKey), filtered: false);
+            commands.Add((holder, new BulkCommand(holder.Table.StoredTable ?? holder.Table, where, sets, [])));
+        }
+        return commands;
+    }
+
+    // The class a path of references from a holder ends at: the holder itself for an empty path.
+    private EntityInfo? PathTarget(EntityInfo holder, IReadOnlyList<int> path)
+    {
+        var current = holder;
+        foreach (var number in path)
+        {
+            var association = current.Metadata.Associations.FirstOrDefault(a => a.Kind == AssociationKind.Reference && a.ForeignKeyFieldNumbers.Count == 1
+                && a.ForeignKeyFieldNumbers[0] == number);
+            if (association is null || model.FindEntity(association.TargetClrType) is not { } next)
+                return null;
+            current = next;
+        }
+        return current;
+    }
+
+    private void RequirePersonalDataSystemSpace()
+    {
+        if (!IsSystem
+            || (model.CompanyMode && Context.ActiveCompanyIds.Count > 0)
+            || (model.TenantMode && (Context is SpoExecutionContext { AllTenants: true } || Context.TenantId is null || Context.TenantId == Guid.Empty)))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.PersonalDataNeedsSystemSpace, CoreMessages.ObjectSpacePersonalDataNeedsSystemSpace);
+    }
+
+    // The rows of the holder that belong to the subject: its own key, or the reference on the path equal to the key, through one subquery per further hop.
+    private SpoPredicate SubjectCondition(EntityInfo holder, IReadOnlyList<int> path, int hop, object rowKey, bool filtered = false)
+    {
+        if (path.Count == 0)
+            return new SpoComparisonPredicate(holder.Table.Columns[holder.KeyColumns[0]].Name, SpoComparisonOperator.Equal, rowKey);
+        var foreignKey = holder.Table.Columns[holder.FindColumnByNumber(path[hop])].Name;
+        if (hop == path.Count - 1)
+            return new SpoComparisonPredicate(foreignKey, SpoComparisonOperator.Equal, rowKey);
+        var next = PathTarget(holder, [path[hop]])!; // safe: the path was resolved already
+        var nextCond = SubjectCondition(next, path, hop + 1, rowKey, filtered);
+        if (next.Table.TypeFilter is { } typeFilter)
+            nextCond = new SpoAndPredicate(typeFilter, nextCond);
+        var inner = rowScope.Where(next.Table, nextCond, filtered: filtered);
+        return new SpoSubqueryPredicate(foreignKey, RowScope.StoredOf(next.Table), next.Table.Columns[next.KeyColumns[0]].Name, inner);
+    }
+}

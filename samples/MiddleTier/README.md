@@ -1,0 +1,83 @@
+# Middle-tier sample
+
+A server and a console client that use the same ObjectSpace API over HTTP and JSON (step F26). The server is an ASP.NET Core
+application with its **own** JWT sign-in; FrankenSPO's middle tier only sees the validated principal and maps it to an identity.
+
+| Project | What it is |
+|---|---|
+| `../SpoExample.Module` | The one model assembly of all samples: the business objects (`Product`, `SalesOrder`, `InternalNote`, among others), `SampleModule`, and the action's argument and result types with their source-generated JSON. Server and client reference it, and the client works with the same classes through a remote ObjectSpace: no DTO layer. Both sides build the same model; the client sends its fingerprint with every request and the server refuses a different one. |
+| `Server/` | `SpoExample.MiddleTier.Server`: the ASP.NET Core application. |
+| `Client/` | `SpoExample.MiddleTier.Client`: the console client; `ClientFlow.cs` is the whole flow, `Program.cs` only starts it. |
+
+## Run it
+
+The JWT signing key is never in the repository. Set it once as a user secret (any random string of at least 32 characters):
+
+```bash
+dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)" --project samples/MiddleTier/Server
+```
+
+Outside Development use the environment variable `Jwt__Key` instead. Without a key the server stops at startup and says so.
+
+Start the server in one terminal (a SQLite file `middletier-sample.db` is created in the current directory and filled with a few
+products and orders on the first start; delete it to start again):
+
+```bash
+dotnet run --project samples/MiddleTier/Server --urls http://localhost:5080
+```
+
+Run the client in another:
+
+```bash
+dotnet run --project samples/MiddleTier/Client
+# or: dotnet run --project samples/MiddleTier/Client -- http://localhost:5080 alice alice-demo
+```
+
+The demo users are `alice` / `alice-demo` (role `staff`, may run the action) and `bob` / `bob-demo` (no role). They are demo data in
+code; a real application uses its own user store.
+
+## What the client shows
+
+Output of one run (the ids, the numbers and the token length differ):
+
+```text
+Sign-in   alice: got a token of 259 characters
+Filter    3 open orders of customers starting with A: #1 Acme 50.0, #5 Acme 200.0, #9 Acme 350.0
+Search    3 orders of customers containing "lob" (SalesOrder is exposed with Search)
+Products  5 read-only products, first: Cable
+Paging    12 orders in 3 pages of 5, numbers 1..12
+Commit    inserted order #13 for Client Sample Ltd
+Outcome   answer lost, request 01a20e99-9850-7966-888b-ca81a685fe6b: the server says Committed
+Action    MarkPaid: order #13 is now Paid, total 120
+Refusal   InternalNote is not exposed: SPO1215
+```
+
+| Output line | What happens | Where it runs |
+|---|---|---|
+| `Sign-in` | `POST /auth/login` returns a JWT. | Server: the application's own endpoint. Client: sends the token as `Authorization: Bearer`. |
+| `Filter` | `Where(Status == "Open" && Customer.StartsWith("A")).OrderBy(...).ToListAsync()` on `SalesOrder`. | The filter is built on the client, travels as data, is checked against the model and the allowlist on the server, and runs as SQL there. |
+| `Search` | `Customer.Contains("lob")`. | Substring search (terms of at least 3 characters) is refused (`SPO1220`) unless the entity is exposed with `SpoRemoteAccess.Search`; `SalesOrder` is. |
+| `Products` | A list of the read-only `Product`. | The server exposes it with `SpoRemoteAccess.Read`; a commit that changes it would be refused. |
+| `Paging` | `ToPageAfterAsync(cursor, 5)` until no cursor is left. | Keyset paging; the server signs the cursor (configured cursor key) and binds it to the user. |
+| `Commit` | Creates a `SalesOrder` and commits. | The change set goes to the server in one request; the sequential `Number` is assigned in the server's transaction and comes back in the answer, so the client object has it without a reload. |
+| `Outcome` | The answer of a second commit is dropped on purpose, and the network stays down until the client has given up asking. | The server committed; the client cannot know, throws `SpoCommitUncertainException` with the request id and asks `GetCommitOutcomeAsync`, which reads the server's request log (`Committed`). |
+| `Action` | `RunServerActionAsync("MarkPaid", ...)`. | A named action: the handler runs on the server in one transaction behind the ASP.NET Core policy `Staff`; the client sends arguments and gets a typed result. |
+| `Refusal` | A query on `InternalNote`. | In the model, not in the allowlist: refused with `SPO1215`. |
+
+## What runs where
+
+- **Server only:** the database (SQLite), the allowlist (`Expose`), `MapIdentity`, the named action, the request log, the cursor keys, the signing key, every hook
+  and rule of the model. The client never gets a connection string.
+- **Client only:** building queries and change sets, the local tracking of objects, the token callback.
+- **Not part of FrankenSPO:** the sign-in endpoint and the user store. Replace them with your identity provider; the middle tier needs only an authentication
+  scheme and a `MapIdentity` that turns the principal's claims into `SpoRemoteIdentity`.
+
+## Test and benchmark
+
+`tests/Frelis.SPO.Tests.MiddleTier.Sample` starts this server in process and runs the client flow once; it runs with the normal test suite.
+The round-trip benchmark (remote against local) is in `benchmarks/Frelis.SPO.Benchmarks.MiddleTier`:
+
+```bash
+dotnet run -c Release --project benchmarks/Frelis.SPO.Benchmarks.MiddleTier -- --filter "*"
+# a full run takes about 12 minutes (the default job plus a dry one); filter with e.g. --filter "*GetByKey*"
+```

@@ -1,0 +1,31 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      test-tools:
+        patterns:
+          - "xunit*"
+          - "Microsoft.NET.Test.Sdk"
+    # Stay on .NET 10 LTS (D-25): patches yes, next major (STS/preview) no.
+    ignore:
+      - dependency-name: "Microsoft.CodeAnalysis*"
+        versions: [">= 5.1"]
+      - dependency-name: "Microsoft.Data.Sqlite*"
+        versions: [">= 11"]
+      - dependency-name: "Microsoft.Extensions.*"
+        versions: [">= 11"]
+      - dependency-name: "System.*"
+        versions: [">= 11"]

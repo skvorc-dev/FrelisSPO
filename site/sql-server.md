@@ -1,0 +1,149 @@
+# SQL Server
+
+<!-- spo-feature: provider:sqlserver -->
+Planned, not released yet
+
+> **In development, not released.** The SQL Server provider is being built (step F12). It is not part of any build yet, and it is not in [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json): **planned means unavailable.** This page describes what is built so far and what is still missing.
+
+**Status: in development.** Built so far: the connection and the transaction, the activation checks, the creation of a missing database, schema creation and the schema check, migrations, reading and writing objects, and the typed constraint errors. The behaviour below is covered by `tests/Frelis.SPO.Tests.SqlServer`, which runs against a real SQL Server 2022. The first half of the shared conformance suites has its SQL Server wrappers (`SqlServerConformance.cs`); the rest follows. See [what is not built yet](#not-built-yet).
+
+The provider is the package `Frelis.SPO.Provider.SqlServer`, on the driver [Microsoft.Data.SqlClient](https://learn.microsoft.com/sql/connect/ado-net/introduction-microsoft-data-sqlclient-namespace).
+
+## Supported servers
+
+- SQL Server 2022 (version 16) and newer.
+- Azure SQL Database and Azure SQL Managed Instance. They are recognized by their engine edition. They are **not tested automatically** (no paid cloud resources in the tests); use the [check list](#azure-sql-a-manual-check-list) below.
+
+An older server is refused at the first open with `SPO1095`. Nothing is run on the data before that check.
+
+## Setup
+
+```csharp
+var provider = new SqlServerProvider(connectionString, options => options.UseSchema("app"));
+var model = new SpoModelBuilder()
+    .AddModule<CustomerModule>()
+    .Build(provider);
+
+using var space = model.OpenObjectSpace();
+```
+
+- **A connection string** is the usual way. FrankenSPO opens and closes its connections; the driver pools them.
+- **A connection factory** (`new SqlServerProvider(() => myConnection)`) leaves the connection string, the credentials and the pooling with the application. FrankenSPO never creates a database through a factory.
+- **The application's own connection and transaction:** `model.OpenObjectSpace(connection, transaction)`. A commit then uses a savepoint inside the application's transaction and never commits or rolls back that transaction itself.
+- **`UseSchema(name)`** puts the tables in that schema; the default is `dbo`. The schema must exist: FrankenSPO does not create it.
+- **`OnConnectionOpened(hook)`** runs the application's code on each connection FrankenSPO opens. A hook that throws closes the connection (`SPO1023`).
+
+Multiple active result sets are not supported: a connection string that turns them on is refused when the provider is created (`SPO1100`).
+
+## The database FrankenSPO needs
+
+| Setting | Required | Refused with |
+|---|---|---|
+| Collation of the database | `Latin1_General_100_BIN2` | `SPO1101` |
+| `READ_COMMITTED_SNAPSHOT` | `ON` | `SPO1096` |
+| `ALLOW_SNAPSHOT_ISOLATION` | `ON` | `SPO1097` |
+| Compatibility level | 160 or higher | `SPO1098` |
+
+**An existing database is never changed.** FrankenSPO checks these settings at the first open and refuses a database that lacks one; it does not alter it.
+
+The binary collation makes text compare by code point, as on SQLite and PostgreSQL: `"a"` and `"A"` are different, and an index orders text the way .NET's ordinal comparison does. The two snapshot settings make readers and writers not block each other.
+
+### Creating the database
+
+With a connection string and the schema mode `CreateOrCheck` or `Migrate`, FrankenSPO creates a missing database with all four settings. In any other case a missing database is `SPO1102`.
+
+To create it yourself:
+
+```sql
+CREATE DATABASE [app] COLLATE Latin1_General_100_BIN2;
+ALTER DATABASE [app] SET ALLOW_SNAPSHOT_ISOLATION ON;
+ALTER DATABASE [app] SET READ_COMMITTED_SNAPSHOT ON;
+```
+
+## Type mapping
+
+| .NET | SQL Server | Notes |
+|---|---|---|
+| `Guid` | `uniqueidentifier` | Stored in a fixed arrangement of its bytes; see [Guids](#guids) |
+| `string` | `nvarchar(450)` in a key, a unique key or a reference; otherwise `nvarchar(max)` | Binary collation. A NUL character is refused (`SPO1026`). See [Text](#text) |
+| `bool` | `bit` | |
+| `int`, `long` | `int`, `bigint` | |
+| `double` | `float(53)` | NaN and the infinities cannot be stored |
+| `decimal` | `decimal(p, s)` | **`[SpoPrecision(p, s)]` is required**, with a precision of at most 28 (`SPO1103`) |
+| `DateTime` | `datetime2(6)` | UTC, microseconds. A value with finer ticks is refused, never rounded |
+| `DateTimeOffset` | `datetime2(6)` | Stored as the UTC instant; the offset is not kept, as on PostgreSQL |
+| `DateOnly`, `TimeOnly` | `date`, `time(6)` | A `TimeOnly` with ticks finer than a microsecond is refused (`SPO1037`) |
+| `byte[]` | `varbinary(max)` | |
+| `enum` | `int`, or `nvarchar(128)` with a text format | A member name longer than 128 characters is refused at activation (`SPO1106`) |
+
+### Decimals need a declared size
+
+SQLite and PostgreSQL store a `decimal` without a declared size as it is. SQL Server has no such type, and a default size would round values without a word. So a model with a `decimal` that has no `[SpoPrecision]` is refused at activation (`SPO1103`), before any database is created. A model that should run on all three providers declares the size.
+
+### Text
+
+- **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. A way to declare the length of a text column is planned (`[SpoMaxLength]`, step F8).
+- **Trailing spaces.** SQL Server ignores trailing spaces when it compares text: `'A'` equals `'A '`. FrankenSPO closes that difference in two places. A query's text comparison also compares the stored length, so `x.Name == "A"` does not find `"A "`. And in a column of a key, a unique key or a reference, a value that ends in a space is refused at save (`SPO1105`), because the index could not tell it from the value without the space. Other text columns keep their trailing spaces.
+- **Text matches up to 1 998 characters.** `StartsWith`, `EndsWith` and `Contains` (and `startswith`, `endswith` and `contains` in a [text or JSON filter](filters.md)) run as `LIKE`, whose pattern SQL Server limits to 8 000 bytes. A text to match that is longer than 1 998 characters is refused with `SPO1231` before any SQL is sent. The message names the table, the column and the limit, never the text. SQLite and PostgreSQL have no such limit. Equality, ordering and `in` take any length.
+- **A nullable unique key** is a filtered unique index, so several rows may have no value, as on the other providers.
+
+### Guids
+
+SQL Server orders `uniqueidentifier` values by a byte order of its own, not from the first byte to the last. FrankenSPO therefore stores a Guid with its bytes in a fixed, reversible arrangement, so that the server orders Guids the way their text is ordered. The version-7 Guids FrankenSPO creates then arrive in time order, which keeps the clustered key from fragmenting.
+
+Your objects always hold the normal .NET value. The arrangement only matters when you query the database by hand:
+
+```csharp
+Guid stored = SqlServerGuids.ToStored(customer.Id);   // the value as it is in the column
+Guid id = SqlServerGuids.FromStored(storedFromSql);   // and back
+```
+
+## Migrations
+
+`Migrate`, `RequireCurrent`, `ApplyMigrations`, the migration status and the replay work as on the other providers ([Migrations](migrations.md)). Two things are specific:
+
+- DDL is transactional on SQL Server, so a failing migration leaves nothing behind.
+- Two processes that migrate at once are kept apart by an application lock (`sp_getapplock`) that the migration transaction owns.
+
+## Constraint errors
+
+A constraint the database refuses reaches the application as the same typed exception as on the other providers ([Error handling](error-handling.md)):
+
+| SQL Server error | Exception |
+|---|---|
+| 2627, 2601 (duplicate key) | `SpoUniqueViolationException` |
+| 515 (NULL in a required column) | `SpoNotNullViolationException` |
+| 547 (reference) | `SpoForeignKeyViolationException` |
+| 547 (check constraint) | `SpoCheckViolationException` |
+| 8152, 2628 (value too long) | `SpoValueException` (`SPO1261`) |
+
+The driver's message is never shown, because it can quote a value (including the truncated value in error 2628). The exception names the table, the entity and, where the constraint is one FrankenSPO created, the constraint.
+
+## Transactions and row locks
+
+- **Isolation:** a transaction runs at read committed with row versions (`READ_COMMITTED_SNAPSHOT`, which the provider requires). A transaction block may ask for more: `RepeatableRead` is snapshot isolation (`ALLOW_SNAPSHOT_ISOLATION`, also required), so the block reads from one snapshot and readers do not block writers; `Serializable` is `SERIALIZABLE`. SQL Server keeps a transaction's level for the session, so the provider sets the session back to read committed when such a transaction has ended.
+- **Savepoints and doomed transactions:** the session keeps statement-level abort (`XACT_ABORT OFF`); a commit inside a block and a block inside a block use `SAVE TRANSACTION` and `ROLLBACK TRANSACTION <name>` (SQL Server has no release statement), and a failed batch rolls back to its run savepoint before re-running row by row. When an error leaves `XACT_STATE()` unusable or invalidates the driver's transaction (a deadlock victim, a snapshot update conflict, a throwing trigger or a lost connection), savepoint rollback fails closed and the block ends with its error without committing.
+- **Row locks:** `GetForUpdate` with `SpoLockMode.Exclusive` renders the table hint `WITH (UPDLOCK, ROWLOCK)`, with `Shared` it renders `WITH (REPEATABLEREAD, ROWLOCK)`, and no wait adds `NOWAIT`. An update lock keeps out writers and other update locks, but not a shared lock: a request for `Exclusive` is granted while another transaction holds `Shared`, and the change behind it then waits. The table on the [Transactions](transactions.md#what-each-lock-mode-does-per-provider) page compares the providers.
+- **Lock wait:** a transaction block runs `SET LOCK_TIMEOUT` with its lock wait (10 seconds by default). The setting belongs to the session, so the provider reads the previous value first and puts it back when the block ends, whatever its outcome, also on the application's own connection.
+- **Raw SQL, bulk statements and spans:** [raw SQL](raw-sql.md) and [bulk statements](bulk.md) work as on the other providers; a raw read needs `AcceptNotEnforcedReadOnly`, because SQL Server has no read-only transaction. A statement gets no span of its own by default, since the driver emits its own (`UseStatementSpans` changes that).
+- **Transient phase:** `SpoTransientException.Phase` is `BeforeSend` for the errors raised only while a connection is being made (4060, 10061, 11001, 40613, 40615) and `AfterSend` for every other one.
+- **Lock and transient errors:** 1222 is `SpoLockTimeoutException`, 1205 is `SpoDeadlockException`, 3960 and 3961 are `SpoSerializationException` (see [Error handling](error-handling.md#lock-errors-and-retry)), and SQL Server / Azure SQL transient cloud and connection errors map to `SpoTransientException` (`SPO1260`). A `SpoTransientException` is retried only under `SpoTransactionOptions.Retries` when it happens before `COMMIT`; a failure during `COMMIT` stays `SPO1014`. Under `RepeatableRead` (`SNAPSHOT`), a `GetForUpdate` with `SpoLockMode.Exclusive` on a row changed since the snapshot began raises `SpoSerializationException` (`SPO1115`). A deadlock victim's transaction is rolled back by the server; the block then ends with that error and cannot commit.
+
+## Azure SQL: a manual check list
+
+Azure SQL is not part of the automated tests. Before you rely on it, check on your own database:
+
+1. The database was created with the collation `Latin1_General_100_BIN2`. Choose it when the database is created: FrankenSPO does not change it later.
+2. `READ_COMMITTED_SNAPSHOT` and `ALLOW_SNAPSHOT_ISOLATION` are on (`SELECT is_read_committed_snapshot_on, snapshot_isolation_state_desc FROM sys.databases WHERE database_id = DB_ID()`).
+3. The compatibility level is 160 or higher.
+4. The first `OpenObjectSpace` succeeds: all activation checks pass.
+5. The SQL Server tests pass against it: set `FRANKENSPO_MSSQL` to a connection string whose login may create databases and run `dotnet test tests/Frelis.SPO.Tests.SqlServer -c Release` ([Development workflow](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/DEVELOPMENT_WORKFLOW.md)).
+
+## Not built yet
+
+- Automatic retry outside transaction blocks (step F23).
+- Security seeding and version re-check locks (step F14 is not built yet).
+- Files (step F5d), database-generated keys and the other legacy column forms (step F20), and the audit guard (card P1.F12.13).
+- A released package. Until the whole suite is green on SQL Server, the provider stays out of `features.json`.
+
+Sources: `SqlServerActivationTests`, `SqlServerActivationRuleTests`, `SqlServerIndexSizeTests`, `SqlServerGuidOrderTests`, `SqlServerRowReaderWriterTests`, `SqlServerDialectTests`, `SqlServerGoldenSqlTests`, `SqlServerSchemaDdlTests`, `SqlServerCheckOnlyTests`, `SqlServerMigrationOperationTests`, `SqlServerConstraintMapTests`, `SqlServerConstraintViolationTests`, `SqlServerInjectionTests`, `SqlServerConnectionHookInjectionTests`, `SqlServerKeyListTests`, `SqlServerStreamingTests`, `SqlServerCounterXactAbortTests`, `SqlServerSequentialRaceTests`, `SqlServerIsolationTests`, `SqlServerRowLockTests`, `SqlServerLockErrorMapTests`, `SqlServerErrorMapTests`, `SqlServerTransientDialectTests`, `SqlServerErrorTests`, `SqlServerInnerCommitTests`.

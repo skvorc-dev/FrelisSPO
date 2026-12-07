@@ -1,0 +1,1 @@
+UPDATE "HfDocument" SET "Delta" = $p0 WHERE "Id" = $p1 AND ((("spo_type" = X'7D3E9A105B2C4E619F7A1C2D3E4F5A03') AND ((NOT ("Number" IS NOT NULL AND COALESCE(substr(CAST("Number" AS BLOB), 1, length(CAST($p2 AS BLOB))) = CAST($p2 AS BLOB), length(CAST($p2 AS BLOB)) = 0))) AND COALESCE("Total" < $p3, 0))))

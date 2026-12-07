@@ -1,0 +1,2 @@
+DELETE FROM "HsReview" WHERE ("Id" IN (SELECT "h"."Id" FROM "HsTask" AS "h" WHERE (("h"."spo_type" = X'4A7B8C102D3E4F508A61B2C3D4E5F807') AND ("h"."Title" IS $p0))));
+DELETE FROM "HsTask" WHERE (("spo_type" = X'4A7B8C102D3E4F508A61B2C3D4E5F807') AND ("Title" IS $p0))

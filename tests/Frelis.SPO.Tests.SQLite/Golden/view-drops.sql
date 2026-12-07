@@ -1,0 +1,15 @@
+DROP VIEW "v_VdNoteView";
+DROP VIEW "v_VdRefundView";
+DROP VIEW "v_VdDuplicateIdView";
+DROP VIEW "v_VdPairView";
+DROP VIEW "v_VdRegionTotals";
+DROP VIEW "v_VdAliasView";
+DROP VIEW "v_VdPathView";
+DROP VIEW "v_VdMoodView";
+DROP VIEW "v_VdEnumView";
+DROP VIEW "v_VdDecimalView";
+DROP VIEW "v_VdLikeView";
+DROP VIEW "v_VdTextView";
+DROP VIEW "v_VdOpenAnyView";
+DROP VIEW "v_VdBigOpenView";
+DROP VIEW "v_VdOpenView";

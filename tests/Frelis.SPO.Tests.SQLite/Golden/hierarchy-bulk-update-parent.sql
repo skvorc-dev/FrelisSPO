@@ -1,0 +1,1 @@
+UPDATE "HlDocument" SET "Total" = ("Total" + $p0), "Version" = ("Version" + $p1), "ModifiedAt" = $p2 WHERE (("spo_type" IN (X'4A7B8C102D3E4F508A61B2C3D4E5F902', X'4A7B8C102D3E4F508A61B2C3D4E5F903')) AND COALESCE("Total" > $p3, 0))

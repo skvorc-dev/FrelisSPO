@@ -1,0 +1,18 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using System;
+using Frelis.SPO.Abstractions.Migrations;
+
+namespace Sample.Migrations;
+
+// This migration loses data. Read the steps marked below; when they are what you want, remove the comment around AllowDataLoss.
+[SpoMigration("app", 2, "Change" /*, AllowDataLoss = true */)]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        // Loses data: the company column is dropped. Refused when a unique index would hold the same values twice.
+        m.UnmarkCompanyOwned("CompanyId", ["CoCustomer", "CoTag", "CoOrder", "CoBranch"], ["CoCustomerTags"], [new Guid("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5d04")]);
+        // Loses data: the company column of the counter table is dropped. Refused while a counter has a company.
+        m.DisableCompanyMode("CompanyId");
+    }
+}

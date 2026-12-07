@@ -1,0 +1,191 @@
+{
+  "format": "frelis.spo.subject-export",
+  "version": 1,
+  "subject": {
+    "type": "Frelis.SPO.Tests.Conformance.SeCustomer",
+    "key": "019ab5e2-7c00-7d1e-9f00-00000000a002"
+  },
+  "exportedAt": "2026-11-28T12:00:00Z",
+  "state": {
+    "value": "active",
+    "at": null
+  },
+  "rows": [
+    {
+      "type": "Frelis.SPO.Tests.Conformance.SeCustomer",
+      "key": "019ab5e2-7c00-7d1e-9f00-00000000a002",
+      "role": "subject",
+      "paths": [],
+      "fields": [
+        {
+          "name": "Name",
+          "kind": "plain",
+          "value": "Ada Lovelace",
+          "erased": false
+        },
+        {
+          "name": "Email",
+          "kind": "personal",
+          "value": "ada@example.test",
+          "erased": false,
+          "purpose": "se.contact",
+          "legalBasis": "Contract",
+          "retention": {
+            "period": "P5Y",
+            "source": "attribute"
+          }
+        },
+        {
+          "name": "TaxId",
+          "kind": "retained",
+          "value": "GB-123456",
+          "erased": false,
+          "purpose": "se.tax",
+          "legalBasis": "LegalObligation",
+          "retention": {
+            "period": "P10Y",
+            "source": "attribute"
+          }
+        },
+        {
+          "name": "Address",
+          "kind": "reference",
+          "ref": {
+            "type": "Frelis.SPO.Tests.Conformance.SeAddress",
+            "key": "019ab5e2-7c00-7d1e-9f00-00000000a001"
+          }
+        },
+        {
+          "name": "Id",
+          "kind": "plain",
+          "value": "019ab5e2-7c00-7d1e-9f00-00000000a002",
+          "erased": false
+        },
+        {
+          "name": "CreatedAt",
+          "kind": "plain",
+          "value": "2026-11-28T12:00:00.0000000Z",
+          "erased": false
+        },
+        {
+          "name": "ModifiedAt",
+          "kind": "plain",
+          "value": "2026-11-28T12:00:00.0000000Z",
+          "erased": false
+        },
+        {
+          "name": "IsDeleted",
+          "kind": "plain",
+          "value": false,
+          "erased": false
+        },
+        {
+          "name": "DeletedAt",
+          "kind": "plain",
+          "value": null,
+          "erased": false
+        },
+        {
+          "name": "Version",
+          "kind": "plain",
+          "value": "1",
+          "erased": false
+        },
+        {
+          "name": "CreatedBy",
+          "kind": "plain",
+          "value": null,
+          "erased": false
+        },
+        {
+          "name": "ModifiedBy",
+          "kind": "plain",
+          "value": null,
+          "erased": false
+        },
+        {
+          "name": "DeletedBy",
+          "kind": "plain",
+          "value": null,
+          "erased": false
+        }
+      ]
+    },
+    {
+      "type": "Frelis.SPO.Tests.Conformance.SeInvoice",
+      "key": "019ab5e2-7c00-7d1e-9f00-00000000a003",
+      "role": "related",
+      "paths": [
+        "Customer"
+      ],
+      "fields": [
+        {
+          "name": "CustomerName",
+          "kind": "retained",
+          "value": "Ada Lovelace",
+          "erased": false,
+          "purpose": "se.billing",
+          "legalBasis": "LegalObligation",
+          "retention": {
+            "period": "P10Y",
+            "source": "attribute"
+          }
+        },
+        {
+          "name": "DeliveryNote",
+          "kind": "personal",
+          "value": "Ring bell",
+          "erased": false,
+          "purpose": "se.shipping",
+          "legalBasis": "Contract",
+          "retention": {
+            "period": "P2Y",
+            "source": "attribute"
+          }
+        }
+      ]
+    },
+    {
+      "type": "Frelis.SPO.Tests.Conformance.SeInvoiceLine",
+      "key": "019ab5e2-7c00-7d1e-9f00-00000000a004",
+      "role": "related",
+      "paths": [
+        "Invoice.Customer"
+      ],
+      "fields": [
+        {
+          "name": "RecipientNote",
+          "kind": "personal",
+          "value": "Handle with care",
+          "erased": false,
+          "purpose": "se.shipping",
+          "legalBasis": "Contract",
+          "retention": {
+            "period": "P2Y",
+            "source": "attribute"
+          }
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "association": "SeCustomer-Tags",
+      "first": {
+        "type": "Frelis.SPO.Tests.Conformance.SeCustomer",
+        "key": "019ab5e2-7c00-7d1e-9f00-00000000a002"
+      },
+      "second": {
+        "type": "Frelis.SPO.Tests.Conformance.SeTag",
+        "key": "019ab5e2-7c00-7d1e-9f00-00000000a005"
+      }
+    }
+  ],
+  "references": [
+    {
+      "type": "Frelis.SPO.Tests.Conformance.SeApproval",
+      "key": "019ab5e2-7c00-7d1e-9f00-00000000a006",
+      "via": "Approver"
+    }
+  ]
+}

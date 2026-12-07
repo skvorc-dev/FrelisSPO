@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A model library, as an application's module assembly would be: it references the Core and SQLite packages, and the generator in
+    the Core package registers the SQLite provider factory when the library loads (P1.F9.2). LibraryApp references only this library.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Frelis.SPO.Core" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(VersionPrefix)-$(VersionSuffix)" />
+  </ItemGroup>
+</Project>

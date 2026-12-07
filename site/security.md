@@ -1,0 +1,200 @@
+# Security
+
+<!-- spo-feature: security_rules -->
+Planned, not released yet
+
+`Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
+a FrankenSPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
+with `SPO1295`.
+
+> **Experimental (D-64).** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
+> operations, sealed contexts, audit access, and middle-tier integration in both **external identity mode** and **built-in mode**.
+> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is **planned and not yet available**.
+
+---
+
+## Modes and wiring
+
+Enable security on the model builder with `UseSecurity`:
+
+```csharp
+var definition = new SpoModelBuilder()
+    .AddModule<SalesModule>()
+    .UseTenantMode()
+    .UseCompanyMode()
+    .UseSecurity(o =>
+    {
+        // Choose external identity mode (omit for built-in mode with SpoUser tables):
+        o.ExternalIdentity();
+
+        // Optional: how long a tenant's security version and user stamp are trusted before re-reading (default: 2 s).
+        o.SecurityRefreshInterval(TimeSpan.FromSeconds(2));
+
+        // Optional: maximum compiled permission sets cached per process (default: 4096).
+        o.PermissionCacheSize(4096);
+
+        // Protect sensitive fields in code (fail closed even before seeding).
+        o.ProtectField<Invoice>(i => i.UnitCost);
+
+        // Define code roles (seeded idempotently; immutable as data).
+        o.Roles(r =>
+        {
+            r.Add("Sales.Clerk")
+                .Allow<Invoice>(SpoOperations.Read | SpoOperations.Create | SpoOperations.Write, i => i.Amount < 10_000m)
+                .AllowOperation("invoices.submit");
+
+            r.Add("Sales.Manager")
+                .Implies("Sales.Clerk")
+                .Allow<Invoice>(SpoOperations.All)
+                .AllowField<Invoice>(i => i.UnitCost, SpoOperations.Read | SpoOperations.Write)
+                .AllowOperation("invoices.approve");
+        });
+    })
+    .Define();
+```
+
+Create the security service once per data-layer factory:
+
+- **With `Frelis.SPO.Hosting`**: call `services.AddSpoSecurity()` alongside `services.AddSpo(...)`. This registers `ISpoSecurity` as a
+  singleton bound to the default data layer and wires `ISpoAuditAccess` (`SecurityAuditAccess`) so audit reads check `audit.read` and
+  privacy fields check `privacy.read`.
+- **Without Hosting**: call `var security = SpoSecurity.Create(definition, factory);`.
+
+`UseSecurity` automatically registers the security module's tables (`spo_role`, `spo_role_implies`, `spo_access_rule`, `spo_protected_field`,
+`spo_member_grant`, `spo_operation_grant`, `spo_security_version`, and in built-in mode `spo_user`, `spo_user_role`, `spo_user_company`)
+plus the query filter, field access, write gate, and security data hooks.
+
+---
+
+## External identity mode vs. built-in mode
+
+### External identity mode (`o.ExternalIdentity()`)
+
+Use external mode when the application signs users in itself (OIDC, SAML, JWT, Windows authentication) and hands the resulting identity to
+FrankenSPO:
+
+```csharp
+var context = security.CreateContext(new SpoExternalIdentity
+{
+    UserId = principal.FindFirstValue("sub")!,
+    TenantId = tenantId,
+    Roles = ["Sales.Clerk"],
+    AllowedCompanyIds = [companyA, companyB],
+    // Optional: per-company roles instead of applying Roles to every allowed company.
+    // CompanyRoles = new Dictionary<Guid, IReadOnlyCollection<string>> { [companyA] = ["Sales.Manager"], [companyB] = ["Sales.Clerk"] },
+}).WithCompany(companyA);
+```
+
+- **No user table**: `spo_user`, `spo_user_role`, and `spo_user_company` are not added to the model. Actor audit columns (`CreatedBy`,
+  `ModifiedBy`, `DeletedBy`) store the supplied `UserId` string (at most 250 characters).
+- **Unknown role names**: matched ordinally against the tenant's roles; an unknown name grants nothing, raises no error, and emits a trace event.
+- **Trust boundary**: `CreateContext` trusts the `UserId`, `TenantId`, `Roles`, `CompanyRoles`, and `AllowedCompanyIds` passed by the
+  application. Verifying tokens, rotating sessions, and revoking access are the application's responsibility.
+
+### Built-in mode (default, without sign-in yet)
+
+Omit `o.ExternalIdentity()` to store users (`SpoUser`), per-company role assignments (`SpoUserRole`), and company memberships
+(`SpoUserCompany`) in the database:
+
+```csharp
+var context = await security.CreateContextAsync(userId, tenantId, ct);
+context = context.WithCompany(companyA);
+```
+
+- `CreateContextAsync` loads `SpoUser`, requires `IsActive == true`, loads the user's `SpoUserCompany` rows as `AllowedCompanyIds`, and
+  seals the user's current `SecurityStamp` into the context handle.
+- If `IsActive` becomes `false`, the user's `SecurityStamp` rotates, or a role/company assignment changes, any open context carrying the old
+  stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
+- **Trust boundary**: `CreateContextAsync` assumes the caller has already authenticated `userId`. Built-in password/MFA/passkey sign-in is
+  planned for a later milestone.
+
+### Sealed contexts (`SPO1295`)
+
+With `UseSecurity` enabled on a model, every non-system ObjectSpace requires a `SpoSecurityContext` sealed by that model's security service.
+Passing `SpoExecutionContext.Create(...)`, a context sealed for a different model, or no context fails closed with
+`SpoExecutionContextException` (`SPO1295`) before any database connection is opened.
+
+---
+
+## Roles, rules, protected fields and named operations
+
+- **Code roles**: declared via `o.Roles(...)` and seeded idempotently with `await security.SeedRolesAsync(tenantId, ct)` (also auto-seeded
+  once per tenant on first async use). Code roles are immutable as data: attempts to edit, delete, or repoint their rules or implied edges
+  are rejected (`SPO1301`–`SPO1303`). Role names differing only by case are refused at build time.
+- **Data roles**: created at runtime in `SpoRole` with `SpoAccessRule`, `SpoMemberGrant`, `SpoOperationGrant`, and `SpoRoleImplies` rows.
+  Rules are purely additive (grants only, no deny rules); multiple rules for the same class and operation combine with logical OR.
+- **Row-level criteria**: stored as `SpoFilter` JSON on `SpoAccessRule.Criteria`. A rule whose criteria cannot be parsed or references a
+  removed field grants nothing, is reported by `security.CheckRulesAsync(...)`, and emits `SpoTraceEvent.SecurityRuleBroken`.
+- **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in data (`SpoProtectedField`). Code protections fail closed even
+  before seeding and walk the inheritance chain. A protected field requires a `SpoMemberGrant` for `Read` and/or `Write`; otherwise reads
+  throw `SpoFieldNotGrantedException` (`SPO1169`) and writes throw `SpoAccessDeniedException` (`SPO1168`). `SpoUser.SecurityStamp` is
+  always withheld from non-system reads.
+- **Named operations**: lowercase names (`a-z`, `0-9`, `.`, `_`, `-`, max 128 chars) granted via `AllowOperation(...)` or
+  `SpoOperationGrant`, checked via `await security.HasPermissionAsync(context, "invoices.approve", ct)`. Administrative roles hold every
+  valid named operation. Built-in names:
+  - `security.manage` — delegated management of security data within the holder's company.
+  - `audit.read` — reading audit rows through `ISpoAuditAccess`.
+  - `privacy.read` — reading privacy-protected audit/personal-data fields.
+
+---
+
+## Enforcement and "may I" checks
+
+- **Reads (`SecurityQueryFilter`)**: a direct read of a class with no read grant throws `SpoAccessDeniedException` (`SPO1168`, reason
+  `spo.type-not-granted`) before any SQL runs. When a criteria rule grants read, queries, keyed loads, paging, streaming, and soft-deleted
+  row probes apply the filter in SQL so hidden rows behave as missing. References and `Include`s to ungranted classes load `null` instead
+  of failing the parent query.
+- **Writes (`SecurityWriteGate`)**: every insert, update, soft delete, hard delete, restore, and purge is checked per row company against
+  the compiled permission set. Soft deletes that also modify fields are checked as updates; restores check every non-null reference. Denials
+  throw `SpoAccessDeniedException` (`SPO1168`) with a structured `SpoDenialExplanation` carrying stable reason codes and never field values.
+- **Pre-flight checks (`CanAsync`)**: call `await security.CanAsync(context, SpoOperations.Delete, typeof(Invoice), ct)` (or pass a loaded
+  instance / field name) to ask the same compiled permission set whether an operation is allowed before offering a command.
+
+---
+
+## Delegated security management and revocation invariants
+
+- **Company-scoped management (D-182)**: holding `security.manage` (or an administrative role) in company A lets a caller manage security
+  rows belonging to company A only. Tenant-wide rows (empty company) require the right for the empty company. Updates are checked on both
+  the original and new values of `Role`, `ImpliedRole`, and company so a row cannot be moved into or out of a company without rights on both
+  sides (`SPO1306`, `SPO1307`). Only an administrative role may grant/revoke administrative roles or modify administrative users and
+  protected fields.
+- **Revocation invariants**: `SpoUserRole.User` and `SpoUserCompany.User` are immutable after insert (`SPO1346`); caller-supplied
+  `SecurityStamp` edits never suppress automatic stamp rotation; `SpoSecurityVersion.Counter` only grows and its row cannot be deleted
+  (`SPO1347`); deleting a role or assignment rotates the affected user's stamp.
+
+---
+
+## Cache, refresh and commit re-check
+
+Compiled permission sets are immutable and cached per `(tenant, user, company, securityVersion, stamp/roles)`.
+
+- **Reads**: each process trusts its observed tenant `SpoSecurityVersion` and built-in user `SecurityStamp` for `SecurityRefreshInterval`
+  (default 2 seconds). Local commits that change security data evict the tenant's cache immediately through the security change sink.
+- **Commits**: inside every commit transaction with work, before the write gate runs, the runtime re-checks the tenant's stored
+  `SpoSecurityVersion` (and user stamp in built-in mode) under a shared lock so a write never commits against stale rules.
+
+---
+
+## Middle tier
+
+When a served model has `UseSecurity`:
+
+- The middle tier **never** calls `SpoExecutionContext.Create` itself. On every request (`session`, `read`, `scalar`, `commit`, `outcome`,
+  `permissions`, `action/{name}`), `RemotePipeline` asks the model's security service to seal the `MapIdentity` result:
+  - **External mode**: seals the mapped `UserId`, `TenantId`, `Roles`, and `AllowedCompanyIds` for the requested companies.
+  - **Built-in mode**: parses `UserId` as `Guid`, verifies the active `SpoUser`, ignores mapped role names in favor of stored assignments,
+    and intersects `AllowedCompanyIds` with `spo_user_company` (refusing unknown/inactive users with `SPO1207`).
+- Starting a middle-tier host whose served model has `UseSecurity` without a registered security service fails closed at startup with
+  `SpoMiddleTierException` (`SPO1370`).
+- Remote clients can request a UI permission hint via `await factory.GetPermissionsAsync(companyIds, ct)` (`POST /v1/permissions`). See
+  [Middle tier — Permission snapshot](middle-tier.md#permission-snapshot).
+
+---
+
+## See also
+
+- [Security seams](security-seams.md) — lower-level Core seams (`ISpoQueryFilter`, `ISpoFieldAccess`, `ISpoWriteGate`).
+- [Middle tier](middle-tier.md) — serving a secured model over HTTP and using `GetPermissionsAsync`.
+- [Audit rows](audit-rows.md) — audit trail and `ISpoAuditAccess`.
+- [Error handling](error-handling.md) — security error codes (`SPO1168`, `SPO1169`, `SPO1295`–`SPO1307`, `SPO1346`, `SPO1347`, `SPO1370`).

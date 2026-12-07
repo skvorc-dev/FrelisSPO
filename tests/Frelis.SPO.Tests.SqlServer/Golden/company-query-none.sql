@@ -1,0 +1,1 @@
+SELECT [Id], [Title], [Amount] FROM [dbo].[Ledger] WHERE (1 = 0) AND ((([Amount] > @p0) OR ([Title] IS NOT NULL AND [Title] = @p1 AND DATALENGTH([Title]) = DATALENGTH(@p1)))) ORDER BY [Id] ASC OFFSET @p2 ROWS FETCH NEXT @p3 ROWS ONLY

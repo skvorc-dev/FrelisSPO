@@ -1,0 +1,1 @@
+SELECT "Id", "SpoType" FROM "SsPerson" WHERE "TenantId" = @p0 AND (("Id" IS NOT DISTINCT FROM @p1)) LIMIT @p2

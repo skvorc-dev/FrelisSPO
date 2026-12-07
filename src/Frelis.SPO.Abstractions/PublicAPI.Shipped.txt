@@ -1,0 +1,966 @@
+#nullable enable
+abstract Frelis.SPO.Abstractions.Migrations.SpoMigration.Up(Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder! m) -> void
+abstract Frelis.SPO.Abstractions.Query.SpoPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoPredicate!
+const Frelis.SPO.Abstractions.Exceptions.SpoCheckViolationException.ErrorCode = "SPO1031" -> string!
+const Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException.ErrorCode = "SPO1027" -> string!
+const Frelis.SPO.Abstractions.Exceptions.SpoForeignKeyViolationException.ErrorCode = "SPO1029" -> string!
+const Frelis.SPO.Abstractions.Exceptions.SpoNavigationNotLoadedException.ErrorCode = "SPO1033" -> string!
+const Frelis.SPO.Abstractions.Exceptions.SpoNotNullViolationException.ErrorCode = "SPO1030" -> string!
+const Frelis.SPO.Abstractions.Exceptions.SpoUniqueViolationException.ErrorCode = "SPO1028" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.MismatchCode = "SPO1059" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.UnknownForeignVersionCode = "SPO1060" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.EngineTooOldCode = "SPO1050" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.ForeignKeysViolatedCode = "SPO1053" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.OperationFailedCode = "SPO1054" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.RefusedCode = "SPO1051" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.ValueNotRenderableCode = "SPO1052" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.LockNotAcquiredCode = "SPO1057" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.MigrationFailedCode = "SPO1056" -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.OutcomeUncertainCode = "SPO1058" -> string!
+const Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionException.ClosedCode = "SPO1062" -> string!
+const Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionException.SettingsNotAppliedCode = "SPO1064" -> string!
+const Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionException.TransactionMismatchCode = "SPO1063" -> string!
+const Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException.ErrorCode = "SPO1001" -> string!
+const Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.BelowOldestSupportedCode = "SPO1066" -> string!
+const Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.ChecksumMismatchCode = "SPO1055" -> string!
+const Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.NewerCode = "SPO1043" -> string!
+const Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.NotUnderMigrationsCode = "SPO1041" -> string!
+const Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.PendingCode = "SPO1042" -> string!
+const Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.ErrorCode = "SPO1004" -> string!
+override sealed Frelis.SPO.Abstractions.Query.SpoAndPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoConstantPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoNotPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoOrPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override sealed Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+override Frelis.SPO.Abstractions.Entities.SpoKeyValue.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Entities.SpoKeyValue.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Entities.SpoKeyValue.ToString() -> string!
+override Frelis.SPO.Abstractions.Metadata.EntityId.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Metadata.EntityId.ToString() -> string!
+override Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Metadata.SpoEnumMember.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ToString() -> string!
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ToString() -> string!
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.ToString() -> string!
+override Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.ToString() -> string!
+override Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.GetHashCode() -> int
+override Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.ToString() -> string!
+override Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.GetHashCode() -> int
+override Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.ToString() -> string!
+override Frelis.SPO.Abstractions.Providers.SpoColumnValue.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoAndPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoAndPredicate!
+override Frelis.SPO.Abstractions.Query.SpoAndPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoAndPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoAndPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoComparisonPredicate!
+override Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoConstantPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoConstantPredicate!
+override Frelis.SPO.Abstractions.Query.SpoConstantPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoConstantPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoConstantPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoGrouping.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoGrouping.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoGrouping.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoGroupOutput.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoGroupOutput.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoGroupOutput.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoJoin.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoJoin.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoJoin.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoKeyInPredicate!
+override Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoNotPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoNotPredicate!
+override Frelis.SPO.Abstractions.Query.SpoNotPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoNotPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoNotPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate!
+override Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoOrdering.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoOrdering.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoOrdering.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoOrPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoOrPredicate!
+override Frelis.SPO.Abstractions.Query.SpoOrPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoOrPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoOrPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoQuery.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoQuery.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoQuery.ToString() -> string!
+override Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate!
+override Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.ToString() -> string!
+override Frelis.SPO.Abstractions.Schema.SchemaColumn.Equals(object? obj) -> bool
+override Frelis.SPO.Abstractions.Schema.SchemaColumn.GetHashCode() -> int
+override Frelis.SPO.Abstractions.Schema.SchemaColumn.ToString() -> string!
+override Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.GetHashCode() -> int
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn.CreatedAt = 1 -> Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn.DeletedAt = 4 -> Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn.Id = 0 -> Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn.IsDeleted = 3 -> Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn.ModifiedAt = 2 -> Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SpoBaseColumn.Version = 5 -> Frelis.SPO.Abstractions.Entities.SpoBaseColumn
+Frelis.SPO.Abstractions.Entities.SPOBaseObject
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.CreatedAt.get -> System.DateTime
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.CreatedAt.set -> void
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.DeletedAt.get -> System.DateTime?
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.DeletedAt.set -> void
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.Id.get -> System.Guid
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.Id.set -> void
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.IsDeleted.get -> bool
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.IsDeleted.set -> void
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.ModifiedAt.get -> System.DateTime
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.ModifiedAt.set -> void
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.SPOBaseObject() -> void
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.Version.get -> long
+Frelis.SPO.Abstractions.Entities.SPOBaseObject.Version.set -> void
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.AuditTimes.get -> bool
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.Column(Frelis.SPO.Abstractions.Entities.SpoBaseColumn column, string! name) -> Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions!
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.ColumnNames.get -> System.Collections.Generic.IReadOnlyDictionary<Frelis.SPO.Abstractions.Entities.SpoBaseColumn, string!>!
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.KeepsSuppliedAuditTimes.get -> bool
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.KeepSuppliedAuditTimes() -> Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions!
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.NoAuditTimes() -> Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions!
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.NoSoftDelete() -> Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions!
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.NoVersioning() -> Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions!
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.SoftDelete.get -> bool
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.SpoBaseObjectOptions() -> void
+Frelis.SPO.Abstractions.Entities.SpoBaseObjectOptions.Versioning.get -> bool
+Frelis.SPO.Abstractions.Entities.SpoKeyValue
+Frelis.SPO.Abstractions.Entities.SpoKeyValue.Count.get -> int
+Frelis.SPO.Abstractions.Entities.SpoKeyValue.Equals(Frelis.SPO.Abstractions.Entities.SpoKeyValue? other) -> bool
+Frelis.SPO.Abstractions.Entities.SpoKeyValue.SpoKeyValue(params System.ReadOnlySpan<object!> values) -> void
+Frelis.SPO.Abstractions.Entities.SpoKeyValue.Values.get -> System.Collections.Generic.IReadOnlyList<object!>!
+Frelis.SPO.Abstractions.Exceptions.SpoCheckViolationException
+Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException
+Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException.Code.get -> string!
+Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException.Constraint.get -> string?
+Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException.Entity.get -> string?
+Frelis.SPO.Abstractions.Exceptions.SpoConstraintViolationException.Table.get -> string?
+Frelis.SPO.Abstractions.Exceptions.SpoForeignKeyViolationException
+Frelis.SPO.Abstractions.Exceptions.SpoNavigationNotLoadedException
+Frelis.SPO.Abstractions.Exceptions.SpoNavigationNotLoadedException.Code.get -> string!
+Frelis.SPO.Abstractions.Exceptions.SpoNavigationNotLoadedException.Entity.get -> string!
+Frelis.SPO.Abstractions.Exceptions.SpoNavigationNotLoadedException.Navigation.get -> string!
+Frelis.SPO.Abstractions.Exceptions.SpoNavigationNotLoadedException.SpoNavigationNotLoadedException(string! entity, string! navigation) -> void
+Frelis.SPO.Abstractions.Exceptions.SpoNotNullViolationException
+Frelis.SPO.Abstractions.Exceptions.SpoUniqueViolationException
+Frelis.SPO.Abstractions.Metadata.AssociationKind
+Frelis.SPO.Abstractions.Metadata.AssociationKind.Collection = 1 -> Frelis.SPO.Abstractions.Metadata.AssociationKind
+Frelis.SPO.Abstractions.Metadata.AssociationKind.InverseReference = 2 -> Frelis.SPO.Abstractions.Metadata.AssociationKind
+Frelis.SPO.Abstractions.Metadata.AssociationKind.Reference = 0 -> Frelis.SPO.Abstractions.Metadata.AssociationKind
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.AssociationMetadata(string! name, Frelis.SPO.Abstractions.Metadata.AssociationKind kind, Frelis.SPO.Abstractions.Metadata.EntityId targetEntityId, System.Type! targetClrType, System.Collections.Generic.IEnumerable<int>! foreignKeyFieldNumbers, System.Func<object!, object?>! getValue, System.Action<object!, object?>! setValue, System.Func<object!, bool>! getIsLoaded, System.Action<object!, bool>! setIsLoaded, bool isUnique = false) -> void
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.ForeignKeyFieldNumbers.get -> System.Collections.Generic.IReadOnlyList<int>!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.GetIsLoaded.get -> System.Func<object!, bool>!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.GetValue.get -> System.Func<object!, object?>!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.IsUnique.get -> bool
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.Kind.get -> Frelis.SPO.Abstractions.Metadata.AssociationKind
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.Name.get -> string!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.SetIsLoaded.get -> System.Action<object!, bool>!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.SetValue.get -> System.Action<object!, object?>!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.TargetClrType.get -> System.Type!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.TargetEntityId.get -> Frelis.SPO.Abstractions.Metadata.EntityId
+Frelis.SPO.Abstractions.Metadata.EntityId
+Frelis.SPO.Abstractions.Metadata.EntityId.EntityId() -> void
+Frelis.SPO.Abstractions.Metadata.EntityId.EntityId(System.Guid value) -> void
+Frelis.SPO.Abstractions.Metadata.EntityId.Equals(Frelis.SPO.Abstractions.Metadata.EntityId other) -> bool
+Frelis.SPO.Abstractions.Metadata.EntityId.Value.get -> System.Guid
+Frelis.SPO.Abstractions.Metadata.EntityMetadata
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.Associations.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.AssociationMetadata!>!
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.Associations.init -> void
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.BaseObject.get -> Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings?
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.ClrName.get -> string!
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.CreateInstance.get -> System.Func<object!>?
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.EntityMetadata(Frelis.SPO.Abstractions.Metadata.EntityId id, string! clrName, System.Collections.Generic.IEnumerable<Frelis.SPO.Abstractions.Metadata.PropertyMetadata!>! properties, System.Func<object!>? createInstance = null, string? tableName = null, Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings? baseObject = null, string? tablePrefix = null) -> void
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.Id.get -> Frelis.SPO.Abstractions.Metadata.EntityId
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.Properties.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.PropertyMetadata!>!
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.TableName.get -> string?
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.TablePrefix.get -> string?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.ClrName.get -> string!
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.ClrType.get -> System.Type!
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.ColumnName.get -> string?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.EnumFormat.get -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.EnumFormat.init -> void
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.EnumMembers.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.SpoEnumMember>?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.EnumUnderlyingType.get -> System.Type?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.GetValue.get -> System.Func<object!, object?>?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.IsKey.get -> bool
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.IsNullable.get -> bool
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.IsVersion.get -> bool
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.Number.get -> int
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.Precision.get -> int?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.Precision.init -> void
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.PropertyMetadata(int number, string! clrName, System.Type! clrType, bool isNullable, System.Type? enumUnderlyingType = null, System.Func<object!, object?>? getValue = null, System.Action<object!, object?>? setValue = null, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.SpoEnumMember>? enumMembers = null, bool isKey = false, string? columnName = null, bool isVersion = false) -> void
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.Scale.get -> int?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.Scale.init -> void
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.SetValue.get -> System.Action<object!, object?>?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.AuditTimes.get -> bool
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.AuditTimes.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.CreatedAtColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.CreatedAtColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.DeletedAtColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.DeletedAtColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.IdColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.IdColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.IsDeletedColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.IsDeletedColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.ModifiedAtColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.ModifiedAtColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.SoftDelete.get -> bool
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.SoftDelete.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.SpoBaseObjectAttribute() -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.VersionColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.VersionColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.Versioning.get -> bool
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectAttribute.Versioning.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.AuditTimes.get -> bool?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.AuditTimes.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.CreatedAtColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.CreatedAtColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.Deconstruct(out bool? SoftDelete, out bool? Versioning, out bool? AuditTimes, out string? IdColumn, out string? CreatedAtColumn, out string? ModifiedAtColumn, out string? IsDeletedColumn, out string? DeletedAtColumn, out string? VersionColumn) -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.DeletedAtColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.DeletedAtColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.Equals(Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings other) -> bool
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.IdColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.IdColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.IsDeletedColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.IsDeletedColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.ModifiedAtColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.ModifiedAtColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.SoftDelete.get -> bool?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.SoftDelete.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.SpoBaseObjectSettings() -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.SpoBaseObjectSettings(bool? SoftDelete, bool? Versioning, bool? AuditTimes, string? IdColumn = null, string? CreatedAtColumn = null, string? ModifiedAtColumn = null, string? IsDeletedColumn = null, string? DeletedAtColumn = null, string? VersionColumn = null) -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.VersionColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.VersionColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.Versioning.get -> bool?
+Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.Versioning.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoCollectionAttribute
+Frelis.SPO.Abstractions.Metadata.SpoCollectionAttribute.ChildKeyFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Metadata.SpoCollectionAttribute.SpoCollectionAttribute(params string![]! childKeyFields) -> void
+Frelis.SPO.Abstractions.Metadata.SpoColumnAttribute
+Frelis.SPO.Abstractions.Metadata.SpoColumnAttribute.Name.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoColumnAttribute.SpoColumnAttribute(string! name) -> void
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute.Id.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute.SpoEntityAttribute(string! id) -> void
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute.Table.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute.Table.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute.TablePrefix.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute.TablePrefix.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoEnumFormatAttribute
+Frelis.SPO.Abstractions.Metadata.SpoEnumFormatAttribute.Format.get -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Metadata.SpoEnumFormatAttribute.SpoEnumFormatAttribute(Frelis.SPO.Abstractions.Schema.SpoEnumFormat format) -> void
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Deconstruct(out string! Name, out long Value) -> void
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Equals(Frelis.SPO.Abstractions.Metadata.SpoEnumMember other) -> bool
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Name.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Name.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.SpoEnumMember() -> void
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.SpoEnumMember(string! Name, long Value) -> void
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Value.get -> long
+Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Value.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute
+Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute.Number.get -> int
+Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute.SpoFieldAttribute(int number) -> void
+Frelis.SPO.Abstractions.Metadata.SpoInverseReferenceAttribute
+Frelis.SPO.Abstractions.Metadata.SpoInverseReferenceAttribute.ChildKeyFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Metadata.SpoInverseReferenceAttribute.SpoInverseReferenceAttribute(params string![]! childKeyFields) -> void
+Frelis.SPO.Abstractions.Metadata.SpoKeyAttribute
+Frelis.SPO.Abstractions.Metadata.SpoKeyAttribute.SpoKeyAttribute() -> void
+Frelis.SPO.Abstractions.Metadata.SpoPrecisionAttribute
+Frelis.SPO.Abstractions.Metadata.SpoPrecisionAttribute.Precision.get -> int
+Frelis.SPO.Abstractions.Metadata.SpoPrecisionAttribute.Scale.get -> int
+Frelis.SPO.Abstractions.Metadata.SpoPrecisionAttribute.SpoPrecisionAttribute(int precision, int scale) -> void
+Frelis.SPO.Abstractions.Metadata.SpoReferenceAttribute
+Frelis.SPO.Abstractions.Metadata.SpoReferenceAttribute.KeyFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Metadata.SpoReferenceAttribute.SpoReferenceAttribute(params string![]! keyFields) -> void
+Frelis.SPO.Abstractions.Metadata.SpoReferenceAttribute.Unique.get -> bool
+Frelis.SPO.Abstractions.Metadata.SpoReferenceAttribute.Unique.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoVersionAttribute
+Frelis.SPO.Abstractions.Metadata.SpoVersionAttribute.SpoVersionAttribute() -> void
+Frelis.SPO.Abstractions.Migrations.ISpoAdoptionReader
+Frelis.SPO.Abstractions.Migrations.ISpoAdoptionReader.ReadText(string! sql) -> string?
+Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource
+Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource.BaselineVersions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource.ForeignTable.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource.Name.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource.ReadVersion.get -> System.Func<Frelis.SPO.Abstractions.Migrations.ISpoAdoptionReader!, string?>!
+Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource.SpoAdoptionSource(string! name, string! foreignTable, System.Func<Frelis.SPO.Abstractions.Migrations.ISpoAdoptionReader!, string?>! readVersion, System.Collections.Generic.IEnumerable<string!>! baselineVersions) -> void
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration.Name.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration.Snapshot.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration.Source.get -> Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource?
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration.SpoBaselineRegistration(string! stream, long version, string! name, string! snapshot, Frelis.SPO.Abstractions.Migrations.SpoAdoptionSource? source = null) -> void
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration.Stream.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoBaselineRegistration.Version.get -> long
+Frelis.SPO.Abstractions.Migrations.SpoMigration
+Frelis.SPO.Abstractions.Migrations.SpoMigration.GetOperations() -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigration.SpoMigration() -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.Code.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.Column.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.ForeignVersion.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.Kind.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.MismatchKind.get -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.Stream.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionException.Table.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionKind.Mismatch = 0 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionKind.UnknownForeignVersion = 1 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationAdoptionKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.After.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.After.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.AllowDataLoss.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.AllowDataLoss.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.Name.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.SpoMigrationAttribute(string! stream, long version, string! name) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.Stream.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationAttribute.Version.get -> long
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.AddColumn(string! table, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn! column) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.CreateIndex(string! table, string! index, System.Collections.Generic.IEnumerable<string!>! columns) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.CreateTable(string! table, System.Collections.Generic.IEnumerable<Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn!>! columns, System.Collections.Generic.IEnumerable<string!>! primaryKey, System.Collections.Generic.IEnumerable<Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey!>? foreignKeys = null, System.Collections.Generic.IEnumerable<System.Collections.Generic.IReadOnlyList<string!>!>? uniqueKeys = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.CreateUniqueIndex(string! table, string! index, System.Collections.Generic.IEnumerable<string!>! columns) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.DropColumn(string! table, string! column) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.DropIndex(string! table, string! index) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.DropTable(string! table) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.Operations.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.RenameColumn(string! table, string! column, string! newName) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.RenameTable(string! table, string! newName) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.Sql(string! provider, string! sql, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? parameters = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.<Clone>$() -> Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Deconstruct(out string! Name, out Frelis.SPO.Abstractions.Schema.SpoStorageType StorageType, out bool IsNullable) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.DefaultValue.get -> object?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.DefaultValue.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Equals(Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn? other) -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Format.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Format.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.IsNullable.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.IsNullable.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Name.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Name.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Precision.get -> int?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Precision.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Scale.get -> int?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.Scale.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.SpoMigrationColumn(string! Name, Frelis.SPO.Abstractions.Schema.SpoStorageType StorageType, bool IsNullable) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.StorageType.get -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.StorageType.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.<Clone>$() -> Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.Columns.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Columns, out string! ReferencedTable, out System.Collections.Generic.IReadOnlyList<string!>! ReferencedColumns) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.Equals(Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey? other) -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ReferencedColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ReferencedColumns.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ReferencedTable.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ReferencedTable.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.SpoMigrationForeignKey(System.Collections.Generic.IReadOnlyList<string!>! Columns, string! ReferencedTable, System.Collections.Generic.IReadOnlyList<string!>! ReferencedColumns) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Column.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Columns.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.ForeignKeys.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.KeyColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Kind.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.LosesData.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Name.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.NewName.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Provider.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Sql.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Table.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.UniqueKeys.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.Code.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.Column.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.Kind.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.Provider.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.Table.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind.EngineTooOld = 0 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind.ForeignKeysViolated = 3 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind.OperationFailed = 4 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind.Refused = 1 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind.ValueNotRenderable = 2 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationFailureKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.AddColumn = 3 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.CreateIndex = 6 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.CreateTable = 0 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.CreateUniqueIndex = 7 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.DropColumn = 4 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.DropIndex = 8 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.DropTable = 1 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.RenameColumn = 5 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.RenameTable = 2 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.Sql = 9 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.After.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.AfterStream.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.AfterVersion.get -> long?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.AllowDataLoss.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.Migration.get -> Frelis.SPO.Abstractions.Migrations.SpoMigration!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.Name.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.SpoMigrationRegistration(string! stream, long version, string! name, Frelis.SPO.Abstractions.Migrations.SpoMigration! migration, string? after = null, bool allowDataLoss = false) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.Stream.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRegistration.Version.get -> long
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.Code.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.Kind.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.Migration.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.Stream.get -> string?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException.Version.get -> long?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind.LockNotAcquired = 1 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind.MigrationFailed = 0 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind.OutcomeUncertain = 2 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.BelowOldestSupported = 7 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.ChecksumMismatch = 6 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.Current = 2 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.Empty = 0 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.ModelAhead = 4 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.Newer = 5 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.NotUnderMigrations = 1 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.Pending = 3 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.<Clone>$() -> Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.CanAdopt.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.CanAdopt.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.Deconstruct(out Frelis.SPO.Abstractions.Migrations.SpoMigrationState State, out System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus!>! Streams, out bool CanAdopt) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.Equals(Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus? other) -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.SpoMigrationStatus(Frelis.SPO.Abstractions.Migrations.SpoMigrationState State, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus!>! Streams, bool CanAdopt) -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.State.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.State.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.Streams.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.Streams.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.<Clone>$() -> Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus!
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.CurrentVersion.get -> long?
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.CurrentVersion.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.Deconstruct(out string! Stream, out long? CurrentVersion, out long LatestVersion, out int PendingCount) -> void
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.Equals(Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus? other) -> bool
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.LatestVersion.get -> long
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.LatestVersion.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.PendingCount.get -> int
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.PendingCount.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.SpoStreamMigrationStatus(string! Stream, long? CurrentVersion, long LatestVersion, int PendingCount) -> void
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.Stream.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.Stream.init -> void
+Frelis.SPO.Abstractions.Modules.ISpoModule
+Frelis.SPO.Abstractions.Modules.ISpoModule.Entities.get -> System.Collections.Generic.IEnumerable<Frelis.SPO.Abstractions.Metadata.EntityMetadata!>!
+Frelis.SPO.Abstractions.Modules.ISpoModule.Stream.get -> string!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext
+Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext.CompanyId.get -> string?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext.TenantId.get -> string?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext.TryGetItem<T>(string! key, out T? value) -> bool
+Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext.UserId.get -> string?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Add<T>(T! entity) -> T!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Context.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Delete<T>(T! entity) -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Get<T>(Frelis.SPO.Abstractions.Entities.SpoKeyValue! key) -> T?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Get<T>(System.Guid id) -> T?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetAsync<T>(Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetAsync<T>(System.Guid id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Load<T, TProperty>(System.Collections.Generic.IEnumerable<T!>! entities, System.Linq.Expressions.Expression<System.Func<T!, TProperty>!>! navigation) -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Load<T, TProperty>(T! entity, System.Linq.Expressions.Expression<System.Func<T!, TProperty>!>! navigation) -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.LoadAsync<T, TProperty>(System.Collections.Generic.IEnumerable<T!>! entities, System.Linq.Expressions.Expression<System.Func<T!, TProperty>!>! navigation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.LoadAsync<T, TProperty>(T! entity, System.Linq.Expressions.Expression<System.Func<T!, TProperty>!>! navigation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Query<T>() -> System.Linq.IQueryable<T!>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Query<TParent, TChild>(TParent! parent, System.Linq.Expressions.Expression<System.Func<TParent!, System.Collections.Generic.IReadOnlyList<TChild!>!>!>! collection) -> System.Linq.IQueryable<TChild!>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.SaveChanges() -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.SaveChangesAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveContext
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveContext.Add(object! entity) -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveContext.Changes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange!>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveContext.Context.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveInterceptor
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveInterceptor.BeforeSave(Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveContext! save) -> void
+Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveInterceptor.BeforeSaveAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveContext! save, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionException
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionException.Code.get -> string!
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionException.Kind.get -> Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind.Closed = 0 -> Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind.SettingsNotApplied = 2 -> Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind
+Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind.TransactionMismatch = 1 -> Frelis.SPO.Abstractions.ObjectSpace.SpoApplicationConnectionKind
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.CompanyId.get -> string?
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.CompanyId.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.SetItem<T>(string! key, T value) -> Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext!
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.SpoExecutionContext() -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.TenantId.get -> string?
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.TenantId.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.TryGetItem<T>(string! key, out T? value) -> bool
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.UserId.get -> string?
+Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.UserId.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.<Clone>$() -> Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange!
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Current.get -> object?
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Current.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Deconstruct(out string! Field, out object? Original, out object? Current) -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Equals(Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange? other) -> bool
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Field.get -> string!
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Field.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Original.get -> object?
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.Original.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.SpoFieldChange(string! Field, object? Original, object? Current) -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.<Clone>$() -> Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange!
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Changes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange!>!
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Changes.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Deconstruct(out object! Entity, out Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation Operation, out Frelis.SPO.Abstractions.Entities.SpoKeyValue! Key, out System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange!>! Changes) -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Entity.get -> object!
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Entity.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.EntityType.get -> System.Type!
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Equals(Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange? other) -> bool
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Key.get -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Key.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Operation.get -> Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.Operation.init -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.SpoPendingChange(object! Entity, Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation Operation, Frelis.SPO.Abstractions.Entities.SpoKeyValue! Key, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange!>! Changes) -> void
+Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation
+Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation.Delete = 3 -> Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation
+Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation.Insert = 0 -> Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation
+Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation.SoftDelete = 2 -> Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation
+Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation.Update = 1 -> Frelis.SPO.Abstractions.ObjectSpace.SpoSaveOperation
+Frelis.SPO.Abstractions.Providers.ISpoConnection
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Aggregate(Frelis.SPO.Abstractions.Query.SpoQuery! query, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string! column) -> object?
+Frelis.SPO.Abstractions.Providers.ISpoConnection.AggregateAsync(Frelis.SPO.Abstractions.Query.SpoQuery! query, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string! column, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Any(Frelis.SPO.Abstractions.Query.SpoQuery! query) -> bool
+Frelis.SPO.Abstractions.Providers.ISpoConnection.AnyAsync(Frelis.SPO.Abstractions.Query.SpoQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.BeginTransaction() -> Frelis.SPO.Abstractions.Providers.ISpoTransaction!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.BeginTransactionAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Providers.ISpoTransaction!>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Count(Frelis.SPO.Abstractions.Query.SpoQuery! query) -> long
+Frelis.SPO.Abstractions.Providers.ISpoConnection.CountAsync(Frelis.SPO.Abstractions.Query.SpoQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Delete(Frelis.SPO.Abstractions.Providers.ISpoTransaction! transaction, Frelis.SPO.Abstractions.Schema.SchemaTable! table, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, string? versionColumn = null, long? expectedVersion = null) -> int
+Frelis.SPO.Abstractions.Providers.ISpoConnection.DeleteAsync(Frelis.SPO.Abstractions.Providers.ISpoTransaction! transaction, Frelis.SPO.Abstractions.Schema.SchemaTable! table, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, string? versionColumn, long? expectedVersion, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.EnsureSchema(Frelis.SPO.Abstractions.Schema.SchemaModel! model, Frelis.SPO.Abstractions.Schema.SpoSchemaMode mode) -> void
+Frelis.SPO.Abstractions.Providers.ISpoConnection.EnsureSchemaAsync(Frelis.SPO.Abstractions.Schema.SchemaModel! model, Frelis.SPO.Abstractions.Schema.SpoSchemaMode mode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Insert(Frelis.SPO.Abstractions.Providers.ISpoTransaction! transaction, Frelis.SPO.Abstractions.Schema.SchemaTable! table, System.Collections.Generic.IReadOnlyList<object?>! values) -> System.Collections.Generic.IReadOnlyList<object?>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.InsertAsync(Frelis.SPO.Abstractions.Providers.ISpoTransaction! transaction, Frelis.SPO.Abstractions.Schema.SchemaTable! table, System.Collections.Generic.IReadOnlyList<object?>! values, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object?>!>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Query(Frelis.SPO.Abstractions.Query.SpoQuery! query) -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.QueryAsync(Frelis.SPO.Abstractions.Query.SpoQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.ReadRow(Frelis.SPO.Abstractions.Schema.SchemaTable! table, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key) -> System.Collections.Generic.IReadOnlyList<object?>?
+Frelis.SPO.Abstractions.Providers.ISpoConnection.ReadRowAsync(Frelis.SPO.Abstractions.Schema.SchemaTable! table, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<object?>?>!
+Frelis.SPO.Abstractions.Providers.ISpoConnection.Update(Frelis.SPO.Abstractions.Providers.ISpoTransaction! transaction, Frelis.SPO.Abstractions.Schema.SchemaTable! table, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Providers.SpoColumnValue>! changes, string? versionColumn, long? expectedVersion) -> int
+Frelis.SPO.Abstractions.Providers.ISpoConnection.UpdateAsync(Frelis.SPO.Abstractions.Providers.ISpoTransaction! transaction, Frelis.SPO.Abstractions.Schema.SchemaTable! table, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Providers.SpoColumnValue>! changes, string? versionColumn, long? expectedVersion, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+Frelis.SPO.Abstractions.Providers.ISpoProvider
+Frelis.SPO.Abstractions.Providers.ISpoProvider.Capabilities.get -> System.Collections.Generic.IReadOnlySet<Frelis.SPO.Abstractions.Providers.SpoCapability>!
+Frelis.SPO.Abstractions.Providers.ISpoProvider.HasConnectionSource.get -> bool
+Frelis.SPO.Abstractions.Providers.ISpoProvider.MaxIdentifierLength.get -> int
+Frelis.SPO.Abstractions.Providers.ISpoProvider.MaxParameters.get -> int
+Frelis.SPO.Abstractions.Providers.ISpoProvider.Name.get -> string!
+Frelis.SPO.Abstractions.Providers.ISpoProvider.Open() -> Frelis.SPO.Abstractions.Providers.ISpoConnection!
+Frelis.SPO.Abstractions.Providers.ISpoProvider.Open(string! connectionString) -> Frelis.SPO.Abstractions.Providers.ISpoConnection!
+Frelis.SPO.Abstractions.Providers.ISpoTransaction
+Frelis.SPO.Abstractions.Providers.ISpoTransaction.Commit() -> void
+Frelis.SPO.Abstractions.Providers.ISpoTransaction.CommitAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.Providers.ISpoTransaction.Rollback() -> void
+Frelis.SPO.Abstractions.Providers.ISpoTransaction.RollbackAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.Providers.SpoCapability
+Frelis.SPO.Abstractions.Providers.SpoCapability.AtomicSaveChanges = 0 -> Frelis.SPO.Abstractions.Providers.SpoCapability
+Frelis.SPO.Abstractions.Providers.SpoCapability.FieldPolicy = 3 -> Frelis.SPO.Abstractions.Providers.SpoCapability
+Frelis.SPO.Abstractions.Providers.SpoCapability.RowPolicy = 2 -> Frelis.SPO.Abstractions.Providers.SpoCapability
+Frelis.SPO.Abstractions.Providers.SpoCapability.TenantPolicy = 1 -> Frelis.SPO.Abstractions.Providers.SpoCapability
+Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException
+Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException.Capability.get -> Frelis.SPO.Abstractions.Providers.SpoCapability
+Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException.Code.get -> string!
+Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException.ProviderName.get -> string!
+Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException.SpoCapabilityMissingException(Frelis.SPO.Abstractions.Providers.SpoCapability capability, string! providerName) -> void
+Frelis.SPO.Abstractions.Providers.SpoColumnValue
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.Column.get -> string!
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.Column.init -> void
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.Deconstruct(out string! Column, out object? Value) -> void
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.Equals(Frelis.SPO.Abstractions.Providers.SpoColumnValue other) -> bool
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.SpoColumnValue() -> void
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.SpoColumnValue(string! Column, object? Value) -> void
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.Value.get -> object?
+Frelis.SPO.Abstractions.Providers.SpoColumnValue.Value.init -> void
+Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Query.SpoAggregate.Average = 3 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Query.SpoAggregate.Max = 2 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Query.SpoAggregate.Min = 1 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Query.SpoAggregate.Sum = 0 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Query.SpoAndPredicate
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.Deconstruct(out Frelis.SPO.Abstractions.Query.SpoPredicate! Left, out Frelis.SPO.Abstractions.Query.SpoPredicate! Right) -> void
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoAndPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.Left.get -> Frelis.SPO.Abstractions.Query.SpoPredicate!
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.Left.init -> void
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.Right.get -> Frelis.SPO.Abstractions.Query.SpoPredicate!
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.Right.init -> void
+Frelis.SPO.Abstractions.Query.SpoAndPredicate.SpoAndPredicate(Frelis.SPO.Abstractions.Query.SpoPredicate! Left, Frelis.SPO.Abstractions.Query.SpoPredicate! Right) -> void
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal = 0 -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator.GreaterThan = 4 -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator.GreaterThanOrEqual = 5 -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator.LessThan = 2 -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator.LessThanOrEqual = 3 -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonOperator.NotEqual = 1 -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Column.get -> string!
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Column.init -> void
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Deconstruct(out string! Column, out Frelis.SPO.Abstractions.Query.SpoComparisonOperator Operator, out object! Value) -> void
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoComparisonPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Operator.get -> Frelis.SPO.Abstractions.Query.SpoComparisonOperator
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Operator.init -> void
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.SpoComparisonPredicate(string! Column, Frelis.SPO.Abstractions.Query.SpoComparisonOperator Operator, object! Value) -> void
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Value.get -> object!
+Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.Value.init -> void
+Frelis.SPO.Abstractions.Query.SpoConstantPredicate
+Frelis.SPO.Abstractions.Query.SpoConstantPredicate.Deconstruct(out bool Value) -> void
+Frelis.SPO.Abstractions.Query.SpoConstantPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoConstantPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoConstantPredicate.SpoConstantPredicate(bool Value) -> void
+Frelis.SPO.Abstractions.Query.SpoConstantPredicate.Value.get -> bool
+Frelis.SPO.Abstractions.Query.SpoConstantPredicate.Value.init -> void
+Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupFunction.Average = 5 -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupFunction.Count = 1 -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupFunction.Key = 0 -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupFunction.Max = 4 -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupFunction.Min = 3 -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupFunction.Sum = 2 -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGrouping
+Frelis.SPO.Abstractions.Query.SpoGrouping.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoGrouping!
+Frelis.SPO.Abstractions.Query.SpoGrouping.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Keys, out System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Query.SpoGroupOutput!>! Outputs, out Frelis.SPO.Abstractions.Query.SpoPredicate? Having) -> void
+Frelis.SPO.Abstractions.Query.SpoGrouping.Equals(Frelis.SPO.Abstractions.Query.SpoGrouping? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoGrouping.Having.get -> Frelis.SPO.Abstractions.Query.SpoPredicate?
+Frelis.SPO.Abstractions.Query.SpoGrouping.Having.init -> void
+Frelis.SPO.Abstractions.Query.SpoGrouping.Keys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Query.SpoGrouping.Keys.init -> void
+Frelis.SPO.Abstractions.Query.SpoGrouping.Outputs.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Query.SpoGroupOutput!>!
+Frelis.SPO.Abstractions.Query.SpoGrouping.Outputs.init -> void
+Frelis.SPO.Abstractions.Query.SpoGrouping.SpoGrouping(System.Collections.Generic.IReadOnlyList<string!>! Keys, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Query.SpoGroupOutput!>! Outputs, Frelis.SPO.Abstractions.Query.SpoPredicate? Having = null) -> void
+Frelis.SPO.Abstractions.Query.SpoGroupOutput
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoGroupOutput!
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Column.get -> string?
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Column.init -> void
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Deconstruct(out Frelis.SPO.Abstractions.Query.SpoGroupFunction Function, out string? Column) -> void
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Equals(Frelis.SPO.Abstractions.Query.SpoGroupOutput? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Function.get -> Frelis.SPO.Abstractions.Query.SpoGroupFunction
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Function.init -> void
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.Name.get -> string!
+Frelis.SPO.Abstractions.Query.SpoGroupOutput.SpoGroupOutput(Frelis.SPO.Abstractions.Query.SpoGroupFunction Function, string? Column = null) -> void
+Frelis.SPO.Abstractions.Query.SpoJoin
+Frelis.SPO.Abstractions.Query.SpoJoin.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoJoin!
+Frelis.SPO.Abstractions.Query.SpoJoin.Deconstruct(out Frelis.SPO.Abstractions.Query.SpoQuery! Inner, out string! OuterColumn, out string! InnerColumn) -> void
+Frelis.SPO.Abstractions.Query.SpoJoin.Equals(Frelis.SPO.Abstractions.Query.SpoJoin? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoJoin.Inner.get -> Frelis.SPO.Abstractions.Query.SpoQuery!
+Frelis.SPO.Abstractions.Query.SpoJoin.Inner.init -> void
+Frelis.SPO.Abstractions.Query.SpoJoin.InnerColumn.get -> string!
+Frelis.SPO.Abstractions.Query.SpoJoin.InnerColumn.init -> void
+Frelis.SPO.Abstractions.Query.SpoJoin.OuterColumn.get -> string!
+Frelis.SPO.Abstractions.Query.SpoJoin.OuterColumn.init -> void
+Frelis.SPO.Abstractions.Query.SpoJoin.SpoJoin(Frelis.SPO.Abstractions.Query.SpoQuery! Inner, string! OuterColumn, string! InnerColumn) -> void
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Columns.init -> void
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Columns, out System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object!>!>! Keys) -> void
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoKeyInPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Keys.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object!>!>!
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.Keys.init -> void
+Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.SpoKeyInPredicate(System.Collections.Generic.IReadOnlyList<string!>! Columns, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object!>!>! Keys) -> void
+Frelis.SPO.Abstractions.Query.SpoNotPredicate
+Frelis.SPO.Abstractions.Query.SpoNotPredicate.Deconstruct(out Frelis.SPO.Abstractions.Query.SpoPredicate! Operand) -> void
+Frelis.SPO.Abstractions.Query.SpoNotPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoNotPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoNotPredicate.Operand.get -> Frelis.SPO.Abstractions.Query.SpoPredicate!
+Frelis.SPO.Abstractions.Query.SpoNotPredicate.Operand.init -> void
+Frelis.SPO.Abstractions.Query.SpoNotPredicate.SpoNotPredicate(Frelis.SPO.Abstractions.Query.SpoPredicate! Operand) -> void
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.Column.get -> string!
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.Column.init -> void
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.Deconstruct(out string! Column, out bool IsNull) -> void
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.IsNull.get -> bool
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.IsNull.init -> void
+Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.SpoNullCheckPredicate(string! Column, bool IsNull) -> void
+Frelis.SPO.Abstractions.Query.SpoOrdering
+Frelis.SPO.Abstractions.Query.SpoOrdering.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoOrdering!
+Frelis.SPO.Abstractions.Query.SpoOrdering.Column.get -> string!
+Frelis.SPO.Abstractions.Query.SpoOrdering.Column.init -> void
+Frelis.SPO.Abstractions.Query.SpoOrdering.Deconstruct(out string! Column, out bool Descending) -> void
+Frelis.SPO.Abstractions.Query.SpoOrdering.Descending.get -> bool
+Frelis.SPO.Abstractions.Query.SpoOrdering.Descending.init -> void
+Frelis.SPO.Abstractions.Query.SpoOrdering.Equals(Frelis.SPO.Abstractions.Query.SpoOrdering? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoOrdering.SpoOrdering(string! Column, bool Descending) -> void
+Frelis.SPO.Abstractions.Query.SpoOrPredicate
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.Deconstruct(out Frelis.SPO.Abstractions.Query.SpoPredicate! Left, out Frelis.SPO.Abstractions.Query.SpoPredicate! Right) -> void
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoOrPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.Left.get -> Frelis.SPO.Abstractions.Query.SpoPredicate!
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.Left.init -> void
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.Right.get -> Frelis.SPO.Abstractions.Query.SpoPredicate!
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.Right.init -> void
+Frelis.SPO.Abstractions.Query.SpoOrPredicate.SpoOrPredicate(Frelis.SPO.Abstractions.Query.SpoPredicate! Left, Frelis.SPO.Abstractions.Query.SpoPredicate! Right) -> void
+Frelis.SPO.Abstractions.Query.SpoPredicate
+Frelis.SPO.Abstractions.Query.SpoPredicate.SpoPredicate(Frelis.SPO.Abstractions.Query.SpoPredicate! original) -> void
+Frelis.SPO.Abstractions.Query.SpoQuery
+Frelis.SPO.Abstractions.Query.SpoQuery.<Clone>$() -> Frelis.SPO.Abstractions.Query.SpoQuery!
+Frelis.SPO.Abstractions.Query.SpoQuery.Alias.get -> string?
+Frelis.SPO.Abstractions.Query.SpoQuery.Alias.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Frelis.SPO.Abstractions.Query.SpoQuery.Columns.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Deconstruct(out Frelis.SPO.Abstractions.Schema.SchemaTable! Table, out Frelis.SPO.Abstractions.Query.SpoPredicate? Where, out System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Query.SpoOrdering!>! OrderBy, out int? Skip, out int? Take, out System.Collections.Generic.IReadOnlyList<string!>? Columns) -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Equals(Frelis.SPO.Abstractions.Query.SpoQuery? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoQuery.Grouping.get -> Frelis.SPO.Abstractions.Query.SpoGrouping?
+Frelis.SPO.Abstractions.Query.SpoQuery.Grouping.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Join.get -> Frelis.SPO.Abstractions.Query.SpoJoin?
+Frelis.SPO.Abstractions.Query.SpoQuery.Join.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.OrderBy.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Query.SpoOrdering!>!
+Frelis.SPO.Abstractions.Query.SpoQuery.OrderBy.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Skip.get -> int?
+Frelis.SPO.Abstractions.Query.SpoQuery.Skip.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.SpoQuery(Frelis.SPO.Abstractions.Schema.SchemaTable! Table, Frelis.SPO.Abstractions.Query.SpoPredicate? Where, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Query.SpoOrdering!>! OrderBy, int? Skip, int? Take, System.Collections.Generic.IReadOnlyList<string!>? Columns = null) -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Table.get -> Frelis.SPO.Abstractions.Schema.SchemaTable!
+Frelis.SPO.Abstractions.Query.SpoQuery.Table.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Take.get -> int?
+Frelis.SPO.Abstractions.Query.SpoQuery.Take.init -> void
+Frelis.SPO.Abstractions.Query.SpoQuery.Where.get -> Frelis.SPO.Abstractions.Query.SpoPredicate?
+Frelis.SPO.Abstractions.Query.SpoQuery.Where.init -> void
+Frelis.SPO.Abstractions.Query.SpoStringMatchKind
+Frelis.SPO.Abstractions.Query.SpoStringMatchKind.Contains = 2 -> Frelis.SPO.Abstractions.Query.SpoStringMatchKind
+Frelis.SPO.Abstractions.Query.SpoStringMatchKind.EndsWith = 1 -> Frelis.SPO.Abstractions.Query.SpoStringMatchKind
+Frelis.SPO.Abstractions.Query.SpoStringMatchKind.StartsWith = 0 -> Frelis.SPO.Abstractions.Query.SpoStringMatchKind
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Column.get -> string!
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Column.init -> void
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Deconstruct(out string! Column, out Frelis.SPO.Abstractions.Query.SpoStringMatchKind Kind, out string! Text) -> void
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate? other) -> bool
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Kind.get -> Frelis.SPO.Abstractions.Query.SpoStringMatchKind
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Kind.init -> void
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.SpoStringMatchPredicate(string! Column, Frelis.SPO.Abstractions.Query.SpoStringMatchKind Kind, string! Text) -> void
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Text.get -> string!
+Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.Text.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn
+Frelis.SPO.Abstractions.Schema.SchemaColumn.<Clone>$() -> Frelis.SPO.Abstractions.Schema.SchemaColumn!
+Frelis.SPO.Abstractions.Schema.SchemaColumn.DateTimeFormat.get -> Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat
+Frelis.SPO.Abstractions.Schema.SchemaColumn.DateTimeFormat.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.DateTimeOffsetFormat.get -> Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat
+Frelis.SPO.Abstractions.Schema.SchemaColumn.DateTimeOffsetFormat.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.DecimalFormat.get -> Frelis.SPO.Abstractions.Schema.SpoDecimalFormat
+Frelis.SPO.Abstractions.Schema.SchemaColumn.DecimalFormat.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Deconstruct(out string! Name, out Frelis.SPO.Abstractions.Schema.SpoStorageType StorageType, out bool IsNullable, out Frelis.SPO.Abstractions.Schema.SpoGuidFormat GuidFormat, out Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat DateTimeOffsetFormat, out Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat DateTimeFormat, out Frelis.SPO.Abstractions.Schema.SpoEnumFormat EnumFormat, out System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.SpoEnumMember>? EnumMembers) -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.EnumFormat.get -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Schema.SchemaColumn.EnumFormat.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.EnumMembers.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.SpoEnumMember>?
+Frelis.SPO.Abstractions.Schema.SchemaColumn.EnumMembers.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Equals(Frelis.SPO.Abstractions.Schema.SchemaColumn? other) -> bool
+Frelis.SPO.Abstractions.Schema.SchemaColumn.GuidFormat.get -> Frelis.SPO.Abstractions.Schema.SpoGuidFormat
+Frelis.SPO.Abstractions.Schema.SchemaColumn.GuidFormat.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.IsNullable.get -> bool
+Frelis.SPO.Abstractions.Schema.SchemaColumn.IsNullable.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Name.get -> string!
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Name.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Precision.get -> int?
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Precision.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Scale.get -> int?
+Frelis.SPO.Abstractions.Schema.SchemaColumn.Scale.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.SchemaColumn(string! Name, Frelis.SPO.Abstractions.Schema.SpoStorageType StorageType, bool IsNullable, Frelis.SPO.Abstractions.Schema.SpoGuidFormat GuidFormat = Frelis.SPO.Abstractions.Schema.SpoGuidFormat.BlobBigEndian, Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat DateTimeOffsetFormat = Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat.TextRoundTrip, Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat DateTimeFormat = Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat.Ticks, Frelis.SPO.Abstractions.Schema.SpoEnumFormat EnumFormat = Frelis.SPO.Abstractions.Schema.SpoEnumFormat.Integer, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.SpoEnumMember>? EnumMembers = null) -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.StorageType.get -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SchemaColumn.StorageType.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaForeignKey
+Frelis.SPO.Abstractions.Schema.SchemaForeignKey.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Schema.SchemaForeignKey.ReferencedColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Schema.SchemaForeignKey.ReferencedTable.get -> string!
+Frelis.SPO.Abstractions.Schema.SchemaForeignKey.SchemaForeignKey(System.Collections.Generic.IEnumerable<string!>! columns, string! referencedTable, System.Collections.Generic.IEnumerable<string!>! referencedColumns) -> void
+Frelis.SPO.Abstractions.Schema.SchemaModel
+Frelis.SPO.Abstractions.Schema.SchemaModel.SchemaModel(System.Collections.Generic.IEnumerable<Frelis.SPO.Abstractions.Schema.SchemaTable!>! tables) -> void
+Frelis.SPO.Abstractions.Schema.SchemaModel.Tables.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SchemaTable!>!
+Frelis.SPO.Abstractions.Schema.SchemaTable
+Frelis.SPO.Abstractions.Schema.SchemaTable.Columns.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SchemaColumn!>!
+Frelis.SPO.Abstractions.Schema.SchemaTable.ForeignKeys.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SchemaForeignKey!>!
+Frelis.SPO.Abstractions.Schema.SchemaTable.ForeignKeys.init -> void
+Frelis.SPO.Abstractions.Schema.SchemaTable.Name.get -> string!
+Frelis.SPO.Abstractions.Schema.SchemaTable.PrimaryKey.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.Schema.SchemaTable.SchemaTable(string! name, System.Collections.Generic.IEnumerable<Frelis.SPO.Abstractions.Schema.SchemaColumn!>! columns, System.Collections.Generic.IEnumerable<string!>? primaryKey = null) -> void
+Frelis.SPO.Abstractions.Schema.SchemaTable.UniqueKeys.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
+Frelis.SPO.Abstractions.Schema.SchemaTable.UniqueKeys.init -> void
+Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat
+Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat.TextUtc = 1 -> Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat
+Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat.Ticks = 0 -> Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat
+Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat
+Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat.TextRoundTrip = 0 -> Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat
+Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat.TextUtc = 1 -> Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat
+Frelis.SPO.Abstractions.Schema.SpoDecimalFormat
+Frelis.SPO.Abstractions.Schema.SpoDecimalFormat.ScaledInteger = 1 -> Frelis.SPO.Abstractions.Schema.SpoDecimalFormat
+Frelis.SPO.Abstractions.Schema.SpoDecimalFormat.Text = 0 -> Frelis.SPO.Abstractions.Schema.SpoDecimalFormat
+Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Schema.SpoEnumFormat.Integer = 0 -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Schema.SpoEnumFormat.TextCamelCase = 1 -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Schema.SpoEnumFormat.TextPascalCase = 2 -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Schema.SpoGuidFormat
+Frelis.SPO.Abstractions.Schema.SpoGuidFormat.BlobBigEndian = 0 -> Frelis.SPO.Abstractions.Schema.SpoGuidFormat
+Frelis.SPO.Abstractions.Schema.SpoGuidFormat.TextLower = 1 -> Frelis.SPO.Abstractions.Schema.SpoGuidFormat
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.Code.get -> string!
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.Kind.get -> Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.Name.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.OldestSupported.get -> long?
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.SpoMigrationStateException(Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind kind, string? name = null, long? version = null) -> void
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateException.Version.get -> long?
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind.BelowOldestSupported = 4 -> Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind.ChecksumMismatch = 3 -> Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind.Newer = 2 -> Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind.NotUnderMigrations = 0 -> Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind.Pending = 1 -> Frelis.SPO.Abstractions.Schema.SpoMigrationStateKind
+Frelis.SPO.Abstractions.Schema.SpoNamingConvention
+Frelis.SPO.Abstractions.Schema.SpoNamingConvention.LowerCase = 2 -> Frelis.SPO.Abstractions.Schema.SpoNamingConvention
+Frelis.SPO.Abstractions.Schema.SpoNamingConvention.None = 0 -> Frelis.SPO.Abstractions.Schema.SpoNamingConvention
+Frelis.SPO.Abstractions.Schema.SpoNamingConvention.SnakeCase = 1 -> Frelis.SPO.Abstractions.Schema.SpoNamingConvention
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Column.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Column.init -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Deconstruct(out Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind Kind, out string! Table, out string? Column) -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Equals(Frelis.SPO.Abstractions.Schema.SpoSchemaDifference other) -> bool
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Kind.get -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Kind.init -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.SpoSchemaDifference() -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.SpoSchemaDifference(Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind Kind, string! Table, string? Column = null) -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Table.get -> string!
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Table.init -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Code.get -> string!
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Column.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Differences.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SpoSchemaDifference>!
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Kind.get -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.SpoSchemaMismatchException(Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind kind, string! table, string? column = null) -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.SpoSchemaMismatchException(System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SpoSchemaDifference>! differences) -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Table.get -> string!
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.ColumnDiffers = 3 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.ExtraColumn = 2 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.KeyDiffers = 4 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.MissingColumn = 1 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.MissingTable = 0 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
+Frelis.SPO.Abstractions.Schema.SpoSchemaMode
+Frelis.SPO.Abstractions.Schema.SpoSchemaMode.CheckOnly = 1 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMode
+Frelis.SPO.Abstractions.Schema.SpoSchemaMode.CreateOrCheck = 0 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMode
+Frelis.SPO.Abstractions.Schema.SpoSchemaMode.Migrate = 3 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMode
+Frelis.SPO.Abstractions.Schema.SpoSchemaMode.RequireCurrent = 2 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMode
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.DateTime.get -> Frelis.SPO.Abstractions.Schema.SpoDateTimeFormat
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.DateTime.init -> void
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.DateTimeOffset.get -> Frelis.SPO.Abstractions.Schema.SpoDateTimeOffsetFormat
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.DateTimeOffset.init -> void
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.Decimal.get -> Frelis.SPO.Abstractions.Schema.SpoDecimalFormat
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.Decimal.init -> void
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.Enum.get -> Frelis.SPO.Abstractions.Schema.SpoEnumFormat
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.Enum.init -> void
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.Guid.get -> Frelis.SPO.Abstractions.Schema.SpoGuidFormat
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.Guid.init -> void
+Frelis.SPO.Abstractions.Schema.SpoStorageFormats.SpoStorageFormats() -> void
+Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Binary = 9 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Boolean = 0 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.DateOnly = 10 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.DateTime = 7 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.DateTimeOffset = 8 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Decimal = 3 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Double = 4 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Guid = 6 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Int32 = 1 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.Int64 = 2 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.String = 5 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+Frelis.SPO.Abstractions.Schema.SpoStorageType.TimeOnly = 11 -> Frelis.SPO.Abstractions.Schema.SpoStorageType
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.FromGuid(System.Guid value) -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.implicit operator Frelis.SPO.Abstractions.Entities.SpoKeyValue!(int value) -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.implicit operator Frelis.SPO.Abstractions.Entities.SpoKeyValue!(long value) -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.implicit operator Frelis.SPO.Abstractions.Entities.SpoKeyValue!(string! value) -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.implicit operator Frelis.SPO.Abstractions.Entities.SpoKeyValue!(System.Guid value) -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.operator !=(Frelis.SPO.Abstractions.Entities.SpoKeyValue? left, Frelis.SPO.Abstractions.Entities.SpoKeyValue? right) -> bool
+static Frelis.SPO.Abstractions.Entities.SpoKeyValue.operator ==(Frelis.SPO.Abstractions.Entities.SpoKeyValue? left, Frelis.SPO.Abstractions.Entities.SpoKeyValue? right) -> bool
+static Frelis.SPO.Abstractions.Metadata.EntityId.operator !=(Frelis.SPO.Abstractions.Metadata.EntityId left, Frelis.SPO.Abstractions.Metadata.EntityId right) -> bool
+static Frelis.SPO.Abstractions.Metadata.EntityId.operator ==(Frelis.SPO.Abstractions.Metadata.EntityId left, Frelis.SPO.Abstractions.Metadata.EntityId right) -> bool
+static Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.operator !=(Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings left, Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings right) -> bool
+static Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.operator ==(Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings left, Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings right) -> bool
+static Frelis.SPO.Abstractions.Metadata.SpoEnumMember.operator !=(Frelis.SPO.Abstractions.Metadata.SpoEnumMember left, Frelis.SPO.Abstractions.Metadata.SpoEnumMember right) -> bool
+static Frelis.SPO.Abstractions.Metadata.SpoEnumMember.operator ==(Frelis.SPO.Abstractions.Metadata.SpoEnumMember left, Frelis.SPO.Abstractions.Metadata.SpoEnumMember right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.operator !=(Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn? left, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.operator ==(Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn? left, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.operator !=(Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey? left, Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.operator ==(Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey? left, Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.operator !=(Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus? left, Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus.operator ==(Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus? left, Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.operator !=(Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus? left, Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus? right) -> bool
+static Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus.operator ==(Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus? left, Frelis.SPO.Abstractions.Migrations.SpoStreamMigrationStatus? right) -> bool
+static Frelis.SPO.Abstractions.ObjectSpace.SpoExecutionContext.Empty.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext!
+static Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.operator !=(Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange? left, Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange? right) -> bool
+static Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange.operator ==(Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange? left, Frelis.SPO.Abstractions.ObjectSpace.SpoFieldChange? right) -> bool
+static Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.operator !=(Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange? left, Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange? right) -> bool
+static Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange.operator ==(Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange? left, Frelis.SPO.Abstractions.ObjectSpace.SpoPendingChange? right) -> bool
+static Frelis.SPO.Abstractions.Providers.SpoColumnValue.operator !=(Frelis.SPO.Abstractions.Providers.SpoColumnValue left, Frelis.SPO.Abstractions.Providers.SpoColumnValue right) -> bool
+static Frelis.SPO.Abstractions.Providers.SpoColumnValue.operator ==(Frelis.SPO.Abstractions.Providers.SpoColumnValue left, Frelis.SPO.Abstractions.Providers.SpoColumnValue right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoAndPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoAndPredicate? left, Frelis.SPO.Abstractions.Query.SpoAndPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoAndPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoAndPredicate? left, Frelis.SPO.Abstractions.Query.SpoAndPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoComparisonPredicate? left, Frelis.SPO.Abstractions.Query.SpoComparisonPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoComparisonPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoComparisonPredicate? left, Frelis.SPO.Abstractions.Query.SpoComparisonPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoConstantPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoConstantPredicate? left, Frelis.SPO.Abstractions.Query.SpoConstantPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoConstantPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoConstantPredicate? left, Frelis.SPO.Abstractions.Query.SpoConstantPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoGrouping.operator !=(Frelis.SPO.Abstractions.Query.SpoGrouping? left, Frelis.SPO.Abstractions.Query.SpoGrouping? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoGrouping.operator ==(Frelis.SPO.Abstractions.Query.SpoGrouping? left, Frelis.SPO.Abstractions.Query.SpoGrouping? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoGroupOutput.operator !=(Frelis.SPO.Abstractions.Query.SpoGroupOutput? left, Frelis.SPO.Abstractions.Query.SpoGroupOutput? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoGroupOutput.operator ==(Frelis.SPO.Abstractions.Query.SpoGroupOutput? left, Frelis.SPO.Abstractions.Query.SpoGroupOutput? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoJoin.operator !=(Frelis.SPO.Abstractions.Query.SpoJoin? left, Frelis.SPO.Abstractions.Query.SpoJoin? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoJoin.operator ==(Frelis.SPO.Abstractions.Query.SpoJoin? left, Frelis.SPO.Abstractions.Query.SpoJoin? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoKeyInPredicate? left, Frelis.SPO.Abstractions.Query.SpoKeyInPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoKeyInPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoKeyInPredicate? left, Frelis.SPO.Abstractions.Query.SpoKeyInPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoNotPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoNotPredicate? left, Frelis.SPO.Abstractions.Query.SpoNotPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoNotPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoNotPredicate? left, Frelis.SPO.Abstractions.Query.SpoNotPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate? left, Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate? left, Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoOrdering.operator !=(Frelis.SPO.Abstractions.Query.SpoOrdering? left, Frelis.SPO.Abstractions.Query.SpoOrdering? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoOrdering.operator ==(Frelis.SPO.Abstractions.Query.SpoOrdering? left, Frelis.SPO.Abstractions.Query.SpoOrdering? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoOrPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoOrPredicate? left, Frelis.SPO.Abstractions.Query.SpoOrPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoOrPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoOrPredicate? left, Frelis.SPO.Abstractions.Query.SpoOrPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoPredicate? left, Frelis.SPO.Abstractions.Query.SpoPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoPredicate? left, Frelis.SPO.Abstractions.Query.SpoPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoQuery.operator !=(Frelis.SPO.Abstractions.Query.SpoQuery? left, Frelis.SPO.Abstractions.Query.SpoQuery? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoQuery.operator ==(Frelis.SPO.Abstractions.Query.SpoQuery? left, Frelis.SPO.Abstractions.Query.SpoQuery? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.operator !=(Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate? left, Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate.operator ==(Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate? left, Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate? right) -> bool
+static Frelis.SPO.Abstractions.Schema.SchemaColumn.operator !=(Frelis.SPO.Abstractions.Schema.SchemaColumn? left, Frelis.SPO.Abstractions.Schema.SchemaColumn? right) -> bool
+static Frelis.SPO.Abstractions.Schema.SchemaColumn.operator ==(Frelis.SPO.Abstractions.Schema.SchemaColumn? left, Frelis.SPO.Abstractions.Schema.SchemaColumn? right) -> bool
+static Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.operator !=(Frelis.SPO.Abstractions.Schema.SpoSchemaDifference left, Frelis.SPO.Abstractions.Schema.SpoSchemaDifference right) -> bool
+static Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.operator ==(Frelis.SPO.Abstractions.Schema.SpoSchemaDifference left, Frelis.SPO.Abstractions.Schema.SpoSchemaDifference right) -> bool
+virtual Frelis.SPO.Abstractions.Query.SpoPredicate.EqualityContract.get -> System.Type!
+virtual Frelis.SPO.Abstractions.Query.SpoPredicate.Equals(Frelis.SPO.Abstractions.Query.SpoPredicate? other) -> bool
+virtual Frelis.SPO.Abstractions.Query.SpoPredicate.PrintMembers(System.Text.StringBuilder! builder) -> bool
+~override Frelis.SPO.Abstractions.Metadata.EntityId.Equals(object obj) -> bool
+~override Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.Equals(object obj) -> bool
+~override Frelis.SPO.Abstractions.Metadata.SpoBaseObjectSettings.ToString() -> string
+~override Frelis.SPO.Abstractions.Metadata.SpoEnumMember.Equals(object obj) -> bool
+~override Frelis.SPO.Abstractions.Metadata.SpoEnumMember.ToString() -> string
+~override Frelis.SPO.Abstractions.Providers.SpoColumnValue.Equals(object obj) -> bool
+~override Frelis.SPO.Abstractions.Providers.SpoColumnValue.ToString() -> string
+~override Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Equals(object obj) -> bool
+~override Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ToString() -> string

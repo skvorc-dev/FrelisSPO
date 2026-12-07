@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.Text;
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.ObjectSpace;
+
+namespace Frelis.SPO.Core.Audit;
+
+/// <summary>
+/// Builds parameterized <c>spo_audit</c> row arrays from commit changes and execution contexts (D-92, card P1.F15.3).
+/// </summary>
+internal static class AuditEntryBuilder
+{
+    internal const string ReasonItemKey = "spo.audit.reason";
+    internal const string CorrelationItemKey = "spo.audit.correlation";
+    internal const string CausationItemKey = "spo.audit.causation_id";
+    internal const string OnBehalfItemKey = "spo.audit.on_behalf";
+    internal const string OnBehalfIdItemKey = "spo.audit.on_behalf_id";
+    internal const string ClientInfoItemKey = "spo.audit.client_info";
+
+    internal static SpoAuditKind MapOperation(SpoChangeOperation operation) => operation switch
+    {
+        SpoChangeOperation.Added => SpoAuditKind.Create,
+        SpoChangeOperation.Updated => SpoAuditKind.Update,
+        SpoChangeOperation.Deleted => SpoAuditKind.Delete,
+        SpoChangeOperation.Restored => SpoAuditKind.Restore,
+        SpoChangeOperation.Purged => SpoAuditKind.Purge,
+        _ => SpoAuditKind.Update,
+    };
+
+    internal static string ActorOf(ISpoExecutionContext? context, string? systemReason)
+    {
+        if (context?.IsSystem == true || (context is null && !string.IsNullOrWhiteSpace(systemReason)))
+            return Sanitize("system:" + (string.IsNullOrWhiteSpace(systemReason) ? "internal" : systemReason), AuditTables.ActorLength) ?? "system:internal";
+        if (!string.IsNullOrWhiteSpace(context?.UserId))
+            return Sanitize(context.UserId, AuditTables.ActorLength) ?? "anonymous";
+        return "anonymous";
+    }
+
+    internal static string? ReasonOf(ISpoExecutionContext? context) =>
+        context is not null && context.TryGetItem<string>(ReasonItemKey, out var value)
+            ? Sanitize(value, AuditTables.ReasonLength)
+            : null;
+
+    internal static string? CorrelationOf(ISpoExecutionContext? context, Guid? blockCorrelationId)
+    {
+        if (context is not null && context.TryGetItem<string>(CorrelationItemKey, out var value))
+            return Sanitize(value, AuditTables.CorrelationLength);
+        return blockCorrelationId?.ToString("D");
+    }
+
+    internal static string? ClientInfoOf(ISpoExecutionContext? context, bool capture) =>
+        capture && context is not null && context.TryGetItem<string>(ClientInfoItemKey, out var value)
+            ? Sanitize(value, AuditTables.ClientInfoLength)
+            : null;
+
+    internal static string? CausationOf(ISpoExecutionContext? context) =>
+        context is not null && context.TryGetItem<string>(CausationItemKey, out var value)
+            ? Sanitize(value, AuditTables.CorrelationLength)
+            : null;
+
+    internal static (Guid? OnBehalfId, string? OnBehalf) OnBehalfOf(ISpoExecutionContext? context)
+    {
+        if (context is null)
+            return (null, null);
+        Guid? id = context.TryGetItem<Guid>(OnBehalfIdItemKey, out var gid) && gid != Guid.Empty ? gid : null;
+        string? text = context.TryGetItem<string>(OnBehalfItemKey, out var raw) ? Sanitize(raw, AuditTables.ActorLength) : null;
+        return (id, text);
+    }
+
+    internal static string? KeyTextOf(EntityInfo info, object entity)
+    {
+        if (info.KeyColumns.Count == 0)
+            return null;
+        if (info.KeyColumns.Count == 1)
+            return FormatKeyPart(info.ColumnProperties[info.KeyColumns[0]].GetValue?.Invoke(entity));
+        var parts = new string[info.KeyColumns.Count];
+        for (var i = 0; i < info.KeyColumns.Count; i++)
+            parts[i] = FormatKeyPart(info.ColumnProperties[info.KeyColumns[i]].GetValue?.Invoke(entity)) ?? string.Empty;
+        return Truncate(string.Join('|', parts), AuditTables.EntityKeyLength);
+    }
+
+    /// <summary>Builds the column-ordered value array matching <see cref="AuditTables.AuditTable"/>.</summary>
+    internal static object?[] BuildRow(
+        bool tenantMode,
+        bool companyMode,
+        Guid tenantId,
+        Guid id,
+        Guid? companyId,
+        DateTime occurredAtUtc,
+        string actor,
+        SpoAuditKind kind,
+        Guid? entityId,
+        string? entityName,
+        string? entityKey,
+        long? rowVersion,
+        byte[] entryHash,
+        Guid transactionId,
+        string? correlationId,
+        string? reason,
+        string? clientInfo,
+        Guid? onBehalfId = null,
+        string? onBehalf = null,
+        Guid? relatedEntityId = null,
+        string? relatedEntityKey = null,
+        string? causationId = null)
+    {
+        var values = new List<object?>(22);
+        if (tenantMode)
+            values.Add(tenantId);
+        values.Add(id);
+        if (companyMode)
+            values.Add(companyId);
+        values.Add(null); // seq (assigned by sealer)
+        values.Add(occurredAtUtc);
+        values.Add(null); // actor_id (Guid, populated when built-in user id is present)
+        values.Add(actor);
+        values.Add(onBehalfId);
+        values.Add(onBehalf);
+        values.Add((int)kind);
+        values.Add(entityId);
+        values.Add(Truncate(entityName, AuditTables.NameLength));
+        values.Add(Truncate(entityKey, AuditTables.EntityKeyLength));
+        values.Add(rowVersion);
+        values.Add(relatedEntityId);
+        values.Add(Truncate(relatedEntityKey, AuditTables.EntityKeyLength));
+        values.Add(entryHash);
+        values.Add(transactionId);
+        values.Add(correlationId);
+        values.Add(causationId);
+        values.Add(reason);
+        values.Add(clientInfo);
+        return values.ToArray();
+    }
+
+    /// <summary>Builds the column-ordered value array matching <see cref="AuditTables.ValueTable"/>.</summary>
+    internal static object?[] BuildValueRow(
+        bool tenantMode,
+        Guid tenantId,
+        Guid valueId,
+        Guid auditId,
+        in AuditValueRecord record)
+    {
+        var values = new List<object?>(11);
+        if (tenantMode)
+            values.Add(tenantId);
+        values.Add(valueId);
+        values.Add(auditId);
+        values.Add(record.FieldNumber);
+        values.Add(Truncate(record.FieldName, AuditTables.NameLength));
+        values.Add((int)record.Treatment);
+        values.Add(record.OldValue);
+        values.Add(record.NewValue);
+        values.Add(Truncate(record.OldHint, AuditTables.HintLength));
+        values.Add(Truncate(record.NewHint, AuditTables.HintLength));
+        values.Add(record.KeyId);
+        return values.ToArray();
+    }
+
+    /// <summary>Removes ASCII control characters (&lt; 0x20 and 0x7F) and truncates to <paramref name="maxLength"/>.</summary>
+    internal static string? Sanitize(string? text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text))
+            return null;
+        var sb = new StringBuilder(Math.Min(text.Length, maxLength));
+        foreach (var c in text)
+        {
+            if (c < 0x20 || c == 0x7F)
+                continue;
+            sb.Append(c);
+            if (sb.Length == maxLength)
+                break;
+        }
+        return sb.Length == 0 ? null : sb.ToString();
+    }
+
+    private static string? FormatKeyPart(object? value) => value switch
+    {
+        null => null,
+        Guid g => g.ToString("D"),
+        string s => Truncate(s, AuditTables.EntityKeyLength),
+        IFormattable f => Truncate(f.ToString(null, CultureInfo.InvariantCulture), AuditTables.EntityKeyLength),
+        _ => Truncate(value.ToString(), AuditTables.EntityKeyLength),
+    };
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is null ? null : value.Length <= maxLength ? value : value[..maxLength];
+}

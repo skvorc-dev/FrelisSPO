@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>FrankenSPO middle tier server: AddSpoMiddleTier and MapSpoMiddleTier serve the ObjectSpace operations of a model to .NET clients over HTTP, under the server's identity, allowlist and limits (ASP.NET Core). In development (0.1.0-alpha builds, D-69).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier.Client" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- D-163 (3): the ASP.NET Core shared framework, part of .NET; no NuGet package (D-102). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

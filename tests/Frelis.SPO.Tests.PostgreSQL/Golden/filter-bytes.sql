@@ -1,0 +1,1 @@
+SELECT "Id" FROM "SfTask" WHERE (((("Data" IS NOT DISTINCT FROM @p0) OR ("Data" IS DISTINCT FROM @p1)) OR ("Data" IS NULL)) OR ("Data" IS NOT NULL)) ORDER BY "Id" ASC

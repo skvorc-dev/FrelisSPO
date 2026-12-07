@@ -1,0 +1,87 @@
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+
+namespace Frelis.SPO.Security;
+
+/// <summary>A built-in user of one tenant (table <c>spo_user</c>, D-89, card P1.F14.1). The application extends it by inheritance.</summary>
+/// <remarks>
+/// <para>Experimental (D-64). Security data. The table exists only with <c>UseSecurity</c> in built-in mode; with
+/// <c>ExternalIdentity()</c> the application's own sign-in names the user and there is no user table (D-149).</para>
+/// <para>An application adds its own columns with a derived class that it lists in one of its modules and names in
+/// <c>UserType&lt;T&gt;()</c>; the derived class's field numbers start at 1000, the numbers below are this class's (D-84, step F2b). The
+/// columns come with the application's own migration stream.</para>
+/// <para>The save keeps <see cref="NormalizedUserName"/> in step with <see cref="UserName"/> (a blank name is refused, <see cref="SpoSecurityException.NameBlank"/>),
+/// gives a new user a stamp and gives a user a new <see cref="SecurityStamp"/> when <see cref="IsActive"/> changes; adding, changing or removing a company or
+/// a role assignment of the user does the same from the assignment's own hook. A derived class that overrides <c>OnSaving</c> must call the base
+/// method; the same holds for <c>OnSavingServer</c> and <c>OnDeleting</c>, which carry the check of who may change security data (card P1.F14.4).</para>
+/// <para>What it does not do yet: it holds no password and no login (cards P1.F14.8 and P1.F14.9).</para>
+/// </remarks>
+[SpoEntity("86140b7f-bab3-417c-b1c0-4ade3ce838ca", Table = "spo_user"), SpoSoftDelete(false), SpoSecurityRelevant]
+[SpoIndex(nameof(NormalizedUserName), Unique = true)]
+public partial class SpoUser : SPOBaseObject
+{
+    /// <summary>The name the user signs in with, as the application wrote it. At most 250 characters.</summary>
+    [SpoField(1), SpoMaxLength(250)] public partial string UserName { get; set; } = "";
+
+    /// <summary>The name in its comparison form (Unicode form C, upper-cased with the invariant rules); unique per tenant.</summary>
+    [SpoField(2), SpoMaxLength(250)] public partial string NormalizedUserName { get; set; } = "";
+
+    /// <summary>The name shown to people, or null. At most 250 characters.</summary>
+    [SpoField(3), SpoMaxLength(250)] public partial string? DisplayName { get; set; }
+
+    /// <summary>Whether the user may be given a context; false ends the user's access.</summary>
+    [SpoField(4)] public partial bool IsActive { get; set; }
+
+    /// <summary>A value that changes whenever something about the user's access changes, so a context issued earlier can be told stale.</summary>
+    [SpoField(5)] public partial Guid SecurityStamp { get; set; }
+
+    /// <summary>The comparison form of a user name: Unicode form C, then upper case with the invariant rules (D-89).</summary>
+    /// <param name="userName">The name as the application wrote it.</param>
+    /// <returns>The form the unique index of the table compares.</returns>
+    internal static string Normalize(string userName) =>
+        userName.Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
+
+    /// <inheritdoc />
+    protected override void OnSaving(SpoSavingContext save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (string.IsNullOrWhiteSpace(UserName))
+            save.Reject(SpoSecurityException.NameBlank, Resources.SecurityMessages.NameBlank, nameof(UserName));
+        else
+            NormalizedUserName = Normalize(UserName);
+        if (save.IsNew)
+        {
+            if (SecurityStamp == Guid.Empty)
+                SecurityStamp = SpoGuid.NewVersion7();
+        }
+        else
+        {
+            if (SecurityVersions.TryReadStamp(this, out var current) && current == Guid.Empty)
+                SecurityStamp = SpoGuid.NewVersion7();
+            if (save.Original<bool>(nameof(IsActive)) != IsActive)
+                SecurityVersions.TouchUser(save.Space, this);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnSavingServer(SpoSavingContext save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        SecurityVersions.ClearRotatedStamp(save.Space, this);
+        SecurityDataRules.OnSaving(save, this);
+    }
+
+    /// <inheritdoc />
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        SecurityVersions.ClearRotatedStamp(save.Space, this);
+        await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDeleting(SpoDeletingContext delete) => SecurityDataRules.OnDeleting(delete, this);
+
+    /// <inheritdoc />
+    protected override ValueTask OnDeletingAsync(SpoDeletingContext delete) => SecurityDataRules.OnDeletingAsync(delete, this);
+}

@@ -1,0 +1,1 @@
+SELECT [Id] FROM [dbo].[SfTask] WHERE ((NOT (([Active] IS NOT DISTINCT FROM @p0) AND ([Rank] IS NOT DISTINCT FROM @p1))) OR (NOT ([Active] IS NOT DISTINCT FROM @p2))) ORDER BY [Id] ASC

@@ -1,0 +1,41 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "Change")]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.CreateTable("CoOrder",
+            [
+                new SpoMigrationColumn("TenantId", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("CompanyId", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Id", SpoStorageType.Int32, false),
+                new SpoMigrationColumn("Customer", SpoStorageType.Int32, true),
+                new SpoMigrationColumn("Number", SpoStorageType.Int64, false),
+            ],
+            ["TenantId", "Id"],
+            [
+                new SpoMigrationForeignKey(["TenantId", "CompanyId", "Customer"], "CoCustomer", ["TenantId", "CompanyId", "Id"]),
+            ],
+            uniqueKeys: [["TenantId", "CompanyId", "Id"]]);
+        m.CreateTable("CoBranch",
+            [
+                new SpoMigrationColumn("TenantId", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("CompanyId", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Id", SpoStorageType.Int32, false),
+                new SpoMigrationColumn("Country", SpoStorageType.Int32, false),
+            ],
+            ["TenantId", "Id"],
+            [
+                new SpoMigrationForeignKey(["TenantId", "Country"], "CoCountry", ["TenantId", "Id"]),
+            ],
+            uniqueKeys: [["TenantId", "CompanyId", "Id"]]);
+        m.CreateIndex("CoOrder", "ix_CoOrder_TenantId_CompanyId_Customer", ["TenantId", "CompanyId", "Customer"]);
+        m.CreateUniqueIndex("CoOrder", "ux_CoOrder_TenantId_CompanyId_Number", ["TenantId", "CompanyId", "Number"], new SchemaIndexCondition([new SchemaIndexTerm("Number", SchemaIndexOperator.NotEqual, 0L)]));
+        m.CreateUniqueIndex("CoBranch", "ux_CoBranch_TenantId_CompanyId_Country", ["TenantId", "CompanyId", "Country"]);
+    }
+}

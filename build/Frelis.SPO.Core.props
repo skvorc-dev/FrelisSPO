@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    The id registry (D-97, card P1.F2c-2.1a): one committed spo-ids.json per solution that remembers every entity id and field number
+    ever used, retired ones kept. This file ships inside the Core package, so every project that references it as a package sees the
+    same wiring. Projects that reference Core as a project add the file and the property by hand.
+  -->
+  <PropertyGroup>
+    <!-- One registry per solution: looked for above the project folder, so one file serves every project; SpoIdRegistryPath overrides. -->
+    <SpoIdRegistryPath Condition="'$(SpoIdRegistryPath)' == ''">$([MSBuild]::GetPathOfFileAbove('spo-ids.json', '$(MSBuildProjectDirectory)'))</SpoIdRegistryPath>
+    <!-- Off, Warn or Enforce. Default Warn when the file exists and nothing is set: a silently ignored registry is a trap. -->
+    <SpoIdRegistry Condition="'$(SpoIdRegistry)' == '' and Exists('$(SpoIdRegistryPath)')">Warn</SpoIdRegistry>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(SpoIdRegistryPath)')">
+    <AdditionalFiles Include="$(SpoIdRegistryPath)" Visible="false" />
+  </ItemGroup>
+  <!-- The property a project sets travels to the compiler, where the generator reads it (card P1.F2c-2.1a). -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="SpoIdRegistry" />
+  </ItemGroup>
+</Project>

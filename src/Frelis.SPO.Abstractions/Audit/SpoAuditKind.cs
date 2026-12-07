@@ -1,0 +1,84 @@
+namespace Frelis.SPO.Abstractions.Audit;
+
+/// <summary>The kind of event recorded in a <c>spo_audit</c> row (D-92, card P1.F15.3).</summary>
+/// <remarks>Experimental (D-64). Values are stored as integers in <c>spo_audit.kind</c> and never change.</remarks>
+public enum SpoAuditKind
+{
+    /// <summary>A new entity row was inserted.</summary>
+    Create = 1,
+
+    /// <summary>An existing entity row was updated.</summary>
+    Update = 2,
+
+    /// <summary>An entity row was deleted (soft or hard).</summary>
+    Delete = 3,
+
+    /// <summary>A soft-deleted entity row was restored.</summary>
+    Restore = 4,
+
+    /// <summary>A soft-deleted entity row was permanently purged.</summary>
+    Purge = 5,
+
+    /// <summary>An entity row was reverted to an earlier audited state.</summary>
+    Revert = 6,
+
+    /// <summary>A many-to-many link row was added.</summary>
+    LinkAdded = 7,
+
+    /// <summary>A many-to-many link row was removed.</summary>
+    LinkRemoved = 8,
+
+    /// <summary>A save attempt was denied by a write gate or field access.</summary>
+    Denied = 9,
+
+    /// <summary>A database lock wait timed out.</summary>
+    LockTimeout = 10,
+
+    /// <summary>A schema migration ran.</summary>
+    Migration = 11,
+
+    /// <summary>An entity or model audit level changed.</summary>
+    LevelChanged = 12,
+
+    /// <summary>Work performed by a system ObjectSpace.</summary>
+    SystemWork = 13,
+
+    /// <summary>A tenant or subject encryption key was rotated.</summary>
+    KeyRotation = 14,
+
+    /// <summary>A tenant or subject encryption key was destroyed.</summary>
+    KeyDestroyed = 15,
+
+    /// <summary>A sequential number series was administered.</summary>
+    NumberAdministration = 16,
+
+    /// <summary>Protected values in the audit log were decrypted.</summary>
+    AuditDecrypt = 17,
+
+    /// <summary>The audit log's hashes and seals were verified.</summary>
+    AuditVerify = 18,
+
+    /// <summary>Old audit entries were purged.</summary>
+    AuditPurge = 19,
+
+    /// <summary>An application-defined custom audit event written via <see cref="ISpoAudit.Write"/> or <see cref="ISpoAudit.WriteAsync"/>.</summary>
+    Custom = 20,
+
+    /// <summary>Personal data of a data subject was exported (D-94, step F17).</summary>
+    PrivacyExport = 21,
+
+    /// <summary>Personal data of a data subject was erased on request (D-94, step F17).</summary>
+    PrivacyErase = 22,
+
+    /// <summary>Processing of a data subject's personal data was restricted (D-94, step F17).</summary>
+    PrivacyRestrict = 23,
+
+    /// <summary>A processing restriction on a data subject was lifted (D-94, step F17).</summary>
+    PrivacyLift = 24,
+
+    /// <summary>A retention policy row was added or retired (D-94, card P1.F17.2).</summary>
+    PrivacyPolicyChanged = 25,
+
+    /// <summary>Personal data was erased by an automated retention run (D-94, step F17).</summary>
+    PrivacyRetentionErase = 26,
+}

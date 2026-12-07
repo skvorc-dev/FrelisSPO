@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [spo_type], [Name], [Pages], [Genre], [Weight] FROM [dbo].[HtItem] WHERE (([spo_type] = CONVERT(uniqueidentifier, '05fbe5d4-c3b2-618a-4f50-4a7b8c102d3e')) AND ([IsDeleted] IS NOT DISTINCT FROM @p0)) ORDER BY [Id] ASC OFFSET @p1 ROWS FETCH NEXT @p2 ROWS ONLY

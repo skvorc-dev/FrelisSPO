@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <!-- The middle-tier client references Core and is published trimmed and native AOT (card P1.F26.13), so Core is checked here (P1.F26.16). -->
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <Description>FrankenSPO core: model activation, the query translator and the ObjectSpace. Includes the source generator as an analyzer. In development (0.1.0-alpha builds, D-69).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Unit" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Generators" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.PostgreSQL" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Conformance" />
+    <InternalsVisibleTo Include="Frelis.SPO.Security" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Security" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Remote" />
+    <InternalsVisibleTo Include="Frelis.SPO.Provider.SQLite" />
+    <InternalsVisibleTo Include="Frelis.SPO.Provider.PostgreSQL" />
+    <InternalsVisibleTo Include="Frelis.SPO.Provider.SqlServer" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />
+    <InternalsVisibleTo Include="Frelis.SPO.Hosting" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Hosting" />
+    <InternalsVisibleTo Include="Frelis.SPO.MiddleTier" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier.Client" />
+    <InternalsVisibleTo Include="Frelis.SPO.MiddleTier.Client" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
+    <!-- Built with the package, but not referenced: the generator ships inside this package as an analyzer (D-54). -->
+    <ProjectReference Include="../Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/Frelis.SPO.Generators.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <!-- The generator's satellite resources (diagnostic messages in de, hr, es) sit next to it. Explicit paths, not a glob, because the
+         generator is built after this project is evaluated. -->
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/de/Frelis.SPO.Generators.resources.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/de" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/hr/Frelis.SPO.Generators.resources.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/hr" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/es/Frelis.SPO.Generators.resources.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/es" Visible="false" />
+    <!-- The id registry's build wiring (card P1.F2c-2.1a): imported by every project that references this package. -->
+    <None Include="$(MSBuildThisFileDirectory)../../build/Frelis.SPO.Core.props" Pack="true" PackagePath="build" Visible="false" />
+  </ItemGroup>
+</Project>

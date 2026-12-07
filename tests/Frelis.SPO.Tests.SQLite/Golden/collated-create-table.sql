@@ -1,0 +1,1 @@
+CREATE TABLE "Word" ("Id" INTEGER NOT NULL, "Word" TEXT NOT NULL COLLATE "spo_hr_hr", "Code" TEXT NOT NULL COLLATE "spo_hr_hr_ci", "Title" TEXT COLLATE "spo_unicode", "Plain" TEXT, PRIMARY KEY ("Id"))

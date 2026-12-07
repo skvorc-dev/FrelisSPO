@@ -1,0 +1,10 @@
+#nullable enable
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlModelExtensions
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.Capabilities.get -> System.Collections.Generic.IReadOnlySet<Frelis.SPO.Abstractions.Providers.SpoCapability>!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.HasConnectionSource.get -> bool
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.MaxIdentifierLength.get -> int
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.MaxParameters.get -> int
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.Name.get -> string!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.PostgreSqlProvider(Npgsql.NpgsqlDataSource! dataSource) -> void
+static Frelis.SPO.Provider.PostgreSQL.PostgreSqlModelExtensions.OpenObjectSpace(this Frelis.SPO.Core.Model.SpoModel! model, Npgsql.NpgsqlConnection! connection, Npgsql.NpgsqlTransaction? transaction = null, Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext? context = null, Frelis.SPO.Abstractions.Schema.SpoSchemaMode? schemaMode = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!

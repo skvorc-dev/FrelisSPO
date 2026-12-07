@@ -1,0 +1,1 @@
+INSERT INTO "spo_sequence" ("entity_id", "field_no", "series_key", "next_value") SELECT @p0, @p1, @p2, COALESCE(MAX("t"."Serial"), 0) + 1 + @p3 FROM "HvDocument" t WHERE "t"."Serial" IS NOT NULL AND "t"."Serial" <> 0 ON CONFLICT ("entity_id", "field_no", "series_key") DO UPDATE SET "next_value" = "spo_sequence"."next_value" + @p3 RETURNING "next_value" - @p3

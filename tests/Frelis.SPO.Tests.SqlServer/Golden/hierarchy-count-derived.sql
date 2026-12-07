@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM (SELECT 1 AS [c] FROM [dbo].[HlDocument] WHERE ([spo_type] IN (CONVERT(uniqueidentifier, '02f9e5d4-c3b2-618a-4f50-4a7b8c102d3e'), CONVERT(uniqueidentifier, '03f9e5d4-c3b2-618a-4f50-4a7b8c102d3e')))) AS [t]

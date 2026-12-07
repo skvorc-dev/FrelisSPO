@@ -1,0 +1,8 @@
+#nullable enable
+Frelis.SPO.Generators.ModuleNameAnalyzer
+override Frelis.SPO.Generators.ModuleNameAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+Frelis.SPO.Generators.ModuleNameAnalyzer.ModuleNameAnalyzer() -> void
+override Frelis.SPO.Generators.ModuleNameAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.SpoMetadataGenerator
+Frelis.SPO.Generators.SpoMetadataGenerator.Initialize(Microsoft.CodeAnalysis.IncrementalGeneratorInitializationContext context) -> void
+Frelis.SPO.Generators.SpoMetadataGenerator.SpoMetadataGenerator() -> void

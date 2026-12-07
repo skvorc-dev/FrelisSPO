@@ -1,0 +1,1 @@
+SELECT "h"."Id", "h"."CreatedAt", "h"."ModifiedAt", "h"."IsDeleted", "h"."DeletedAt", "h"."Version", "h"."CreatedBy", "h"."ModifiedBy", "h"."DeletedBy", "h"."spo_type", "h"."Name", "h"."Pages", "h"."Genre", "h"."Weight", "h_1"."Edition" FROM "HtItem" AS "h" LEFT JOIN "HtManual" AS "h_1" ON "h_1"."Id" = "h"."Id" WHERE ("h"."IsDeleted" IS $p0) LIMIT $p1

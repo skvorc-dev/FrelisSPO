@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The tests compare the columns the sides read. -->
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Benchmarks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,65 @@
+using System.Diagnostics;
+using Frelis.SPO.Abstractions.Entities;
+
+namespace Frelis.SPO.Core.ObjectSpace;
+
+// State only some ObjectSpaces ever need (cards P1.F6.A10 and P1.F26.48): a new ObjectSpace per call is the web and middle-tier pattern,
+// so these are kept behind one reference that is made when one of them is first set. Each was a field of its own and every ObjectSpace
+// paid for it. The members below stand for those fields; setting one to null makes nothing.
+internal sealed partial class SpoObjectSpace
+{
+    private sealed class RareState
+    {
+        public Activity? OperationSpan;
+        public Dictionary<SPOLiteObject, SpoKeyValue>? PendingKeys;
+        public List<(Tracked Tracked, SpoKeyValue Pending, object Zero)>? GeneratedKeys;
+        public int? CommitMarker;
+        public FileWork? Files;
+    }
+
+    private RareState? rare;
+
+    // Card P1.F23.2: the span of the outermost call, while a listener samples.
+    private Activity? operationSpan
+    {
+        get => rare?.OperationSpan;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).OperationSpan = value;
+        }
+    }
+
+    // Card P1.F20.2a: the objects whose key the database has not generated yet, by reference, with their placeholder keys.
+    private Dictionary<SPOLiteObject, SpoKeyValue>? pendingKeys
+    {
+        get => rare?.PendingKeys;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).PendingKeys = value;
+        }
+    }
+
+    // The keys the running commit read back, with what each object had before: undone when the commit fails or rolls back.
+    private List<(Tracked Tracked, SpoKeyValue Pending, object Zero)>? generatedKeys
+    {
+        get => rare?.GeneratedKeys;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).GeneratedKeys = value;
+        }
+    }
+
+    // Card P1.F20.3a: the value every marker delete of the running commit writes.
+    private int? commitMarker
+    {
+        get => rare?.CommitMarker;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).CommitMarker = value;
+        }
+    }
+}

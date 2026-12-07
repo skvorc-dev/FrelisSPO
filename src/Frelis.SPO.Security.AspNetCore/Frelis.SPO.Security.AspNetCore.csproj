@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>FrankenSPO security ASP.NET Core hand-off: AddSpoAuthentication and UseSpoAuthentication seal the host's authenticated ClaimsPrincipal into a scoped SpoSecurityContext (external identity mode). In development (0.1.0-alpha builds, D-69).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Security" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- D-89, D-102: ASP.NET Core shared framework only; no NuGet package references. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

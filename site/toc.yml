@@ -1,0 +1,92 @@
+- name: Home
+  href: index.md
+- name: Development status
+  href: status.md
+- name: Feature comparison
+  href: comparison.md
+- name: Documentation setup
+  href: setup.md
+- name: Data layers
+  href: data-layers.md
+- name: Configuration
+  href: configuration.md
+- name: Availability
+  href: availability.md
+- name: Logging, spans and metrics
+  href: diagnostics.md
+- name: Retries and transient errors
+  href: resilience.md
+- name: PostgreSQL
+  href: postgresql.md
+- name: SQL Server
+  href: sql-server.md
+- name: Querying
+  href: querying.md
+- name: Views
+  href: views.md
+- name: Raw SQL
+  href: raw-sql.md
+- name: Bulk update and delete
+  href: bulk.md
+- name: Associations
+  href: associations.md
+- name: Files and images
+  href: files.md
+- name: Inheritance mapping
+  href: inheritance.md
+- name: Complex value types
+  href: value-types.md
+- name: Existing databases
+  href: existing-databases.md
+- name: Migrations
+  href: migrations.md
+- name: Update scripts and seed data
+  href: update-scripts.md
+- name: Shipping an app on SQLite
+  href: shipping-sqlite-apps.md
+- name: Speed
+  href: performance.md
+- name: Indexes and string lengths
+  href: indexes.md
+- name: Text comparison and collations
+  href: text-comparison.md
+- name: Sequential numbers
+  href: sequential-numbers.md
+- name: ObjectSpace
+  href: objectspace.md
+- name: Commit result and server changes
+  href: commit-result.md
+- name: ObjectSpace events
+  href: events.md
+- name: Nested ObjectSpace
+  href: nested.md
+- name: Non-persistent classes and ObjectSpace
+  href: non-persistent.md
+- name: Change tracking
+  href: tracking.md
+- name: Delayed and alias properties
+  href: delayed-and-alias.md
+- name: Lifecycle hooks
+  href: hooks.md
+- name: Transactions and concurrency
+  href: transactions.md
+- name: Error handling
+  href: error-handling.md
+- name: Tenant mode
+  href: tenant-mode.md
+- name: Company mode
+  href: company-mode.md
+- name: Security
+  href: security.md
+- name: Security seams
+  href: security-seams.md
+- name: Personal-data fields
+  href: personal-data.md
+- name: Personal-data requests
+  href: privacy-requests.md
+- name: Filters and global query filters
+  href: filters.md
+- name: Audit rows
+  href: audit-rows.md
+- name: Audit trail
+  href: audit.md

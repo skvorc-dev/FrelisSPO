@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <UserSecretsId>spoexample-middletier-server</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../SpoExample.Module/SpoExample.Module.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+</Project>

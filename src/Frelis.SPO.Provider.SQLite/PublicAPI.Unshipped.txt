@@ -1,0 +1,22 @@
+#nullable enable
+Frelis.SPO.Provider.SQLite.SqliteDataLayerExtensions
+Frelis.SPO.Provider.SQLite.SqliteProviderFactory
+Frelis.SPO.Provider.SQLite.SqliteProviderFactory.Create(Frelis.SPO.Abstractions.Providers.SpoProviderSettings! settings) -> Frelis.SPO.Abstractions.Providers.ISpoProvider!
+Frelis.SPO.Provider.SQLite.SqliteProviderFactory.Key.get -> string!
+Frelis.SPO.Provider.SQLite.SqliteProviderFactory.SqliteProviderFactory() -> void
+const Frelis.SPO.Provider.SQLite.SqliteProviderFactory.ProviderKey = "sqlite" -> string!
+static Frelis.SPO.Provider.SQLite.SqliteDataLayerExtensions.UseSqlite(this Frelis.SPO.Core.Model.SpoDataLayerOptions! options, string! connectionString, System.Action<Frelis.SPO.Provider.SQLite.SqliteProviderOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+const Frelis.SPO.Provider.SQLite.SqliteProviderFactory.PoolConnectionsKey = "PoolConnections" -> string!
+Frelis.SPO.Provider.SQLite.SqliteProviderOptions.PoolConnections(bool enabled) -> Frelis.SPO.Provider.SQLite.SqliteProviderOptions!
+const Frelis.SPO.Provider.SQLite.SpoDatabaseFileException.ErrorCode = "SPO1194" -> string!
+Frelis.SPO.Provider.SQLite.SpoDatabaseFileException
+Frelis.SPO.Provider.SQLite.SpoDatabaseFileException.Code.get -> string!
+Frelis.SPO.Provider.SQLite.SpoDatabaseFileException.Problem.get -> Frelis.SPO.Provider.SQLite.SpoDatabaseFileProblem
+Frelis.SPO.Provider.SQLite.SpoDatabaseFileProblem
+Frelis.SPO.Provider.SQLite.SpoDatabaseFileProblem.Corrupt = 1 -> Frelis.SPO.Provider.SQLite.SpoDatabaseFileProblem
+Frelis.SPO.Provider.SQLite.SpoDatabaseFileProblem.NotADatabase = 0 -> Frelis.SPO.Provider.SQLite.SpoDatabaseFileProblem
+Frelis.SPO.Provider.SQLite.SqliteProviderOptions.BusyTimeout(System.TimeSpan timeout) -> Frelis.SPO.Provider.SQLite.SqliteProviderOptions!
+Frelis.SPO.Provider.SQLite.SqliteProviderOptions.SynchronousMode(Frelis.SPO.Provider.SQLite.SqliteSynchronousMode mode) -> Frelis.SPO.Provider.SQLite.SqliteProviderOptions!
+Frelis.SPO.Provider.SQLite.SqliteSynchronousMode
+Frelis.SPO.Provider.SQLite.SqliteSynchronousMode.Full = 0 -> Frelis.SPO.Provider.SQLite.SqliteSynchronousMode
+Frelis.SPO.Provider.SQLite.SqliteSynchronousMode.Normal = 1 -> Frelis.SPO.Provider.SQLite.SqliteSynchronousMode

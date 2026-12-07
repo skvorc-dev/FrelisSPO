@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <ProjectReference Include="../../src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" />
+  </ItemGroup>
+</Project>

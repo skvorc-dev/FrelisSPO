@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Title], [Amount] FROM [dbo].[Invoice] WHERE ([IsDeleted] IS NOT DISTINCT FROM @p0) ORDER BY [Title] COLLATE Croatian_100_CS_AS_SC ASC, [Amount] DESC, [CreatedBy] COLLATE Croatian_100_CI_AS_SC DESC, [Id] ASC OFFSET @p1 ROWS FETCH NEXT @p2 ROWS ONLY

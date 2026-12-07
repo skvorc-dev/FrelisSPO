@@ -1,0 +1,2 @@
+UPDATE "HsCreditNote" SET "Share" = $p0 WHERE ("Id" IN (SELECT "h"."Id" FROM "HsDocument" AS "h" INNER JOIN "HsCreditNote" AS "h_1" ON "h_1"."Id" = "h"."Id" WHERE (("h"."spo_type" = X'4A7B8C102D3E4F508A61B2C3D4E5F805') AND ("h_1"."Reason" IS $p1))));
+UPDATE "HsDocument" SET "Number" = $p0, "Version" = ("Version" + $p1), "ModifiedAt" = $p2 WHERE ("Id" IN (SELECT "h"."Id" FROM "HsDocument" AS "h" INNER JOIN "HsCreditNote" AS "h_1" ON "h_1"."Id" = "h"."Id" WHERE (("h"."spo_type" = X'4A7B8C102D3E4F508A61B2C3D4E5F805') AND ("h_1"."Reason" IS $p3))))

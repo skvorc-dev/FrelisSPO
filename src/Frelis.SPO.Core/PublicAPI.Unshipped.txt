@@ -1,0 +1,673 @@
+#nullable enable
+const Frelis.SPO.Core.Model.SpoModelException.FileOwnerDatabaseKey = "SPO1632" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileAlreadyOwned = "SPO1601" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileWithoutOwner = "SPO1602" -> string!
+*REMOVED*Frelis.SPO.Core.Model.SpoModelBuilder.AddSaveInterceptor(Frelis.SPO.Abstractions.ObjectSpace.ISpoSaveInterceptor! interceptor) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+*REMOVED*const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.InverseReferenceNotUnique = "SPO1034" -> string!
+*REMOVED*const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.KeyChanged = "SPO1011" -> string!
+*REMOVED*const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.PlainRowMissing = "SPO1021" -> string!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AnyAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AnyAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<decimal>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<decimal?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.CountAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.CountAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.LongCountAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.LongCountAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.MaxAsync<T, TResult>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, TResult>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.MinAsync<T, TResult>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, TResult>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<decimal>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<decimal?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<double?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long?>!>! selector, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long?>!
+*REMOVED*static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T>!>!
+Frelis.SPO.Core.Diagnostics.ISpoTrace
+Frelis.SPO.Core.Diagnostics.ISpoTrace.CommandFinish(Frelis.SPO.Core.Diagnostics.SpoTraceCommand! command) -> void
+Frelis.SPO.Core.Diagnostics.ISpoTrace.CommandStart(Frelis.SPO.Core.Diagnostics.SpoTraceCommand! command) -> void
+Frelis.SPO.Core.Diagnostics.ISpoTrace.Commit(Frelis.SPO.Core.Diagnostics.SpoTraceEvent id, Frelis.SPO.Core.Diagnostics.SpoTraceCommit commit) -> void
+Frelis.SPO.Core.Diagnostics.ISpoTrace.Error(Frelis.SPO.Core.Diagnostics.SpoTraceEvent id, Frelis.SPO.Core.Diagnostics.SpoTraceCommand? command, System.Type! exception) -> void
+Frelis.SPO.Core.Diagnostics.ISpoTrace.FirstRow(Frelis.SPO.Core.Diagnostics.SpoTraceCommand! command) -> void
+Frelis.SPO.Core.Diagnostics.ISpoTrace.IsActive.get -> bool
+Frelis.SPO.Core.Diagnostics.ISpoTrace.Message(Frelis.SPO.Core.Diagnostics.SpoTraceEvent id, string! message) -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.Elapsed.get -> System.TimeSpan
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.CacheHit.get -> bool?
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.Entity.get -> string?
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.Operation.get -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.Parameters.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Diagnostics.SpoTraceParameter>!
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.Rows.get -> int?
+Frelis.SPO.Core.Diagnostics.SpoTraceCommand.Sql.get -> string!
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Deconstruct(out int Inserted, out int Updated, out int Deleted, out int Restored, out int Purged, out System.TimeSpan Elapsed, out Frelis.SPO.Abstractions.ObjectSpace.SpoCommitPhase? FailedPhase, out string? ErrorCode, out System.Type? ExceptionType) -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Deleted.get -> int
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Deleted.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Elapsed.get -> System.TimeSpan
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Elapsed.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Equals(Frelis.SPO.Core.Diagnostics.SpoTraceCommit other) -> bool
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.ErrorCode.get -> string?
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.ErrorCode.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.ExceptionType.get -> System.Type?
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.ExceptionType.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.FailedPhase.get -> Frelis.SPO.Abstractions.ObjectSpace.SpoCommitPhase?
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.FailedPhase.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Inserted.get -> int
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Inserted.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Purged.get -> int
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Purged.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Restored.get -> int
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Restored.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.SpoTraceCommit() -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.SpoTraceCommit(int Inserted, int Updated, int Deleted, int Restored, int Purged, System.TimeSpan Elapsed, Frelis.SPO.Abstractions.ObjectSpace.SpoCommitPhase? FailedPhase = null, string? ErrorCode = null, System.Type? ExceptionType = null) -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Updated.get -> int
+Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Updated.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ChangesDiscarded = 2000 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommandFailed = 1003 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommandFinish = 1002 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommandStart = 1000 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommitFailed = 1101 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommitFinished = 1100 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.FirstRow = 1001 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.RawUnfiltered = 2100 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.SecurityRoleUnknown = 2200 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.SecurityRuleBroken = 2201 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.TenantKeysUnprotected = 2300 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.TraceFailed = 1900 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Delete = 5 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Get = 0 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Insert = 3 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Load = 2 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Query = 1 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Raw = 7 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Schema = 6 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceOperation.Update = 4 -> Frelis.SPO.Core.Diagnostics.SpoTraceOperation
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Deconstruct(out string! Name, out System.Type? Type) -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Equals(Frelis.SPO.Core.Diagnostics.SpoTraceParameter other) -> bool
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Name.get -> string!
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Name.init -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.SpoTraceParameter() -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.SpoTraceParameter(string! Name, System.Type? Type) -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Type.get -> System.Type?
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Type.init -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffolder
+Frelis.SPO.Core.Migrations.SpoScaffoldChange
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.<Clone>$() -> Frelis.SPO.Core.Migrations.SpoScaffoldChange!
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Deconstruct(out Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind Operation, out string! Table, out string? Name, out bool LosesData) -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Equals(Frelis.SPO.Core.Migrations.SpoScaffoldChange? other) -> bool
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.LosesData.get -> bool
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.LosesData.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Name.get -> string?
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Name.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Operation.get -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Operation.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.SpoScaffoldChange(Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind Operation, string! Table, string? Name, bool LosesData) -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Table.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldChange.Table.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.ClassName.get -> string?
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.ClassName.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Name.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Name.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Namespace.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Namespace.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.SpoScaffoldOptions() -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Stream.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Stream.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Version.get -> long
+Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Version.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.<Clone>$() -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusal!
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Column.get -> string?
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Column.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Deconstruct(out Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind Kind, out string! Entity, out string? Property, out string! Table, out string? Column, out string! Message) -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Entity.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Entity.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Equals(Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? other) -> bool
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Kind.get -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Kind.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Message.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Message.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Property.get -> string?
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Property.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.SpoScaffoldRefusal(Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind Kind, string! Entity, string? Property, string! Table, string? Column, string! Message) -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Table.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Table.init -> void
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.CollationChange = 8 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.EnumMembersChange = 6 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.ForeignKeyChange = 4 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.KeyChange = 3 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.LengthNarrowed = 2 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.NotSupportedByProvider = 7 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.NullabilityNarrowed = 1 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.SequentialChange = 5 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.TypeChange = 0 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+Frelis.SPO.Core.Migrations.SpoScaffoldResult
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.Changes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Migrations.SpoScaffoldChange!>!
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.HasChanges.get -> bool
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.LosesData.get -> bool
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.MigrationCode.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.Refused.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Migrations.SpoScaffoldRefusal!>!
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.Script.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.Snapshot.get -> string!
+Frelis.SPO.Core.Migrations.SpoScaffoldResult.WriteFiles(string! directory) -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Core.Model.SpoDataLayerOptions
+Frelis.SPO.Core.Model.SpoDataLayerOptions.AllowSystemObjectSpace.get -> bool
+Frelis.SPO.Core.Model.SpoDataLayerOptions.AllowSystemObjectSpace.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.ApplicationVersion.get -> string?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.ApplicationVersion.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.Availability.get -> Frelis.SPO.Abstractions.Availability.SpoAvailabilityOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.BatchSize.get -> int?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.BatchSize.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.BulkAuditRowLimit.get -> int?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.BulkAuditRowLimit.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.CheckSchemaOnEveryOpen.get -> bool?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.CheckSchemaOnEveryOpen.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.ExplicitLoading.get -> bool?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.ExplicitLoading.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.LockWait.get -> System.TimeSpan?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.LockWait.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.LogRuntimeSqlText() -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.MaxPageSize.get -> int?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.MaxPageSize.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.MaxResolvedLayers.get -> int
+Frelis.SPO.Core.Model.SpoDataLayerOptions.MaxResolvedLayers.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.RunUpdateScripts.get -> bool?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.RunUpdateScripts.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.SchemaMode.get -> Frelis.SPO.Abstractions.Schema.SpoSchemaMode?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.SchemaMode.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.SpoDataLayerOptions() -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.StatementCacheSize.get -> int?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.StatementCacheSize.set -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UpdateScopes.get -> System.Func<string?, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Updates.SpoUpdateUnit>!>?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseCursorKeys(System.Collections.Generic.IEnumerable<System.ReadOnlyMemory<byte>>! keys) -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseFieldAccess(Frelis.SPO.Abstractions.ObjectSpace.ISpoFieldAccess! access) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseProvider(Frelis.SPO.Abstractions.Providers.ISpoProvider! provider, string? connectionString) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseProvider(Frelis.SPO.Abstractions.Providers.ISpoProviderFactory! factory, Frelis.SPO.Abstractions.Providers.SpoProviderSettings! settings) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseProvider(string! key, Frelis.SPO.Abstractions.Providers.SpoProviderSettings! settings) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseQueryFilter(Frelis.SPO.Abstractions.ObjectSpace.ISpoQueryFilter! filter) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseSecurityChangeSink(Frelis.SPO.Abstractions.ObjectSpace.ISpoSecurityChangeSink! sink) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseServerChangeSink(Frelis.SPO.Abstractions.ObjectSpace.ISpoServerChangeSink! sink) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseSystemObjectSpaceSink(Frelis.SPO.Abstractions.ObjectSpace.ISpoSystemObjectSpaceSink! sink) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseTenantKeys(Frelis.SPO.Abstractions.ObjectSpace.ISpoTenantKeyProvider! provider, System.TimeSpan? cacheTime = null, System.TimeSpan? checkInterval = null) -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseUpdateScopes(System.Func<string?, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Updates.SpoUpdateUnit>!>! scopes) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseWriteGate(Frelis.SPO.Abstractions.ObjectSpace.ISpoWriteGate! gate) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Core.Model.SpoDataLayers
+Frelis.SPO.Core.Model.SpoDataLayersBuilder
+Frelis.SPO.Core.Model.SpoDataLayersBuilder.Add(string! name, Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.Providers.ISpoProvider! provider, string? connectionString = null, System.Action<Frelis.SPO.Core.Model.SpoDataLayerOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayersBuilder!
+Frelis.SPO.Core.Model.SpoDataLayersBuilder.Add(string! name, Frelis.SPO.Core.Model.SpoModelDefinition! definition, System.Action<Frelis.SPO.Core.Model.SpoDataLayerOptions!>! configure) -> Frelis.SPO.Core.Model.SpoDataLayersBuilder!
+Frelis.SPO.Core.Model.SpoDataLayersBuilder.AddResolved(string! name, Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.ObjectSpace.ISpoDataLayerResolver! resolver, System.Action<Frelis.SPO.Core.Model.SpoDataLayerOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayersBuilder!
+Frelis.SPO.Core.Model.SpoDataLayersBuilder.Default(Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.Providers.ISpoProvider! provider, string? connectionString = null, System.Action<Frelis.SPO.Core.Model.SpoDataLayerOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayersBuilder!
+Frelis.SPO.Core.Model.SpoDataLayersBuilder.Default(Frelis.SPO.Core.Model.SpoModelDefinition! definition, System.Action<Frelis.SPO.Core.Model.SpoDataLayerOptions!>! configure) -> Frelis.SPO.Core.Model.SpoDataLayersBuilder!
+Frelis.SPO.Core.Model.SpoDataLayersBuilder.DefaultResolved(Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.ObjectSpace.ISpoDataLayerResolver! resolver, System.Action<Frelis.SPO.Core.Model.SpoDataLayerOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayersBuilder!
+Frelis.SPO.Core.Model.SpoModel.CreateNonPersistentObjectSpace() -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.Core.Model.SpoModel.CreateNonPersistentObjectSpace(Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext! context) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.Core.Model.SpoModel.OpenObjectSpace(Frelis.SPO.Abstractions.ObjectSpace.SpoObjectSpaceOptions! options) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.Core.Model.SpoModel.OpenObjectSpace(string! connectionString, Frelis.SPO.Abstractions.ObjectSpace.SpoObjectSpaceOptions! options) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.Core.Model.SpoModel.RunPendingUpdates(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit unit, string? connectionString = null) -> void
+Frelis.SPO.Core.Model.SpoModel.RunPendingUpdatesAsync(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit unit, string? connectionString = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Core.Model.SpoModelBuilder.CheckSchemaOnEveryOpen() -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.Define() -> Frelis.SPO.Core.Model.SpoModelDefinition!
+Frelis.SPO.Core.Model.SpoModelBuilder.RunUpdateScripts(bool run) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseApplicationVersion(string! version) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseCompanyMode() -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseCursorKeys(System.Collections.Generic.IEnumerable<System.ReadOnlyMemory<byte>>! keys) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseExplicitLoading() -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseLockWait(System.TimeSpan lockWait) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseDefaultCollation(string! name, bool ignoreCase = false) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseMaxPageSize(int maxPageSize) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UsePersonalData(System.Action<Frelis.SPO.Core.Model.SpoPersonalDataOptions!>! configure) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseSoftDelete(bool enabled) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseTenantMode() -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseTrace(Frelis.SPO.Core.Diagnostics.ISpoTrace! trace) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseUpdateScopes(System.Func<string?, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Updates.SpoUpdateUnit>!>! scopes) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseVersioning(bool enabled) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelDefinition
+Frelis.SPO.Core.Model.SpoModelDefinition.Equals(Frelis.SPO.Core.Model.SpoModelDefinition? other) -> bool
+Frelis.SPO.Core.Model.SpoModelDefinition.Subset(params System.Type![]! moduleTypes) -> Frelis.SPO.Core.Model.SpoModelDefinition!
+Frelis.SPO.Core.Model.SpoModelDefinition.Subset<TModule>() -> Frelis.SPO.Core.Model.SpoModelDefinition!
+Frelis.SPO.Core.Model.SpoPersonalDataOptions
+Frelis.SPO.Core.Model.SpoPersonalDataOptions.SubjectRequired(bool required) -> Frelis.SPO.Core.Model.SpoPersonalDataOptions!
+Frelis.SPO.Core.Model.SpoProviderRegistry
+Frelis.SPO.Core.Model.SpoTenantKeyFactoryExtensions
+Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException
+Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException.Code.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException.InnerExceptions.get -> System.Collections.Generic.IReadOnlyList<System.Exception!>!
+Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException.Result.get -> Frelis.SPO.Abstractions.ObjectSpace.SpoCommitResult!
+Frelis.SPO.Core.ObjectSpace.SpoBatchInconsistentException
+Frelis.SPO.Core.ObjectSpace.SpoBatchInconsistentException.Code.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoBatchInconsistentException.Entity.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoBatchInconsistentException.Rows.get -> int
+Frelis.SPO.Core.ObjectSpace.SpoChangeOperation.Purged = 4 -> Frelis.SPO.Core.ObjectSpace.SpoChangeOperation
+Frelis.SPO.Core.ObjectSpace.SpoChangeOperation.Restored = 3 -> Frelis.SPO.Core.ObjectSpace.SpoChangeOperation
+Frelis.SPO.Core.ObjectSpace.SpoCommitRejectedException
+Frelis.SPO.Core.ObjectSpace.SpoCommitRejectedException.Code.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoCommitRejectedException.Rejections.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Entities.SpoRejection!>!
+Frelis.SPO.Core.ObjectSpace.SpoCommitUncertainException.RequestId.get -> System.Guid?
+Frelis.SPO.Core.ObjectSpace.SpoCommitUncertainException.Result.get -> Frelis.SPO.Abstractions.ObjectSpace.SpoCommitResult!
+Frelis.SPO.Core.ObjectSpace.SpoConcurrencyException.Object.get -> Frelis.SPO.Abstractions.Entities.SPOLiteObject?
+Frelis.SPO.Core.ObjectSpace.SpoNestedConflictException
+Frelis.SPO.Core.ObjectSpace.SpoNestedConflictException.Code.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoNestedConflictException.Conflicts.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.ObjectSpace.SpoNestedConflict!>!
+Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.Key.get -> Frelis.SPO.Abstractions.Entities.SpoKeyValue?
+Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException
+Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException.Code.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException.Entity.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException.Key.get -> Frelis.SPO.Abstractions.Entities.SpoKeyValue!
+Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException.Object.get -> Frelis.SPO.Abstractions.Entities.SPOLiteObject?
+Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException.Referrers.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.ObjectSpace.SpoReferringClass!>!
+Frelis.SPO.Core.ObjectSpace.SpoReferringClass
+Frelis.SPO.Core.ObjectSpace.SpoReferringClass.Entity.get -> string!
+Frelis.SPO.Core.ObjectSpace.SpoReferringClass.HiddenCount.get -> int
+Frelis.SPO.Core.ObjectSpace.SpoReferringClass.Keys.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Entities.SpoKeyValue!>!
+Frelis.SPO.Core.Protection.SpoTenantKeys
+Frelis.SPO.Core.Query.SpoCursorException
+Frelis.SPO.Core.Query.SpoCursorException.Code.get -> string!
+Frelis.SPO.Core.Query.SpoCursorException.Failure.get -> Frelis.SPO.Core.Query.SpoCursorFailure
+Frelis.SPO.Core.Query.SpoCursorFailure
+Frelis.SPO.Core.Query.SpoCursorFailure.Expired = 1 -> Frelis.SPO.Core.Query.SpoCursorFailure
+Frelis.SPO.Core.Query.SpoCursorFailure.Invalid = 0 -> Frelis.SPO.Core.Query.SpoCursorFailure
+Frelis.SPO.Core.Query.SpoCursorFailure.NotIssuable = 3 -> Frelis.SPO.Core.Query.SpoCursorFailure
+Frelis.SPO.Core.Query.SpoCursorFailure.NotThisQuery = 2 -> Frelis.SPO.Core.Query.SpoCursorFailure
+Frelis.SPO.Core.Query.SpoFilterExtensions
+Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!)
+Frelis.SPO.Core.Query.SpoFilterOptions
+Frelis.SPO.Core.Query.SpoFilterOptions.AllowContextValues.get -> bool
+Frelis.SPO.Core.Query.SpoFilterOptions.AllowContextValues.init -> void
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxDepth.get -> int
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxDepth.init -> void
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxInputLength.get -> int
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxInputLength.init -> void
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxListItems.get -> int
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxListItems.init -> void
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxLiteralLength.get -> int
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxLiteralLength.init -> void
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxTerms.get -> int
+Frelis.SPO.Core.Query.SpoFilterOptions.MaxTerms.init -> void
+Frelis.SPO.Core.Query.SpoFilterOptions.SpoFilterOptions() -> void
+Frelis.SPO.Core.Query.SpoLookupException
+Frelis.SPO.Core.Query.SpoLookupException.Code.get -> string!
+Frelis.SPO.Core.Query.SpoPagingException
+Frelis.SPO.Core.Query.SpoPagingException.Code.get -> string!
+Frelis.SPO.Core.Query.SpoServerCollectionExtensions
+const Frelis.SPO.Core.Data.SpoValueException.KeyTooLongCode = "SPO1084" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.MatchTextTooLongCode = "SPO1231" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.NullInNotNullCode = "SPO1075" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.RequiredValueNullCode = "SPO1187" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.SeriesKeyTooLongCode = "SPO1123" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.TextNotUnicodeCode = "SPO1317" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.TextTooLongCode = "SPO1077" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.TextTrailingSpaceCode = "SPO1105" -> string!
+const Frelis.SPO.Core.Data.SpoValueException.ValueTooLongCode = "SPO1261" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ApplicationDatabaseNotCreated = "SPO1251" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.AssociationNotPaired = "SPO1107" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.AvailabilityCheckFailed = "SPO1350" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.CollationNoNative = "SPO1237" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.CollationNotSupported = "SPO1233" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.CollationUnavailable = "SPO1232" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.CompanyOwnedWithoutCompanyMode = "SPO1158" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DataLayerOpenFailed = "SPO1132" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DatabaseCreateDenied = "SPO1250" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DatabaseUnavailable = "SPO1351" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DuplicateIndexName = "SPO1120" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.GlobalFilterInvalid = "SPO1167" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.HierarchyCompanyOwnedDiffers = "SPO1192" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.HierarchyIncomplete = "SPO1185" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.HierarchyParentChanged = "SPO1184" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.IndexNotDeletedWithoutSoftDelete = "SPO1119" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.IndexNotSupported = "SPO1121" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.IndexPropertyWithoutColumn = "SPO1118" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.LinkAcrossCompanyOwnership = "SPO1157" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.LinkAcrossStreams = "SPO1109" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ProtectedGeneratedKey = "SPO1313" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ProtectedInHierarchy = "SPO1336" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ProviderKeyConflict = "SPO1134" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ProviderSettingInvalid = "SPO1135" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ReferenceToCompanyOwned = "SPO1156" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ResolvedLayersExhausted = "SPO1174" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ResolvedTargetInvalid = "SPO1173" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ScaffoldRefused = "SPO1142" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ScaffoldSnapshotInvalid = "SPO1143" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.SubjectPathBroken = "SPO1312" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.SubsetNotClosed = "SPO1128" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.SystemObjectSpaceNotAllowed = "SPO1131" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.SystemReasonInvalid = "SPO1130" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.SystemScopeInvalid = "SPO1171" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.TargetKeyMismatch = "SPO1175" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.TenantColumnReserved = "SPO1149" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.TenantKeysExist = "SPO1334" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.TenantKeysMissing = "SPO1333" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.TenantModeWithMigrations = "SPO1148" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.UnknownDataLayer = "SPO1129" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.UnknownProviderKey = "SPO1133" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException.ErrorCode = "SPO1087" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoBatchInconsistentException.ErrorCode = "SPO1290" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoCommitRejectedException.ErrorCode = "SPO1081" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoNestedConflictException.ErrorCode = "SPO1315" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AllTenantsReadOnly = "SPO1172" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AsyncOnlyHook = "SPO1082" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.BulkOnHierarchy = "SPO1190" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.BulkRefused = "SPO1177" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.BulkRowLimit = "SPO1178" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CompanyNotActive = "SPO1160" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CompanyOfOwnedRow = "SPO1163" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FieldAccessRequired = "SPO1170" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.GlobalFilterNotIgnorable = "SPO1166" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.GlobalFilterUnknown = "SPO1165" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.HookCallRefused = "SPO1085" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.IdHeldByDeletedRow = "SPO1071" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.IdImmutable = "SPO1069" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.IdLinked = "SPO1070" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.LockOutsideTransaction = "SPO1112" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NoTenant = "SPO1155" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NotCompanyOwned = "SPO1161" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NotDeleted = "SPO1094" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NotQueryable = "SPO1088" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NotSaved = "SPO1090" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NumberAdministrationDenied = "SPO1176" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.OrderingCollationNotDeclared = "SPO1236" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.OrderingCollationNotSupported = "SPO1235" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.QueryFilterEntityMismatch = "SPO1164" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RawSqlInvalid = "SPO1179" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RawSqlRefused = "SPO1180" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RawSqlResult = "SPO1181" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ReferenceTypeMismatch = "SPO1191" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ReloadNewObject = "SPO1093" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ReloadRowGone = "SPO1092" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RetriesNeedCleanObjectSpace = "SPO1117" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RowMissing = "SPO1021" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SavingPassLimit = "SPO1080" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SequentialNumberChanged = "SPO1124" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SequentialSeriesChanged = "SPO1125" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SequentialSeriesPast = "SPO1127" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ServerChangesUnknown = "SPO1182" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ServerHookChangedOther = "SPO1086" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SubjectMissing = "SPO1335" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ViewReadOnly = "SPO1390" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SyncCallInBrowser = "SPO1091" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SystemFieldChanged = "SPO1083" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.TransactionOptionRefused = "SPO1111" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.TypeNotInHierarchy = "SPO1189" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.UnknownStoredType = "SPO1188" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.UnscopedStatement = "SPO1153" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoReferencedObjectException.ErrorCode = "SPO1110" -> string!
+const Frelis.SPO.Core.Query.SpoCursorException.ExpiredCode = "SPO1283" -> string!
+const Frelis.SPO.Core.Query.SpoCursorException.InvalidCode = "SPO1282" -> string!
+const Frelis.SPO.Core.Query.SpoCursorException.NotIssuableCode = "SPO1285" -> string!
+const Frelis.SPO.Core.Query.SpoCursorException.NotThisQueryCode = "SPO1284" -> string!
+const Frelis.SPO.Core.Query.SpoLookupException.ErrorCode = "SPO1281" -> string!
+const Frelis.SPO.Core.Query.SpoPagingException.ErrorCode = "SPO1280" -> string!
+override Frelis.SPO.Core.Diagnostics.SpoTraceCommit.GetHashCode() -> int
+override Frelis.SPO.Core.Diagnostics.SpoTraceParameter.GetHashCode() -> int
+override Frelis.SPO.Core.Migrations.SpoScaffoldChange.Equals(object? obj) -> bool
+override Frelis.SPO.Core.Migrations.SpoScaffoldChange.GetHashCode() -> int
+override Frelis.SPO.Core.Migrations.SpoScaffoldChange.ToString() -> string!
+override Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Equals(object? obj) -> bool
+override Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.GetHashCode() -> int
+override Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.ToString() -> string!
+override Frelis.SPO.Core.Model.SpoModelDefinition.Equals(object? obj) -> bool
+override Frelis.SPO.Core.Model.SpoModelDefinition.GetHashCode() -> int
+static Frelis.SPO.Core.Diagnostics.SpoTraceCommit.operator !=(Frelis.SPO.Core.Diagnostics.SpoTraceCommit left, Frelis.SPO.Core.Diagnostics.SpoTraceCommit right) -> bool
+static Frelis.SPO.Core.Diagnostics.SpoTraceCommit.operator ==(Frelis.SPO.Core.Diagnostics.SpoTraceCommit left, Frelis.SPO.Core.Diagnostics.SpoTraceCommit right) -> bool
+static Frelis.SPO.Core.Diagnostics.SpoTraceParameter.operator !=(Frelis.SPO.Core.Diagnostics.SpoTraceParameter left, Frelis.SPO.Core.Diagnostics.SpoTraceParameter right) -> bool
+static Frelis.SPO.Core.Diagnostics.SpoTraceParameter.operator ==(Frelis.SPO.Core.Diagnostics.SpoTraceParameter left, Frelis.SPO.Core.Diagnostics.SpoTraceParameter right) -> bool
+static Frelis.SPO.Core.Migrations.SpoMigrationScaffolder.Scaffold(Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.Providers.ISpoProvider! provider, string? previousSnapshot, Frelis.SPO.Core.Migrations.SpoScaffoldOptions! options) -> Frelis.SPO.Core.Migrations.SpoScaffoldResult!
+static Frelis.SPO.Core.Migrations.SpoScaffoldChange.operator !=(Frelis.SPO.Core.Migrations.SpoScaffoldChange? left, Frelis.SPO.Core.Migrations.SpoScaffoldChange? right) -> bool
+static Frelis.SPO.Core.Migrations.SpoScaffoldChange.operator ==(Frelis.SPO.Core.Migrations.SpoScaffoldChange? left, Frelis.SPO.Core.Migrations.SpoScaffoldChange? right) -> bool
+static Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.operator !=(Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? left, Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? right) -> bool
+static Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.operator ==(Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? left, Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? right) -> bool
+static Frelis.SPO.Core.Model.SpoDataLayers.Create(System.Action<Frelis.SPO.Core.Model.SpoDataLayersBuilder!>! configure) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory!
+static Frelis.SPO.Core.Model.SpoProviderRegistry.Keys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Frelis.SPO.Core.Model.SpoProviderRegistry.Register(Frelis.SPO.Abstractions.Providers.ISpoProviderFactory! factory) -> void
+Frelis.SPO.Core.Query.SpoViewAssertions
+static Frelis.SPO.Core.Query.SpoViewAssertions.AssertUniqueIdsAsync<TView>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+const Frelis.SPO.Core.Model.SpoModelException.ViewDefinitionNotSupported = "SPO1337" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ViewCycle = "SPO1338" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ViewSourceRestricted = "SPO1339" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ViewSourceUnknown = "SPO1340" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ViewProviderCannotRender = "SPO1341" -> string!
+static Frelis.SPO.Core.Model.SpoTenantKeyFactoryExtensions.CreateTenantKeysAsync(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory! factory, System.Guid tenantId, string? dataLayer = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
+static Frelis.SPO.Core.Protection.SpoTenantKeys.FromConfiguration(System.Func<System.Guid, string?>! lookup) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoTenantKeyProvider!
+static Frelis.SPO.Core.Protection.SpoTenantKeys.StoredInDatabase(System.ReadOnlyMemory<byte>? wrapWith = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoTenantKeyProvider!
+
+Frelis.SPO.Core.Model.SpoModel.PersonalDataInventory() -> Frelis.SPO.Abstractions.ObjectSpace.SpoPersonalDataInventory!
+Frelis.SPO.Core.Model.SpoModelDefinition.PersonalDataInventory() -> Frelis.SPO.Abstractions.ObjectSpace.SpoPersonalDataInventory!
+const Frelis.SPO.Core.Model.SpoModelException.KeyRotationRefused = "SPO1420" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.PurposeCaseClash = "SPO1471" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.PurposeConflict = "SPO1470" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.RetentionNeedsSource = "SPO1473" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.RetentionSourceInvalid = "SPO1472" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.PersonalDataNeedsSystemSpace = "SPO1421" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SubjectExportNeedsOwnTransaction = "SPO1476" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SubjectExportTooLarge = "SPO1475" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SubjectNotFound = "SPO1474" -> string!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseAudit(Frelis.SPO.Abstractions.Audit.SpoAuditLevel level, System.Action<Frelis.SPO.Abstractions.Audit.SpoAuditOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+const Frelis.SPO.Core.Model.SpoModelException.AuditSealLagTooShort = "SPO1380" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DelayedInHierarchy = "SPO1452" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DelayedNotGuarded = "SPO1453" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.NotDelayed = "SPO1451" -> string!
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.RepeatedStatement = 2400 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ViewUnrestricted = 2500 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+const Frelis.SPO.Core.Model.SpoModelException.ViewGroupedCompanyMissing = "SPO1391" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ViewCrossStreamWithoutDependency = "SPO1392" -> string!
+Frelis.SPO.Core.Model.SpoDataLayerOptions.RepeatedStatementThreshold.get -> int?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.RepeatedStatementThreshold.set -> void
+Frelis.SPO.Core.Model.SpoModelBuilder.UseRepeatedStatementThreshold(int threshold) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+const Frelis.SPO.Core.Model.SpoModelException.AliasInvalid = "SPO1454" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.AliasInputNotStored = "SPO1455" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.AliasNameClash = "SPO1457" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.AliasDecimalNotExact = "SPO1459" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AliasNotSupportedHere = "SPO1456" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AliasNotTranslated = "SPO1458" -> string!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.FromJson(System.Type! entityType, string! json, Frelis.SPO.Core.Query.SpoFilterOptions? options) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.FromJson<T>(string! json) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.FromJson<T>(string! json, Frelis.SPO.Core.Query.SpoFilterOptions? options) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.FromLambda<T>(System.Linq.Expressions.Expression<System.Func<T!, bool>!>! predicate) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.Parse(System.Type! entityType, string! text, Frelis.SPO.Core.Query.SpoFilterOptions? options, System.Collections.Generic.IReadOnlyList<object?>? args) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.Parse<T>(string! text) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.Parse<T>(string! text, System.Collections.Generic.IReadOnlyList<object?>! args) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.ToJson(this Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> string!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).FromJson(System.Type! entityType, string! json, Frelis.SPO.Core.Query.SpoFilterOptions? options) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).FromJson<T>(string! json) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).FromJson<T>(string! json, Frelis.SPO.Core.Query.SpoFilterOptions? options) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).FromLambda<T>(System.Linq.Expressions.Expression<System.Func<T!, bool>!>! predicate) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).Parse(System.Type! entityType, string! text, Frelis.SPO.Core.Query.SpoFilterOptions? options, System.Collections.Generic.IReadOnlyList<object?>? args) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).Parse<T>(string! text) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterExtensions.extension(Frelis.SPO.Abstractions.Query.SpoFilter!).Parse<T>(string! text, System.Collections.Generic.IReadOnlyList<object?>! args) -> Frelis.SPO.Abstractions.Query.SpoFilter!
+static Frelis.SPO.Core.Query.SpoFilterOptions.Default.get -> Frelis.SPO.Core.Query.SpoFilterOptions!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AnyAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AnyAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AsAsyncEnumerable<T>(this System.Linq.IQueryable<T!>! source, int chunkSize, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AsAsyncEnumerable<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AsEnumerable<T>(this System.Linq.IQueryable<T!>! source, int chunkSize) -> System.Collections.Generic.IEnumerable<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AsEnumerable<T>(this System.Linq.IQueryable<T>! source) -> System.Collections.Generic.IEnumerable<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<decimal>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<decimal?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AverageAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.CountAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.CountAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteDelete<T>(this System.Linq.IQueryable<T!>! source) -> int
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteDelete<T>(this System.Linq.IQueryable<T!>! source, bool purge) -> int
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteDeleteAsync<T>(this System.Linq.IQueryable<T!>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteDeleteAsync<T>(this System.Linq.IQueryable<T!>! source, bool purge, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteUpdate<T>(this System.Linq.IQueryable<T!>! source, System.Func<Frelis.SPO.Abstractions.Query.SpoSetBuilder<T!>!, Frelis.SPO.Abstractions.Query.SpoSetBuilder<T!>!>! set) -> int
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteUpdateAsync<T>(this System.Linq.IQueryable<T!>! source, System.Func<Frelis.SPO.Abstractions.Query.SpoSetBuilder<T!>!, Frelis.SPO.Abstractions.Query.SpoSetBuilder<T!>!>! set, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.FirstOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.IgnoreFilter<T>(this System.Linq.IQueryable<T>! source, string! name) -> System.Linq.IQueryable<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.LongCountAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.LongCountAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.MaxAsync<T, TResult>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, TResult>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.MinAsync<T, TResult>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, TResult>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.OnlyDeleted<T>(this System.Linq.IQueryable<T>! source) -> System.Linq.IQueryable<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.OrderBy<T>(this System.Linq.IQueryable<T!>! source, string! sort, Frelis.SPO.Core.Query.SpoFilterOptions? options = null) -> System.Linq.IOrderedQueryable<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ReadOnly<T>(this System.Linq.IQueryable<T>! source) -> System.Linq.IQueryable<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SetReference<T, TTarget, TKey>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, T! entity, System.Linq.Expressions.Expression<System.Func<T!, TTarget?>!>! reference, TKey key) -> void
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<decimal>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, decimal?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<decimal?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, double?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<double?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, int?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.SumAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, long?>!>! selector, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ThenBy<T>(this System.Linq.IOrderedQueryable<T!>! source, string! sort, Frelis.SPO.Core.Query.SpoFilterOptions? options = null) -> System.Linq.IOrderedQueryable<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T>!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToLookupList<T, TKey>(this System.Linq.IQueryable<T!>! source) -> System.Collections.Generic.List<Frelis.SPO.Abstractions.Query.SpoLookupItem<TKey>>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToLookupListAsync<T, TKey>(this System.Linq.IQueryable<T!>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.List<Frelis.SPO.Abstractions.Query.SpoLookupItem<TKey>>!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToPage<T, TTotals>(this System.Linq.IQueryable<T!>! source, int page, int size, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TTotals>!>! totals) -> Frelis.SPO.Abstractions.Query.SpoPage<T!, TTotals>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToPage<T>(this System.Linq.IQueryable<T!>! source, int page, int size, bool count = true) -> Frelis.SPO.Abstractions.Query.SpoPage<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToPageAfter<T>(this System.Linq.IQueryable<T!>! source, string? cursor, int size, bool count = false) -> Frelis.SPO.Abstractions.Query.SpoCursorPage<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToPageAfterAsync<T>(this System.Linq.IQueryable<T!>! source, string? cursor, int size, bool count = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Query.SpoCursorPage<T!>!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToPageAsync<T, TTotals>(this System.Linq.IQueryable<T!>! source, int page, int size, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TTotals>!>! totals, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Query.SpoPage<T!, TTotals>!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToPageAsync<T>(this System.Linq.IQueryable<T!>! source, int page, int size, bool count = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Query.SpoPage<T!>!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToSqlString<T>(this System.Linq.IQueryable<T!>! source) -> Frelis.SPO.Abstractions.Query.SpoSqlText!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.Where<T>(this System.Linq.IQueryable<T!>! source, Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> System.Linq.IQueryable<T!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.WithoutHooks<T>(this System.Linq.IQueryable<T!>! source) -> System.Linq.IQueryable<T!>!
+static Frelis.SPO.Core.Query.SpoServerCollectionExtensions.CreateServerCollection<T>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, System.Func<System.Linq.IQueryable<T!>!, System.Linq.IQueryable<T!>!>! definition, int pageSize = 100) -> Frelis.SPO.Abstractions.Query.ISpoServerCollection<T!>!
+~override Frelis.SPO.Core.Diagnostics.SpoTraceCommit.Equals(object obj) -> bool
+~override Frelis.SPO.Core.Diagnostics.SpoTraceCommit.ToString() -> string
+~override Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Equals(object obj) -> bool
+~override Frelis.SPO.Core.Diagnostics.SpoTraceParameter.ToString() -> string
+
+Frelis.SPO.Core.Model.SpoDataLayerOptions.UseAuditAccess(Frelis.SPO.Abstractions.Audit.ISpoAuditAccess! access) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditTableAppendOnly = "SPO1381" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditImpersonationNotAllowed = "SPO1382" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.UnauditedWriteRefused = "SPO1383" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RawReadTablesRequired = "SPO1384" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditAccessDenied = "SPO1385" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditNotEnabled = "SPO1386" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.AuditSealKeysRequired = "SPO1387" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditHistoryIncomplete = "SPO1388" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditRevertRefused = "SPO1389" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.AuditTextInvalid = "SPO1393" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DatabaseKeyInTenantMode = "SPO1492" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DatabaseKeyNotSupported = "SPO1491" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.GeneratedKeyAlreadyTracked = "SPO1499" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.GeneratedKeyAssigned = "SPO1495" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.KeyPendingCycle = "SPO1500" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.KeyPendingNotSupported = "SPO1498" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.KeyPendingTargetNotSaved = "SPO1501" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DeleteMarkerMixedAggregation = "SPO1503" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DeleteMarkerNotSupported = "SPO1502" -> string!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseSchema(string! schema) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseLegacyColumns(string? softDeleteMarker = null, string? lockCounter = null) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+const Frelis.SPO.Core.Model.SpoModelException.LockCounterNotSupported = "SPO1504" -> string!
+Frelis.SPO.Core.Diagnostics.SpoActivities
+const Frelis.SPO.Core.Diagnostics.SpoActivities.SourceName = "Frelis.SPO" -> string!
+Frelis.SPO.Core.Diagnostics.SpoStatementSpans
+Frelis.SPO.Core.Diagnostics.SpoStatementSpans.Auto = 0 -> Frelis.SPO.Core.Diagnostics.SpoStatementSpans
+Frelis.SPO.Core.Diagnostics.SpoStatementSpans.Off = 2 -> Frelis.SPO.Core.Diagnostics.SpoStatementSpans
+Frelis.SPO.Core.Diagnostics.SpoStatementSpans.On = 1 -> Frelis.SPO.Core.Diagnostics.SpoStatementSpans
+Frelis.SPO.Core.Model.SpoDataLayerOptions.StatementSpans.get -> Frelis.SPO.Core.Diagnostics.SpoStatementSpans?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.StatementSpans.set -> void
+Frelis.SPO.Core.Model.SpoModelBuilder.UseStatementSpans(Frelis.SPO.Core.Diagnostics.SpoStatementSpans spans) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Diagnostics.SpoMetrics
+const Frelis.SPO.Core.Diagnostics.SpoMetrics.MeterName = "Frelis.SPO" -> string!
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.SlowStatement = 2401 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Model.SpoDataLayerOptions.SlowStatementThreshold.get -> System.TimeSpan?
+Frelis.SPO.Core.Model.SpoDataLayerOptions.SlowStatementThreshold.set -> void
+Frelis.SPO.Core.Model.SpoModelBuilder.UseSlowStatementThreshold(System.TimeSpan threshold) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RetentionBackdateRequired = "SPO1479" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RetentionCompanyModeRequired = "SPO1480" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RetentionPolicyExists = "SPO1478" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.RetentionPurposeInvalid = "SPO1477" -> string!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.SoftDelete<TFile>(bool enabled) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.Versioning<TFile>(bool enabled) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Model.SpoModelBuilder.UseFileStorage<TStore>(System.Action<Frelis.SPO.Core.Files.SpoFileStorageBuilder!>? configure = null) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.Add(System.Enum! value, Frelis.SPO.Abstractions.Files.ISpoFileStore! store, System.Action<Frelis.SPO.Core.Files.SpoFileStoreOptions!>? configure = null) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.AllowedTypes(params string![]! types) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.Default(System.Enum! value) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.MaxPixels(long pixels) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.MaxSize(long bytes) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.StagingFolder(string! path) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.VerifyOnRead(bool enabled = true) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStoreOptions
+Frelis.SPO.Core.Files.SpoFileStoreOptions.AllowedTypes(params string![]! types) -> Frelis.SPO.Core.Files.SpoFileStoreOptions!
+Frelis.SPO.Core.Files.SpoFileStoreOptions.MaxPixels(long pixels) -> Frelis.SPO.Core.Files.SpoFileStoreOptions!
+Frelis.SPO.Core.Files.SpoFileStoreOptions.MaxSize(long bytes) -> Frelis.SPO.Core.Files.SpoFileStoreOptions!
+Frelis.SPO.Core.Files.SpoFileStoreOptions.Name(string! name) -> Frelis.SPO.Core.Files.SpoFileStoreOptions!
+const Frelis.SPO.Core.Model.SpoModelException.FileStoreDefaultMissing = "SPO1613" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileStoreNameInvalid = "SPO1612" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileStoreNameTaken = "SPO1611" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileStoreNotRegistered = "SPO1609" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileStoreRegisteredTwice = "SPO1610" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileWithoutContent = "SPO1616" -> string!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.MaxSize(string! size) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Files.SpoFileStoreOptions.MaxSize(string! size) -> Frelis.SPO.Core.Files.SpoFileStoreOptions!
+const Frelis.SPO.Core.Model.SpoModelException.FileDeclarationMisplaced = "SPO1621" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileLimitInvalid = "SPO1622" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileLimitWidens = "SPO1620" -> string!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.AddDatabase(System.Enum! value, System.Action<Frelis.SPO.Core.Files.SpoFileStoreOptions!>? configure = null) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.FileContentNotDeleted = 2600 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.AddFileSystem(System.Enum! value, string! root, System.Action<Frelis.SPO.Core.Files.SpoFileStoreOptions!>? configure = null) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+const Frelis.SPO.Core.Model.SpoModelException.FileFolderLinksOut = "SPO1624" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileFoldersNest = "SPO1623" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileMaintenanceRefused = "SPO1626" -> string!
+Frelis.SPO.Core.Files.SpoFileStorageBuilder.UseScanner(Frelis.SPO.Abstractions.Files.ISpoFileScanner! scanner) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
+const Frelis.SPO.Core.Model.SpoModelException.FileOwnerCompanyOwned = "SPO1629" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.FileOwnerFiltered = "SPO1630" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileReadRestricted = "SPO1631" -> string!
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ParameterValuesLogged = 2402 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Value.get -> string?
+Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Value.init -> void
+Frelis.SPO.Core.Model.SpoDataLayerOptions.LogParameterValues() -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.ParameterValuesNotEnabled = "SPO1494" -> string!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToSqlString<T>(this System.Linq.IQueryable<T!>! source, bool includeValues) -> Frelis.SPO.Abstractions.Query.SpoSqlText!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.AllAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ContainsAsync<T>(this System.Linq.IQueryable<T>! source, T value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.LastAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.LastAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.LastOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.LastOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ElementAtAsync<T>(this System.Linq.IQueryable<T>! source, int index, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ElementAtOrDefaultAsync<T>(this System.Linq.IQueryable<T>! source, int index, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToArrayAsync<T>(this System.Linq.IQueryable<T>! source, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T[]!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToDictionaryAsync<T, TKey>(this System.Linq.IQueryable<T>! source, System.Func<T, TKey>! keySelector, System.Collections.Generic.IEqualityComparer<TKey>? comparer = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<TKey, T>!>!
+static Frelis.SPO.Core.Query.SpoQueryableExtensions.ToDictionaryAsync<T, TKey, TValue>(this System.Linq.IQueryable<T>! source, System.Func<T, TKey>! keySelector, System.Func<T, TValue>! elementSelector, System.Collections.Generic.IEqualityComparer<TKey>? comparer = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<TKey, TValue>!>!
+Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.SchemaChange = 9 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
+static Frelis.SPO.Core.Query.SpoFilterExtensions.ToPredicate<T>(this Frelis.SPO.Abstractions.Query.SpoFilter! filter, Frelis.SPO.Core.Model.SpoModel! model, Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext! context) -> System.Func<T!, bool>!
+const Frelis.SPO.Core.Model.SpoModelException.SourceNotNonPersistent = "SPO1322" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SourceAsyncOnly = "SPO1324" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SourceResultUnusable = "SPO1323" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.SourceRestricted = "SPO1325" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.SourceRestricted = "SPO1326" -> string!
+Frelis.SPO.Core.Model.SpoModelBuilder.AddNonPersistentSource<T, TKey>(Frelis.SPO.Abstractions.ObjectSpace.ISpoNonPersistentSource<T!, TKey>! source) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Query.SpoFilterOptions.Subtypes.get -> System.Collections.Generic.IReadOnlyCollection<System.Type!>?
+Frelis.SPO.Core.Query.SpoFilterOptions.Subtypes.init -> void
+Frelis.SPO.Core.Model.SpoModel.ClearConnectionPools() -> void
+Frelis.SPO.Core.Model.SpoModel.Dispose() -> void
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.RetryAttempt = 2403 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Model.SpoDataLayerOptions.RetryOnTransientError(int maxRetries = 3, System.TimeSpan? baseDelay = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!

@@ -1,0 +1,412 @@
+using System.Runtime.CompilerServices;
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Resources;
+
+namespace Frelis.SPO.Core.Audit;
+
+/// <summary>
+/// Reconstructs historical entity state (<see cref="ISpoAudit.GetStateAt{T}"/>) and reverts single-object updates
+/// (<see cref="ISpoAudit.Revert{T}"/>) (D-92, D-93, card P1.F15.11).
+/// </summary>
+internal static class AuditReconstructor
+{
+    internal sealed class PendingRevert(Guid transactionId)
+    {
+        public Guid TransactionId { get; } = transactionId;
+    }
+
+    // Stored externally in a ConditionalWeakTable so SpoObjectSpace adds zero instance fields.
+    private static readonly ConditionalWeakTable<SPOLiteObject, PendingRevert> PendingReverts = new();
+
+    internal static void MarkPendingRevert(SPOLiteObject entity, Guid transactionId) =>
+        PendingReverts.AddOrUpdate(entity, new PendingRevert(transactionId));
+
+    internal static bool TryConsumePendingRevert(SPOLiteObject entity, out Guid transactionId)
+    {
+        if (PendingReverts.TryGetValue(entity, out var pending))
+        {
+            transactionId = pending.TransactionId;
+            return true;
+        }
+        transactionId = Guid.Empty;
+        return false;
+    }
+
+    internal static void ClearPendingRevert(SPOLiteObject entity) => PendingReverts.Remove(entity);
+
+    internal static async ValueTask<SpoAuditSnapshot<T>?> GetStateAtAsync<T>(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        bool isSystem,
+        Guid tenantId,
+        EntityInfo info,
+        T obj,
+        SpoKeyValue key,
+        string entityKeyText,
+        DateTime atUtc,
+        CancellationToken cancellationToken) where T : SPOLiteObject
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "GetStateAt", cancellationToken).ConfigureAwait(false);
+
+        if (AuditReader.IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+            return null;
+
+        var targetUtc = atUtc.Kind == DateTimeKind.Utc
+            ? atUtc
+            : DateTime.SpecifyKind(atUtc.ToUniversalTime(), DateTimeKind.Utc);
+
+        await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, targetUtc, cancellationToken).ConfigureAwait(false);
+
+        // Load all entries for this object ordered oldest -> newest so we can check Create time and walk backwards.
+        SpoPredicate pred = new SpoAndPredicate(
+            new SpoComparisonPredicate(AuditTables.EntityId, SpoComparisonOperator.Equal, info.Metadata.Id.Value),
+            new SpoComparisonPredicate(AuditTables.EntityKey, SpoComparisonOperator.Equal, entityKeyText));
+        var scope = AuditReader.BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true);
+        if (scope is not null)
+            pred = new SpoAndPredicate(scope, pred);
+
+        var entries = await AuditReader.ReadEntriesAsync(
+            async, model, connection, context, isSystem, tenantId, pred,
+            [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
+            null, null, includeValues: true, cancellationToken).ConfigureAwait(false);
+
+        // If the object's Create entry is after atUtc, it did not exist yet.
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].Kind == SpoAuditKind.Create && entries[i].OccurredAtUtc > targetUtc)
+                return null;
+        }
+
+        var canDecrypt = await AuditReader.HasPermissionAsync(async, model, context, isSystem, SpoAuditPermission.Decrypt, cancellationToken).ConfigureAwait(false);
+
+        // Map field numbers to current PropertyMetadata (so renamed fields still resolve).
+        var propByNumber = new Dictionary<int, PropertyMetadata>();
+        var statesByNumber = new Dictionary<int, SpoAuditFieldState>();
+
+        for (var c = 0; c < info.ColumnProperties.Count; c++)
+        {
+            var prop = info.ColumnProperties[c];
+            if (prop is null || prop.GetValue is null)
+                continue;
+            if (IsSkippedSystemColumn(info, c))
+                continue;
+            propByNumber[prop.Number] = prop;
+
+            if (AuditReader.IsFieldDeniedByAccess(model, info.Metadata, prop.Number, context, isSystem))
+            {
+                statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "denied");
+            }
+            else
+            {
+                var currentVal = prop.GetValue(obj);
+                statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Known, currentVal);
+            }
+        }
+
+        // Walk backwards through all entries strictly after targetUtc.
+        var decryptedEntryIds = new HashSet<Guid>();
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            var entry = entries[i];
+            if (entry.OccurredAtUtc <= targetUtc)
+                break;
+
+            for (var v = 0; v < entry.Values.Count; v++)
+            {
+                var val = entry.Values[v];
+                if (!propByNumber.TryGetValue(val.FieldNumber, out var prop))
+                    continue;
+                if (val.IsFieldDenied)
+                {
+                    statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "denied");
+                    continue;
+                }
+
+                switch (val.Treatment)
+                {
+                    case SpoAuditTreatment.Exclude:
+                        statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "excluded");
+                        break;
+
+                    case SpoAuditTreatment.Hash:
+                        statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "hashed");
+                        break;
+
+                    case SpoAuditTreatment.SizeOnly:
+                        statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "size-only");
+                        break;
+
+                    case SpoAuditTreatment.Plain:
+                        if (AuditValueFormatter.TryParsePlain(val.StoredOldValue, prop.ClrType, out var parsed))
+                            statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Known, parsed);
+                        else
+                            statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "unparseable");
+                        break;
+
+                    case SpoAuditTreatment.Personal:
+                    case SpoAuditTreatment.Confidential:
+                    case SpoAuditTreatment.Mask:
+                        if (!canDecrypt)
+                        {
+                            statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "protected");
+                        }
+                        else
+                        {
+                            var (oldPlain, _, isErased) = await AuditReader.DecryptValuePairAsync(
+                                async, model, connection, tenantId, entry, val, cancellationToken).ConfigureAwait(false);
+                            decryptedEntryIds.Add(entry.Id);
+                            if (isErased)
+                                statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Erased, null, "erased");
+                            else if (AuditValueFormatter.TryParsePlain(oldPlain, prop.ClrType, out var decParsed))
+                                statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Known, decParsed);
+                            else
+                                statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "unparseable");
+                        }
+                        break;
+                }
+            }
+        }
+
+        // Write ONE AuditDecrypt entry if any protected/masked values were decrypted.
+        if (decryptedEntryIds.Count > 0)
+        {
+            var idsSummary = "entries=" + string.Join(',', decryptedEntryIds.Select(static id => id.ToString("D")));
+            await AuditWriter.WriteAdminEntryAsync(
+                async, model, connection, null, context, systemReason,
+                SpoAuditKind.AuditDecrypt, info.Metadata.Id.Value, info.Metadata.ClrName, entityKeyText,
+                idsSummary, cancellationToken).ConfigureAwait(false);
+        }
+
+        var byName = new Dictionary<string, SpoAuditFieldState>(statesByNumber.Count, StringComparer.Ordinal);
+        foreach (var state in statesByNumber.Values)
+            byName[state.FieldName] = state;
+
+        return new SpoAuditSnapshot<T>(targetUtc, key, byName, statesByNumber);
+    }
+
+    internal static async ValueTask RevertAsync<T>(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        bool isSystem,
+        Guid tenantId,
+        EntityInfo info,
+        T obj,
+        string entityKeyText,
+        Guid transactionId,
+        bool force,
+        CancellationToken cancellationToken) where T : SPOLiteObject
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "Revert", cancellationToken).ConfigureAwait(false);
+
+        // Load all entries for this object ordered oldest -> newest.
+        SpoPredicate pred = new SpoAndPredicate(
+            new SpoComparisonPredicate(AuditTables.EntityId, SpoComparisonOperator.Equal, info.Metadata.Id.Value),
+            new SpoComparisonPredicate(AuditTables.EntityKey, SpoComparisonOperator.Equal, entityKeyText));
+        var scope = AuditReader.BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true);
+        if (scope is not null)
+            pred = new SpoAndPredicate(scope, pred);
+
+        var entries = await AuditReader.ReadEntriesAsync(
+            async, model, connection, context, isSystem, tenantId, pred,
+            [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
+            null, null, includeValues: true, cancellationToken).ConfigureAwait(false);
+
+        SpoAuditEntry? target = null;
+        var targetIndex = -1;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].TransactionId == transactionId)
+            {
+                target = entries[i];
+                targetIndex = i;
+                break;
+            }
+        }
+
+        if (target is null)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("transaction not found for object"));
+
+        if (target.Kind != SpoAuditKind.Update)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"only Update commits can be reverted, found {target.Kind}"));
+
+        await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
+
+        if (target.Values.Count == 0)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("commit has no recorded field values"));
+
+        // Map field numbers to current PropertyMetadata.
+        var propByNumber = new Dictionary<int, PropertyMetadata>();
+        for (var c = 0; c < info.ColumnProperties.Count; c++)
+        {
+            var prop = info.ColumnProperties[c];
+            if (prop is not null)
+                propByNumber[prop.Number] = prop;
+        }
+
+        // Check later commits for conflicts on any field changed in target.
+        var targetFieldNumbers = new HashSet<int>();
+        for (var v = 0; v < target.Values.Count; v++)
+            targetFieldNumbers.Add(target.Values[v].FieldNumber);
+
+        if (!force)
+        {
+            var conflicted = new List<string>();
+            for (var i = targetIndex + 1; i < entries.Count; i++)
+            {
+                var later = entries[i];
+                for (var v = 0; v < later.Values.Count; v++)
+                {
+                    var fn = later.Values[v].FieldNumber;
+                    if (targetFieldNumbers.Contains(fn))
+                    {
+                        var name = propByNumber.TryGetValue(fn, out var p) ? p.ClrName : later.Values[v].FieldName;
+                        if (!conflicted.Contains(name, StringComparer.Ordinal))
+                            conflicted.Add(name);
+                    }
+                }
+            }
+            if (conflicted.Count > 0)
+            {
+                throw new SpoObjectSpaceException(
+                    SpoObjectSpaceException.AuditRevertRefused,
+                    CoreMessages.AuditRevertRefused("later commits changed fields: " + string.Join(", ", conflicted)));
+            }
+        }
+
+        // Resolve and validate every old value BEFORE mutating the live object (all-or-nothing).
+        var assignments = new List<(PropertyMetadata Property, object? OldValue)>(target.Values.Count);
+        var anyDecrypted = false;
+
+        for (var v = 0; v < target.Values.Count; v++)
+        {
+            var val = target.Values[v];
+            if (!propByNumber.TryGetValue(val.FieldNumber, out var prop) || prop.SetValue is null)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"field '{val.FieldName}' cannot be set"));
+
+            if (val.IsFieldDenied)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied("Revert"));
+
+            if (val.Treatment is SpoAuditTreatment.Exclude or SpoAuditTreatment.Hash or SpoAuditTreatment.SizeOnly)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"field '{prop.ClrName}' is {val.Treatment}"));
+
+            string? plainOld;
+            if (val.Treatment is SpoAuditTreatment.Personal or SpoAuditTreatment.Confidential or SpoAuditTreatment.Mask)
+            {
+                await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Decrypt, "Revert", cancellationToken).ConfigureAwait(false);
+                var (decOld, _, isErased) = await AuditReader.DecryptValuePairAsync(
+                    async, model, connection, tenantId, target, val, cancellationToken).ConfigureAwait(false);
+                anyDecrypted = true;
+                if (isErased)
+                    throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"field '{prop.ClrName}' is erased"));
+                plainOld = decOld;
+            }
+            else
+            {
+                plainOld = val.StoredOldValue;
+            }
+
+            if (!AuditValueFormatter.TryParsePlain(plainOld, prop.ClrType, out var parsedOld))
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"field '{prop.ClrName}' value cannot be parsed"));
+
+            assignments.Add((prop, parsedOld));
+        }
+
+        if (anyDecrypted)
+        {
+            await AuditWriter.WriteAdminEntryAsync(
+                async, model, connection, null, context, systemReason,
+                SpoAuditKind.AuditDecrypt, info.Metadata.Id.Value, info.Metadata.ClrName, entityKeyText,
+                "entries=" + target.Id.ToString("D"), cancellationToken).ConfigureAwait(false);
+        }
+
+        // Apply all old values through the normal property setters so the next CommitChanges runs hooks, gates, and version check.
+        for (var i = 0; i < assignments.Count; i++)
+            assignments[i].Property.SetValue!(obj, assignments[i].OldValue);
+
+        MarkPendingRevert(obj, transactionId);
+    }
+
+    private static async ValueTask EnsureCompleteValueHistoryAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        Guid tenantId,
+        EntityMetadata metadata,
+        DateTime atUtc,
+        CancellationToken cancellationToken)
+    {
+        var auditTable = model.AuditTable!;
+        SpoPredicate pred = new SpoAndPredicate(
+            new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.LevelChanged),
+            new SpoComparisonPredicate(AuditTables.EntityId, SpoComparisonOperator.Equal, metadata.Id.Value));
+        if (model.TenantMode)
+            pred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), pred);
+
+        var rows = async
+            ? await connection.QueryAsync(new SpoQuery(auditTable, pred, [new SpoOrdering(AuditTables.OccurredAt, false)], null, null), cancellationToken).ConfigureAwait(false)
+            : connection.Query(new SpoQuery(auditTable, pred, [new SpoOrdering(AuditTables.OccurredAt, false)], null, null));
+
+        if (rows.Count == 0)
+            return;
+
+        var occurredIdx = AuditSealer.ColumnIndexOf(auditTable, AuditTables.OccurredAt);
+        var reasonIdx = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason);
+
+        // Find the last transition FROM a level < Values TO a level >= Values (ignoring initial activation "None -> Values").
+        DateTime? lastRaisedToValues = null;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i][reasonIdx] is not string reason)
+                continue;
+            var arrow = reason.IndexOf(" -> ", StringComparison.Ordinal);
+            if (arrow < 0)
+                continue;
+            var fromText = reason[..arrow];
+            var toText = reason[(arrow + 4)..];
+            if (string.Equals(fromText, "None", StringComparison.Ordinal))
+                continue;
+            if (Enum.TryParse<SpoAuditLevel>(fromText, out var fromLevel)
+                && Enum.TryParse<SpoAuditLevel>(toText, out var toLevel)
+                && fromLevel < SpoAuditLevel.Values
+                && toLevel >= SpoAuditLevel.Values)
+            {
+                var dt = (DateTime)rows[i][occurredIdx]!;
+                if (dt.Kind != DateTimeKind.Utc)
+                    dt = DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+                lastRaisedToValues = dt;
+            }
+        }
+
+        if (lastRaisedToValues.HasValue && atUtc < lastRaisedToValues.Value)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditHistoryIncomplete, CoreMessages.AuditHistoryIncomplete(metadata.ClrName));
+    }
+
+    private static bool IsSkippedSystemColumn(EntityInfo info, int column) =>
+        info.IsKeyColumn(column)
+        || column == info.VersionColumn
+        || column == info.IsDeletedColumn
+        || column == info.CreatedColumn
+        || column == info.CreatedByColumn
+        || column == info.CreatedByIdColumn
+        || column == info.ModifiedColumn
+        || column == info.ModifiedByColumn
+        || column == info.ModifiedByIdColumn
+        || column == info.DeletedAtColumn
+        || column == info.DeletedByColumn
+        || column == info.DeletedByIdColumn;
+}

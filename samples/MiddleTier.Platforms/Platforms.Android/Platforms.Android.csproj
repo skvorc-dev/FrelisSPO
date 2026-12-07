@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <ApplicationId>dev.frankenspo.platforms</ApplicationId>
+    <RootNamespace>Frelis.SPO.Samples.Platforms.Phone</RootNamespace>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <!-- A debug build runs on any phone with `dotnet build -t:Run`; the AOT-compiled release build is `dotnet publish -c Release`. -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Platforms.Shared/Platforms.Shared.csproj" />
+  </ItemGroup>
+</Project>

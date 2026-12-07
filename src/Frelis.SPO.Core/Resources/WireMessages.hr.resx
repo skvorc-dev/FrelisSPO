@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WireValueInvalid" xml:space="preserve">
+    <value>Vrijednost na vezi srednjeg sloja nema oblik svog tipa {0}.</value>
+  </data>
+  <data name="WireFieldValueInvalid" xml:space="preserve">
+    <value>Vrijednost polja {1} na vezi srednjeg sloja nema oblik svog tipa {0}.</value>
+  </data>
+  <data name="WireValueUnsupported" xml:space="preserve">
+    <value>Tip {0} nema oblik na vezi srednjeg sloja.</value>
+  </data>
+  <data name="WireCompaniesInvalid" xml:space="preserve">
+    <value>Odabir tvrtki u zahtjevu srednjeg sloja nije ispravan: mora navesti različite ID-ove tvrtki odvojene zarezima, najviše {0}.</value>
+  </data>
+  <data name="WireMessageInvalid" xml:space="preserve">
+    <value>Poruka srednjeg sloja nije ispravna ili ima član koji protokol ne poznaje.</value>
+  </data>
+  <data name="WireSessionInvalid" xml:space="preserve">
+    <value>Odgovor poslužitelja o sesiji ne odgovara ovom modelu ili traženim tvrtkama.</value>
+  </data>
+  <data name="WireChangeEntryInvalid" xml:space="preserve">
+    <value>Unos {0} skupa promjena srednjeg sloja nije ispravan: nepoznati entitet, polje ili asocijacija, dvostruko polje ili unos, ključ ili verzija gdje im nije mjesto, ili verzija koja nedostaje.</value>
+  </data>
+</root>

@@ -1,0 +1,4 @@
+CREATE TABLE "LmFolder" ("Id" uuid NOT NULL, "CreatedAt" timestamp with time zone, "ModifiedAt" timestamp with time zone, "DeletedMark" integer, "Version" bigint NOT NULL, "CreatedBy" character varying(250) COLLATE "C", "ModifiedBy" character varying(250) COLLATE "C", "Code" character varying(20) COLLATE "C" NOT NULL, PRIMARY KEY ("Id"));
+CREATE TABLE "LmPage" ("Id" uuid NOT NULL, "CreatedAt" timestamp with time zone, "ModifiedAt" timestamp with time zone, "DeletedMark" integer, "Version" bigint NOT NULL, "CreatedBy" character varying(250) COLLATE "C", "ModifiedBy" character varying(250) COLLATE "C", "Folder" uuid, "Number" integer NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_LmPage_Folder" FOREIGN KEY ("Folder") REFERENCES "LmFolder" ("Id"));
+CREATE UNIQUE INDEX "ux_LmFolder_Code" ON "LmFolder" ("Code") WHERE "DeletedMark" IS NULL;
+CREATE INDEX "ix_LmPage_Folder" ON "LmPage" ("Folder")

@@ -1,0 +1,14 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "AddNote")]
+public sealed class AddNote : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.AddColumn("CoWord", new SpoMigrationColumn("Note", SpoStorageType.String, true) { Collation = "unicode" });
+    }
+}

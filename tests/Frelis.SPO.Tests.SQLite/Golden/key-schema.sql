@@ -1,0 +1,3 @@
+CREATE TABLE "app_spo_keys" ("tenant_id" BLOB NOT NULL, "key_id" BLOB NOT NULL, "kind" INTEGER NOT NULL, "owner" TEXT NOT NULL, "parent_id" BLOB NOT NULL, "wrapped" BLOB, "state" INTEGER NOT NULL, "created" INTEGER NOT NULL, "destroyed_at" INTEGER, "reason" TEXT, PRIMARY KEY ("tenant_id", "key_id"));
+CREATE UNIQUE INDEX "ux_app_spo_keys_tenant_id_owner_kind" ON "app_spo_keys" ("tenant_id", "owner", "kind") WHERE "state" = 1;
+CREATE TABLE "app_spo_tenant_keys" ("tenant_id" BLOB NOT NULL, "root_form" INTEGER NOT NULL, "root_key" BLOB, "keys_version" INTEGER NOT NULL, "created" INTEGER NOT NULL, PRIMARY KEY ("tenant_id"))

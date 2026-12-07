@@ -1,0 +1,1 @@
+SELECT "Id" FROM "SfTask" WHERE COALESCE("Due" < @p0, FALSE) ORDER BY "Id" ASC

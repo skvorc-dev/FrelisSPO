@@ -1,0 +1,269 @@
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Frelis.SPO.Security.Resources;
+
+namespace Frelis.SPO.Security;
+
+/// <summary>
+/// Who may change security data (card P1.F14.4, D-89): the check every security class runs in its server hook and its delete hook, before any type grant
+/// of the write gate of card P1.F14.7 is asked. A change needs an administrative role or the named operation <c>security.manage</c>; assigning or implying an
+/// administrative role (directly or through other roles), making a role administrative and granting <c>security.manage</c> need an administrative role.
+/// </summary>
+/// <remarks>
+/// <para>A system ObjectSpace passes (onboarding, the seeder; audited as in step F10). A context the security service did not seal is refused: fail closed.
+/// The roles are read through the commit's own ObjectSpace inside its transaction, so the answer is the one of the data the commit writes into; no cache
+/// is involved (card P1.F14.5 brings the compiled set and re-checks inside the commit).</para>
+/// <para>What it reads is the stored state of the actor's roles, never the changes of the commit itself: a commit cannot give itself the right it needs.</para>
+/// </remarks>
+internal static class SecurityDataRules
+{
+    private enum Verdict
+    {
+        Allowed,
+        NeedsManage,
+        NeedsAdministrator,
+    }
+
+    private sealed record Facts(List<RoleRow> Roles, List<RoleEdge> Edges, List<UserRoleAssignment> Assigned, List<OperationGrantRow> Operations,
+        List<Guid> TargetUserRoles);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ISpoObjectSpace, HashSet<SPOLiteObject>> Verified = new();
+
+    internal static void OnSaving(SpoSavingContext save, SPOLiteObject target)
+    {
+        if (!Applies(save.ExecutionContext))
+            return;
+        if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save.Space, user))
+        {
+            MarkVerified(save.Space, target);
+            return;
+        }
+        var facts = Load(save.Space, save.ExecutionContext, target);
+        var verdict = Decide(save.Space, save.ExecutionContext, target, isDeleting: false, facts);
+        if (verdict == Verdict.Allowed)
+            MarkVerified(save.Space, target);
+        Report(save, verdict);
+    }
+
+    internal static async ValueTask OnSavingAsync(SpoSavingContext save, SPOLiteObject target)
+    {
+        if (!Applies(save.ExecutionContext))
+            return;
+        if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save.Space, user))
+        {
+            MarkVerified(save.Space, target);
+            return;
+        }
+        var facts = await LoadAsync(save.Space, save.ExecutionContext, target, save.CancellationToken).ConfigureAwait(false);
+        var verdict = Decide(save.Space, save.ExecutionContext, target, isDeleting: false, facts);
+        if (verdict == Verdict.Allowed)
+            MarkVerified(save.Space, target);
+        Report(save, verdict);
+    }
+
+    internal static void OnDeleting(SpoDeletingContext delete, SPOLiteObject target)
+    {
+        if (!Applies(delete.ExecutionContext))
+            return;
+        var facts = Load(delete.Space, delete.ExecutionContext, target);
+        var verdict = Decide(delete.Space, delete.ExecutionContext, target, isDeleting: true, facts);
+        if (verdict == Verdict.Allowed)
+            MarkVerified(delete.Space, target);
+        Report(delete, verdict);
+    }
+
+    internal static async ValueTask OnDeletingAsync(SpoDeletingContext delete, SPOLiteObject target)
+    {
+        if (!Applies(delete.ExecutionContext))
+            return;
+        var facts = await LoadAsync(delete.Space, delete.ExecutionContext, target, delete.CancellationToken).ConfigureAwait(false);
+        var verdict = Decide(delete.Space, delete.ExecutionContext, target, isDeleting: true, facts);
+        if (verdict == Verdict.Allowed)
+            MarkVerified(delete.Space, target);
+        Report(delete, verdict);
+    }
+
+    private static void MarkVerified(ISpoObjectSpace space, SPOLiteObject target) =>
+        Verified.GetOrCreateValue(space).Add(target);
+
+    /// <summary>Consumes and returns whether <see cref="SecurityDataRules"/> verified and allowed <paramref name="target"/> in this commit.</summary>
+    internal static bool ConsumeVerified(ISpoObjectSpace space, SPOLiteObject target) =>
+        Verified.TryGetValue(space, out var set) && set.Remove(target);
+
+    private static bool Applies(ISpoExecutionContext context) => !context.IsSystem;
+
+    private static Facts Load(ISpoObjectSpace space, ISpoExecutionContext context, SPOLiteObject target)
+    {
+        // Card P1.F14.6: the roles are read without the context's own query filters, which must never hide what the context is judged by.
+        using var elevated = PackageReads.Elevate(space);
+        var roles = space.Query<SpoRole>().Select(r => new RoleRow(r.Id, r.Name, r.IsAdministrative)).ToList();
+        var edges = RoleGraph.Load(space);
+        var operations = space.Query<SpoOperationGrant>().Select(o => new OperationGrantRow(o.Id, o.Role.Id, o.Operation)).ToList();
+        var assigned = context is SpoSecurityContext { Handle.Realm.IsExternal: false } sealedContext ? RoleResolver.AssignedAll(space, sealedContext) : [];
+        var targetUserRoles = target is SpoUser user && !space.IsNewObject(user)
+            ? space.Query<SpoUserRole>().Where(a => a.User.Id == user.Id).Select(a => a.Role.Id).ToList()
+            : [];
+        return new Facts(roles, edges, assigned, operations, targetUserRoles);
+    }
+
+    private static async Task<Facts> LoadAsync(ISpoObjectSpace space, ISpoExecutionContext context, SPOLiteObject target, CancellationToken cancellationToken)
+    {
+        using var elevated = PackageReads.Elevate(space);
+        var roles = await space.Query<SpoRole>().Select(r => new RoleRow(r.Id, r.Name, r.IsAdministrative)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var edges = await RoleGraph.LoadAsync(space, cancellationToken).ConfigureAwait(false);
+        var operations = await space.Query<SpoOperationGrant>().Select(o => new OperationGrantRow(o.Id, o.Role.Id, o.Operation))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var assigned = context is SpoSecurityContext { Handle.Realm.IsExternal: false } sealedContext
+            ? await RoleResolver.AssignedAllAsync(space, sealedContext, cancellationToken).ConfigureAwait(false)
+            : [];
+        var targetUserRoles = target is SpoUser user && !space.IsNewObject(user)
+            ? await space.Query<SpoUserRole>().Where(a => a.User.Id == user.Id).Select(a => a.Role.Id).ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        return new Facts(roles, edges, assigned, operations, targetUserRoles);
+    }
+
+    private static Verdict Decide(ISpoObjectSpace space, ISpoExecutionContext context, SPOLiteObject target, bool isDeleting, Facts facts)
+    {
+        if (context is not SpoSecurityContext sealedContext)
+            return Verdict.NeedsManage;
+        // Names are compared ordinally, in memory: the column's collation must not decide who may manage.
+        var managers = facts.Operations.Where(o => OperationNames.IsManage(o.Operation)).Select(o => o.RoleId).ToHashSet();
+        // D-182: delegated management stays inside its company; tenant-wide rows (and empty-company rows) need the right held for Guid.Empty,
+        // and moving a row between companies needs the right on both sides.
+        var anyMissingAdmin = false;
+        foreach (var company in TargetCompanies(space, target))
+        {
+            var held = RoleResolver.Combine(facts.Roles, facts.Edges, sealedContext, RoleResolver.ForCompany(facts.Assigned, company), company);
+            if (held.HoldsAdministrative)
+                continue;
+            anyMissingAdmin = true;
+            if (!held.RoleIds.Overlaps(managers))
+                return Verdict.NeedsManage;
+        }
+        if (!anyMissingAdmin)
+            return Verdict.Allowed;
+        return NeedsAdministrator(space, target, isDeleting, facts) ? Verdict.NeedsAdministrator : Verdict.Allowed;
+    }
+
+    private static Guid[] TargetCompanies(ISpoObjectSpace space, SPOLiteObject target)
+    {
+        switch (target)
+        {
+            case SpoUserRole assignment:
+                return CompaniesOf(space, assignment, assignment.Company, nameof(SpoUserRole.Company));
+            case SpoUserCompany link:
+                return CompaniesOf(space, link, link.Company, nameof(SpoUserCompany.Company));
+            default:
+                return [Guid.Empty];
+        }
+    }
+
+    private static Guid[] CompaniesOf(ISpoObjectSpace space, SPOLiteObject target, Guid current, string propertyName)
+    {
+        if (space.IsNewObject(target))
+            return [current];
+        var original = space.GetOriginalValue(target, propertyName) is Guid g ? g : current;
+        return original == current ? [current] : [original, current];
+    }
+
+    // The changes that could give or take away administrative power, or remove a field protection, in the state before or after the commit.
+    private static bool NeedsAdministrator(ISpoObjectSpace space, SPOLiteObject target, bool isDeleting, Facts facts)
+    {
+        var isNew = space.IsNewObject(target);
+        switch (target)
+        {
+            case SpoRole role:
+                return role.IsAdministrative
+                    || (!isNew && space.GetOriginalValue(role, nameof(SpoRole.IsAdministrative)) is true)
+                    || ReachesAdministrative(space, role.Id, facts);
+            case SpoOperationGrant grant:
+                return OperationNames.IsManage(grant.Operation)
+                    || (!isNew && OperationNames.IsManage(space.GetOriginalValue(grant, nameof(SpoOperationGrant.Operation)) as string));
+            case SpoUserRole assignment:
+                return AnyReachesAdministrative(space, facts,
+                    assignment.Role?.Id ?? assignment.RoleId,
+                    !isNew ? OriginalKey(space, assignment, nameof(SpoUserRole.RoleId)) : Guid.Empty);
+            case SpoRoleImplies edge:
+                return AnyReachesAdministrative(space, facts,
+                    edge.Role?.Id ?? edge.RoleId,
+                    !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.RoleId)) : Guid.Empty,
+                    edge.ImpliedRole?.Id ?? edge.ImpliedRoleId,
+                    !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.ImpliedRoleId)) : Guid.Empty);
+            case SpoUser user:
+                return !isNew && UserReachesAdministrative(space, user, facts);
+            case SpoProtectedField:
+                return isDeleting || !isNew;
+            default:
+                return false;
+        }
+    }
+
+    private static bool UserReachesAdministrative(ISpoObjectSpace space, SpoUser user, Facts facts)
+    {
+        foreach (var roleId in facts.TargetUserRoles)
+            if (ReachesAdministrative(space, roleId, facts))
+                return true;
+        foreach (var tracked in space.ModifiedObjects.OfType<SpoUserRole>())
+        {
+            var isForUser = tracked.User?.Id == user.Id || tracked.UserId == user.Id
+                || (!space.IsNewObject(tracked) && OriginalKey(space, tracked, nameof(SpoUserRole.UserId)) == user.Id);
+            if (!isForUser)
+                continue;
+            if (AnyReachesAdministrative(space, facts,
+                tracked.Role?.Id ?? tracked.RoleId,
+                !space.IsNewObject(tracked) ? OriginalKey(space, tracked, nameof(SpoUserRole.RoleId)) : Guid.Empty))
+                return true;
+        }
+        return false;
+    }
+
+    private static Guid OriginalKey(ISpoObjectSpace space, SPOLiteObject target, string keyPropertyName) =>
+        space.GetOriginalValue(target, keyPropertyName) is Guid id ? id : Guid.Empty;
+
+    private static bool AnyReachesAdministrative(ISpoObjectSpace space, Facts facts, params ReadOnlySpan<Guid> roleIds)
+    {
+        foreach (var id in roleIds)
+            if (id != Guid.Empty && ReachesAdministrative(space, id, facts))
+                return true;
+        return false;
+    }
+
+    private static bool ReachesAdministrative(ISpoObjectSpace space, Guid role, Facts facts)
+    {
+        if (role == Guid.Empty)
+            return false;
+        // Flags as stored, overridden by the roles the commit makes or changes (a new administrative role is not in the table yet).
+        var administrative = facts.Roles.Where(r => r.IsAdministrative).Select(r => r.Id).ToHashSet();
+        foreach (var tracked in space.ModifiedObjects.OfType<SpoRole>())
+            if (tracked.IsAdministrative)
+                administrative.Add(tracked.Id);
+        return RoleGraph.Union(facts.Edges, space).Closure([role]).Overlaps(administrative);
+    }
+
+    private static void Report(SpoSavingContext save, Verdict verdict)
+    {
+        switch (verdict)
+        {
+            case Verdict.NeedsManage:
+                save.Reject(SpoSecurityException.SecurityDataDenied, SecurityMessages.SecurityDataDenied);
+                break;
+            case Verdict.NeedsAdministrator:
+                save.Reject(SpoSecurityException.AdministratorRequired, SecurityMessages.AdministratorRequired);
+                break;
+        }
+    }
+
+    private static void Report(SpoDeletingContext delete, Verdict verdict)
+    {
+        switch (verdict)
+        {
+            case Verdict.NeedsManage:
+                delete.Reject(SpoSecurityException.SecurityDataDenied, SecurityMessages.SecurityDataDenied);
+                break;
+            case Verdict.NeedsAdministrator:
+                delete.Reject(SpoSecurityException.AdministratorRequired, SecurityMessages.AdministratorRequired);
+                break;
+        }
+    }
+}

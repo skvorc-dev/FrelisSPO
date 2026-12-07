@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Sample only: the test server speaks plain HTTP on the local network. A real app uses HTTPS and leaves this out. -->
+  <application android:label="SPO platforms" android:usesCleartextTraffic="true" />
+</manifest>

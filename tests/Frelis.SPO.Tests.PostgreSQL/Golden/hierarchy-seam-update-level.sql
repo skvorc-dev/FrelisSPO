@@ -1,0 +1,1 @@
+UPDATE "HfDocument" SET "Delta" = @p0 WHERE "Id" = @p1 AND ((("spo_type" = '7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a03'::uuid) AND ((NOT ("Number" IS NOT NULL AND left("Number", length(@p2)) COLLATE "C" = (@p2) COLLATE "C")) AND COALESCE("Total" < @p3, FALSE))))

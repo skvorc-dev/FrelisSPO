@@ -1,0 +1,2 @@
+DELETE FROM [dbo].[HsReview] WHERE ([Id] IN (SELECT [h].[Id] FROM [dbo].[HsTask] AS [h] WHERE (([h].[spo_type] = CONVERT(uniqueidentifier, '07f8e5d4-c3b2-618a-4f50-4a7b8c102d3e')) AND ([h].[Title] IS NOT NULL AND [h].[Title] = @p0 AND DATALENGTH([h].[Title]) = DATALENGTH(@p0)))));
+DELETE FROM [dbo].[HsTask] WHERE (([spo_type] = CONVERT(uniqueidentifier, '07f8e5d4-c3b2-618a-4f50-4a7b8c102d3e')) AND ([Title] IS NOT NULL AND [Title] = @p0 AND DATALENGTH([Title]) = DATALENGTH(@p0)))

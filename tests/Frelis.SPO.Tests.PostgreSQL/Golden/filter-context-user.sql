@@ -1,0 +1,1 @@
+SELECT "Id" FROM "SfTask" WHERE ("CreatedBy" IS NOT DISTINCT FROM @p0) ORDER BY "Id" ASC

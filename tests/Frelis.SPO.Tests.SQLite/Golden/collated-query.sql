@@ -1,0 +1,1 @@
+SELECT "Id", "Word", "Code", "Title", "Plain" FROM "Word" WHERE (("Code" IS $p0) AND ("Code" IS NOT NULL AND COALESCE(substr(CAST("Code" AS BLOB), 1, length(CAST($p1 AS BLOB))) = CAST($p1 AS BLOB), length(CAST($p1 AS BLOB)) = 0))) ORDER BY "Word" ASC NULLS FIRST, "Plain" DESC NULLS LAST, "Id" ASC NULLS FIRST LIMIT $p2

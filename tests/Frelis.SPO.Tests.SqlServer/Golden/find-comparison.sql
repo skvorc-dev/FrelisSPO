@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Title], [Amount] FROM [dbo].[Invoice] WHERE (([Amount] > @p0) AND ([IsDeleted] IS NOT DISTINCT FROM @p1)) ORDER BY [Id] ASC OFFSET @p2 ROWS FETCH NEXT @p3 ROWS ONLY

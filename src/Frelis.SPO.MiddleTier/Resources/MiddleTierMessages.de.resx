@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuthenticationMissing" xml:space="preserve">
+    <value>Die Middle-Tier benötigt ein Authentifizierungsschema: Jede Anfrage muss von einem angemeldeten Benutzer kommen. Fügen Sie die Anmeldung der Anwendung (zum Beispiel AddAuthentication().AddJwtBearer()) vor MapSpoMiddleTier hinzu.</value>
+  </data>
+  <data name="IdentityMappingMissing" xml:space="preserve">
+    <value>Die Middle-Tier benötigt MapIdentity: Es bildet Benutzer, Rollen, Mandant und Firmen einer Anfrage aus dem geprüften Benutzer.</value>
+  </data>
+  <data name="AnonymousOutsideDevelopment" xml:space="preserve">
+    <value>AllowAnonymousInDevelopment wirkt nur in der Umgebung Development; diese Umgebung ist '{0}'.</value>
+  </data>
+  <data name="ExposedClassUnknown" xml:space="preserve">
+    <value>Die freigegebene Klasse '{0}' ist keine Entität des Modells, das die Middle-Tier bereitstellt.</value>
+  </data>
+  <data name="ExposedSecurityTable" xml:space="preserve">
+    <value>Die Middle-Tier gibt '{0}' nicht frei: Die Wurzel ihrer Hierarchie ist eine Sicherheitstabelle, und Sicherheitstabellen werden nie aus der Ferne bereitgestellt.</value>
+  </data>
+  <data name="MiddleTierNotAdded" xml:space="preserve">
+    <value>MapSpoMiddleTier benötigt AddSpoMiddleTier in der Dienstsammlung.</value>
+  </data>
+  <data name="DefaultLayerMissing" xml:space="preserve">
+    <value>Die Middle-Tier stellt die Standard-Datenschicht bereit, und AddSpo hat keine registriert.</value>
+  </data>
+  <data name="RequestLogMissing" xml:space="preserve">
+    <value>Die Middle-Tier braucht für ihre Commit-Route das Anfrageprotokoll: Rufen Sie UseMiddleTierRequestLog() am SpoModelBuilder des bereitgestellten Modells auf, damit dessen Migrationen die Systemtabelle spo_requests anlegen.</value>
+  </data>
+  <data name="CursorKeysMissing" xml:space="preserve">
+    <value>Die Middle-Tier signiert Keyset-Cursor mit den Cursor-Schlüsseln der Datenschicht, und in der Umgebung '{0}' sind keine konfiguriert (der zufällige Schlüssel des Prozesses ließe Cursor auf einer anderen Serverinstanz oder nach einem Neustart scheitern). Rufen Sie UseCursorKeys an SpoHostingOptions oder SpoModelBuilder mit ein bis acht Geheimnissen von 32 bis 1 024 Bytes auf.</value>
+  </data>
+  <data name="ActionNameInvalid" xml:space="preserve">
+    <value>Der Name einer Serveraktion muss mit einem ASCII-Buchstaben beginnen und darf danach höchstens 63 ASCII-Buchstaben, Ziffern, Unterstriche, Punkte oder Bindestriche enthalten.</value>
+  </data>
+  <data name="ActionNameMapped" xml:space="preserve">
+    <value>Die Serveraktion '{0}' ist bereits registriert.</value>
+  </data>
+  <data name="ActionPolicyMissing" xml:space="preserve">
+    <value>Die Serveraktion '{0}' hat keine Autorisierungsrichtlinie: Übergeben Sie MapAction den Namen einer ASP.NET-Core-Autorisierungsrichtlinie.</value>
+  </data>
+  <data name="AuthorizationMissing" xml:space="preserve">
+    <value>Die Middle-Tier registriert Serveraktionen, aber keine Autorisierungsdienste sind registriert: Rufen Sie AddAuthorization() auf und fügen Sie die Richtlinien hinzu, die die Aktionen nennen.</value>
+  </data>
+  <data name="ActionPolicyUnknown" xml:space="preserve">
+    <value>Die Serveraktion '{0}' nennt die Autorisierungsrichtlinie '{1}', die nicht registriert ist: Fügen Sie sie mit AddAuthorization() hinzu.</value>
+  </data>
+  <data name="ActionTypeIsEntity" xml:space="preserve">
+    <value>Die Serveraktion '{0}' lehnt den Typ '{1}' ab: Argumente und Ergebnis einer Aktion sind Datentransfertypen, nie eine Entitätsklasse oder ein Typ, der eine enthält.</value>
+  </data>
+  <data name="ActionTypeUnknown" xml:space="preserve">
+    <value>Die Serveraktion '{0}' braucht den Typ '{1}' im JSON-Kontext, der MapAction übergeben wird: Fügen Sie ihn mit [JsonSerializable] hinzu.</value>
+  </data>
+  <data name="MiddleTierAlreadyAdded" xml:space="preserve">
+    <value>AddSpoMiddleTier wurde für diese Dienstsammlung bereits aufgerufen; rufen Sie es einmal auf und setzen Sie alle Optionen in der Konfigurationsaktion.</value>
+  </data>
+  <data name="SecurityServiceMissing" xml:space="preserve">
+    <value>Das bereitgestellte Modell verwendet Sicherheit (UseSecurity), aber es wurde kein Sicherheitsdienst dafür erstellt (SPO1370). Erstellen Sie ihn mit SpoSecurity.Create oder registrieren Sie ihn mit AddSpoSecurity, bevor die Middle-Tier gestartet wird.</value>
+  </data>
+  <data name="ContextItemKeyInvalid" xml:space="preserve">
+    <value>Der Schlüssel '{0}' eines Kontexteintrags ist nicht erlaubt (SPO1245): Ein Schlüssel hat 1 bis 128 Zeichen, ist nicht leer und beginnt nicht mit 'spo.'.</value>
+  </data>
+  <data name="ContextItemTypeRefused" xml:space="preserve">
+    <value>Der Kontexteintrag '{0}' kann nicht mit dem Client geteilt werden (SPO1245). Ein geteilter Wert ist bool, int, long, decimal, string, Guid, DateTimeOffset oder DateOnly oder ein HashSet, FrozenSet oder ImmutableHashSet aus string, Guid oder int mit dem Standardvergleich (ordinal), ohne null.</value>
+  </data>
+  <data name="SharedItemsTooLarge" xml:space="preserve">
+    <value>Die geteilten Kontexteinträge überschreiten bei '{0}' eine Grenze (SPO1246): höchstens {1} Einträge und {2} Byte, der Wert von MaxSharedItemBytes.</value>
+  </data>
+</root>

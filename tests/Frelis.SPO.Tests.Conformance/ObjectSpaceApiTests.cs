@@ -1,0 +1,413 @@
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Xunit;
+
+namespace Frelis.SPO.Tests.Conformance;
+
+/// <summary>What the API tests read and write on every entity below, whatever its key type.</summary>
+public interface IApNamed
+{
+    string Name { get; set; }
+}
+
+[SpoEntity("657b6c95-ca7e-47a5-8c7d-af02ee284255")]
+public partial class ApGuidItem : SPOBaseObject, IApNamed
+{
+    [SpoField(1)] public partial string Name { get; set; } = "";
+}
+
+[SpoEntity("47a1a952-7755-4199-9f39-aa490ae3341b")]
+public partial class ApTextItem : SPOObject<string>, IApNamed
+{
+    [SpoField(1)] public partial string Name { get; set; } = "";
+}
+
+[SpoEntity("6799435a-c065-4fdc-9ccb-0f3062c7a4b1")]
+public partial class ApIntItem : SPOObject<int>, IApNamed
+{
+    [SpoField(1)] public partial string Name { get; set; } = "";
+}
+
+[SpoEntity("66f3d829-5e35-4c83-a61f-2ec798b2a45e")]
+public partial class ApLongItem : SPOObject<long>, IApNamed
+{
+    [SpoField(1)] public partial string Name { get; set; } = "";
+}
+
+// Counts its AfterConstruction runs per instance, so a test sees "once" without shared state.
+[SpoEntity("1a418b3f-0abc-40b3-b92e-5c9f189b16bc")]
+public partial class ApCounted : SPOLiteObject<Guid>
+{
+    [SpoField(1)] public partial string Name { get; set; } = "";
+
+    public int Constructed { get; private set; }
+
+    public bool HadKeyAtConstruction { get; private set; }
+
+    protected override void AfterConstruction()
+    {
+        Constructed++;
+        HadKeyAtConstruction = Id != Guid.Empty;
+        Name = "constructed";
+    }
+}
+
+/// <summary>A class that no model knows.</summary>
+public sealed class ApOutsider
+{
+    public int Id { get; set; }
+}
+
+public sealed class ApiModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+        [ApGuidItem.SpoMetadata, ApTextItem.SpoMetadata, ApIntItem.SpoMetadata, ApLongItem.SpoMetadata, ApCounted.SpoMetadata];
+}
+
+/// <summary>
+/// The ObjectSpace API of step F5, card P1.F5.1 (D-80, D-81): <c>GetObjectByKey</c>, <c>CommitChanges</c>, <c>CreateObject(Type)</c>,
+/// <c>Query&lt;T&gt;</c> checked against the model at the call, optional tokens and the async dispose.
+/// </summary>
+public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : ConformanceTests(fixture)
+{
+    private SpoModel Model() => new SpoModelBuilder().AddModule<ApiModule>().Build(NewProvider());
+
+    private static readonly Guid GuidKey = Guid.Parse("0198a7c2-5b1e-7c3d-9a4f-2e6b8d0c1a35");
+
+    private long Count(string table) =>
+        Convert.ToInt64(Db.Scalar($"SELECT count(*) FROM \"{table}\""), System.Globalization.CultureInfo.InvariantCulture);
+
+    // ---- GetObjectByKey for every key type ----
+
+    private void GetByKey<T>(SpoKeyValue key, SpoKeyValue missing) where T : SPOLiteObject, IApNamed
+    {
+        var model = Model();
+        using (var write = Open(model))
+        {
+            write.CreateObject<T>(key).Name = "stored";
+            write.CommitChanges();
+        }
+
+        using (var space = Open(model))
+        {
+            var first = space.GetObjectByKey<T>(key);
+            Assert.NotNull(first);
+            Assert.Equal("stored", first.Name);
+            // The identity map: the same instance, with its in-memory value.
+            first.Name = "in memory";
+            Assert.Same(first, space.GetObjectByKey<T>(key));
+            Assert.Equal("in memory", space.GetObjectByKey<T>(key)!.Name);
+            Assert.Null(space.GetObjectByKey<T>(missing));
+
+            // A soft-deleted row is hidden; an object pending delete is hidden already.
+            space.Delete(first);
+            Assert.Null(space.GetObjectByKey<T>(key));
+            space.CommitChanges();
+        }
+
+        using var read = Open(model);
+        Assert.Null(read.GetObjectByKey<T>(key));
+    }
+
+    private async Task GetByKeyAsync<T>(SpoKeyValue key, SpoKeyValue missing) where T : SPOLiteObject, IApNamed
+    {
+        var model = Model();
+        await using (var write = Open(model))
+        {
+            write.CreateObject<T>(key).Name = "stored";
+            await write.CommitChangesAsync();
+        }
+
+        await using (var space = Open(model))
+        {
+            // No token: the parameter is optional.
+            var first = await space.GetObjectByKeyAsync<T>(key);
+            Assert.NotNull(first);
+            Assert.Equal("stored", first.Name);
+            Assert.Same(first, await space.GetObjectByKeyAsync<T>(key, CancellationToken.None));
+            Assert.Null(await space.GetObjectByKeyAsync<T>(missing));
+
+            space.Delete(first);
+            await space.CommitChangesAsync();
+        }
+
+        await using var read = Open(model);
+        Assert.Null(await read.GetObjectByKeyAsync<T>(key));
+    }
+
+    [ConformanceFact]
+    public void GetObjectByKeyWithAGuidKey() => GetByKey<ApGuidItem>(GuidKey, Guid.NewGuid());
+
+    [ConformanceFact]
+    public void GetObjectByKeyWithAStringKey() => GetByKey<ApTextItem>("A-1", "A-2");
+
+    [ConformanceFact]
+    public void GetObjectByKeyWithAnIntKey() => GetByKey<ApIntItem>(7, 8);
+
+    [ConformanceFact]
+    public void GetObjectByKeyWithALongKey() => GetByKey<ApLongItem>(5_000_000_000L, 5_000_000_001L);
+
+    [ConformanceFact]
+    public Task GetObjectByKeyAsyncWithAGuidKey() => GetByKeyAsync<ApGuidItem>(GuidKey, Guid.NewGuid());
+
+    [ConformanceFact]
+    public Task GetObjectByKeyAsyncWithAStringKey() => GetByKeyAsync<ApTextItem>("A-1", "A-2");
+
+    [ConformanceFact]
+    public Task GetObjectByKeyAsyncWithAnIntKey() => GetByKeyAsync<ApIntItem>(7, 8);
+
+    [ConformanceFact]
+    public Task GetObjectByKeyAsyncWithALongKey() => GetByKeyAsync<ApLongItem>(5_000_000_000L, 5_000_000_001L);
+
+    [ConformanceFact]
+    public void GetObjectByKeyRefusesAKeyOfAnotherType()
+    {
+        using var space = Open(Model());
+
+        Assert.Throws<ArgumentException>(() => space.GetObjectByKey<ApIntItem>("seven"));
+        Assert.Throws<ArgumentNullException>(() => space.GetObjectByKey<ApIntItem>(null!));
+    }
+
+    [ConformanceFact]
+    public async Task ACancelledTokenStopsTheAsyncCallsBeforeTheyStart()
+    {
+        await using var space = Open(Model());
+        space.CreateObject<ApIntItem>(1).Name = "kept";
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectByKeyAsync<ApIntItem>(2, source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.CommitChangesAsync(source.Token));
+
+        // Nothing was written, the change is still pending and the next commit saves it.
+        Assert.Equal(0, Count("ApIntItem"));
+        await space.CommitChangesAsync();
+        Assert.Equal(1, Count("ApIntItem"));
+    }
+
+    // ---- CommitChanges ----
+
+    [ConformanceFact]
+    public void CommitChangesInsertsUpdatesAndDeletes()
+    {
+        var model = Model();
+        using var space = Open(model);
+        var kept = space.CreateObject<ApIntItem>(1);
+        kept.Name = "first";
+        var removed = space.CreateObject<ApCounted>();
+        space.CommitChanges();
+        Assert.Equal(1, Count("ApIntItem"));
+        Assert.Equal(1, Count("ApCounted"));
+
+        kept.Name = "second";
+        space.Delete(removed); // a lite class: a real DELETE
+        space.CommitChanges();
+
+        Assert.Equal("second", Db.Scalar("SELECT \"Name\" FROM \"ApIntItem\""));
+        Assert.Equal(0, Count("ApCounted"));
+        // A commit with nothing pending writes nothing and is no error.
+        space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public async Task CommitChangesAsyncInsertsUpdatesAndDeletes()
+    {
+        var model = Model();
+        await using var space = Open(model);
+        var kept = space.CreateObject<ApIntItem>(1);
+        kept.Name = "first";
+        var removed = space.CreateObject<ApCounted>();
+        await space.CommitChangesAsync();
+        Assert.Equal(1, Count("ApIntItem"));
+        Assert.Equal(1, Count("ApCounted"));
+
+        kept.Name = "second";
+        space.Delete(removed);
+        await space.CommitChangesAsync(CancellationToken.None);
+
+        Assert.Equal("second", Db.Scalar("SELECT \"Name\" FROM \"ApIntItem\""));
+        Assert.Equal(0, Count("ApCounted"));
+    }
+
+    [ConformanceFact]
+    public async Task TheAsyncQueryTerminalsRunWithoutAToken()
+    {
+        var model = Model();
+        await using var space = Open(model);
+        space.CreateObject<ApIntItem>(1).Name = "a";
+        space.CreateObject<ApIntItem>(2).Name = "b";
+        await space.CommitChangesAsync();
+
+        Assert.Equal(2, (await space.Query<ApIntItem>().ToListAsync()).Count);
+        Assert.Equal(2, await space.Query<ApIntItem>().CountAsync());
+        Assert.Equal("b", (await space.Query<ApIntItem>().FirstAsync(i => i.Name == "b")).Name);
+        Assert.Null(await space.Query<ApIntItem>().FirstOrDefaultAsync(i => i.Name == "c"));
+        Assert.True(await space.Query<ApIntItem>().AnyAsync());
+        Assert.Equal(3, await space.Query<ApIntItem>().SumAsync(i => i.Id));
+        Assert.Equal(2, await space.Query<ApIntItem>().MaxAsync(i => i.Id));
+    }
+
+    // ---- CreateObject(Type) ----
+
+    [ConformanceFact]
+    public void CreateObjectByTypeReturnsATrackedNewObjectAfterOneAfterConstruction()
+    {
+        var model = Model();
+        Guid id;
+        using (var space = Open(model))
+        {
+            var created = space.CreateObject(typeof(ApCounted));
+
+            var counted = Assert.IsType<ApCounted>(created);
+            Assert.Equal(1, counted.Constructed);
+            Assert.True(counted.HadKeyAtConstruction);
+            Assert.Equal("constructed", counted.Name);
+            id = counted.Id;
+            Assert.Equal(7, id.Version);
+            // Tracked: the identity map returns it, and the commit inserts it.
+            Assert.Same(counted, space.GetObjectByKey<ApCounted>(id));
+            space.CommitChanges();
+            Assert.Equal(1, counted.Constructed);
+        }
+
+        using var read = Open(model);
+        Assert.Equal("constructed", read.GetObjectByKey<ApCounted>(id)!.Name);
+    }
+
+    [ConformanceFact]
+    public void CreateObjectByTypeOutsideTheModelIsRefused()
+    {
+        using var space = Open(Model());
+
+        Assert.Equal("SPO1008", Assert.Throws<SpoObjectSpaceException>(() => space.CreateObject(typeof(NotAnEntity))).Code);
+        Assert.Equal("SPO1008", Assert.Throws<SpoObjectSpaceException>(() => space.CreateObject(typeof(ApOutsider))).Code);
+        Assert.Equal("SPO1008", Assert.Throws<SpoObjectSpaceException>(() => space.CreateObject(typeof(string))).Code);
+        Assert.Throws<ArgumentNullException>(() => space.CreateObject(null!));
+        space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public void CreateObjectByTypeWithAStringKeyNeedsTheKey()
+    {
+        using var space = Open(Model());
+
+        // The same rule as CreateObject<T>(): a string key cannot be made up.
+        Assert.Equal("SPO1065", Assert.Throws<SpoObjectSpaceException>(() => space.CreateObject(typeof(ApTextItem))).Code);
+    }
+
+    // ---- Query<T> is checked against the model at the call ----
+
+    [ConformanceFact]
+    public void QueryOfAClassOutsideTheModelFailsAtTheCallAndNamesOnlyTheType()
+    {
+        using var space = Open(Model());
+
+        var plain = Assert.Throws<SpoObjectSpaceException>(() => space.Query<ApOutsider>());
+        Assert.Equal("SPO1088", plain.Code);
+        Assert.Equal(SpoObjectSpaceException.NotQueryable, plain.Code);
+        Assert.Contains("'ApOutsider'", plain.Message, StringComparison.Ordinal);
+        Assert.Null(plain.Key);
+
+        Assert.Equal("SPO1088", Assert.Throws<SpoObjectSpaceException>(() => space.Query<string>()).Code);
+        // An entity class of another model is as unknown as a plain class.
+        Assert.Equal("SPO1088", Assert.Throws<SpoObjectSpaceException>(() => space.Query<NotAnEntity>()).Code);
+    }
+
+    [ConformanceTheory]
+    [InlineData("en", "The type 'ApOutsider' is not a queryable type of this model.")]
+    [InlineData("de", "Der Typ 'ApOutsider' ist kein abfragbarer Typ dieses Modells.")]
+    [InlineData("es", "El tipo 'ApOutsider' no es un tipo consultable de este modelo.")]
+    [InlineData("hr", "Tip 'ApOutsider' nije tip ovog modela nad kojim se može postaviti upit.")]
+    public void TheNotQueryableMessageIsLocalized(string culture, string expected)
+    {
+        using var space = Open(Model());
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(culture);
+        try
+        {
+            Assert.Equal(expected, Assert.Throws<SpoObjectSpaceException>(() => space.Query<ApOutsider>()).Message);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    // ---- Dispose ----
+
+    [ConformanceFact]
+    public async Task AwaitUsingClosesTheConnectionThroughItsAsyncPath()
+    {
+        var closes = new List<bool>();
+        var model = new SpoModelBuilder().AddModule<ApiModule>().Build(CommitFaultProvider.Wrap(NewProvider(), onDispose: closes.Add));
+
+        await using (var space = Open(model))
+        {
+            space.CreateObject<ApIntItem>(1).Name = "a";
+            await space.CommitChangesAsync();
+        }
+
+        // One close, the async one; no sync close anywhere.
+        Assert.Equal([true], closes);
+    }
+
+    [ConformanceFact]
+    public void UsingClosesTheConnectionThroughItsSyncPathAndASecondDisposeDoesNothing()
+    {
+        var closes = new List<bool>();
+        var model = new SpoModelBuilder().AddModule<ApiModule>().Build(CommitFaultProvider.Wrap(NewProvider(), onDispose: closes.Add));
+
+        var space = Open(model);
+        space.Dispose();
+        space.Dispose();
+
+        Assert.Equal([false], closes);
+        Assert.Throws<ObjectDisposedException>(() => space.CommitChanges());
+    }
+
+    [ConformanceFact]
+    public async Task DisposingWithUncommittedChangesWritesNothing()
+    {
+        var model = Model();
+        await using (var seed = Open(model))
+        {
+            seed.CreateObject<ApIntItem>(1).Name = "stored";
+            await seed.CommitChangesAsync();
+        }
+
+        await using (var space = Open(model))
+        {
+            space.CreateObject<ApIntItem>(2).Name = "new";
+            (await space.GetObjectByKeyAsync<ApIntItem>(1))!.Name = "changed";
+        }
+
+        using (var space = Open(model))
+        {
+            space.CreateObject<ApIntItem>(3).Name = "new";
+            space.Delete(space.GetObjectByKey<ApIntItem>(1)!);
+        }
+
+        Assert.Equal(1, Count("ApIntItem"));
+        Assert.Equal("stored", Db.Scalar("SELECT \"Name\" FROM \"ApIntItem\""));
+        using var read = Open(model);
+        Assert.NotNull(read.GetObjectByKey<ApIntItem>(1));
+    }
+
+    [ConformanceFact]
+    public async Task AfterDisposeAsyncEveryCallThrowsObjectDisposedException()
+    {
+        var space = Open(Model());
+        await space.DisposeAsync();
+        await space.DisposeAsync();
+
+        Assert.Throws<ObjectDisposedException>(() => space.GetObjectByKey<ApIntItem>(1));
+        Assert.Throws<ObjectDisposedException>(() => space.CreateObject(typeof(ApIntItem)));
+        Assert.Throws<ObjectDisposedException>(() => space.Query<ApIntItem>());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => space.CommitChangesAsync());
+    }
+}

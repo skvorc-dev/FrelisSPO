@@ -1,0 +1,1 @@
+CREATE TABLE [dbo].[Word] ([Id] int NOT NULL, [Word] nvarchar(100) COLLATE Croatian_100_CS_AS_SC NOT NULL, [Code] nvarchar(100) COLLATE Croatian_100_CI_AS_SC NOT NULL, [Title] nvarchar(max) COLLATE Latin1_General_100_CS_AS_SC NULL, [Plain] nvarchar(max) COLLATE Latin1_General_100_BIN2 NULL, CONSTRAINT [pk_Word] PRIMARY KEY CLUSTERED ([Id]))

@@ -1,0 +1,1 @@
+UPDATE "RetCustomer" SET "Email" = NULL, "Email__h" = NULL, "Version" = @p0, "ModifiedAt" = @p1, "ModifiedBy" = @p2 WHERE "TenantId" = @p3 AND ("CompanyId" = ANY(@p4)) AND (((("Id" IS NOT DISTINCT FROM @p5) AND (("ClosedOn" IS NOT NULL) AND COALESCE("ClosedOn" < @p6, FALSE))) AND ("Version" IS NOT DISTINCT FROM @p7)))

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <ProjectReference Include="../../src/Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Tests.Remote/Frelis.SPO.Tests.Remote.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Tests.Security/Frelis.SPO.Tests.Security.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/GoldenSql.cs" Link="Golden/GoldenSql.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/DynamicFilterGolden.cs" Link="Golden/DynamicFilterGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/NullRuleGolden.cs" Link="Golden/NullRuleGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/ReferencePathGolden.cs" Link="Golden/ReferencePathGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/CollectionConditionGolden.cs" Link="Golden/CollectionConditionGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/SubtypeConditionGolden.cs" Link="Golden/SubtypeConditionGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/ReferencePathScopedGolden.cs" Link="Golden/ReferencePathScopedGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/JoinScopedGolden.cs" Link="Golden/JoinScopedGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/PagingGolden.cs" Link="Golden/PagingGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/ValueTypeGolden.cs" Link="Golden/ValueTypeGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/LookupGolden.cs" Link="Golden/LookupGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/KeysetGolden.cs" Link="Golden/KeysetGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/FileSchemaGolden.cs" Link="Golden/FileSchemaGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/ViewGolden.cs" Link="Golden/ViewGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/HierarchyAliasDelayedGolden.cs" Link="Golden/HierarchyAliasDelayedGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/AliasValueGolden.cs" Link="Golden/AliasValueGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/DatabaseKeyGolden.cs" Link="Golden/DatabaseKeyGolden.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/InListGolden.cs" Link="Golden/InListGolden.cs" />
+    <None Include="Golden/*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/sql/postgresql-schema-change-counter.sql" Link="Sql/postgresql-schema-change-counter.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

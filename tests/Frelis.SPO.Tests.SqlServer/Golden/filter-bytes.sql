@@ -1,0 +1,1 @@
+SELECT [Id] FROM [dbo].[SfTask] WHERE (((([Data] IS NOT NULL AND [Data] = @p0 AND DATALENGTH([Data]) = DATALENGTH(@p0)) OR ([Data] IS NULL OR [Data] <> @p1 OR DATALENGTH([Data]) <> DATALENGTH(@p1))) OR ([Data] IS NULL)) OR ([Data] IS NOT NULL)) ORDER BY [Id] ASC

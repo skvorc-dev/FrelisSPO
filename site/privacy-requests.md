@@ -1,0 +1,117 @@
+# Personal-data requests
+
+<!-- spo-feature: compliance_helpers -->
+Planned, not released yet
+
+> **Alpha API.** This page describes `main`: the personal-data request helpers are experimental (D-64, D-94) and not yet in a tagged release.
+
+FrankenSPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
+
+Every helper below requires a **system ObjectSpace** scoped to a single tenant and all companies (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`). Calling any helper from a normal ObjectSpace, a nested ObjectSpace, or a middle-tier client is refused with `SPO1421`.
+
+**Files are not covered yet.** File and image content is stored as it is, not encrypted, and the export and the erasure of a person do not include files or their names (card P1.F5d.11; see [Files and images](files.md)).
+
+## Describing fields and the inventory
+
+Personal-data fields declared with `[SpoGdpr]` (see [Personal-data fields](personal-data.md)) can carry `Purpose`, `Retention`, `RetentionFrom`, `LegalBasis`, `Retain`, and `ExportExclude`:
+
+```csharp
+[SpoEntity("…"), SpoDataSubject, SpoCompanyOwned]
+public partial class Customer : SPOBaseObject
+{
+    [SpoField(1), SpoGdpr(Purpose = "contact", Retention = "P2Y", RetentionFrom = nameof(ClosedOn),
+                          LegalBasis = SpoLegalBasis.Contract, Searchable = true)]
+    public partial string? Email { get; set; }
+
+    [SpoField(2), SpoGdpr(Purpose = "billing", Retention = "P10Y", RetentionFrom = nameof(ClosedOn),
+                          LegalBasis = SpoLegalBasis.LegalObligation, Retain = true)]
+    public partial string? TaxNumber { get; set; }
+
+    [SpoField(3)]
+    public partial DateOnly? ClosedOn { get; set; }
+}
+```
+
+- `definition.PersonalDataInventory()` (and `model.PersonalDataInventory()`) returns every declared personal and confidential field with its entity, kind, purpose, legal basis, default retention period, retention-from field, retained flag, searchability, subject path, and export-exclusion flag — ready as structured input for a record of processing.
+- Build-time checks (`SPO0170`–`SPO0179`) and activation checks (`SPO1470`–`SPO1473`) enforce valid ISO 8601 duration grammar (`P<n>Y<n>M<n>D` or `P<n>W`), consistent retention/legal basis per purpose, and non-protected `RetentionFrom` date columns.
+
+## Retention policy rows per company
+
+The built-in schema stream `frankenspo-personal-data` creates `spo_retention_policy` and `spo_subject_state` automatically whenever the model has protected fields or `[SpoDataSubject]` classes.
+
+`sys.PersonalData.Policies` manages append-only retention policy rows:
+
+- **`SetAsync` / `Set`**: appends a policy row for `(companyId, purpose, validFrom)` with a retention period (or `null` to retire a prior override), legal basis, optional law reference (control characters stripped, max 500 characters), and reason. Past `validFrom` dates require an explicit `backdate` reason (`SPO1479`). Duplicate `(company, purpose, validFrom)` rows are refused (`SPO1478`). Setting a company row without company mode is refused (`SPO1480`). Every write records a `SpoAuditKind.PrivacyPolicyChanged` audit entry in the same transaction.
+- **`GetEffectiveAsync` / `GetEffective`**: resolves the active policy on a date with precedence **company override > tenant default > attribute default**. Retiring an override (`retention: null`) falls back to the attribute default.
+- **`ListAsync` / `List`**: returns the tenant's full append-only policy history.
+- **`CheckAsync` / `Check`**: reports four hygiene findings: declared purposes without policies, policy rows for unused purposes, company-specific rows for shared-only purposes, and stored rows whose `RetentionFrom` column is `NULL`.
+
+## The subject set
+
+At activation, FrankenSPO indexes every 1-to-3-hop reference path ending at a `[SpoDataSubject]` root class (`SubjectPathIndex`). For a person `P`, their subject set is:
+
+```text
+Subject P (the person's own row)
+  ├─ 1..3-hop rows holding personal fields along subject paths (e.g. Order -> OrderLine)
+  ├─ many-to-many link rows attached to any row in the set
+  └─ references only: rows pointing to P outside any personal-data path (type + key only)
+```
+
+- **References only:** rows that reference `P` through a non-subject path are listed by entity type and key only; another person's personal fields on a shared row are never expanded.
+- **Unattributed values:** when `SubjectRequired` is disabled, values saved with no resolved subject are encrypted under the tenant's unattributed key. They belong to no person, never appear in any subject set or export, and are never erased by a person's erasure.
+
+## Export (access and portability)
+
+`sys.PersonalData.ExportSubjectAsync<T>(key, options)` / `ExportSubject<T>(key, options)` reads the subject set in **one snapshot transaction** (`RepeatableRead` on PostgreSQL, one read transaction on SQLite; refused inside an open transaction with `SPO1476`, missing subject `SPO1474`, row limit `SPO1475`).
+
+- Ignores global query filters and soft delete (stored = exported); tenant and company scopes always apply.
+- Excludes `[SpoPrivacy]` (confidential), `[SpoExportExclude]` / `ExportExclude = true`, and fields denied for `SpoOperation.Read` by `ISpoFieldAccess`. No tenant or company ids appear in the JSON.
+- `WriteJsonAsync(stream)` / `WriteJson(stream)` streams versioned JSON (`"format": "frelis.spo.subject-export"`, `"version": 1`) with stable ordering and canonical invariant values.
+- An erased subject exports its state, retained fields, keys, and references only.
+
+## Erase (final, rows kept)
+
+`sys.PersonalData.EraseSubjectAsync<T>(key, reason)` / `EraseSubject<T>(key, reason)` runs in **one transaction**:
+
+1. Records `Erased` in `spo_subject_state` (overriding any active restriction and bumping `state_version`).
+2. Destroys all person keys (active and retired) and clears non-retained personal search hashes via F16 key destruction when a key provider is configured.
+3. Writes a `SpoAuditKind.PrivacyErase` audit entry with the reason (no personal values).
+
+- **Rows and foreign keys stay intact.** Non-retained personal fields across all tables and prior audit entries read as erased (`IsErased == true`) and are no longer searchable.
+- **What stays readable:** `Retain = true` fields (encrypted under the retention key) and `[SpoPrivacy]` confidential fields (encrypted under the privacy key) remain readable; unrelated fields are untouched.
+- **Erased is final:** any later commit (including from a system ObjectSpace) that writes a personal, non-retained field of a row in an erased person's set fails before any statement with `SpoSubjectErasedException` (`SPO1481`). Retained and unrelated fields stay writable, and a returning person is created as a new row with a new key. Calling erase twice is idempotent (`AlreadyErased == true`).
+- **Memory and backups:** ObjectSpaces that loaded plain values before erasure keep them in memory until released. Restoring an older database backup restores its key rows; manage backup retention separately.
+
+## Restrict and lift
+
+`sys.PersonalData.RestrictSubjectAsync<T>(key, reason)` and `LiftRestrictionAsync<T>(key, reason)` (and their synchronous twins) manage processing restrictions in `spo_subject_state`, each audited (`PrivacyRestrict`, `PrivacyLift`). Restricting an erased subject is refused with `SPO1481`.
+
+- **Built-in commit rule:** inside every commit transaction (next to the write gate, before any write statement), any update, delete, insert, many-to-many link change, hook-created row (`OnSaving`), child ObjectSpace merged change, or `Audit.Revert` touching a restricted person's set fails with `SpoSubjectRestrictedException` (`SPO1482`). Bulk `ExecuteUpdate`/`ExecuteDelete` on affected entity types are also refused with `SPO1482`.
+- **System ObjectSpace override:** restriction applies to system ObjectSpaces too, unless the caller opens an audited `using (sys.PersonalData.OverrideRestriction(reason))` scope (refused outside a system ObjectSpace with `SPO1421`), which records an override audit entry in the commit transaction.
+- **Fast path:** while the tenant's cached `state_version` shows no restricted subjects, commits run zero extra statements; otherwise commits run one parameterized `EXISTS` statement per changed type.
+- **Reads and exports stay allowed** while restricted. After `LiftRestrictionAsync`, the state row is deleted and writes work again.
+- **Documented gap:** raw SQL writes (`ExecuteSql`) bypass the ORM's entity pipeline and are not checked by the restriction rule.
+
+## Retention search and explicit erase
+
+Nothing expires or is erased automatically in the background: search reports, and erasure is an explicit call.
+
+- **`FindExpiredAsync(asOf)` / `FindExpired(asOf)`** (read-only): computes calendar-clamped cut-offs (`today - effectivePeriod`: 31 March minus 1 month = 28/29 February; 29 February minus 1 year = 28 February) using the effective policy per company and purpose, compared as typed SQL parameters. Null `RetentionFrom` values never expire; purposes without a period appear in `PurposesWithoutPeriod`; erased subjects are excluded except for their retained fields; restricted subjects are marked (`IsRestricted == true`); `SubjectsWithNothingLeft` lists non-erased subjects with no non-null personal fields left.
+- **`EraseExpiredAsync(items, reason, batchSize)` / `EraseExpired`**: processes items in batches (each in its own transaction). Per item, executes one parameterized `UPDATE` setting the expired fields and their search hashes to `NULL`, incrementing `Version`, and stamping `ModifiedAt`/`ModifiedBy`, with both the report's `Version` and the re-evaluated cut-off in `WHERE`. Rows changed concurrently or no longer qualifying are skipped (`SkippedChangedOrNoLongerExpired`), and restricted subjects are skipped unless overridden (`SkippedRestricted`). Writes one `SpoAuditKind.PrivacyRetentionErase` entry per erased row (reason only, no values). **Never destroys any key.** A stale concurrent save with the old version fails with `SpoConcurrencyException`.
+
+## Error codes
+
+| Code | Meaning |
+|---|---|
+| `SPO1421` | Personal-data helper called outside a full single-tenant system ObjectSpace |
+| `SPO1470`–`SPO1473` | Activation-time field description / purpose consistency errors |
+| `SPO1474` | Requested data subject does not exist in this tenant |
+| `SPO1475` | Data-subject export exceeded `MaxRows` |
+| `SPO1476` | Data-subject export called inside an existing transaction |
+| `SPO1477`–`SPO1480` | Retention policy validation, duplicate key, missing backdate reason, company mode required |
+| `SPO1481` | Write to a personal, non-retained field of an erased data subject (`SpoSubjectErasedException`) |
+| `SPO1482` | Write touching a restricted data subject's set (`SpoSubjectRestrictedException`) |
+
+See also [Personal-data fields](personal-data.md), [Audit trail](audit.md), and [Error codes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
+
+Source: `RetentionPolicyTests`, `SubjectSetTests`, `SubjectExportTests`, `SubjectEraseTests`, `SubjectRestrictionTests`, `RetentionTests` (conformance), `RetentionCutoffTests`, `RetentionPeriodTests`, `InventoryTests`, `SubjectExportJsonWriterTests` (unit), `ProtectionDiagnosticTests` (generators).

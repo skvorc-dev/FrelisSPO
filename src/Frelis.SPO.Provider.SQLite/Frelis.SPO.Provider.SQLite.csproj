@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>FrankenSPO SQLite provider (Microsoft.Data.Sqlite). In development (0.1.0-alpha builds, D-69).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

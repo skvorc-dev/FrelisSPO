@@ -1,0 +1,115 @@
+# Samples
+
+> **Current alpha API.** The samples use `0.1.0-alpha.1` (`SaveChanges`); they are updated in the reshape steps that change those APIs (D-75, D-80).
+
+## SpoExample
+
+Projects that show FrankenSPO's working P1 features end to end on SQLite and PostgreSQL:
+
+- `SpoExample.Module` (class library): the one model assembly of every sample, with the one module `SampleModule : ISpoModule`
+  that lists all business objects. `Customer : SPOBaseObject` has a string, a decimal, an enum and a nullable UTC `DateTime`;
+  `Order : SPOBaseObject` refers to a customer (`[SpoAssociation]` on the reference, which is the stored field, with a
+  `[SpoKeyOf]` key property next to it), and `Customer.Orders` is the matching collection. The middle-tier sample's
+  `Product`, `SalesOrder` and `InternalNote` and the platform sample's `PlatformTicket` are in it too. Every scalar property
+  is written by hand with a backing field and `SetPropertyValue(nameof(X), ref x, value)`; `Product.Price` shows the style
+  without a backing field (`GetPropertyValue` and `SetPropertyValue`). `Order.Customer` is a reference with a backing field
+  (filled when the order loads) and `Customer.Orders` a collection written with `GetCollection`. The source generator is referenced as an analyzer.
+- `SpoExample.Console`: builds the model with `SqliteProvider` (or `PostgreSqlProvider` when a connection string is passed
+  as an argument), opens an ObjectSpace, adds a customer and saves, reads it back in a new ObjectSpace, updates it and
+  reads it again. It then adds three customers, queries the Gold customers with `Where`, `OrderBy` and `Take`,
+  soft-deletes one, and shows it hidden and visible again with `IncludeDeleted()`. It then shows `First`, `Count` and a
+  projection into a record (`Select`), three orders, then the associations: one order loaded with its customer
+  (`Include`, which loads ahead what first access would load anyway), a customer's orders loaded with `Load`, and a `Join` on the key into a record. It then shows a
+  `SaveChanges` that fails and is rolled back, and a second model that maps a table written by hand in snake_case and
+  only checks it (`CheckOnly`).
+  On SQLite, it creates and deletes two temporary files; on PostgreSQL, it creates and drops two temporary schemas.
+  It exits with 0.
+
+Run it from the repository root:
+
+```bash
+# On SQLite (default):
+dotnet run --project samples/SpoExample.Console
+
+# On PostgreSQL (pass connection string from your environment):
+dotnet run --project samples/SpoExample.Console -- "<PostgreSQL connection string>"
+```
+
+The PostgreSQL connection string comes from the reader's own environment.
+
+Sample output on SQLite (English; the sample's own text, not library messages, except the rollback's error message). The ID
+and times differ on each run:
+
+```text
+Added    01a1afc9-4eac-7463-a491-93f91cc42842 Ada Lovelace, tier Standard, credit 1250.75
+Read     01a1afc9-4eac-7463-a491-93f91cc42842 Ada Lovelace, tier Standard, credit 1250.75, last order 2026-11-03T07:36:08.1041910Z
+Updated  01a1afc9-4eac-7463-a491-93f91cc42842 Ada Lovelace, tier Gold, credit 1350.75
+Checked  01a1afc9-4eac-7463-a491-93f91cc42842 Ada Lovelace, tier Gold, credit 1350.75
+Added    three more customers
+Query    first two Gold customers by name: Ada Lovelace, Edsger Dijkstra
+Deleted  Edsger Dijkstra (soft delete: the row stays)
+Hidden   first two Gold customers after the delete: Ada Lovelace, Grace Hopper
+Visible  first two Gold customers with IncludeDeleted(): Ada Lovelace, Edsger Dijkstra (deleted)
+First    Ada Lovelace, the first Gold customer by name
+Count    3 customers, soft-deleted ones left out
+Lines    Ada Lovelace 1350.75; Alan Turing 300; Grace Hopper 500
+Added    three orders, two for Ada and one for Grace
+Include  order 3 belongs to Grace Hopper
+Load     Ada Lovelace has orders 1, 2
+Join     Ada Lovelace #1 40; Ada Lovelace #2 25.50; Grace Hopper #3 99.99
+Rollback SaveChanges failed: Column 'LastOrderAt' of table 'Customer' got a DateTime that is not UTC. Convert it to UTC before saving; nothing was written.
+Rollback 3 customers before, 3 after: nothing was written
+Legacy   Margaret Hamilton, tier Gold, in the snake_case table (CheckOnly)
+```
+
+### What it does not show yet
+
+- Hard delete of an `SPOBaseObject` entity. `Delete` on this entity is a soft delete. The real `DELETE` of an `SPOLiteObject<TKey>` entity is not shown.
+- Concurrency and version checks (a save that finds the row changed by someone else).
+- An uncertain commit, where the outcome of a commit is unknown.
+- Scalar aggregates (`Sum`, `Min`, `Max`, `Average`).
+- Writing through a collection (a collection is read-only), a cascade delete (there is none), and a many-to-many link entity.
+- A schema mismatch with CheckOnly. The second model opens a schema that matches, so the failure case is not shown.
+
+The rollback shown is the one after a value that cannot be stored (a local time). The sample does not show a rollback after a database error.
+
+## MiddleTier
+
+An ASP.NET Core server with the application's own JWT sign-in and a console client that uses a remote ObjectSpace: a filtered list, keyset paging, an insert with a sequential number, an uncertain commit and its outcome, a named server action and a refusal. See [MiddleTier/README.md](MiddleTier/README.md).
+
+## SpoExample.Migrate
+
+The one supported way to migrate without a middle tier (D-68): an explicit step that the application runs at install, at
+upgrade or as its own command, never at ordinary startup. The application's normal start uses `SchemaMode` `RequireCurrent`
+and refuses an old database; this step brings the database up to date.
+
+`SpoExample.Migrate` reads `appsettings.json` (section `Spo`: `Database`, `ConnectionString`, `SchemaMode`), registers the
+model of `SpoExample.Module` with `AddSpo`, and prints the migration status from `ISpoObjectSpaceFactory.GetMigrationStatusAsync`.
+On an empty database or one with pending migrations it calls `MigrateAsync` and prints the status again. On a current database
+it reports that nothing is pending. Any other state (a database not under migrations, newer than the application, or with a
+changed migration) changes nothing and exits with 1, so a person decides. The SQLite file `spo-migrate-sample.db` is created in
+the current directory; delete it to start again.
+
+```bash
+dotnet run --project samples/SpoExample.Migrate
+```
+
+First run on an empty database:
+
+```text
+Before: Empty
+  stream app: at -, latest 0, pending 0
+Installing the schema...
+After: Current
+  stream app: at 0, latest 0, pending 0
+```
+
+Second run:
+
+```text
+Before: Current
+  stream app: at 0, latest 0, pending 0
+Nothing pending: the database is current.
+```
+
+To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a connection string from your own environment.

@@ -1,0 +1,657 @@
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Abstractions.Entities;
+
+namespace Frelis.SPO.Core.Audit;
+
+/// <summary>
+/// Writes audit entries and value rows inside the save's transaction right before <c>COMMIT</c> (D-92, cards P1.F15.3 and P1.F15.4).
+/// Any failure fails and rolls back the commit; a rolled-back commit leaves zero audit rows.
+/// </summary>
+internal static class AuditWriter
+{
+    internal readonly record struct ChangeItem(
+        object Entity,
+        EntityInfo Info,
+        long? NewVersion,
+        Guid? CompanyId,
+        SpoChangeOperation Operation,
+        IReadOnlyList<AuditValueRecord>? Values,
+        Guid? RelatedEntityId = null,
+        string? RelatedEntityKey = null,
+        SpoAuditKind? KindOverride = null,
+        string? ReasonOverride = null);
+
+    internal readonly record struct LinkItem(
+        SpoAuditKind Kind,
+        EntityInfo FirstInfo,
+        object FirstEntity,
+        EntityInfo SecondInfo,
+        object SecondEntity,
+        Guid? CompanyId);
+
+    internal static async ValueTask WriteChangesAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoTransaction transaction,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        Guid? blockCorrelationId,
+        IReadOnlyList<ChangeItem> changes,
+        IReadOnlyList<LinkItem>? links,
+        CancellationToken cancellationToken,
+        IReadOnlyList<AuditCustomEntries.PendingCustom>? customEntries = null,
+        string? commitReason = null,
+        string? commitCorrelationId = null)
+    {
+        var hasCustom = customEntries is { Count: > 0 };
+        if (model.AuditTable is not { } table || (changes.Count == 0 && (links is null || links.Count == 0) && !hasCustom))
+            return;
+
+        // D-92, card P1.F15.6: acting on behalf fails closed unless ISpoAuditAccess grants Impersonate (or system ObjectSpace).
+        var (onBehalfId, onBehalf) = AuditEntryBuilder.OnBehalfOf(context);
+        if ((onBehalf is not null || onBehalfId is not null) && context?.IsSystem != true)
+        {
+            var allowed = false;
+            if (model.AuditAccess is { } access && context is not null)
+            {
+                allowed = async
+                    ? await access.IsAllowedAsync(context, SpoAuditPermission.Impersonate, cancellationToken).ConfigureAwait(false)
+                    : access.IsAllowedAsync(context, SpoAuditPermission.Impersonate, cancellationToken).GetAwaiter().GetResult();
+            }
+            if (!allowed)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditImpersonationNotAllowed, Core.Resources.CoreMessages.AuditImpersonationNotAllowed());
+        }
+
+        // Fast check: skip allocating transaction id or actor text when no changed class, link, or custom entry is audited.
+        var anyAudited = links is { Count: > 0 } || hasCustom;
+        if (!anyAudited)
+        {
+            for (var i = 0; i < changes.Count; i++)
+            {
+                if (model.ResolveAuditLevel(changes[i].Info.Metadata) >= SpoAuditLevel.Changes)
+                {
+                    anyAudited = true;
+                    break;
+                }
+            }
+        }
+        if (!anyAudited)
+            return;
+
+        var now = model.TimeProvider.GetUtcNow();
+        var occurredAtUtc = WholeMicroseconds(now);
+        var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);
+        var tenantId = context?.TenantId ?? Guid.Empty;
+        var actor = AuditEntryBuilder.ActorOf(context, systemReason);
+        // Card P1.F26.47: what the ObjectSpace was given for its commits wins over the context's item and a block's id.
+        var reason = commitReason ?? AuditEntryBuilder.ReasonOf(context);
+        var correlationId = commitCorrelationId ?? AuditEntryBuilder.CorrelationOf(context, blockCorrelationId);
+        var causationId = AuditEntryBuilder.CausationOf(context);
+        var clientInfo = AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo);
+        var valueTable = model.AuditValueTable;
+
+        for (var i = 0; i < changes.Count; i++)
+        {
+            var change = changes[i];
+            if (model.ResolveAuditLevel(change.Info.Metadata) < SpoAuditLevel.Changes)
+                continue;
+
+            var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
+            var kind = change.KindOverride ?? AuditEntryBuilder.MapOperation(change.Operation);
+            var itemReason = change.ReasonOverride is not null
+                ? AuditEntryBuilder.Sanitize(change.ReasonOverride, AuditTables.ReasonLength)
+                : reason;
+            var entityId = change.Info.Metadata.Id.Value;
+            var entityName = change.Info.Metadata.ClrName;
+            var entityKey = AuditEntryBuilder.KeyTextOf(change.Info, change.Entity);
+            var canonicalInput = new AuditCanonicalWriter.EntryInput(
+                model.TenantMode,
+                tenantId,
+                entryId,
+                model.CompanyMode ? change.CompanyId : null,
+                occurredAtUtc,
+                null,
+                actor,
+                onBehalfId,
+                onBehalf,
+                kind,
+                entityId,
+                entityName,
+                entityKey,
+                change.NewVersion,
+                change.RelatedEntityId,
+                change.RelatedEntityKey,
+                transactionId,
+                correlationId,
+                causationId,
+                itemReason,
+                clientInfo);
+            var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, change.Values);
+
+            var row = AuditEntryBuilder.BuildRow(
+                model.TenantMode,
+                model.CompanyMode,
+                tenantId,
+                entryId,
+                change.CompanyId,
+                occurredAtUtc,
+                actor,
+                kind,
+                entityId,
+                entityName,
+                entityKey,
+                change.NewVersion,
+                entryHash,
+                transactionId,
+                correlationId,
+                itemReason,
+                clientInfo,
+                onBehalfId,
+                onBehalf,
+                change.RelatedEntityId,
+                change.RelatedEntityKey,
+                causationId);
+
+            if (async)
+                await connection.InsertAsync(transaction, table, row, cancellationToken).ConfigureAwait(false);
+            else
+                connection.Insert(transaction, table, row);
+
+            if (valueTable is not null && change.Values is { Count: > 0 } values)
+            {
+                for (var v = 0; v < values.Count; v++)
+                {
+                    var valueRow = AuditEntryBuilder.BuildValueRow(
+                        model.TenantMode,
+                        tenantId,
+                        SpoGuid.NewVersion7(model.TimeProvider, now),
+                        entryId,
+                        values[v]);
+
+                    if (async)
+                        await connection.InsertAsync(transaction, valueTable, valueRow, cancellationToken).ConfigureAwait(false);
+                    else
+                        connection.Insert(transaction, valueTable, valueRow);
+                }
+            }
+        }
+
+        if (links is { Count: > 0 })
+        {
+            for (var i = 0; i < links.Count; i++)
+            {
+                var link = links[i];
+                var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
+                var entityId = link.FirstInfo.Metadata.Id.Value;
+                var entityName = link.FirstInfo.Metadata.ClrName;
+                var entityKey = AuditEntryBuilder.KeyTextOf(link.FirstInfo, link.FirstEntity);
+                var relatedId = link.SecondInfo.Metadata.Id.Value;
+                var relatedKey = AuditEntryBuilder.KeyTextOf(link.SecondInfo, link.SecondEntity);
+
+                var canonicalInput = new AuditCanonicalWriter.EntryInput(
+                    model.TenantMode,
+                    tenantId,
+                    entryId,
+                    model.CompanyMode ? link.CompanyId : null,
+                    occurredAtUtc,
+                    null,
+                    actor,
+                    onBehalfId,
+                    onBehalf,
+                    link.Kind,
+                    entityId,
+                    entityName,
+                    entityKey,
+                    null,
+                    relatedId,
+                    relatedKey,
+                    transactionId,
+                    correlationId,
+                    causationId,
+                    reason,
+                    clientInfo);
+                var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
+
+                var row = AuditEntryBuilder.BuildRow(
+                    model.TenantMode,
+                    model.CompanyMode,
+                    tenantId,
+                    entryId,
+                    link.CompanyId,
+                    occurredAtUtc,
+                    actor,
+                    link.Kind,
+                    entityId,
+                    entityName,
+                    entityKey,
+                    null,
+                    entryHash,
+                    transactionId,
+                    correlationId,
+                    reason,
+                    clientInfo,
+                    onBehalfId,
+                    onBehalf,
+                    relatedId,
+                    relatedKey,
+                    causationId);
+
+                if (async)
+                    await connection.InsertAsync(transaction, table, row, cancellationToken).ConfigureAwait(false);
+                else
+                    connection.Insert(transaction, table, row);
+            }
+        }
+
+        if (customEntries is { Count: > 0 })
+        {
+            for (var i = 0; i < customEntries.Count; i++)
+            {
+                var custom = customEntries[i];
+                var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
+                var customReason = AuditCustomEntries.FormatReason(custom.Code, custom.Message);
+                var companyId = model.CompanyMode ? custom.CompanyId : null;
+
+                var canonicalInput = new AuditCanonicalWriter.EntryInput(
+                    model.TenantMode,
+                    tenantId,
+                    entryId,
+                    companyId,
+                    occurredAtUtc,
+                    null,
+                    actor,
+                    onBehalfId,
+                    onBehalf,
+                    SpoAuditKind.Custom,
+                    custom.EntityId,
+                    custom.EntityName,
+                    custom.EntityKey,
+                    null,
+                    null,
+                    null,
+                    transactionId,
+                    correlationId,
+                    causationId,
+                    customReason,
+                    clientInfo);
+                var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
+
+                var row = AuditEntryBuilder.BuildRow(
+                    model.TenantMode,
+                    model.CompanyMode,
+                    tenantId,
+                    entryId,
+                    companyId,
+                    occurredAtUtc,
+                    actor,
+                    SpoAuditKind.Custom,
+                    custom.EntityId,
+                    custom.EntityName,
+                    custom.EntityKey,
+                    null,
+                    entryHash,
+                    transactionId,
+                    correlationId,
+                    customReason,
+                    clientInfo,
+                    onBehalfId,
+                    onBehalf,
+                    causationId: causationId);
+
+                if (async)
+                    await connection.InsertAsync(transaction, table, row, cancellationToken).ConfigureAwait(false);
+                else
+                    connection.Insert(transaction, table, row);
+            }
+        }
+    }
+
+    internal static DateTime WholeMicroseconds(DateTimeOffset utc)
+    {
+        var dt = utc.UtcDateTime;
+        return new DateTime(dt.Ticks - (dt.Ticks % 10), DateTimeKind.Utc);
+    }
+
+    /// <summary>A security audit event (denied save or lock timeout) to write outside the failed transaction (card P1.F15.5).</summary>
+    internal readonly record struct SecurityEvent(
+        SpoAuditKind Kind,
+        Guid EntityId,
+        string EntityName,
+        string? EntityKey,
+        Guid? CompanyId,
+        string? ReasonCode,
+        Guid? BlockCorrelationId);
+
+    /// <summary>
+    /// Writes one security audit event on <paramref name="connection"/> after the save/block transaction has ended (card P1.F15.5).
+    /// Never writes refused property values and never throws: any write failure is sent to <see cref="SpoModel.Trace"/> so the
+    /// caller always receives the original <c>SpoAccessDeniedException</c> or <c>SpoLockTimeoutException</c>.
+    /// </summary>
+    internal static ValueTask WriteSecurityEventAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        in SecurityEvent ev) =>
+        WriteSecurityEventsAsync(async, model, connection, context, systemReason, [ev]);
+
+    internal static async ValueTask WriteSecurityEventsAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        IReadOnlyList<SecurityEvent> events)
+    {
+        if (model.AuditTable is not { } table || events.Count == 0)
+            return;
+
+        try
+        {
+            var now = model.TimeProvider.GetUtcNow();
+            var occurredAtUtc = WholeMicroseconds(now);
+            var tenantId = context?.TenantId ?? Guid.Empty;
+            var actor = AuditEntryBuilder.ActorOf(context, systemReason);
+            var clientInfo = AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo);
+
+            ISpoTransaction? tx = null;
+            try
+            {
+                tx = async
+                    ? await connection.BeginTransactionAsync(CancellationToken.None).ConfigureAwait(false)
+                    : connection.BeginTransaction();
+
+                for (var i = 0; i < events.Count; i++)
+                {
+                    var ev = events[i];
+                    var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
+                    var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);
+                    var correlationId = AuditEntryBuilder.CorrelationOf(context, ev.BlockCorrelationId);
+                    var reason = AuditEntryBuilder.Sanitize(ev.ReasonCode, AuditTables.ReasonLength);
+
+                    var canonicalInput = new AuditCanonicalWriter.EntryInput(
+                        model.TenantMode,
+                        tenantId,
+                        entryId,
+                        model.CompanyMode ? ev.CompanyId : null,
+                        occurredAtUtc,
+                        null,
+                        actor,
+                        null,
+                        null,
+                        ev.Kind,
+                        ev.EntityId,
+                        ev.EntityName,
+                        ev.EntityKey,
+                        null,
+                        null,
+                        null,
+                        transactionId,
+                        correlationId,
+                        null,
+                        reason,
+                        clientInfo);
+                    var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
+
+                    var row = AuditEntryBuilder.BuildRow(
+                        model.TenantMode,
+                        model.CompanyMode,
+                        tenantId,
+                        entryId,
+                        ev.CompanyId,
+                        occurredAtUtc,
+                        actor,
+                        ev.Kind,
+                        ev.EntityId,
+                        ev.EntityName,
+                        ev.EntityKey,
+                        null,
+                        entryHash,
+                        transactionId,
+                        correlationId,
+                        reason,
+                        clientInfo);
+
+                    if (async)
+                        await connection.InsertAsync(tx, table, row, CancellationToken.None).ConfigureAwait(false);
+                    else
+                        connection.Insert(tx, table, row);
+                }
+
+                if (async)
+                    await tx.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+                else
+                    tx.Commit();
+            }
+            finally
+            {
+                if (tx is not null)
+                {
+                    if (async)
+                        await tx.DisposeAsync().ConfigureAwait(false);
+                    else
+                        tx.Dispose();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            model.Trace?.Error(Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommandFailed, null, ex.GetType());
+        }
+    }
+
+    /// <summary>
+    /// Writes one administrative/system audit entry (<c>LevelChanged</c>, <c>SystemWork</c>, <c>NumberAdministration</c>, etc.)
+    /// with <c>entry_hash</c> computed (D-92, card P1.F15.7). Uses <paramref name="transaction"/> if supplied, else opens a short transaction.
+    /// </summary>
+    internal static async ValueTask<Guid?> WriteAdminEntryAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoTransaction? transaction,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        SpoAuditKind kind,
+        Guid? entityId,
+        string? entityName,
+        string? entityKey,
+        string? reasonText,
+        CancellationToken cancellationToken)
+    {
+        if (model.AuditTable is not { } table)
+            return null;
+
+        var now = model.TimeProvider.GetUtcNow();
+        var occurredAtUtc = WholeMicroseconds(now);
+        var tenantId = context?.TenantId ?? Guid.Empty;
+        var companyId = model.CompanyMode ? context?.CurrentCompanyId : null;
+        var actor = AuditEntryBuilder.ActorOf(context, systemReason);
+        var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
+        var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);
+        var correlationId = AuditEntryBuilder.CorrelationOf(context, null);
+        var causationId = AuditEntryBuilder.CausationOf(context);
+        var reason = AuditEntryBuilder.Sanitize(reasonText, AuditTables.ReasonLength);
+        var clientInfo = AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo);
+
+        var canonicalInput = new AuditCanonicalWriter.EntryInput(
+            model.TenantMode,
+            tenantId,
+            entryId,
+            companyId,
+            occurredAtUtc,
+            null,
+            actor,
+            null,
+            null,
+            kind,
+            entityId,
+            entityName,
+            entityKey,
+            null,
+            null,
+            null,
+            transactionId,
+            correlationId,
+            causationId,
+            reason,
+            clientInfo);
+        var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
+
+        var row = AuditEntryBuilder.BuildRow(
+            model.TenantMode,
+            model.CompanyMode,
+            tenantId,
+            entryId,
+            companyId,
+            occurredAtUtc,
+            actor,
+            kind,
+            entityId,
+            entityName,
+            entityKey,
+            null,
+            entryHash,
+            transactionId,
+            correlationId,
+            reason,
+            clientInfo,
+            causationId: causationId);
+
+        if (transaction is not null)
+        {
+            if (async)
+                await connection.InsertAsync(transaction, table, row, cancellationToken).ConfigureAwait(false);
+            else
+                connection.Insert(transaction, table, row);
+            return entryId;
+        }
+
+        ISpoTransaction? ownedTx = null;
+        try
+        {
+            ownedTx = async
+                ? await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+                : connection.BeginTransaction();
+            if (async)
+                await connection.InsertAsync(ownedTx, table, row, cancellationToken).ConfigureAwait(false);
+            else
+                connection.Insert(ownedTx, table, row);
+            if (async)
+                await ownedTx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            else
+                ownedTx.Commit();
+            return entryId;
+        }
+        finally
+        {
+            if (ownedTx is not null)
+            {
+                if (async)
+                    await ownedTx.DisposeAsync().ConfigureAwait(false);
+                else
+                    ownedTx.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// At data-layer activation, compares each persistent entity's resolved audit level against its last recorded
+    /// <see cref="SpoAuditKind.LevelChanged"/> entry and writes a new entry whenever the level changed (D-92, card P1.F15.7).
+    /// </summary>
+    internal static async ValueTask RecordLevelChangesAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (model.AuditTable is not { } table || model.TenantMode)
+            return;
+
+        // Read existing LevelChanged rows ordered by occurred_at ascending so the last one per entity_id wins.
+        var query = new Frelis.SPO.Abstractions.Query.SpoQuery(
+            table,
+            new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.Kind, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, (int)SpoAuditKind.LevelChanged),
+            [new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.OccurredAt, false)],
+            null,
+            null);
+        var existingRows = async
+            ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
+            : connection.Query(query);
+
+        var entityIdIdx = ColumnIndexOf(table, AuditTables.EntityId);
+        var reasonIdx = ColumnIndexOf(table, AuditTables.Reason);
+        var lastLevelByEntity = new Dictionary<Guid, string>();
+        for (var i = 0; i < existingRows.Count; i++)
+        {
+            if (existingRows[i][entityIdIdx] is Guid eid && existingRows[i][reasonIdx] is string r)
+            {
+                var arrow = r.LastIndexOf(" -> ", StringComparison.Ordinal);
+                var recorded = arrow >= 0 ? r[(arrow + 4)..] : r;
+                lastLevelByEntity[eid] = recorded;
+            }
+        }
+
+        List<(Guid EntityId, string ClrName, string Reason)>? toWrite = null;
+        foreach (var entity in model.Entities)
+        {
+            if (!entity.IsPersistent)
+                continue;
+            var current = model.ResolveAuditLevel(entity).ToString();
+            if (lastLevelByEntity.TryGetValue(entity.Id.Value, out var previous))
+            {
+                if (!string.Equals(previous, current, StringComparison.Ordinal))
+                    (toWrite ??= []).Add((entity.Id.Value, entity.ClrName, $"{previous} -> {current}"));
+            }
+            else if (model.ResolveAuditLevel(entity) >= SpoAuditLevel.Changes)
+            {
+                (toWrite ??= []).Add((entity.Id.Value, entity.ClrName, $"None -> {current}"));
+            }
+        }
+
+        if (toWrite is null || toWrite.Count == 0)
+            return;
+
+        ISpoTransaction? tx = null;
+        try
+        {
+            tx = async
+                ? await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+                : connection.BeginTransaction();
+            for (var i = 0; i < toWrite.Count; i++)
+            {
+                var (eid, clrName, reason) = toWrite[i];
+                await WriteAdminEntryAsync(
+                    async, model, connection, tx, null, "activation",
+                    SpoAuditKind.LevelChanged, eid, clrName, null, reason, cancellationToken).ConfigureAwait(false);
+            }
+            if (async)
+                await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            else
+                tx.Commit();
+        }
+        finally
+        {
+            if (tx is not null)
+            {
+                if (async)
+                    await tx.DisposeAsync().ConfigureAwait(false);
+                else
+                    tx.Dispose();
+            }
+        }
+    }
+
+    private static int ColumnIndexOf(Frelis.SPO.Abstractions.Schema.SchemaTable table, string name)
+    {
+        for (var i = 0; i < table.Columns.Count; i++)
+            if (string.Equals(table.Columns[i].Name, name, StringComparison.Ordinal))
+                return i;
+        return -1;
+    }
+}

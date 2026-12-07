@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM (SELECT 1 AS [c] FROM [dbo].[QfNote] WHERE (([Id] IN (@p0, @p1, @p2, @p3)) AND (([CreatedBy] IS NOT NULL AND [CreatedBy] = @p4 AND DATALENGTH([CreatedBy]) = DATALENGTH(@p4)) AND ([Amount] < @p5)))) AS [t]

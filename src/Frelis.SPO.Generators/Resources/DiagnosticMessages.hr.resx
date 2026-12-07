@@ -1,0 +1,1126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SPO0001_Title" xml:space="preserve">
+    <value>Klasa entiteta mora biti partial</value>
+  </data>
+  <data name="SPO0001_Message" xml:space="preserve">
+    <value>Entitet '{0}' i svaka klasa koja je sadrži moraju biti deklarirani kao 'partial'</value>
+  </data>
+  <data name="SPO0002_Title" xml:space="preserve">
+    <value>ID entiteta nedostaje ili nije GUID</value>
+  </data>
+  <data name="SPO0002_Message" xml:space="preserve">
+    <value>Entitet '{0}' zahtijeva [SpoEntity] s nepraznim GUID nizom, na primjer [SpoEntity("{1}")]</value>
+  </data>
+  <data name="SPO0003_Title" xml:space="preserve">
+    <value>ID entiteta upotrijebljen dvaput</value>
+  </data>
+  <data name="SPO0003_Message" xml:space="preserve">
+    <value>ID {1} koristi više entiteta ili pogleda, uključujući '{0}'</value>
+  </data>
+  <data name="SPO0004_Title" xml:space="preserve">
+    <value>Neispravan broj [SpoField]</value>
+  </data>
+  <data name="SPO0004_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima [SpoField({1})]: {2}</value>
+  </data>
+  <data name="SPO0004_ReasonNotPositive" xml:space="preserve">
+    <value>broj mora biti pozitivan</value>
+  </data>
+  <data name="SPO0004_ReasonDuplicate" xml:space="preserve">
+    <value>broj je već upotrijebljen u ovom entitetu</value>
+  </data>
+  <data name="SPO0005_Title" xml:space="preserve">
+    <value>Nepodržani tip svojstva</value>
+  </data>
+  <data name="SPO0005_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima tip '{1}' koji nije podržan za trajnu pohranu</value>
+  </data>
+  <data name="SPO0006_Title" xml:space="preserve">
+    <value>Trajno svojstvo zahtijeva getter i setter</value>
+  </data>
+  <data name="SPO0006_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima [SpoField], ali nema getter ili setter, ili je setter samo init</value>
+  </data>
+  <data name="SPO0007_Title" xml:space="preserve">
+    <value>Generički entitet nije podržan</value>
+  </data>
+  <data name="SPO0007_Message" xml:space="preserve">
+    <value>Entitet '{0}' ili klasa koja ga sadrži je generička, što nije podržano</value>
+  </data>
+  <data name="SPO0008_Title" xml:space="preserve">
+    <value>Entitet mora biti klasa</value>
+  </data>
+  <data name="SPO0008_Message" xml:space="preserve">
+    <value>[SpoEntity] na '{0}' nije podržan: entitet može biti samo 'class', a ne record, struct ili record struct</value>
+  </data>
+  <data name="SPO0009_Title" xml:space="preserve">
+    <value>Nepodržani temeljni tip enumeracije</value>
+  </data>
+  <data name="SPO0009_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' je enumeracija s temeljnim tipom 'ulong' koji ne stane u 64-bitni stupac s predznakom</value>
+  </data>
+  <data name="SPO0010_Title" xml:space="preserve">
+    <value>Nepodržana osnovna klasa entiteta</value>
+  </data>
+  <data name="SPO0010_Message" xml:space="preserve">
+    <value>Entitet '{0}' nasljeđuje '{1}'; entitet mora izravno nasljeđivati SPOLiteObject&lt;TKey&gt;, SPOObject&lt;TKey&gt; ili SPOBaseObject</value>
+  </data>
+  <data name="SPO0011_Title" xml:space="preserve">
+    <value>Broj polja rezerviran za okvir</value>
+  </data>
+  <data name="SPO0011_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima [SpoField({1})]: brojevi od 1000000 nadalje rezervirani su za okvir</value>
+  </data>
+  <data name="SPO0012_Title" xml:space="preserve">
+    <value>Apstraktna klasa entiteta bez izvedene klase</value>
+  </data>
+  <data name="SPO0012_Message" xml:space="preserve">
+    <value>'{0}' je apstraktna [SpoEntity] klasa i nijedna klasa u ovom prevođenju ne nasljeđuje od nje; izvedene klase mogu biti u drugom sklopu, inače se klasa nikad ne sprema</value>
+  </data>
+  <data name="SPO0013_Title" xml:space="preserve">
+    <value>Član entiteta skriva član osnovne klase</value>
+  </data>
+  <data name="SPO0013_Message" xml:space="preserve">
+    <value>Član '{1}' entiteta '{0}' skriva član klase SPOBaseObject; preimenujte ga ili uklonite duplikat</value>
+  </data>
+  <data name="SPO0014_Title" xml:space="preserve">
+    <value>Klasa modula mora završavati s Module</value>
+  </data>
+  <data name="SPO0014_Message" xml:space="preserve">
+    <value>Klasa '{0}' implementira ISpoModule, pa njezin naziv mora završavati s 'Module'</value>
+  </data>
+  <data name="SPO0017_Title" xml:space="preserve">
+    <value>Ključ mora biti Guid, string, int ili long koji nije nullable</value>
+  </data>
+  <data name="SPO0017_Message" xml:space="preserve">
+    <value>Ključ '{1}' entiteta '{0}' ima tip '{2}'; ključ mora biti Guid, string, int ili long koji nije nullable</value>
+  </data>
+  <data name="SPO0025_Title" xml:space="preserve">
+    <value>Navigacijsko svojstvo mora biti partial</value>
+  </data>
+  <data name="SPO0025_Message" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' mora biti deklarirana kao 'partial' svojstvo kako bi je generator mogao implementirati</value>
+  </data>
+  <data name="SPO0029_Title" xml:space="preserve">
+    <value>Cilj asocijacije nije entitet</value>
+  </data>
+  <data name="SPO0029_Message" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' upućuje na tip '{2}' koji nije valjana [SpoEntity] klasa</value>
+  </data>
+  <data name="SPO0032_Title" xml:space="preserve">
+    <value>Nevaljana deklaracija navigacije</value>
+  </data>
+  <data name="SPO0032_Message" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' nije valjana: {2}</value>
+  </data>
+  <data name="SPO0032_ReasonMultiple" xml:space="preserve">
+    <value>nosi i [SpoAssociation] i [SpoKeyOf]</value>
+  </data>
+  <data name="SPO0032_ReasonStatic" xml:space="preserve">
+    <value>mora biti svojstvo instance bez static, virtual, override, abstract, sealed ili required</value>
+  </data>
+  <data name="SPO0032_ReasonAccessors" xml:space="preserve">
+    <value>kolekcija treba get i nema set</value>
+  </data>
+  <data name="SPO0034_Title" xml:space="preserve">
+    <value>Svojstvo za [SpoPrecision] mora biti tipa decimal</value>
+  </data>
+  <data name="SPO0034_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima [SpoPrecision], ali je tipa {1}; veličina vrijedi samo za decimal</value>
+  </data>
+  <data name="SPO0035_Title" xml:space="preserve">
+    <value>Preciznost ili skala u [SpoPrecision] izvan je raspona</value>
+  </data>
+  <data name="SPO0035_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima [SpoPrecision]({1}, {2}); preciznost mora biti od 1 do 29, a skala od 0 do preciznosti (najviše 28)</value>
+  </data>
+  <data name="SPO0036_Title" xml:space="preserve">
+    <value>Klasa s [SpoMigration] ne može se registrirati</value>
+  </data>
+  <data name="SPO0036_Message" xml:space="preserve">
+    <value>'{0}' ima [SpoMigration], ali {1}</value>
+  </data>
+  <data name="SPO0036_ReasonNotMigration" xml:space="preserve">
+    <value>ne nasljeđuje SpoMigration</value>
+  </data>
+  <data name="SPO0036_ReasonShape" xml:space="preserve">
+    <value>je apstraktna, statična ili generička; koristite konkretnu, negeneričku klasu</value>
+  </data>
+  <data name="SPO0036_ReasonConstructor" xml:space="preserve">
+    <value>nema dostupan konstruktor bez parametara ili sama klasa nije dostupna generiranom kodu</value>
+  </data>
+  <data name="SPO0037_Title" xml:space="preserve">
+    <value>Neispravni argumenti atributa [SpoMigration]</value>
+  </data>
+  <data name="SPO0037_Message" xml:space="preserve">
+    <value>Migracija '{0}': {1}</value>
+  </data>
+  <data name="SPO0037_ReasonStream" xml:space="preserve">
+    <value>tok ne smije biti prazan</value>
+  </data>
+  <data name="SPO0037_ReasonVersion" xml:space="preserve">
+    <value>verzija mora biti pozitivna</value>
+  </data>
+  <data name="SPO0037_ReasonName" xml:space="preserve">
+    <value>naziv ne smije biti prazan</value>
+  </data>
+  <data name="SPO0037_ReasonAfter" xml:space="preserve">
+    <value>After mora biti zapisan kao tok:verzija s pozitivnom verzijom</value>
+  </data>
+  <data name="SPO0038_Title" xml:space="preserve">
+    <value>Dvije migracije jednog toka imaju istu verziju</value>
+  </data>
+  <data name="SPO0038_Message" xml:space="preserve">
+    <value>Migracija '{0}' ponavlja verziju {2} toka '{1}'; verzija je jedinstvena unutar svojeg toka</value>
+  </data>
+  <data name="SPO0039_Title" xml:space="preserve">
+    <value>[SpoEnumFormat] nije valjan za ovo svojstvo</value>
+  </data>
+  <data name="SPO0039_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' ima [SpoEnumFormat], ali je tipa {1} ili format nije definiran; format vrijedi samo za enum svojstvo s definiranim SpoEnumFormat</value>
+  </data>
+  <data name="SPO0041_Title" xml:space="preserve">
+    <value>[SpoSoftDelete], [SpoVersioning] ili naziv sistemskog stupca na lite entitetu</value>
+  </data>
+  <data name="SPO0041_Message" xml:space="preserve">
+    <value>Entitet '{0}' nasljeđuje SPOLiteObject&lt;TKey&gt;, koji ima samo Id, pa '{1}' nema na što djelovati; uklonite ga ili nasljeđujte SPOObject&lt;TKey&gt;</value>
+  </data>
+  <data name="SPO0042_Title" xml:space="preserve">
+    <value>Promjene perzistentnog svojstva se ne prate</value>
+  </data>
+  <data name="SPO0042_Message" xml:space="preserve">
+    <value>Promjene od '{0}.{1}' se ne prate i nikad se ne spremaju: učinite svojstvo partial (automatsko svojstvo zadržava inicijalizator) ili neka njegov setter pozove SetPropertyValue za '{1}', na primjer SetPropertyValue(nameof({1}), ref field, value)</value>
+  </data>
+  <data name="SPO0054_Title" xml:space="preserve">
+    <value>Lock na hooku koji nije poslužiteljski hook spremanja</value>
+  </data>
+  <data name="SPO0054_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima [SpoHook(Lock = …)], ali zaključavanje se uzima samo za OnSavingServer ili OnSavingServerAsync na hooku koji se izvodi na poslužitelju; uklonite Lock ili ga premjestite na poslužiteljski hook spremanja</value>
+  </data>
+  <data name="SPO0044_Title" xml:space="preserve">
+    <value>Hook životnog ciklusa nadjačava samo asinkroni oblik</value>
+  </data>
+  <data name="SPO0044_Message" xml:space="preserve">
+    <value>'{0}' nadjačava '{1}', ali ne i '{2}': sinkroni commit poziva samo '{2}' i odbija ovu klasu; nadjačajte i '{2}' ili radite commit samo asinkrono</value>
+  </data>
+  <data name="SPO0043_Title" xml:space="preserve">
+    <value>ID entiteta već se koristi u referenciranom sklopu</value>
+  </data>
+  <data name="SPO0043_Message" xml:space="preserve">
+    <value>'{0}' koristi ID '{1}', koji već koristi '{2}' u referenciranom sklopu '{3}'. Jednom od njih dodijelite novi ID.</value>
+  </data>
+  <data name="SPO0045_Title" xml:space="preserve">
+    <value>Dva referencirana sklopa koriste isti ID entiteta</value>
+  </data>
+  <data name="SPO0045_Message" xml:space="preserve">
+    <value>ID entiteta '{0}' koriste '{1}' u sklopu '{2}' i '{3}' u sklopu '{4}'; ne mogu se registrirati u istom modelu; ako se nikad ne registriraju zajedno, potisnite ovo upozorenje s NoWarn</value>
+  </data>
+  <data name="SPO0046_Title" xml:space="preserve">
+    <value>[DefaultProperty] navodi člana koji nije perzistentno svojstvo</value>
+  </data>
+  <data name="SPO0046_Message" xml:space="preserve">
+    <value>[DefaultProperty] na '{0}' navodi '{1}', što nije perzistentno svojstvo klase ni njezinih baznih klasa; navedite svojstvo s [SpoField]</value>
+  </data>
+  <data name="SPO0047_Title" xml:space="preserve">
+    <value>Objekt entiteta stvara se s new</value>
+  </data>
+  <data name="SPO0047_Message" xml:space="preserve">
+    <value>'{0}' se stvara s 'new': takav objekt ne pripada nijednom ObjectSpaceu i nikad se ne prati ni ne sprema; koristite CreateObject&lt;{0}&gt;() na ObjectSpaceu</value>
+  </data>
+  <data name="SPO0032_ReasonCollectionField" xml:space="preserve">
+    <value>kolekcija nema stupac i ne dobiva [SpoField]; broj polja pripada referenci na drugom kraju</value>
+  </data>
+  <data name="SPO0032_ReasonAggregated" xml:space="preserve">
+    <value>[SpoAggregated] treba [SpoAssociation] na istom svojstvu</value>
+  </data>
+  <data name="SPO0032_ReasonName" xml:space="preserve">
+    <value>naziv asocijacije ne smije biti prazan</value>
+  </data>
+  <data name="SPO0048_Title" xml:space="preserve">
+    <value>Kolekcija bez reference u drugoj klasi</value>
+  </data>
+  <data name="SPO0048_Message" xml:space="preserve">
+    <value>Kolekcija '{1}' entiteta '{0}' nema drugi kraj: '{3}' ne deklarira ni referencu na '{0}' s [SpoField] i [SpoAssociation("{2}")] ni kolekciju od '{0}' s tim nazivom asocijacije</value>
+  </data>
+  <data name="SPO0049_Title" xml:space="preserve">
+    <value>Naziv asocijacije upotrijebljen dvaput u jednoj klasi</value>
+  </data>
+  <data name="SPO0049_Message" xml:space="preserve">
+    <value>Svojstvo '{1}' entiteta '{0}' koristi naziv asocijacije '{2}' koji '{3}' već koristi; klasa ima jedan kraj asocijacije, ili oba kraja kad je asocirana sama sa sobom</value>
+  </data>
+  <data name="SPO0050_Title" xml:space="preserve">
+    <value>Nevaljano [SpoKeyOf] svojstvo</value>
+  </data>
+  <data name="SPO0050_Message" xml:space="preserve">
+    <value>Svojstvo ključa '{1}' entiteta '{0}' za referencu '{2}' nije valjano: {3}</value>
+  </data>
+  <data name="SPO0050_ReasonNotReference" xml:space="preserve">
+    <value>navedeno svojstvo nije referenca ove klase ([SpoField] i [SpoAssociation] na svojstvu čiji je tip entitet)</value>
+  </data>
+  <data name="SPO0050_ReasonType" xml:space="preserve">
+    <value>njegov tip mora biti tip ključa cilja reference, nullable točno onda kad je i referenca</value>
+  </data>
+  <data name="SPO0050_ReasonAccessors" xml:space="preserve">
+    <value>mora biti 'partial' svojstvo instance samo s get i bez [SpoField]</value>
+  </data>
+  <data name="SPO0050_ReasonDuplicate" xml:space="preserve">
+    <value>referenca već ima svojstvo ključa</value>
+  </data>
+  <data name="SPO0051_Title" xml:space="preserve">
+    <value>Unique na kolekciji</value>
+  </data>
+  <data name="SPO0051_Message" xml:space="preserve">
+    <value>Kolekcija '{1}' entiteta '{0}' postavlja Unique; Unique pripada referenci asocijacije jedan-na-jedan</value>
+  </data>
+  <data name="SPO0052_Title" xml:space="preserve">
+    <value>Referenca bez [SpoField]</value>
+  </data>
+  <data name="SPO0052_Message" xml:space="preserve">
+    <value>Referenca '{1}' entiteta '{0}' treba [SpoField] s brojem polja: svojstvo reference je spremljeno polje</value>
+  </data>
+  <data name="SPO0053_Title" xml:space="preserve">
+    <value>Tip ključa cilja asocijacije nije poznat</value>
+  </data>
+  <data name="SPO0053_Message" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' upućuje na '{2}', čiji se tip ključa ne može odrediti: klasa mora izravno nasljeđivati SPOLiteObject&lt;TKey&gt;, SPOObject&lt;TKey&gt; ili SPOBaseObject s ključem tipa Guid, string, int ili long</value>
+  </data>
+  <data name="SPO0055_Title" xml:space="preserve">
+    <value>[SpoIndex] navodi član koji nije perzistentno svojstvo</value>
+  </data>
+  <data name="SPO0055_Message" xml:space="preserve">
+    <value>[SpoIndex] na '{0}' navodi '{1}', što nije perzistentno svojstvo klase ni njezinih baznih klasa; navedite svojstvo s [SpoField]</value>
+  </data>
+  <data name="SPO0056_Title" xml:space="preserve">
+    <value>[SpoIndex] navodi svojstvo dvaput</value>
+  </data>
+  <data name="SPO0056_Message" xml:space="preserve">
+    <value>[SpoIndex] na '{0}' navodi '{1}' dvaput; stupac može biti u indeksu samo jednom</value>
+  </data>
+  <data name="SPO0057_Title" xml:space="preserve">
+    <value>Dva indeksa s istim imenom</value>
+  </data>
+  <data name="SPO0057_Message" xml:space="preserve">
+    <value>'{0}' deklarira dva indeksa s imenom '{1}'; dajte svakom [SpoIndex] vlastiti Name ili izostavite Name</value>
+  </data>
+  <data name="SPO0058_Title" xml:space="preserve">
+    <value>[SpoIndex] bez svojstva</value>
+  </data>
+  <data name="SPO0058_Message" xml:space="preserve">
+    <value>[SpoIndex] na '{0}' ne navodi nijedno svojstvo; navedite barem jedno perzistentno svojstvo</value>
+  </data>
+  <data name="SPO0059_Title" xml:space="preserve">
+    <value>NotDeleted na klasi bez mekog brisanja</value>
+  </data>
+  <data name="SPO0059_Message" xml:space="preserve">
+    <value>[SpoIndex] na '{0}' ima Condition = NotDeleted, ali klasa nema meko brisanje; uklonite uvjet ili koristite klasu s mekim brisanjem</value>
+  </data>
+  <data name="SPO0060_Title" xml:space="preserve">
+    <value>[SpoMaxLength] na svojstvu koje nije string</value>
+  </data>
+  <data name="SPO0060_Message" xml:space="preserve">
+    <value>[SpoMaxLength] se odnosi na '{0}', što je '{1}', a ne string; stavite ga na string svojstvo ili na klasu čiji je Id string</value>
+  </data>
+  <data name="SPO0061_Title" xml:space="preserve">
+    <value>[SpoMaxLength]: duljina izvan raspona</value>
+  </data>
+  <data name="SPO0061_Message" xml:space="preserve">
+    <value>[SpoMaxLength] na '{0}' ima duljinu {1}; duljina je od 1 do 1073741823</value>
+  </data>
+  <data name="SPO0062_Title" xml:space="preserve">
+    <value>[SpoSequential] na svojstvu koje nije int ni long</value>
+  </data>
+  <data name="SPO0062_Message" xml:space="preserve">
+    <value>[SpoSequential] na '{0}.{1}' treba int, long ili njihov nullable oblik; svojstvo je '{2}'</value>
+  </data>
+  <data name="SPO0063_Title" xml:space="preserve">
+    <value>[SpoSequential] na svojstvu koje nije polje klase</value>
+  </data>
+  <data name="SPO0063_Message" xml:space="preserve">
+    <value>[SpoSequential] na '{0}.{1}': redni broj je pohranjeno polje klase s [SpoField]; ne može biti Id, [SpoKeyOf] svojstvo ni svojstvo koje se ne pohranjuje</value>
+  </data>
+  <data name="SPO0064_Title" xml:space="preserve">
+    <value>SeriesBy navodi svojstvo koje nije pohranjeno polje</value>
+  </data>
+  <data name="SPO0064_Message" xml:space="preserve">
+    <value>SeriesBy od '{0}.{1}' navodi '{2}', što nije pohranjeno polje klase; navedite svojstvo s [SpoField]</value>
+  </data>
+  <data name="SPO0065_Title" xml:space="preserve">
+    <value>SeriesBy navodi nullable svojstvo ili svojstvo nepodržanog tipa</value>
+  </data>
+  <data name="SPO0065_Message" xml:space="preserve">
+    <value>SeriesBy od '{0}.{1}' navodi '{2}', koje je nullable ili je tipa koji serija ne može koristiti; polje serije je string, bool, int, long, Guid, DateOnly ili enum koji nije nullable</value>
+  </data>
+  <data name="SPO0066_Title" xml:space="preserve">
+    <value>SeriesBy navodi svojstvo dvaput ili sam broj</value>
+  </data>
+  <data name="SPO0066_Message" xml:space="preserve">
+    <value>SeriesBy od '{0}.{1}' navodi '{2}' dvaput ili navodi samo redno svojstvo; navedite svako polje serije jednom</value>
+  </data>
+  <data name="SPO0067_Title" xml:space="preserve">
+    <value>SeriesBy navodi više od četiri svojstva</value>
+  </data>
+  <data name="SPO0067_Message" xml:space="preserve">
+    <value>SeriesBy od '{0}.{1}' navodi {2} svojstava; serija ima najviše četiri polja</value>
+  </data>
+  <data name="SPO0068_Title" xml:space="preserve">
+    <value>AssignWhen ne navodi bool svojstvo</value>
+  </data>
+  <data name="SPO0068_Message" xml:space="preserve">
+    <value>AssignWhen od '{0}.{1}' navodi '{2}', što nije čitljivo bool svojstvo klase; navedite bool svojstvo</value>
+  </data>
+  <data name="SPO0069_Title" xml:space="preserve">
+    <value>Klasa koja nije u vlasništvu tvrtke referencira klasu u vlasništvu tvrtke</value>
+  </data>
+  <data name="SPO0069_Message" xml:space="preserve">
+    <value>'{0}.{1}' referencira '{2}', koja je u vlasništvu tvrtke, ali '{0}' nije; označite '{0}' s [SpoCompanyOwned] ili uklonite referencu</value>
+  </data>
+  <data name="SPO0070_Title" xml:space="preserve">
+    <value>Veza više-prema-više spaja klasu u vlasništvu tvrtke s klasom koja to nije</value>
+  </data>
+  <data name="SPO0070_Message" xml:space="preserve">
+    <value>Veza više-prema-više '{0}.{1}' spaja '{0}' i '{2}', od kojih je samo jedna u vlasništvu tvrtke; označite obje s [SpoCompanyOwned] ili nijednu</value>
+  </data>
+  <data name="SPO0071_Title" xml:space="preserve">
+    <value>Ime globalnog filtra upita upotrijebljeno je dvaput u lancu klasa</value>
+  </data>
+  <data name="SPO0071_Message" xml:space="preserve">
+    <value>Ime globalnog filtra upita '{1}' upotrijebljeno je dvaput u '{0}' ili njezinim osnovnim klasama; ime je jedinstveno u lancu klasa</value>
+  </data>
+  <data name="SPO0072_Title" xml:space="preserve">
+    <value>[SpoGlobalFilter] nije na statičkom svojstvu tipa SpoFilter</value>
+  </data>
+  <data name="SPO0072_Message" xml:space="preserve">
+    <value>[SpoGlobalFilter] na '{0}.{1}' traži statičko svojstvo s getterom koje vraća SpoFilter</value>
+  </data>
+  <data name="SPO0073_Title" xml:space="preserve">
+    <value>Globalni filtar upita nema ime</value>
+  </data>
+  <data name="SPO0073_Message" xml:space="preserve">
+    <value>[SpoGlobalFilter] na '{0}.{1}' traži ime koje nije prazno</value>
+  </data>
+  <data name="SPO0074_Title" xml:space="preserve">
+    <value>Tip [SpoSqlResult] nije parcijalna klasa ili record najviše razine bez generika</value>
+  </data>
+  <data name="SPO0074_Message" xml:space="preserve">
+    <value>'{0}' je označen s [SpoSqlResult], ali mora biti parcijalna, neapstraktna klasa ili record bez generika i bez ugniježđivanja</value>
+  </data>
+  <data name="SPO0075_Title" xml:space="preserve">
+    <value>Član [SpoSqlResult] nema podržani skalarni tip</value>
+  </data>
+  <data name="SPO0075_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima tip '{2}' koji rezultat sirovog SQL-a ne može držati; koristite bool, int, long, double, decimal, string, Guid, DateTime, DateTimeOffset, DateOnly, TimeOnly ili byte[] (nullable ili ne)</value>
+  </data>
+  <data name="SPO0076_Title" xml:space="preserve">
+    <value>Tip [SpoSqlResult] nema upotrebljiv konstruktor</value>
+  </data>
+  <data name="SPO0076_Message" xml:space="preserve">
+    <value>'{0}' treba jedan javni konstruktor s parametrima (primarni konstruktor recorda) ili javni konstruktor bez parametara s javnim svojstvima koja se mogu postaviti</value>
+  </data>
+  <data name="SPO0077_Title" xml:space="preserve">
+    <value>Preopterećenje string poziva sirovog SQL-a dobiva tekst u koji su umiješane vrijednosti</value>
+  </data>
+  <data name="SPO0077_Message" xml:space="preserve">
+    <value>'{0}' dobiva SQL tekst složen od vrijednosti (spajanje, interpolirani string pretvoren u string, string.Format ili string.Concat); proslijedite vrijednosti kao imenovane parametre (@name uz SpoSqlParameters) ili pozovite preopterećenje koje izravno prima interpolirani string, u kojem je svaka vrijednost parametar</value>
+  </data>
+  <data name="SPO0078_Title" xml:space="preserve">
+    <value>Izvedena trajna klasa treba [SpoMapInheritance]</value>
+  </data>
+  <data name="SPO0078_Message" xml:space="preserve">
+    <value>'{0}' nasljeđuje trajnu klasu '{1}' i mora reći gdje se spremaju njezina polja: [SpoMapInheritance(SpoInheritance.ParentTable)] ili [SpoMapInheritance(SpoInheritance.OwnTable)]</value>
+  </data>
+  <data name="SPO0079_Title" xml:space="preserve">
+    <value>Postavke cijele hijerarhije pripadaju korijenu</value>
+  </data>
+  <data name="SPO0079_Message" xml:space="preserve">
+    <value>'{0}' nasljeđuje trajnu klasu i nosi {1}; te se postavke rade jednom na korijenu hijerarhije i vrijede za svaku klasu u njoj</value>
+  </data>
+  <data name="SPO0080_Title" xml:space="preserve">
+    <value>Broj polja već je upotrijebljen u hijerarhiji</value>
+  </data>
+  <data name="SPO0080_Message" xml:space="preserve">
+    <value>Broj polja {1} klase '{0}' već koristi lanac roditelja ('{2}'); brojevi polja jedinstveni su u cijeloj hijerarhiji</value>
+  </data>
+  <data name="SPO0081_Title" xml:space="preserve">
+    <value>Klasa entiteta ne smije biti statička</value>
+  </data>
+  <data name="SPO0081_Message" xml:space="preserve">
+    <value>[SpoEntity] na '{0}' nije podržan: statička klasa ne može biti entitet</value>
+  </data>
+  <data name="SPO0082_Title" xml:space="preserve">
+    <value>Nevaljana [SpoBaseClass] klasa</value>
+  </data>
+  <data name="SPO0082_Message" xml:space="preserve">
+    <value>'{0}' ima [SpoBaseClass] i mora biti apstraktna, negenerička klasa (i partial, kao svaka klasa u koju generator piše)</value>
+  </data>
+  <data name="SPO0083_Title" xml:space="preserve">
+    <value>[SpoBaseClass] klasa ne smije nositi ovo</value>
+  </data>
+  <data name="SPO0083_Message" xml:space="preserve">
+    <value>'{0}' ima [SpoBaseClass] i ne smije nositi {1}; osnovna klasa sadrži samo obična polja, bez tablice, postavki i asocijacija</value>
+  </data>
+  <data name="SPO0084_Title" xml:space="preserve">
+    <value>[SpoBaseClass] klasa stoji iznad korijena</value>
+  </data>
+  <data name="SPO0084_Message" xml:space="preserve">
+    <value>'{0}' ima [SpoBaseClass] i nasljeđuje trajnu klasu '{1}'; osnovna klasa nasljeđuje osnovnu klasu okvira ili drugu [SpoBaseClass] klasu, nikad entitet</value>
+  </data>
+  <data name="SPO0085_Title" xml:space="preserve">
+    <value>Broj polja manji od 1000 ispod FrankenSPO klase</value>
+  </data>
+  <data name="SPO0085_Message" xml:space="preserve">
+    <value>Polje '{0}' koristi broj {1}, ali je '{2}' FrankenSPO klasa koju aplikacije smiju proširiti i rezervira 1 do 999; vlastita polja aplikacije počinju od 1000</value>
+  </data>
+  <data name="SPO0086_Title" xml:space="preserve">
+    <value>SeriesBy navodi polje spremljeno u drugoj tablici hijerarhije</value>
+  </data>
+  <data name="SPO0086_Message" xml:space="preserve">
+    <value>SeriesBy od '{0}.{1}' navodi '{2}', koje je spremljeno u tablici klase '{3}', a broj u tablici klase '{4}'; broj i njegova polja serije spremaju se u jednu tablicu</value>
+  </data>
+  <data name="SPO0087_Title" xml:space="preserve">
+    <value>Neispravan složeni tip vrijednosti</value>
+  </data>
+  <data name="SPO0087_Message" xml:space="preserve">
+    <value>Tip vrijednosti '{0}' koji koristi '{2}' nije ispravan kod '{1}': {3}</value>
+  </data>
+  <data name="SPO0087_ReasonShape" xml:space="preserve">
+    <value>tip vrijednosti je readonly record struct ili zapečaćena record klasa bez parametara tipa</value>
+  </data>
+  <data name="SPO0087_ReasonNumber" xml:space="preserve">
+    <value>član treba [SpoField] broj od 1 do 999 koji nijedan drugi član tipa vrijednosti ne koristi</value>
+  </data>
+  <data name="SPO0087_ReasonMutable" xml:space="preserve">
+    <value>član nema init pristupnik; članovi su samo init (pozicijski parametar recorda jest), da se vrijednost nikad ne mijenja na mjestu i da je generirani kod može stvoriti</value>
+  </data>
+  <data name="SPO0087_ReasonNoMembers" xml:space="preserve">
+    <value>nema nijednog člana s [SpoField]</value>
+  </data>
+  <data name="SPO0088_Title" xml:space="preserve">
+    <value>Nepodržan član složenog tipa vrijednosti</value>
+  </data>
+  <data name="SPO0088_Message" xml:space="preserve">
+    <value>Član '{1}' tipa vrijednosti '{0}' (koristi ga '{2}') ne može se pohraniti: {3}</value>
+  </data>
+  <data name="SPO0088_ReasonType" xml:space="preserve">
+    <value>njegov tip nije jedan od skalarnih tipova koje polje entiteta smije imati</value>
+  </data>
+  <data name="SPO0088_ReasonReference" xml:space="preserve">
+    <value>tip vrijednosti ne sadrži reference na entitete</value>
+  </data>
+  <data name="SPO0088_ReasonCollection" xml:space="preserve">
+    <value>tip vrijednosti ne sadrži kolekcije</value>
+  </data>
+  <data name="SPO0088_ReasonNested" xml:space="preserve">
+    <value>tip vrijednosti unutar tipa vrijednosti nije podržan u ovoj verziji</value>
+  </data>
+  <data name="SPO0088_ReasonSequential" xml:space="preserve">
+    <value>tip vrijednosti nema sekvencijalnih članova</value>
+  </data>
+  <data name="SPO0088_ReasonKey" xml:space="preserve">
+    <value>tip vrijednosti nema članova ključa</value>
+  </data>
+  <data name="SPO0089_Title" xml:space="preserve">
+    <value>Svojstvo tipa vrijednosti koje može biti null treba obavezan član</value>
+  </data>
+  <data name="SPO0089_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' može biti null, ali tip vrijednosti '{1}' nema člana koji ne smije biti null; dodajte ga da null i vrijednost sa svim praznim članovima ostanu razlikovni</value>
+  </data>
+  <data name="SPO0090_Title" xml:space="preserve">
+    <value>CommitChanges se izvršava u svakom prolazu petlje</value>
+  </data>
+  <data name="SPO0090_Message" xml:space="preserve">
+    <value>'{0}' se poziva u tijelu petlje pa je svaki prolaz jedna transakcija i jedno izvođenje hookova; izmijenite objekte u petlji i potvrdite jednom nakon nje, ili petlju izvedite u bloku ExecuteInTransaction</value>
+  </data>
+  <data name="SPO0091_Title" xml:space="preserve">
+    <value>Definicija kolekcije u poslužiteljskom načinu straniči ili materijalizira upit</value>
+  </data>
+  <data name="SPO0091_Message" xml:space="preserve">
+    <value>Definicija CreateServerCollection poziva '{0}'; kolekcija sama straniči pa definicija smije samo filtrirati, sortirati i uključivati (Skip, Take, ToPage ili ToList prvo bi učitao sve retke ili bi bio odbijen)</value>
+  </data>
+  <data name="SPO0092_Title" xml:space="preserve">
+    <value>Indeks sadrži tekstni stupac bez duljine</value>
+  </data>
+  <data name="SPO0092_Message" xml:space="preserve">
+    <value>Indeks od '{0}' sadrži tekstni stupac '{1}' bez [SpoMaxLength]; SQL Server ga sprema kao nvarchar(max) i ne može ga indeksirati (aktivacija na SQL Serveru ne uspijeva sa SPO1122). Dodajte [SpoMaxLength(n)] svojstvu ili uklonite stupac iz indeksa</value>
+  </data>
+  <data name="SPO0093_Title" xml:space="preserve">
+    <value>Kolekcija u indeksu</value>
+  </data>
+  <data name="SPO0093_Message" xml:space="preserve">
+    <value>[SpoIndex] na '{0}' navodi kolekciju '{1}', koja nema stupac; navedite umjesto toga referencu druge klase ili polje ove klase</value>
+  </data>
+  <data name="SPO0094_Title" xml:space="preserve">
+    <value>Index = false na kolekciji ili jedinstvenoj referenci</value>
+  </data>
+  <data name="SPO0094_Message" xml:space="preserve">
+    <value>Asocijacija '{1}' entiteta '{0}' postavlja Index = false, što smije samo nejedinstvena referenca: kolekcija nema stupac, a indeks reference jedan-na-jedan je njezino ograničenje</value>
+  </data>
+  <data name="SPO0095_Title" xml:space="preserve">
+    <value>Referenca prosljeđuje SetPropertyValue po ref nešto što nije polje njezine klase</value>
+  </data>
+  <data name="SPO0095_Message" xml:space="preserve">
+    <value>Referenca '{1}' entiteta '{0}' prosljeđuje SetPropertyValue po ref argument koji nije (nepromjenjivo) instancijsko polje iste klase s tipom svojstva: koristite polje koje drži cilj, čitajte je s GetPropertyValue&lt;T&gt;(nameof({1})) i postavljajte sa SetPropertyValue(nameof({1}), value), ili je deklarirajte kao 'partial' svojstvo</value>
+  </data>
+  <data name="SPO0096_Title" xml:space="preserve">
+    <value>Ručno napisana navigacija ne ide kroz pristupne metode osnovne klase</value>
+  </data>
+  <data name="SPO0096_Message" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' napisana je ručno, ali ne ide kroz osnovnu klasu: getter kolekcije vraća GetCollection&lt;T&gt;(nameof({1})); getter reference vraća GetPropertyValue&lt;T&gt;(nameof({1})), a njezin setter poziva SetPropertyValue(nameof({1}), value). Ili je deklarirajte kao 'partial' svojstvo</value>
+  </data>
+  <data name="SPO0098_Title" xml:space="preserve">
+    <value>Nevaljana klasa pogleda</value>
+  </data>
+  <data name="SPO0098_Message" xml:space="preserve">
+    <value>Pogled '{0}' mora biti konkretna, negenerička parcijalna klasa s konstruktorom bez parametara, bez deklariranih članova Id ili SpoMetadata</value>
+  </data>
+  <data name="SPO0099_Title" xml:space="preserve">
+    <value>Nevaljana bazna klasa pogleda</value>
+  </data>
+  <data name="SPO0099_Message" xml:space="preserve">
+    <value>Pogled '{0}' mora izravno nasljeđivati SPOBaseView ili SPOBaseView&lt;TKey&gt; s ključem tipa Guid, string, int ili long koji ne dopušta null</value>
+  </data>
+  <data name="SPO0100_Title" xml:space="preserve">
+    <value>Nevaljani ID pogleda</value>
+  </data>
+  <data name="SPO0100_Message" xml:space="preserve">
+    <value>Pogled '{0}' mora deklarirati GUID različit od praznog u atributu [SpoView]</value>
+  </data>
+  <data name="SPO0101_Title" xml:space="preserve">
+    <value>Nevaljano svojstvo pogleda</value>
+  </data>
+  <data name="SPO0101_Message" xml:space="preserve">
+    <value>Svojstvo '{1}' pogleda '{0}' mora biti podržani skalarni tip deklariran kao partial s pristupnicima get i init</value>
+  </data>
+  <data name="SPO0102_Title" xml:space="preserve">
+    <value>Nevaljana definicija pogleda</value>
+  </data>
+  <data name="SPO0102_Message" xml:space="preserve">
+    <value>Pogled '{0}' mora implementirati ISpoView&lt;TSelf&gt;.Define izrazom ili jednom naredbom return</value>
+  </data>
+  <data name="SPO0103_Title" xml:space="preserve">
+    <value>Nevaljana projekcija pogleda</value>
+  </data>
+  <data name="SPO0103_Message" xml:space="preserve">
+    <value>Define za pogled '{0}' mora završiti pozivom Queryable.Select s inicijalizatorom objekta tipa pogleda</value>
+  </data>
+  <data name="SPO0104_Title" xml:space="preserve">
+    <value>Nedostaje ključ pogleda ili dopušta null</value>
+  </data>
+  <data name="SPO0104_Message" xml:space="preserve">
+    <value>Projekcija pogleda '{0}' mora dodijeliti svojstvu Id izraz ključa koji ne dopušta null</value>
+  </data>
+  <data name="SPO0105_Title" xml:space="preserve">
+    <value>Nevaljana dodjela svojstva pogleda</value>
+  </data>
+  <data name="SPO0105_Message" xml:space="preserve">
+    <value>Projekcija pogleda '{0}' mora dodijeliti svako svojstvo pogleda točno jednom. Provjerite '{1}'</value>
+  </data>
+  <data name="SPO0106_Title" xml:space="preserve">
+    <value>Uhvaćena vrijednost u definiciji pogleda</value>
+  </data>
+  <data name="SPO0106_Message" xml:space="preserve">
+    <value>Define za pogled '{0}' ne smije hvatati lokalne varijable, parametre ni članove instance. Provjerite '{1}'</value>
+  </data>
+  <data name="SPO0107_Title" xml:space="preserve">
+    <value>Nekonstantna vrijednost u definiciji pogleda</value>
+  </data>
+  <data name="SPO0107_Message" xml:space="preserve">
+    <value>Define za pogled '{0}' mora za konstante koristiti literale, const polja ili članove enumeracije. Provjerite '{1}'</value>
+  </data>
+  <data name="SPO0097_Title" xml:space="preserve">
+    <value>Datoteka registra identifikatora neispravna je</value>
+  </data>
+  <data name="SPO0097_Message" xml:space="preserve">
+    <value>Datoteka registra identifikatora 'spo-ids.json' neispravna je: {0}. Registar nije pročitan; ispravite datoteku ili postavite MSBuild svojstvo SpoIdRegistry na Off da biste je zanemarili</value>
+  </data>
+  <data name="SPO0097_ReasonHeader" xml:space="preserve">
+    <value>datoteka ne počinje s '{"version":1,"records":['</value>
+  </data>
+  <data name="SPO0097_ReasonClosed" xml:space="preserve">
+    <value>datoteka završava prije nego što se popis zapisa i objekt zatvore</value>
+  </data>
+  <data name="SPO0097_ReasonSeparator" xml:space="preserve">
+    <value>iza zapisa ne slijedi ',' ili ']'</value>
+  </data>
+  <data name="SPO0097_ReasonTrailing" xml:space="preserve">
+    <value>iza zatvarajuće '}' datoteke slijedi tekst</value>
+  </data>
+  <data name="SPO0097_ReasonRecord" xml:space="preserve">
+    <value>zapis nije objekt od '{' i '}' s ključem i vrijednošću</value>
+  </data>
+  <data name="SPO0097_ReasonKey" xml:space="preserve">
+    <value>zapis imenuje ključ koji njegova vrsta nema, ili isti ključ dvaput</value>
+  </data>
+  <data name="SPO0097_ReasonString" xml:space="preserve">
+    <value>vrijednost niza znakova nije zatvorena, ili njezin escape nije jedan od JSON escapeova</value>
+  </data>
+  <data name="SPO0097_ReasonValue" xml:space="preserve">
+    <value>vrijednost nije niz znakova, broj ili null koji njezin ključ zahtijeva</value>
+  </data>
+  <data name="SPO0097_ReasonKind" xml:space="preserve">
+    <value>vrsta ('kind') zapisa nije 'entity' ili 'field'</value>
+  </data>
+  <data name="SPO0097_ReasonMissing" xml:space="preserve">
+    <value>zapis ne imenuje svaki ključ svoje vrste</value>
+  </data>
+  <data name="SPO0097_ReasonId" xml:space="preserve">
+    <value>'id' zapisa entiteta nije GUID, ili nije 'clr:' + ime klase</value>
+  </data>
+  <data name="SPO0097_ReasonNumber" xml:space="preserve">
+    <value>'number' zapisa polja nije pozitivni cijeli broj</value>
+  </data>
+  <data name="SPO0097_ReasonStatus" xml:space="preserve">
+    <value>status ('status') zapisa nije 'active' ili 'retired'</value>
+  </data>
+  <data name="SPO0097_ReasonDate" xml:space="preserve">
+    <value>datum nije točno u obliku 'yyyy-MM-dd'</value>
+  </data>
+  <data name="SPO0108_Title" xml:space="preserve">
+    <value>Ključ se ne može šifrirati</value>
+  </data>
+  <data name="SPO0108_Message" xml:space="preserve">
+    <value>'{0}.{1}' ne smije imati [SpoGdpr] ni [SpoPrivacy]: ključ određuje redak i ne šifrira se</value>
+  </data>
+  <data name="SPO0109_Title" xml:space="preserve">
+    <value>Referenca ili svojstvo ključa ne mogu se šifrirati</value>
+  </data>
+  <data name="SPO0109_Message" xml:space="preserve">
+    <value>'{0}.{1}' ne smije imati [SpoGdpr] ni [SpoPrivacy]: reference, kolekcije i svojstva [SpoKeyOf] sadrže ključeve, koji se ne šifriraju (svojstvo datoteke smije ih imati, bez Searchable, Purpose, Retention i RetentionFrom: šifrira se sadržaj njegove datoteke)</value>
+  </data>
+  <data name="SPO0110_Title" xml:space="preserve">
+    <value>Slijedni broj i polja njegove serije ne mogu se šifrirati</value>
+  </data>
+  <data name="SPO0110_Message" xml:space="preserve">
+    <value>'{0}.{1}' ne smije imati [SpoGdpr] ni [SpoPrivacy]: to je slijedni broj ili polje njegove serije, a spremanje mora uspoređivati vrijednost</value>
+  </data>
+  <data name="SPO0111_Title" xml:space="preserve">
+    <value>Tip zaštićenog polja ne šifrira se</value>
+  </data>
+  <data name="SPO0111_Message" xml:space="preserve">
+    <value>'{0}.{1}' tipa '{2}' ne može se šifrirati: [SpoGdpr] ili [SpoPrivacy] mogu imati samo polja tipa string, bool, int, long, decimal, double, Guid, DateOnly, DateTime, DateTimeOffset, enum i byte[], sa ili bez null vrijednosti; složeni vrijednosni tip i njegovi članovi ne mogu</value>
+  </data>
+  <data name="SPO0112_Title" xml:space="preserve">
+    <value>Normalizira se samo tekst pretraživog polja tipa string</value>
+  </data>
+  <data name="SPO0112_Message" xml:space="preserve">
+    <value>'{0}.{1}' tipa '{2}' je pretraživo i postavlja Normalize, što vrijedi samo za string; uklonite Normalize ili postavite SpoNormalize.None</value>
+  </data>
+  <data name="SPO0113_Title" xml:space="preserve">
+    <value>Polje je osobno ili povjerljivo, ne oboje</value>
+  </data>
+  <data name="SPO0113_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima i [SpoGdpr] i [SpoPrivacy]; ostavite jedan</value>
+  </data>
+  <data name="SPO0114_Title" xml:space="preserve">
+    <value>Povjerljivi podaci nemaju Retain</value>
+  </data>
+  <data name="SPO0114_Message" xml:space="preserve">
+    <value>'{0}.{1}' postavlja Retain na [SpoPrivacy]: samo se osobni podaci ([SpoGdpr]) brišu zajedno s osobom, pa se samo oni mogu zadržati</value>
+  </data>
+  <data name="SPO0115_Title" xml:space="preserve">
+    <value>Ispitanik je klasa entiteta</value>
+  </data>
+  <data name="SPO0115_Message" xml:space="preserve">
+    <value>'{0}' ima [SpoDataSubject], ali nije klasa [SpoEntity], pa nema redaka koji bi mogli biti osoba</value>
+  </data>
+  <data name="SPO0116_Title" xml:space="preserve">
+    <value>SubjectVia ne odabire točno jedan put do ispitanika</value>
+  </data>
+  <data name="SPO0116_Message" xml:space="preserve">
+    <value>'{0}.{1}': SubjectVia = '{2}' mora imenovati referencu klase koja kroz najviše tri reference vodi do točno jedne klase [SpoDataSubject]; polje takve klase nema SubjectVia</value>
+  </data>
+  <data name="SPO0117_Title" xml:space="preserve">
+    <value>Zaštićeno polje koje nije pretraživo ne može se indeksirati</value>
+  </data>
+  <data name="SPO0117_Message" xml:space="preserve">
+    <value>[SpoIndex] na '{0}' imenuje zaštićeno svojstvo '{1}', čiji je stupac šifriran; uklonite ga iz indeksa ili postavite Searchable</value>
+  </data>
+  <data name="SPO0118_Title" xml:space="preserve">
+    <value>Osobni podatak bez ispitanika</value>
+  </data>
+  <data name="SPO0118_Message" xml:space="preserve">
+    <value>'{0}.{1}' je osobni podatak, ali '{0}' nije klasa [SpoDataSubject] i nijedan put od najviše tri reference ne vodi do takve</value>
+  </data>
+  <data name="SPO0119_Title" xml:space="preserve">
+    <value>Više putova vodi do ispitanika</value>
+  </data>
+  <data name="SPO0119_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima više putova do ispitanika ({2}); imenujte prvu referencu sa SubjectVia = nameof(...)</value>
+  </data>
+  <data name="SPO0170_Title" xml:space="preserve">
+    <value>Neispravna svrha</value>
+  </data>
+  <data name="SPO0170_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima svrhu '{2}', koja nije svrha: koristite slova, znamenke i pojedinačne točke, od jednog do 64 znaka, bez točke na početku ili kraju</value>
+  </data>
+  <data name="SPO0171_Title" xml:space="preserve">
+    <value>Neispravno čuvanje</value>
+  </data>
+  <data name="SPO0171_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima čuvanje '{2}', koje nije oblika P&lt;n&gt;Y&lt;n&gt;M&lt;n&gt;D ili P&lt;n&gt;W (bez vremenskog dijela, dulje od nule, velika slova, najviše četiri znamenke po dijelu)</value>
+  </data>
+  <data name="SPO0172_Title" xml:space="preserve">
+    <value>Čuvanje bez svrhe</value>
+  </data>
+  <data name="SPO0172_Message" xml:space="preserve">
+    <value>'{0}.{1}' postavlja Retention ili RetentionFrom bez Purpose: retci pravila čuvanja vezani su uz svrhu</value>
+  </data>
+  <data name="SPO0173_Title" xml:space="preserve">
+    <value>Čuvanje treba datum od kojeg se računa</value>
+  </data>
+  <data name="SPO0173_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima svrhu ili čuvanje, a klasa nema CreatedAt (lite objekt): navedite polje datuma klase s RetentionFrom = nameof(...)</value>
+  </data>
+  <data name="SPO0174_Title" xml:space="preserve">
+    <value>Izvor čuvanja nije pohranjeno polje datuma</value>
+  </data>
+  <data name="SPO0174_Message" xml:space="preserve">
+    <value>'{0}.{1}' računa čuvanje od '{2}', što nije pohranjeno, nezaštićeno polje DateOnly, DateTime ili DateTimeOffset klase ili njezinih osnovnih klasa</value>
+  </data>
+  <data name="SPO0175_Title" xml:space="preserve">
+    <value>Povjerljivi podaci nemaju izvor čuvanja, pravnu osnovu ni postavku izvoza</value>
+  </data>
+  <data name="SPO0175_Message" xml:space="preserve">
+    <value>'{0}.{1}' postavlja RetentionFrom, LegalBasis ili ExportExclude na [SpoPrivacy]: povjerljivi podaci nemaju osobu, nikad se ne izvoze, a njihovo čuvanje računa se od CreatedAt</value>
+  </data>
+  <data name="SPO0176_Title" xml:space="preserve">
+    <value>Jedna svrha, jedno čuvanje</value>
+  </data>
+  <data name="SPO0176_Message" xml:space="preserve">
+    <value>'{0}.{1}' deklarira svrhu '{2}' s drukčijim čuvanjem ili pravnom osnovom nego '{3}': retci pravila vezani su uz svrhu pa sva polja jedne svrhe navode isto</value>
+  </data>
+  <data name="SPO0177_Title" xml:space="preserve">
+    <value>Svrhe se razlikuju samo po velikim i malim slovima</value>
+  </data>
+  <data name="SPO0177_Message" xml:space="preserve">
+    <value>'{0}.{1}' koristi svrhu '{2}', koja se od '{3}' razlikuje samo po velikim i malim slovima: svrhe se uspoređuju točno, gotovo uvijek je riječ o tipfeleru</value>
+  </data>
+  <data name="SPO0178_Title" xml:space="preserve">
+    <value>Pravna osnova nije definirana</value>
+  </data>
+  <data name="SPO0178_Message" xml:space="preserve">
+    <value>'{0}.{1}' ima vrijednost LegalBasis ({2}) koju SpoLegalBasis ne definira</value>
+  </data>
+  <data name="SPO0179_Title" xml:space="preserve">
+    <value>Isključenje iz izvoza na pogrešnom mjestu</value>
+  </data>
+  <data name="SPO0179_Message" xml:space="preserve">
+    <value>'{0}.{1}' nosi [SpoExportExclude], što pripada običnom trajnom polju klase ispitanika; polje [SpoGdpr] koristi ExportExclude = true, a povjerljivi podaci nikad se ne izvoze</value>
+  </data>
+  <data name="SPO0120_Title" xml:space="preserve">
+    <value>Nepostojana klasa ima postavku pohrane</value>
+  </data>
+  <data name="SPO0120_Message" xml:space="preserve">
+    <value>'{0}' je klasa [SpoNonPersistent] i ne može imati {1}, koji opisuje pohranu; uklonite ga</value>
+  </data>
+  <data name="SPO0121_Title" xml:space="preserve">
+    <value>Nepostojana klasa dijeli lanac nasljeđivanja s postojanom</value>
+  </data>
+  <data name="SPO0121_Message" xml:space="preserve">
+    <value>'{0}' nasljeđuje '{1}': klasa [SpoNonPersistent] i klasa [SpoEntity] ne mogu nasljeđivati jedna drugu, a nepostojana klasa nasljeđuje izravno okvirnu osnovnu klasu</value>
+  </data>
+  <data name="SPO0122_Title" xml:space="preserve">
+    <value>Postojana klasa upućuje na nepostojanu klasu</value>
+  </data>
+  <data name="SPO0122_Message" xml:space="preserve">
+    <value>'{0}.{1}' upućuje na klasu [SpoNonPersistent] '{2}': postojana klasa ne može imati referencu ni kolekciju prema objektu koji se nikad ne pohranjuje</value>
+  </data>
+  <data name="SPO0123_Title" xml:space="preserve">
+    <value>Klasa je istodobno postojana i nepostojana</value>
+  </data>
+  <data name="SPO0123_Message" xml:space="preserve">
+    <value>'{0}' ima i [SpoEntity] i [SpoNonPersistent]; klasa je jedno ili drugo</value>
+  </data>
+  <data name="SPO0124_Title" xml:space="preserve">
+    <value>Id skripte ažuriranja nije konstanta</value>
+  </data>
+  <data name="SPO0124_Message" xml:space="preserve">
+    <value>Id klase '{0}' nije konstanta: skripta čiji se id mijenja pri svakom pokretanju izvršavala bi se pri svakom pokretanju. Vratite literal niza ili const.</value>
+  </data>
+  <data name="SPO0128_Title" xml:space="preserve">
+    <value>Sukobljeni audit atributi</value>
+  </data>
+  <data name="SPO0128_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' na '{1}' ne može istovremeno imati [SpoAuditExclude] i [SpoAuditMask]. Odaberite jedan.</value>
+  </data>
+  <data name="SPO0129_Title" xml:space="preserve">
+    <value>Suvišan [SpoAuditMask] na zaštićenom svojstvu</value>
+  </data>
+  <data name="SPO0129_Message" xml:space="preserve">
+    <value>Svojstvo '{0}' na '{1}' već ima [SpoGdpr] ili [SpoPrivacy]; [SpoAuditMask] je suvišan jer zaštita osobnih/povjerljivih podataka ima prednost.</value>
+  </data>
+  <data name="SPO0130_Title" xml:space="preserve">
+    <value>Subjekt podataka koristi tekstualni ključ</value>
+  </data>
+  <data name="SPO0130_Message" xml:space="preserve">
+    <value>Klasa subjekta podataka '{0}' koristi tekstualni ključ; ključevi ostaju čitljivi u audit zapisniku, stoga je preporučljivo koristiti Guid ključ.</value>
+  </data>
+  <data name="SPO0144_Title" xml:space="preserve">
+    <value>[SpoDelayed] na Id</value>
+  </data>
+  <data name="SPO0144_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}': ključ se uvijek čita s retkom; uklonite atribut</value>
+  </data>
+  <data name="SPO0145_Title" xml:space="preserve">
+    <value>[SpoDelayed] na svojstvu bez [SpoField]</value>
+  </data>
+  <data name="SPO0145_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}', koje nije trajno svojstvo [SpoField]; odgoditi se može samo pohranjeni stupac</value>
+  </data>
+  <data name="SPO0146_Title" xml:space="preserve">
+    <value>[SpoDelayed] na referenci ili svojstvu ključa</value>
+  </data>
+  <data name="SPO0146_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}', koje je referenca ili njezin ključ; referenca se učitava preko svoje asocijacije (Include, Load ili lijeno učitavanje)</value>
+  </data>
+  <data name="SPO0147_Title" xml:space="preserve">
+    <value>[SpoDelayed] na uzastopnom broju</value>
+  </data>
+  <data name="SPO0147_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}', koje je uzastopni broj; commit ga dodjeljuje, a objekt ga treba u memoriji</value>
+  </data>
+  <data name="SPO0148_Title" xml:space="preserve">
+    <value>[SpoDelayed] na tipu čija se zadana vrijednost može zamijeniti za podatke</value>
+  </data>
+  <data name="SPO0148_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}' tipa '{2}': nepročitana vrijednost ne smije izgledati kao podatak; koristite referentni tip ili tip vrijednosti koji može biti null</value>
+  </data>
+  <data name="SPO0149_Title" xml:space="preserve">
+    <value>[SpoDelayed] na svojstvu koje nije generirano parcijalno svojstvo</value>
+  </data>
+  <data name="SPO0149_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}', čiji je getter napisan ručno i ne može učitati vrijednost; deklarirajte ga kao 'partial' bez implementacije</value>
+  </data>
+  <data name="SPO0150_Title" xml:space="preserve">
+    <value>[SpoAlias] na svojstvu koje nije tipa bool</value>
+  </data>
+  <data name="SPO0150_Message" xml:space="preserve">
+    <value>[SpoAlias] na '{0}.{1}' tipa '{2}': u ovoj verziji alias je tipa 'bool'</value>
+  </data>
+  <data name="SPO0151_Title" xml:space="preserve">
+    <value>[SpoAlias] na svojstvu koje nije svojstvo instance samo s getterom i tijelom izraza</value>
+  </data>
+  <data name="SPO0151_Message" xml:space="preserve">
+    <value>[SpoAlias] na '{0}.{1}': alias je svojstvo instance samo s getterom i tijelom izraza ('=&gt;') koje nije static, partial, abstract, virtual, nadjačavanje ni indekser</value>
+  </data>
+  <data name="SPO0152_Title" xml:space="preserve">
+    <value>[SpoAlias] na svojstvu [SpoField]</value>
+  </data>
+  <data name="SPO0152_Message" xml:space="preserve">
+    <value>[SpoAlias] na '{0}.{1}', koje je i svojstvo [SpoField]: alias se izračunava i nema stupac; uklonite jedan od dvaju atributa</value>
+  </data>
+  <data name="SPO0153_Title" xml:space="preserve">
+    <value>[SpoAlias] na klasi koja nije klasa entiteta</value>
+  </data>
+  <data name="SPO0153_Message" xml:space="preserve">
+    <value>[SpoAlias] na '{0}.{1}': samo klasa [SpoEntity] deklarira aliase (korijen ili klasa njegove hijerarhije), ne obična klasa, ni klasa [SpoNonPersistent] ni klasa [SpoBaseClass]</value>
+  </data>
+  <data name="SPO0154_Title" xml:space="preserve">
+    <value>Alias koristi konstrukciju koju ne može prevesti</value>
+  </data>
+  <data name="SPO0154_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' koristi '{2}', što alias u ovoj verziji ne može prevesti; koristite pohranjena svojstva klase, konstante, usporedbe, '&amp;&amp;', '||' i '!'</value>
+  </data>
+  <data name="SPO0155_Title" xml:space="preserve">
+    <value>Alias poziva metodu</value>
+  </data>
+  <data name="SPO0155_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' poziva '{2}'; alias u ovoj verziji ne može pozvati metodu</value>
+  </data>
+  <data name="SPO0156_Title" xml:space="preserve">
+    <value>Alias čita član koji nije svojstvo vlastite klase</value>
+  </data>
+  <data name="SPO0156_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita '{2}', što nije svojstvo samog objekta; alias čita samo vlastita svojstva [SpoField] klase i konstante</value>
+  </data>
+  <data name="SPO0157_Title" xml:space="preserve">
+    <value>Alias čita svojstvo koje nije svojstvo [SpoField] vlastite klase</value>
+  </data>
+  <data name="SPO0157_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita '{2}', što nije svojstvo [SpoField] deklarirano na '{0}'</value>
+  </data>
+  <data name="SPO0158_Title" xml:space="preserve">
+    <value>Alias čita drugi alias</value>
+  </data>
+  <data name="SPO0158_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita alias '{2}'; alias nad aliasom u ovoj verziji nije podržan</value>
+  </data>
+  <data name="SPO0159_Title" xml:space="preserve">
+    <value>Alias čita referencu</value>
+  </data>
+  <data name="SPO0159_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita referencu '{2}'; alias nad referencom ili njezinim ključem u ovoj verziji nije podržan</value>
+  </data>
+  <data name="SPO0160_Title" xml:space="preserve">
+    <value>Alias čita odgođeno svojstvo</value>
+  </data>
+  <data name="SPO0160_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita odgođeno svojstvo '{2}', koje se ne učitava s retkom</value>
+  </data>
+  <data name="SPO0161_Title" xml:space="preserve">
+    <value>Alias čita zaštićeno svojstvo</value>
+  </data>
+  <data name="SPO0161_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita zaštićeno svojstvo '{2}', čiju pohranjenu vrijednost baza podataka ne može usporediti</value>
+  </data>
+  <data name="SPO0162_Title" xml:space="preserve">
+    <value>Alias čita svojstvo tipa koji nije skalar s jednim stupcem</value>
+  </data>
+  <data name="SPO0162_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita '{2}' tipa '{3}'; alias čita samo svojstva skalarnog tipa s jednim stupcem</value>
+  </data>
+  <data name="SPO0163_Title" xml:space="preserve">
+    <value>Usporedba u aliasu bez pohranjenog svojstva na jednoj strani</value>
+  </data>
+  <data name="SPO0163_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' ima usporedbu '{2}' koja ne uspoređuje pohranjeno svojstvo s konstantom ili s drugim pohranjenim svojstvom</value>
+  </data>
+  <data name="SPO0164_Title" xml:space="preserve">
+    <value>Alias uređuje vrijednosti koje se uspoređuju samo na jednakost</value>
+  </data>
+  <data name="SPO0164_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' uređuje vrijednosti tipa '{2}' operatorom '{3}'; vrijednosti ovog tipa uspoređuju se samo s '==' i '!='</value>
+  </data>
+  <data name="SPO0165_Title" xml:space="preserve">
+    <value>Alias koristi konstantu kao uvjet</value>
+  </data>
+  <data name="SPO0165_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' koristi konstantu kao uvjet; uvjet je usporedba, pohranjeno svojstvo tipa 'bool' ili '&amp;&amp;', '||' i '!' nad njima</value>
+  </data>
+  <data name="SPO0166_Title" xml:space="preserve">
+    <value>Alias koristi checked ili unchecked</value>
+  </data>
+  <data name="SPO0166_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' koristi '{2}'; alias nema vlastiti kontekst provjere preljeva</value>
+  </data>
+  <data name="SPO0167_Title" xml:space="preserve">
+    <value>Alias uspoređuje polje bajtova s nečim što nije null</value>
+  </data>
+  <data name="SPO0167_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' uspoređuje polje bajtova '{2}' s nečim što nije null; C# uspoređuje polja po referenci, baza podataka po sadržaju</value>
+  </data>
+  <data name="SPO0168_Title" xml:space="preserve">
+    <value>Cjelobrojna aritmetika u aliasu nije dokazano unutar 32-bitnog int raspona</value>
+  </data>
+  <data name="SPO0168_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' izvodi '{2}' čiji cjelobrojni rezultat nije dokazano unutar 32-bitnog 'int' raspona; C# se prelijeva dok baze podataka javljaju pogrešku</value>
+  </data>
+  <data name="SPO0169_Title" xml:space="preserve">
+    <value>Aritmetika nad 64-bitnim tipom long nije dopuštena u aliasu</value>
+  </data>
+  <data name="SPO0169_Message" xml:space="preserve">
+    <value>Alias '{0}.{1}' izvodi '{2}' nad 64-bitnim tipom 'long'; cjelobrojna aritmetika u aliasu ograničena je na ograničene 32-bitne 'int' izraze</value>
+  </data>
+  <data name="SPO0181_Title" xml:space="preserve">
+    <value>[SpoDelayed] na svojstvu [SpoBaseClass] klase</value>
+  </data>
+  <data name="SPO0181_Message" xml:space="preserve">
+    <value>[SpoDelayed] nije podržan na svojstvu [SpoBaseClass] klase ('{0}.{1}'); premjestite svojstvo u trajnu klasu ili uklonite [SpoDelayed].</value>
+  </data>
+  <data name="SPO0182_Title" xml:space="preserve">
+    <value>[SpoDatabaseKey] zahtijeva ključ tipa int ili long</value>
+  </data>
+  <data name="SPO0182_Message" xml:space="preserve">
+    <value>'{0}' ima [SpoDatabaseKey] i ključ tipa '{1}'; baza podataka generira samo ključeve tipa int i long, stoga uklonite atribut ili promijenite tip ključa</value>
+  </data>
+  <data name="SPO0183_Title" xml:space="preserve">
+    <value>Naziv naslijeđenog stupca nije identifikator</value>
+  </data>
+  <data name="SPO0183_Message" xml:space="preserve">
+    <value>'{0}' u {1} navodi naslijeđeni stupac koji nije identifikator: koristite ASCII slova, znamenke i podvlaku, bez znamenke na početku</value>
+  </data>
+  <data name="SPO0184_Title" xml:space="preserve">
+    <value>Oznaka brisanja na klasi bez mekog brisanja</value>
+  </data>
+  <data name="SPO0184_Message" xml:space="preserve">
+    <value>'{0}' navodi naslijeđenu oznaku brisanja i isključuje meko brisanje; oznaka je meko brisanje, stoga uklonite jedno od toga</value>
+  </data>
+  <data name="SPO0185_Title" xml:space="preserve">
+    <value>Brojač zaključavanja na klasi bez verzioniranja</value>
+  </data>
+  <data name="SPO0185_Message" xml:space="preserve">
+    <value>'{0}' navodi naslijeđeni brojač zaključavanja i isključuje verzioniranje; brojač je verzija, uklonite jedno od toga</value>
+  </data>
+  <data name="SPO0188_Title" xml:space="preserve">
+    <value>[SpoNotVersioned] na sistemskom svojstvu</value>
+  </data>
+  <data name="SPO0188_Message" xml:space="preserve">
+    <value>[SpoNotVersioned] na '{0}.{1}', a to je sistemsko svojstvo; ključ, verzija, revizijske oznake i oznaka brisanja uvijek se računaju</value>
+  </data>
+  <data name="SPO0189_Title" xml:space="preserve">
+    <value>[SpoNotVersioned] na svojstvu koje nije pohranjeno polje</value>
+  </data>
+  <data name="SPO0189_Message" xml:space="preserve">
+    <value>[SpoNotVersioned] na '{0}.{1}', a to nije [SpoField] svojstvo pohranjeno u jednom stupcu trajne klase; uklonite atribut</value>
+  </data>
+  <data name="SPO0190_Title" xml:space="preserve">
+    <value>Odgođena grupa s jednim svojstvom</value>
+  </data>
+  <data name="SPO0190_Message" xml:space="preserve">
+    <value>[SpoDelayed] grupa '{2}' na '{0}.{1}' nema drugog člana; grupa treba najmanje dva odgođena svojstva, ili izostavite Group</value>
+  </data>
+  <data name="SPO0191_Title" xml:space="preserve">
+    <value>Odgođena grupa praznog imena</value>
+  </data>
+  <data name="SPO0191_Message" xml:space="preserve">
+    <value>[SpoDelayed] na '{0}.{1}' navodi grupu praznog imena; dajte joj ime ili izostavite Group</value>
+  </data>
+</root>

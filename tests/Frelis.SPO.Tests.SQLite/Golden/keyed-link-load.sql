@@ -1,0 +1,1 @@
+SELECT "t"."Id", "t"."CreatedAt", "t"."ModifiedAt", "t"."IsDeleted", "t"."DeletedAt", "t"."Version", "t"."CreatedBy", "t"."ModifiedBy", "t"."DeletedBy", "t"."Title", "t"."Amount", "l"."Tag" FROM "Invoice" AS "t" INNER JOIN "InvoiceTags" AS "l" ON "t"."Id" = "l"."Invoice" WHERE ("t"."IsDeleted" IS $p0) AND ("l"."Tag" IN ($p1, $p2, $p3, $p4)) ORDER BY "t"."Id" ASC NULLS FIRST

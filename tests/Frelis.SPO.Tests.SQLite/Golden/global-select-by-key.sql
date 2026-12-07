@@ -1,0 +1,1 @@
+SELECT "TenantId", "CompanyId", "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Name", "Active" FROM "GfOwned" WHERE "TenantId" = $p0 AND "Id" = $p1 AND ("CompanyId" IN ($p2, $p3)) AND ((("Active" IS $p4) AND ("CreatedBy" IS $p5)))

@@ -1,0 +1,130 @@
+using System.Globalization;
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Xunit;
+
+namespace Frelis.SPO.Tests.Conformance;
+
+/// <summary>
+/// Conformance tests for level Reads B: Log mode (never fails read, flushes on dispose), GetByKey, Streaming,
+/// and raw SQL read auditing &amp; fail-closed Tables requirement (D-92, card P1.F15.9).
+/// </summary>
+public abstract class AuditReadPathTests(ProviderFixture fixture) : ConformanceTests(fixture)
+{
+    private long Count(string sql) => Convert.ToInt64(Db.Scalar(sql), CultureInfo.InvariantCulture);
+
+    [ConformanceFact]
+    public async Task GetByKeyStreamAndRawSqlReadsFollowLevelReadsRules()
+    {
+        var provider = NewProvider();
+        var definition = new SpoModelBuilder()
+            .AddModule<AuditReadsModule>()
+            .UseAudit(SpoAuditLevel.Basic, o => o.NoSeals())
+            .Define();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString));
+        await factory.ActivateAsync();
+        var ctx = SpoExecutionContext.Create(b => b.UserId = "nurse");
+
+        Guid p1Id;
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+        {
+            var p1 = space.CreateObject<AuditPatient>();
+            p1.Code = "P-1";
+            var p2 = space.CreateObject<AuditPatient>();
+            p2.Code = "P-2";
+            var n = space.CreateObject<AuditNonReadItem>();
+            n.Title = "Item-1";
+            await space.CommitChangesAsync();
+            p1Id = p1.Id;
+        }
+
+        // 1. Fresh GetObjectByKey writes 1 get-by-key row; second call in same space is an identity-map hit (0 new rows).
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+        {
+            var loaded = await space.GetObjectByKeyAsync<AuditPatient>(p1Id);
+            Assert.NotNull(loaded);
+            Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" = 'get-by-key'"));
+
+            var hit = await space.GetObjectByKeyAsync<AuditPatient>(p1Id);
+            Assert.Same(loaded, hit);
+            Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" = 'get-by-key'"));
+        }
+
+        // 2. Streaming writes 1 stream row with final count = 2.
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+        {
+            var streamed = 0;
+            await foreach (var _ in space.Query<AuditPatient>().AsAsyncEnumerable())
+                streamed++;
+            Assert.Equal(2, streamed);
+        }
+        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" LIKE 'stream%' AND \"row_count\" = 2"));
+
+        // 3. Raw SQL read WITHOUT Tables on a model with a Reads-level class -> SPO1384 before any SQL.
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+        {
+            var ex = await Assert.ThrowsAsync<SpoObjectSpaceException>(() =>
+                space.SqlQuery<int>($"SELECT COUNT(*) FROM {SpoSql.Table<AuditPatient>()}").ToListAsync());
+            Assert.Equal(SpoObjectSpaceException.RawReadTablesRequired, ex.Code);
+
+            // Raw SQL read naming the Reads-level table writes 1 raw-read entry with hash and zero keys.
+            var rawRows = await space.SqlQuery<int>(
+                $"SELECT COUNT(*) FROM {SpoSql.Table<AuditPatient>()}",
+                new SpoSqlOptions
+                {
+                    Tables = [typeof(AuditPatient)],
+                    AcceptNotEnforcedReadOnly = true,
+                    Reason = "ops-count",
+                }).ToListAsync();
+            Assert.Single(rawRows);
+
+            // Raw SQL read naming only an unaudited (Values) table writes 0 read entries.
+            var beforeUnaudited = Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\"");
+            _ = await space.SqlQuery<int>(
+                $"SELECT COUNT(*) FROM {SpoSql.Table<AuditNonReadItem>()}",
+                new SpoSqlOptions
+                {
+                    Tables = [typeof(AuditNonReadItem)],
+                    AcceptNotEnforcedReadOnly = true,
+                }).ToListAsync();
+            Assert.Equal(beforeUnaudited, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\""));
+        }
+
+        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" LIKE 'raw-read: hash=%'"));
+    }
+
+    [ConformanceFact]
+    public async Task LogModeBuffersReadsAndFlushesOnDispose()
+    {
+        var provider = NewProvider();
+        var definition = new SpoModelBuilder()
+            .AddModule<AuditReadsModule>()
+            .UseAudit(SpoAuditLevel.Basic, o => o.ReadAuditFailure(SpoAuditFailure.Log).NoSeals())
+            .Define();
+        var ctx = SpoExecutionContext.Create(b => b.UserId = "nurse");
+
+        using (var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString)))
+        {
+            await factory.ActivateAsync();
+            using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+            {
+                var p = space.CreateObject<AuditPatient>();
+                p.Code = "LOG-1";
+                await space.CommitChangesAsync();
+            }
+
+            using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+            {
+                var rows = space.Query<AuditPatient>().ToList();
+                Assert.Single(rows);
+            }
+        } // Dispose flushes the ReadAuditChannel!
+
+        Assert.True(Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\"") >= 1);
+    }
+}

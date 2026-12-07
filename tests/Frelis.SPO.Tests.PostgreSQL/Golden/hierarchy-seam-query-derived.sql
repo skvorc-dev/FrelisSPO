@@ -1,0 +1,1 @@
+SELECT "Id", "spo_type", "Number", "Total", "Delta", "Amount" FROM "HfDocument" WHERE (("spo_type" IN ('7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a02'::uuid, '7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a03'::uuid)) AND ((NOT ("Number" IS NOT NULL AND left("Number", length(@p0)) COLLATE "C" = (@p0) COLLATE "C")) AND COALESCE("Total" < @p1, FALSE))) ORDER BY "Number" COLLATE "C" ASC LIMIT @p2

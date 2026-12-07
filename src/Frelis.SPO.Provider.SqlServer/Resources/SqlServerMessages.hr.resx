@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ServerNotSupported" xml:space="preserve">
+    <value>FrankenSPO treba SQL Server 2022 (verzija 16) ili noviji, Azure SQL Database ili Azure SQL Managed Instance. Ovaj poslužitelj javlja verziju {0} i izdanje motora {1}. Koristite podržani poslužitelj.</value>
+  </data>
+  <data name="ReadCommittedSnapshotOff" xml:space="preserve">
+    <value>READ_COMMITTED_SNAPSHOT je isključen u ovoj bazi podataka, a FrankenSPO ga treba uključenog. Uključite ga s ALTER DATABASE ... SET READ_COMMITTED_SNAPSHOT ON ili pustite da FrankenSPO stvori bazu podataka.</value>
+  </data>
+  <data name="SnapshotIsolationOff" xml:space="preserve">
+    <value>Snapshot izolacija nije dopuštena u ovoj bazi podataka, a FrankenSPO je treba. Uključite je s ALTER DATABASE ... SET ALLOW_SNAPSHOT_ISOLATION ON ili pustite da FrankenSPO stvori bazu podataka.</value>
+  </data>
+  <data name="CompatibilityLevelTooLow" xml:space="preserve">
+    <value>Razina kompatibilnosti baze podataka je {0}; FrankenSPO treba 160 ili višu. Podignite je s ALTER DATABASE ... SET COMPATIBILITY_LEVEL = 160.</value>
+  </data>
+  <data name="SessionOptionOff" xml:space="preserve">
+    <value>Opcija sesije {0} isključena je na ovoj vezi, a FrankenSPO je treba uključenu (o njoj ovise filtrirani indeksi). Ne isključujte je u hooku veze ni na vezi koju sami predajete.</value>
+  </data>
+  <data name="SessionOptionOn" xml:space="preserve">
+    <value>Opcija sesije {0} uključena je na ovoj vezi, a FrankenSPO je treba isključenu (o njoj ovise filtrirani indeksi). Ne uključujte je u hooku veze ni na vezi koju sami predajete.</value>
+  </data>
+  <data name="MultipleActiveResultSets" xml:space="preserve">
+    <value>Niz veze uključuje više aktivnih skupova rezultata, što FrankenSPO ne podržava. Uklonite MultipleActiveResultSets iz niza veze.</value>
+  </data>
+  <data name="DatabaseCollation" xml:space="preserve">
+    <value>Kolacija baze podataka je '{0}'; FrankenSPO treba Latin1_General_100_BIN2. Postojeća baza podataka nikad se ne mijenja: stvorite novu bazu s tom kolacijom ili pustite da je FrankenSPO stvori.</value>
+  </data>
+  <data name="DatabaseMissing" xml:space="preserve">
+    <value>Baza podataka ne postoji. FrankenSPO je stvara u načinima sheme CreateOrCheck i Migrate kad je provider dobio niz veze; inače je prvo stvorite.</value>
+  </data>
+  <data name="DatabaseNameMissing" xml:space="preserve">
+    <value>Niz veze ne navodi bazu podataka pa je FrankenSPO ne može stvoriti. Dodajte Initial Catalog u niz veze.</value>
+  </data>
+  <data name="DecimalPrecisionMissing" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' je decimal bez deklarirane preciznosti, koju SQL Server treba. Deklarirajte je s [SpoPrecision(precision, scale)]; preciznost smije biti najviše 28.</value>
+  </data>
+  <data name="DecimalPrecisionTooLarge" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' deklarira decimalnu preciznost {2}; na SQL Serveru preciznost smije biti najviše 28 kako bi svaka vrijednost stala u .NET decimal. Smanjite je u [SpoPrecision].</value>
+  </data>
+  <data name="ConnectionHookFailed" xml:space="preserve">
+    <value>Hook veze aplikacije nije uspio; veza je zatvorena i na njoj ništa nije izvršeno.</value>
+  </data>
+  <data name="ConnectionFactoryReturnedNull" xml:space="preserve">
+    <value>Tvornica veza nije vratila vezu.</value>
+  </data>
+  <data name="ConnectionStringNotUsed" xml:space="preserve">
+    <value>SQL Server provider dobio je niz veze ili tvornicu veza pri stvaranju; ovdje ne predajte niz veze.</value>
+  </data>
+  <data name="NotSqlServerModel" xml:space="preserve">
+    <value>Model nije izgrađen sa SQL Server providerom.</value>
+  </data>
+  <data name="MigrateOnApplicationConnection" xml:space="preserve">
+    <value>Migracije se ne primjenjuju na vezi aplikacije; koristite ApplyMigrations na vezi koju otvara FrankenSPO.</value>
+  </data>
+  <data name="IndexKeyTooLarge" xml:space="preserve">
+    <value>Ključ ili jedinstveni indeks tablice '{0}' na ({1}) može zauzeti {2} bajtova; SQL Server dopušta {3}. Tekstni stupac u ključu ili indeksu broji 900 bajtova (450 znakova). Koristite u njemu manje stupaca ili manje stupce.</value>
+  </data>
+  <data name="EnumNameTooLong" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' sprema enum kao tekst, a jedan od naziva njegovih članova dulji je od {2} znakova koliko stupac prima na SQL Serveru. Skratite naziv ili spremajte enum kao broj.</value>
+  </data>
+  <data name="KeyColumnRequired" xml:space="preserve">
+    <value>Tablica '{0}' za ovu operaciju treba primarni ključ.</value>
+  </data>
+  <data name="KeyValueCountMismatch" xml:space="preserve">
+    <value>Tablica '{0}' ima {1} stupaca ključa, a zadano je {2} vrijednosti ključa.</value>
+  </data>
+  <data name="ValueCountMismatch" xml:space="preserve">
+    <value>Tablica '{0}' ima {1} stupaca, a zadano je {2} vrijednosti.</value>
+  </data>
+  <data name="UnknownColumn" xml:space="preserve">
+    <value>Tablica '{0}' nema stupac '{1}'.</value>
+  </data>
+  <data name="IndexColumnUnbounded" xml:space="preserve">
+    <value>Indeks '{0}' tablice '{1}' nalazi se na tekstnom stupcu '{2}', koji nema duljinu. SQL Server takav stupac pohranjuje kao nvarchar(max) i ne može ga indeksirati. Dajte stupcu duljinu ili ga uklonite iz indeksa.</value>
+  </data>
+  <data name="TransactionDoomed" xml:space="preserve">
+    <value>SQL Server transakcija više se ne može koristiti i ne može se vratiti na točku spremanja.</value>
+  </data>
+  <data name="AuditTableAppendOnly" xml:space="preserve">
+    <value>Revizijska tablica dopušta samo dodavanje (SPO1381): izmjena ili brisanje je odbijeno, a transakcija poništena.</value>
+  </data>
+</root>

@@ -1,0 +1,1 @@
+SELECT CASE WHEN EXISTS(SELECT 1 FROM [dbo].[RestrOrderLine] WHERE [TenantId] = @p0 AND ([CompanyId] IN (@p1)) AND ((([Id] IN (@p2)) AND ([Order] IN (SELECT [Id] FROM [dbo].[RestrOrder] WHERE [TenantId] = @p3 AND ([CompanyId] IN (@p4)) AND (([Person] IN (@p5)))))))) THEN 1 ELSE 0 END

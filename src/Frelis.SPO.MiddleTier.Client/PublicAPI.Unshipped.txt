@@ -1,0 +1,95 @@
+#nullable enable
+Frelis.SPO.MiddleTier.Client.SpoCommitOutcome
+Frelis.SPO.MiddleTier.Client.SpoCommitOutcome.Committed = 0 -> Frelis.SPO.MiddleTier.Client.SpoCommitOutcome
+Frelis.SPO.MiddleTier.Client.SpoCommitOutcome.NotCommitted = 1 -> Frelis.SPO.MiddleTier.Client.SpoCommitOutcome
+Frelis.SPO.MiddleTier.Client.SpoCommitOutcome.Voided = 2 -> Frelis.SPO.MiddleTier.Client.SpoCommitOutcome
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.Code.get -> string!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.Entity.get -> System.Guid?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.Field.get -> int?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.Limit.get -> string?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.StatusCode.get -> int?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.AccessToken.get -> System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<string?>>?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.AccessToken.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.AccessTokenSync.get -> System.Func<System.IServiceProvider!, string?>?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.AccessTokenSync.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.AllowInsecureHttp.get -> bool
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.AllowInsecureHttp.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.BaseAddress.get -> System.Uri?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.BaseAddress.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.Handler.get -> System.Net.Http.HttpMessageHandler?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.Handler.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.MaxResponseBytes.get -> long
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.MaxResponseBytes.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.SessionCacheDuration.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.SessionCacheDuration.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.SpoMiddleTierClientOptions() -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.Timeout.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.Timeout.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientServiceCollectionExtensions
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CreateObjectSpace(Frelis.SPO.Abstractions.ObjectSpace.SpoObjectSpaceOptions! options, string? dataLayer = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CreateObjectSpace(Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions! options) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CreateObjectSpace(string? dataLayer = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CreateNonPersistentObjectSpace(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace? link = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CreateNonPersistentObjectSpace(Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext! context, string? dataLayer = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CreateObjectSpaceAsync(Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!>
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.DataLayers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.Dispose() -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.GetCommitOutcomeAsync(System.Guid requestId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Frelis.SPO.MiddleTier.Client.SpoCommitOutcome>
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions.CompanyIds.get -> System.Collections.Generic.IReadOnlyList<System.Guid>!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions.CompanyIds.init -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions.ObjectSpace.get -> Frelis.SPO.Abstractions.ObjectSpace.SpoObjectSpaceOptions?
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions.ObjectSpace.init -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceOptions.SpoMiddleTierObjectSpaceOptions() -> void
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.NotCommitted = "SPO1223" -> string!
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.Redirected = "SPO1242" -> string!
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.ResponseTooLarge = "SPO1243" -> string!
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.SetupInvalid = "SPO1240" -> string!
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.SyncTokenMissing = "SPO1241" -> string!
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.Unreachable = "SPO1244" -> string!
+static Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientServiceCollectionExtensions.AddSpoMiddleTierClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Frelis.SPO.Core.Model.SpoModelDefinition! model, System.Action<Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Frelis.SPO.MiddleTier.Client.SpoServerActionExtensions
+Frelis.SPO.MiddleTier.Client.SpoServerActionOptions
+Frelis.SPO.MiddleTier.Client.SpoServerActionOptions.CompanyIds.get -> System.Collections.Generic.IReadOnlyList<System.Guid>!
+Frelis.SPO.MiddleTier.Client.SpoServerActionOptions.CompanyIds.init -> void
+Frelis.SPO.MiddleTier.Client.SpoServerActionOptions.RequestId.get -> System.Guid?
+Frelis.SPO.MiddleTier.Client.SpoServerActionOptions.RequestId.init -> void
+Frelis.SPO.MiddleTier.Client.SpoServerActionOptions.SpoServerActionOptions() -> void
+static Frelis.SPO.MiddleTier.Client.SpoServerActionExtensions.RunServerActionAsync<TArgs, TResult>(this Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory! factory, string! name, TArgs args, System.Text.Json.Serialization.JsonSerializerContext! jsonContext, Frelis.SPO.MiddleTier.Client.SpoServerActionOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+const Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientException.ServerDatabaseUnavailable = "SPO1352" -> string!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.Availability.get -> Frelis.SPO.Abstractions.Availability.SpoAvailabilityOptions!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.Availability.set -> void
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.CheckAvailabilityAsync(string? dataLayer = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Availability.SpoAvailabilityResult>!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.Availability(string? dataLayer = null) -> Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor!
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierObjectSpaceFactory.GetPermissionsAsync(System.Collections.Generic.IReadOnlyList<System.Guid>? companyIds = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot!>
+Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoPermissionGrant.AllRows = 2 -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoPermissionGrant.Denied = 0 -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoPermissionGrant.SomeRows = 1 -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoFieldPermission
+Frelis.SPO.MiddleTier.Client.SpoFieldPermission.Name.get -> string!
+Frelis.SPO.MiddleTier.Client.SpoFieldPermission.ReadDenied.get -> bool
+Frelis.SPO.MiddleTier.Client.SpoFieldPermission.WriteDenied.get -> bool
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.CanReadField(string! propertyName) -> bool
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.CanWriteField(string! propertyName) -> bool
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.Create.get -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.Delete.get -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.EntityId.get -> System.Guid
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.ProtectedFields.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.MiddleTier.Client.SpoFieldPermission!>!
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.Read.get -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.Search.get -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoEntityPermissions.Update.get -> Frelis.SPO.MiddleTier.Client.SpoPermissionGrant
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot.CompanyIds.get -> System.Collections.Generic.IReadOnlyList<System.Guid>!
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot.For(System.Guid entityId) -> Frelis.SPO.MiddleTier.Client.SpoEntityPermissions?
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot.For<T>() -> Frelis.SPO.MiddleTier.Client.SpoEntityPermissions?
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot.HasOperation(string! name) -> bool
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot.NamedOperations.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+Frelis.SPO.MiddleTier.Client.SpoPermissionSnapshot.SecurityVersion.get -> long
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.FileTimeout.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.Client.SpoMiddleTierClientOptions.FileTimeout.set -> void

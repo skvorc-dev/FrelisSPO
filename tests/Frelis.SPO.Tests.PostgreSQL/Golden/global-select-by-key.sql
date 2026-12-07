@@ -1,0 +1,1 @@
+SELECT "TenantId", "CompanyId", "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Name", "Active" FROM "GfOwned" WHERE "TenantId" = @p0 AND "Id" = @p1 AND ("CompanyId" = ANY(@p2)) AND ((("Active" IS NOT DISTINCT FROM @p3) AND ("CreatedBy" IS NOT DISTINCT FROM @p4)))

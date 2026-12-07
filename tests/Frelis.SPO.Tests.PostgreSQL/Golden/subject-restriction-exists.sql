@@ -1,0 +1,1 @@
+SELECT EXISTS(SELECT 1 FROM "RestrOrderLine" WHERE "TenantId" = @p0 AND ("CompanyId" = ANY(@p1)) AND ((("Id" = ANY(@p2)) AND ("Order" IN (SELECT "Id" FROM "RestrOrder" WHERE "TenantId" = @p3 AND ("CompanyId" = ANY(@p4)) AND (("Person" = ANY(@p5))))))))

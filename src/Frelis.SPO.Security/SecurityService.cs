@@ -1,0 +1,427 @@
+using System.Collections.Frozen;
+using System.Security.Cryptography;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Frelis.SPO.Security.Resources;
+
+namespace Frelis.SPO.Security;
+
+/// <summary>The security service of one model (D-177, card P1.F14.2): seals external identities and built-in users into <see cref="SpoSecurityContext"/>.</summary>
+/// <remarks>It holds no state beyond the realm and the mode flags of its model; every context carries its own handle. Safe to share between threads.</remarks>
+internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool companyMode, ISpoObjectSpaceFactory? factory, ISpoTrace? trace, RuleModel model,
+    SecurityRuntime? runtime = null, SpoModelDefinition? definition = null) : ISpoSecurity
+{
+    private static readonly SpoOperations[] SingleOperations =
+        [SpoOperations.Read, SpoOperations.Create, SpoOperations.Write, SpoOperations.Delete, SpoOperations.Restore, SpoOperations.Purge, SpoOperations.Navigate];
+
+    // The "by" columns hold the user as text of at most this many characters (D-88).
+    private const int MaxUserIdLength = 250;
+
+    private SpoModel? evaluationModel;
+
+    /// <inheritdoc />
+    public SpoSecurityContext CreateContext(SpoExternalIdentity identity)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (!realm.IsExternal)
+            throw SpoSecurityException.WrongMode(external: false);
+        if (string.IsNullOrWhiteSpace(identity.UserId) || identity.UserId.Length > MaxUserIdLength)
+            throw SpoSecurityException.InvalidIdentity(nameof(SpoExternalIdentity.UserId));
+        var tenant = CheckTenant(identity.TenantId);
+        var roles = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var role in identity.Roles ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(role))
+                throw SpoSecurityException.InvalidIdentity(nameof(SpoExternalIdentity.Roles));
+            roles.Add(role);
+        }
+        var companies = CheckCompanies(identity.AllowedCompanyIds ?? []);
+        var perCompany = CheckCompanyRoles(identity.CompanyRoles, companies);
+        var handle = new SecurityContextHandle(realm, identity.UserId, null, null, tenant, companies, roles.ToFrozenSet(StringComparer.Ordinal), perCompany);
+        return new SpoSecurityContext(handle, null, FrozenSet<Guid>.Empty);
+    }
+
+    /// <inheritdoc />
+    public async Task<SpoSecurityContext> CreateContextAsync(Guid? tenantId, Guid userKey, Guid securityStamp, Guid? companyId = null,
+        IEnumerable<Guid>? activeCompanyIds = null, CancellationToken cancellationToken = default)
+    {
+        if (realm.IsExternal)
+            throw SpoSecurityException.WrongMode(external: true);
+        var tenant = CheckTenant(tenantId);
+        // A key or stamp that is the empty Guid names nobody; the answer is the same as for any other user that cannot be given a context.
+        if (userKey == Guid.Empty || securityStamp == Guid.Empty)
+            throw SpoSecurityException.ContextDenied();
+        var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
+        Guid[] allowed;
+        // factory is not null: SpoSecurity.Create refuses a built-in model without one.
+        await using (var space = factory!.CreateSystemObjectSpace("security context", scope))
+        {
+            var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
+            // Unknown, inactive and stale all end in one answer, and the stamp is compared in fixed time.
+            if (user is null || !user.IsActive || !StampMatches(user.SecurityStamp, securityStamp))
+                throw SpoSecurityException.ContextDenied();
+            allowed = [.. await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false)];
+        }
+        var handle = new SecurityContextHandle(realm, userKey.ToString("D"), userKey, securityStamp, tenant, CheckCompanies(allowed, fromStore: true), FrozenSet<string>.Empty);
+        var context = new SpoSecurityContext(handle, null, FrozenSet<Guid>.Empty);
+        if (companyId is { } company)
+            context = context.WithCompany(company);
+        return activeCompanyIds is null ? context : context.WithActiveCompanies(activeCompanyIds);
+    }
+
+    public Task SeedRolesAsync(Guid? tenantId, CancellationToken cancellationToken = default)
+    {
+        if (factory is null)
+            throw SpoSecurityException.SeedNeedsFactory();
+        var tenant = CheckTenant(tenantId);
+        return new RoleSeeder(realm, factory, model).SeedAsync(tenant, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SpoRuleProblem>> CheckRulesAsync(Guid? tenantId, CancellationToken cancellationToken = default)
+    {
+        if (factory is null)
+            throw SpoSecurityException.RulesNeedFactory();
+        var tenant = CheckTenant(tenantId);
+        var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
+        RuleData data;
+        using (var space = factory.CreateSystemObjectSpace("security rules", scope))
+            data = await RuleData.LoadAsync(space, cancellationToken).ConfigureAwait(false);
+        var problems = new RuleChecker(model).Problems(data);
+        foreach (var problem in problems)
+            TraceBroken(problem);
+        return problems;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> HasPermissionAsync(SpoSecurityContext context, string operation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(operation);
+        if (!OperationNames.IsValid(operation))
+            return false;
+        if (!realm.Admits(context))
+            throw SpoSecurityException.ContextDenied();
+        if (runtime is null)
+            throw SpoSecurityException.SeedNeedsFactory();
+        // From the compiled set (card P1.F14.5); a built-in user whose stamp or active flag changed is refused as an ObjectSpace's first call is.
+        var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
+        return knowledge.For(context.CurrentCompanyId)?.HasOperation(operation) ?? false;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CanAsync(SpoSecurityContext context, SpoOperations operation, Type entityType, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(entityType);
+        if (!realm.Admits(context))
+            throw SpoSecurityException.ContextDenied();
+        if (runtime is null)
+            throw SpoSecurityException.SeedNeedsFactory();
+        if (operation == SpoOperations.None || (operation & ~SpoOperations.All) != 0)
+            return false;
+        if (model.IdOf(entityType) is not { } entityId)
+            return false;
+        var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
+        var company = companyMode ? context.CurrentCompanyId : null;
+        return knowledge.For(company)?.Allows(entityId, operation) ?? false;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CanAsync(SpoSecurityContext context, SpoOperations operation, SPOLiteObject obj, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(obj);
+        if (!realm.Admits(context))
+            throw SpoSecurityException.ContextDenied();
+        if (runtime is null)
+            throw SpoSecurityException.SeedNeedsFactory();
+        if (operation == SpoOperations.None || (operation & ~SpoOperations.All) != 0)
+            return false;
+        var entityType = obj.GetType();
+        if (model.IdOf(entityType) is not { } entityId)
+            return false;
+
+        var ownerSpace = obj.SpoOwner as SpoObjectSpace;
+        var spoModel = ownerSpace?.Model ?? (evaluationModel ??= definition?.BindRemote());
+        if (spoModel?.FindEntity(entityType) is not { } info)
+            return false;
+
+        Guid? company = null;
+        if (companyMode)
+        {
+            company = info.Table.CompanyColumn is not null && ownerSpace is not null
+                ? ownerSpace.GetCompanyOf(obj)
+                : context.CurrentCompanyId;
+        }
+
+        var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
+        if (knowledge.For(company) is not { } set || !set.Allows(entityId, operation))
+            return false;
+        if (set.Administrative)
+            return true;
+
+        var isNew = ownerSpace is null || ownerSpace.IsNewObject(obj);
+        foreach (var single in SingleOperations)
+        {
+            if ((operation & single) != single)
+                continue;
+            var filter = set.FilterFor(entityId, single);
+            if (SpoFilter.False.Equals(filter))
+                return false;
+            if (filter is null)
+                continue;
+            if (FilterEvaluator.CollectionOf(filter) is { } collection)
+                throw SpoQueryNotSupportedException.ForOperator(collection);
+            var evaluator = FilterEvaluator.Create(filter, info, spoModel.FindEntity);
+            if (single is SpoOperations.Write or SpoOperations.Restore)
+            {
+                if (!isNew && !evaluator.Matches(obj, context, original: true, company: company))
+                    return false;
+                if (!MatchesNew(ownerSpace, evaluator, filter, obj, context, insert: false, company))
+                    return false;
+            }
+            else if (single is SpoOperations.Delete or SpoOperations.Purge)
+            {
+                if (!evaluator.Matches(obj, context, original: !isNew, company: company))
+                    return false;
+            }
+            else if (single == SpoOperations.Create)
+            {
+                if (!MatchesNew(ownerSpace, evaluator, filter, obj, context, insert: true, company))
+                    return false;
+            }
+            else if (!evaluator.Matches(obj, context, original: false, company: company))
+                return false;
+        }
+
+        // If the object is tracked with unsaved property changes, check write grants on changed protected fields so CanAsync agrees with the gate.
+        if (ownerSpace is not null && (operation & (SpoOperations.Create | SpoOperations.Write | SpoOperations.Restore)) != 0)
+        {
+            var slots = info.Slots(obj);
+            for (var c = 0; c < info.ColumnProperties.Count; c++)
+            {
+                var slot = slots[c];
+                if (slot < 0 || !obj.SpoIsChanged(slot))
+                    continue;
+                var prop = info.ColumnProperties[c];
+                if (prop.Number > 1_000_000 || string.Equals(prop.ClrName, "Id", StringComparison.Ordinal))
+                    continue;
+                if (!set.FieldAllowed(entityId, prop.Number, SpoOperations.Write))
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MatchesNew(SpoObjectSpace? ownerSpace, FilterEvaluator evaluator, SpoFilter filter, SPOLiteObject obj, ISpoExecutionContext context,
+        bool insert, Guid? company) =>
+        ownerSpace is not null
+            ? ownerSpace.EvaluateFilterAsWritten(filter, obj, insert, company)
+            : evaluator.Matches(obj, context, original: false, company: company);
+
+    /// <summary>The readable rules of the roles the context holds for a company (card P1.F14.4); card P1.F14.5 compiles, merges and caches them.</summary>
+    internal async Task<RuleSet> LoadRuleSetAsync(SpoSecurityContext context, Guid? companyId = null, CancellationToken cancellationToken = default)
+    {
+        var held = await ResolveRolesAsync(context, companyId, cancellationToken).ConfigureAwait(false);
+        var scope = context.TenantId is { } tenant ? SpoTenantScope.ForTenant(tenant) : default;
+        RuleData data;
+        // factory is not null: ResolveRolesAsync refused a service without one.
+        using (var space = factory!.CreateSystemObjectSpace("security rules", scope))
+            data = await RuleData.LoadAsync(space, cancellationToken).ConfigureAwait(false);
+        return RuleSet.Create(data, model, held);
+    }
+
+    // A trace never changes what a call returns (see ISpoTrace); the entry names the reason, the table and the role, never a value of the rule.
+    private void TraceBroken(SpoRuleProblem problem)
+    {
+        if (trace is not { } sink)
+            return;
+        var role = string.Concat((problem.RoleName ?? string.Empty).Where(static c => !char.IsControl(c)));
+        try
+        {
+            if (sink.IsActive)
+                sink.Message(SpoTraceEvent.SecurityRuleBroken, SecurityMessages.TraceRuleBroken(problem.Kind.ToString(), problem.Table, role.Length > 250 ? role[..250] : role));
+        }
+#pragma warning disable CA1031 // a trace never changes what a call returns (see ISpoTrace)
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
+
+    /// <summary>The roles the context holds for a company, from the tenant's data (card P1.F14.3); card P1.F14.5 compiles the rules over it.</summary>
+    internal Task<ResolvedRoles> ResolveRolesAsync(SpoSecurityContext context, Guid? companyId = null, CancellationToken cancellationToken = default) =>
+        factory is null ? throw SpoSecurityException.SeedNeedsFactory() : new RoleResolver(realm, factory, trace).ResolveAsync(context, companyId, cancellationToken);
+
+    // The tenant is required in tenant mode and means nothing without it; an empty key is never a tenant.
+    private Guid? CheckTenant(Guid? tenantId)
+    {
+        if (tenantId == Guid.Empty || (tenantMode && tenantId is null))
+            throw SpoSecurityException.InvalidIdentity(nameof(SpoExternalIdentity.TenantId));
+        return tenantMode ? tenantId : null;
+    }
+
+    // Companies without company mode would let a company value into security rows of a model that has none (SPO1293), so they are refused.
+    // A row of the store with the empty key is the model without company mode; it names no company and is dropped.
+    private FrozenSet<Guid> CheckCompanies(IEnumerable<Guid> companies, bool fromStore = false)
+    {
+        var set = new HashSet<Guid>();
+        foreach (var company in companies)
+        {
+            if (fromStore && company == Guid.Empty)
+                continue;
+            if (company == Guid.Empty || !companyMode)
+                throw SpoSecurityException.InvalidIdentity(nameof(SpoExternalIdentity.AllowedCompanyIds));
+            set.Add(company);
+        }
+        return set.ToFrozenSet();
+    }
+
+    // D-178 (2): a company's roles are exactly its entry; every key is a company the identity may use and every name is a name.
+    private static FrozenDictionary<Guid, FrozenSet<string>>? CheckCompanyRoles(IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? map, FrozenSet<Guid> allowed)
+    {
+        if (map is null)
+            return null;
+        var checkedMap = new Dictionary<Guid, FrozenSet<string>>();
+        foreach (var (company, names) in map)
+        {
+            if (!allowed.Contains(company) || names is null || names.Any(string.IsNullOrWhiteSpace))
+                throw SpoSecurityException.InvalidIdentity(nameof(SpoExternalIdentity.CompanyRoles));
+            checkedMap[company] = names.ToFrozenSet(StringComparer.Ordinal);
+        }
+        return checkedMap.ToFrozenDictionary();
+    }
+
+    /// <summary>Seals a mapped middle-tier identity for this model's realm (card P1.F14.15).</summary>
+    internal async ValueTask<Core.Model.SpoRemoteSealResult> SealRemoteAsync(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
+        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany, CancellationToken cancellationToken)
+    {
+        if (realm.IsExternal)
+            return SealRemoteExternal(userId, tenantId, roles, allowedCompanies, selectedCompanies, allowEmptyCompany);
+        return await SealRemoteBuiltInAsync(userId, tenantId, allowedCompanies, selectedCompanies, allowEmptyCompany, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Core.Model.SpoRemoteSealResult SealRemoteExternal(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
+        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany)
+    {
+        try
+        {
+            IReadOnlyCollection<Guid> effectiveAllowed;
+            if (!companyMode)
+                effectiveAllowed = [];
+            else if (allowEmptyCompany && selectedCompanies.Count > 0)
+                effectiveAllowed = [.. allowedCompanies.Union(selectedCompanies)];
+            else
+                effectiveAllowed = allowedCompanies;
+
+            var ctx = CreateContext(new SpoExternalIdentity
+            {
+                UserId = userId,
+                TenantId = tenantMode ? tenantId : null,
+                Roles = roles,
+                AllowedCompanyIds = effectiveAllowed,
+            });
+            if (companyMode && selectedCompanies.Count > 0)
+            {
+                ctx = ctx.WithCompany(selectedCompanies[0]);
+                if (selectedCompanies.Count > 1)
+                    ctx = ctx.WithActiveCompanies(selectedCompanies);
+            }
+            return new(ctx);
+        }
+        catch (SpoSecurityException ex) when (ex.Code == SpoSecurityException.CompanyNotAllowed)
+        {
+            return new(null, CompanyNotAllowed: true);
+        }
+        catch (SpoSecurityException)
+        {
+            return default;
+        }
+    }
+
+    private async Task<Core.Model.SpoRemoteSealResult> SealRemoteBuiltInAsync(string userId, Guid? tenantId,
+        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany, CancellationToken cancellationToken)
+    {
+        if (factory is null || !Guid.TryParse(userId, out var userKey) || userKey == Guid.Empty)
+            return default;
+        Guid? tenant;
+        try
+        {
+            tenant = CheckTenant(tenantMode ? tenantId : null);
+        }
+        catch (SpoSecurityException)
+        {
+            return default;
+        }
+
+        var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
+        Guid stamp;
+        List<Guid> storedCompanies;
+        await using (var space = factory.CreateSystemObjectSpace("security remote", scope))
+        {
+            var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
+            if (user is null || !user.IsActive)
+                return default;
+            stamp = user.SecurityStamp;
+            storedCompanies = await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var storeAllowed = CheckCompanies(storedCompanies, fromStore: true);
+        FrozenSet<Guid> effectiveAllowed;
+        if (!companyMode)
+        {
+            effectiveAllowed = FrozenSet<Guid>.Empty;
+        }
+        else
+        {
+            var mappedSet = allowedCompanies.ToHashSet();
+            var cut = storeAllowed.Where(c => mappedSet.Contains(c)).ToHashSet();
+            if (allowEmptyCompany && selectedCompanies.Count > 0)
+                foreach (var c in selectedCompanies)
+                    cut.Add(c);
+            effectiveAllowed = cut.ToFrozenSet();
+            if (!allowEmptyCompany)
+                foreach (var c in selectedCompanies)
+                    if (!effectiveAllowed.Contains(c))
+                        return new(null, CompanyNotAllowed: true);
+        }
+
+        // Roles come from the user's stored assignments, never from the mapped role names (P1.F14.15 point 3).
+        var handle = new SecurityContextHandle(realm, userKey.ToString("D"), userKey, stamp, tenant, effectiveAllowed, FrozenSet<string>.Empty);
+        var context = new SpoSecurityContext(handle, null, FrozenSet<Guid>.Empty);
+        try
+        {
+            if (companyMode && selectedCompanies.Count > 0)
+            {
+                context = context.WithCompany(selectedCompanies[0]);
+                if (selectedCompanies.Count > 1)
+                    context = context.WithActiveCompanies(selectedCompanies);
+            }
+            return new(context);
+        }
+        catch (SpoSecurityException ex) when (ex.Code == SpoSecurityException.CompanyNotAllowed)
+        {
+            return new(null, CompanyNotAllowed: true);
+        }
+        catch (SpoSecurityException)
+        {
+            return default;
+        }
+    }
+
+    private static bool StampMatches(Guid stored, Guid supplied)
+    {
+        Span<byte> a = stackalloc byte[16];
+        Span<byte> b = stackalloc byte[16];
+        stored.TryWriteBytes(a);
+        supplied.TryWriteBytes(b);
+        return CryptographicOperations.FixedTimeEquals(a, b);
+    }
+}

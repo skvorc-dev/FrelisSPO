@@ -1,0 +1,146 @@
+# Migrations
+
+<!-- spo-feature: schema_migrations -->
+Since `0.1.0-alpha.1`
+
+This page covers how to scaffold the next migration from the model, two checks an application runs in its own tests, and how a stream
+declares its oldest supported version. The
+migrations themselves, the runner and the upgrade rules are in the [design note](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/migrations.md).
+
+**Experimental.** The API may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+
+An application that ships on a SQLite file has an update flow of its own, with a backup before the migrate step: see [Shipping an application on SQLite](shipping-sqlite-apps.md).
+
+## Scaffold the next migration
+
+`SpoMigrationScaffolder` compares the model with the snapshot you committed with the last migration and writes the next one: a C#
+class in the authoring form, the SQL script of the same steps for your provider, and the new snapshot. Nothing runs: an administrator
+reviews the script, you commit the class and the snapshot, and `Migrate` applies it.
+
+```csharp
+var previous = File.Exists("Migrations/M0001_Initial.snapshot.json") ? File.ReadAllText("Migrations/M0001_Initial.snapshot.json") : null;
+var result = SpoMigrationScaffolder.Scaffold(definition, provider, previous,
+    new SpoScaffoldOptions { Version = 2, Name = "AddRank", ClassName = "M0002_AddRank", Namespace = "MyApp.Migrations" });
+foreach (var refusal in result.Refused)
+    Console.WriteLine(refusal.Message);
+result.WriteFiles("Migrations");   // M0002_AddRank.cs, .sql and .snapshot.json: all three or none
+```
+
+- Classes and properties are matched by their ID and field number, so a changed table or column name is a rename. Covered: a new or
+  removed class, a new or removed property, a rename, a longer or removed `[SpoMaxLength]`, a property that starts to accept null (not
+  on SQLite, `SPO1141`), and new, removed or changed indexes.
+- A change that would lose data or that the provider cannot run, such as a type change or a shorter length, is in `Refused` with the
+  class and property; `WriteFiles` then writes nothing and throws `SPO1142`. Write that step by hand.
+- A dropped table or column is scaffolded, but the class has `AllowDataLoss = true` commented out: the migration does not run until
+  you decide.
+- A new property that is not nullable needs a value for the rows that are there: the class says `FILL_IN_DEFAULT_VALUE`, which does
+  not compile until you write one.
+- The first snapshot: pass `null` for a database that has no tables, or export it once with `SpoModel.ExportSchemaSnapshot()`.
+  A snapshot that cannot be read, or that holds a name that is not a valid identifier, is refused with `SPO1143`.
+
+## Check that the migrations build the model
+
+A new database is created from the model, but an upgrade builds the same schema from the migrations. The check that the two agree is
+a test: replay every migration on an empty database, then compare the result with the model.
+
+```csharp
+var model = new SpoModelBuilder().AddModule<CustomerModule>().UseMigrations(migrations).Build(provider);
+SpoMigrationVerifier.ReplayMatchesModel(model, emptyDatabaseConnectionString);
+```
+
+- Pass a connection string to an **empty** database. A provider that owns its connection source (PostgreSQL) takes `null`.
+- It throws `SpoSchemaMismatchException` (SPO1004) listing **every** difference: the table, the column and the kind. The database is
+  rolled back, so it is empty again.
+- The comparison is the one `CheckOnly` uses: columns with their type and nullability, and the primary key. Foreign keys are not
+  compared, so a PostgreSQL foreign key that a migration creates as deferrable is not a difference.
+- Run it on every provider the application targets, in CI, for each release.
+- A stream with a squash point cannot be replayed from empty, because its earlier migrations are not in the model. The helper refuses
+  it with `InvalidOperationException`.
+
+## Index, length and number changes
+
+The replay check compares indexes too: every index of the model by name, columns, uniqueness and condition (`MissingIndex`,
+`IndexDiffers`). The operations a migration uses:
+
+- `CreateIndex` and `CreateUniqueIndex`, with a `SchemaIndexCondition` for an index over some of the rows, and `DropIndex`.
+  A unique index over rows that hold the same values twice fails with `SPO1126`, which names the index; nothing is changed.
+- `ChangeMaxLength(table, column, previousMaxLength)` for a changed `[SpoMaxLength]`. Narrowing can lose data, so the migration needs
+  `AllowDataLoss`, and it fails with nothing changed when a stored text is longer.
+- `ResetSequence(entityId, fieldNumber)` when the series of a `[SpoSequential]` property changes or the attribute goes.
+
+See [Indexes and string lengths](indexes.md) and [Sequential numbers](sequential-numbers.md#migrations).
+
+## Modules and tenant mode
+
+Experimental (card P1.F10.15). A module scaffolds its migrations in its own stream without knowing whether an application turns
+tenant mode on. In a model with `UseTenantMode()`, FrankenSPO gives them the tenant shape when it plans them: a created table gets
+the tenant column first, its keys, foreign keys and indexes lead with it, and an index named by the convention gets the tenant
+name (a later `DropIndex` of it follows). The checksum is the module's own, so the same migration is valid in both modes.
+
+When the application turns tenant mode on in one of its own migrations (`EnableTenantMode`), that switch converts the module
+tables too: on a database below the switch the module's pending migrations run as written, and the switch converts their
+tables; on a database past it they run in the tenant shape. A replay from an empty database gives the same result as a fresh
+create.
+
+A module stream cannot be lifted, and is refused in tenant mode with `SPO1148`, when it holds raw SQL, a tenant or company switch,
+or a baseline.
+
+## Module streams in company mode
+
+Experimental (card P1.F9.12). Company ownership is declared on a module's classes, so a module scaffolds its migrations with
+`UseCompanyMode()` and they carry the company shape: the hidden company column, the unique key with it and the composite
+foreign keys. Without tenant mode they run as written; with tenant mode FrankenSPO puts the tenant column in front, as above.
+Scaffold a module without tenant mode in both cases.
+
+- Streams run in module registration order; say what a migration needs from another stream with its `after` value.
+- All pending migrations of all streams run under one lock in one transaction. The result is checked against the whole model, so a
+  migration that left out the company column or a composite foreign key commits nothing.
+- A module stream needs no migration in the application's stream: an upgrade that applied migrations and passed that check
+  records the new model with the application's stream, so `RequireCurrent` and the migration status see the database as current.
+  A model that changed without any migration stays refused.
+- Still refused: a baseline of a module's stream (`SPO1159`), a company switch in a module's migration (`SPO1159`), and, with
+  tenant mode as well, an application migration that turns tenant mode on beside module migrations (`SPO1148`).
+
+## File tables
+
+The tables of [files and images](files.md) migrate in the module stream `frankenspo.files`. Switching soft delete of a file type
+off is refused while soft-deleted rows exist (`SPO1600`), and registering the first database file store adds its content tables.
+
+## Switching tenant mode and company mode
+
+`SpoMigrationScaffolder` scaffolds mode switches for existing databases that already hold rows (on SQLite by table rebuild, on
+PostgreSQL and SQL Server by `ALTER TABLE`):
+
+- **Tenant mode (`EnableTenantMode` / `DisableTenantMode`):** enabling writes `#error` until you supply `existingRowsTenant`
+  (`Guid.Empty` is refused) and checks `spo_sequence.series_key` against the tenant limit (`SPO1150`). Disabling requires
+  `AllowDataLoss = true` and fails if any table holds more than one tenant (`SPO1151`).
+- **Company mode (`MarkCompanyOwned` / `UnmarkCompanyOwned`, `EnableCompanyMode` / `DisableCompanyMode`):** marking writes `#error`
+  until you supply `existingRowsCompany`, rebuilds keys/foreign keys/indexes in the company shape, and moves counter rows to that
+  company. Unmarking and `DisableCompanyMode` require `AllowDataLoss = true`: unmarking merges each counter series at its highest
+  `next_value` and fails as `SPO1152` if two companies collide on a unique index; `DisableCompanyMode` fails as `SPO1152` while any
+  counter still belongs to a company. See [Tenant mode](tenant-mode.md) and [Company mode](company-mode.md).
+
+## Squash point
+
+A stream can declare the oldest version it still supports. Migrations below it are then not applied, and a database older than it
+cannot be upgraded:
+
+```csharp
+new SpoModelBuilder().UseSquashPoint("app", 5);
+```
+
+A database whose stream is below the squash point fails with `SPO1066` in `Migrate`, `RequireCurrent`, adoption and
+`GetMigrationStatus`, and nothing is written. Install a release that reaches version 5 first, then upgrade. The version must not be
+above the stream's latest migration; the model refuses to build otherwise.
+
+Source: `MigrationReplayTests` and `MigrationScaffoldTests`, which run on SQLite and PostgreSQL.
+
+## Data changes
+
+Code that fixes or seeds data runs beside the migrations, once per database and in a fixed order: see [Update scripts and seed data](update-scripts.md).
+
+## Hierarchies and value types
+
+Scaffolding handles an [inheritance hierarchy](inheritance.md): the first derived class of a root with rows adds the `spo_type` column with the root's entity id as the default of the existing rows, and the columns or own table of a derived class belong to that class's migration stream. A [complex value type](value-types.md) member column is named in the snapshot by the owner's and the member's field number, so renaming the property, the member or the value type is a column rename, and a new member adds a column to every table that holds the value type. Switching a class between `ParentTable` and `OwnTable` on an existing database has no migration yet.
+
+[Views](views.md) participate in snapshots and scaffolding via a canonical definition hash (invariant across CLR/property renames). `CreateView` and `DropView` carry no data loss: removed or changed views — and views transitively depending on a structurally altered table — are dropped in reverse dependency order before table operations and recreated in dependency order after. A view reading an entity or view from another migration stream requires declaring that stream on `ISpoModule.DependsOnStreams` (`SPO1392`).

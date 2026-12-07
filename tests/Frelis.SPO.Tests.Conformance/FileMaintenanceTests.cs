@@ -1,0 +1,226 @@
+using System.Text;
+using Frelis.SPO.Abstractions.Files;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Xunit;
+
+namespace Frelis.SPO.Tests.Conformance;
+
+/// <summary>
+/// Card P1.F5d.5b (D-90): an application removes content no row explains, sees the file rows nothing points at, and moves content between
+/// stores. Nothing young is removed, nothing doubtful is removed, and no file row is ever removed.
+/// </summary>
+public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
+{
+    private readonly FakeTime time = new(DateTimeOffset.UtcNow);
+    private readonly FcStore main;
+    private readonly string root = Path.Combine(Path.GetTempPath(), "spo-maint-" + Guid.NewGuid().ToString("N"));
+    private readonly List<IDisposable> opened = [];
+
+    protected FileMaintenanceTests(ProviderFixture fixture)
+        : base(fixture) => main = new FcStore { Clock = time };
+
+    void IDisposable.Dispose()
+    {
+        foreach (var one in opened)
+            one.Dispose();
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+        GC.SuppressFinalize(this);
+    }
+
+    private ISpoObjectSpaceFactory Factory(FcStores into = FcStores.Main, bool renamed = false)
+    {
+        var builder = new SpoModelBuilder().AddModule<FoModule>().UseTimeProvider(time)
+            .UseFileStorage<FcMoveStores>(f =>
+            {
+                f.Add(FcMoveStores.Main, main, renamed ? s => s.Name("Elsewhere") : null).AddFileSystem(FcMoveStores.Disk, root).AddDatabase(FcMoveStores.Base);
+                f.Default(into == FcStores.Main ? FcMoveStores.Main : FcMoveStores.Base);
+            });
+        var provider = NewProvider();
+        using (var connection = OpenConnection())
+            connection.EnsureSchema(builder.Build(NewProvider()).Schema, SpoSchemaMode.CreateOrCheck);
+        var definition = builder.Define();
+        var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+        opened.Add((IDisposable)factory);
+        return factory;
+    }
+
+    private static async Task<Guid> Saved(ISpoObjectSpaceFactory factory, string text, string name = "a.txt")
+    {
+        using var space = factory.CreateObjectSpace();
+        var card = space.CreateObject<FoCard>();
+        card.Name = "card";
+        var file = await SpoFileBase.CreateFromStreamAsync<FoAttachment>(space, new MemoryStream(Encoding.UTF8.GetBytes(text)), name, CancellationToken.None);
+        file.Card = card;
+        await space.CommitChangesAsync();
+        return file.Id;
+    }
+
+    private static async Task<string> TextOf(SpoFileBase file)
+    {
+        using var reader = new StreamReader(await file.OpenReadAsync());
+        return await reader.ReadToEndAsync();
+    }
+
+    private Guid Stray()
+    {
+        var id = Guid.CreateVersion7();
+        main.Write(id, new MemoryStream([1, 2, 3]), 3, new byte[32]);
+        return id;
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ContentNoRowExplainsGoesAfterTheGraceAndNotBefore(bool async)
+    {
+        var factory = Factory();
+        var kept = await Saved(factory, "kept");
+        var stray = Stray();
+        using var space = factory.CreateSystemObjectSpace("cleanup");
+
+        // An age below the least one is the least one: content written a moment ago stays.
+        var early = async ? await space.Files.CleanupOrphanFilesAsync(TimeSpan.Zero) : space.Files.CleanupOrphanFiles(TimeSpan.Zero);
+        time.Now += TimeSpan.FromHours(25);
+        var late = async ? await space.Files.CleanupOrphanFilesAsync() : space.Files.CleanupOrphanFiles();
+
+        Assert.Equal((0, 1), (early.StoredContentRemoved, late.StoredContentRemoved));
+        Assert.Empty(late.Errors);
+        Assert.Equal([kept], main.Content.Keys);
+        Assert.False(main.Content.ContainsKey(stray));
+    }
+
+    [ConformanceFact]
+    public async Task ContentOfASoftDeletedFileAndOfARowThatNamesAnUnknownStoreStays()
+    {
+        var factory = Factory();
+        var id = await Saved(factory, "deleted softly");
+        using (var space = factory.CreateObjectSpace())
+        {
+            space.Delete(space.GetObjectByKey<FoAttachment>(id)!);
+            await space.CommitChangesAsync();
+        }
+        time.Now += TimeSpan.FromDays(10);
+
+        // The store is now registered under another name, and the row's name is not given for it.
+        using var system = Factory(renamed: true).CreateSystemObjectSpace("cleanup");
+        var report = await system.Files.CleanupOrphanFilesAsync();
+
+        Assert.Equal(0, report.StoredContentRemoved);
+        Assert.True(main.Content.ContainsKey(id));
+    }
+
+    [ConformanceFact]
+    public async Task PiecesWithoutARowGoAndNoFileRowIsEverRemoved()
+    {
+        var factory = Factory(into: FcStores.Other);
+        var gone = await Saved(factory, "row removed behind the model's back", "gone.txt");
+        var kept = await Saved(factory, "kept");
+        Db.Execute("DELETE FROM \"spo_file\" WHERE \"FileName\" = 'gone.txt'");
+        time.Now += TimeSpan.FromDays(2);
+        using var space = factory.CreateSystemObjectSpace("cleanup");
+
+        var report = await space.Files.CleanupOrphanFilesAsync();
+
+        Assert.Equal(1, report.DatabaseContentRemoved);
+        Assert.Equal("kept", await TextOf(space.GetObjectByKey<FoAttachment>(kept)!));
+        Assert.Null(space.GetObjectByKey<FoAttachment>(gone));
+    }
+
+    [ConformanceFact]
+    public async Task RowsNothingPointsAtAreCountedAndLeft()
+    {
+        var factory = Factory();
+        Guid card, old;
+        using (var space = factory.CreateObjectSpace())
+        {
+            var created = space.CreateObject<FoCard>();
+            (created.Name, card) = ("card", created.Id);
+            created.Photo = await SpoImage.FromStreamAsync(space, new MemoryStream(Png()), "old.png");
+            created.Attachments.Add(await SpoFileBase.CreateFromStreamAsync<FoAttachment>(space, new MemoryStream([65]), "a.txt", CancellationToken.None));
+            await space.CommitChangesAsync();
+            old = created.Photo.Id;
+            created.Photo = await SpoImage.FromStreamAsync(space, new MemoryStream(Png()), "new.png");
+            await space.CommitChangesAsync();
+        }
+        using var system = factory.CreateSystemObjectSpace("report");
+
+        var report = await system.Files.FindOrphanFileRowsAsync();
+
+        Assert.Equal(1, report.Count);
+        Assert.Equal([old], report.Ids);
+        Assert.Empty((await system.Files.FindOrphanFileRowsAsync(0)).Ids);
+        Assert.Equal(2, system.Query<SpoImage>().IncludeDeleted().Count());
+    }
+
+    private static byte[] Png() => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0];
+
+    [ConformanceTheory]
+    [InlineData(FcMoveStores.Main, FcMoveStores.Disk)]
+    [InlineData(FcMoveStores.Disk, FcMoveStores.Base)]
+    [InlineData(FcMoveStores.Base, FcMoveStores.Main)]
+    public async Task AMovedFileReadsFromItsNewStoreAndTheOldContentWaitsForTheCleanup(FcMoveStores from, FcMoveStores to)
+    {
+        var factory = Factory(into: from == FcMoveStores.Base ? FcStores.Other : FcStores.Main);
+        var id = await Saved(factory, "moving");
+        using var system = factory.CreateSystemObjectSpace("move");
+        if (from == FcMoveStores.Disk)
+            Assert.Equal(1, (await system.Files.MoveFilesAsync(FcMoveStores.Main, FcMoveStores.Disk)).Moved);
+        using var reader = factory.CreateObjectSpace();
+        var before = reader.GetObjectByKey<FoAttachment>(id)!;
+        var version = before.Version;
+
+        var first = await system.Files.MoveFilesAsync(from, to);
+        var second = await system.Files.MoveFilesAsync(from, to);
+
+        Assert.Equal((1, 0), (first.Moved, second.Moved));
+        Assert.Empty(first.Errors);
+        Assert.Equal("moving", await TextOf(before)); // the row loaded before the move still reads
+        using (var after = factory.CreateObjectSpace())
+        {
+            var moved = after.GetObjectByKey<FoAttachment>(id)!;
+            Assert.Equal((to.ToString(), version), (moved.Store, moved.Version));
+            Assert.Equal("moving", await TextOf(moved));
+            await moved.VerifyAsync();
+        }
+        await system.Files.CleanupOrphanFilesAsync();
+        Assert.Equal("moving", await TextOf(before)); // not yet old enough
+        time.Now += TimeSpan.FromDays(3);
+        var late = await system.Files.CleanupOrphanFilesAsync();
+        // From the folder there are two old copies: the one the first move left, and the one this move leaves.
+        Assert.Equal(from == FcMoveStores.Disk ? 2 : 1, late.StoredContentRemoved + late.DatabaseContentRemoved);
+        using var end = factory.CreateObjectSpace();
+        Assert.Equal("moving", await TextOf(end.GetObjectByKey<FoAttachment>(id)!));
+    }
+
+    [ConformanceFact]
+    public async Task AFileWhoseContentDiffersIsNotMovedAndItsRowStays()
+    {
+        var factory = Factory();
+        var id = await Saved(factory, "good");
+        main.Content[id][0] ^= 1;
+        using var system = factory.CreateSystemObjectSpace("move");
+
+        var report = await system.Files.MoveFilesAsync(FcMoveStores.Main, FcMoveStores.Disk);
+
+        Assert.Equal(0, report.Moved);
+        Assert.Contains(id.ToString("D"), Assert.Single(report.Errors), StringComparison.Ordinal);
+        Assert.Equal("Main", system.GetObjectByKey<FoAttachment>(id)!.Store);
+    }
+
+    [ConformanceFact]
+    public async Task MaintenanceNeedsASystemObjectSpace()
+    {
+        using var space = Factory().CreateObjectSpace();
+
+        var error = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Files.CleanupOrphanFilesAsync());
+
+        Assert.Equal(SpoObjectSpaceException.FileMaintenanceRefused, error.Code);
+    }
+}
+
+public enum FcMoveStores { Main, Disk, Base }

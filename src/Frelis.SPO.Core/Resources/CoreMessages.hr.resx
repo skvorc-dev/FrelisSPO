@@ -1,0 +1,952 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SqlIdentifierInvalid" xml:space="preserve">
+    <value>Neispravan SQL identifikator.</value>
+  </data>
+  <data name="ModelDuplicateEntityId" xml:space="preserve">
+    <value>ID {0} koristi više entiteta ili pogleda.</value>
+  </data>
+  <data name="ModelInvalidName" xml:space="preserve">
+    <value>Naziv '{0}' nije valjani SQL identifikator za tablicu, pogled ili stupac.</value>
+  </data>
+  <data name="ModelDuplicateTableName" xml:space="preserve">
+    <value>Više tablica ili pogleda koristi naziv baze podataka '{0}'.</value>
+  </data>
+  <data name="ModelUnsupportedStorageType" xml:space="preserve">
+    <value>Tip svojstva '{0}' nema tip pohrane.</value>
+  </data>
+  <data name="ModelTablePrefixRequired" xml:space="preserve">
+    <value>Entitet '{0}' nema ni TablePrefix ni eksplicitni Table, a prefiksi tablica su obavezni.</value>
+  </data>
+  <data name="ModelRequiredReferenceCycle" xml:space="preserve">
+    <value>Obvezne reference ovih entiteta čine ciklus: {0}. Redci se ne bi mogli umetnuti ni u kojem redoslijedu; neka jedan strani ključ bude nullable.</value>
+  </data>
+  <data name="ObjectSpaceEntityNotInModel" xml:space="preserve">
+    <value>Tip '{0}' nije entitet modela ili ga model ne može stvoriti i označiti ključem.</value>
+  </data>
+  <data name="ObjectSpaceNotQueryable" xml:space="preserve">
+    <value>Tip '{0}' nije tip ovog modela nad kojim se može postaviti upit.</value>
+  </data>
+  <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
+    <value>Spremanje '{0}' nije uspjelo: redak je promijenjen ili obrisan otkad je pročitan (SPO1017). Ništa nije spremljeno; ponovno učitajte entitet i pokušajte ponovno.</value>
+  </data>
+  <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
+    <value>Druga instanca '{0}' s istim ključem već se prati.</value>
+  </data>
+  <data name="ObjectSpaceConcurrentUse" xml:space="preserve">
+    <value>ObjectSpace je korišten dok je drugi poziv bio u tijeku. ObjectSpace je namijenjen jednom pozivatelju istodobno.</value>
+  </data>
+  <data name="ObjectSpaceSyncCallInBrowser" xml:space="preserve">
+    <value>Sinkroni poziv baze podataka ne može se izvršiti u pregledniku. Upotrijebite {0} uz await.</value>
+  </data>
+  <data name="ObjectSpaceRetriesNeedCleanObjectSpace" xml:space="preserve">
+    <value>Transakcijski blok s Retries treba ObjectSpace bez nespremljenih promjena: ponovni pokušaj ih odbacuje. Najprije potvrdite ili poništite promjene, ili ih napravite unutar bloka.</value>
+  </data>
+  <data name="ObjectSpaceLockOutsideTransaction" xml:space="preserve">
+    <value>GetForUpdate treba otvorenu transakciju: pozovite ga unutar ExecuteInTransaction ili unutar OnSavingServer. Izvan nje zaključavanje bi se otpustilo prije povratka poziva.</value>
+  </data>
+  <data name="ObjectSpaceTransactionOptionRefused" xml:space="preserve">
+    <value>Opcija '{0}' ne može se postaviti na ovom transakcijskom bloku: blok se izvodi unutar drugog bloka ili unutar transakcije aplikacije, koja je već u tijeku.</value>
+  </data>
+  <data name="ObjectSpaceNotAPersistentProperty" xml:space="preserve">
+    <value>'{1}' nije perzistentno svojstvo klase '{0}'.</value>
+  </data>
+  <data name="ObjectSpaceNullInList" xml:space="preserve">
+    <value>Popis sadrži null element; ništa nije promijenjeno.</value>
+  </data>
+  <data name="ObjectSpaceReloadRowGone" xml:space="preserve">
+    <value>Redak ovog '{0}' više ne postoji ili je obrisan pa se ne može ponovno učitati. Promjene su odbačene i ObjectSpace ga više ne prati.</value>
+  </data>
+  <data name="ObjectSpaceReloadNewObject" xml:space="preserve">
+    <value>Ovaj '{0}' je nov i nikad nije spremljen pa nema retka za ponovno učitavanje.</value>
+  </data>
+  <data name="ObjectSpaceNotDeleted" xml:space="preserve">
+    <value>Ovaj '{0}' nije obrisan: Restore treba objekt učitan kao obrisan, Purge objekt koji je obrisan ili označen za brisanje. Za trajno uklanjanje aktivnog objekta prvo pozovite Delete.</value>
+  </data>
+  <data name="QueryNoSoftDelete" xml:space="preserve">
+    <value>'{0}' nije podržan za '{1}': klasa ne koristi meko brisanje.</value>
+  </data>
+  <data name="ObjectSpaceNotSaved" xml:space="preserve">
+    <value>Ovaj objekt '{0}' nikad nije spremljen pa nema retka iz kojeg bi se dohvatio. Stvorite objekt u ovom ObjectSpaceu ili ga prvo spremite u njegovom.</value>
+  </data>
+  <data name="ObjectSpaceRowMissing" xml:space="preserve">
+    <value>Redak '{0}' nedostaje: obrisan je nakon čitanja, pa spremanje nije promijenilo nijedan redak. Ništa nije spremljeno i objekt ostaje praćen; ponovno ga učitajte.</value>
+  </data>
+  <data name="ObjectSpaceNotTracked" xml:space="preserve">
+    <value>Ovaj '{0}' ObjectSpace ne prati; poziv treba objekt koji je ovdje stvoren ili učitan i nije ga napustio.</value>
+  </data>
+  <data name="QueryNotSupported" xml:space="preserve">
+    <value>Upit koristi '{0}', što nije podržano.</value>
+  </data>
+  <data name="QueryValueNotExact" xml:space="preserve">
+    <value>Vrijednost uspoređena sa stupcem '{0}' ima preciznost ispod mikrosekunde, koju pohranjeni oblik ne može točno zapisati; upit nije pokrenut.</value>
+  </data>
+  <data name="QueryColumnNotSupported" xml:space="preserve">
+    <value>Stupac '{0}' tipa {1} ne može se koristiti u Where ili OrderBy: njegov pohranjeni oblik ne uspoređuje se ispravno u SQL-u.</value>
+  </data>
+  <data name="QuerySequenceEmpty" xml:space="preserve">
+    <value>Slijed ne sadrži nijedan element.</value>
+  </data>
+  <data name="QuerySequenceMoreThanOne" xml:space="preserve">
+    <value>Slijed sadrži više od jednog elementa.</value>
+  </data>
+  <data name="CommitUncertain" xml:space="preserve">
+    <value>Spremanje nije uspjelo tijekom commita pa nije poznato jesu li {0} promjena/e spremljene (SPO1014). Ovaj ObjectSpace više se ne može koristiti; otvorite novi i provjerite spremljene podatke.</value>
+  </data>
+  <data name="ObjectSpaceDiscarded" xml:space="preserve">
+    <value>Ovaj ObjectSpace više se ne može koristiti jer je ishod spremanja nepoznat (SPO1014). Otvorite novi ObjectSpace.</value>
+  </data>
+  <data name="ModelEnumNameCollision" xml:space="preserve">
+    <value>Dva člana enuma '{0}' bi se u camelCase tekstualnom formatu spremila kao '{1}'; preimenujte jedan član ili odaberite cjelobrojni format.</value>
+  </data>
+  <data name="ModelDuplicateColumnName" xml:space="preserve">
+    <value>Dva svojstva tablice '{0}' preslikavaju se na naziv stupca '{1}'.</value>
+  </data>
+  <data name="ObjectSpaceKeyMismatch" xml:space="preserve">
+    <value>Ključ ne odgovara ključu entiteta '{0}': treba jednu vrijednost po stupcu ključa, tipa tog stupca.</value>
+  </data>
+  <data name="ModelTooManyColumns" xml:space="preserve">
+    <value>Tablica '{0}' ima više stupaca nego što pružatelj prihvaća parametara u jednoj naredbi ({1}), pa se redak ne bi mogao umetnuti.</value>
+  </data>
+  <data name="DateTimeNotUtc" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' dobio je DateTime koji nije UTC. Prije spremanja pretvorite u UTC; ništa nije zapisano.</value>
+  </data>
+  <data name="DateTimeOffsetNotRepresentable" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' dobio je DateTimeOffset koji se ne može spremiti kao UTC: ima offset različit od nule ili tikove ispod mikrosekunde. Pretvorite u UTC bez toga; ništa nije zapisano.</value>
+  </data>
+  <data name="DateTimeNotRepresentable" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' dobio je DateTime s tikovima ispod mikrosekunde, koji se ne može točno spremiti kao UTC. Prije spremanja zaokružite na mikrosekundu; ništa nije zapisano.</value>
+  </data>
+  <data name="EnumValueUnknown" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' ima vrijednost enuma ili spremljeni naziv koji ne odgovara nijednom članu; ništa nije zapisano ni pročitano.</value>
+  </data>
+  <data name="MatchTextTooLong" xml:space="preserve">
+    <value>Tekst za usporedbu u stupcu '{1}' tablice '{0}' dulji je od {2} znakova koje {3} može usporediti. Ništa nije poslano bazi podataka.</value>
+  </data>
+  <data name="TextTooLong" xml:space="preserve">
+    <value>Tekst za stupac '{1}' tablice '{0}' dulji je od {2} znakova koje stupac prima. Ništa nije zapisano.</value>
+  </data>
+  <data name="TextContainsNul" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' dobio je tekstualnu vrijednost koja sadrži NUL znak, a koju pružatelj ne može spremiti; ništa nije zapisano.</value>
+  </data>
+  <data name="StoredValueInvalid" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' sadrži spremljenu vrijednost koja nije valjana za njegov tip; čitanje je prekinuto i ništa nije vraćeno.</value>
+  </data>
+  <data name="TimeOnlyNotRepresentable" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' dobio je TimeOnly s tikovima ispod mikrosekunde, koji PostgreSQL ne može točno spremiti. Prije spremanja zaokružite na mikrosekundu; ništa nije zapisano.</value>
+  </data>
+  <data name="ModelConnectionStringRequired" xml:space="preserve">
+    <value>Pružatelj '{0}' zahtijeva niz za povezivanje za otvaranje ObjectSpacea.</value>
+  </data>
+  <data name="ModelConnectionStringNotSupported" xml:space="preserve">
+    <value>Pružatelj '{0}' koristi vlastiti izvor povezivanja; pozovite OpenObjectSpace() bez niza za povezivanje.</value>
+  </data>
+  <data name="ObjectSpaceLoadNotTracked" xml:space="preserve">
+    <value>Ovaj '{0}' ObjectSpace ne prati; navigaciju mogu učitati samo entiteti dodani ili učitani ovdje.</value>
+  </data>
+  <data name="DecimalNotRepresentable" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' dobio je decimal s više decimalnih ili cijelih znamenki nego što dopušta njegov [SpoPrecision]. Nikad se ne zaokružuje; ništa nije zapisano.</value>
+  </data>
+  <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
+    <value>Svojstvo '{1}' entiteta '{0}' je decimal pohranjen kao skalirani cijeli broj pa treba [SpoPrecision] s preciznošću od najviše 18.</value>
+  </data>
+  <data name="ModelMigrationDuplicateVersion" xml:space="preserve">
+    <value>Tok '{0}' ima više od jedne migracije s verzijom {1}; verzija je jedinstvena unutar svojeg toka.</value>
+  </data>
+  <data name="ModelMigrationUnknownStream" xml:space="preserve">
+    <value>Migracija '{1}' pripada toku '{0}' koji ne posjeduje nijedan registrirani modul niti aplikacija. Registrirajte modul ili ispravite ID toka.</value>
+  </data>
+  <data name="ModelMigrationDependencyCycle" xml:space="preserve">
+    <value>Ovisnosti ovih migracija tvore ciklus: {0}. Uklonite jednu ovisnost 'After'.</value>
+  </data>
+  <data name="ModelMigrationDependencyMissing" xml:space="preserve">
+    <value>Migracija {0} ovisi o {1}, koja nije registrirana.</value>
+  </data>
+  <data name="ModelMigrationDependencyAppliedLater" xml:space="preserve">
+    <value>Migracija {0} ovisi o {1}, ali ta bi se migracija primijenila kasnije: njezin tok dolazi poslije u redoslijedu registracije. Prvo registrirajte njezin modul.</value>
+  </data>
+  <data name="ModelMigrationDataLossNotAllowed" xml:space="preserve">
+    <value>Migracija {0} briše tablicu ili stupac, ali ne postavlja AllowDataLoss. Postavite AllowDataLoss = true da potvrdite da se podaci smiju izgubiti.</value>
+  </data>
+  <data name="ModelMigrationBaselineInvalid" xml:space="preserve">
+    <value>Baseline '{0}' toka '{1}' nije valjan: njegov snimak nije čitljiv, tok već ima baseline ili naziv strane tablice nije valjan identifikator.</value>
+  </data>
+  <data name="ObjectSpaceKeyRequired" xml:space="preserve">
+    <value>Entitet '{0}' treba ključ: string ključ ne smije biti null ni prazan. Aplikacija dodjeljuje ključ prije dodavanja entiteta.</value>
+  </data>
+  <data name="ObjectSpaceIdImmutable" xml:space="preserve">
+    <value>Id spremljenog '{0}' je promijenjen. Id se nikad ne mijenja nakon prvog commita. Ništa nije spremljeno; vratite Id.</value>
+  </data>
+  <data name="ObjectSpaceIdLinked" xml:space="preserve">
+    <value>Id novog '{0}' promijenjen je nakon što ga je praćeni objekt povezao, a ta veza još sadrži stari Id. Ništa nije spremljeno; postavite Id prije povezivanja ili ponovno povežite.</value>
+  </data>
+  <data name="ObjectSpaceIdHeldByDeletedRow" xml:space="preserve">
+    <value>Novi '{0}' ima Id retka označenog kao obrisan (svojstvo Key iznimke navodi redak). Ništa nije spremljeno; koristite drugi Id.</value>
+  </data>
+  <data name="NullInNotNull" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' sadrži NULL, a svojstvo ne smije biti null. Ništa nije zapisano.</value>
+  </data>
+  <data name="ObjectSpaceSavingPassLimit" xml:space="preserve">
+    <value>Hookovi spremanja nisu se smirili nakon {0} prolaza: hookovi stalno mijenjaju objekte čiji je hook već izvršen. Ništa nije spremljeno.</value>
+  </data>
+  <data name="ObjectSpaceCommitRejected" xml:space="preserve">
+    <value>Hookovi su odbili commit: {0} odbijanje(a), prvo s kodom '{1}'. Ništa nije spremljeno; pogledajte Rejections.</value>
+  </data>
+  <data name="ObjectSpaceAsyncOnlyHook" xml:space="preserve">
+    <value>Entitet '{0}' nadjačava samo '{1}Async', koji sinkroni commit ne može pozvati. Ništa nije spremljeno; nadjačajte i '{1}' ili koristite asinkroni commit.</value>
+  </data>
+  <data name="ObjectSpaceHookCallRefused" xml:space="preserve">
+    <value>'{0}' se ne može pozvati na ovom ObjectSpaceu iz '{1}'. Poziv nije učinio ništa.</value>
+  </data>
+  <data name="ObjectSpaceServerHookChangedOther" xml:space="preserve">
+    <value>Hook 'OnSavingServer' promijenio je objekt entiteta '{0}' koji nije njegov. Hookovi spremanja nisu vidjeli tu promjenu pa ništa nije spremljeno; druge objekte mijenjajte u 'OnSaving'.</value>
+  </data>
+  <data name="ObjectSpaceAfterCommitHooksFailed" xml:space="preserve">
+    <value>Promjene su potvrđene, ali {0} hook(ova) koji se izvršavaju nakon commita ('OnSaved', 'OnDeleted') nije uspjelo. Nemojte zbog toga ponavljati commit; pogledajte InnerExceptions.</value>
+  </data>
+  <data name="ObjectSpaceSystemFieldChanged" xml:space="preserve">
+    <value>'{1}' objekta '{0}' promijenjen je kroz setter, a postavlja ga samo spremanje: meko brisanje ide kroz Delete, a vrijednost stvaranja nikad se ne mijenja nakon umetanja. Ništa nije spremljeno; vratite vrijednost.</value>
+  </data>
+  <data name="ObjectSpaceSequentialNumberChanged" xml:space="preserve">
+    <value>'{1}' objekta '{0}' je redni broj i postavljen je ili promijenjen kroz setter. Dodjeljuje ga samo spremanje, a dodijeljeni broj nikad se ne mijenja. Ništa nije spremljeno; vratite vrijednost.</value>
+  </data>
+  <data name="ObjectSpaceSequentialSeriesChanged" xml:space="preserve">
+    <value>'{1}' objekta '{0}' je polje serije rednog broja '{2}', a taj je broj dodijeljen, pa se polje više ne može mijenjati. Ništa nije spremljeno; vratite vrijednost.</value>
+  </data>
+  <data name="ObjectSpaceSequentialSeriesPast" xml:space="preserve">
+    <value>Serija svojstva '{1}' objekta '{0}' već je na tom broju ili iza njega: spremljeni redak ima taj ili veći broj, ili je brojač već ondje. Ništa nije promijenjeno; brojač se pomiče samo prema gore.</value>
+  </data>
+  <data name="ObjectSpaceNotSequential" xml:space="preserve">
+    <value>'{1}' nije redno svojstvo objekta '{0}' u ovom modelu.</value>
+  </data>
+  <data name="ObjectSpaceSeriesValuesMismatch" xml:space="preserve">
+    <value>Vrijednosti serije ne odgovaraju poljima serije svojstva '{1}' objekta '{0}': jedna vrijednost po polju iz SeriesBy, tim redom i tipa tog polja.</value>
+  </data>
+  <data name="KeyTooLong" xml:space="preserve">
+    <value>Ključ u stupcu '{1}' tablice '{0}' dulji je nego što baza podataka može indeksirati. Ništa nije zapisano; koristite kraći ključ.</value>
+  </data>
+  <data name="TraceChangesDiscarded" xml:space="preserve">
+    <value>ObjectSpace je otpušten s {0} nepotvrđenih promjena, koje se odbacuju: {1}.</value>
+  </data>
+  <data name="TextTrailingSpace" xml:space="preserve">
+    <value>Tekst za stupac '{1}' tablice '{0}' završava razmakom. Stupac je dio ključa, jedinstvenog ključa ili reference, a ova baza podataka pri usporedbi zanemaruje završne razmake pa se vrijednost ne bi mogla razlikovati od one bez njih. Ništa nije zapisano; uklonite završni razmak.</value>
+  </data>
+  <data name="ModelAssociationNotPaired" xml:space="preserve">
+    <value>Asocijacija '{0}' nije valjan par; njezini krajevi su: {1}. Naziv asocijacije jedinstven je u modelu i ima najviše dva kraja; svaki kraj pokazuje na klasu drugoga, a kolekcija treba svoj drugi kraj u svojoj ciljnoj klasi.</value>
+  </data>
+  <data name="ModelUnknownDataLayer" xml:space="preserve">
+    <value>Ne postoji podatkovni sloj imena '{0}' (SPO1129). Imenovani slojevi su: {1}. Zadani sloj nema ime: za njega proslijedite null.</value>
+  </data>
+  <data name="ModelSystemReasonInvalid" xml:space="preserve">
+    <value>Sustavski ObjectSpace treba razlog koji kaže zašto je potreban: nije prazan i ima najviše {0} znakova nakon uklanjanja kontrolnih znakova i rubnih razmaka (SPO1130).</value>
+  </data>
+  <data name="ModelSystemObjectSpaceNotAllowed" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' ne dopušta sustavske ObjectSpaceove (SPO1131): njegova opcija AllowSystemObjectSpace je false.</value>
+  </data>
+  <data name="ModelDataLayerOpenFailed" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' nije mogao otvoriti ni aktivirati svoju bazu podataka preko postavke '{1}' (SPO1132); upravljački program prijavio je {2}. Iznimka upravljačkog programa je unutarnja iznimka. Ova poruka nikad ne sadrži niz za povezivanje.</value>
+  </data>
+  <data name="DefaultDataLayer" xml:space="preserve">
+    <value>(zadani)</value>
+  </data>
+  <data name="ModelSubsetNotClosed" xml:space="preserve">
+    <value>Podskup izostavlja '{2}', ali '{0}' pokazuje na nju preko '{1}' (SPO1128). Podskup sadrži svaku klasu na koju pokazuju njegove klase: dodajte modul klase '{2}' u podskup.</value>
+  </data>
+  <data name="ModelLinkAcrossStreams" xml:space="preserve">
+    <value>Asocijacija više-na-više '{0}' povezuje '{1}' i '{2}', koje dolaze iz modula s različitim migracijskim tokovima. Njezina vezna tablica pripada jednom toku: deklarirajte obje klase u istom modulu ili modelirajte vezu kao vlastitu klasu s dvije reference.</value>
+  </data>
+  <data name="ObjectSpaceReferencedObject" xml:space="preserve">
+    <value>Objekt '{0}' ne može se trajno obrisati: objekti ovih klasa još se pozivaju na njega: {1} (SPO1110). Ništa nije spremljeno. Obrišite ih u istom commitu ili usmjerite njihove reference drugamo; iznimka navodi do pet ključeva po klasi.</value>
+  </data>
+  <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">
+    <value>Entitet '{0}' deklarira indeks na polju {1}, koje u ovom modelu nema stupac (svojstvo mekog brisanja ili verzije dok je ta značajka isključena, ili polje koje entitet nema). Uklonite ga iz indeksa.</value>
+  </data>
+  <data name="ModelIndexNotDeletedWithoutSoftDelete" xml:space="preserve">
+    <value>Indeks '{1}' entiteta '{0}' pokriva samo retke koji nisu meko obrisani (NotDeleted), ali entitet u ovom modelu nema meko brisanje. Uklonite uvjet ili uključite meko brisanje.</value>
+  </data>
+  <data name="ModelDuplicateIndexName" xml:space="preserve">
+    <value>Ime indeksa '{0}' koristi se dvaput u modelu (tablica '{1}'). Ime indeksa jedinstveno je u bazi podataka: dajte jednom od indeksa drugo ime.</value>
+  </data>
+  <data name="ModelIndexNotSupported" xml:space="preserve">
+    <value>Indeks '{0}' tablice '{1}' nalazi se na stupcu '{2}', čiji pohranjeni oblik {3} ne može uspoređivati pa ga ne može ni indeksirati. Uklonite stupac iz indeksa ili odaberite format pohrane koji se može uspoređivati.</value>
+  </data>
+  <data name="SeriesKeyTooLong" xml:space="preserve">
+    <value>Vrijednosti polja serije broja u stupcu '{1}' tablice '{0}' zajedno su preduge: ključ serije prima najviše {2} znakova. Ništa nije zapisano; koristite kraće vrijednosti serije.</value>
+  </data>
+  <data name="ModelUnknownProviderKey" xml:space="preserve">
+    <value>Pod ključem '{0}' nije registriran nijedan provider (SPO1133). Registrirani ključevi: {1}. Referencirajte paket providera iz aplikacije ili biblioteke modela, ili odaberite provider s UseProvider(factory, settings).</value>
+  </data>
+  <data name="ModelProviderKeyConflict" xml:space="preserve">
+    <value>Ključ providera '{0}' već je registrirao {1}; {2} ga ne može također registrirati (SPO1134).</value>
+  </data>
+  <data name="ModelProviderSettingUnknown" xml:space="preserve">
+    <value>Provider {0} ne poznaje postavku '{1}' (SPO1135). Uklonite je; provider nikad ne zanemaruje postavku koju ne poznaje.</value>
+  </data>
+  <data name="ModelProviderSettingInvalid" xml:space="preserve">
+    <value>Provider {0} ne može upotrijebiti vrijednost svoje postavke '{1}' (SPO1135). Vrijednost se ovdje ne ponavlja.</value>
+  </data>
+  <data name="ModelDataLayerProviderMissing" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' nema provider: odaberite jedan, na primjer s UseSqlite, UsePostgreSql, UseSqlServer ili UseProvider.</value>
+  </data>
+  <data name="ModelDataLayerProviderTwice" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' bira provider više puta; odaberite točno jedan.</value>
+  </data>
+  <data name="ScaffoldChangeRefused" xml:space="preserve">
+    <value>Promjena na '{0}' ne može se generirati ({1}): izgubila bi podatke ili je {2} ne može izraziti. Napišite ovaj korak migracije ručno.</value>
+  </data>
+  <data name="ScaffoldRefused" xml:space="preserve">
+    <value>Generirana migracija ima {0} promjen(u/e) koje ne može izraziti, prvu na '{1}'; nijedna datoteka nije zapisana.</value>
+  </data>
+  <data name="ScaffoldSnapshotInvalid" xml:space="preserve">
+    <value>Prethodni snimak ne može se pročitati: nije snimak ovog formata, nije dosljedan ili sadrži naziv koji nije valjan identifikator.</value>
+  </data>
+  <data name="ModelTenantModeWithMigrations" xml:space="preserve">
+    <value>Način rada sa zakupcima ne može se kombinirati s ovim migracijama (SPO1148). Migracije toka modula pri planiranju dobivaju oblik za zakupce, pa ne smiju sadržavati sirovi SQL ni uključivanje ili isključivanje zakupaca ili tvrtki. Tok modula ne smije imati baseline, a kad je uključen i način rada s tvrtkama, njegove se migracije ne mogu kombinirati s migracijom aplikacije koja uključuje način rada sa zakupcima. Provider koji ne može prebaciti način rada sa zakupcima odbija migracije, baseline, Migrate i RequireCurrent: ondje koristite CreateOrCheck ili CheckOnly.</value>
+  </data>
+  <data name="ModelTenantColumnReserved" xml:space="preserve">
+    <value>Svojstvo '{0}.{1}' preslikava se na stupac '{2}', koji način rada sa zakupcima rezervira za svoj skriveni stupac zakupca (SPO1149). Dajte svojstvu drugi naziv stupca.</value>
+  </data>
+  <data name="UnscopedStatement" xml:space="preserve">
+    <value>Naredba nad tablicom '{0}' nema opseg redaka (SPO1153): tablica u načinu zakupca čita se samo kroz ObjectSpace, koji svakoj naredbi dodaje svog zakupca.</value>
+  </data>
+  <data name="NoTenant" xml:space="preserve">
+    <value>Ovaj ObjectSpace nema zakupca (SPO1155): njegov model nije u načinu zakupca ili je to sistemski ObjectSpace.</value>
+  </data>
+  <data name="ModelReferenceToCompanyOwned" xml:space="preserve">
+    <value>Klasa '{0}' nije u vlasništvu tvrtke, ali njezina referenca '{1}' pokazuje na klasu u vlasništvu tvrtke '{2}' (SPO1156). Redak koji dijele sve tvrtke zakupca ne može upućivati na redak jedne tvrtke. Označite '{0}' s [SpoCompanyOwned] ili uklonite referencu.</value>
+  </data>
+  <data name="ModelLinkAcrossCompanyOwnership" xml:space="preserve">
+    <value>Veza više-prema-više '{1}' klase '{0}' spaja je s '{2}', a samo je jedna od tih klasa u vlasništvu tvrtke (SPO1157). Označite obje klase s [SpoCompanyOwned] ili nijednu.</value>
+  </data>
+  <data name="ModelCompanyOwnedWithoutCompanyMode" xml:space="preserve">
+    <value>Klasa '{0}' je u vlasništvu tvrtke ([SpoCompanyOwned]), ali model nije u načinu rada s tvrtkama (SPO1158). Pozovite UseCompanyMode() na graditelju modela ili uklonite atribut.</value>
+  </data>
+  <data name="ModelCompanyModeIncomplete" xml:space="preserve">
+    <value>Način rada s tvrtkama u ovoj verziji nije dovršen (SPO1159, privremeno): način rada s tvrtkama s osnovnom linijom toka nekog modula ili s prebacivanjem tvrtki u migraciji modula odbija se, a davatelji bez podrške za prebacivanje tvrtki odbijaju migracije koje mijenjaju pripadnost tvrtki.</value>
+  </data>
+  <data name="CompanyNotActive" xml:space="preserve">
+    <value>Tvrtka nije jedna od aktivnih tvrtki ovog ObjectSpacea (SPO1160): novi redak klase '{0}' može se staviti samo u tvrtku koju kontekst izvršavanja čini aktivnom. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="NotCompanyOwned" xml:space="preserve">
+    <value>'{0}' nije u vlasništvu tvrtke (SPO1161): njezini retci nemaju tvrtku ili model nije u načinu rada s tvrtkama.</value>
+  </data>
+  <data name="CompanyOfSavedRow" xml:space="preserve">
+    <value>Tvrtka spremljenog retka klase '{0}' u ovoj se verziji ne može promijeniti (SPO1162, privremeno): SetCompanyOf radi na novom retku prije prvog spremanja. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="CompanyOfOwnedRow" xml:space="preserve">
+    <value>Redak klase '{0}' pripada drugom retku i preuzima tvrtku svojeg vlasnika (SPO1163): SetCompanyOf je za retke najviše razine. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="FilterColumnNotOnProvider" xml:space="preserve">
+    <value>Polje '{0}' tipa {1} ne može se koristiti u filtru kod pružatelja {2}: ondje se njegov pohranjeni oblik ne uspoređuje ispravno u SQL-u.</value>
+  </data>
+  <data name="FilterTimeUnspecified" xml:space="preserve">
+    <value>Vrijednost DateTime uspoređena s '{0}' ima vrstu Unspecified; filtar prima samo UTC ili lokalno vrijeme.</value>
+  </data>
+  <data name="QueryPathFiltered" xml:space="preserve">
+    <value>Upit čita preko referentnog puta '{0}', čiji se join ne može ograničiti na retke koje ovaj kontekst smije čitati (klasa hijerarhije klasa ili filtar čitanja koji nije jednostavan uvjet na vlastitim stupcima cilja). Upit se odbija umjesto da čita retke koje filtri skrivaju.</value>
+  </data>
+  <data name="QueryValueTypeNotSupported" xml:space="preserve">
+    <value>Upit koristi '{0}', složeni tip vrijednosti, na način koji nema jedan stupac. Usporedite ga na jednakost ili null, pročitajte ga sa Select ili koristite jedan od njegovih članova (na primjer x.ShipTo.City).</value>
+  </data>
+  <data name="FilterReferenceNotLoaded" xml:space="preserve">
+    <value>Filtar čita '{0}' preko reference koja nije učitana; procjena u memoriji je nikad ne učitava. Najprije učitajte referencu (Include) ili neka filtar procijeni baza podataka.</value>
+  </data>
+  <data name="QueryFilterEntityMismatch" xml:space="preserve">
+    <value>Filtar upita '{0}' za '{2}' je vratio filtar izgrađen za '{1}' (SPO1164). Filtar se uspoređuje s tablicom entiteta na koji se primjenjuje, pa mora biti izgrađen za taj entitet. Ništa nije izvršeno.</value>
+  </data>
+  <data name="GlobalFilterUnknown" xml:space="preserve">
+    <value>Klasa '{0}' nema globalni filtar upita imena '{1}' (SPO1165). IgnoreFilter uzima ime iz [SpoGlobalFilter]. Ništa nije izvršeno.</value>
+  </data>
+  <data name="GlobalFilterNotIgnorable" xml:space="preserve">
+    <value>Upit ne može zanemariti globalni filtar upita '{1}' klase '{0}' (SPO1166): deklariran je bez CanIgnore = true. Ništa nije izvršeno.</value>
+  </data>
+  <data name="ModelGlobalFilterInvalid" xml:space="preserve">
+    <value>Globalni filtar upita '{1}' klase '{0}' nije upotrebljiv (SPO1167): njegovo svojstvo je vratilo null ili bacilo grešku, izgrađen je za drugu klasu, ili klasa deklarira ime dvaput. Model nije aktiviran.</value>
+  </data>
+  <data name="FieldAccessRequired" xml:space="preserve">
+    <value>Pristup poljima odbija polje '{1}' od '{0}' (SPO1170): ključ, verzija i sistemska polja uvijek su dodijeljeni, a čitanje se može odbiti samo za svojstvo čiji getter implementira generator. Ništa nije izvršeno.</value>
+  </data>
+  <data name="ModelResolvedTargetMissing" xml:space="preserve">
+    <value>Razrješivač podatkovnog sloja '{0}' nije vratio cilj (SPO1173).</value>
+  </data>
+  <data name="ModelResolvedTargetOtherKey" xml:space="preserve">
+    <value>Razrješivač podatkovnog sloja '{0}' upitan je za ključ cilja '{1}', a vratio je cilj za '{2}' (SPO1173).</value>
+  </data>
+  <data name="ModelResolvedLayersExhausted" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' ne može aktivirati ključ cilja '{1}' (SPO1174): svih njegovih {2} aktivnih ciljeva (MaxResolvedLayers) ima otvoren ObjectSpace. Ranije zatvarajte ObjectSpaceove ili povećajte MaxResolvedLayers.</value>
+  </data>
+  <data name="ModelTargetKeyRequired" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' razrješava se pri izvođenju (SPO1175): ovaj poziv radi na jednoj od njegovih baza pa treba ključ cilja.</value>
+  </data>
+  <data name="ModelTargetKeyNotResolved" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' ne razrješava se pri izvođenju (SPO1175): ne prima ključ cilja.</value>
+  </data>
+  <data name="ModelSystemScopeInvalid" xml:space="preserve">
+    <value>Opseg sistemskog ObjectSpacea ne odgovara podatkovnom sloju '{0}' (SPO1171): zakupac zahtijeva način rada sa zakupcima, a tvrtke zahtijevaju način rada s tvrtkama. Ništa nije stvoreno.</value>
+  </data>
+  <data name="ObjectSpaceAllTenantsReadOnly" xml:space="preserve">
+    <value>Sustavski ObjectSpace za sve zakupce samo je za čitanje i ne drži objekte (SPO1172): izvode se samo projekcije i agregati. Ništa nije izvedeno.</value>
+  </data>
+  <data name="ObjectSpaceNumberAdministrationDenied" xml:space="preserve">
+    <value>Administrativni poziv brojeva za '{0}' nije dopušten (SPO1176): s načinom zakupca, načinom tvrtke ili vratima pisanja samo sustavski ObjectSpace ili poziv koji dopuštaju sva vrata pisanja smije pokrenuti, uvesti ili provjeriti brojeve. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="ObjectSpaceBulkRefused" xml:space="preserve">
+    <value>Skupni poziv za '{0}' je odbijen (SPO1177): {1} se ne može ispuniti za skup redaka. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="BulkNoAssignment" xml:space="preserve">
+    <value>ExecuteUpdate treba barem jedan poziv Set.</value>
+  </data>
+  <data name="BulkNotAnObjectSpaceQuery" xml:space="preserve">
+    <value>Upit nije iz ObjectSpacea; ExecuteUpdate i ExecuteDelete rade nad rezultatom ISpoObjectSpace.Query.</value>
+  </data>
+  <data name="ObjectSpaceBulkRowLimit" xml:space="preserve">
+    <value>Skupni poziv za '{0}' obuhvatio je {1} redaka, više od ograničenja od {2} (SPO1178). Poništen je i ništa nije promijenjeno. Suzite poziv ili namjerno povećajte BulkAuditRowLimit.</value>
+  </data>
+  <data name="ObjectSpaceRawSqlInvalid" xml:space="preserve">
+    <value>Poziv sirovog SQL-a je neispravan (SPO1179): {0}. Ništa nije izvršeno.</value>
+  </data>
+  <data name="ObjectSpaceRawSqlRefused" xml:space="preserve">
+    <value>Naredba sirovog SQL-a je odbijena (SPO1180): zaobišlo bi {0}. Ništa nije izvršeno.</value>
+  </data>
+  <data name="ObjectSpaceRawSqlResult" xml:space="preserve">
+    <value>Rezultat sirovog SQL-a ne odgovara traženom tipu (SPO1181): {0}.</value>
+  </data>
+  <data name="ObjectSpaceServerChangesUnknown" xml:space="preserve">
+    <value>Promjene poslužitelja ne odgovaraju ovom modelu; ništa nije primijenjeno (SPO1182): {0}.</value>
+  </data>
+  <data name="ModelHierarchyParentChanged" xml:space="preserve">
+    <value>'{0}' je generirana prema drugoj verziji svoje roditeljske klase '{1}' (SPO1184): ponovno izgradite sklop od '{0}'.</value>
+  </data>
+  <data name="ModelHierarchyIncomplete" xml:space="preserve">
+    <value>Hijerarhija klase '{0}' nije potpuna (SPO1185): {1} nije u modelu ili podskupu.</value>
+  </data>
+  <data name="ModelHierarchyCompanyOwnedDiffers" xml:space="preserve">
+    <value>'{0}' i njezina korijenska klasa '{1}' razlikuju se u [SpoCompanyOwned]; klasa hijerarhije pripada tvrtki točno onda kada joj pripada korijen (SPO1192).</value>
+  </data>
+  <data name="TraceRawUnfiltered" xml:space="preserve">
+    <value>Čitanje sirovim SQL-om zaobišlo je pravila redaka modela jer ga je poziv prihvatio: {0} (naredba {1})</value>
+  </data>
+  <data name="RequiredValueNull" xml:space="preserve">
+    <value>'{2}.{3}' ne smije biti null, a sprema se u stupac '{1}' tablice '{0}' koji dopušta null i koji dijele druge klase. Ništa nije zapisano.</value>
+  </data>
+  <data name="QueryTypeNotInHierarchy" xml:space="preserve">
+    <value>Tip '{0}' nije klasa hijerarhije od '{1}', pa upit nad '{1}' ne može po njemu filtrirati s OfType ili is (SPO1189).</value>
+  </data>
+  <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
+    <value>Redak tablice '{0}' u stupcu tipa navodi klasu koju ovaj model ne poznaje (SPO1188); nikad se ne učitava kao druga klasa. Zapisao ga je model ili podatkovni sloj s tom klasom, ili je stupac promijenjen izvan FrankenSPO-a.</value>
+  </data>
+  <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
+    <value>ExecuteUpdate ili ExecuteDelete nad '{0}', klasom trajne hijerarhije, ne može se izvesti kao skupne naredbe nad njezinim tablicama (SPO1190): {1}. Ništa nije promijenjeno; filtrirajte po poljima korijenske tablice ili po Id-u, podijelite poziv ili mijenjajte objekte jedan po jedan.</value>
+  </data>
+  <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
+    <value>Referenca '{0}.{1}' deklarirana je kao '{2}', ali redak na koji pokazuje njezin ključ objekt je klase '{3}' (SPO1191). Podaci nisu dosljedni: ključ je zapisan izvan FrankenSPO-a ili modelom s drugim klasama. Objekt se nikad ne učitava kao pogrešna klasa, a referenca se nikad ne čita kao prazna.</value>
+  </data>
+  <data name="ModelCollationNoNative" xml:space="preserve">
+    <value>Kolacija '{2}' stupca '{1}' u tablici '{0}' nema izvornu kolaciju kod pružatelja {3} (SPO1237). Upotrijebite kulturu koju pružatelj preslikava ili uklonite kolaciju. Model nije aktiviran.</value>
+  </data>
+  <data name="QueryCollationNotSupported" xml:space="preserve">
+    <value>Stupac '{0}' sortira se po kulturi '{1}', za što su potrebne FrankenSPO kolacije; ovaj pružatelj nema nijednu (imaju ih SQLite, PostgreSQL i SQL Server) (SPO1235). Redoslijed se nikad ne sortira na klijentu, pa ništa nije pokrenuto.</value>
+  </data>
+  <data name="QueryCollationNotDeclared" xml:space="preserve">
+    <value>Stupac '{0}' sortira se po kulturi '{1}', čiju kolaciju model ne deklarira (SPO1236). Deklarirajte je s [SpoCollation("{1}")] na svojstvu modela ili sortirajte bez kulture. Ništa nije pokrenuto.</value>
+  </data>
+  <data name="QueryCollationNotDeclaredIgnoreCase" xml:space="preserve">
+    <value>Stupac '{0}' sortira se po kulturi '{1}' bez razlikovanja velikih i malih slova, čiju kolaciju model ne deklarira (SPO1236). Deklarirajte je s [SpoCollation("{1}", IgnoreCase = true)] na svojstvu modela ili sortirajte bez kulture. Ništa nije pokrenuto.</value>
+  </data>
+  <data name="ModelCollationUnavailable" xml:space="preserve">
+    <value>Kolacija '{2}' stupca '{1}' u tablici '{0}' nije dostupna (SPO1232): nije ni 'unicode' ni poznati naziv kulture. Model nije aktiviran.</value>
+  </data>
+  <data name="ModelCollationInvariant" xml:space="preserve">
+    <value>Kolacija '{2}' stupca '{1}' u tablici '{0}' nije dostupna (SPO1232): proces radi s invarijantnom globalizacijom, u kojoj svaka kultura uspoređuje po kodnoj točki. Isključite invarijantnu globalizaciju ili uklonite kolaciju. Model nije aktiviran.</value>
+  </data>
+  <data name="ModelCollationNotSupported" xml:space="preserve">
+    <value>Stupac '{1}' u tablici '{0}' deklarira kolaciju, koju pružatelj {2} još ne podržava (SPO1233). Model nije aktiviran.</value>
+  </data>
+  <data name="PagingNeedsOrder" xml:space="preserve">
+    <value>Stranica treba redoslijed: pozovite OrderBy prije ToPage kako bi se isti redovi uvijek nalazili na istoj stranici (SPO1280). Ništa nije upitano.</value>
+  </data>
+  <data name="LookupNoDefaultProperty" xml:space="preserve">
+    <value>Klasa '{0}' ne deklarira zadano svojstvo pa nema popis za traženje: stavite [DefaultProperty] na klasu (SPO1281). Ništa nije upitano.</value>
+  </data>
+  <data name="LookupDefaultNotText" xml:space="preserve">
+    <value>Zadano svojstvo '{1}' klase '{0}' nije tekst pa ne može biti tekst popisa za traženje (SPO1281). Ništa nije upitano.</value>
+  </data>
+  <data name="LookupSetReferenceArguments" xml:space="preserve">
+    <value>SetReference treba ObjectSpace ove biblioteke i pristup svojstvu poput x => x.Customer.</value>
+  </data>
+  <data name="ServerCollectionNoConnectionSource" xml:space="preserve">
+    <value>Ovaj ObjectSpace ne može otvoriti drugu vezu za zbirku u poslužiteljskom načinu: napravljen je na vlastitoj vezi aplikacije (kartica P1.F18.7a).</value>
+  </data>
+  <data name="BatchInconsistent" xml:space="preserve">
+    <value>Skupina od {1} redaka '{0}' nije uspjela, a svaki njezin redak uspio je kad je zapisan zasebno (SPO1290). Spremanje nije nastavljeno na rezultatu koji ne može objasniti: ništa nije spremljeno i objekti ostaju praćeni. Ponovite spremanje; prijavite ako se ponavlja.</value>
+  </data>
+  <data name="PagingAfterNeedsOrder" xml:space="preserve">
+    <value>Stranica po kursoru treba redoslijed: pozovite OrderBy prije ToPageAfter kako bi "nakon ovog retka" uvijek značilo isto (SPO1280). Ništa nije upitano.</value>
+  </data>
+  <data name="CursorInvalid" xml:space="preserve">
+    <value>Kursor nije valjan: promijenjen je, odrezan ili ga nije izdala ova aplikacija (SPO1282). Ništa nije upitano.</value>
+  </data>
+  <data name="CursorExpired" xml:space="preserve">
+    <value>Kursor je izdan ključem koji ova aplikacija više nema (SPO1283). Počnite ponovno od prve stranice. Ništa nije upitano.</value>
+  </data>
+  <data name="CursorNotThisQuery" xml:space="preserve">
+    <value>Kursor pripada drugom upitu: razlikuju se filtar, redoslijed, klasa, najmoprimac ili tvrtka (SPO1284). Koristite ga samo s upitom koji ga je izdao. Ništa nije upitano.</value>
+  </data>
+  <data name="CursorNotIssuable" xml:space="preserve">
+    <value>Sljedeći kursor za {0} ne može se izdati: vrijednosti ključeva zadnjeg retka ne stanu u kursor od 1024 znaka (SPO1285). Sortirajte po kraćim ključevima.</value>
+  </data>
+  <data name="CursorKeysInvalid" xml:space="preserve">
+    <value>Ključevi kursora nisu valjani: navedite 1 do 8 ključeva od po 32 do 1024 bajta, bez dva ista.</value>
+  </data>
+  <data name="QueryTooManyParameters" xml:space="preserve">
+    <value>Naredba treba više parametara nego što jedna naredba ovog providera može nositi ({0}): referentni putovi ponavljaju tenanta, aktivne tvrtke i filtre čitanja u svakom joinu. Koristite manje putova ili manje aktivnih tvrtki. Ništa nije poslano.</value>
+  </data>
+  <data name="RemoteMemberRefused" xml:space="preserve">
+    <value>{0} nije dostupan na udaljenom ObjectSpaceu: treba vezu s bazom ili transakciju koja ostaje na poslužitelju. Ništa nije poslano. Za takav posao koristite imenovanu akciju poslužitelja.</value>
+  </data>
+  <data name="RemoteModelHasNoDatabase" xml:space="preserve">
+    <value>Udaljeni klijentski model nema bazu: ne može otvoriti vezu niti provjeriti, migrirati ili izvesti shemu. Ništa nije otvoreno.</value>
+  </data>
+  <data name="NestedMemberRefused" xml:space="preserve">
+    <value>{0} nije dostupan u ugniježđenom ObjectSpaceu u ovoj verziji: ugniježđeni ObjectSpace nikada ne piše u bazu podataka. Ništa nije poslano.</value>
+  </data>
+  <data name="RemoteNotYet" xml:space="preserve">
+    <value>{0} još nije dostupan na udaljenom ObjectSpaceu u ovoj verziji. Ništa nije poslano.</value>
+  </data>
+  <data name="RemoteFieldRefused" xml:space="preserve">
+    <value>Unos {0} skupa promjena postavlja polje {1} od {2}: to polje postavlja poslužitelj ili ga pozivatelj ne smije pisati (SPO1218). Ništa nije zapisano.</value>
+  </data>
+  <data name="RemoteSyncCallOnMobile" xml:space="preserve">
+    <value>Sinkroni poziv ne može se izvršiti na ovoj platformi. Koristite {0} i pričekajte ga s await.</value>
+  </data>
+  <data name="ValueTooLong" xml:space="preserve">
+    <value>Vrijednost je dulja nego što njezin stupac u bazi podataka dopušta (SPO1261). Ništa nije zapisano.</value>
+  </data>
+  <data name="ValueRefusedByServer" xml:space="preserve">
+    <value>Poslužitelj je odbio ili nije mogao pročitati vrijednost stupca '{1}' tablice '{0}' ({2}); kôd navodi razlog.</value>
+  </data>
+  <data name="ValueRefusedByServerNoColumn" xml:space="preserve">
+    <value>Poslužitelj je odbio ili nije mogao pročitati vrijednost ({0}); kôd navodi razlog.</value>
+  </data>
+  <data name="ObjectSpaceGuardNotSynchronous" xml:space="preserve">
+    <value>Zaštitnik sigurnosti modela nije završio sinkroni poziv bez čekanja. To je greška paketa sigurnosti; poziv nije izvršen.</value>
+  </data>
+  <data name="ModelSubjectPathMissing" xml:space="preserve">
+    <value>'{0}.{1}' je osobni podatak bez puta od najviše tri reference do klase ispitanika. Dosegnute klase: {2}. Referencirane klase koje nisu u modelu: {3} (SPO1312).</value>
+  </data>
+  <data name="ModelSubjectPathSeveral" xml:space="preserve">
+    <value>'{0}.{1}' ima više putova do ispitanika: {2}. Postavite SubjectVia na prvu referencu jednog od njih (SPO1312).</value>
+  </data>
+  <data name="ModelSubjectViaInvalid" xml:space="preserve">
+    <value>SubjectVia = '{2}' na '{0}.{1}' ne vodi do točno jednog ispitanika (polje klase ispitanika nema SubjectVia). Pronađeno: {3} (SPO1312).</value>
+  </data>
+  <data name="ModelProtectedGeneratedKey" xml:space="preserve">
+    <value>'{0}' ima zaštićeno svojstvo i ključ koji generira baza podataka. Zaštićena vrijednost vezana je uz ključ retka, koji pri umetanju još nije poznat; dajte klasi ključ koji dodjeljuje aplikacija (SPO1313).</value>
+  </data>
+  <data name="TextNotUnicode" xml:space="preserve">
+    <value>Tekst za stupac '{1}' tablice '{0}' nije ispravan Unicode: sadrži surogat bez para, pa se ne može točno šifrirati (SPO1317). Ništa nije zapisano.</value>
+  </data>
+  <data name="ModelTenantKeysMissing" xml:space="preserve">
+    <value>'{0}.{1}' je zaštićeno ([SpoGdpr] ili [SpoPrivacy]), ali podatkovni sloj nema pružatelja ključeva najmoprimaca. Model se odbija umjesto da sprema vrijednosti koje ne može zaštititi; pozovite UseTenantKeys na podatkovnom sloju (SPO1333).</value>
+  </data>
+  <data name="ModelTenantKeysNotConfigured" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' nema pružatelja ključeva najmoprimaca ili tablicu ključeva, pa nema ključeva najmoprimaca za stvaranje (SPO1333).</value>
+  </data>
+  <data name="ModelTenantKeysExist" xml:space="preserve">
+    <value>Najmoprimac '{0}' već ima korijenski ključ ili spremljene ključeve (SPO1334). Korijenski ključ se nikad ne zamjenjuje šutke: ključevi pod starim bili bi izgubljeni. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="ModelKeyRotationRefused" xml:space="preserve">
+    <value>Novi korijenski ključ najmoprimca '{0}' isti je koji najmoprimac već ima (SPO1420). Ništa nije promijenjeno.</value>
+  </data>
+  <data name="ObjectSpacePersonalDataNeedsSystemSpace" xml:space="preserve">
+    <value>Ova operacija nad osobnim podacima traži sistemski ObjectSpace za jednog najmoprimca i sve tvrtke (SPO1421): pogled korisnika, prostor ograničen na dio tvrtki ili prostor za sve najmoprimce ne može jamčiti potpune rezultate. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="ObjectSpaceSubjectNotFound" xml:space="preserve">
+    <value>Ne postoji redak klase '{0}' za zatraženog ispitanika (SPO1474).</value>
+  </data>
+  <data name="ObjectSpaceSubjectExportTooLarge" xml:space="preserve">
+    <value>Izvoz za '{0}' premašio je ograničenje od {1} redaka (SPO1475). Povećajte MaxRows ili suzite model.</value>
+  </data>
+  <data name="ObjectSpaceSubjectExportNeedsOwnTransaction" xml:space="preserve">
+    <value>Izvoz ispitanika traži vlastitu transakciju snimke stanja (SPO1476): pozovite ga izvan ExecuteInTransaction i izvan transakcije aplikacije.</value>
+  </data>
+  <data name="TraceTenantKeysUnprotected" xml:space="preserve">
+    <value>Korijenski ključevi najmoprimaca spremljeni su u bazi podataka bez ključa poslužitelja. Kopija baze otkriva podatke koje štite. Dajte StoredInDatabase ključ poslužitelja izvan baze podataka.</value>
+  </data>
+  <data name="ModelProtectedInHierarchy" xml:space="preserve">
+    <value>'{0}.{1}' je zaštićeno, a njegova klasa pripada hijerarhiji nasljeđivanja. Zaštićena polja u hijerarhiji još nisu podržana pa se model odbija umjesto da se vrijednost spremi na neprovjeren način (SPO1336).</value>
+  </data>
+  <data name="ModelPurposeConflict" xml:space="preserve">
+    <value>Svrha '{0}' je navedena s različitim čuvanjem ili pravnom osnovom na '{1}' i '{2}'. Retci pravila vezani su uz svrhu pa sva polja jedne svrhe navode isto (SPO1470).</value>
+  </data>
+  <data name="ModelPurposeCaseClash" xml:space="preserve">
+    <value>Svrhe '{0}' i '{1}' razlikuju se samo u velikim i malim slovima. Svrhe se uspoređuju točno pa se model odbija umjesto da se dva pravila nehotice razdvoje (SPO1471).</value>
+  </data>
+  <data name="ModelRetentionSourceInvalid" xml:space="preserve">
+    <value>'{0}.{1}' računa čuvanje od '{2}', što nije pohranjeno, nezaštićeno polje datuma (DateOnly, DateTime ili DateTimeOffset) iste klase (SPO1472).</value>
+  </data>
+  <data name="ModelRetentionNeedsSource" xml:space="preserve">
+    <value>'{0}.{1}' ima svrhu ili čuvanje, a klasa nema CreatedAt: navedite polje datuma klase s RetentionFrom (SPO1473).</value>
+  </data>
+  <data name="ObjectSpaceSubjectMissing" xml:space="preserve">
+    <value>'{0}.{1}' sadrži osobne podatke, ali objekt nema ispitanika: referenca na putu do osobe je prazna. Ništa nije zapisano (SPO1335). Postavite referencu, označite vrijednost s Retain ili isključite SubjectRequired u UsePersonalData.</value>
+  </data>
+  <data name="QueryProtectedField" xml:space="preserve">
+    <value>Zaštićeno polje '{0}' ne može se koristiti u upitu: njegova je vrijednost u bazi šifrirana pa se nikada ne uspoređuje, sortira, grupira, zbraja niti filtrira, ni u bazi ni u memoriji (SPO1013).</value>
+  </data>
+  <data name="NestedCommitConflict" xml:space="preserve">
+    <value>Ugniježđeni ObjectSpace nije mogao potvrditi promjene u nadređeni: sukoba: {0}; prvi je na '{1}' ({2}). Ništa nije preneseno.</value>
+  </data>
+  <data name="NestedMergeHandlersFailed" xml:space="preserve">
+    <value>Promjene su prenesene u nadređeni ObjectSpace, ali pri prijenosu nije uspjelo {0} kuka postavljača ili rukovatelja. Nemojte zbog toga ponovno potvrđivati; pogledajte InnerExceptions.</value>
+  </data>
+  <data name="ObjectSpaceNonPersistentNotQueryable" xml:space="preserve">
+    <value>Tip '{0}' je nepostojana klasa: ništa od nje se ne pohranjuje pa upit, FindObject ili ReloadObject nemaju što pročitati. Stvorite je s CreateObject ili je sami popunite; GetObjectByKey pronalazi samo objekte koji su već u ovom ObjectSpaceu.</value>
+  </data>
+  <data name="NonPersistentNoLink" xml:space="preserve">
+    <value>Ovaj nepostojani ObjectSpace nema povezani ObjectSpace pa nema bazu podataka za čitanje: sadrži samo objekte stvorene u njemu. Odavde ništa ne upitujte, ne učitavajte i ne ponovno učitavajte, ili ga stvorite s CreateNonPersistentObjectSpace na nekom ObjectSpaceu. Ništa nije poslano.</value>
+  </data>
+  <data name="NonPersistentLinkDisposed" xml:space="preserve">
+    <value>ObjectSpace kroz koji ovaj nepostojani ObjectSpace čita je otpušten pa se kroz njega više ništa ne može čitati. Objekti koji su već u njemu ostaju upotrebljivi. Ništa nije poslano.</value>
+  </data>
+  <data name="NonPersistentMemberRefused" xml:space="preserve">
+    <value>{0} nije dostupan u nepostojanom ObjectSpaceu: on nikada ne piše u bazu podataka, ne uzima zaključavanja i ne dodjeljuje brojeve. Ništa nije poslano.</value>
+  </data>
+  <data name="QueryLiteralNotExact" xml:space="preserve">
+    <value>Vrijednost za stupac '{0}' nema točan SQL tekst (broj koji nije konačan, tekst s NUL znakom ili nespojenim surogatom ili vrijeme finije od onoga što stupac pohranjuje); naredba nije izrađena.</value>
+  </data>
+  <data name="ViewDefinitionNotSupported" xml:space="preserve">
+    <value>Definicija pogleda '{0}' ne može se prevesti u pogled baze podataka: '{1}' nije dopušteno u pogledu ili je izvan podržanog podskupa upita.</value>
+  </data>
+  <data name="ViewCycle" xml:space="preserve">
+    <value>Pogled '{0}' dio je ciklusa: čita sam iz sebe preko drugih pogleda.</value>
+  </data>
+  <data name="ViewSourceRestricted" xml:space="preserve">
+    <value>Pogled '{0}' čita '{1}', koji ima ograničenje najmoprimca, tvrtke ili globalnog filtra; pravila za poglede stižu s kasnijom karticom, pa se pogled odbija umjesto da se ograničenje izostavi.</value>
+  </data>
+  <data name="ViewSourceUnknown" xml:space="preserve">
+    <value>Pogled '{0}' čita '{1}', koji nije ni entitet ni pogled modela.</value>
+  </data>
+  <data name="ViewProviderCannotRender" xml:space="preserve">
+    <value>Pogled '{0}' ne može se izraditi: pružatelj '{1}' ne izrađuje SQL, pa se definicija pogleda ne može prevesti.</value>
+  </data>
+  <data name="ViewIdsNotUnique" xml:space="preserve">
+    <value>Pogled '{0}' ima {1} vrijednost(i) Id koje ima više od jednog retka. Id mora biti jedinstven: straničenje kursorom po Id-u preskakalo bi ili ponavljalo retke.</value>
+  </data>
+  <data name="ViewNotInModel" xml:space="preserve">
+    <value>Model nema pogled '{0}', ili ObjectSpace pripada modelu bez baze podataka.</value>
+  </data>
+  <data name="ModelDatabaseUnavailable" xml:space="preserve">
+    <value>Baza podataka podatkovnog sloja '{0}' nije odgovorila nakon prve provjere i {1} ponovnih pokušaja (SPO1351). Ništa nije pokrenuto. Provjerite radi li poslužitelj i je li dostupan; spremnik ili upravitelj usluga može ponovno pokrenuti aplikaciju.</value>
+  </data>
+  <data name="ModelAuditSealLagTooShort" xml:space="preserve">
+    <value>Audit SealLag ({0}) mora biti dulji od čekanja zaključavanja modela ({1}) (SPO1380). Povećajte SealLag ili skratite UseLockWait kako tekuća transakcija ne bi potvrdila iza pečatitelja.</value>
+  </data>
+  <data name="AuditImpersonationNotAllowed" xml:space="preserve">
+    <value>Djelovanje u ime drugog aktera nije dopušteno (SPO1382): ISpoAuditAccess nije registriran ili je odbio ovlast Impersonate. Ništa nije spremljeno.</value>
+  </data>
+  <data name="UnauditedWriteRefused" xml:space="preserve">
+    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383). Izričito prihvatite nerevidirano pisanje za nastavak. Ništa nije zapisano.</value>
+  </data>
+  <data name="RawReadTablesRequired" xml:space="preserve">
+    <value>Sirovo SQL čitanje na modelu s revizijskom razinom Reads mora navesti ciljne tablice u SpoSqlOptions.Tables (SPO1384). Nijedna naredba nije izvršena.</value>
+  </data>
+  <data name="AuditAccessDenied" xml:space="preserve">
+    <value>Revizijska operacija '{0}' je odbijena (SPO1385): nijedan ISpoAuditAccess nije odobrio potrebnu ovlast ili je potreban sistemski ObjectSpace.</value>
+  </data>
+  <data name="AuditNotEnabled" xml:space="preserve">
+    <value>Tablice revizijskog zapisa nisu omogućene za ovaj model ili revizijsku razinu (SPO1386).</value>
+  </data>
+  <data name="ModelAuditSealKeysRequired" xml:space="preserve">
+    <value>Pečaćenje revizijskog zapisa zahtijeva davatelja ključeva zakupca (UseTenantKeys) ili izričito isključenje putem UseAudit(..., a =&gt; a.NoSeals()) (SPO1387).</value>
+  </data>
+  <data name="AuditHistoryIncomplete" xml:space="preserve">
+    <value>Potpuna povijest vrijednosti za '{0}' nije dostupna u traženom trenutku jer je revizijska razina bila ispod Values (SPO1388).</value>
+  </data>
+  <data name="AuditTextRefusedByServer" xml:space="preserve">
+    <value>Poslužitelj je odbio razlog revizije ili identifikator korelacije potvrde (SPO1393). Ništa nije zapisano.</value>
+  </data>
+  <data name="AuditTextInvalid" xml:space="preserve">
+    <value>{0} mora biti tekst od 1 do {1} znakova bez upravljačkih znakova (SPO1393). Vrijednost nije postavljena.</value>
+  </data>
+  <data name="AuditRevertRefused" xml:space="preserve">
+    <value>Vraćanje izmjene je odbijeno ({0}) (SPO1389). Ništa nije promijenjeno.</value>
+  </data>
+  <data name="ModelDelayedInHierarchy" xml:space="preserve">
+    <value>'{0}.{1}' je odgođeno, a njegov stupac ima naziv stupca klase '{2}' iz iste hijerarhije nasljeđivanja koji nije odgođen. Jedno čitanje hijerarhije odabire oba stupca pa se odgođeni ne bi mogao izostaviti sam; dajte jednom od njih drugi naziv stupca (SPO1452).</value>
+  </data>
+  <data name="ModelDelayedNotGuarded" xml:space="preserve">
+    <value>'{0}.{1}' je odgođeno, ali njegov getter ne provjerava je li vrijednost učitana pa je ništa ne bi moglo učitati. Deklarirajte svojstvo kao 'partial' i prepustite generatoru da ga napiše (SPO1453).</value>
+  </data>
+  <data name="ObjectSpaceNotDelayed" xml:space="preserve">
+    <value>'{1}' entiteta '{0}' nije odgođeno svojstvo pa ga LoadDelayed ne može učitati. Označite svojstvo s [SpoDelayed] ili ga čitajte uobičajeno (SPO1451).</value>
+  </data>
+  <data name="TraceParameterValuesLogged" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' bilježi vrijednosti parametara. Zapisi i spanovi ovog sloja mogu sadržavati podatke; koristite za traženje greške, a ne u redovnom radu.</value>
+  </data>
+  <data name="ObjectSpaceParameterValuesNotEnabled" xml:space="preserve">
+    <value>Vrijednosti parametara mogu se prikazati samo na podatkovnom sloju koji je uključio LogParameterValues (SPO1494). Ništa nije izvršeno.</value>
+  </data>
+  <data name="TraceRetryAttempt" xml:space="preserve">
+    <value>Privremena pogreška zaustavila je {0}. Ponovni pokušaj {1} od {2} nakon {3} ms (pogreška {4}).</value>
+  </data>
+  <data name="TraceSlowStatement" xml:space="preserve">
+    <value>Naredba {0} nad '{1}' trajala je {2} s (granica je {3} s). Naredba: {4}</value>
+  </data>
+  <data name="TraceRepeatedStatement" xml:space="preserve">
+    <value>Ista naredba {0} nad '{1}' izvršena je {2} puta u jednom ObjectSpaceu (granica je {3}). Naredba: {4}</value>
+  </data>
+  <data name="TraceRepeatedStatementAssociation" xml:space="preserve">
+    <value>Ista naredba {0} nad '{1}' izvršena je {2} puta u jednom ObjectSpaceu (granica je {3}) i učitavala je asocijaciju '{5}' objekt po objekt. Učitajte je za cijeli popis s Include ili Load da jedna naredba posluži sve objekte. Naredba: {4}</value>
+  </data>
+  <data name="TraceRepeatedStatementDelayed" xml:space="preserve">
+    <value>Ista naredba {0} nad '{1}' izvršena je {2} puta u jednom ObjectSpaceu (granica je {3}) i učitavala je odgođeno svojstvo '{5}' objekt po objekt. Učitajte ga za cijeli popis s LoadDelayed da jedna naredba posluži sve objekte. Naredba: {4}</value>
+  </data>
+  <data name="ModelAliasInvalid" xml:space="preserve">
+    <value>Alias '{0}.{1}' je pogrešno deklariran: njegov se izraz ne može izgraditi ili nije lambda od klase do tipa aliasa (SPO1454). Aliase stvara generator izvornog koda.</value>
+  </data>
+  <data name="ModelAliasInputNotStored" xml:space="preserve">
+    <value>Alias '{0}.{1}' čita '{2}', što nije obično pohranjeno svojstvo klase: nedostaje, zaštićeno je, odgođeno, referenca ili složena vrijednost (SPO1455). Upit bi to morao izračunati na klijentu, što se nikad ne radi.</value>
+  </data>
+  <data name="ModelAliasNameClash" xml:space="preserve">
+    <value>Alias '{0}.{1}' ima ime pohranjenog svojstva ili drugog aliasa klase (SPO1457).</value>
+  </data>
+  <data name="QueryAliasNotSupportedHere" xml:space="preserve">
+    <value>Alias '{0}' koristi se u {1}, što još nije podržano (SPO1456). U ovoj je inačici alias uvjet: koristite ga u Where, Any, All, Count ili filtru, ili ispišite njegov izraz.</value>
+  </data>
+  <data name="QueryAliasNotTranslated" xml:space="preserve">
+    <value>Alias '{0}' ne može se prevesti za ovog pružatelja ili ovu uporabu (SPO1458): {1} Ništa nije izračunato na klijentu.</value>
+  </data>
+  <data name="ObjectSpaceViewReadOnly" xml:space="preserve">
+    <value>'{0}' je pogled samo za čitanje i ne podržava {1}. Ispitajte pogled ili učitajte temeljni entitet po ključu (SPO1390).</value>
+  </data>
+  <data name="ViewGroupedCompanyMissing" xml:space="preserve">
+    <value>Grupirani pogled '{0}' čita entitet tvrtke '{1}' bez uključivanja stupca tvrtke u svoj ključ grupiranja i Id (SPO1391).</value>
+  </data>
+  <data name="TraceViewUnrestricted" xml:space="preserve">
+    <value>Pogled '{0}' isključio je pravila redaka i polja pomoću [SpoViewUnrestricted]: {1}</value>
+  </data>
+  <data name="RetentionPurposeInvalid" xml:space="preserve">
+    <value>Svrha čuvanja smije sadržavati samo ASCII slova, znamenke i točke te najviše 64 znaka. Ništa nije zapisano.</value>
+  </data>
+  <data name="RetentionPolicyExists" xml:space="preserve">
+    <value>Redak politike čuvanja već postoji za svrhu '{0}' na dan {1}. Retci politike samo se dodaju; upotrijebite kasniji datum ValidFrom.</value>
+  </data>
+  <data name="RetentionBackdateRequired" xml:space="preserve">
+    <value>Datum ValidFrom {0} je u prošlosti i zahtijeva neprazan razlog retroaktivnog unosa za reviziju. Ništa nije zapisano.</value>
+  </data>
+  <data name="RetentionCompanyModeRequired" xml:space="preserve">
+    <value>Politika čuvanja po tvrtki zahtijeva način rada s tvrtkama. Proslijedite null za zadani redak stanara.</value>
+  </data>
+  <data name="ViewCrossStreamWithoutDependency" xml:space="preserve">
+    <value>Pogled '{0}' u toku '{1}' čita izvor iz toka '{2}' bez deklarirane ovisnosti toka u DependsOnStreams (SPO1392).</value>
+  </data>
+  <data name="ModelAliasDecimalNotExact" xml:space="preserve">
+    <value>Alias '{0}.{1}' koristi decimalne vrijednosti na pružatelju '{2}', čiji pohranjeni decimalni format nije točan za SQL aritmetiku (SPO1459). Konfigurirajte SpoDecimalFormat.ScaledInteger ili koristite pružatelja s izvornim točnim decimalima.</value>
+  </data>
+  <data name="ModelDatabaseKeyNotSupported" xml:space="preserve">
+    <value>'{0}' ima ključ koji generira baza podataka, a koji pružatelj '{1}' ne može stvoriti. Dajte klasi ključ koji dodjeljuje aplikacija ili koristite SQLite ili PostgreSQL (SPO1491).</value>
+  </data>
+  <data name="ModelDatabaseKeyInTenantMode" xml:space="preserve">
+    <value>'{0}' ima ključ koji generira baza podataka, u modelu u načinu rada s najmoprimcima. Pružatelj '{1}' generira vrijednost samo za stupac koji je cijeli ključ; dajte klasi ključ koji dodjeljuje aplikacija (SPO1492).</value>
+  </data>
+  <data name="ObjectSpaceGeneratedKeyAssigned" xml:space="preserve">
+    <value>Baza podataka generira Id klase '{0}'; ne može se zadati metodi CreateObject niti postaviti (SPO1495).</value>
+  </data>
+  <data name="ObjectSpaceKeyPendingNotSupported" xml:space="preserve">
+    <value>Novi '{0}', čiji ključ generira baza podataka, još se ne može stvoriti u ugniježđenom ObjectSpaceu ni preko srednjeg sloja (SPO1498).</value>
+  </data>
+  <data name="ObjectSpaceGeneratedKeyAlreadyTracked" xml:space="preserve">
+    <value>Baza podataka dala je novom '{0}' ključ pod kojim ovaj ObjectSpace već prati objekt. Ništa nije zapisano (SPO1499).</value>
+  </data>
+  <data name="ObjectSpaceKeyPendingCycle" xml:space="preserve">
+    <value>'{0}' i '{1}' su novi i referiraju jedan drugoga referencama koje ne mogu biti null, a baza podataka generira ključ koji jedan od njih treba: ne postoji redoslijed umetanja (SPO1500).</value>
+  </data>
+  <data name="ObjectSpaceKeyPendingTargetNotSaved" xml:space="preserve">
+    <value>'{0}' treba ključ novog '{1}' koji ovo spremanje ne umeće na vrijeme. Najprije spremite novi objekt (SPO1501).</value>
+  </data>
+  <data name="ModelDeleteMarkerNotSupported" xml:space="preserve">
+    <value>'{0}' ima naslijeđenu oznaku brisanja koju pružatelj '{1}' ne može čitati i pisati. Koristite standardne stupce mekog brisanja ili SQLite ili PostgreSQL (SPO1502).</value>
+  </data>
+  <data name="ModelDeleteMarkerMixedAggregation" xml:space="preserve">
+    <value>'{0}.{1}' agregira '{2}', a samo jedno od njih svoja brisanja označava naslijeđenom oznakom. Vraćanje ne bi moglo pronaći što je brisanje povelo sa sobom: dajte objema isti oblik (SPO1503).</value>
+  </data>
+  <data name="ObjectSpaceFileAlreadyOwned" xml:space="preserve">
+    <value>Datoteka klase {0} već pripada drugom svojstvu ili objektu. Datoteka ima jednog vlasnika; za drugoga učitajte novu datoteku.</value>
+  </data>
+  <data name="ObjectSpaceFileWithoutOwner" xml:space="preserve">
+    <value>Nova datoteka klase {0} ne pripada nijednom objektu. Dodijelite je svojstvu prije potvrde ili je izbrišite.</value>
+  </data>
+  <data name="FileTooLarge" xml:space="preserve">
+    <value>Sadržaj je veći od ograničenja od {0} bajtova.</value>
+  </data>
+  <data name="FileTypeNotAllowed" xml:space="preserve">
+    <value>Sadržaj vrste {0} ovdje nije dopušten.</value>
+  </data>
+  <data name="FileTypeMismatch" xml:space="preserve">
+    <value>Naziv datoteke ili navedena vrsta ne odgovara sadržaju, koji je {0}.</value>
+  </data>
+  <data name="FileNotAnImage" xml:space="preserve">
+    <value>Sadržaj nije slika, nego {0}.</value>
+  </data>
+  <data name="FileMalformedImage" xml:space="preserve">
+    <value>Zaglavlje ove slike ({0}) ne može se pročitati.</value>
+  </data>
+  <data name="FileTooManyPixels" xml:space="preserve">
+    <value>Slika deklarira više piksela od ograničenja od {0}.</value>
+  </data>
+  <data name="FileStoreSPO1609" xml:space="preserve">
+    <value>Za vrijednost {0} nije registrirano spremište datoteka.</value>
+  </data>
+  <data name="FileStoreSPO1610" xml:space="preserve">
+    <value>Vrijednost spremišta datoteka {0} registrirana je dvaput.</value>
+  </data>
+  <data name="FileStoreSPO1611" xml:space="preserve">
+    <value>Dva spremišta datoteka imaju naziv {0}.</value>
+  </data>
+  <data name="FileStoreSPO1612" xml:space="preserve">
+    <value>Naziv spremišta datoteka {0} je prazan, predug ili okružen razmacima.</value>
+  </data>
+  <data name="FileStoreSPO1613" xml:space="preserve">
+    <value>Nije postavljeno zadano spremište datoteka.</value>
+  </data>
+  <data name="FileStoreSPO1614" xml:space="preserve">
+    <value>Nije registrirano spremište datoteka s nazivom {0}; sadržaj ove datoteke ne može se otvoriti.</value>
+  </data>
+  <data name="FileStoreSPO1615" xml:space="preserve">
+    <value>Spremište datoteka {0} nije preuzelo sadržaj nepromijenjen.</value>
+  </data>
+  <data name="FileStoreSPO1617" xml:space="preserve">
+    <value>Model nema spremište datoteka. Registrirajte ga s UseFileStorage prije preuzimanja sadržaja.{0}</value>
+  </data>
+  <data name="FileStoreSPO1618" xml:space="preserve">
+    <value>Spremište datoteka {0} nema sinkroni oblik. Upotrijebite asinkroni poziv.</value>
+  </data>
+  <data name="FileStoreSPO1619" xml:space="preserve">
+    <value>Sadržaj ove datoteke još nije pohranjen; najprije potvrdite promjene.{0}</value>
+  </data>
+  <data name="ObjectSpaceFileWithoutContent" xml:space="preserve">
+    <value>Nova datoteka klase {0} nema sadržaj. Stvorite je iz toka.</value>
+  </data>
+  <data name="FileStoreSPO1620" xml:space="preserve">
+    <value>Ograničenje datoteke na {0} šire je od ograničenja modela; atribut može samo suziti.</value>
+  </data>
+  <data name="FileStoreSPO1621" xml:space="preserve">
+    <value>Atribut datoteke na {0} stoji na svojstvu koje ne upućuje na datoteku.</value>
+  </data>
+  <data name="FileStoreSPO1622" xml:space="preserve">
+    <value>Ograničenje datoteke na {0} sadrži nečitljivu veličinu ili vrstu medija.</value>
+  </data>
+  <data name="FileStoreSPO1623" xml:space="preserve">
+    <value>Mapa datoteka {0} nalazi se u mapi drugog spremišta ili u privremenoj mapi, ili sadrži jednu.</value>
+  </data>
+  <data name="FileStoreSPO1624" xml:space="preserve">
+    <value>Mapa ispod korijena {0} spremišta datoteka poveznica je koja vodi izvan njega.</value>
+  </data>
+  <data name="FileStoreSPO1625" xml:space="preserve">
+    <value>Spremište datoteka {0} ima putanju koja prolazi kroz poveznicu.</value>
+  </data>
+  <data name="TraceFileContentNotDeleted" xml:space="preserve">
+    <value>Sadržaj uklonjene datoteke {0} klase {1} nije se mogao izbrisati iz spremišta {2}; ostaje dok se ne uklone siročad.</value>
+  </data>
+  <data name="ObjectSpaceFileMaintenanceRefused" xml:space="preserve">
+    <value>{0} zahtijeva sistemski ObjectSpace i izvršava se izvan svakog transakcijskog bloka.</value>
+  </data>
+  <data name="FileRefusedByScanner" xml:space="preserve">
+    <value>Skener datoteka odbio je sadržaj: {0}.</value>
+  </data>
+  <data name="FileScannerFailed" xml:space="preserve">
+    <value>Skener datoteka nije uspio, pa je sadržaj odbijen.{0}</value>
+  </data>
+  <data name="ObjectSpaceFileReadRestricted" xml:space="preserve">
+    <value>Datoteke klase {0} ne mogu se čitati izravno: retci ili svojstvo datoteke njihove vlasničke klase {1} ograničeni su. Datoteku čitajte preko vlasnika.</value>
+  </data>
+  <data name="FileStoreSPO1629" xml:space="preserve">
+    <value>Klasa {0} ima datoteke, ali nije u vlasništvu tvrtke, a druga klasa u vlasništvu tvrtke također ima datoteke: u načinu rada s tvrtkama tablice datoteka su u vlasništvu tvrtke, pa moraju biti i svi vlasnici datoteka.</value>
+  </data>
+  <data name="FileStoreSPO1630" xml:space="preserve">
+    <value>Klasa {0} ima globalni filtar upita pa ne može imati datoteke: filtar ih ne bi ograničio.</value>
+  </data>
+  <data name="ModelLockCounterNotSupported" xml:space="preserve">
+    <value>'{0}' ima naslijeđeni brojač zaključavanja koji pružatelj '{1}' ne može čitati i provjeravati. Koristite standardni stupac verzije ili SQLite ili PostgreSQL (SPO1504).</value>
+  </data>
+  <data name="ModelNonPersistentSourceTwice" xml:space="preserve">
+    <value>Klasa '{0}' već ima izvor; registrirajte jedan izvor po nepostojanoj klasi.</value>
+  </data>
+  <data name="ModelSourceNotNonPersistent" xml:space="preserve">
+    <value>Izvor je registriran za '{0}', a to nije [SpoNonPersistent] klasa modula modela. Dodajte njezin modul ili uklonite registraciju.</value>
+  </data>
+  <data name="ObjectSpaceSourceResultUnusable" xml:space="preserve">
+    <value>Izvor klase '{0}' vratio je nešto što se ne može pridružiti ovom ObjectSpaceu: null, više objekata nego Take, objekt druge klase, bez ključa, isti ključ dvaput u jednom odgovoru, iz drugog ObjectSpacea ili s referencom na njega, ili drugi ključ od traženog. Vratite nove instance iz CreateItem s postavljenim Id.</value>
+  </data>
+  <data name="ObjectSpaceSourceAsyncOnly" xml:space="preserve">
+    <value>Izvor klase '{0}' odgovara samo na asinkrone pozive; upotrijebite asinkroni oblik upita ili dohvata.</value>
+  </data>
+  <data name="ModelSourceRestricted" xml:space="preserve">
+    <value>Klasa '{0}' ima izvor i deklarira ograničenje koje biblioteka ne može primijeniti na objekte iz izvora: globalni filtar, vlasništvo tvrtke, zaštićeno svojstvo ili ispitanika. Uklonite deklaraciju ili izvor.</value>
+  </data>
+  <data name="ObjectSpaceSourceRestricted" xml:space="preserve">
+    <value>Filtar upita ili pristup poljima sloja podataka odnosi se na '{0}', a biblioteka ga ne može primijeniti na objekte iz izvora. Izvor nije pozvan.</value>
+  </data>
+  <data name="ModelFileOwnerDatabaseKey" xml:space="preserve">
+    <value>Klasa {0} ima ključ koji stvara baza podataka pa još ne može imati datoteke (SPO1632).</value>
+  </data>
+</root>

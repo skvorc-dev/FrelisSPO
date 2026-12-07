@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Title], [Amount] FROM [dbo].[Invoice] WHERE (([IsDeleted] IS NOT DISTINCT FROM @p0) AND ([Id] IN (@p1, @p2, @p3, @p4)))

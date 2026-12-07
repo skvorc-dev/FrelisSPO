@@ -1,0 +1,97 @@
+using Frelis.SPO.Abstractions.Entities;
+
+namespace Frelis.SPO.Security;
+
+/// <summary>The security service of one model: it seals every execution context its ObjectSpaces take (D-149, D-177, card P1.F14.2).</summary>
+/// <remarks>
+/// <para>Experimental (D-64). Made with <see cref="SpoSecurity.Create"/> from the model's definition. With <c>ExternalIdentity()</c> an
+/// application supplies who the user is and calls <see cref="CreateContext"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
+/// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
+/// <see cref="SpoSecurityException"/> (SPO1299).</para>
+/// <para>What it does not do yet: no sign-in (passwords, external logins, second factors and passkeys come after <c>0.1.0-alpha.5</c>),
+/// and no lockout check in <see cref="CreateContextAsync"/> (it joins with the sign-in card).</para>
+/// </remarks>
+public interface ISpoSecurity
+{
+    /// <summary>Seals the identity an application supplied into an execution context, with no database call (external mode).</summary>
+    /// <param name="identity">The user id, role names, tenant and allowed companies from the application's own sign-in.</param>
+    /// <returns>The sealed context; call <see cref="SpoSecurityContext.WithCompany"/> on it in company mode.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="identity"/> is null.</exception>
+    /// <exception cref="SpoSecurityException">The identity is not valid (SPO1296): a blank or over-long user id, a blank role name, an empty key, a missing tenant in tenant mode or companies without company mode; or the model has built-in users (SPO1299).</exception>
+    SpoSecurityContext CreateContext(SpoExternalIdentity identity);
+
+    /// <summary>Reads a built-in user and seals a context for it (built-in mode); the server trust boundary of a host that validated a token itself.</summary>
+    /// <param name="tenantId">The user's tenant; required in tenant mode.</param>
+    /// <param name="userKey">The user's key.</param>
+    /// <param name="securityStamp">The stamp the host's token carries; it must still be the user's current stamp.</param>
+    /// <param name="companyId">The current company, or null; it must be one the user may use. Required to open an ObjectSpace in company mode.</param>
+    /// <param name="activeCompanyIds">The companies whose rows reads see, or null for the current company only; each must be one the user may use.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The sealed context.</returns>
+    /// <exception cref="SpoSecurityException">The user is unknown, inactive or the stamp is stale (SPO1298, one message for all three, so a caller learns nothing about which users exist); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
+    /// <remarks>It reads the user in a system ObjectSpace (reason "security context"), so the data layer must allow one (D-166).</remarks>
+    Task<SpoSecurityContext> CreateContextAsync(Guid? tenantId, Guid userKey, Guid securityStamp, Guid? companyId = null,
+        IEnumerable<Guid>? activeCompanyIds = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Seeds the roles defined in code (<see cref="SpoSecurityOptions.Roles"/>) into one tenant (card P1.F14.3, D-89).</summary>
+    /// <param name="tenantId">The tenant; null without tenant mode. In tenant mode it is required, and the empty key is refused (<see cref="SpoSecurityException.IdentityInvalid"/>).</param>
+    /// <param name="cancellationToken">Cancels the call before the write transaction commits.</param>
+    /// <returns>A task that completes when the tenant's code-defined roles and their implied edges are those of the code.</returns>
+    /// <remarks>
+    /// <para>Call it at onboarding and before the first use of a tenant (card P1.F14.5 does so before it compiles a tenant's rules). Code wins: a missing role is made, a changed
+    /// one replaced, a data role of the same name becomes the code role, a role the code no longer defines turns into a data role. It runs in a system ObjectSpace with the reason
+    /// "security seed", in one transaction behind an exclusive lock of the tenant's security version row, so two instances that seed at once write once. A tenant that is already
+    /// in step costs two reads and takes no lock. It also makes the tenant's version row. The model's data layer must allow the system ObjectSpace, and the service must have been
+    /// made with the ObjectSpace factory (<see cref="SpoSecurityException.ServiceMisuse"/> otherwise). Works in both modes. Experimental (D-64).</para>
+    /// </remarks>
+    Task SeedRolesAsync(Guid? tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Lists the stored rules of one tenant that grant nothing, with the reason (card P1.F14.4).</summary>
+    /// <param name="tenantId">The tenant; null without tenant mode. In tenant mode it is required.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>One entry per rule that cannot be read: criteria that do not parse, name an unknown field, type or context value or exceed depth 32 or 256 nodes; a class or field the model no
+    /// longer has; operations that are none or unknown; a named operation outside the grammar. Empty when every rule can be read.</returns>
+    /// <remarks>
+    /// <para>Such a rule grants nothing: it is skipped when the rules are compiled, never widened. The entries name the table, the row and the role, never a value of the rule. Each entry is also
+    /// traced (<c>SpoTraceEvent.SecurityRuleBroken</c>). It reads the tenant's rule tables in a system ObjectSpace with the reason "security rules" and works in both modes. The service must have been
+    /// made with the ObjectSpace factory (<see cref="SpoSecurityException.ServiceMisuse"/> otherwise). Experimental (D-64).</para>
+    /// </remarks>
+    Task<IReadOnlyList<SpoRuleProblem>> CheckRulesAsync(Guid? tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the context holds a named operation such as <c>invoices.post</c> (card P1.F14.4).</summary>
+    /// <param name="context">A context this service sealed.</param>
+    /// <param name="operation">The operation's name: at most 128 characters from <c>a-z 0-9 . _ -</c>.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when a role the context holds (with implied roles; for the context's current company) has the operation, or is administrative. A name outside the grammar is never held.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> or <paramref name="operation"/> is null.</exception>
+    /// <exception cref="SpoSecurityException">The context was not sealed by this service (SPO1298), or the service has no ObjectSpace factory (SPO1299).</exception>
+    /// <remarks>
+    /// An external identity's role names that match no role of the tenant grant nothing. Answers from the compiled, cached permission set (card P1.F14.5).
+    /// Experimental (D-64).
+    /// </remarks>
+    Task<bool> HasPermissionAsync(SpoSecurityContext context, string operation, CancellationToken cancellationToken = default);
+
+#pragma warning disable RS0026 // card P1.F14.7: every async call takes an optional token; the overloads differ in a required parameter (Type vs SPOLiteObject), so no call is ambiguous
+    /// <summary>Whether the context holds <paramref name="operation"/> on <paramref name="entityType"/> at the type level (card P1.F14.7).</summary>
+    /// <param name="context">A context this service sealed.</param>
+    /// <param name="operation">One or more operations to check.</param>
+    /// <param name="entityType">The entity class.</param>
+    /// <param name="cancellationToken">Cancels the call if the permission set needs to be compiled.</param>
+    /// <returns>True when the compiled permission set for the context's current company grants every bit of <paramref name="operation"/> on the class (or a base class of it).</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> or <paramref name="entityType"/> is null.</exception>
+    /// <exception cref="SpoSecurityException">The context was not sealed by this service (SPO1298), or the service has no ObjectSpace factory (SPO1299).</exception>
+    /// <remarks>Answers from the compiled permission set without a database call once cached; does not evaluate row criteria. Experimental (D-64).</remarks>
+    Task<bool> CanAsync(SpoSecurityContext context, SpoOperations operation, Type entityType, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the context may perform <paramref name="operation"/> on <paramref name="obj"/>, evaluating rule criteria in memory (card P1.F14.7).</summary>
+    /// <param name="context">A context this service sealed.</param>
+    /// <param name="operation">One or more operations to check.</param>
+    /// <param name="obj">The loaded or new entity object.</param>
+    /// <param name="cancellationToken">Cancels the call if the permission set needs to be compiled.</param>
+    /// <returns>True when the compiled permission set for the object's company (or the context's current company) grants every bit of <paramref name="operation"/> and its criteria match <paramref name="obj"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> or <paramref name="obj"/> is null.</exception>
+    /// <exception cref="SpoSecurityException">The context was not sealed by this service (SPO1298), or the service has no ObjectSpace factory (SPO1299).</exception>
+    /// <remarks>Agrees with the security write gate for the object's current and original values and company. Experimental (D-64).</remarks>
+    Task<bool> CanAsync(SpoSecurityContext context, SpoOperations operation, SPOLiteObject obj, CancellationToken cancellationToken = default);
+#pragma warning restore RS0026
+}

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
+    <value>UseSecurity s ExternalIdentity() ne može se kombinirati s {0}: vanjski identitet nema ugrađenih korisnika pa opcija za njih nema na što djelovati. Uklonite jedno od to dvoje.</value>
+  </data>
+  <data name="AlreadyConfigured" xml:space="preserve">
+    <value>UseSecurity je već pozvan na ovom graditelju modela. Pozovite ga jednom i postavite sve opcije u njegovoj akciji konfiguracije.</value>
+  </data>
+  <data name="UserTypeConflict" xml:space="preserve">
+    <value>UserType&lt;T&gt;() je pozvan s '{0}' i s '{1}': model ima jednu korisničku klasu.</value>
+  </data>
+  <data name="CompanyWithoutCompanyMode" xml:space="preserve">
+    <value>Model nema način rada s tvrtkama pa tvrtka ovog sigurnosnog retka mora biti prazan ključ.</value>
+  </data>
+  <data name="IdentityInvalid" xml:space="preserve">
+    <value>Identitet se ne može zapečatiti u sigurnosni kontekst (SPO1296): {0} je prazan, predug, prazan ključ, nedostaje u načinu najmoprimca ili je zadan bez načina tvrtke. Vrijednost se ne prikazuje.</value>
+  </data>
+  <data name="CompanyNotAllowed" xml:space="preserve">
+    <value>Tvrtka nije među tvrtkama koje ovaj korisnik smije koristiti (SPO1297).</value>
+  </data>
+  <data name="ContextRefused" xml:space="preserve">
+    <value>Za ovog korisnika se ne može izdati sigurnosni kontekst (SPO1298): korisnik je nepoznat ili neaktivan, ili sigurnosni pečat više nije aktualan.</value>
+  </data>
+  <data name="NoSecurity" xml:space="preserve">
+    <value>Definicija modela nema sigurnost (SPO1299): pozovite UseSecurity na graditelju modela prije izrade sigurnosne usluge.</value>
+  </data>
+  <data name="FactoryRequired" xml:space="preserve">
+    <value>Sigurnosna usluga modela s ugrađenim korisnicima treba tvornicu ObjectSpacea (SPO1299): korisnika čita u sistemskom ObjectSpaceu.</value>
+  </data>
+  <data name="WrongModeExternal" xml:space="preserve">
+    <value>Ovaj model ima vanjski identitet, bez tablice korisnika (SPO1299): zapečatite identitet s CreateContext, a ne s CreateContextAsync.</value>
+  </data>
+  <data name="WrongModeBuiltIn" xml:space="preserve">
+    <value>Ovaj model ima ugrađene korisnike (SPO1299): izdajte kontekst s CreateContextAsync, a ne s CreateContext, koji je za vanjski identitet.</value>
+  </data>
+  <data name="NameBlank" xml:space="preserve">
+    <value>Naziv korisnika ili uloge ne smije biti prazan (SPO1305).</value>
+  </data>
+  <data name="CodeRoleLocked" xml:space="preserve">
+    <value>Uloga definirana u kodu ne može se mijenjati ni brisati putem podataka, a podatkovna uloga ne može tvrditi da je definirana u kodu (SPO1301). Promijenite definiciju u kodu; sljedeće sijanje zamjenjuje kopiju najmoprimca.</value>
+  </data>
+  <data name="RoleCycle" xml:space="preserve">
+    <value>Ova veza podrazumijevane uloge učinila bi da uloga podrazumijeva samu sebe, izravno ili preko drugih uloga (SPO1302). Nijedna veza nije zapisana.</value>
+  </data>
+  <data name="TenantMismatch" xml:space="preserve">
+    <value>Najmoprimac ovog retka sigurnosnih postavki ili verzije nije najmoprimac izvršnog konteksta ili je promijenjen (SPO1304).</value>
+  </data>
+  <data name="RoleDefinitionInvalid" xml:space="preserve">
+    <value>Uloge definirane u kodu nisu valjane (SPO1303): {0}</value>
+  </data>
+  <data name="RoleNameInvalid" xml:space="preserve">
+    <value>naziv uloge je prazan ili dulji od 250 znakova.</value>
+  </data>
+  <data name="RoleNameRepeated" xml:space="preserve">
+    <value>uloga '{0}' definirana je dvaput.</value>
+  </data>
+  <data name="RoleImpliesUnknown" xml:space="preserve">
+    <value>uloga '{0}' podrazumijeva '{1}', koja nije definirana u kodu.</value>
+  </data>
+  <data name="RoleImpliesCycle" xml:space="preserve">
+    <value>uloga '{0}' podrazumijeva samu sebe, izravno ili preko drugih uloga.</value>
+  </data>
+  <data name="SeedNeedsFactory" xml:space="preserve">
+    <value>Sijanje uloga treba tvornicu ObjectSpacea (SPO1299): ona zapisuje uloge najmoprimca u sustavnom ObjectSpaceu. Predajte tvornicu u SpoSecurity.Create.</value>
+  </data>
+  <data name="TraceRoleUnknown" xml:space="preserve">
+    <value>Naziv uloge iz izvršnog konteksta ne odgovara nijednoj ulozi najmoprimca i ne daje ništa: '{0}'.</value>
+  </data>
+  <data name="SecurityDataDenied" xml:space="preserve">
+    <value>Sigurnosne podatke (korisnike, uloge, pravila, dodjele i postavke) može mijenjati samo administrativna uloga ili operacija 'security.manage' (SPO1306).</value>
+  </data>
+  <data name="AdministratorRequired" xml:space="preserve">
+    <value>Dodjela ili implikacija administrativne uloge, pretvaranje uloge u administrativnu i dodjela 'security.manage' zahtijevaju administrativnu ulogu (SPO1307).</value>
+  </data>
+  <data name="OperationGrantNameInvalid" xml:space="preserve">
+    <value>Naziv operacije ima najviše 128 znakova iz a-z, 0-9, '.', '_' i '-' (SPO1308).</value>
+  </data>
+  <data name="RuleOperationsRejected" xml:space="preserve">
+    <value>Operacije pravila su neprazan skup poznatih operacija; dodjela člana dopušta samo čitanje i pisanje (SPO1309).</value>
+  </data>
+  <data name="RoleNameCaseConflict" xml:space="preserve">
+    <value>Naziv uloge ne smije se od druge uloge najmoprimca razlikovati samo po velikim i malim slovima (SPO1310).</value>
+  </data>
+  <data name="RuleOperationsInvalid" xml:space="preserve">
+    <value>Uloga '{0}' ne daje nijednu ili daje nepoznatu operaciju na '{1}'.</value>
+  </data>
+  <data name="FieldAccessInvalid" xml:space="preserve">
+    <value>Uloga '{0}' ne daje ni čitanje ni pisanje za '{1}.{2}' ili daje više od čitanja i pisanja.</value>
+  </data>
+  <data name="OperationNameInvalid" xml:space="preserve">
+    <value>Uloga '{0}' navodi operaciju izvan gramatike: najviše 128 znakova iz a-z, 0-9, '.', '_' i '-'.</value>
+  </data>
+  <data name="RuleCriteriaNotStorable" xml:space="preserve">
+    <value>Kriteriji uloge '{0}' na '{1}' ne mogu se pohraniti kao filtar.</value>
+  </data>
+  <data name="RuleClassUnknown" xml:space="preserve">
+    <value>Uloga '{0}' navodi klasu '{1}' koju model nema.</value>
+  </data>
+  <data name="RuleFieldUnknown" xml:space="preserve">
+    <value>Klasa '{0}' nema polje '{1}' za pravilo ili zaštitu.</value>
+  </data>
+  <data name="FieldSelectorInvalid" xml:space="preserve">
+    <value>Polje se odabire kao obično svojstvo klase, na primjer e =&gt; e.Salary.</value>
+  </data>
+  <data name="TraceRuleBroken" xml:space="preserve">
+    <value>Pravilo ne daje ništa: {0} u {1} (uloga '{2}').</value>
+  </data>
+  <data name="RulesNeedFactory" xml:space="preserve">
+    <value>Čitanje pravila najmoprimca treba tvornicu ObjectSpacea (SPO1299): čita ih u sistemskom ObjectSpaceu. Proslijedite tvornicu u SpoSecurity.Create.</value>
+  </data>
+  <data name="ContextExpired" xml:space="preserve">
+    <value>Sigurnosni kontekst više nije valjan: korisnik je deaktiviran ili su se njegovi sigurnosni podaci promijenili. Ponovno prijavite korisnika i izdajte novi kontekst (SPO1311).</value>
+  </data>
+  <data name="RoleEdgeImmutable" xml:space="preserve">
+    <value>Spremljena veza implikacije uloga ne može se preusmjeriti na drugu ulogu (SPO1303). Umjesto toga izbrišite vezu i dodajte novu.</value>
+  </data>
+  <data name="AssignmentUserImmutable" xml:space="preserve">
+    <value>Spremljena dodjela uloge ili veza poduzeća ne može se premjestiti na drugog korisnika (SPO1346). Umjesto toga izbrišite redak i dodajte novi.</value>
+  </data>
+  <data name="SecurityVersionInvalid" xml:space="preserve">
+    <value>Redak sigurnosne verzije najmoprimca ne može se izbrisati, njegov brojač mora biti najmanje 1 pri umetanju i smije samo rasti (SPO1347).</value>
+  </data>
+</root>

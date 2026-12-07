@@ -1,0 +1,41 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
+    <Project Path="src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <Project Path="src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" />
+    <Project Path="src/Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
+    <Project Path="src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj" />
+    <Project Path="src/Frelis.SPO.MiddleTier.Client/Frelis.SPO.MiddleTier.Client.csproj" />
+    <Project Path="src/Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
+    <Project Path="src/Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
+    <Project Path="src/Frelis.SPO.Security.AspNetCore/Frelis.SPO.Security.AspNetCore.csproj" />
+    <Project Path="src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <Project Path="src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/SpoExample.Module/SpoExample.Module.csproj" />
+    <Project Path="samples/SpoExample.Console/SpoExample.Console.csproj" />
+    <Project Path="samples/SpoExample.Migrate/SpoExample.Migrate.csproj" />
+    <Project Path="samples/MiddleTier/Server/SpoExample.MiddleTier.Server.csproj" />
+    <Project Path="samples/MiddleTier/Client/SpoExample.MiddleTier.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Frelis.SPO.Tests.Unit/Frelis.SPO.Tests.Unit.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Benchmarks/Frelis.SPO.Tests.Benchmarks.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Remote/Frelis.SPO.Tests.Remote.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.SQLite/Frelis.SPO.Tests.SQLite.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.MiddleTier/Frelis.SPO.Tests.MiddleTier.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.MiddleTier.Client/Frelis.SPO.Tests.MiddleTier.Client.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.MiddleTier.Sample/Frelis.SPO.Tests.MiddleTier.Sample.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.PostgreSQL/Frelis.SPO.Tests.PostgreSQL.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.SqlServer/Frelis.SPO.Tests.SqlServer.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Generators/Frelis.SPO.Tests.Generators.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Security/Frelis.SPO.Tests.Security.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Hosting/Frelis.SPO.Tests.Hosting.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Frelis.SPO.Benchmarks/Frelis.SPO.Benchmarks.csproj" />
+    <Project Path="benchmarks/Frelis.SPO.Benchmarks.MiddleTier/Frelis.SPO.Benchmarks.MiddleTier.csproj" />
+  </Folder>
+</Solution>

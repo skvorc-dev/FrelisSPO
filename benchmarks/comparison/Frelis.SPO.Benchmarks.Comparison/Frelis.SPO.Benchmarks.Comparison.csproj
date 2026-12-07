@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="FreeSql.Provider.PostgreSQL" />
+    <PackageReference Include="FreeSql.Provider.SqliteCore" />
+    <PackageReference Include="FreeSql.Provider.SqlServer" />
+    <PackageReference Include="linq2db" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="NHibernate" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="NPoco" />
+    <PackageReference Include="RepoDb.PostgreSql" />
+    <PackageReference Include="RepoDb.Sqlite.Microsoft" />
+    <PackageReference Include="RepoDb.SqlServer" />
+    <PackageReference Include="SqlSugarCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,37 @@
+#nullable enable
+Frelis.SPO.Generators.UntrackedSetterAnalyzer
+override Frelis.SPO.Generators.UntrackedSetterAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+Frelis.SPO.Generators.UntrackedSetterAnalyzer.UntrackedSetterAnalyzer() -> void
+override Frelis.SPO.Generators.UntrackedSetterAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Frelis.SPO.Generators.AsyncOnlyHookAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Frelis.SPO.Generators.AsyncOnlyHookAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.AsyncOnlyHookAnalyzer
+Frelis.SPO.Generators.AsyncOnlyHookAnalyzer.AsyncOnlyHookAnalyzer() -> void
+override Frelis.SPO.Generators.NewEntityAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Frelis.SPO.Generators.NewEntityAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+Frelis.SPO.Generators.NewEntityAnalyzer
+Frelis.SPO.Generators.NewEntityAnalyzer.NewEntityAnalyzer() -> void
+Frelis.SPO.Generators.HookLockAnalyzer
+Frelis.SPO.Generators.HookLockAnalyzer.HookLockAnalyzer() -> void
+override Frelis.SPO.Generators.HookLockAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Frelis.SPO.Generators.HookLockAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.RawSqlStringAnalyzer
+Frelis.SPO.Generators.RawSqlStringAnalyzer.RawSqlStringAnalyzer() -> void
+override Frelis.SPO.Generators.RawSqlStringAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Frelis.SPO.Generators.RawSqlStringAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.CommitInLoopAnalyzer
+Frelis.SPO.Generators.CommitInLoopAnalyzer.CommitInLoopAnalyzer() -> void
+override Frelis.SPO.Generators.CommitInLoopAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Frelis.SPO.Generators.CommitInLoopAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.PagedServerCollectionAnalyzer
+Frelis.SPO.Generators.PagedServerCollectionAnalyzer.PagedServerCollectionAnalyzer() -> void
+override Frelis.SPO.Generators.PagedServerCollectionAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Frelis.SPO.Generators.PagedServerCollectionAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.AuditAttributeAnalyzer
+Frelis.SPO.Generators.AuditAttributeAnalyzer.AuditAttributeAnalyzer() -> void
+override Frelis.SPO.Generators.AuditAttributeAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Frelis.SPO.Generators.AuditAttributeAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+Frelis.SPO.Generators.UpdateScriptIdAnalyzer
+override Frelis.SPO.Generators.UpdateScriptIdAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+Frelis.SPO.Generators.UpdateScriptIdAnalyzer.UpdateScriptIdAnalyzer() -> void
+override Frelis.SPO.Generators.UpdateScriptIdAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>

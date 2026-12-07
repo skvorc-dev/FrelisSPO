@@ -1,0 +1,15 @@
+DROP VIEW [dbo].[v_VdNoteView];
+DROP VIEW [dbo].[v_VdRefundView];
+DROP VIEW [dbo].[v_VdDuplicateIdView];
+DROP VIEW [dbo].[v_VdPairView];
+DROP VIEW [dbo].[v_VdRegionTotals];
+DROP VIEW [dbo].[v_VdAliasView];
+DROP VIEW [dbo].[v_VdPathView];
+DROP VIEW [dbo].[v_VdMoodView];
+DROP VIEW [dbo].[v_VdEnumView];
+DROP VIEW [dbo].[v_VdDecimalView];
+DROP VIEW [dbo].[v_VdLikeView];
+DROP VIEW [dbo].[v_VdTextView];
+DROP VIEW [dbo].[v_VdOpenAnyView];
+DROP VIEW [dbo].[v_VdBigOpenView];
+DROP VIEW [dbo].[v_VdOpenView];

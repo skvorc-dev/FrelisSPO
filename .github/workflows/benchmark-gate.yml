@@ -1,0 +1,63 @@
+name: benchmark-gate
+# EF Core speed gate (D-96, D-108). The five standard scenarios are gated; the line-of-business scenarios (plain, company and secured
+# mode, card P1.F6.1) run in the same job and are reported until the speed step F6 has brought them ahead, then they are gated with
+# --scenarios all. PostgreSQL is never run here (D-144). Not a required check until two weeks without a false failure (D-08); the path
+# filter then moves inside the job so that it always reports.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'benchmarks/**'
+      - '.github/workflows/benchmark-gate.yml'
+permissions:
+  contents: read
+concurrency:
+  group: benchmark-gate-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  benchmark-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BENCHMARK_PROJECT: benchmarks/Frelis.SPO.Benchmarks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.1xx'
+      - name: Choose the results folder
+        run: echo "RESULTS=$RUNNER_TEMP/benchmark-results" >> "$GITHUB_ENV"
+      - name: Unit-test the gate script
+        run: python3 -m unittest discover -s benchmarks/tools -p 'test_gate_compare.py' -v
+      - name: Build the benchmarks
+        run: dotnet build "$BENCHMARK_PROJECT" --configuration Release
+      - name: Run the standard and the line-of-business scenario classes (short job)
+        run: >-
+          dotnet run --project "$BENCHMARK_PROJECT" --configuration Release --no-build --
+          --filter '*InsertBenchmarks*' '*GetByKeyBenchmarks*' '*UpdateBenchmarks*' '*QueryFilterBenchmarks*' '*ProjectionBenchmarks*'
+          '*LobGetByKeyBenchmarks*' '*LobListBenchmarks*' '*LobReadOnlyListBenchmarks*' '*LobPageBenchmarks*' '*LobIncludeBenchmarks*'
+          '*LobCommitOneBenchmarks*' '*LobCommitTenBenchmarks*'
+          --job short --exporters json --artifacts "$RESULTS/first"
+      - name: Rerun once the scenarios in which FrankenSPO is slower than EF Core
+        run: |
+          mapfile -t slower < <(python3 benchmarks/tools/gate_compare.py slower "$RESULTS/first" --scenarios all)
+          if [ "${#slower[@]}" -eq 0 ]; then
+            echo "No scenario is slower than EF Core; nothing to rerun."
+            exit 0
+          fi
+          echo "Rerunning: ${slower[*]}"
+          filters=()
+          for scenario in "${slower[@]}"; do filters+=("*${scenario}*"); done
+          dotnet run --project "$BENCHMARK_PROJECT" --configuration Release --no-build -- \
+            --filter "${filters[@]}" --job short --exporters json --artifacts "$RESULTS/rerun"
+      - name: Compare with EF Core and write the job summary (the five standard scenarios are gated)
+        run: >-
+          python3 benchmarks/tools/gate_compare.py compare
+          --first "$RESULTS/first" --rerun "$RESULTS/rerun" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Report the line-of-business scenarios (not gated yet)
+        run: >-
+          python3 benchmarks/tools/gate_compare.py compare --scenarios lob --report-only
+          --title "Line-of-business scenarios (reported, not gated)"
+          --first "$RESULTS/first" --rerun "$RESULTS/rerun" --summary "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,1 @@
+SELECT "Id", "spo_type", "Number", "Total", "Delta", "Amount" FROM "HfDocument" WHERE "Id" = $p0 AND ((("spo_type" = X'7D3E9A105B2C4E619F7A1C2D3E4F5A03') AND ((NOT ("Number" IS NOT NULL AND COALESCE(substr(CAST("Number" AS BLOB), 1, length(CAST($p1 AS BLOB))) = CAST($p1 AS BLOB), length(CAST($p1 AS BLOB)) = 0))) AND COALESCE("Total" < $p2, 0))))

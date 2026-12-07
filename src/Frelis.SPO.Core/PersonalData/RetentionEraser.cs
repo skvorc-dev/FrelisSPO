@@ -1,0 +1,189 @@
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Sql;
+
+namespace Frelis.SPO.Core.PersonalData;
+
+/// <summary>
+/// Explicit erasure of expired personal-data fields in batches (D-94, card P1.F17.5).
+/// Sets expired fields and their search hashes to <c>NULL</c>, increments the row version, stamps modified columns,
+/// re-checks version and cut-off in SQL <c>WHERE</c>, writes one <c>PrivacyRetentionErase</c> audit entry per row, and never destroys any key.
+/// </summary>
+internal static class RetentionEraser
+{
+    internal static BulkCommand BuildEraseCommand(
+        RowScope rowScope,
+        EntityInfo info,
+        IReadOnlyList<ProtectedColumn> targetColumns,
+        string fromColumnName,
+        object rowKey,
+        long? expectedVersion,
+        object cutoffParam,
+        DateTime nowUtc,
+        string? actor)
+    {
+        var stored = RowScope.StoredOf(info.Table);
+        var keyCol = info.Table.Columns[info.KeyColumns[0]].Name;
+
+        var sets = new List<BulkAssignment>();
+        foreach (var col in targetColumns)
+        {
+            sets.Add(new BulkAssignment(col.Field.Column, new BulkConstant(null)));
+            if (col.HashColumn is { } hashCol)
+                sets.Add(new BulkAssignment(hashCol, new BulkConstant(null)));
+        }
+
+        if (info.VersionColumn >= 0 && expectedVersion is { } ver)
+            sets.Add(new BulkAssignment(info.Table.Columns[info.VersionColumn].Name, new BulkConstant(ver + 1L)));
+        if (info.ModifiedColumn >= 0)
+            sets.Add(new BulkAssignment(info.Table.Columns[info.ModifiedColumn].Name, new BulkConstant(nowUtc)));
+        if (info.ModifiedByColumn >= 0)
+            sets.Add(new BulkAssignment(info.Table.Columns[info.ModifiedByColumn].Name, new BulkConstant(actor)));
+
+        SpoPredicate where = new SpoAndPredicate(
+            new SpoComparisonPredicate(keyCol, SpoComparisonOperator.Equal, rowKey),
+            new SpoAndPredicate(
+                new SpoNullCheckPredicate(fromColumnName, IsNull: false),
+                new SpoComparisonPredicate(fromColumnName, SpoComparisonOperator.LessThan, cutoffParam)));
+
+        if (info.VersionColumn >= 0 && expectedVersion is { } expected)
+            where = new SpoAndPredicate(where, new SpoComparisonPredicate(info.Table.Columns[info.VersionColumn].Name, SpoComparisonOperator.Equal, expected));
+
+        if (info.Table.TypeFilter is { } tf)
+            where = new SpoAndPredicate(tf, where);
+
+        var scopedWhere = rowScope.Where(info.Table, where, filtered: false);
+        return new BulkCommand(stored, scopedWhere, sets, []);
+    }
+
+    internal static async ValueTask<(int Erased, int SkippedChanged, int SkippedRestricted)> EraseBatchInTransactionAsync(
+        bool async,
+        SpoModel model,
+        RowScope rowScope,
+        ISpoConnection connection,
+        ISpoTransaction transaction,
+        ISpoExecutionContext context,
+        string? systemReason,
+        Guid tenantId,
+        IReadOnlyList<SpoExpiredItem> batch,
+        HashSet<(string Entity, string SubjectKey)> restrictedSet,
+        string? overrideRestrictionReason,
+        string cleanedReason,
+        List<SpoExpiredItem> skippedItems,
+        CancellationToken ct)
+    {
+        var nowUtc = TruncateToMicroseconds(model.TimeProvider.GetUtcNow().UtcDateTime);
+        var today = DateOnly.FromDateTime(nowUtc);
+        var actor = Truncate(AuditEntryBuilder.ActorOf(context, systemReason), PersonalDataTables.ActorMaxLength);
+        var bulk = (IBulkConnection)connection;
+
+        int erased = 0, skippedChanged = 0, skippedRestricted = 0;
+
+        foreach (var item in batch)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // 1. Check live restriction state.
+            var isRestricted = item.IsRestricted
+                || (item.SubjectEntity is not null && item.SubjectKey is not null && restrictedSet.Contains((item.SubjectEntity, item.SubjectKey)));
+            if (isRestricted && overrideRestrictionReason is null)
+            {
+                skippedRestricted++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            // 2. Re-evaluate current policy for (companyId, purpose, today).
+            var info = model.FindEntity(item.Entity);
+            if (info is null || info.KeyColumns.Count != 1 || item.Key.Count != 1 || item.Key.ValueAt(0) is not { } rowKey)
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            var targetCols = new List<ProtectedColumn>();
+            string? fromColName = null;
+            foreach (var fieldName in item.Fields)
+            {
+                var col = info.Protected.FirstOrDefault(c => string.Equals(c.Property.ClrName, fieldName, StringComparison.Ordinal));
+                if (col is null || !col.Protection.IsPersonalData)
+                    continue;
+                targetCols.Add(col);
+                fromColName ??= RetentionSearch.ResolveRetentionFromColumn(model, info, col.Protection.RetentionFrom);
+            }
+
+            if (targetCols.Count == 0 || fromColName is null)
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            var stored = RowScope.StoredOf(info.Table);
+            var fromSchema = stored.Columns.FirstOrDefault(c => string.Equals(c.Name, fromColName, StringComparison.Ordinal));
+            if (fromSchema is null)
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            var currentPolicy = await PolicyStore.GetEffectiveAsync(async, model, connection, tenantId, item.CompanyId, item.Purpose, today, ct).ConfigureAwait(false);
+            if (currentPolicy.Retention is null)
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            var cutoffDate = RetentionCutoff.ComputeCutoffDate(today, currentPolicy.Retention);
+            var cutoffParam = RetentionCutoff.ToParameterValue(cutoffDate, fromSchema.StorageType);
+
+            var command = BuildEraseCommand(rowScope, info, targetCols, fromColName, rowKey, item.RowVersion, cutoffParam, nowUtc, actor);
+            var affected = async
+                ? await bulk.ExecuteBulkAsync(transaction, command, ct).ConfigureAwait(false)
+                : bulk.ExecuteBulk(transaction, command);
+
+            if (affected == 0)
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            erased++;
+            var auditReason = isRestricted && overrideRestrictionReason is not null
+                ? $"{cleanedReason} (override: {overrideRestrictionReason})"
+                : cleanedReason;
+            await AuditWriter.WriteAdminEntryAsync(
+                async,
+                model,
+                connection,
+                transaction,
+                context,
+                systemReason,
+                SpoAuditKind.PrivacyRetentionErase,
+                info.Metadata.Id.Value,
+                info.Metadata.ClrName,
+                BoundData.RowKeyText(rowKey),
+                auditReason,
+                ct).ConfigureAwait(false);
+        }
+
+        return (erased, skippedChanged, skippedRestricted);
+    }
+
+    private static DateTime TruncateToMicroseconds(DateTime utc) =>
+        new(utc.Ticks - (utc.Ticks % 10), DateTimeKind.Utc);
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is not null && value.Length > maxLength ? value[..maxLength] : value;
+}

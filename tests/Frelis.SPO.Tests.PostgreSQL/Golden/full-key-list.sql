@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE (("IsDeleted" IS NOT DISTINCT FROM @p0) AND ("Id" = ANY(@p1)))

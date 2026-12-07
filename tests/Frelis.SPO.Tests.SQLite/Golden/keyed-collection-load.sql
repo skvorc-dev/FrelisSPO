@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Invoice" FROM "Line" WHERE (("Invoice" IN ($p0, $p1, $p2, $p3)) AND ("IsDeleted" IS $p4)) ORDER BY "Id" ASC NULLS FIRST

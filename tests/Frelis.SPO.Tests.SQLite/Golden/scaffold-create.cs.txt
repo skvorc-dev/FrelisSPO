@@ -1,0 +1,40 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 1, "Initial")]
+public sealed class Initial : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.CreateTable("ScShelf",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Name", SpoStorageType.String, false) { MaxLength = 40 },
+            ],
+            ["Id"]);
+        m.CreateTable("ScNote",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Code", SpoStorageType.String, false) { MaxLength = 20 },
+                new SpoMigrationColumn("Memo", SpoStorageType.String, true),
+                new SpoMigrationColumn("Body", SpoStorageType.String, false),
+                new SpoMigrationColumn("Rank", SpoStorageType.Int32, true),
+                new SpoMigrationColumn("Shelf", SpoStorageType.Guid, true) { Format = "BlobBigEndian" },
+            ],
+            ["Id"],
+            [
+                new SpoMigrationForeignKey(["Shelf"], "ScShelf", ["Id"]),
+            ]);
+        m.CreateTable("Order",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Select", SpoStorageType.String, true),
+            ],
+            ["Id"]);
+        m.CreateIndex("ScNote", "ix_ScNote_Shelf", ["Shelf"]);
+        m.CreateIndex("ScNote", "ix_ScNote_Code", ["Code"]);
+    }
+}

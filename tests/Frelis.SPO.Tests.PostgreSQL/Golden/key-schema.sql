@@ -1,0 +1,3 @@
+CREATE TABLE "app_spo_keys" ("tenant_id" uuid NOT NULL, "key_id" uuid NOT NULL, "kind" integer NOT NULL, "owner" character varying(500) COLLATE "C" NOT NULL, "parent_id" uuid NOT NULL, "wrapped" bytea, "state" integer NOT NULL, "created" timestamp with time zone NOT NULL, "destroyed_at" timestamp with time zone, "reason" character varying(1000) COLLATE "C", PRIMARY KEY ("tenant_id", "key_id"));
+CREATE TABLE "app_spo_tenant_keys" ("tenant_id" uuid NOT NULL, "root_form" integer NOT NULL, "root_key" bytea, "keys_version" bigint NOT NULL, "created" timestamp with time zone NOT NULL, PRIMARY KEY ("tenant_id"));
+CREATE UNIQUE INDEX "ux_app_spo_keys_tenant_id_owner_kind" ON "app_spo_keys" ("tenant_id", "owner", "kind") WHERE "state" = 1

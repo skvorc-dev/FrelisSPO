@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Text], [Amount], [Folder] FROM [dbo].[QfNote] WHERE ([Text] IS NOT NULL AND [Text] = @p0 AND DATALENGTH([Text]) = DATALENGTH(@p0)) ORDER BY [Id] ASC OFFSET @p1 ROWS FETCH NEXT @p2 ROWS ONLY

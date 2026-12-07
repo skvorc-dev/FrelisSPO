@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[5.6.0, )",
+        "resolved": "5.6.0",
+        "contentHash": "W4kJGezNIKLzo0Ak5FAQDFvkMf2U7DtGL4THmHyRSApfKsKt5V+eX/bU0ZLKAt/uf9Bb2o1bi0YDKj/GRB/vYQ=="
+      },
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "qEJwxr8bM3gwRwmEH1rnzeDfSu1LamhO/fickIUULUdBCpLhk16kIQhsaxPvSkXuwPceqrfLaOW/o4KGrGrk6Q=="
+      },
+      "frelis.spo.abstractions": {
+        "type": "Project"
+      },
+      "frelis.spo.core": {
+        "type": "Project",
+        "dependencies": {
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.4.1, )"
+        }
+      },
+      "frelis.spo.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.1, )"
+        }
+      }
+    }
+  }
+}

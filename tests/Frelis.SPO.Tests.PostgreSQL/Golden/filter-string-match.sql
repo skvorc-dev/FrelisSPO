@@ -1,0 +1,1 @@
+SELECT "Id" FROM "SfTask" WHERE ((("Title" IS NOT NULL AND left("Title", length(@p0)) COLLATE "C" = (@p0) COLLATE "C") OR ("Title" IS NOT NULL AND right("Title", length(@p1)) COLLATE "C" = (@p1) COLLATE "C")) OR ("Note" IS NOT NULL AND strpos("Note" COLLATE "C", @p2 COLLATE "C") > 0)) ORDER BY "Id" ASC

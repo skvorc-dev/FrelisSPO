@@ -1,0 +1,1 @@
+SELECT [h].[Number], [h_2].[Bank] FROM [dbo].[HqDocument] AS [h] INNER JOIN [dbo].[HqRefund] AS [h_2] ON [h_2].[Id] = [h].[Id] WHERE ([h].[spo_type] = CONVERT(uniqueidentifier, '05fae5d4-c3b2-618a-4f50-4a7b8c102d3e')) ORDER BY [h].[Number] ASC

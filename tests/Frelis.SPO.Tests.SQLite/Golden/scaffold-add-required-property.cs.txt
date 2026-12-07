@@ -1,0 +1,14 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "Change")]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.AddColumn("ScNote", new SpoMigrationColumn("Body", SpoStorageType.String, false) { DefaultValue = FILL_IN_DEFAULT_VALUE });
+    }
+}

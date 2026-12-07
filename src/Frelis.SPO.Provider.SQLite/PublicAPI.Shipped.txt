@@ -1,0 +1,18 @@
+#nullable enable
+const Frelis.SPO.Provider.SQLite.SpoConnectionHookException.ErrorCode = "SPO1023" -> string!
+Frelis.SPO.Provider.SQLite.SpoConnectionHookException
+Frelis.SPO.Provider.SQLite.SpoConnectionHookException.Code.get -> string!
+Frelis.SPO.Provider.SQLite.SqliteModelExtensions
+Frelis.SPO.Provider.SQLite.SqliteProvider
+Frelis.SPO.Provider.SQLite.SqliteProvider.Capabilities.get -> System.Collections.Generic.IReadOnlySet<Frelis.SPO.Abstractions.Providers.SpoCapability>!
+Frelis.SPO.Provider.SQLite.SqliteProvider.HasConnectionSource.get -> bool
+Frelis.SPO.Provider.SQLite.SqliteProvider.MaxIdentifierLength.get -> int
+Frelis.SPO.Provider.SQLite.SqliteProvider.MaxParameters.get -> int
+Frelis.SPO.Provider.SQLite.SqliteProvider.Name.get -> string!
+Frelis.SPO.Provider.SQLite.SqliteProvider.Open(string! connectionString) -> Microsoft.Data.Sqlite.SqliteConnection!
+Frelis.SPO.Provider.SQLite.SqliteProvider.SqliteProvider() -> void
+Frelis.SPO.Provider.SQLite.SqliteProvider.SqliteProvider(System.Action<Frelis.SPO.Provider.SQLite.SqliteProviderOptions!>! configure) -> void
+Frelis.SPO.Provider.SQLite.SqliteProviderOptions
+Frelis.SPO.Provider.SQLite.SqliteProviderOptions.OnConnectionOpened(System.Action<Microsoft.Data.Sqlite.SqliteConnection!>! hook) -> Frelis.SPO.Provider.SQLite.SqliteProviderOptions!
+Frelis.SPO.Provider.SQLite.SqliteProviderOptions.SqliteProviderOptions() -> void
+static Frelis.SPO.Provider.SQLite.SqliteModelExtensions.OpenObjectSpace(this Frelis.SPO.Core.Model.SpoModel! model, Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null, Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext? context = null, Frelis.SPO.Abstractions.Schema.SpoSchemaMode? schemaMode = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!

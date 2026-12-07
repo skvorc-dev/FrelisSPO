@@ -1,0 +1,196 @@
+using System.Runtime.CompilerServices;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Resources;
+
+namespace Frelis.SPO.Core.ObjectSpace;
+
+// Company mode (D-88, D-156, D-157, card P1.F10.5a-2): which company a row of a company-owned class belongs to. The company column is
+// hidden, so the ObjectSpace keeps what it knows per object: the company SetCompanyOf gave a new object, or the company read from a
+// saved row. A new top-level row gets the context's current company; an owned row (an aggregated child, a link row) its owner's.
+internal sealed partial class SpoObjectSpace
+{
+    // Weak, so an object the ObjectSpace forgets does not stay alive for its company. A boxed Guid per object.
+    // Created on the first company written: an ObjectSpace without company classes never pays for the table (card P1.F6.A10).
+    private ConditionalWeakTable<SPOLiteObject, object>? companyTable;
+
+    private ConditionalWeakTable<SPOLiteObject, object> CompaniesW => companyTable ??= new();
+
+    private bool TryGetCompany(SPOLiteObject entity, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out object? company)
+    {
+        if (companyTable is { } table)
+            return table.TryGetValue(entity, out company);
+        company = null;
+        return false;
+    }
+
+    // Per class: whether a class of the model owns it through an aggregated reference (a one-to-one owner), so only then the
+    // tracked objects are searched for its owner.
+    private Dictionary<EntityInfo, bool>? ownedByReference;
+
+    // An owner chain longer than this is a cycle of new objects; the current company is taken and the database judges the references.
+    private const int MaxOwnerDepth = 64;
+
+    /// <inheritdoc />
+    public Guid GetCompanyOf(SPOLiteObject obj)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        var nested = Enter(CallKind.Read, "GetCompanyOf");
+        try
+        {
+            var tracked = TrackedOf(obj);
+            CompanyOwned(tracked.Info);
+            return CompanyOfAsync(false, tracked.Info, obj, 0, default).GetAwaiter().GetResult()
+                ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(tracked.Info.Metadata.ClrName), tracked.Key);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    /// <inheritdoc />
+    public void SetCompanyOf(SPOLiteObject obj, Guid companyId)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        var nested = Enter(CallKind.Change, "SetCompanyOf");
+        try
+        {
+            var tracked = TrackedOf(obj);
+            var info = tracked.Info;
+            CompanyOwned(info);
+            // Moving a saved row, with its owned rows, is card P1.F10.5b.
+            if (!tracked.IsNew || IsInsertedInBlock(obj))
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfSavedRow, CoreMessages.CompanyOfSavedRow(info.Metadata.ClrName));
+            if (!rowScope.IsActive(companyId))
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyNotActive, CoreMessages.CompanyNotActive(info.Metadata.ClrName));
+            if (OwnerOf(info, obj) is not null)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfOwnedRow, CoreMessages.CompanyOfOwnedRow(info.Metadata.ClrName));
+            CompaniesW.AddOrUpdate(obj, companyId);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    // The commit of a non-persistent ObjectSpace accepts a new object as saved without a row to read its company from (card P1.F5b.7): the company a
+    // new object has by then (its owner's, else the current one) is kept, so GetCompanyOf still answers with no database.
+    private void RecordNewCompanies()
+    {
+        if (!model.CompanyMode)
+            return;
+        for (var i = 0; i < added.Count; i++)
+        {
+            var tracked = added[i];
+            if (tracked.Info.Table.CompanyColumn is null || tracked.Excluded || tracked.Forgotten || TryGetCompany(tracked.Entity, out _))
+                continue;
+            if (CompanyOfAsync(false, tracked.Info, tracked.Entity, 0, default).GetAwaiter().GetResult() is { } company)
+                CompaniesW.AddOrUpdate(tracked.Entity, company);
+        }
+    }
+
+    private void CompanyOwned(EntityInfo info)
+    {
+        if (!model.CompanyMode || info.Table.CompanyColumn is null)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.NotCompanyOwned, CoreMessages.NotCompanyOwned(info.Metadata.ClrName));
+    }
+
+    /// <summary>
+    /// The company of an object of a company-owned class: the one this ObjectSpace knows for it; for a new object its owner's, else the
+    /// current company; for a saved object the company of its row, read once. Null only for a saved object whose row is not visible.
+    /// </summary>
+    private async ValueTask<Guid?> CompanyOfAsync(bool async, EntityInfo info, SPOLiteObject entity, int depth, CancellationToken ct)
+    {
+        if (TryGetCompany(entity, out var known))
+            return (Guid)known;
+        if (TryTracked(entity, out var tracked) && !tracked.IsNew)
+            return await ReadCompanyAsync(async, info, tracked.Key, entity, ct);
+        var current = rowScope.CurrentCompany
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement((info.Table.StoredTable ?? info.Table).Name));
+        if (depth >= MaxOwnerDepth || OwnerOf(info, entity) is not { } owner)
+            return current;
+        if (owner.Owner is null && map.TryGetValue((owner.Info.Identity, new SpoKeyValue(owner.Key!)), out var trackedOwner))
+            owner = (owner.Info, trackedOwner.Entity, null);
+        var company = owner.Owner is { } ownerEntity
+            ? await CompanyOfAsync(async, owner.Info, ownerEntity, depth + 1, ct)
+            : await ReadCompanyAsync(async, owner.Info, new SpoKeyValue(owner.Key!), null, ct);
+        // An owner that is not visible gives no company; the database refuses the reference if the current one is not its owner's.
+        return company ?? current;
+    }
+
+    // The company of a saved row, within the active companies; null when no such row is visible. Remembered for a tracked object.
+    private async ValueTask<Guid?> ReadCompanyAsync(bool async, EntityInfo info, SpoKeyValue key, SPOLiteObject? entity, CancellationToken ct)
+    {
+        if (remote is not null)
+        {
+            if (await ReadRemoteRowAsync(async, info, key, ct) is not { Company: { } remoteCompany })
+                return null;
+            if (entity is not null)
+                CompaniesW.AddOrUpdate(entity, remoteCompany);
+            return remoteCompany;
+        }
+        var company = info.Table.CompanyColumn!; // Safe: only called for a company-owned class.
+        var query = new SpoQuery(info.Table,
+            new SpoKeyInPredicate([info.Table.Columns[info.KeyColumns[0]].Name], [[key.ValueAt(0)]]), [], null, null, [company]);
+        TraceAs(Diagnostics.SpoTraceOperation.Query, info);
+        var rows = async ? await connection.QueryAsync(rowScope.Query(query), ct) : connection.Query(rowScope.Query(query));
+        if (rows.Count == 0 || rows[0][0] is not Guid found)
+            return null;
+        if (entity is not null)
+            CompaniesW.AddOrUpdate(entity, found);
+        return found;
+    }
+
+    /// <summary>
+    /// The owner of an object of a company-owned class, or null for a top-level object: the target of its reference whose other end is
+    /// an aggregated collection (the object, or only its key when the target is not loaded), or a tracked object whose aggregated
+    /// reference points at it.
+    /// </summary>
+    private (EntityInfo Info, SPOLiteObject? Owner, object? Key)? OwnerOf(EntityInfo info, SPOLiteObject entity)
+    {
+        foreach (var association in info.Metadata.Associations)
+        {
+            if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers.Count != 1
+                || model.FindEntity(association.TargetClrType) is not { } target
+                || !target.Metadata.Associations.Any(a => a.Kind == AssociationKind.Collection && a.IsAggregated && a.AssociationName == association.AssociationName))
+                continue;
+            if (association.GetValue(entity) is SPOLiteObject owner)
+                return (target, owner, null);
+            if (info.Metadata.Properties.FirstOrDefault(p => p.Number == association.ForeignKeyFieldNumbers[0]) is { GetValue: { } read } && read(entity) is { } key)
+                return (target, null, key);
+        }
+        if (!OwnedByReference(info))
+            return null;
+        foreach (var tracked in map.Values)
+        {
+            if (!tracked.Info.HasAggregated)
+                continue;
+            foreach (var association in tracked.Info.Metadata.Associations)
+                if (association is { Kind: AssociationKind.Reference, IsAggregated: true } && ReferenceEquals(association.GetValue(tracked.Entity), entity))
+                    return (tracked.Info, tracked.Entity, null);
+        }
+        return null;
+    }
+
+    private bool OwnedByReference(EntityInfo info)
+    {
+        ownedByReference ??= [];
+        if (!ownedByReference.TryGetValue(info, out var owned))
+        {
+            owned = model.Entities.Any(e => e.Associations.Any(a => a is { Kind: AssociationKind.Reference, IsAggregated: true } && model.FindEntity(a.TargetClrType) == info));
+            ownedByReference[info] = owned;
+        }
+        return owned;
+    }
+
+    // The company a new row of a company-owned table is stamped with; null for any other table.
+    private async ValueTask<Guid?> StampedCompanyAsync(bool async, EntityInfo info, SPOLiteObject entity, CancellationToken ct) =>
+        info.Table.CompanyColumn is null ? null : await CompanyOfAsync(async, info, entity, 0, ct);
+
+    // The company of a link row between two company-owned classes: its first end's, which the database requires of the second too.
+    private async ValueTask<Guid?> LinkCompanyAsync(bool async, Abstractions.Schema.SchemaTable link, Tracked first, CancellationToken ct) =>
+        link.CompanyColumn is null ? null : await CompanyOfAsync(async, first.Info, first.Entity, 0, ct);
+}

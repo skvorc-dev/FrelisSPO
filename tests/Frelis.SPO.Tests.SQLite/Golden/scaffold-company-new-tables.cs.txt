@@ -1,0 +1,39 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "Change")]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.CreateTable("CoOrder",
+            [
+                new SpoMigrationColumn("CompanyId", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Id", SpoStorageType.Int32, false),
+                new SpoMigrationColumn("Customer", SpoStorageType.Int32, true),
+                new SpoMigrationColumn("Number", SpoStorageType.Int64, false),
+            ],
+            ["Id"],
+            [
+                new SpoMigrationForeignKey(["CompanyId", "Customer"], "CoCustomer", ["CompanyId", "Id"]),
+            ],
+            uniqueKeys: [["CompanyId", "Id"]]);
+        m.CreateTable("CoBranch",
+            [
+                new SpoMigrationColumn("CompanyId", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Id", SpoStorageType.Int32, false),
+                new SpoMigrationColumn("Country", SpoStorageType.Int32, false),
+            ],
+            ["Id"],
+            [
+                new SpoMigrationForeignKey(["Country"], "CoCountry", ["Id"]),
+            ],
+            uniqueKeys: [["CompanyId", "Id"]]);
+        m.CreateIndex("CoOrder", "ix_CoOrder_CompanyId_Customer", ["CompanyId", "Customer"]);
+        m.CreateUniqueIndex("CoOrder", "ux_CoOrder_CompanyId_Number", ["CompanyId", "Number"], new SchemaIndexCondition([new SchemaIndexTerm("Number", SchemaIndexOperator.NotEqual, 0L)]));
+        m.CreateUniqueIndex("CoBranch", "ux_CoBranch_CompanyId_Country", ["CompanyId", "Country"]);
+    }
+}

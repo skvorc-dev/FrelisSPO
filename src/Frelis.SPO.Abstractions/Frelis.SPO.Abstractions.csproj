@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <!-- Referenced by the trimmed and native AOT middle-tier client (card P1.F26.13), so checked here (P1.F26.16). -->
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <Description>FrankenSPO abstractions: entity attributes, metadata, the ObjectSpace and provider contracts. In development (0.1.0-alpha builds, D-69).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Frelis.SPO.Core" />
+    <InternalsVisibleTo Include="Frelis.SPO.Security" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Unit" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.PostgreSQL" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Conformance" />
+    <InternalsVisibleTo Include="Frelis.SPO.Provider.SQLite" />
+    <InternalsVisibleTo Include="Frelis.SPO.Provider.PostgreSQL" />
+    <InternalsVisibleTo Include="Frelis.SPO.Provider.SqlServer" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier" />
+    <InternalsVisibleTo Include="Frelis.SPO.MiddleTier.Client" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The metadata of the built-in file classes (card P1.F5d.1a) comes from the generator; no package dependency. -->
+    <ProjectReference Include="../Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

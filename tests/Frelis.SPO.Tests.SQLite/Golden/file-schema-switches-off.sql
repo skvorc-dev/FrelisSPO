@@ -1,0 +1,6 @@
+CREATE TABLE "spo_file" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "spo_type" BLOB NOT NULL, "FileName" TEXT NOT NULL, "MimeType" TEXT NOT NULL, "Size" INTEGER NOT NULL, "Sha256" BLOB NOT NULL, "Store" TEXT NOT NULL, "OwnerType" BLOB NOT NULL, "OwnerId" TEXT NOT NULL, "OwnerField" INTEGER NOT NULL, PRIMARY KEY ("Id"));
+CREATE INDEX "ix_spo_file_spo_type" ON "spo_file" ("spo_type");
+CREATE UNIQUE INDEX "ux_spo_file_OwnerType_OwnerId_OwnerField" ON "spo_file" ("OwnerType", "OwnerId", "OwnerField");
+CREATE TABLE "spo_image" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "spo_type" BLOB NOT NULL, "FileName" TEXT NOT NULL, "MimeType" TEXT NOT NULL, "Size" INTEGER NOT NULL, "Sha256" BLOB NOT NULL, "Store" TEXT NOT NULL, "OwnerType" BLOB NOT NULL, "OwnerId" TEXT NOT NULL, "OwnerField" INTEGER NOT NULL, "Width" INTEGER, "Height" INTEGER, PRIMARY KEY ("Id"));
+CREATE INDEX "ix_spo_image_spo_type" ON "spo_image" ("spo_type");
+CREATE UNIQUE INDEX "ux_spo_image_OwnerType_OwnerId_OwnerField" ON "spo_image" ("OwnerType", "OwnerId", "OwnerField")

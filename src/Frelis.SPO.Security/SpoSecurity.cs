@@ -1,0 +1,45 @@
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Model;
+
+namespace Frelis.SPO.Security;
+
+/// <summary>Makes the security service of a model that called <c>UseSecurity</c> (D-149, D-177, card P1.F14.2).</summary>
+public static class SpoSecurity
+{
+    /// <summary>Makes the security service of the model <paramref name="definition"/> describes.</summary>
+    /// <param name="definition">The definition of a model whose builder called <c>UseSecurity</c>; every model bound from it takes the contexts of this service.</param>
+    /// <param name="factory">The ObjectSpace factory of the application. Required for built-in users, whose <see cref="ISpoSecurity.CreateContextAsync"/> reads them
+    /// in a system ObjectSpace; unused with <c>ExternalIdentity()</c>, where it may be null.</param>
+    /// <returns>The service; any number of calls for one definition give services that seal contexts the same models accept.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> is null.</exception>
+    /// <exception cref="SpoSecurityException">The definition has no <c>UseSecurity</c>, or the model has built-in users and <paramref name="factory"/> is null (SPO1299).</exception>
+    /// <remarks>
+    /// Experimental (D-64). Services made from two different builders are different: a context one of them sealed is refused by the models of the
+    /// other (SPO1295). Without <c>UseSecurity</c> there is nothing to make: the model takes every context, as before.
+    /// </remarks>
+    public static ISpoSecurity Create(SpoModelDefinition definition, ISpoObjectSpaceFactory? factory = null)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (definition.Options.ContextAdmission is not SecurityRealm realm)
+            throw SpoSecurityException.NoSecurity();
+        if (!realm.IsExternal && factory is null)
+            throw SpoSecurityException.FactoryRequired();
+        var model = new RuleModel(definition.Entities);
+        CodeRules.CheckAgainst(model, realm);
+        model.SetCodeProtectedFields(realm.CodeProtectedFields);
+        // The state (cache, what is known of versions and stamps) belongs to the realm and the factory: services made again for the same pair share it.
+        SecurityRuntime? runtime = null;
+        if (factory is not null)
+        {
+            lock (realm)
+            {
+                runtime = realm.Runtime is { } existing && ReferenceEquals(existing.Factory, factory)
+                    ? existing
+                    : realm.Runtime = new SecurityRuntime(realm, factory, model, definition.Options.Trace, definition.Options.TimeProvider, definition.Options.TenantMode, definition.Options.CompanyMode);
+            }
+        }
+        var service = new SecurityService(realm, definition.Options.TenantMode, definition.Options.CompanyMode, factory, definition.Options.Trace, model, runtime, definition);
+        realm.Service = service;
+        return service;
+    }
+}

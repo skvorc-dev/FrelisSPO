@@ -1,0 +1,49 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Frelis.SPO.Hosting;
+
+namespace Frelis.SPO.Security.AspNetCore;
+
+/// <summary>
+/// Registers FrankenSPO's ASP.NET Core authentication hand-off (external identity mode, D-89, D-149, card P1.F14.13).
+/// </summary>
+/// <remarks>Experimental (D-64).</remarks>
+public static class SpoAspNetCoreServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers <see cref="ISpoSecurity"/>, <see cref="Abstractions.Audit.ISpoAuditAccess"/> and the ASP.NET Core
+    /// external-identity hand-off middleware options.
+    /// </summary>
+    /// <param name="services">The service collection on which <c>AddSpo</c> registered the default data layer.</param>
+    /// <param name="configure">Configures <see cref="SpoAuthenticationOptions.ExternalIdentity"/> and optional company selectors.</param>
+    /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is null.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="SpoAuthenticationOptions.ExternalIdentity"/> was not configured.</exception>
+    public static IServiceCollection AddSpoAuthentication(this IServiceCollection services, Action<SpoAuthenticationOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+        var options = new SpoAuthenticationOptions();
+        configure(options);
+        if (options.ExternalMapper is null)
+            throw new InvalidOperationException("AddSpoAuthentication requires ExternalIdentity(...) to be configured.");
+
+        services.AddSpoSecurity();
+        services.AddSingleton(options);
+        services.TryAddScoped<SpoScopeOverride>();
+        return services;
+    }
+
+    /// <summary>
+    /// Adds the FrankenSPO authentication hand-off middleware to the ASP.NET Core request pipeline.
+    /// Place it after the host's <c>UseAuthentication()</c> and before endpoints that resolve <c>ISpoObjectSpace</c>.
+    /// </summary>
+    /// <param name="app">The application builder.</param>
+    /// <returns><paramref name="app"/>, for chaining.</returns>
+    public static IApplicationBuilder UseSpoAuthentication(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<SpoAuthenticationMiddleware>();
+    }
+}

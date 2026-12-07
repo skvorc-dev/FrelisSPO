@@ -1,0 +1,1 @@
+CREATE TABLE [dbo].[Contact] ([TenantId] uniqueidentifier NOT NULL, [Id] uniqueidentifier NOT NULL, [Email] varbinary(max) NULL, [Email__h] varbinary(32) NULL, CONSTRAINT [pk_Contact] PRIMARY KEY CLUSTERED ([TenantId], [Id])); CREATE UNIQUE INDEX [ux_Contact_TenantId_Email__h] ON [dbo].[Contact] ([TenantId], [Email__h]) WHERE [Email__h] IS NOT NULL

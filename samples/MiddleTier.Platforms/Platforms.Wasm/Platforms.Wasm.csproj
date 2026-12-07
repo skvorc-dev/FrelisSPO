@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Frelis.SPO.Samples.Platforms.Wasm</RootNamespace>
+    <!-- The sample proves the client in the browser: trimming is on in publish (the default), and the app must be warning-free. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <ProjectReference Include="../Platforms.Shared/Platforms.Shared.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE (("ModifiedBy" IS NULL) AND ("IsDeleted" IS NOT DISTINCT FROM @p0)) ORDER BY "Id" ASC LIMIT @p1

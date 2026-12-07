@@ -1,0 +1,25 @@
+using Xunit;
+
+namespace Frelis.SPO.Tests.Generators;
+
+/// <summary><c>[SpoSecurityRelevant]</c> in the generator (card P1.F10.10): the flag in the metadata, set only for a marked class.</summary>
+public sealed class SecurityRelevantGeneratorTests
+{
+    private const string Usings = "using Frelis.SPO.Abstractions.Metadata;\nusing Frelis.SPO.Abstractions.Entities;\n";
+
+    [Fact]
+    public void TheMetadataOfAMarkedClassSaysSoAndAnUnmarkedOneDoesNot()
+    {
+        var run = GeneratorHarness.Run(Usings
+            + "[SpoSecurityRelevant] [SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3321\")] public partial class Role : SPOBaseObject { [SpoField(1)] public partial int Level { get; set; } }\n"
+            + "[SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3322\")] public partial class Note : SPOBaseObject { [SpoField(1)] public partial int Number { get; set; } }");
+
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Empty(run.CompilationErrors);
+        Assert.Contains("SecurityRelevant = true,", Generated(run, "Role"), StringComparison.Ordinal);
+        Assert.DoesNotContain("SecurityRelevant", Generated(run, "Note"), StringComparison.Ordinal);
+    }
+
+    private static string Generated(GeneratorRun run, string type) =>
+        run.GeneratedTrees.Single(t => t.FilePath.Contains(type, StringComparison.Ordinal)).ToString();
+}

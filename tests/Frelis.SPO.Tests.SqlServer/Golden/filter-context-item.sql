@@ -1,0 +1,1 @@
+SELECT [Id] FROM [dbo].[SfTask] WHERE (([Rank] <= @p0) AND ([Title] IS NOT NULL AND [Title] LIKE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@p1, N'\', N'\\'), N'%', N'\%'), N'_', N'\_'), N'[', N'\['), N']', N'\]') + N'%' ESCAPE N'\')) ORDER BY [Id] ASC

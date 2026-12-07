@@ -1,0 +1,436 @@
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Files;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Remote;
+using Frelis.SPO.Core.Query;
+using Frelis.SPO.MiddleTier;
+using Frelis.SPO.MiddleTier.Client;
+using Xunit;
+
+namespace Frelis.SPO.Tests.MiddleTier.Client;
+
+[SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0f01")]
+public partial class ClCard : SPOBaseObject
+{
+    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(2), SpoAssociation("ClCard-Scan")] public partial SpoFile? Scan { get; set; }
+    [SpoAssociation("ClCardPage-Card"), SpoAggregated] public partial SpoCollection<ClCardPage> Pages { get; }
+}
+
+[SpoMapInheritance(SpoInheritance.ParentTable)]
+[SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0f02")]
+public partial class ClCardPage : SpoFile
+{
+    [SpoField(1000), SpoAssociation("ClCardPage-Card")] public partial ClCard? Card { get; set; }
+}
+
+public sealed class ClFileModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [ClCard.SpoMetadata, ClCardPage.SpoMetadata];
+}
+
+public enum ClFileStores { Main }
+
+/// <summary>Card P1.F5d.10 (D-90): a middle-tier client reads the content of a file through the server, under the caller's rules.</summary>
+public sealed class RemoteFileTests
+{
+    // "limited" may read only the cards named "mine".
+    private sealed class OnlyMine : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Read && type.ClrName == ClCard.SpoMetadata.ClrName && context.UserId == "limited"
+                ? SpoFilter.FromLambda<ClCard>(x => x.Name == "mine")
+                : null;
+    }
+
+    private sealed class NoViruses : ISpoFileScanner
+    {
+        public async Task<SpoFileScanResult> ScanAsync(Stream content, SpoFileScanContext context, CancellationToken cancellationToken)
+        {
+            using var reader = new StreamReader(content, leaveOpen: true);
+            return (await reader.ReadToEndAsync(cancellationToken)).Contains("virus", StringComparison.Ordinal)
+                ? SpoFileScanResult.Rejected("found")
+                : SpoFileScanResult.Clean;
+        }
+    }
+
+    private static SpoModelDefinition Definition(bool tenants = false, bool filtered = false)
+    {
+        var builder = new SpoModelBuilder().AddModule<ClFileModule>().UseMiddleTierRequestLog()
+            .UseFileStorage<ClFileStores>(f => f.AddDatabase(ClFileStores.Main).Default(ClFileStores.Main).UseScanner(new NoViruses()));
+        if (tenants)
+            builder.UseTenantMode();
+        if (filtered)
+            builder.UseQueryFilter(new OnlyMine());
+        return builder.Define();
+    }
+
+    private static readonly Guid TenantA = Guid.CreateVersion7();
+    private static readonly Guid TenantB = Guid.CreateVersion7();
+
+    private sealed class Rig(ClientHost host, ServiceProvider client, SpoModelDefinition definition) : IAsyncDisposable
+    {
+        public string User = "alice";
+
+        public ClientHost Host => host;
+
+        public SpoModelDefinition Definition => definition;
+
+        public static async Task<Rig> StartAsync(bool tenants = false, bool filtered = false, Action<SpoMiddleTierOptions>? server = null, bool exposeCard = true,
+            Func<HttpMessageHandler, HttpMessageHandler>? handler = null)
+        {
+            var definition = RemoteFileTests.Definition(tenants, filtered);
+            var host = await ClientHost.StartAsync(o =>
+            {
+                o.Expose<SpoFile>().Expose<ClCardPage>();
+                o.Expose<SpoImage>();
+                if (exposeCard)
+                    o.Expose<ClCard>();
+                o.MapIdentity(user => user.FindFirstValue("sub") is { } sub
+                    ? new SpoRemoteIdentity { UserId = sub, Roles = [], AllowedCompanyIds = [], TenantId = tenants ? (sub == "bob" ? TenantB : TenantA) : null }
+                    : null);
+                server?.Invoke(o);
+            }, definition: definition);
+            Rig? rig = null;
+            var client = ClientHost.Client(handler?.Invoke(host.Server) ?? host.Server, o =>
+            {
+                o.AccessToken = (_, _) => ValueTask.FromResult<string?>(rig!.User);
+                o.AccessTokenSync = _ => rig!.User;
+            }, definition: definition);
+            return rig = new Rig(host, client, definition);
+        }
+
+        // Written on the server, as the same user would.
+        public async Task SeedAsync(string name, byte[]? scan = null, params byte[][] pages)
+        {
+            var context = SpoExecutionContext.Create(b =>
+            {
+                b.UserId = "alice";
+                if (Definition.Options.TenantMode)
+                    b.TenantId = TenantA;
+            });
+            await using var space = host.Services.GetRequiredService<ISpoObjectSpaceFactory>().CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
+            var card = space.CreateObject<ClCard>();
+            card.Name = name;
+            if (scan is not null)
+                card.Scan = await SpoFile.FromStreamAsync(space, new MemoryStream(scan), "scan.bin");
+            foreach (var page in pages)
+                card.Pages.Add(await SpoFileBase.CreateFromStreamAsync<ClCardPage>(space, new MemoryStream(page), "page.bin", CancellationToken.None));
+            await space.CommitChangesAsync();
+        }
+
+        public async Task<ISpoObjectSpace> OpenAsync() => await client.GetRequiredService<SpoMiddleTierObjectSpaceFactory>().CreateObjectSpaceAsync();
+
+        public async ValueTask DisposeAsync()
+        {
+            await client.DisposeAsync();
+            await host.DisposeAsync();
+        }
+    }
+
+    private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text);
+
+    private static byte[] Large(int bytes)
+    {
+        var content = new byte[bytes];
+        for (var i = 0; i < bytes; i++)
+            content[i] = (byte)(' ' + i % 91);
+        return content;
+    }
+
+    private static async Task<ClCard> CardAsync(ISpoObjectSpace space, string name) =>
+        (await space.Query<ClCard>().Include(x => x.Scan).Include(x => x.Pages).Where(x => x.Name == name).ToListAsync()).Single();
+
+    private static async Task<byte[]> BytesAsync(SpoFileBase file)
+    {
+        await using var content = await file.OpenReadAsync();
+        var held = new MemoryStream();
+        await content.CopyToAsync(held);
+        return held.ToArray();
+    }
+
+    [Fact]
+    public async Task AClientReadsTheContentOfAFileAndOfAnAttachmentAndVerifiesIt()
+    {
+        await using var rig = await Rig.StartAsync();
+        var scan = Large(3 * 1024 * 1024 + 17); // more than one stored piece
+        await rig.SeedAsync("a", scan, Text("page one"));
+        await using var space = await rig.OpenAsync();
+        var card = await CardAsync(space, "a");
+
+        Assert.Equal(scan, await BytesAsync(card.Scan!));
+        Assert.Equal(Text("page one"), await BytesAsync(card.Pages.Single()));
+        await card.Scan!.VerifyAsync();
+
+        using var sync = card.Scan.OpenRead();
+        var held = new MemoryStream();
+        sync.CopyTo(held);
+        Assert.Equal(scan, held.ToArray());
+    }
+
+    [Fact]
+    public async Task AFileOfAnotherTenantIsNotThere()
+    {
+        await using var rig = await Rig.StartAsync(tenants: true);
+        await rig.SeedAsync("a", Text("secret of tenant A"), Text("page of tenant A"));
+        await using var space = await rig.OpenAsync();
+        var card = await CardAsync(space, "a");
+
+        rig.User = "bob";
+
+        foreach (var file in new SpoFileBase[] { card.Scan!, card.Pages.Single() })
+        {
+            var error = await Assert.ThrowsAsync<SpoFileStoreException>(() => BytesAsync(file));
+            Assert.Equal(SpoFileStoreException.ContentNotStored, error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task ARuleOnTheOwnerHoldsForItsFiles()
+    {
+        await using var rig = await Rig.StartAsync(filtered: true);
+        await rig.SeedAsync("mine", Text("mine"), Text("my page"));
+        await rig.SeedAsync("theirs", Text("theirs"), Text("their page"));
+        await using var space = await rig.OpenAsync();
+        var mine = await CardAsync(space, "mine");
+        var theirs = await CardAsync(space, "theirs");
+
+        rig.User = "limited"; // the objects were read before; the server judges each request by its caller
+
+        Assert.Equal(Text("mine"), await BytesAsync(mine.Scan!));
+        Assert.Equal(Text("my page"), await BytesAsync(mine.Pages.Single()));
+        foreach (var file in new SpoFileBase[] { theirs.Scan!, theirs.Pages.Single() })
+        {
+            var error = await Assert.ThrowsAsync<SpoFileStoreException>(() => BytesAsync(file));
+            Assert.Equal(SpoFileStoreException.ContentNotStored, error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task AFileWhoseOwnerIsNotExposedOrIsDeletedIsNotThere()
+    {
+        await using (var hidden = await Rig.StartAsync(exposeCard: false))
+        {
+            await hidden.SeedAsync("a", Text("kept"));
+            await using var space = await hidden.OpenAsync();
+            var file = (await space.Query<SpoFile>().ToListAsync()).Single();
+            var error = await Assert.ThrowsAsync<SpoFileStoreException>(() => BytesAsync(file));
+            Assert.Equal(SpoFileStoreException.ContentNotStored, error.Code);
+        }
+
+        await using var rig = await Rig.StartAsync();
+        await rig.SeedAsync("a", Text("kept"));
+        await using var client = await rig.OpenAsync();
+        var card = await CardAsync(client, "a");
+        await using (var deleting = await rig.OpenAsync())
+        {
+            deleting.Delete(await CardAsync(deleting, "a"));
+            await deleting.CommitChangesAsync();
+        }
+        var gone = await Assert.ThrowsAsync<SpoFileStoreException>(() => BytesAsync(card.Scan!));
+        Assert.Equal(SpoFileStoreException.ContentNotStored, gone.Code);
+    }
+
+    // No client code runs these checks for a hand-made request: the extra field is put into the body on its way.
+    [Theory]
+    [InlineData(5)] // Store
+    [InlineData(7)] // OwnerId
+    public async Task AHandMadeCommitCannotSetWhatTheServerSetsOnAFileRow(int field)
+    {
+        await using var rig = await Rig.StartAsync(handler: server => new ScriptedHandler(server)
+        {
+            Before = async (route, request, ct) =>
+            {
+                if (route != "commit")
+                    return null;
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                var fields = body["entries"]![0]!["fields"]!.AsArray();
+                var extra = fields[0]!.DeepClone();
+                extra[0] = field; // a field travels as [number, value]
+                fields.Add(extra);
+                request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                return null;
+            },
+        });
+        await rig.SeedAsync("a", null, Text("a page"));
+        await using (var space = await rig.OpenAsync())
+        {
+            (await CardAsync(space, "a")).Pages.Single().FileName = "renamed.bin";
+            var refused = await Assert.ThrowsAsync<SpoFieldRefusedException>(() => space.CommitChangesAsync());
+            Assert.Equal(field, refused.Field);
+        }
+
+        await using var again = await rig.OpenAsync();
+        var kept = (await CardAsync(again, "a")).Pages.Single();
+        Assert.Equal("page.bin", kept.FileName);
+        Assert.Equal(Text("a page"), await BytesAsync(kept));
+    }
+
+    private static async Task<ClCard> NewCardAsync(ISpoObjectSpace space, string name, byte[] content)
+    {
+        var card = space.CreateObject<ClCard>();
+        card.Name = name;
+        card.Scan = await SpoFile.FromStreamAsync(space, new MemoryStream(content), "scan.bin");
+        return card;
+    }
+
+    [Fact]
+    public async Task AClientUploadsAFileAndAnAttachmentAndReadsThemBack()
+    {
+        await using var rig = await Rig.StartAsync();
+        var scan = Large(3 * 1024 * 1024 + 5);
+        await using (var space = await rig.OpenAsync())
+        {
+            var card = await NewCardAsync(space, "a", scan);
+            card.Pages.Add(await SpoFileBase.CreateFromStreamAsync<ClCardPage>(space, new MemoryStream(Text("page")), "page.bin", CancellationToken.None));
+            Assert.Equal(scan.Length, card.Scan!.Size);
+            await space.CommitChangesAsync();
+            // The same objects stay usable: a name can change, and the content is the stored one.
+            card.Scan.FileName = "renamed.bin";
+            await space.CommitChangesAsync();
+            Assert.Equal(scan, await BytesAsync(card.Scan));
+        }
+        await using var again = await rig.OpenAsync();
+        var read = await CardAsync(again, "a");
+        Assert.Equal("renamed.bin", read.Scan!.FileName);
+        Assert.Equal(scan, await BytesAsync(read.Scan));
+        Assert.Equal(Text("page"), await BytesAsync(read.Pages.Single()));
+        Assert.Equal(nameof(ClFileStores.Main), read.Scan.Store);
+
+        // Replaced remotely: the old file goes with the reference.
+        read.Scan = await SpoFile.FromStreamAsync(again, new MemoryStream(Text("newer")), "newer.bin");
+        await again.CommitChangesAsync();
+        Assert.Equal(Text("newer"), await BytesAsync(read.Scan));
+    }
+
+    [Fact]
+    public async Task AnUploadOfAnotherUserOrTenantIsNotThereAndStaysForItsOwner()
+    {
+        await using var rig = await Rig.StartAsync(tenants: true);
+        await using var space = await rig.OpenAsync();
+        await NewCardAsync(space, "a", Text("mine"));
+
+        foreach (var other in new[] { "bob", "carol" }) // another tenant, and another user of the same one
+        {
+            rig.User = other;
+            var refused = await Assert.ThrowsAsync<SpoFileStoreException>(() => space.CommitChangesAsync());
+            Assert.Equal(SpoFileStoreException.ContentNotStored, refused.Code);
+        }
+
+        rig.User = "alice";
+        await space.CommitChangesAsync();
+        Assert.Equal(Text("mine"), await BytesAsync((await CardAsync(space, "a")).Scan!));
+    }
+
+    [Fact]
+    public async Task AnExpiredUploadIsNotThere()
+    {
+        await using var rig = await Rig.StartAsync(server: o => o.UploadLifetime = TimeSpan.FromMilliseconds(1));
+        await using var space = await rig.OpenAsync();
+        await NewCardAsync(space, "a", Text("late"));
+        await Task.Delay(20);
+
+        var refused = await Assert.ThrowsAsync<SpoFileStoreException>(() => space.CommitChangesAsync());
+        Assert.Equal(SpoFileStoreException.ContentNotStored, refused.Code);
+    }
+
+    [Fact]
+    public async Task AnUploadIsClaimedOnce()
+    {
+        string? first = null;
+        await using var rig = await Rig.StartAsync(handler: server => new ScriptedHandler(server)
+        {
+            Before = async (route, request, ct) =>
+            {
+                if (route != "commit")
+                    return null;
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                foreach (var entry in body["entries"]!.AsArray())
+                    if (entry!["upload"] is { } token)
+                    {
+                        // The second commit names the upload the first one used.
+                        if (first is null)
+                            first = token.GetValue<string>();
+                        else
+                            entry["upload"] = first;
+                    }
+                request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                return null;
+            },
+        });
+        await using var space = await rig.OpenAsync();
+        await NewCardAsync(space, "a", Text("same"));
+        await space.CommitChangesAsync();
+        await NewCardAsync(space, "b", Text("same"));
+
+        var refused = await Assert.ThrowsAsync<SpoFileStoreException>(() => space.CommitChangesAsync());
+
+        Assert.Equal(SpoFileStoreException.ContentNotStored, refused.Code);
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(1, await again.Query<ClCard>().CountAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUploadPastTheServersLimitIsRefusedAndNothingWaits(bool knownLength)
+    {
+        await using var rig = await Rig.StartAsync(server: o => (o.MaxUploadBytes, o.MaxPendingUploadsPerUser) = (1000, 1));
+        await using var space = await rig.OpenAsync();
+        Stream large = knownLength ? new MemoryStream(Large(2 * 1024 * 1024)) : new Unmeasured(Large(2 * 1024 * 1024));
+
+        var refused = await Assert.ThrowsAsync<SpoMiddleTierClientException>(() => SpoFile.FromStreamAsync(space, large, "big.bin"));
+
+        Assert.Equal(413, refused.StatusCode);
+        // Nothing waits: the one place a user has is still free, and then it is taken.
+        await NewCardAsync(space, "a", Text("small"));
+        var full = await Assert.ThrowsAsync<SpoMiddleTierClientException>(() => SpoFile.FromStreamAsync(space, new MemoryStream(Text("more")), "more.bin"));
+        Assert.Equal(429, full.StatusCode);
+    }
+
+    private sealed class Unmeasured(byte[] content) : MemoryStream(content)
+    {
+        public override bool CanSeek => false;
+    }
+
+    [Fact]
+    public async Task ContentTheScannerOrTheTypeCheckRefusesNeverWaits()
+    {
+        await using var rig = await Rig.StartAsync(server: o => o.MaxPendingUploadsPerUser = 1);
+        await using var space = await rig.OpenAsync();
+
+        var scanned = await Assert.ThrowsAsync<SpoFileRejectedException>(() => SpoFile.FromStreamAsync(space, new MemoryStream(Text("a virus")), "a.txt"));
+        Assert.Equal(SpoFileRejection.RefusedByScanner, scanned.Reason);
+        var typed = await Assert.ThrowsAsync<SpoFileRejectedException>(() => SpoImage.FromStreamAsync(space, new MemoryStream(Text("no picture")), "a.png"));
+        Assert.Equal(SpoFileRejection.NotAnImage, typed.Reason);
+
+        await NewCardAsync(space, "a", Text("clean"));
+        await space.CommitChangesAsync();
+    }
+
+    [Fact]
+    public async Task AUserHoldsNoMoreTransfersAtOnceThanTheServerAllows()
+    {
+        await using var rig = await Rig.StartAsync(server: o => o.MaxFileTransfersPerUser = 1);
+        await rig.SeedAsync("a", Large(8 * 1024 * 1024));
+        await using var space = await rig.OpenAsync();
+        await using var other = await rig.OpenAsync();
+        var first = (await CardAsync(space, "a")).Scan!;
+        var second = (await CardAsync(other, "a")).Scan!;
+
+        await using var open = await first.OpenReadAsync(); // not read on: the server's transfer waits for the reader
+
+        var refused = await Assert.ThrowsAsync<SpoMiddleTierClientException>(() => second.OpenReadAsync());
+        Assert.Equal(429, refused.StatusCode);
+        await open.CopyToAsync(Stream.Null);
+    }
+}

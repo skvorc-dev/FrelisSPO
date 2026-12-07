@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "spo_type", "Number", "Total", "Customer", "Delta", "Amount" FROM "HlDocument" WHERE "Id" = $p0 AND (("spo_type" IN (X'4A7B8C102D3E4F508A61B2C3D4E5F902', X'4A7B8C102D3E4F508A61B2C3D4E5F903')))

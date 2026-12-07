@@ -1,0 +1,2 @@
+# The sample's SQLite database: `dotnet run --project` runs in this folder, so the default file lands here.
+middletier-sample.db*

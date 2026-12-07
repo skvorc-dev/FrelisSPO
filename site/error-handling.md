@@ -1,0 +1,166 @@
+# Error handling
+
+<!-- spo-feature: objectspace_crud -->
+Since `0.1.0-alpha.1`
+
+> **Alpha API.** This page shows `0.1.0-alpha.2`.
+
+FrankenSPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages (decision D-62).
+
+## Typed constraint violations
+
+When a database operation fails because of a database constraint, `CommitChanges` (and `CommitChangesAsync`) throws a specialized subclass of `SpoConstraintViolationException`.
+
+All constraint exceptions derive from `SpoConstraintViolationException` in the namespace `Frelis.SPO.Abstractions.Exceptions`:
+
+| Exception type | Error code | Cause |
+|----------------|------------|-------|
+| `SpoUniqueViolationException` | `SPO1028` | A duplicate value violates a unique constraint or unique index. |
+| `SpoForeignKeyViolationException` | `SPO1029` | A referenced row does not exist, or a referencing row exists on delete. |
+| `SpoNotNullViolationException` | `SPO1030` | A `null` value was written to a required column. |
+| `SpoCheckViolationException` | `SPO1031` | A value violates a database `CHECK` constraint. |
+| `SpoConstraintViolationException` | `SPO1027` | Base exception for constraint violations. |
+
+Constructors of these exceptions are internal (base constructor is `private protected`); applications do not construct them.
+
+## Exception properties
+
+Each constraint violation exception carries structured information reported by the provider:
+
+- `Table`: The name of the table where the violation occurred (`string?`), or `null` when unknown.
+- `Constraint`: The name of the constraint or index that failed (`string?`), or `null` when unknown. A foreign key FrankenSPO created is named `fk_<table>_<columns>` (shortened at the identifier limit) on every provider. SQLite does not report which foreign key failed: there `Constraint` is that name only when the table has one foreign key. A database created before `0.1.0-alpha.3` keeps the names it has (on PostgreSQL `<table>_<column>_fkey`) until it is recreated.
+- `Columns`: The column names involved (`IReadOnlyList<string>`, empty list when unknown, never null).
+- `Entity`: The entity's CLR name being saved (`string?`), or `null` when unknown.
+- `Code`: The stable runtime code (`SPO1027`–`SPO1031`).
+- `InnerException`: The original driver exception (such as `Microsoft.Data.Sqlite.SqliteException` or `Npgsql.PostgresException`).
+
+### Privacy and data leak prevention
+
+In accordance with decisions D-32, D-40, and D-62, **no row values or SQL statements ever appear in exception messages or properties**. Database-specific detail fields that might contain row values (such as PostgreSQL's `PostgresException.Detail`) are never exposed or copied.
+
+## Catching constraint violations
+
+Applications can catch specific violation types to map them to domain-level errors:
+
+```csharp
+try
+{
+    space.CreateObject<User>().Email = "user@example.com";
+    space.CommitChanges();
+}
+catch (SpoUniqueViolationException ex) when (ex.Constraint == "ux_user_email")
+{
+    // Handle duplicate email specifically
+    Console.WriteLine($"Duplicate user email in table {ex.Table}");
+}
+catch (SpoForeignKeyViolationException ex)
+{
+    // Handle missing referenced entity
+    Console.WriteLine($"Referenced parent entity does not exist");
+}
+catch (SpoConstraintViolationException ex)
+{
+    // General constraint violation fallback
+    Console.WriteLine($"Database constraint {ex.Constraint} violated (code {ex.Code})");
+}
+```
+
+Source: `ConstraintViolationTests.DuplicateUniqueIndexThrowsSpoUniqueViolationException`.
+
+### From an index name to a message
+
+For a unique index of the model (declared with `[SpoIndex]`, made for a one-to-one reference, or the index of a sequential
+number), `Constraint` is the index name and `Columns` are its columns on every provider. An application that gives its indexes
+names with `[SpoIndex(…, Name = "…")]` can keep one table from index name to message:
+
+```csharp
+private static readonly Dictionary<string, string> Messages = new()
+{
+    ["ux_customer_email"] = "A customer with this e-mail address already exists.",
+    ["ux_customer_code"] = "This customer code is in use.",
+};
+
+catch (SpoUniqueViolationException ex) when (ex.Constraint is { } index && Messages.TryGetValue(index, out var message))
+{
+    ShowError(message);
+}
+```
+
+The exception holds names only, never the value that was refused. Source: `DeclaredIndexTests`.
+
+## Provider mapping
+
+Constraint violations are detected and mapped behind the dialect seam (`ISqlDialect.MapConstraintViolation`):
+
+- **SQLite**: Extended result codes are inspected:
+  - `SQLITE_CONSTRAINT_UNIQUE` (2067) and `SQLITE_CONSTRAINT_PRIMARYKEY` (1555) &rarr; `SpoUniqueViolationException`
+  - `SQLITE_CONSTRAINT_FOREIGNKEY` (787) &rarr; `SpoForeignKeyViolationException`
+  - `SQLITE_CONSTRAINT_NOTNULL` (1299) &rarr; `SpoNotNullViolationException`
+  - `SQLITE_CONSTRAINT_CHECK` (275) &rarr; `SpoCheckViolationException`
+  Table, column, and constraint names are parsed from SQLite's fixed driver messages.
+- **PostgreSQL**: Standard SQL states (`SqlState`) are inspected:
+  - `23505` (`unique_violation`) &rarr; `SpoUniqueViolationException`
+  - `23503` (`foreign_key_violation`) &rarr; `SpoForeignKeyViolationException`
+  - `23502` (`not_null_violation`) &rarr; `SpoNotNullViolationException`
+  - `23514` (`check_violation`) &rarr; `SpoCheckViolationException`
+  Structured properties (`Table`, `Constraint`, `Columns`) are extracted from `PostgresException`.
+
+Unrelated provider errors (such as syntax errors, missing columns, or connection loss) are not wrapped and propagate as their original database exceptions.
+
+## Lock errors and retry
+
+When a statement loses against another transaction, the database's own error is mapped to a typed one, on every call of an ObjectSpace that reaches the database (D-86). The provider's exception is the `InnerException`; the message has no SQL and no values.
+
+| Error | Code | Meaning | PostgreSQL | SQL Server | SQLite |
+|---|---|---|---|---|---|
+| `SpoLockTimeoutException` | `SPO1113` | A lock another transaction holds was not released within the lock wait, or no wait was allowed | `55P03` | 1222 | `SQLITE_BUSY` |
+| `SpoDeadlockException` | `SPO1114` | The database ended this transaction to break a deadlock | `40P01` | 1205 | n/a |
+| `SpoSerializationException` | `SPO1115` | The transaction could not be fitted in with a concurrent one at its isolation level | `40001` | 3960, 3961 | n/a |
+| `SpoLockConflictException` | `SPO1116` | A conflict with a lock of the same connection | n/a | n/a | `SQLITE_LOCKED` |
+
+The first three derive from `SpoTransientLockException`: nothing was wrong with the data, and running the work again usually succeeds. Catch the base class to handle all three alike. `SpoLockConflictException` is not one of them: the lock is the caller's own, so waiting does not help.
+
+After any of them the commit or block was rolled back, and the changes are pending as after any failed commit (see below). A failure of the database `COMMIT` itself is always `SPO1014`, whatever the database said, because the outcome is unknown.
+
+### Letting a block run again
+
+A transaction block can ask to be run again after a `SpoTransientLockException`:
+
+```csharp
+await space.ExecuteInTransactionAsync(async scope =>
+{
+    var item = await space.GetForUpdateAsync<StockItem>(id, SpoLockMode.Exclusive);
+    item!.Quantity -= 5;
+    await space.CommitChangesAsync();
+}, new SpoTransactionOptions { Retries = 2 });
+```
+
+`StockItem` is a made-up class. Before a new run the transaction is rolled back, the unsaved changes of the ObjectSpace are discarded (as by `Rollback()`), and a short pause follows: about 50, 150, then 400 milliseconds, a little different each time. `scope.Attempt` tells the block which run it is. After the last run the last error is thrown.
+
+- **When a retry is safe.** The block runs once per attempt, so everything it does outside the database (a message it sends, a counter it keeps) happens once per attempt too. Keep such effects out of the block, or make them safe to repeat.
+- **Why an ObjectSpace with unsaved changes refuses `Retries` (`SPO1117`).** A retry discards unsaved changes. Changes made before the block would be lost with it, so the block is refused before it starts. Commit or roll back first, or make the changes inside the block.
+- **Objects loaded before the block** keep the values they were loaded with across runs. A block that depends on a row reads it inside the block; `GetForUpdate` refreshes an unchanged object.
+- **Never retried:** a cancellation, `SPO1014`, `SPO1116`, and any other error.
+- **Where it is refused (`SPO1111`):** on a block inside a block, and on an ObjectSpace that runs in the application's own transaction.
+
+Sources: `LockErrorTests`, `RowLockTests.WithRetriesTheBlockThatLostTheDeadlockRunsAgainAndBothCommit`, `SqliteWriteLockTests.ABlockWithRetriesRunsAgainWhenTheWriteLockIsHeldAndSucceedsOnceItIsFree`.
+
+## Recovery and ObjectSpace state
+
+When a constraint violation occurs during `CommitChanges` or `CommitChangesAsync`:
+
+1. **Transaction is rolled back**: Any changes written to the database during the commit are completely rolled back.
+2. **Tracking state is preserved**: In-memory entities remain in their tracked state with their current values, change bits and old values; only a successful commit clears them (see [Change tracking](tracking.md)). Audit times and "by" columns set for the commit are reverted.
+3. **ObjectSpace is not discarded**: Unlike uncertain commits (`SpoCommitUncertainException`), the `ObjectSpace` remains healthy and open for further operations.
+4. **A later commit can succeed**: Resolving the conflict or modifying entity properties allows a later `CommitChanges()` call to succeed without recreating the `ObjectSpace`. `Rollback()` gives the changes up instead.
+5. **`CommitFailed` is raised** with the exception and the phase it happened in (see [Events](events.md)).
+
+### Deferred constraint violations at commit
+
+When constraints are deferred until commit time (for example, deferred foreign keys):
+
+- A failure at commit time is recognized as a definite constraint failure, **not** an uncertain commit (`SpoCommitUncertainException`).
+- A `SpoConstraintViolationException` (e.g. `SpoForeignKeyViolationException`) is thrown.
+- The `ObjectSpace` remains valid and is not discarded.
+
+Source: `ConstraintViolationTests.DeferredForeignKeyAtCommitThrowsSpoForeignKeyViolationException`.

@@ -1,0 +1,451 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="CapabilityMissing" xml:space="preserve">
+    <value>Pružatelj '{0}' ne podržava potrebnu mogućnost '{1}'.</value>
+  </data>
+  <data name="EntityIdEmpty" xml:space="preserve">
+    <value>ID entiteta ne smije biti prazan.</value>
+  </data>
+  <data name="SchemaMissingTable" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: tablica '{0}' nedostaje. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaMissingView" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: pogled '{0}' nedostaje. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaViewDiffers" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: pogled '{0}' razlikuje se od modela. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaMissingColumn" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: u tablici '{0}' nedostaje stupac '{1}'. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaExtraColumn" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: tablica '{0}' ima neočekivani stupac '{1}'. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaColumnDiffers" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: stupac '{1}' tablice '{0}' ima drugačiji tip ili mogućnost null vrijednosti. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaKeyDiffers" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: primarni ključ tablice '{0}' je drukčiji. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaMissingIndex" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: indeks '{1}' nedostaje u tablici '{0}'. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaIndexDiffers" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: indeks '{1}' tablice '{0}' ima druge stupce, drugu jedinstvenost ili drugi uvjet. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaForeignKeyMissing" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: tablica '{0}' nema strani ključ na stupcima '{1}' koji upućuje na tablicu i ključ modela. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaTypeRowMissing" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: tablica tipova '{0}' nema redak za klasu '{1}'. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaTypeRowDiffers" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: redak klase '{1}' u tablici tipova '{0}' ima drugo ime, klasu ili korijen. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaMismatchMany" xml:space="preserve">
+    <value>Baza podataka ne odgovara modelu: {0} razlika: {1}. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="SchemaMismatchMore" xml:space="preserve">
+    <value>i još {0}</value>
+  </data>
+  <data name="KeyValueInvalid" xml:space="preserve">
+    <value>Ključ treba jednu ili više vrijednosti, nijednu null ni polje.</value>
+  </data>
+  <data name="LockTimeout" xml:space="preserve">
+    <value>Zaključavanje koje drži druga transakcija nije otpušteno unutar vremena čekanja.</value>
+  </data>
+  <data name="Deadlock" xml:space="preserve">
+    <value>Baza podataka prekinula je transakciju kako bi razriješila zastoj s drugom transakcijom.</value>
+  </data>
+  <data name="SerializationFailure" xml:space="preserve">
+    <value>Transakciju nije bilo moguće dovršiti na njezinoj razini izolacije zbog istodobne transakcije.</value>
+  </data>
+  <data name="LockConflict" xml:space="preserve">
+    <value>Naredba je u sukobu sa zaključavanjem koje se drži na istoj vezi.</value>
+  </data>
+  <data name="RetriesNegative" xml:space="preserve">
+    <value>Retries ne može biti negativan.</value>
+  </data>
+  <data name="LockWaitUnbounded" xml:space="preserve">
+    <value>Čekanje na zaključavanje je ograničeno vrijeme: nula ili više, a najviše 2147483647 milisekundi. Beskonačno čekanje nije ponuđeno.</value>
+  </data>
+  <data name="ConstraintViolation" xml:space="preserve">
+    <value>Prekršeno je ograničenje baze podataka.</value>
+  </data>
+  <data name="UniqueViolation" xml:space="preserve">
+    <value>Prekršeno je jedinstveno ograničenje.</value>
+  </data>
+  <data name="ForeignKeyViolation" xml:space="preserve">
+    <value>Prekršeno je ograničenje stranog ključa.</value>
+  </data>
+  <data name="NotNullViolation" xml:space="preserve">
+    <value>Prekršeno je NOT NULL ograničenje.</value>
+  </data>
+  <data name="CheckViolation" xml:space="preserve">
+    <value>Prekršeno je CHECK ograničenje.</value>
+  </data>
+  <data name="NavigationNotLoaded" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' nije učitana i ovdje se ne može učitati čitanjem: objekt ne pripada nijednom ObjectSpaceu ili model učitava samo eksplicitno. Učitajte je s Include ili Load.</value>
+  </data>
+  <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
+    <value>Tablica '{0}' ne postoji: baza ima tablice, ali nema povijest migracija, pa nije pod migracijama. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationStatePendingEmpty" xml:space="preserve">
+    <value>Baza je prazna i nema povijest migracija, pa još nije instalirana. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationStatePending" xml:space="preserve">
+    <value>Tok '{0}' baze je stariji od modela: migracija čeka ili se model promijenio otkako je baza označena. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationStateNewer" xml:space="preserve">
+    <value>Baza je novija od aplikacije: tok '{0}' ima verziju {1}, koju ova aplikacija ne poznaje. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationOperationEngineTooOld" xml:space="preserve">
+    <value>{0} je prestar za migracije sheme: njegova verzija {1} mora biti {2} ili novija. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationOperationRefused" xml:space="preserve">
+    <value>{0} odbija operaciju {1} nad stupcem '{3}' tablice '{2}': stupac pripada ključu, indeksu, jedinstvenom ograničenju ili stranom ključu. Prvo obrišite indeks ili dodajte, kopirajte i obrišite. Nadogradnja je poništena.</value>
+  </data>
+  <data name="MigrationOperationValueNotRenderable" xml:space="preserve">
+    <value>{0}: vrijednost za '{3}' u operaciji {1} (tablica '{2}') ne odgovara tipu ili formatu pohrane i nije zapisana. Nadogradnja je poništena.</value>
+  </data>
+  <data name="MigrationOperationForeignKeysViolated" xml:space="preserve">
+    <value>{0}: nakon migracije reci tablice '{2}' upućuju na retke koji ne postoje. Nadogradnja je poništena.</value>
+  </data>
+  <data name="MigrationOperationNeedsTableRebuild" xml:space="preserve">
+    <value>{0} ne može izvršiti operaciju {1} nad stupcem '{3}' tablice '{2}' bez ponovne izgradnje tablice, što FrankenSPO još ne podržava. Ništa nije promijenjeno; kod ovog pružatelja umjesto toga dodajte stupac koji dopušta null, kopirajte i obrišite.</value>
+  </data>
+  <data name="MigrationOperationKeyTooLong" xml:space="preserve">
+    <value>{0}: uključivanje načina rada sa zakupcima učinilo bi ključni stupac '{3}' tablice '{2}' duljim nego što dopušta granica tog načina. Ništa nije promijenjeno; najprije skratite pohranjene ključeve.</value>
+  </data>
+  <data name="MigrationOperationMultipleTenants" xml:space="preserve">
+    <value>{0}: način rada sa zakupcima ne može se isključiti jer tablica '{2}' sadrži retke više od jednog zakupca. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
+    <value>{0} ne može ponovno izgraditi tablicu '{2}' za promjenu načina rada sa zakupcima: '{3}' je dio koji FrankenSPO ne gradi ponovno (indeks nad izrazom, stupac s provjerom ili izračunati stupac, ili strani ključ prema tablici izvan promjene). Ništa nije promijenjeno.</value>
+  </data>
+  <data name="MigrationOperationDuplicateRows" xml:space="preserve">
+    <value>{0}: jedinstveni indeks '{3}' nad tablicom '{2}' ne može se stvoriti jer postojeći reci dvaput sadrže iste vrijednosti. Nadogradnja je poništena; najprije učinite podatke jedinstvenima.</value>
+  </data>
+  <data name="MigrationOperationOperationFailed" xml:space="preserve">
+    <value>{0}: baza podataka odbila je operaciju {1} nad tablicom '{2}'. Nadogradnja je poništena; unutarnja iznimka sadrži razlog baze.</value>
+  </data>
+  <data name="MigrationStateChecksumMismatch" xml:space="preserve">
+    <value>Migracija {1} toka '{0}' promijenjena je nakon primjene: njezin se kontrolni zbroj razlikuje od onog pohranjenog u povijesti. Ništa nije promijenjeno. Vratite migraciju ili namjerno popravite pohranjeni zbroj.</value>
+  </data>
+  <data name="MigrationRunMigrationFailed" xml:space="preserve">
+    <value>Migracija {1} '{2}' toka '{0}' nije uspjela; cijela je nadogradnja poništena i baza je na prethodnoj verziji. Unutarnja iznimka sadrži razlog.</value>
+  </data>
+  <data name="MigrationRunLockNotAcquired" xml:space="preserve">
+    <value>Zaključavanje za nadogradnju migracija nije dobiveno na vrijeme jer ga drži drugi proces. Ništa nije promijenjeno; pokušajte ponovno.</value>
+  </data>
+  <data name="MigrationRunOutcomeUncertain" xml:space="preserve">
+    <value>Veza je pala dok se nadogradnja migracija potvrđivala pa se ne zna je li primijenjena. Pokrenite ponovno: povijest odlučuje koje su migracije još na čekanju.</value>
+  </data>
+  <data name="MigrationAdoptionMismatch" xml:space="preserve">
+    <value>Baza se ne može preuzeti na baselineu toka '{0}': {4} Ništa nije zapisano.</value>
+  </data>
+  <data name="MigrationAdoptionUnknownForeignVersion" xml:space="preserve">
+    <value>Baza se ne može preuzeti na baselineu toka '{0}': strana verzija '{1}' izvora '{3}' nedostaje ili nije jedna od verzija baselinea. Starija baza prvo mora završiti vlastiti migrator. Ništa nije zapisano.</value>
+  </data>
+  <data name="ApplicationConnectionClosed" xml:space="preserve">
+    <value>{0}: veza nije otvorena. Otvorite je prije otvaranja ObjectSpacea nad njom; FrankenSPO nikad ne otvara niti zatvara vezu koju nije sam stvorio.</value>
+  </data>
+  <data name="ApplicationConnectionTransactionMismatch" xml:space="preserve">
+    <value>{0}: transakcija ne pripada ovoj vezi ili više nije aktivna. Predajte otvorenu transakciju iste veze.</value>
+  </data>
+  <data name="ApplicationConnectionSettingsNotApplied" xml:space="preserve">
+    <value>{0}: veza nije postavljena kako FrankenSPO treba (provjera stranih ključeva je isključena) i ne može se promijeniti unutar otvorene transakcije. Uključite je prije početka transakcije.</value>
+  </data>
+  <data name="MigrationStateBelowOldest" xml:space="preserve">
+    <value>Tok '{0}' je na verziji {1}, ispod njegove najstarije podržane verzije {2}: najprije instalirajte izdanje koje dosegne verziju {2}, pa tek onda nadogradite. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="PropertyNotPersistent" xml:space="preserve">
+    <value>'{1}' nije trajno svojstvo entiteta '{0}'. Kroz SetPropertyValue mogu se postaviti samo polja koja imaju slot.</value>
+  </data>
+  <data name="ObjectStateSPO1072" xml:space="preserve">
+    <value>Id entiteta '{0}' ne može se promijeniti: objekt je učitan ili već spremljen, a Id se nakon prvog spremanja nikad ne mijenja.</value>
+  </data>
+  <data name="ObjectStateSPO1073" xml:space="preserve">
+    <value>Id entiteta '{0}' ne može se promijeniti: s njim je povezan drugi objekt. Postavite Id prije povezivanja.</value>
+  </data>
+  <data name="ObjectStateSPO1074" xml:space="preserve">
+    <value>Ovaj objekt '{0}' pripada drugom ObjectSpaceu. Objekt pripada samo jednom ObjectSpaceu.</value>
+  </data>
+  <data name="ObjectStateSPO1076" xml:space="preserve">
+    <value>Drugi objekt ne može se povezati s ovim objektom '{0}': njegov Id je prazan. Postavite Id prije povezivanja.</value>
+  </data>
+  <data name="ObjectStateSPO1078" xml:space="preserve">
+    <value>Id objekta '{0}' ne može biti prazan: objekt u ObjectSpaceu treba ključ. Koristite neprazan string ili neprazan Guid.</value>
+  </data>
+  <data name="ObjectStateSPO1089" xml:space="preserve">
+    <value>Ovaj objekt '{0}' pročitan je upitom samo za čitanje i ne može se mijenjati. Upotrijebite GetObject da dobijete objekt nekog ObjectSpacea za isti redak.</value>
+  </data>
+  <data name="ReferenceValueInvalid" xml:space="preserve">
+    <value>Vrijednost za referencu '{1}' entiteta '{0}' mora biti ciljni objekt, ključ tipa '{2}' ili null.</value>
+  </data>
+  <data name="ObjectStateSPO1108" xml:space="preserve">
+    <value>Objekt klase '{0}' ne može se ukloniti iz kolekcije: njegova referenca na vlasnika je obvezna. Dodijelite ga drugom vlasniku ili ga obrišite. Ništa nije promijenjeno.</value>
+  </data>
+  <data name="ObjectStateSPO1193" xml:space="preserve">
+    <value>Objekt klase '{0}' ne može stvoriti dijete: ne pripada nijednom ObjectSpaceu. Najprije stvorite vlasnika pomoću CreateObject ili stvorite dijete pomoću new i dodajte ga. Ništa nije stvoreno.</value>
+  </data>
+  <data name="NavigationNotLoadedSpaceGone" xml:space="preserve">
+    <value>Navigacija '{1}' entiteta '{0}' nije učitana, a ObjectSpace objekta je zatvoren, pa je više ništa ne može učitati. Učitajte je s Include ili Load dok je ObjectSpace otvoren.</value>
+  </data>
+  <data name="ExecutionContextTenantMissing" xml:space="preserve">
+    <value>Način rada sa zakupcima je uključen, a kontekst izvršavanja nema TenantId (SPO1144). Postavite TenantId pri izgradnji konteksta.</value>
+  </data>
+  <data name="ExecutionContextCurrentCompanyMissing" xml:space="preserve">
+    <value>Način rada s tvrtkama je uključen, a kontekst izvršavanja nema CurrentCompanyId (SPO1145). Postavite CurrentCompanyId pri izgradnji konteksta.</value>
+  </data>
+  <data name="ExecutionContextCurrentCompanyNotActive" xml:space="preserve">
+    <value>CurrentCompanyId konteksta izvršavanja nije među njegovim ActiveCompanyIds (SPO1146). Aktivne tvrtke moraju uključivati trenutnu.</value>
+  </data>
+  <data name="ExecutionContextSystemNotAllowed" xml:space="preserve">
+    <value>Kontekst izvršavanja javlja IsSystem izvan sistemskog ObjectSpacea (SPO1147). Samo CreateSystemObjectSpace stvara sistemski kontekst; vlastiti kontekst aplikacije mora vraćati false.</value>
+  </data>
+  <data name="ExecutionContextNotSealed" xml:space="preserve">
+    <value>Model ima sigurnost (UseSecurity), a ovaj kontekst izvršavanja nije zapečatila sigurnosna usluga modela (SPO1295). Napravite kontekst sigurnosnom uslugom modela (CreateContext za vanjski identitet, CreateContextAsync za ugrađenog korisnika); SpoExecutionContext.Create i kontekst drugog modela se odbijaju.</value>
+  </data>
+  <data name="ExecutionContextEmptyId" xml:space="preserve">
+    <value>{0} ne smije biti Guid.Empty: prazan id ne označava nijednog zakupca ni tvrtku.</value>
+  </data>
+  <data name="FilterContextMarker" xml:space="preserve">
+    <value>Članovi SpoFilterContext oznake su za lambda filtra (SpoFilter.FromLambda); izravno pročitani nemaju vrijednost.</value>
+  </data>
+  <data name="FilterEntityMismatch" xml:space="preserve">
+    <value>Filtri nad nepovezanim vrstama entiteta ne mogu se kombinirati.</value>
+  </data>
+  <data name="AccessDenied" xml:space="preserve">
+    <value>Potvrda je odbijena (SPO1168): operacija {1} nad objektom klase '{0}' nije dopuštena, šifra razloga '{2}'. Transakcija je poništena i ništa nije spremljeno.</value>
+  </data>
+  <data name="ReadDenied" xml:space="preserve">
+    <value>Čitanje je odbijeno (SPO1168): kontekst izvršavanja nema dozvolu čitanja za '{0}', šifra razloga '{1}'. Nijedna naredba nije poslana.</value>
+  </data>
+  <data name="ChangeEntryExpired" xml:space="preserve">
+    <value>SpoChangeEntry vrijedi samo tijekom poziva kontrole pisanja koji ga je primio; nemojte ga čuvati.</value>
+  </data>
+  <data name="FieldNotGranted" xml:space="preserve">
+    <value>Polje '{1}' od '{0}' nije dodijeljeno kontekstu izvršavanja (SPO1169): nije pročitano i ne može se čitati, filtrirati, sortirati, grupirati, agregirati ni projicirati.</value>
+  </data>
+  <data name="SqlFormatNotAllowed" xml:space="preserve">
+    <value>Specifikator formata ili poravnanje u rupi sirovog SQL-a nije dopušteno: vrijednost je parametar i nikad ne postaje tekst.</value>
+  </data>
+  <data name="SqlIdentifierInvalid" xml:space="preserve">
+    <value>Identifikator u sirovom SQL-u prima ASCII slova, znamenke i podcrtu, ne smije počinjati znamenkom i ima najviše 128 znaka.</value>
+  </data>
+  <data name="SqlParameterNameInvalid" xml:space="preserve">
+    <value>Naziv parametra sirovog SQL-a prima ASCII slova, znamenke i podcrtu, ne smije počinjati znamenkom, ima najviše 64 znaka i smije se upotrijebiti jednom.</value>
+  </data>
+  <data name="FilterSyntax" xml:space="preserve">
+    <value>Unos filtra ili sortiranja odbijen je na poziciji {0} ({1}): {2}</value>
+  </data>
+  <data name="FilterSyntaxUnexpectedToken" xml:space="preserve">
+    <value>ovaj token ovdje nije dopušten.</value>
+  </data>
+  <data name="FilterSyntaxUnterminatedString" xml:space="preserve">
+    <value>tekstualnom literalu nedostaje zatvarajući navodnik.</value>
+  </data>
+  <data name="FilterSyntaxInvalidNumber" xml:space="preserve">
+    <value>broj nije u invarijantnom obliku.</value>
+  </data>
+  <data name="FilterSyntaxUnknownName" xml:space="preserve">
+    <value>ime nije član klase entiteta.</value>
+  </data>
+  <data name="FilterSyntaxUnknownOperator" xml:space="preserve">
+    <value>ovo nije operator gramatike.</value>
+  </data>
+  <data name="FilterSyntaxFunctionCall" xml:space="preserve">
+    <value>gramatika nema funkcija.</value>
+  </data>
+  <data name="FilterSyntaxCollectionPath" xml:space="preserve">
+    <value>put u kolekciju ne može se filtrirati ni sortirati.</value>
+  </data>
+  <data name="FilterSyntaxNotFilterable" xml:space="preserve">
+    <value>član nije pohranjen ili se ovdje ne može koristiti.</value>
+  </data>
+  <data name="FilterSyntaxOperatorNotAllowed" xml:space="preserve">
+    <value>tip člana ne prihvaća ovaj operator.</value>
+  </data>
+  <data name="FilterSyntaxInvalidLiteral" xml:space="preserve">
+    <value>vrijednost nije u obliku koji tip člana prihvaća.</value>
+  </data>
+  <data name="FilterSyntaxLiteralOutOfRange" xml:space="preserve">
+    <value>vrijednost ne odgovara tipu člana ili njegovoj deklariranoj veličini.</value>
+  </data>
+  <data name="FilterSyntaxInputTooLong" xml:space="preserve">
+    <value>unos je dulji od ograničenja.</value>
+  </data>
+  <data name="FilterSyntaxTooDeep" xml:space="preserve">
+    <value>unos je ugniježđen dublje od ograničenja.</value>
+  </data>
+  <data name="FilterSyntaxTooManyTerms" xml:space="preserve">
+    <value>unos ima više članova od ograničenja.</value>
+  </data>
+  <data name="FilterSyntaxLiteralTooLong" xml:space="preserve">
+    <value>literal ili ime dulji je od ograničenja.</value>
+  </data>
+  <data name="FilterSyntaxListTooLong" xml:space="preserve">
+    <value>popis ima više vrijednosti od ograničenja.</value>
+  </data>
+  <data name="FilterSyntaxArgumentCount" xml:space="preserve">
+    <value>broj rezerviranih mjesta i argumenata se razlikuje.</value>
+  </data>
+  <data name="FilterSyntaxArgumentType" xml:space="preserve">
+    <value>tip argumenta ne odgovara članu s kojim se uspoređuje.</value>
+  </data>
+  <data name="FilterSyntaxContextValueRefused" xml:space="preserve">
+    <value>vrijednosti konteksta nisu dopuštene u ovom unosu.</value>
+  </data>
+  <data name="FilterSyntaxInvalidJson" xml:space="preserve">
+    <value>tekst nije ispravno oblikovan JSON.</value>
+  </data>
+  <data name="FilterSyntaxDuplicateMember" xml:space="preserve">
+    <value>JSON objekt ima svojstvo dvaput.</value>
+  </data>
+  <data name="FilterSyntaxUnknownMember" xml:space="preserve">
+    <value>JSON svojstvo nije dio oblika filtra.</value>
+  </data>
+  <data name="FilterSyntaxMissingMember" xml:space="preserve">
+    <value>JSON čvoru nedostaje svojstvo ili ima svojstva koja ne idu zajedno.</value>
+  </data>
+  <data name="FilterSyntaxEmpty" xml:space="preserve">
+    <value>unos ne sadrži uvjet ni ključ sortiranja.</value>
+  </data>
+  <data name="FilterOtherEntity" xml:space="preserve">
+    <value>Filtar je izrađen za {0}; ne može filtrirati {1}.</value>
+  </data>
+  <data name="FilterStoredVersion" xml:space="preserve">
+    <value>Spremljeni filtar zapisan je verzijom {0} oblika filtra; ova biblioteka čita verzije do {1}.</value>
+  </data>
+  <data name="FilterStoredField" xml:space="preserve">
+    <value>Spremljeni filtar navodi polje '{0}', koje {1} više nema kao spremljeno polje po kojem se može filtrirati.</value>
+  </data>
+  <data name="TransientError" xml:space="preserve">
+    <value>Baza podataka nije bila dostupna ili je veza prekinuta (SPO1260); nije poznato da išta nije u redu sa zahtjevom.</value>
+  </data>
+  <data name="CollectionNotHandWritten" xml:space="preserve">
+    <value>'{1}' nije ručno napisano svojstvo kolekcije entiteta '{0}' s tipom elementa '{2}'. GetCollection čita samo [SpoAssociation] kolekciju koju klasa piše ručno.</value>
+  </data>
+  <data name="CiphertextInvalid" xml:space="preserve">
+    <value>Spremljena vrijednost od '{0}.{1}' ne može se dešifrirati (SPO1316): oštećena je, promijenjena, pripada drugom retku, polju, tvrtki ili najmoprimcu, ili je zapisana drugim ključem.</value>
+  </data>
+  <data name="TenantKeyUnavailable" xml:space="preserve">
+    <value>Korijenski ključ najmoprimca '{0}' nije dostupan (SPO1330): pružatelj ključeva nije uspio ili nije vratio upotrebljiv ključ. Zaštićena polja ovog najmoprimca ne mogu se čitati ni pisati; ostali najmoprimci i nezaštićena polja nisu pogođeni.</value>
+  </data>
+  <data name="TenantKeyMismatch" xml:space="preserve">
+    <value>Korijenski ključ zadan za najmoprimca '{0}' ne otvara ključeve spremljene za njega (SPO1331). Pripada drugom najmoprimcu ili je star, ključ poslužitelja je pogrešan ili je spremljeni ključ promijenjen. Ništa nije pročitano ni zapisano pod njim.</value>
+  </data>
+  <data name="KeyUnknown" xml:space="preserve">
+    <value>Zaštićena vrijednost navodi ključ '{0}' (SPO1332) kojeg tablica ključeva ne sadrži. Ne smatra se izbrisanom: vrijednost ili tablica ključeva je oštećena, ili vrijednost pripada drugom najmoprimcu ili bazi podataka.</value>
+  </data>
+  <data name="ContentErased" xml:space="preserve">
+    <value>Sadržaj datoteke '{0}' je izbrisan (SPO1422): ključ kojim je šifriran je uništen, pa se sadržaj više ne može pročitati.</value>
+  </data>
+  <data name="DelayedNotLoaded" xml:space="preserve">
+    <value>Odgođeno svojstvo '{1}' entiteta '{0}' nije učitano i ne može se učitati čitanjem ovdje: objekt ne pripada nijednom ObjectSpaceu, pročitan je upitom samo za čitanje, ili model učitava samo izričito. Učitajte ga s LoadDelayed ili LoadDelayedAsync.</value>
+  </data>
+  <data name="DelayedNotLoadedSpaceGone" xml:space="preserve">
+    <value>Odgođeno svojstvo '{1}' entiteta '{0}' nije učitano, a ObjectSpace objekta je oslobođen pa ga više ništa ne može učitati. Učitajte ga s LoadDelayed ili LoadDelayedAsync dok je ObjectSpace otvoren.</value>
+  </data>
+  <data name="DelayedOriginalNotLoaded" xml:space="preserve">
+    <value>Izvorna vrijednost odgođenog svojstva '{1}' entiteta '{0}' nije poznata: svojstvo nije pročitano pa vrijednost iz učitavanja nikad nije učitana. Pročitajte svojstvo ili prvo pozovite LoadDelayed (SPO1450).</value>
+  </data>
+  <data name="UpdateErrorScriptFailed" xml:space="preserve">
+    <value>Skripta ažuriranja '{1}' ({2}) modula '{0}' nije uspjela; njezina je transakcija poništena i ništa nije zabilježeno, pa će se pri sljedećem pokretanju izvršiti ponovno. Unutarnji izuzetak navodi razlog.</value>
+  </data>
+  <data name="UpdateErrorSeederFailed" xml:space="preserve">
+    <value>Seeder '{1}' modula '{0}' nije uspio; njegova je transakcija poništena. Unutarnji izuzetak navodi razlog.</value>
+  </data>
+  <data name="UpdateErrorInvalidScript" xml:space="preserve">
+    <value>Modul '{0}' deklarira neispravnu skriptu ažuriranja ili seeder '{1}': id je prazan ili dulji od 100 znakova, id se u modulu koristi dvaput, ili dvije skripte iste faze imaju isti redoslijed.</value>
+  </data>
+  <data name="UpdateErrorScopeSourceMissing" xml:space="preserve">
+    <value>Modul '{0}' ima skripte ažuriranja ili seedere, a model je u načinu najmoprimca ili tvrtke, ali podatkovni sloj nema izvor opsega ažuriranja (UseUpdateScopes): FrankenSPO ne može znati koji najmoprimci ili tvrtke postoje.</value>
+  </data>
+  <data name="UpdateErrorPending" xml:space="preserve">
+    <value>Modul '{0}' ima skripte ažuriranja koje nisu izvršene (na primjer '{1}'), a ovaj način sheme ih ne izvršava. Prvo pokrenite ažuriranje (Migrate).</value>
+  </data>
+  <data name="UpdateErrorProviderNotSupported" xml:space="preserve">
+    <value>Pružatelj ne može izvršiti skripte ažuriranja modula '{0}' u jednoj transakciji s njihovim zapisom izvođenja.</value>
+  </data>
+  <data name="UpdateErrorInvalidUnit" xml:space="preserve">
+    <value>Izvor opsega ažuriranja vratio je najmoprimca ili tvrtku koji ne odgovaraju načinu najmoprimca ili tvrtke modela (modul '{0}').</value>
+  </data>
+  <data name="SubjectErased" xml:space="preserve">
+    <value>Osobno polje '{1}' entiteta '{0}' ne može se zapisati jer je ispitanik '{2}' obrisan (SPO1481). Brisanje je konačno; povratna osoba zahtijeva novi redak s novim ključem.</value>
+  </data>
+  <data name="CapabilityMissingFor" xml:space="preserve">
+    <value>Pružatelj '{0}' ne podržava potrebnu mogućnost '{1}', koju '{2}' treba.</value>
+  </data>
+  <data name="SubjectRestricted" xml:space="preserve">
+    <value>Operacija {1} nad entitetom '{0}' odbijena je jer je za ispitanika '{2}' aktivno ograničenje obrade (SPO1482). Ukinite ograničenje ili upotrijebite revidirano nadjačavanje u sistemskom ObjectSpaceu.</value>
+  </data>
+  <data name="SoftDeletedRows" xml:space="preserve">
+    <value>Meko brisanje ne može se isključiti za tablicu '{0}': redaka obrisanih mekim brisanjem ima {2}, a uklanjanjem stupca '{1}' ponovno bi postali živi reci. Najprije ih trajno uklonite (SPO1600). Ništa nije promijenjeno.</value>
+  </data>
+  <data name="FileWithoutObjectSpace" xml:space="preserve">
+    <value>Za ovo je potrebna datoteka koja pripada FrankenSPO ObjectSpaceu.</value>
+  </data>
+  <data name="KeyTextInvalid" xml:space="preserve">
+    <value>Ulaz se ne može pretvoriti u tekst jednostupčanog ključa ni iz njega (SPO1505).</value>
+  </data>
+</root>

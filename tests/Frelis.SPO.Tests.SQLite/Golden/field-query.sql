@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Name", NULL, "Note", "Grade" FROM "FaEmployee" WHERE ("Name" IS $p0) ORDER BY "Id" ASC NULLS FIRST LIMIT $p1

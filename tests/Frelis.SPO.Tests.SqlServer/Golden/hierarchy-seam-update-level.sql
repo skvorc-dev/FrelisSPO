@@ -1,0 +1,1 @@
+UPDATE [dbo].[HfDocument] SET [Delta] = @p0 WHERE [Id] = @p1 AND ((([spo_type] = CONVERT(uniqueidentifier, '035a4f3e-2d1c-7a9f-4e61-7d3e9a105b2c')) AND ((NOT ([Number] IS NOT NULL AND [Number] LIKE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@p2, N'\', N'\\'), N'%', N'\%'), N'_', N'\_'), N'[', N'\['), N']', N'\]') + N'%' ESCAPE N'\')) AND ([Total] IS NOT NULL AND [Total] < @p3))))

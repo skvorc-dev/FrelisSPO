@@ -1,0 +1,313 @@
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Query;
+using Xunit;
+
+namespace Frelis.SPO.Tests.Conformance;
+
+[SpoEntity("f15a0001-0000-0000-0000-000000000001")]
+[SpoDataSubject]
+[SpoAudit(SpoAuditLevel.Reads)]
+public sealed partial class AuditReadDoc : SPOBaseObject
+{
+    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(2), SpoGdpr] public partial string Secret { get; set; } = "";
+    [SpoField(3), SpoAuditMask] public partial string Card { get; set; } = "";
+    [SpoField(4)] public partial string Restricted { get; set; } = "";
+
+    [SpoAssociation("DocLines"), SpoAggregated]
+    public partial SpoCollection<AuditReadDocLine> Lines { get; }
+}
+
+[SpoEntity("f15a0002-0000-0000-0000-000000000002")]
+[SpoAudit(SpoAuditLevel.Values)]
+public sealed partial class AuditReadDocLine : SPOBaseObject
+{
+    [SpoField(1)] public partial string Text { get; set; } = "";
+
+    [SpoField(2)]
+    [SpoAssociation("DocLines")]
+    public partial AuditReadDoc? Document { get; set; }
+}
+
+public sealed class AuditReaderTestModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [AuditReadDoc.SpoMetadata, AuditReadDocLine.SpoMetadata];
+}
+
+/// <summary>Conformance tests for <c>space.Audit</c>: reading, permissions, field access, decrypt, and purge (card P1.F15.10).</summary>
+public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTests(fixture)
+{
+    private sealed class FixedClock(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset current = start;
+        public override DateTimeOffset GetUtcNow() => current;
+        public void Advance(TimeSpan delta) => current += delta;
+    }
+
+    private sealed class FixedRoot(byte[] root) : ISpoTenantKeyProvider
+    {
+        public byte[]? GetRootKey(Guid tenantId) => (byte[])root.Clone();
+        public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>((byte[])root.Clone());
+    }
+
+    private sealed class GrantAccess(params SpoAuditPermission[] granted) : ISpoAuditAccess
+    {
+        private readonly HashSet<SpoAuditPermission> set = [.. granted];
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(set.Contains(permission));
+    }
+
+    private sealed class DenyRestrictedFieldAccess : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            field.ClrName == nameof(AuditReadDoc.Restricted) ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
+    }
+
+    private sealed class DenyDocReadGate : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == AuditReadDoc.SpoMetadata.Id ? SpoFilter.False : null;
+    }
+
+    [Fact]
+    public async Task ForObjectQueryReadsOfDecryptAndPermissionsWorkEndToEnd()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        var root = new byte[32];
+        for (var i = 0; i < root.Length; i++) root[i] = (byte)(i + 11);
+
+        var definition = new SpoModelBuilder()
+            .AddModule<AuditReaderTestModule>()
+            .UseTimeProvider(clock)
+            .UseAudit(SpoAuditLevel.Values)
+            .Define();
+
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+            }));
+
+        Guid docId;
+        using (var sys = factory.CreateSystemObjectSpace("seed"))
+        {
+            var doc = sys.CreateObject<AuditReadDoc>();
+            doc.Title = "Contract-1";
+            doc.Secret = "Sensitive-PII-Value";
+            doc.Card = "4111222233334444";
+            doc.Restricted = "TopSecretField";
+            var line = sys.CreateObject<AuditReadDocLine>();
+            line.Text = "Line A";
+            line.Document = doc;
+            await sys.CommitChangesAsync();
+            docId = doc.Id;
+
+            clock.Advance(TimeSpan.FromSeconds(5));
+            doc.Title = "Contract-1-v2";
+            await sys.CommitChangesAsync();
+
+            // Trigger a level-Reads entry on AuditReadDoc
+            _ = await sys.Query<AuditReadDoc>().Where(x => x.Id == docId).ToListAsync();
+        }
+
+        // 1. Normal space without ISpoAuditAccess fails closed (SPO1385)
+        using (var noAccessSpace = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = new SpoExecutionContextBuilder { UserId = "alice" }.Build(isSystem: false),
+        }))
+        {
+            var loaded = await noAccessSpace.GetObjectByKeyAsync<AuditReadDoc>(docId);
+            Assert.NotNull(loaded);
+            var ex = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => noAccessSpace.Audit.ForObjectAsync(loaded!));
+            Assert.Equal(SpoObjectSpaceException.AuditAccessDenied, ex.Code);
+            var purgeEx = Assert.Throws<SpoObjectSpaceException>(() => noAccessSpace.Audit.Purge(clock.GetUtcNow().UtcDateTime));
+            Assert.Equal(SpoObjectSpaceException.AuditAccessDenied, purgeEx.Code);
+        }
+
+        // 2. Normal space with Read permission + DenyRestrictedFieldAccess
+        using var readOnlyFactory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+                o.UseAuditAccess(new GrantAccess(SpoAuditPermission.Read));
+                o.UseFieldAccess(new DenyRestrictedFieldAccess());
+            }));
+
+        using (var reader = readOnlyFactory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = new SpoExecutionContextBuilder { UserId = "auditor" }.Build(isSystem: false),
+        }))
+        {
+            var loaded = await reader.GetObjectByKeyAsync<AuditReadDoc>(docId);
+            Assert.NotNull(loaded);
+
+            var ownOnly = await reader.Audit.ForObjectAsync(loaded!, includeAggregated: false);
+            Assert.Equal(2, ownOnly.Count);
+            Assert.Equal(SpoAuditKind.Update, ownOnly[0].Kind); // newest first
+            Assert.Equal(SpoAuditKind.Create, ownOnly[1].Kind);
+
+            // Shown form: protected is [gdpr], masked is ****4444, denied field is [denied]
+            var createEntry = ownOnly[1];
+            var secretVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Secret));
+            Assert.Equal("[gdpr]", secretVal.NewValue);
+            var cardVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Card));
+            Assert.Equal("****4444", cardVal.NewValue);
+            var restrictedVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Restricted));
+            Assert.Equal("[denied]", restrictedVal.NewValue);
+
+            // With aggregated children
+            var withChildren = await reader.Audit.ForObjectAsync(loaded!, includeAggregated: true);
+            Assert.Equal(3, withChildren.Count);
+
+            // Query by kind & entity
+            var updates = await reader.Audit.Query().ByEntity<AuditReadDoc>().ByKind(SpoAuditKind.Update).ToListAsync();
+            Assert.Single(updates);
+
+            // ReadsOf<T> finds the level-Reads entries
+            var reads = await reader.Audit.ReadsOfAsync<AuditReadDoc>(docId);
+            Assert.NotEmpty(reads);
+
+            // Decrypt without Decrypt permission fails closed (SPO1385)
+            var decEx = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => reader.Audit.DecryptAsync(ownOnly));
+            Assert.Equal(SpoObjectSpaceException.AuditAccessDenied, decEx.Code);
+        }
+
+        // 3. Read gate denying AuditReadDoc hides its entries
+        using var gateFactory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.UseTenantKeys(new FixedRoot(root));
+                o.UseAuditAccess(new GrantAccess(SpoAuditPermission.Read));
+                o.UseQueryFilter(new DenyDocReadGate());
+            }));
+        using (var gated = gateFactory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = new SpoExecutionContextBuilder { UserId = "restricted-user" }.Build(isSystem: false),
+        }))
+        {
+            var queryResult = await gated.Audit.Query().ByEntity<AuditReadDoc>().ToListAsync();
+            Assert.Empty(queryResult);
+            var reads = await gated.Audit.ReadsOfAsync<AuditReadDoc>(docId);
+            Assert.Empty(reads);
+        }
+
+        // 4. Decrypt with Decrypt permission + field access still hides denied field + writes ONE AuditDecrypt entry
+        using var decryptFactory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+                o.UseAuditAccess(new GrantAccess(SpoAuditPermission.Read, SpoAuditPermission.Decrypt));
+                o.UseFieldAccess(new DenyRestrictedFieldAccess());
+            }));
+
+        using (var decSpace = decryptFactory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = new SpoExecutionContextBuilder { UserId = "dpo" }.Build(isSystem: false),
+        }))
+        {
+            var loaded = await decSpace.GetObjectByKeyAsync<AuditReadDoc>(docId);
+            var entries = await decSpace.Audit.ForObjectAsync(loaded!);
+            var decrypted = await decSpace.Audit.DecryptAsync(entries);
+            var createEntry = decrypted.Single(e => e.Kind == SpoAuditKind.Create);
+            var secretVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Secret));
+            Assert.True(secretVal.IsDecrypted);
+            Assert.Equal("Sensitive-PII-Value", secretVal.NewValue);
+            var cardVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Card));
+            Assert.True(cardVal.IsDecrypted);
+            Assert.Equal("4111222233334444", cardVal.NewValue);
+            // Denied field MUST stay [denied] even after Decrypt!
+            var restrictedVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Restricted));
+            Assert.Equal("[denied]", restrictedVal.NewValue);
+
+            var decryptAudits = await decSpace.Audit.Query().ByKind(SpoAuditKind.AuditDecrypt).ToListAsync();
+            Assert.Single(decryptAudits);
+            Assert.Contains(createEntry.Id.ToString("D"), decryptAudits[0].Reason!, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task PurgeRemovesOnlyWholeSealedRangesKeepsItsOwnEntryAndVerifies()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        var root = new byte[32];
+        for (var i = 0; i < root.Length; i++) root[i] = (byte)(i + 33);
+
+        var definition = new SpoModelBuilder()
+            .AddModule<AuditReaderTestModule>()
+            .UseTimeProvider(clock)
+            // The background sealer runs on a real timer: out of the way, or it seals what the test is about to seal (card P1.F12.19c).
+            .UseAudit(SpoAuditLevel.Values, a => a.SealLag(TimeSpan.FromSeconds(30)).SealInterval(TimeSpan.FromDays(1)))
+            .Define();
+
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+            }));
+
+        using var sys = factory.CreateSystemObjectSpace("maintenance");
+        var d1 = sys.CreateObject<AuditReadDoc>();
+        d1.Title = "Old";
+        d1.Secret = "s1";
+        d1.Card = "1111222233334444";
+        d1.Restricted = "r1";
+        await sys.CommitChangesAsync();
+
+        // Seal batch 1
+        clock.Advance(TimeSpan.FromMinutes(2));
+        var seal1 = await sys.Audit.SealAsync();
+        Assert.True(seal1.EntriesSealed > 0);
+
+        var cutoff = clock.GetUtcNow().UtcDateTime;
+
+        // Write a newer entry in seal batch 2
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var d2 = sys.CreateObject<AuditReadDoc>();
+        d2.Title = "New";
+        d2.Secret = "s2";
+        d2.Card = "5555666677778888";
+        d2.Restricted = "r2";
+        await sys.CommitChangesAsync();
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        var seal2 = await sys.Audit.SealAsync();
+        Assert.True(seal2.EntriesSealed > 0);
+
+        // Purge everything before cutoff (only seal 1 qualifies; seal 2 stays)
+        var purge = await sys.Audit.PurgeAsync(cutoff);
+        Assert.Equal(seal1.EntriesSealed, purge.EntriesRemoved);
+        Assert.Equal(seal1.FromSequence, purge.FromSequence);
+        Assert.Equal(seal1.ToSequence, purge.ToSequence);
+        Assert.NotNull(purge.PurgeSealNumber);
+        Assert.NotNull(purge.PurgeEntryId);
+
+        // AuditPurge entry itself must still exist
+        var purgeEntries = await sys.Audit.Query().ByKind(SpoAuditKind.AuditPurge).ToListAsync();
+        Assert.Single(purgeEntries);
+        Assert.Equal(purge.PurgeEntryId, purgeEntries[0].Id);
+
+        // Log still verifies cleanly after purge!
+        var report = await sys.Audit.VerifyAsync();
+        Assert.True(report.IsValid, string.Join("; ", report.Findings.Select(f => $"{f.Kind}:{f.Detail}")));
+    }
+}

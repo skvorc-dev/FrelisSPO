@@ -1,0 +1,1 @@
+SELECT EXISTS(SELECT 1 FROM "RestrOrderLine" WHERE "TenantId" = $p0 AND ("CompanyId" IN ($p1)) AND ((("Id" IN ($p2)) AND ("Order" IN (SELECT "Id" FROM "RestrOrder" WHERE "TenantId" = $p3 AND ("CompanyId" IN ($p4)) AND (("Person" IN ($p5))))))))

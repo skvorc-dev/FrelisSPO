@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Name], NULL, [Note], [Grade] FROM [dbo].[FaEmployee] WHERE ([Name] IS NOT NULL AND [Name] = @p0 AND DATALENGTH([Name]) = DATALENGTH(@p0)) ORDER BY [Id] ASC OFFSET @p1 ROWS FETCH NEXT @p2 ROWS ONLY

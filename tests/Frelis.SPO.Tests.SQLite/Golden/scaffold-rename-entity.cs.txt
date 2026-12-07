@@ -1,0 +1,13 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "Change")]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.RenameTable("OldShelf", "ScShelf");
+    }
+}

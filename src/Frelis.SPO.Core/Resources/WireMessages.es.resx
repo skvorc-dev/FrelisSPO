@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WireValueInvalid" xml:space="preserve">
+    <value>Un valor en la conexión de capa intermedia no tiene la forma de su tipo {0}.</value>
+  </data>
+  <data name="WireFieldValueInvalid" xml:space="preserve">
+    <value>El valor del campo {1} en la conexión de capa intermedia no tiene la forma de su tipo {0}.</value>
+  </data>
+  <data name="WireValueUnsupported" xml:space="preserve">
+    <value>El tipo {0} no tiene forma en la conexión de capa intermedia.</value>
+  </data>
+  <data name="WireCompaniesInvalid" xml:space="preserve">
+    <value>La selección de empresas de una solicitud de capa intermedia no es válida: debe enumerar ID de empresa distintos, separados por comas, como máximo {0}.</value>
+  </data>
+  <data name="WireMessageInvalid" xml:space="preserve">
+    <value>Un mensaje de capa intermedia no es válido o tiene un miembro que el protocolo no conoce.</value>
+  </data>
+  <data name="WireSessionInvalid" xml:space="preserve">
+    <value>La respuesta de sesión del servidor no encaja con este modelo ni con las empresas solicitadas.</value>
+  </data>
+  <data name="WireChangeEntryInvalid" xml:space="preserve">
+    <value>La entrada {0} de un conjunto de cambios de capa intermedia no es válida: una entidad, un campo o una asociación desconocidos, un campo o una entrada duplicados, una clave o una versión donde no corresponde, o una versión que falta.</value>
+  </data>
+</root>

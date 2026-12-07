@@ -1,0 +1,97 @@
+using Frelis.SPO.Abstractions.Exceptions;
+
+namespace Frelis.SPO.Core.ObjectSpace;
+
+// Card P1.F14.6 (D-88, D-178): what the security package needs of an ordinary ObjectSpace beyond the seams. Its query filter reads what the ObjectSpace knows of the
+// context, so the seams make sure the knowledge is there; a class the context may not read at all is refused before any statement; and the package's own checks
+// (who may change security data, the commit's re-check) read the security tables through the committing ObjectSpace without the context's filters.
+internal sealed partial class SpoObjectSpace
+{
+    // How many of the package's own reads are running; the ObjectSpace is used by one call at a time, so a plain counter is enough.
+    private int elevation;
+    private RowScope? elevatedScope;
+
+    // The tenant and company scope without the query filters and field accesses: the scope of the package's own reads (see Elevate).
+    private RowScope ElevatedScope => elevatedScope ??= RowScope.For(model, Context, null, null);
+
+    /// <summary>
+    /// Forgets what the seams answered from the context's security knowledge: the query-filter answers, the field grants, the read grants and the gate evaluators
+    /// (card P1.F14.6b). The security package calls it when it installs newer knowledge, so the next statement, and the write gates of the commit that is running,
+    /// ask again and use the rule as it is now.
+    /// </summary>
+    internal void ForgetSecurityAnswers()
+    {
+        var current = scope;
+        current?.Seam?.Forget();
+        current?.Grants?.Forget();
+        gateEvaluators = null;
+    }
+
+    /// <summary>
+    /// Until the returned scope is disposed, the statements of this ObjectSpace carry the tenant and company scope but none of the data layer's query filters or
+    /// field accesses, and no class is refused for lacking a read grant. Only the security package calls it, around its own reads of the security tables
+    /// inside a hook or the commit's re-check (card P1.F14.6), so that a context's filters never decide who may change security data.
+    /// </summary>
+    /// <remarks>Internal and never reachable from application code. The package reads projections and its own sealed classes in it, so no application hook runs elevated.
+    /// The classes of the security package have no global filters, which the elevated scope also leaves out.</remarks>
+    internal Elevated Elevate()
+    {
+        elevation++;
+        return new Elevated(this);
+    }
+
+    /// <summary>The end of one elevated read (<see cref="Elevate"/>).</summary>
+    internal readonly struct Elevated : IDisposable
+    {
+        private readonly SpoObjectSpace space;
+
+        internal Elevated(SpoObjectSpace space) => this.space = space;
+
+        /// <summary>Ends the elevated read.</summary>
+        public void Dispose()
+        {
+            // Never below zero, so a second Dispose of the same value cannot lift the read-grant check for the next statement.
+            if (space is not null && space.elevation > 0)
+                space.elevation--;
+        }
+    }
+
+    /// <summary>
+    /// Opens the connection now when it is not open yet, so the security guard has refreshed the context's knowledge (card P1.F14.5) before a seam that reads
+    /// it is asked. Nothing for a system or remote ObjectSpace, one without security, or one already open.
+    /// </summary>
+    internal void EnsureContextKnown()
+    {
+        if (opened is null && remote is null && GuardedContext is not null)
+            _ = connection;
+    }
+
+    /// <summary>
+    /// A direct read of <paramref name="info"/> (a query, a find, a read by key) by a context that holds no read grant for the class at all is refused here, before
+    /// any statement (D-178 (1)): <see cref="SpoAccessDeniedException"/> with <see cref="SpoAccessDeniedException.TypeNotGranted"/>. A reference or an include of
+    /// the class does not come here; the query filter gives it no rows.
+    /// </summary>
+    private void CheckReadGranted(EntityInfo info)
+    {
+        RefuseRestrictedFileRead(info); // card P1.F5d.8: a rule on an owner holds for its files too
+        if (elevation <= 0 && !IsSystem && rowScope.Seam is { } seam && !seam.GrantsRead(info))
+            throw new SpoAccessDeniedException(info.Metadata.ClrName);
+    }
+
+    // Card P1.F18.29: every class a join reads needs the read grant, as a query of it would; checked before any statement.
+    private void CheckJoinedReadGranted(Frelis.SPO.Core.Query.Projection? projection)
+    {
+        foreach (var joined in projection?.JoinedEntities ?? [])
+            CheckReadGranted(joined);
+    }
+
+    // Card P1.F18.29: a class read through a join and audited at level Reads records the read as a query of it would, with its side's filter.
+    private async ValueTask RecordJoinedReadAuditAsync(bool async, Frelis.SPO.Core.Query.Projection? projection, Abstractions.Query.SpoQuery query, string accessKind, int rowCount, CancellationToken ct)
+    {
+        if (projection is not { JoinedEntities.Count: > 0 } || model.AuditReadTable is null)
+            return;
+        var joins = Frelis.SPO.Core.Sql.SqlRenderer.Joins(query).ToList();
+        for (var i = 0; i < projection.JoinedEntities.Count && i < joins.Count; i++)
+            await RecordReadAuditAsync(async, projection.JoinedEntities[i], accessKind, joins[i].Inner.Where, rowCount, null, ct);
+    }
+}

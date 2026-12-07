@@ -1,0 +1,16 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using System;
+using Frelis.SPO.Abstractions.Migrations;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "Change")]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.EnableCompanyMode("CompanyId");
+#error Fill in the company that owns the existing rows in existingRowsCompany, then delete this line.
+        m.MarkCompanyOwned(existingRowsCompany: Guid.Empty, "CompanyId", ["CoCustomer", "CoTag", "CoOrder", "CoBranch"], ["CoCustomerTags"], [new Guid("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5d04")]);
+    }
+}

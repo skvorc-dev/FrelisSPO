@@ -1,0 +1,32 @@
+# Benchmark baselines
+
+Reference summaries of the five standard scenarios (D-108), produced by `benchmarks/tools/gate_compare.py compare
+--reference-only` from BenchmarkDotNet JSON reports. They record where FrankenSPO stood against EF Core and Dapper at a
+point in time. They are **not gated and not compared against**: the gate compares FrankenSPO with EF Core in the same run
+(see [docs/benchmarks.md](../../docs/benchmarks.md)).
+
+- `before-276.md`: the commit before #276 (`081223b^`), with the earlier plain benchmark entity.
+- `main-26327db.md`: `main` after P1.F3.8.
+- `main-3f0b1af.md`: `main` after P1.F2.9 and the SQLite schema-check-once change: the five scenarios with change tracking by setters and the typed row path.
+- `main-ed6a086.md`: `main` after P1.F6b.2: the get-by-key scenario before and after the statement cache, allocation only (the machine was loaded).
+- `main-fa94407.md`: `main` with P1.F6a.1: Dapper methods read into the plain `BenchmarkRow` class instead of `BenchmarkItem`.
+- `main-3399edc.md`: the nightly of 2026-12-05 (FrankenSPO and hand-written data access only): the standard scenarios, the line-of-business get by
+  key in three modes on SQLite and PostgreSQL, and the middle tier round trip. The numbers of `site/performance.md` (card P1.F6.13).
+
+## The baseline of the line-of-business scenarios (card P1.F6.1)
+
+The `Lob*` scenarios (company and secured mode, read-only list, include, page, commits, the hand-written get-by-key) have **no recorded
+baseline yet**. The maintainer records it on the test server, so that it is the "before" of every later speed card of step F6, with the
+same file layout as above and a header that names the hardware, the operating system, the .NET version and the package versions
+(BenchmarkDotNet prints them at the top of its run output). Nothing is estimated here: the numbers come from that run.
+
+```bash
+dotnet build benchmarks/Frelis.SPO.Benchmarks -c Release
+dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
+  --filter '*Lob*Benchmarks*' --job short --exporters json --artifacts out/lob
+python3 benchmarks/tools/gate_compare.py compare --first out/lob --scenarios lob --reference-only \
+  --title "Line-of-business scenarios at <commit>" --note "<hardware, OS, .NET, package versions>" > benchmarks/baseline/main-<commit>-lob.md
+```
+
+With `FRANKENSPO_PG` set, a second run (`--artifacts out/lob-pg`, `--report-only`) records the PostgreSQL table next to it.
+

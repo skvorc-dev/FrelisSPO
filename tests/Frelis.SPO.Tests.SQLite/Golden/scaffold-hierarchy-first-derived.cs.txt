@@ -1,0 +1,16 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 2, "Change")]
+public sealed class Change : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.AddColumn("HmNote", new SpoMigrationColumn("spo_type", SpoStorageType.Guid, false) { Format = "BlobBigEndian", DefaultValue = new Guid("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f701") });
+        m.AddColumn("HmNote", new SpoMigrationColumn("Level", SpoStorageType.Int32, true));
+        m.CreateIndex("HmNote", "ix_HmNote_spo_type", ["spo_type"]);
+    }
+}

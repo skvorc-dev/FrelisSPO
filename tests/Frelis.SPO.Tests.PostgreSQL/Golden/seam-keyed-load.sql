@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Text", "Amount", "Folder" FROM "QfNote" WHERE (("Id" = ANY(@p0)) AND ("Amount" = ANY(@p1))) ORDER BY "Id" ASC

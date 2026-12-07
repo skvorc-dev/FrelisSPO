@@ -1,0 +1,114 @@
+using BenchmarkDotNet.Running;
+using Frelis.SPO.Benchmarks.Comparison;
+
+var useMemory = args.Contains("--memory", StringComparer.OrdinalIgnoreCase);
+var storageMode = useMemory ? SqliteStorageMode.InMemoryShared : SqliteStorageMode.TempFile;
+var provider = ParseProvider(args);
+var outputDir = ParseOption(args, "--output");
+var runsText = ParseOption(args, "--runs");
+var measuredRuns = int.TryParse(runsText, out var parsedRuns) && parsedRuns >= 3 ? parsedRuns : 3;
+
+if (args.Contains("--check", StringComparer.OrdinalIgnoreCase))
+{
+    return SmokeRunner.RunCheck(provider, storageMode, outputDir);
+}
+
+if (args.Contains("--full", StringComparer.OrdinalIgnoreCase))
+{
+    if (!string.IsNullOrWhiteSpace(outputDir))
+    {
+        return SmokeRunner.RunSmoke(
+            provider,
+            storageMode,
+            measuredRuns: int.TryParse(runsText, out var fullRuns) && fullRuns >= 3 ? fullRuns : 5,
+            outputDir: outputDir,
+            modeLabel: "full");
+    }
+
+    var checkExit = SmokeRunner.RunCheck(provider, storageMode, outputDir);
+    if (checkExit != 0)
+    {
+        Console.Error.WriteLine("Aborting BenchmarkDotNet run: correctness check failed.");
+        return checkExit;
+    }
+
+    ReadComparisonBenchmarks.ActiveProvider = provider;
+    ReadComparisonBenchmarks.ActiveStorageMode = storageMode;
+    var bdnArgs = StripRunnerArgs(args);
+    BenchmarkSwitcher.FromAssembly(typeof(ReadComparisonBenchmarks).Assembly).Run(bdnArgs);
+    return 0;
+}
+
+// Default and --smoke: correctness check followed by a short randomized smoke run.
+return SmokeRunner.RunSmoke(provider, storageMode, measuredRuns, outputDir: outputDir, modeLabel: "smoke");
+
+static ComparisonProvider ParseProvider(string[] cliArgs)
+{
+    var raw = ParseOption(cliArgs, "--provider");
+    if (string.IsNullOrWhiteSpace(raw))
+    {
+        return ComparisonProvider.Sqlite;
+    }
+
+    return raw.Trim().ToLowerInvariant() switch
+    {
+        "sqlite" => ComparisonProvider.Sqlite,
+        "postgresql" or "postgres" or "pg" => ComparisonProvider.PostgreSql,
+        "sqlserver" or "mssql" => ComparisonProvider.SqlServer,
+        _ => throw new ArgumentException($"Unsupported --provider '{raw}'. Expected sqlite, postgresql, or sqlserver.")
+    };
+}
+
+static string? ParseOption(string[] cliArgs, string flag)
+{
+    for (var i = 0; i < cliArgs.Length; i++)
+    {
+        if (cliArgs[i].Equals(flag, StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+        {
+            return cliArgs[i + 1];
+        }
+
+        var prefix = flag + "=";
+        if (cliArgs[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return cliArgs[i][prefix.Length..];
+        }
+    }
+
+    return null;
+}
+
+static string[] StripRunnerArgs(string[] cliArgs)
+{
+    var filtered = new List<string>();
+    for (var i = 0; i < cliArgs.Length; i++)
+    {
+        var arg = cliArgs[i];
+        if (arg.Equals("--full", StringComparison.OrdinalIgnoreCase)
+            || arg.Equals("--smoke", StringComparison.OrdinalIgnoreCase)
+            || arg.Equals("--check", StringComparison.OrdinalIgnoreCase)
+            || arg.Equals("--memory", StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
+
+        if (arg.Equals("--provider", StringComparison.OrdinalIgnoreCase)
+            || arg.Equals("--output", StringComparison.OrdinalIgnoreCase)
+            || arg.Equals("--runs", StringComparison.OrdinalIgnoreCase))
+        {
+            i++;
+            continue;
+        }
+
+        if (arg.StartsWith("--provider=", StringComparison.OrdinalIgnoreCase)
+            || arg.StartsWith("--output=", StringComparison.OrdinalIgnoreCase)
+            || arg.StartsWith("--runs=", StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
+
+        filtered.Add(arg);
+    }
+
+    return [.. filtered];
+}

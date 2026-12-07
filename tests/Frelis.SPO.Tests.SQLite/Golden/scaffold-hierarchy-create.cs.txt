@@ -1,0 +1,46 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 1, "Initial")]
+public sealed class Initial : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.CreateTable("HdDocument",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("CreatedAt", SpoStorageType.DateTime, false) { Format = "Ticks" },
+                new SpoMigrationColumn("ModifiedAt", SpoStorageType.DateTime, false) { Format = "Ticks" },
+                new SpoMigrationColumn("IsDeleted", SpoStorageType.Boolean, false),
+                new SpoMigrationColumn("DeletedAt", SpoStorageType.DateTime, true) { Format = "Ticks" },
+                new SpoMigrationColumn("Version", SpoStorageType.Int64, false),
+                new SpoMigrationColumn("CreatedBy", SpoStorageType.String, true) { MaxLength = 250 },
+                new SpoMigrationColumn("ModifiedBy", SpoStorageType.String, true) { MaxLength = 250 },
+                new SpoMigrationColumn("DeletedBy", SpoStorageType.String, true) { MaxLength = 250 },
+                new SpoMigrationColumn("spo_type", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Number", SpoStorageType.String, false) { MaxLength = 40 },
+                new SpoMigrationColumn("Total", SpoStorageType.Int32, true),
+            ],
+            ["Id"]);
+        m.CreateTable("HdCreditNote",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Reason", SpoStorageType.String, false) { MaxLength = 40 },
+                new SpoMigrationColumn("Share", SpoStorageType.Int32, true),
+            ],
+            ["Id"],
+            [
+                new SpoMigrationForeignKey(["Id"], "HdDocument", ["Id"]),
+            ]);
+        m.CreateTable("HdMemo",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("Text", SpoStorageType.String, false) { MaxLength = 40 },
+            ],
+            ["Id"]);
+        m.CreateIndex("HdDocument", "ix_HdDocument_spo_type", ["spo_type"]);
+    }
+}

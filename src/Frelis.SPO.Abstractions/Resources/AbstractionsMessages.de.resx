@@ -1,0 +1,451 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="CapabilityMissing" xml:space="preserve">
+    <value>Der Provider '{0}' unterstützt die erforderliche Fähigkeit '{1}' nicht.</value>
+  </data>
+  <data name="EntityIdEmpty" xml:space="preserve">
+    <value>Die Entitäts-ID darf nicht leer sein.</value>
+  </data>
+  <data name="SchemaMissingTable" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Tabelle '{0}' fehlt. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaMissingView" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Sicht '{0}' fehlt. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaViewDiffers" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Sicht '{0}' weicht vom Modell ab. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaMissingColumn" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: In der Tabelle '{0}' fehlt die Spalte '{1}'. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaExtraColumn" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Tabelle '{0}' hat die unerwartete Spalte '{1}'. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaColumnDiffers" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Spalte '{1}' der Tabelle '{0}' hat einen anderen Typ oder eine andere Nullbarkeit. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaKeyDiffers" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Der Primärschlüssel der Tabelle '{0}' weicht ab. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaMissingIndex" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Der Index '{1}' fehlt in der Tabelle '{0}'. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaIndexDiffers" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Der Index '{1}' der Tabelle '{0}' hat andere Spalten, eine andere Eindeutigkeit oder eine andere Bedingung. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaForeignKeyMissing" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Tabelle '{0}' hat keinen Fremdschlüssel auf den Spalten '{1}', der auf die Tabelle und den Schlüssel des Modells verweist. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaTypeRowMissing" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Typtabelle '{0}' hat keine Zeile für die Klasse '{1}'. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaTypeRowDiffers" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: Die Zeile der Klasse '{1}' in der Typtabelle '{0}' hat einen anderen Namen, eine andere Klasse oder eine andere Wurzel. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaMismatchMany" xml:space="preserve">
+    <value>Die Datenbank passt nicht zum Modell: {0} Abweichungen: {1}. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SchemaMismatchMore" xml:space="preserve">
+    <value>und {0} weitere</value>
+  </data>
+  <data name="KeyValueInvalid" xml:space="preserve">
+    <value>Ein Schlüssel braucht einen oder mehrere Werte, keiner davon null oder ein Array.</value>
+  </data>
+  <data name="LockTimeout" xml:space="preserve">
+    <value>Eine von einer anderen Transaktion gehaltene Sperre wurde nicht innerhalb der Sperrwartezeit freigegeben.</value>
+  </data>
+  <data name="Deadlock" xml:space="preserve">
+    <value>Die Datenbank hat die Transaktion beendet, um eine Verklemmung mit einer anderen Transaktion aufzulösen.</value>
+  </data>
+  <data name="SerializationFailure" xml:space="preserve">
+    <value>Die Transaktion konnte wegen einer gleichzeitigen Transaktion auf ihrer Isolationsstufe nicht abgeschlossen werden.</value>
+  </data>
+  <data name="LockConflict" xml:space="preserve">
+    <value>Die Anweisung steht im Konflikt mit einer Sperre, die auf derselben Verbindung gehalten wird.</value>
+  </data>
+  <data name="RetriesNegative" xml:space="preserve">
+    <value>Retries darf nicht negativ sein.</value>
+  </data>
+  <data name="LockWaitUnbounded" xml:space="preserve">
+    <value>Eine Sperrwartezeit ist eine begrenzte Zeit: null oder mehr und höchstens 2147483647 Millisekunden. Unbegrenztes Warten wird nicht angeboten.</value>
+  </data>
+  <data name="ConstraintViolation" xml:space="preserve">
+    <value>Eine Datenbankbeschränkung wurde verletzt.</value>
+  </data>
+  <data name="UniqueViolation" xml:space="preserve">
+    <value>Eine Eindeutigkeitsbeschränkung wurde verletzt.</value>
+  </data>
+  <data name="ForeignKeyViolation" xml:space="preserve">
+    <value>Eine Fremdschlüsselbeschränkung wurde verletzt.</value>
+  </data>
+  <data name="NotNullViolation" xml:space="preserve">
+    <value>Eine NOT-NULL-Beschränkung wurde verletzt.</value>
+  </data>
+  <data name="CheckViolation" xml:space="preserve">
+    <value>Eine CHECK-Beschränkung wurde verletzt.</value>
+  </data>
+  <data name="NavigationNotLoaded" xml:space="preserve">
+    <value>Die Navigation '{1}' der Entität '{0}' ist nicht geladen und kann hier nicht durch Lesen geladen werden: das Objekt gehört zu keinem ObjectSpace, oder das Modell lädt nur explizit. Laden Sie sie mit Include oder Load.</value>
+  </data>
+  <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
+    <value>Die Tabelle '{0}' fehlt: Die Datenbank hat Tabellen, aber keine Migrationshistorie und ist damit nicht unter Migrationen. Es wurde nichts geändert.</value>
+  </data>
+  <data name="MigrationStatePendingEmpty" xml:space="preserve">
+    <value>Die Datenbank ist leer und hat keine Migrationshistorie, sie ist also noch nicht installiert. Es wurde nichts geändert.</value>
+  </data>
+  <data name="MigrationStatePending" xml:space="preserve">
+    <value>Der Stream '{0}' der Datenbank ist älter als das Modell: Eine Migration steht aus, oder das Modell hat sich seit dem Stempeln der Datenbank geändert. Es wurde nichts geändert.</value>
+  </data>
+  <data name="MigrationStateNewer" xml:space="preserve">
+    <value>Die Datenbank ist neuer als die Anwendung: Der Stream '{0}' hat die Version {1}, die diese Anwendung nicht kennt. Es wurde nichts geändert.</value>
+  </data>
+  <data name="MigrationOperationEngineTooOld" xml:space="preserve">
+    <value>{0} ist zu alt für Schema-Migrationen: Die Version {1} muss {2} oder neuer sein. Es wurde nichts geändert.</value>
+  </data>
+  <data name="MigrationOperationRefused" xml:space="preserve">
+    <value>{0} lehnt die Operation {1} an der Spalte '{3}' der Tabelle '{2}' ab: Die Spalte gehört zu einem Schlüssel, Index, Eindeutigkeitsconstraint oder Fremdschlüssel. Löschen Sie zuerst den Index oder fügen Sie hinzu, kopieren und löschen Sie. Das Upgrade wurde zurückgerollt.</value>
+  </data>
+  <data name="MigrationOperationValueNotRenderable" xml:space="preserve">
+    <value>{0}: Der Wert für '{3}' in der Operation {1} (Tabelle '{2}') passt nicht zu Typ oder Speicherformat und wurde nicht geschrieben. Das Upgrade wurde zurückgerollt.</value>
+  </data>
+  <data name="MigrationOperationForeignKeysViolated" xml:space="preserve">
+    <value>{0}: Nach der Migration verweisen Zeilen der Tabelle '{2}' auf nicht vorhandene Zeilen. Das Upgrade wurde zurückgerollt.</value>
+  </data>
+  <data name="MigrationOperationNeedsTableRebuild" xml:space="preserve">
+    <value>{0} kann die Operation {1} an der Spalte '{3}' der Tabelle '{2}' nur durch einen Neuaufbau der Tabelle ausführen, den FrankenSPO noch nicht unterstützt. Nichts wurde geändert; fügen Sie bei diesem Provider stattdessen eine Spalte hinzu, die null zulässt, kopieren und löschen Sie.</value>
+  </data>
+  <data name="MigrationOperationKeyTooLong" xml:space="preserve">
+    <value>{0}: Das Einschalten des Mandantenmodus würde die Schlüsselspalte '{3}' der Tabelle '{2}' länger machen, als die Grenze des Mandantenmodus erlaubt. Nichts wurde geändert; kürzen Sie zuerst die gespeicherten Schlüssel.</value>
+  </data>
+  <data name="MigrationOperationMultipleTenants" xml:space="preserve">
+    <value>{0}: Der Mandantenmodus kann nicht ausgeschaltet werden, weil die Tabelle '{2}' Zeilen von mehr als einem Mandanten enthält. Nichts wurde geändert.</value>
+  </data>
+  <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
+    <value>{0} kann die Tabelle '{2}' für den Mandantenwechsel nicht neu aufbauen: '{3}' ist ein Teil, den FrankenSPO nicht neu aufbaut (ein Index auf einem Ausdruck, eine Prüf- oder berechnete Spalte oder ein Fremdschlüssel auf eine Tabelle außerhalb des Wechsels). Nichts wurde geändert.</value>
+  </data>
+  <data name="MigrationOperationDuplicateRows" xml:space="preserve">
+    <value>{0}: Der eindeutige Index '{3}' auf der Tabelle '{2}' kann nicht erstellt werden, weil vorhandene Zeilen dieselben Werte doppelt enthalten. Das Upgrade wurde zurückgerollt; machen Sie die Daten zuerst eindeutig.</value>
+  </data>
+  <data name="MigrationOperationOperationFailed" xml:space="preserve">
+    <value>{0}: Die Operation {1} auf der Tabelle '{2}' wurde von der Datenbank abgelehnt. Das Upgrade wurde zurückgerollt; die innere Ausnahme nennt den Grund der Datenbank.</value>
+  </data>
+  <data name="MigrationStateChecksumMismatch" xml:space="preserve">
+    <value>Die Migration {1} des Stroms '{0}' wurde nach dem Anwenden geändert: Ihre Prüfsumme weicht von der im Verlauf gespeicherten ab. Es wurde nichts geändert. Stellen Sie die Migration wieder her oder reparieren Sie die gespeicherte Prüfsumme bewusst.</value>
+  </data>
+  <data name="MigrationRunMigrationFailed" xml:space="preserve">
+    <value>Die Migration {1} '{2}' des Stroms '{0}' ist fehlgeschlagen; das gesamte Upgrade wurde zurückgerollt, die Datenbank hat ihre vorherige Version. Die innere Ausnahme nennt den Grund.</value>
+  </data>
+  <data name="MigrationRunLockNotAcquired" xml:space="preserve">
+    <value>Die Sperre für das Migrations-Upgrade konnte nicht rechtzeitig erworben werden, da ein anderer Prozess sie hält. Es wurde nichts geändert; versuchen Sie es erneut.</value>
+  </data>
+  <data name="MigrationRunOutcomeUncertain" xml:space="preserve">
+    <value>Die Verbindung ist beim Commit des Migrations-Upgrades ausgefallen, daher ist unbekannt, ob es angewendet wurde. Starten Sie neu: Der Verlauf entscheidet, welche Migrationen noch ausstehen.</value>
+  </data>
+  <data name="MigrationAdoptionMismatch" xml:space="preserve">
+    <value>Die Datenbank kann an der Baseline des Stroms '{0}' nicht übernommen werden: {4} Es wurde nichts geschrieben.</value>
+  </data>
+  <data name="MigrationAdoptionUnknownForeignVersion" xml:space="preserve">
+    <value>Die Datenbank kann an der Baseline des Stroms '{0}' nicht übernommen werden: Die Fremdversion '{1}' von '{3}' fehlt oder gehört nicht zu den Versionen der Baseline. Eine ältere Datenbank muss zuerst ihren eigenen Migrator abschließen. Es wurde nichts geschrieben.</value>
+  </data>
+  <data name="ApplicationConnectionClosed" xml:space="preserve">
+    <value>{0}: Die Verbindung ist nicht geöffnet. Öffnen Sie sie, bevor Sie einen ObjectSpace darauf öffnen; FrankenSPO öffnet oder schließt keine Verbindung, die es nicht selbst erstellt hat.</value>
+  </data>
+  <data name="ApplicationConnectionTransactionMismatch" xml:space="preserve">
+    <value>{0}: Die Transaktion gehört nicht zu dieser Verbindung oder ist nicht mehr aktiv. Übergeben Sie die offene Transaktion derselben Verbindung.</value>
+  </data>
+  <data name="ApplicationConnectionSettingsNotApplied" xml:space="preserve">
+    <value>{0}: Die Verbindung ist nicht so eingerichtet, wie FrankenSPO es braucht (die Fremdschlüsselprüfung ist aus) und lässt sich in einer offenen Transaktion nicht ändern. Schalten Sie sie vor Beginn der Transaktion ein.</value>
+  </data>
+  <data name="MigrationStateBelowOldest" xml:space="preserve">
+    <value>Der Strom '{0}' ist bei Version {1}, unter seiner ältesten unterstützten Version {2}: Installieren Sie zuerst ein Release, das Version {2} erreicht, und aktualisieren Sie dann. Es wurde nichts geändert.</value>
+  </data>
+  <data name="PropertyNotPersistent" xml:space="preserve">
+    <value>'{1}' ist keine persistente Eigenschaft von '{0}'. Nur Felder mit einem Slot können über SetPropertyValue gesetzt werden.</value>
+  </data>
+  <data name="ObjectStateSPO1072" xml:space="preserve">
+    <value>Die Id von '{0}' kann nicht geändert werden: Das Objekt wurde geladen oder bereits gespeichert, und eine Id ändert sich nach dem ersten Speichern nie.</value>
+  </data>
+  <data name="ObjectStateSPO1073" xml:space="preserve">
+    <value>Die Id von '{0}' kann nicht geändert werden: Ein anderes Objekt ist damit verknüpft. Setzen Sie die Id vor dem Verknüpfen.</value>
+  </data>
+  <data name="ObjectStateSPO1074" xml:space="preserve">
+    <value>Dieses '{0}'-Objekt gehört zu einem anderen ObjectSpace. Ein Objekt gehört nur zu einem ObjectSpace.</value>
+  </data>
+  <data name="ObjectStateSPO1076" xml:space="preserve">
+    <value>Ein anderes Objekt kann nicht mit diesem '{0}'-Objekt verknüpft werden: seine Id ist leer. Setzen Sie die Id vor dem Verknüpfen.</value>
+  </data>
+  <data name="ObjectStateSPO1078" xml:space="preserve">
+    <value>Die Id von '{0}' kann nicht leer gesetzt werden: ein Objekt in einem ObjectSpace braucht einen Schlüssel. Verwenden Sie einen nicht leeren String oder eine nicht leere Guid.</value>
+  </data>
+  <data name="ObjectStateSPO1089" xml:space="preserve">
+    <value>Dieses '{0}'-Objekt wurde von einer schreibgeschützten Abfrage gelesen und kann nicht geändert werden. Verwenden Sie GetObject, um das Objekt eines ObjectSpace für dieselbe Zeile zu erhalten.</value>
+  </data>
+  <data name="ReferenceValueInvalid" xml:space="preserve">
+    <value>Der Wert für die Referenz '{1}' von '{0}' muss das Zielobjekt, ein Schlüssel vom Typ '{2}' oder null sein.</value>
+  </data>
+  <data name="ObjectStateSPO1108" xml:space="preserve">
+    <value>Ein Objekt von '{0}' kann nicht aus der Sammlung entfernt werden: seine Referenz auf den Besitzer ist erforderlich. Weisen Sie es einem anderen Besitzer zu oder löschen Sie es. Nichts wurde geändert.</value>
+  </data>
+  <data name="ObjectStateSPO1193" xml:space="preserve">
+    <value>Ein Objekt von '{0}' kann kein Kind erzeugen: es gehört zu keinem ObjectSpace. Erzeugen Sie den Besitzer zuerst mit CreateObject, oder erzeugen Sie das Kind mit new und fügen Sie es hinzu. Es wurde nichts erzeugt.</value>
+  </data>
+  <data name="NavigationNotLoadedSpaceGone" xml:space="preserve">
+    <value>Die Navigation '{1}' der Entität '{0}' ist nicht geladen, und der ObjectSpace des Objekts ist freigegeben, sodass sie nicht mehr geladen werden kann. Laden Sie sie mit Include oder Load, solange der ObjectSpace offen ist.</value>
+  </data>
+  <data name="ExecutionContextTenantMissing" xml:space="preserve">
+    <value>Der Mandantenmodus ist aktiv, und der Ausführungskontext hat keine TenantId (SPO1144). Setzen Sie TenantId beim Erstellen des Kontexts.</value>
+  </data>
+  <data name="ExecutionContextCurrentCompanyMissing" xml:space="preserve">
+    <value>Der Firmenmodus ist aktiv, und der Ausführungskontext hat keine CurrentCompanyId (SPO1145). Setzen Sie CurrentCompanyId beim Erstellen des Kontexts.</value>
+  </data>
+  <data name="ExecutionContextCurrentCompanyNotActive" xml:space="preserve">
+    <value>Die CurrentCompanyId des Ausführungskontexts gehört nicht zu seinen ActiveCompanyIds (SPO1146). Die aktiven Firmen müssen die aktuelle enthalten.</value>
+  </data>
+  <data name="ExecutionContextSystemNotAllowed" xml:space="preserve">
+    <value>Der Ausführungskontext meldet IsSystem außerhalb eines System-ObjectSpace (SPO1147). Nur CreateSystemObjectSpace erstellt einen Systemkontext; ein eigener Kontext der Anwendung muss false liefern.</value>
+  </data>
+  <data name="ExecutionContextNotSealed" xml:space="preserve">
+    <value>Das Modell hat Sicherheit (UseSecurity), und dieser Ausführungskontext wurde nicht vom Sicherheitsdienst des Modells versiegelt (SPO1295). Erstellen Sie den Kontext mit dem Sicherheitsdienst des Modells (CreateContext für eine externe Identität, CreateContextAsync für einen eingebauten Benutzer); SpoExecutionContext.Create und der Kontext eines anderen Modells werden abgelehnt.</value>
+  </data>
+  <data name="ExecutionContextEmptyId" xml:space="preserve">
+    <value>{0} darf nicht Guid.Empty sein: eine leere ID bezeichnet keinen Mandanten und keine Firma.</value>
+  </data>
+  <data name="FilterContextMarker" xml:space="preserve">
+    <value>Die Mitglieder von SpoFilterContext sind Markierungen für ein Filter-Lambda (SpoFilter.FromLambda); direkt gelesen haben sie keinen Wert.</value>
+  </data>
+  <data name="FilterEntityMismatch" xml:space="preserve">
+    <value>Filter über nicht verwandte Entitätstypen können nicht kombiniert werden.</value>
+  </data>
+  <data name="AccessDenied" xml:space="preserve">
+    <value>Der Commit wurde verweigert (SPO1168): {1} eines Objekts von '{0}' ist nicht erlaubt, Grundcode '{2}'. Die Transaktion wurde zurückgerollt und nichts wurde gespeichert.</value>
+  </data>
+  <data name="ReadDenied" xml:space="preserve">
+    <value>Das Lesen wurde verweigert (SPO1168): der Ausführungskontext hat keine Leseberechtigung für '{0}', Grundcode '{1}'. Es wurde keine Anweisung gesendet.</value>
+  </data>
+  <data name="ChangeEntryExpired" xml:space="preserve">
+    <value>Ein SpoChangeEntry gilt nur während des Aufrufs des Schreib-Gates, der ihn erhalten hat; er darf nicht aufbewahrt werden.</value>
+  </data>
+  <data name="FieldNotGranted" xml:space="preserve">
+    <value>Das Feld '{1}' von '{0}' ist für den Ausführungskontext nicht freigegeben (SPO1169): Es wurde nicht gelesen und kann nicht gelesen, gefiltert, sortiert, gruppiert, aggregiert oder projiziert werden.</value>
+  </data>
+  <data name="SqlFormatNotAllowed" xml:space="preserve">
+    <value>Ein Formatbezeichner oder eine Ausrichtung in einem Platzhalter von rohem SQL ist nicht erlaubt: Der Wert ist ein Parameter und wird nie zu Text.</value>
+  </data>
+  <data name="SqlIdentifierInvalid" xml:space="preserve">
+    <value>Ein Bezeichner in rohem SQL darf ASCII-Buchstaben, Ziffern und Unterstrich enthalten, nicht mit einer Ziffer beginnen und höchstens 128 Zeichen haben.</value>
+  </data>
+  <data name="SqlParameterNameInvalid" xml:space="preserve">
+    <value>Ein Parametername in rohem SQL darf ASCII-Buchstaben, Ziffern und Unterstrich enthalten, nicht mit einer Ziffer beginnen, hat höchstens 64 Zeichen und darf nur einmal vorkommen.</value>
+  </data>
+  <data name="FilterSyntax" xml:space="preserve">
+    <value>Die Filter- oder Sortiereingabe wurde an Position {0} ({1}) abgelehnt: {2}</value>
+  </data>
+  <data name="FilterSyntaxUnexpectedToken" xml:space="preserve">
+    <value>dieses Token ist hier nicht erlaubt.</value>
+  </data>
+  <data name="FilterSyntaxUnterminatedString" xml:space="preserve">
+    <value>dem Textliteral fehlt das schließende Anführungszeichen.</value>
+  </data>
+  <data name="FilterSyntaxInvalidNumber" xml:space="preserve">
+    <value>die Zahl ist nicht in der invarianten Form.</value>
+  </data>
+  <data name="FilterSyntaxUnknownName" xml:space="preserve">
+    <value>der Name ist kein Mitglied der Entitätsklasse.</value>
+  </data>
+  <data name="FilterSyntaxUnknownOperator" xml:space="preserve">
+    <value>dies ist kein Operator der Grammatik.</value>
+  </data>
+  <data name="FilterSyntaxFunctionCall" xml:space="preserve">
+    <value>die Grammatik kennt keine Funktionen.</value>
+  </data>
+  <data name="FilterSyntaxCollectionPath" xml:space="preserve">
+    <value>ein Pfad in eine Sammlung kann nicht gefiltert oder sortiert werden.</value>
+  </data>
+  <data name="FilterSyntaxNotFilterable" xml:space="preserve">
+    <value>das Mitglied ist nicht gespeichert oder hier nicht verwendbar.</value>
+  </data>
+  <data name="FilterSyntaxOperatorNotAllowed" xml:space="preserve">
+    <value>der Typ des Mitglieds erlaubt diesen Operator nicht.</value>
+  </data>
+  <data name="FilterSyntaxInvalidLiteral" xml:space="preserve">
+    <value>der Wert hat keine Form, die der Typ des Mitglieds annimmt.</value>
+  </data>
+  <data name="FilterSyntaxLiteralOutOfRange" xml:space="preserve">
+    <value>der Wert passt nicht zum Typ des Mitglieds oder zu seiner deklarierten Größe.</value>
+  </data>
+  <data name="FilterSyntaxInputTooLong" xml:space="preserve">
+    <value>die Eingabe ist länger als das Limit.</value>
+  </data>
+  <data name="FilterSyntaxTooDeep" xml:space="preserve">
+    <value>die Eingabe ist tiefer verschachtelt als das Limit.</value>
+  </data>
+  <data name="FilterSyntaxTooManyTerms" xml:space="preserve">
+    <value>die Eingabe hat mehr Terme als das Limit.</value>
+  </data>
+  <data name="FilterSyntaxLiteralTooLong" xml:space="preserve">
+    <value>ein Literal oder Name ist länger als das Limit.</value>
+  </data>
+  <data name="FilterSyntaxListTooLong" xml:space="preserve">
+    <value>die Liste hat mehr Werte als das Limit.</value>
+  </data>
+  <data name="FilterSyntaxArgumentCount" xml:space="preserve">
+    <value>die Anzahl der Platzhalter und Argumente unterscheidet sich.</value>
+  </data>
+  <data name="FilterSyntaxArgumentType" xml:space="preserve">
+    <value>der Typ des Arguments passt nicht zum verglichenen Mitglied.</value>
+  </data>
+  <data name="FilterSyntaxContextValueRefused" xml:space="preserve">
+    <value>Kontextwerte sind in dieser Eingabe nicht erlaubt.</value>
+  </data>
+  <data name="FilterSyntaxInvalidJson" xml:space="preserve">
+    <value>der Text ist kein wohlgeformtes JSON.</value>
+  </data>
+  <data name="FilterSyntaxDuplicateMember" xml:space="preserve">
+    <value>das JSON-Objekt hat eine Eigenschaft doppelt.</value>
+  </data>
+  <data name="FilterSyntaxUnknownMember" xml:space="preserve">
+    <value>die JSON-Eigenschaft gehört nicht zur Filterform.</value>
+  </data>
+  <data name="FilterSyntaxMissingMember" xml:space="preserve">
+    <value>dem JSON-Knoten fehlt eine Eigenschaft, oder er hat Eigenschaften, die nicht zusammengehören.</value>
+  </data>
+  <data name="FilterSyntaxEmpty" xml:space="preserve">
+    <value>die Eingabe enthält keine Bedingung und keinen Sortierschlüssel.</value>
+  </data>
+  <data name="FilterOtherEntity" xml:space="preserve">
+    <value>Der Filter wurde für {0} erstellt; er kann {1} nicht filtern.</value>
+  </data>
+  <data name="FilterStoredVersion" xml:space="preserve">
+    <value>Der gespeicherte Filter wurde mit Version {0} der Filterform geschrieben; diese Bibliothek liest Versionen bis {1}.</value>
+  </data>
+  <data name="FilterStoredField" xml:space="preserve">
+    <value>Der gespeicherte Filter nennt das Feld '{0}', das {1} nicht mehr als filterbares gespeichertes Feld hat.</value>
+  </data>
+  <data name="TransientError" xml:space="preserve">
+    <value>Die Datenbank konnte nicht erreicht werden oder hat die Verbindung getrennt (SPO1260); ein Fehler in der Anfrage ist nicht bekannt.</value>
+  </data>
+  <data name="CollectionNotHandWritten" xml:space="preserve">
+    <value>'{1}' ist keine handgeschriebene Sammlungseigenschaft von '{0}' mit dem Elementtyp '{2}'. GetCollection liest nur eine [SpoAssociation]-Sammlung, die die Klasse von Hand schreibt.</value>
+  </data>
+  <data name="CiphertextInvalid" xml:space="preserve">
+    <value>Der gespeicherte Wert von '{0}.{1}' kann nicht entschlüsselt werden (SPO1316): Er ist beschädigt, wurde geändert, gehört zu einer anderen Zeile, einem anderen Feld, einer anderen Firma oder einem anderen Mandanten, oder er wurde mit einem anderen Schlüssel geschrieben.</value>
+  </data>
+  <data name="TenantKeyUnavailable" xml:space="preserve">
+    <value>Der Stammschlüssel des Mandanten '{0}' ist nicht verfügbar (SPO1330): Der Schlüsselanbieter ist ausgefallen oder lieferte keinen brauchbaren Schlüssel. Geschützte Felder dieses Mandanten können weder gelesen noch geschrieben werden; andere Mandanten und ungeschützte Felder sind nicht betroffen.</value>
+  </data>
+  <data name="TenantKeyMismatch" xml:space="preserve">
+    <value>Der für den Mandanten '{0}' angegebene Stammschlüssel öffnet die dafür gespeicherten Schlüssel nicht (SPO1331). Er gehört zu einem anderen Mandanten oder ist veraltet, der Serverschlüssel ist falsch, oder ein gespeicherter Schlüssel wurde geändert. Mit ihm wurde nichts gelesen oder geschrieben.</value>
+  </data>
+  <data name="KeyUnknown" xml:space="preserve">
+    <value>Ein geschützter Wert nennt den Schlüssel '{0}' (SPO1332), den die Schlüsseltabelle nicht enthält. Er gilt nicht als gelöscht: Der Wert oder die Schlüsseltabelle ist beschädigt, oder der Wert gehört zu einem anderen Mandanten oder einer anderen Datenbank.</value>
+  </data>
+  <data name="ContentErased" xml:space="preserve">
+    <value>Der Inhalt der Datei '{0}' ist gelöscht (SPO1422): Der Schlüssel, mit dem er verschlüsselt wurde, wurde vernichtet, der Inhalt kann nicht mehr gelesen werden.</value>
+  </data>
+  <data name="DelayedNotLoaded" xml:space="preserve">
+    <value>Die verzögerte Eigenschaft '{1}' der Entität '{0}' ist nicht geladen und kann hier nicht durch Lesen geladen werden: das Objekt gehört zu keinem ObjectSpace, wurde von einer schreibgeschützten Abfrage gelesen, oder das Modell lädt nur explizit. Laden Sie sie mit LoadDelayed oder LoadDelayedAsync.</value>
+  </data>
+  <data name="DelayedNotLoadedSpaceGone" xml:space="preserve">
+    <value>Die verzögerte Eigenschaft '{1}' der Entität '{0}' ist nicht geladen, und der ObjectSpace des Objekts ist freigegeben, sodass sie nicht mehr geladen werden kann. Laden Sie sie mit LoadDelayed oder LoadDelayedAsync, solange der ObjectSpace offen ist.</value>
+  </data>
+  <data name="DelayedOriginalNotLoaded" xml:space="preserve">
+    <value>Der ursprüngliche Wert der verzögerten Eigenschaft '{1}' der Entität '{0}' ist unbekannt: die Eigenschaft wurde nicht gelesen, daher wurde der Wert beim Laden nie geladen. Lesen Sie die Eigenschaft oder rufen Sie zuerst LoadDelayed auf (SPO1450).</value>
+  </data>
+  <data name="UpdateErrorScriptFailed" xml:space="preserve">
+    <value>Das Update-Skript '{1}' ({2}) des Moduls '{0}' ist fehlgeschlagen; seine Transaktion wurde zurückgerollt und nichts wurde vermerkt, daher läuft es beim nächsten Start erneut. Die innere Ausnahme nennt den Grund.</value>
+  </data>
+  <data name="UpdateErrorSeederFailed" xml:space="preserve">
+    <value>Der Seeder '{1}' des Moduls '{0}' ist fehlgeschlagen; seine Transaktion wurde zurückgerollt. Die innere Ausnahme nennt den Grund.</value>
+  </data>
+  <data name="UpdateErrorInvalidScript" xml:space="preserve">
+    <value>Das Modul '{0}' deklariert ein ungültiges Update-Skript oder einen ungültigen Seeder '{1}': Eine Id ist leer oder länger als 100 Zeichen, eine Id kommt im Modul doppelt vor, oder zwei Skripte einer Phase haben dieselbe Reihenfolge.</value>
+  </data>
+  <data name="UpdateErrorScopeSourceMissing" xml:space="preserve">
+    <value>Das Modul '{0}' hat Update-Skripte oder Seeder und das Modell ist im Mandanten- oder Firmenmodus, aber die Datenschicht hat keine Quelle für den Update-Bereich (UseUpdateScopes): FrankenSPO kann nicht wissen, welche Mandanten oder Firmen existieren.</value>
+  </data>
+  <data name="UpdateErrorPending" xml:space="preserve">
+    <value>Das Modul '{0}' hat Update-Skripte, die noch nicht gelaufen sind (zum Beispiel '{1}'), und dieser Schemamodus führt sie nicht aus. Führen Sie zuerst das Update (Migrate) aus.</value>
+  </data>
+  <data name="UpdateErrorProviderNotSupported" xml:space="preserve">
+    <value>Der Provider kann die Update-Skripte des Moduls '{0}' nicht in einer Transaktion mit ihrem Protokolleintrag ausführen.</value>
+  </data>
+  <data name="UpdateErrorInvalidUnit" xml:space="preserve">
+    <value>Die Quelle für den Update-Bereich lieferte einen Mandanten oder eine Firma, die nicht zum Mandanten- oder Firmenmodus des Modells passt (Modul '{0}').</value>
+  </data>
+  <data name="SubjectErased" xml:space="preserve">
+    <value>Das personenbezogene Feld '{1}' von '{0}' kann nicht geschrieben werden, da die betroffene Person '{2}' gelöscht wurde (SPO1481). Die Löschung ist endgültig; eine wiederkehrende Person benötigt einen neuen Datensatz mit neuem Schlüssel.</value>
+  </data>
+  <data name="CapabilityMissingFor" xml:space="preserve">
+    <value>Der Anbieter '{0}' unterstützt die erforderliche Fähigkeit '{1}' nicht, die '{2}' benötigt.</value>
+  </data>
+  <data name="SubjectRestricted" xml:space="preserve">
+    <value>Die Operation {1} auf '{0}' wurde abgelehnt, da für die betroffene Person '{2}' eine Einschränkung der Verarbeitung gilt (SPO1482). Heben Sie die Einschränkung auf oder verwenden Sie eine protokollierte Ausnahme in einem System-ObjectSpace.</value>
+  </data>
+  <data name="SoftDeletedRows" xml:space="preserve">
+    <value>Das weiche Löschen kann für die Tabelle '{0}' nicht ausgeschaltet werden: {2} Zeilen sind weich gelöscht, und ohne die Spalte '{1}' wären sie wieder lebende Zeilen. Entfernen Sie sie zuerst endgültig (SPO1600). Es wurde nichts geändert.</value>
+  </data>
+  <data name="FileWithoutObjectSpace" xml:space="preserve">
+    <value>Dafür ist eine Datei nötig, die zu einem FrankenSPO-ObjectSpace gehört.</value>
+  </data>
+  <data name="KeyTextInvalid" xml:space="preserve">
+    <value>Die Eingabe kann nicht in oder aus einem einspaltigen Schlüsseltext konvertiert werden (SPO1505).</value>
+  </data>
+</root>

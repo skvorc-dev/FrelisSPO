@@ -1,0 +1,41 @@
+#nullable enable
+Frelis.SPO.Hosting.SpoConfigurationException
+Frelis.SPO.Hosting.SpoConfigurationException.Code.get -> string!
+Frelis.SPO.Hosting.SpoConfigurationException.Key.get -> string!
+Frelis.SPO.Hosting.SpoHostingOptions
+Frelis.SPO.Hosting.SpoHostingOptions.ConnectionString.get -> string?
+Frelis.SPO.Hosting.SpoHostingOptions.ConnectionString.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.DataLayer.get -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+Frelis.SPO.Hosting.SpoHostingOptions.Database.get -> string?
+Frelis.SPO.Hosting.SpoHostingOptions.Database.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.ExplicitLoading.get -> bool?
+Frelis.SPO.Hosting.SpoHostingOptions.ExplicitLoading.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.LockWait.get -> System.TimeSpan?
+Frelis.SPO.Hosting.SpoHostingOptions.LockWait.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.ProviderOptions.get -> System.Collections.Generic.IDictionary<string!, string?>!
+Frelis.SPO.Hosting.SpoHostingOptions.SchemaMode.get -> Frelis.SPO.Abstractions.Schema.SpoSchemaMode?
+Frelis.SPO.Hosting.SpoHostingOptions.SchemaMode.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.SpoHostingOptions() -> void
+Frelis.SPO.Hosting.SpoServiceCollectionExtensions
+const Frelis.SPO.Hosting.SpoConfigurationException.ConnectionStringNameMissing = "SPO1140" -> string!
+const Frelis.SPO.Hosting.SpoConfigurationException.ConnectionStringTwice = "SPO1139" -> string!
+const Frelis.SPO.Hosting.SpoConfigurationException.RemoteNotAvailable = "SPO1137" -> string!
+const Frelis.SPO.Hosting.SpoConfigurationException.UnknownKey = "SPO1136" -> string!
+const Frelis.SPO.Hosting.SpoConfigurationException.ValueInvalid = "SPO1138" -> string!
+const Frelis.SPO.Hosting.SpoServiceCollectionExtensions.DefaultSection = "Spo" -> string!
+static Frelis.SPO.Hosting.SpoServiceCollectionExtensions.AddSpo(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Frelis.SPO.Core.Model.SpoModelDefinition! definition, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! section = "Spo", System.Action<Frelis.SPO.Hosting.SpoHostingOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Frelis.SPO.Hosting.SpoServiceCollectionExtensions.AddSpo(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Frelis.SPO.Core.Model.SpoModelDefinition! definition, System.Action<Frelis.SPO.Hosting.SpoHostingOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Frelis.SPO.Hosting.SpoServiceCollectionExtensions.AddSpo(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, Frelis.SPO.Core.Model.SpoModelDefinition! definition, Microsoft.Extensions.Configuration.IConfiguration! configuration, string? section = null, System.Action<Frelis.SPO.Hosting.SpoHostingOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Frelis.SPO.Hosting.SpoServiceCollectionExtensions.AddSpo(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, Frelis.SPO.Core.Model.SpoModelDefinition! definition, System.Action<Frelis.SPO.Hosting.SpoHostingOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Frelis.SPO.Hosting.SpoHostingOptions.UseScopeCancellation(System.Func<System.IServiceProvider!, System.Threading.CancellationToken>! cancellation) -> Frelis.SPO.Hosting.SpoHostingOptions!
+Frelis.SPO.Hosting.SpoHostingOptions.UseScopeContext(System.Func<System.IServiceProvider!, Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext?>! context) -> Frelis.SPO.Hosting.SpoHostingOptions!
+Frelis.SPO.Hosting.SpoHostingOptions.UseResolver(System.Func<System.IServiceProvider!, Frelis.SPO.Abstractions.ObjectSpace.ISpoDataLayerResolver!>! resolver) -> Frelis.SPO.Hosting.SpoHostingOptions!
+Frelis.SPO.Hosting.SpoHostingOptions.MaxPageSize.get -> int?
+Frelis.SPO.Hosting.SpoHostingOptions.MaxPageSize.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.UseCursorKeys(System.Collections.Generic.IEnumerable<System.ReadOnlyMemory<byte>>! keys) -> Frelis.SPO.Hosting.SpoHostingOptions!
+Frelis.SPO.Hosting.SpoHostingOptions.AllowSystemObjectSpace.get -> bool
+Frelis.SPO.Hosting.SpoHostingOptions.AllowSystemObjectSpace.set -> void
+Frelis.SPO.Hosting.SpoHostingOptions.UseTenantKeys(Frelis.SPO.Abstractions.ObjectSpace.ISpoTenantKeyProvider! provider, System.TimeSpan? cacheTime = null, System.TimeSpan? checkInterval = null) -> Frelis.SPO.Hosting.SpoHostingOptions!
+Frelis.SPO.Hosting.SpoHostingOptions.Availability.get -> Frelis.SPO.Abstractions.Availability.SpoAvailabilityOptions!
+static Frelis.SPO.Hosting.SpoServiceCollectionExtensions.AddSpo(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Frelis.SPO.Core.Model.SpoModelBuilder! model, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! section = "Spo", System.Action<Frelis.SPO.Hosting.SpoHostingOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Frelis.SPO.Hosting.SpoServiceCollectionExtensions.AddSpo(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, Frelis.SPO.Core.Model.SpoModelBuilder! model, Microsoft.Extensions.Configuration.IConfiguration! configuration, string? section = null, System.Action<Frelis.SPO.Hosting.SpoHostingOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

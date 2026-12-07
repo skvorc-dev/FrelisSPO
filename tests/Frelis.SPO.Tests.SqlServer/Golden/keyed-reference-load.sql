@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Title], [Amount] FROM [dbo].[Invoice] WHERE ([Id] IN (@p0, @p1, @p2, @p3)) ORDER BY [Id] ASC

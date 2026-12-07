@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE ("IsDeleted" IS $p0) ORDER BY "Title" COLLATE "spo_hr_hr" ASC NULLS FIRST, "Amount" DESC NULLS LAST, "CreatedBy" COLLATE "spo_hr_hr_ci" DESC NULLS LAST, "Id" ASC NULLS FIRST LIMIT $p1 OFFSET $p2

@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE (("Title" IS NOT NULL AND COALESCE(substr(CAST("Title" AS BLOB), 1, length(CAST($p0 AS BLOB))) = CAST($p0 AS BLOB), length(CAST($p0 AS BLOB)) = 0)) AND ("IsDeleted" IS $p1)) ORDER BY "Id" ASC NULLS FIRST LIMIT $p2

@@ -1,0 +1,195 @@
+# Files and images
+
+<!-- spo-feature: files_images -->
+Planned, not released yet
+
+Experimental, and not part of a tagged build.
+
+An object owns files and images through ordinary properties of the types `SpoFile` and `SpoImage`, or of classes derived from
+them. A model has them only when it calls `UseFileStorage<TStore>`, where `TStore` is the application's enum of places content
+is kept in.
+
+## Privacy: read this first
+
+- **File content is stored as it is, not encrypted, unless its property says otherwise.** A file property marked `[SpoGdpr]` or
+  `[SpoPrivacy]` has its file's content encrypted (below); every other file is stored as it is. Protect the database and the folders
+  that hold content all the same.
+- **Export and erasure of a data subject do not include files yet** (see [Personal data](personal-data.md#file-content)). Destroying a
+  person's key makes the encrypted content of their file properties unreadable; nothing else about files follows the person.
+- **The file name, the type, the size, the hash and the pixels of a file row are not encrypted**, also for an encrypted file.
+
+### Encrypted content
+
+```csharp
+[SpoEntity("…"), SpoDataSubject]
+public partial class Employee : SPOBaseObject
+{
+    [SpoField(4), SpoAssociation("Employee-Passport"), SpoGdpr] public partial SpoImage? Passport { get; set; }  // the employee's key
+    [SpoField(5), SpoAssociation("Employee-Contract"), SpoPrivacy] public partial SpoFile? Contract { get; set; } // the privacy key
+}
+```
+
+- The content is encrypted with the key a protected field of the owning class would use: the key of the owner's data subject for
+  `[SpoGdpr]` (the owner itself, or the end of its one path of references; `SubjectVia` picks one of several), the retention key for
+  `[SpoGdpr(Retain = true)]`, the privacy key for `[SpoPrivacy]`, and the unattributed key when the owner has no subject and
+  `SubjectRequired` is off (with it on, which is the default, such a commit fails with `SPO1335`). It needs a tenant key provider like
+  every protected field (`SPO1333`).
+- The cipher is AES-256-GCM in chunks of 1 MiB, the content key derived per file and bound to the tenant, the file's company and the
+  file's id. A chunk that was changed, moved, dropped, repeated or taken from another file, a changed header, a cut-off or extended
+  content: each fails the read with `SPO1316`, and no byte of a failing chunk reaches the reader. **The content is complete only when
+  a read reached the end without an error.** After the person's key is destroyed, opening is `SPO1422`; a root key the provider does
+  not give is `SPO1330`. A read never gives encrypted or empty content instead.
+- `Size` and `Sha256` of the row describe the plain content; a store checks the encrypted bytes it took with their own length and
+  hash. Every store holds the encrypted form: the database pieces, a folder, an application's store. `Verify` decrypts all of it.
+- Content waits plain in staging (in memory, or in a temp file nobody can name) until the commit, which encrypts it in its
+  transaction, where a new person's key is made. A pending upload of the middle tier is plain in its upload rows until a commit
+  claims it or it expires.
+- `MoveFilesAsync` moves the encrypted bytes as they are and checks them by decrypting; the content of a destroyed key is moved
+  unchecked. A key rotation leaves content on the retired key, which stays readable (a root rotation re-wraps it): rotation does not
+  re-encrypt files, and `CheckKeysAsync` does not count them.
+- `CopyAsync` decrypts and stages the plain content; the copy's commit encrypts it under the key of the copy's own property, or
+  stores it as it is when that property has no attribute.
+- `Searchable`, `Purpose`, `Retention` and `RetentionFrom` on a file property are `SPO0109`; the content is not searchable and has no
+  retention of its own. An attachment (a file class with a reference back to its object) cannot be encrypted. A content that was
+  stored before its property was marked is not encrypted afterwards, and opening it fails with `SPO1316`.
+
+## Declaring and using
+
+```csharp
+public enum Stores { Database, Disk }
+
+builder.UseFileStorage<Stores>(f => f
+    .AddDatabase(Stores.Database)
+    .AddFileSystem(Stores.Disk, "/srv/app/files")
+    .Default(Stores.Database)
+    .MaxSize("50MB")
+    .AllowedTypes("image/*", "application/pdf"));
+
+card.Photo = await SpoImage.FromStreamAsync(space, stream, "photo.jpg", cancellationToken);
+await space.CommitChangesAsync(cancellationToken);
+
+using var content = await card.Photo.OpenReadAsync(cancellationToken);
+```
+
+Each file belongs to exactly one property of one object. It is saved, deleted, restored and purged with its owner; assigning
+another file or `null` deletes the old one at the commit. Giving an owned file to a second property is refused (`SPO1601`);
+`await file.CopyAsync(space)` makes an independent copy. A file class with a reference back into an `[SpoAggregated]`
+collection gives an object any number of attachments.
+
+## What is checked
+
+Content is read once. Its size and SHA-256 are counted while it is read, its type is told from its bytes (never from its name),
+and an image's width and height from its header. Nothing is decompressed and no image is decoded. SVG, HTML and other markup are
+neither images nor plain text. Limits come from the builder, from a store, and from `[SpoFileLimit]` on a property or a class;
+every limit that applies holds. `UseScanner` adds the application's own check: a refusal, an error, no answer and the call's
+timeout all keep the content out.
+
+## Stores
+
+A new file goes to the store named with `[SpoFileStorage]` on its property, else on the class that declares the property, else
+on the file's class, else to the default store. The row keeps the store's name.
+
+| Store | Where content is | In the commit's transaction |
+|-------|------------------|-----------------------------|
+| `AddDatabase` | Tables `spo_file_content` and `spo_image_content`, in pieces | Yes |
+| `AddFileSystem` | One file per content, named by the file's id | No: written before it, removed after it |
+| `Add` (your `ISpoFileStore`) | Wherever the store puts it | No, as above |
+
+Space that removed content leaves inside a database file is given back by the database's own means (`VACUUM` on SQLite).
+**No two models or databases may share a folder.** Back up the database and the folders together.
+
+## Reading, copying and deleting
+
+`OpenReadAsync` gives the content as a stream; a new file reads from what is waiting to be committed. `VerifyAsync` checks stored
+content against the row's length and SHA-256, and `VerifyOnRead()` checks while reading. Content kept in the database is read
+one piece at a time through the file's ObjectSpace, so such a stream is used on that ObjectSpace's thread and before it is
+disposed. A commit that removes a file row for good deletes its content after the commit (inside a transaction block, after the
+block's commit); a failure there is traced (`FileContentNotDeleted`) and leaves the content for the cleanup. A soft-deleted file
+keeps its content.
+
+A synchronous upload, read or commit needs a store, and a scanner, with the synchronous interfaces.
+
+## Soft delete and migrations
+
+The file tables belong to the module stream `frankenspo.files`, whose migrations the application scaffolds. Soft delete is on
+by default and set per file type with `SoftDelete<SpoFile>(false)` or `SoftDelete<SpoImage>(false)`. Switching it off while
+soft-deleted rows exist is refused (`SPO1600`): purge them first. Without soft delete on the file type, the files of a
+soft-deleted object stay with it. Registering the first database store adds the content tables, which is a migration too.
+
+## Maintenance
+
+On a system ObjectSpace, `space.Files` removes content no row explains (`CleanupOrphanFilesAsync`), counts file rows nothing
+points at (`FindOrphanFileRowsAsync`, a report only) and moves content between stores (`MoveFilesAsync`). Nothing runs on its
+own. No content younger than one hour is removed; transaction blocks must be shorter than the age a cleanup is given. A commit
+that fails after content was written to a folder or a store of your own leaves it for that cleanup.
+
+## Isolation: what restricts an owner
+
+A file row carries none of the rules of the object that owns it. FrankenSPO therefore refuses rather than lets a rule be
+bypassed.
+
+| Restriction on a class that owns files | What happens |
+|----------------------------------------|--------------|
+| `[SpoGlobalFilter]` | The model is refused when it is defined (`SPO1630`) |
+| A key the database generates | The model is refused (`SPO1632`): a file names its owner by a key that does not exist yet |
+| Company-owned, in company mode | Allowed: the file and content tables are then company-owned, a file has the company of its owner, and a file of another company is not found (see below). A model that also has a class that is not company-owned owning files is refused (`SPO1629`): one file table serves every owner |
+| A registered `ISpoQueryFilter` restricting its reads, or a missing read grant, for the context | Reading file rows of that kind directly is refused before any statement (`SPO1631`) |
+| A field rule withholding any field of the owner class from the context | The same (`SPO1631`) |
+| A field rule withholding the file property itself | Every read of the owner is refused (`SPO1170`): an owned reference is a field the library needs |
+
+Reading a file through its owner (`card.Photo`, `card.Attachments`) works as always: the owner was restricted first.
+Filters registered for a file class itself restrict file rows like any rows. Tenant mode isolates file and content tables like
+every table.
+
+In company mode, when a company-owned class owns files, the tables of files and of database content carry the hidden company
+column like the tables of the owner. A new file takes the company of its owner (not the current company, when the owner is of
+another active company), its pieces take the company of the file, and every read, update and delete of files, direct or
+through the owner, sees the active companies only. The unique owner index leads with the tenant and the company. Raw SQL goes around these rules, as everywhere.
+
+## Reading through the middle tier
+
+A middle-tier client reads the content of a file it has read: `OpenReadAsync` (and `OpenRead`) and `VerifyAsync` work on a remote
+ObjectSpace. The content is streamed, one piece in memory on each side, over the `file` route.
+
+- The client names only the file. The server finds its owner from the row and gives the content only when the caller can read that
+  owner: tenant, row filters, read grants and soft delete hold. The file's class and the owner's class must both be exposed for
+  reading. Anything else answers like a file that is not there (`SPO1619`).
+- The client checks the length and the SHA-256 of the row on what arrives (`SPO1615` when it differs), so a transfer cut off on the
+  way is never taken for the file.
+- `SpoMiddleTierOptions.FileTimeout` and `SpoMiddleTierClientOptions.FileTimeout` (10 minutes) bound one transfer. The client's bound
+  runs while the stream is open. `MaxFileTransfersPerUser` (4) bounds the transfers of one user on one server instance; one more is
+  refused (`429`).
+- No file name and no content is put into a header or a log.
+
+## Uploading through the middle tier
+
+`SpoFile.FromStreamAsync` (and `FromStream`, and the image and subclass forms) works on a remote ObjectSpace. The content is sent
+inside that call, over the `upload` route, and the next commit that names the object claims it.
+
+- The server reads, counts, hashes, types and scans the content as for a local file; nothing a client says is trusted. A refusal is
+  the same `SpoFileRejectedException`, from the same call (the scanner's reason code does not travel). Property and store limits are
+  checked at the commit, as locally.
+- Until a commit claims it, an upload waits in two system tables of the `frankenspo.files` stream, `spo_file_upload` and
+  `spo_file_upload_piece`, so any server instance can take the commit. A model that serves remote clients
+  (`UseMiddleTierRequestLog`) with file storage has them: scaffold a migration.
+- An upload can be claimed once, for one hour, by the same user in the same tenant and current company, for a file of the same
+  class. The claim is part of the commit's transaction: a commit that fails leaves the upload for the next try. Anything else answers
+  like an upload that is not there (`SPO1619`).
+- Bounds, each refused before anything can be claimed: `MaxUploadBytes` (128 MB, `413`), `MaxPendingUploadsPerUser` (100, `429`),
+  `MaxPendingUploadBytesPerUser` (512 MB, `429`) and `MaxFileTransfersPerUser`. Uploads that arrive at the same time are each
+  checked on their own, so a user can pass the two pending bounds by the transfers that run.
+- A new file has no readable content on the client until it is committed. After the commit the client's object does not show the
+  store and the owner; read the row again for them.
+- Expired uploads of a user are removed with that user's next upload, and all of them by `Files.CleanupOrphanFilesAsync` on the
+  server, after its grace period.
+- A browser client may buffer an upload in memory: that is the browser's request, not the library's.
+
+## Configuration
+
+The limits, the switches per family, the staging folder and file-system stores can come from the section `Spo:Files`; see [Configuration](configuration.md#file-settings). The code of `UseFileStorage` wins over it.
+
+## Not yet
+
+`CopyAsync` into or out of a remote ObjectSpace, files in export and erasure, the file name as a protected field, re-encrypting
+content on a key rotation or when a property is newly marked, encrypted attachments, files of company-owned objects, and removal of
+orphan rows.

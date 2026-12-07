@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "spo_type", "Number", "Total", "Customer", "Delta", "Amount" FROM "HlDocument" WHERE ("spo_type" = '4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f904'::uuid) ORDER BY "Number" COLLATE "C" ASC LIMIT @p0

@@ -1,0 +1,1 @@
+UPDATE "RetCustomer" SET "Email" = NULL, "Email__h" = NULL, "Version" = $p0, "ModifiedAt" = $p1, "ModifiedBy" = $p2 WHERE "TenantId" = $p3 AND ("CompanyId" IN ($p4)) AND (((("Id" IS $p5) AND (("ClosedOn" IS NOT NULL) AND COALESCE("ClosedOn" < $p6, 0))) AND ("Version" IS $p7)))

@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE (("Title" IS NOT NULL AND left("Title", length(@p0)) COLLATE "C" = (@p0) COLLATE "C") AND ("IsDeleted" IS NOT DISTINCT FROM @p1)) ORDER BY "Id" ASC LIMIT @p2

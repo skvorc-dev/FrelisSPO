@@ -1,0 +1,417 @@
+{
+  "schema_version": 1,
+  "status": "development",
+  "release": null,
+  "providers": {
+    "sqlite": "implemented",
+    "postgresql": "implemented",
+    "sqlserver": "planned"
+  },
+  "features": {
+    "source_generated_metadata": "tested",
+    "objectspace_crud": "tested",
+    "transactions": "tested",
+    "optimistic_concurrency": "tested",
+    "queries": "tested",
+    "storage_formats": "tested",
+    "column_mapping": "tested",
+    "schema_check_only": "tested",
+    "schema_migrations": "tested",
+    "execution_context": "tested",
+    "application_connection": "tested",
+    "views": "tested",
+    "soft_delete": "tested",
+    "audit_basics": "planned",
+    "sql_injection_regressions": "tested",
+    "associations": "tested",
+    "stored_procedures": "planned",
+    "native_abi": "planned",
+    "middle_tier": "experimental",
+    "web_api": "external-planned",
+    "persistent_properties": "tested",
+    "change_tracking": "tested",
+    "lifecycle_hooks": "tested",
+    "objectspace_events": "tested",
+    "sync_async_cancellation": "tested",
+    "readable_trace": "tested",
+    "diagnostics": "tested",
+    "connection_resilience": "tested",
+    "nested_objectspace": "tested",
+    "non_persistent_objects": "tested",
+    "inheritance_mapping": "tested",
+    "complex_value_types": "tested",
+    "lazy_loading": "tested",
+    "data_layer_configuration": "tested",
+    "explicit_transactions": "tested",
+    "row_locks": "tested",
+    "sequential_numbers": "tested",
+    "declared_indexes": "tested",
+    "max_length": "tested",
+    "security_seams": "tested",
+    "security_rules": "tested",
+    "tenant_company_mode": "tested",
+    "global_query_filters": "tested",
+    "raw_sql_read": "tested",
+    "bulk_update_delete": "tested",
+    "raw_sql_write": "tested",
+    "users_roles_login": "planned",
+    "files_images": "tested",
+    "list_helpers": "tested",
+    "audit_levels": "tested",
+    "personal_data_fields": "tested",
+    "compliance_helpers": "tested",
+    "id_tooling": "planned",
+    "entity_id_build_check": "tested",
+    "commit_result": "tested",
+    "query_cache": "tested",
+    "batched_inserts": "tested",
+    "batched_updates_deletes": "tested",
+    "text_collations": "tested",
+    "availability_monitor": "experimental",
+    "delayed_properties": "tested",
+    "repeated_statement_warning": "tested",
+    "alias_properties": "tested",
+    "update_scripts": "experimental",
+    "database_generated_keys": "experimental",
+    "legacy_system_columns": "experimental",
+    "database_schemas": "experimental",
+    "sqlite_file_safety": "tested",
+    "sqlite_connection_pool": "tested"
+  },
+  "evidence": {
+    "files_images": [
+      "Tests.Conformance (run on SQLite locally; PostgreSQL and SQL Server through their wrappers in the test gate): FileSchemaTests, FileMigrationTests, FileOwnershipTests, FileContentTests, DatabaseFileStoreTests, FileSystemStoreTests, FileMaintenanceTests, FileScannerTests, FileIsolationTests",
+      "Tests.Unit: Files/FileStagingTests, FileStoreRegistryTests, FileSystemPathTests; Tests.Generators: ReferencedRootDiagnosticTests",
+      "Guide: site/files.md. Experimental and in no tagged build. Limits: in company mode all owners of files are company-owned or none is (SPO1629), and the file tables are then company-owned; content is encrypted only for file properties marked [SpoGdpr] or [SpoPrivacy] (card P1.F5d.11; not attachments, not the file name, not re-encrypted on a key rotation); export and erasure of a data subject do not include files; through the middle tier content is read (only through an owner the caller can read) and uploaded (claimed once by a commit), without CopyAsync; the section Spo:Files is read only by the AddSpo overloads that take a SpoModelBuilder; a class with a global query filter (SPO1630) or a database-generated key (SPO1632) cannot own files"
+    ],
+    "sqlite_connection_pool": [
+      "Tests.SQLite: ModelConnectionPoolTests (OpenObjectSpace(connectionString) reuses the physical connection with its prepared commands, the connection hook runs once per physical connection, Pooling=False and PoolConnections(false) open and close each time, an in-memory database is not pooled, ClearConnectionPools and Dispose release the file, a deleted file is not served from the old content, the pools are bounded, an open and a get allocate less), SqliteConnectionPoolTests (the data layer pool)",
+      "Guide: site/shipping-sqlite-apps.md (connection lifetime)"
+    ],
+    "sqlite_file_safety": [
+      "Tests.SQLite: SqliteFileSafetyTests (WAL, synchronous FULL, foreign keys and busy timeout read back; NORMAL and the busy timeout as options; a commit that waits for another connection's write lock fails with SpoLockTimeoutException and works after release; reads under a held write lock; a file that is not a database or has a damaged header fails with SpoDatabaseFileException SPO1194 and is not changed; in-memory databases unchanged), SqliteOpenSettingsTests",
+      "Guide: site/shipping-sqlite-apps.md (update flow, what the defaults guarantee, no encryption at rest)"
+    ],
+    "data_layer_configuration": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: DataLayerTests (default and named layers, subsets, activation, migrate and migration status through the factory, system ObjectSpace), ModelDefinitionTests",
+      "Layers resolved at run time (card P1.F10.13, experimental): ResolvedDataLayerTests (Tests.Conformance, on SQLite, PostgreSQL and SQL Server), SqliteResolvedLayerTests (eviction, the bound, no connection string in messages), ResolvedLayerScopeTests (Tests.Hosting)",
+      "Tests.Hosting: AddSpoTests, ConfigurationReaderTests (every key, the unknown-key rule, connection strings never in messages), ScopedObjectSpaceTests, StartupCheckTests, LoggerTraceTests",
+      "Provider factories and keys: SpoProviderRegistryTests (Tests.Unit), ProviderRegistryGenerationTests (Tests.Generators), SqliteDataLayerTests, PostgreSqlDataLayerOwnershipTests, SqlServerDataLayerChoiceTests"
+    ],
+    "persistent_properties": [
+      "Tests.Generators: TrackedPropertyGenerationTests (generated partial with the field keyword and initializers, backing field with SetPropertyValue, no backing field with GetPropertyValue/SetPropertyValue), UntrackedSetterAnalyzerTests (SPO0042)",
+      "Tests.Unit: TrackingCoreTests",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ChangeTrackingTests (generated partial), TypedRowPathTests (backing field with SetPropertyValue)"
+    ],
+    "lifecycle_hooks": [
+      "Tests.Generators: HookMaskGenerationTests (the generated hook mask and sides), HookAnalyzerTests (SPO0044 for an async-only override)",
+      "Tests.Unit: HookContextTests (the saving and deleting contexts)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: CreateObjectAndLoadHookTests (CreateObject, AfterConstruction, OnLoading, OnLoaded), SavingHookTests (saving passes, pass limit, rejections), DeleteAndServerHookTests (OnDeleting, OnSavingServer, calls from hooks, the state after a failed commit), SavedHookTests (OnSaved, OnDeleted, the after-commit exception), PropertyChangingTests (OnChanging, PropertyChanging)"
+    ],
+    "change_tracking": [
+      "Tests.Unit: TrackingCoreTests (change bits, old values, equal values, comparers, OnChanged, PropertyChanged, IsLoading)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ChangeTrackingTests (only changed columns written, failed or cancelled save and version conflict keep the bits, Id re-keying), TypedRowPathTests (typed readers and writers)",
+      "Tests.Conformance, run on SQLite (local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate): PendingIntentTests (GetPendingIntent against the lists of the following commit for insert, update, delete, restore and purge, rollback, transaction block, nested and non-persistent ObjectSpace)",
+      "Tests.Conformance, run on SQLite (local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate): DiscardTests (Discard of a changed, deleted, restored and new object; other objects keep their changes; collections, many-to-many links and aggregated objects; transaction block and nested ObjectSpace)"
+    ],
+    "associations": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: BackingFieldReferenceTests, IncludeReferenceTests, IncludeCollectionTests, LoadTests, JoinTests, SaveOrderTests, ReferenceQueryTests, ReferenceColumnTests, ElementEntityQueryTests, KeyedLoadTests, CollectionSyncTests, CollectionPendingTests, LazyLoadTests, LoadGroupTests, AggregatedTests, ManyToManyTests, DeleteGuardTests, HandWrittenAssociationTests, AddNewTests",
+      "Tests.Generators: AssociationDiagnosticTests, HandWrittenAssociationTests",
+      "Tests.Unit: AssociationMetadataTests, SpoCollectionTests, LinkTableTests, SaveOrderTests"
+    ],
+    "explicit_transactions": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite, on PostgreSQL by Tests.PostgreSQL and on SQL Server by Tests.SqlServer: TransactionBlockTests (all or nothing, nesting as savepoints, the four forms, SPO1014), TransactionBlockRuleTests (flow guard, cancellation, isolation, refusals), InnerCommitTests (the written-in-block record, accept and put back, nested blocks), BlockOutcomeTests (hooks and events once per block, one outcome event), LockErrorTests (the opt-in retry), ApplicationConnectionTests (blocks on the application's transaction)",
+      "Tests.SQLite: SqliteWriteLockTests (the write lock at BEGIN, the lock wait, retry on a held lock); Tests.PostgreSQL: PostgreSqlIsolationTests; Tests.SqlServer: SqlServerIsolationTests, SqlServerInnerCommitTests (a transaction the server ended)",
+      "Tests.Unit: TransactionContractTests, BlockWriteTrackingTests; golden SQL savepoints.sql for the three providers"
+    ],
+    "nested_objectspace": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (local and remote variants); wrappers for Tests.PostgreSQL and Tests.SqlServer compile but were not run: NestedObjectSpaceTests (copies, GetObject both ways, queries through the chain, three levels, conflicts from parent writes, rollback and reload), NestedCommitTests (merge, conflicts with object and field, several children, hooks with IsNestedCommit, events, new objects, references, grandchildren), NestedLifecycleTests (dispose, threading, cancellation, rollback and reload in a child), NestedWiringTests (collections and many-to-many links, blocks locks and numbers refused, numbers at the root, commit result, server changes, streams and server-mode collections)",
+      "Tests.Conformance ProtectedFieldTests (an erased protected value is copied as erased and never merged back; local only); Isolation matrix rows for child reads (IsolationMatrixTests)"
+    ],
+    "non_persistent_objects": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (local and remote variants); wrappers for Tests.PostgreSQL and Tests.SqlServer compile but were not run: NonPersistentObjectTests (a [SpoNonPersistent] class: hooks run, no statement, not in schema or commit result, typed errors for queries, merge from a nested ObjectSpace), NonPersistentSpaceTests (the non-persistent ObjectSpace: linked and unlinked, in-memory commit, disposed link, refusals, reads through the link), NestedWiringTests (the factory overloads, tenant and company context, collections and refusals in a preview)",
+      "Tests.Generators: NonPersistentGenerationTests, NonPersistentDiagnosticTests (SPO0120 to SPO0123)",
+      "Application-provided source (card P1.F5b.11, experimental): NonPersistentSourceTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate)"
+    ],
+    "row_locks": [
+      "Tests.Conformance, run on the three providers: GetForUpdateTests (where it may be called, the tracked-instance rules, a hostile key), HookLockTests ([SpoHook(Lock = …)]: lock order, conflict before any hook)",
+      "Tests.Conformance RowLockTests with two real connections, run on PostgreSQL (PostgreSqlRowLockTests) and SQL Server (SqlServerRowLockTests): lock modes, bounded wait and no wait, lock wait in force and restored, a real deadlock, a serialization failure, retry",
+      "Tests.Generators: HookMaskGenerationTests (the lock in the metadata), HookAnalyzerTests (SPO0054); Tests.SQLite SqliteDialectTests and Tests.PostgreSQL PostgreSqlLockErrorMapTests (lock error mapping); golden SQL row-locks.sql for the three providers"
+    ],
+    "lazy_loading": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: LazyLoadTests (a read loads for its owner, strict mode, hooks, the browser rule, read-only objects), LoadGroupTests (batched from the second touch: two keyed queries for a list, groups, 2 500 owners)",
+      "Tests.Unit: LoadGroupTests (the group on its own), LoadGroupAllocationTests (the recorded cost per loaded object)"
+    ],
+    "source_generated_metadata": [
+      "Tests.Generators: MetadataGenerationTests, DiagnosticTests, BaseLevelTests, BaseKeyTests, TableNameGenerationTests, IncrementalCachingTests, LocalizationTests, ModuleNameAnalyzerTests, NewEntityAnalyzerTests (SPO0047, new on an entity class), LiteObjectDiagnosticTests, KeyTypeTests",
+      "Tests.Unit: CompiledModelTests, SpoModelBuilderTests"
+    ],
+    "objectspace_crud": [
+      "Tests.Unit: SpoGuidTests (the version-7 Guids FrankenSPO makes are ordered within one process)",
+      "Tests.Conformance: FindObjectTests (runtime-type query and lookup, disposal, P1.F18.22); Tests.Unit: SpoKeyValueTests (invariant single-column key text)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite, also through the remote client (the PostgreSQL and SQL Server wrappers run in the LXC gate): GetManyTests (GetObjectsByKey: order, tracked instances, one statement for the misses, chunks, tenant, query filter, soft delete, views, nested)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ObjectSpaceTests, DeleteTests, RowAccessTests, PerEntityBaseObjectTests, BaseObjectSwitchTests, LiteObjectTests, LiteObjectSaveTests, KeyTypeTests, KeyValueTests, ObjectSpaceApiTests (CreateObject, GetObjectByKey, CommitChanges, Query for any model type, optional tokens, DisposeAsync), FindObjectTests (FindObject with a plan per expression shape), ReadOnlyQueryTests (ReadOnly queries, GetObject), RollbackAndStateTests (Rollback, ModifiedObjects, IsModified, IsModifiedObject, IsNewObject, IsObjectToDelete, GetOriginalValue, Delete of several objects), ReloadTests (ReloadObject, Refresh), RestoreAndPurgeTests (Restore, Purge, OnlyDeleted)"
+    ],
+    "transactions": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): MetricsTests and BatchFaultTests (spo.batch.* counters, the cache hit or miss of a command event, card P1.F6.11)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): BeginFailureTests (a failed or cancelled BEGIN gives the connection back); Tests.SQLite: BeginRefusedSqliteTests (the write lock)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: TransactionTests (commit, rollback, pending state after a failure, uncertain commit, cancellation), CancellationTests (cancel per call from a hook, another thread, a timeout and the request-aborted token; the commit point), ConstraintViolationTests (unique, foreign key, not null, check violations per D-62)"
+    ],
+    "optimistic_concurrency": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ConcurrencyTests",
+      "Fields that do not move the row version ([SpoNotVersioned], card P1.F5b.9, experimental): NotVersionedTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate), NotVersionedDiagnosticTests (Tests.Generators)"
+    ],
+    "queries": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: QueryTests (byte[] equality, D-153), SingleResultTests (including additional local and remote terminals and async materializers, P1.F18.23), ProjectionTests, ProjectionCacheTests, AggregateTests, JoinTests, GroupByTests, ReferencePathTests (reference paths in filters, sorts and projections, including hierarchy targets and their field grants and read filters, and local text paths through a unique inverse association, cards P1.F18.2, P1.F18.2b and P1.F18.2c; also on SQL Server), CollectionConditionTests (Any, All and Count() over one-to-many and many-to-many collections, nesting, the isolation rows of tenant, global filter, row filter, field access and link table, SpoFilter from lambda, JSON and text, the in-memory evaluator; card P1.F18.11; also on SQL Server), DistinctTests (Select(...).Distinct(), counts, pages; card P1.F18.11; also on SQL Server), PagingTests (ToPage with a count or totals, card P1.F18.3; also on SQL Server), LookupListTests (ToLookupList and SetReference by key, card P1.F18.5c; also on SQL Server), StreamingTests (AsEnumerable and AsAsyncEnumerable, card P1.F18.6a; streams row by row on SQLite and PostgreSQL, buffered on SQL Server), ChunkedStreamingTests (chunked streaming with Include, card P1.F18.6b; also on SQL Server), CursorPagingTests (ToPageAfter keyset paging with a signed cursor, card P1.F18.4; also on SQL Server), ServerCollectionTests (the server-mode collection, card P1.F18.7a; also on SQL Server), ServerCollectionBehaviorTests (keyset neighbors, Sort, Filter, stale count, async access, card P1.F18.7b; also on SQL Server)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: QueryTests (byte[] equality, D-153), SingleResultTests, ProjectionTests, ProjectionCacheTests, AggregateTests, JoinTests, GroupByTests, ReferencePathTests (reference paths in filters, sorts and projections, including hierarchy targets and their field grants and read filters, plus in-memory refusal of untrusted loaded targets, cards P1.F18.2, P1.F18.2b and P1.F18.10b; also on SQL Server), CollectionConditionTests (Any, All and Count() over one-to-many and many-to-many collections, nesting, the isolation rows of tenant, global filter, row filter, field access and link table, SpoFilter from lambda, JSON and text, the in-memory evaluator; card P1.F18.11; also on SQL Server), DistinctTests (Select(...).Distinct(), counts, pages; card P1.F18.11; also on SQL Server), PagingTests (ToPage with a count or totals, card P1.F18.3; also on SQL Server), LookupListTests (ToLookupList and SetReference by key, card P1.F18.5c; also on SQL Server), StreamingTests (AsEnumerable and AsAsyncEnumerable, card P1.F18.6a; streams row by row on SQLite and PostgreSQL, buffered on SQL Server), ChunkedStreamingTests (chunked streaming with Include, card P1.F18.6b; also on SQL Server), CursorPagingTests (ToPageAfter keyset paging with a signed cursor, card P1.F18.4; also on SQL Server), ServerCollectionTests (the server-mode collection, card P1.F18.7a; also on SQL Server), ServerCollectionBehaviorTests (keyset neighbors, Sort, Filter, stale count, async access, card P1.F18.7b; also on SQL Server)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: QueryTests (byte[] equality, D-153), SingleResultTests, ProjectionTests, ProjectionCacheTests, AggregateTests, JoinTests, GroupByTests, ReferencePathTests (reference paths in filters, sorts and projections, including hierarchy targets and their field grants and read filters, and local text paths through a unique inverse association, cards P1.F18.2, P1.F18.2b and P1.F18.2c; also on SQL Server), CollectionConditionTests (Any, All and Count() over one-to-many and many-to-many collections, nesting, the isolation rows of tenant, global filter, row filter, field access and link table, SpoFilter from lambda, JSON and text, the in-memory evaluator; card P1.F18.11; also on SQL Server), DistinctTests (Select(...).Distinct(), counts, pages; card P1.F18.11; also on SQL Server), PagingTests (ToPage with a count or totals, card P1.F18.3; also on SQL Server), LookupListTests (ToLookupList and SetReference by key, card P1.F18.5c; also on SQL Server), StreamingTests (AsEnumerable and AsAsyncEnumerable, card P1.F18.6a; streams row by row on SQLite and PostgreSQL, buffered on SQL Server), ChunkedStreamingTests (chunked streaming with Include, card P1.F18.6b; also on SQL Server), CursorPagingTests (ToPageAfter keyset paging with a signed cursor, card P1.F18.4; also on SQL Server), ServerCollectionTests (the server-mode collection, card P1.F18.7a; also on SQL Server), ServerCollectionBehaviorTests (keyset neighbors, Sort, Filter, stale count, async access, card P1.F18.7b; also on SQL Server)",
+      "Built-in scalar functions (P1.F18.26a, experimental): casing, UTF-16 length, trimming and date parts in LINQ predicates and sorts, saved JSON filters and in-memory predicates. QueryFunctionTests (Tests.Conformance, SQLite local and remote, PostgreSQL and SQL Server wrappers in the LXC gate); query-functions SQL snapshots per provider.",
+      "Left join and a second join in a LINQ Join (card P1.F18.29): LeftJoinTests (Tests.Conformance, run on SQLite; the PostgreSQL and SQL Server wrappers run in the LXC gate; skipped remotely, SPO1216): Queryable.LeftJoin and GroupJoin + SelectMany(DefaultIfEmpty), two joins in every inner/left combination, tenant, soft delete, named global filters, the query-filter seam, field access and the read grant on every side, a hidden right row read as null, injection values; golden SQL joins-scoped on SQLite, PostgreSQL and SQL Server",
+      "Tests.Unit: SqlRendererTests, CursorValueCodecTests, CursorTokenTests, KeysetTests, QueryFingerprintTests"
+    ],
+    "list_helpers": [
+      "Tests.Conformance (SQLite locally, PostgreSQL and SQL Server in the provider gate): CursorCompanyScopeTests (a signed cursor is bound to the active company set, P1.F18.4c)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite (wrappers for PostgreSQL and SQL Server exist and run in the test gate): PagingTests (ToPage with a count or totals, card P1.F18.3), CursorPagingTests (ToPageAfter, signed cursor, card P1.F18.4), LookupListTests (ToLookupList and SetReference by key, card P1.F18.5c), StreamingTests (AsEnumerable and AsAsyncEnumerable, card P1.F18.6a), ChunkedStreamingTests (card P1.F18.6b), ServerCollectionTests and ServerCollectionBehaviorTests (server-mode collection, cards P1.F18.7a and P1.F18.7b), ToSqlStringTests (card P1.F18.8), ListWiringTests (list paths in the security pipeline, card P1.F18.10)",
+      "Tests.Unit: CursorValueCodecTests, CursorTokenTests, KeysetTests, QueryFingerprintTests",
+      "Tests.SqlServer: SqlServerStreamingTests (SequentialAccess streaming of large binary and text columns, card P1.F12.20)",
+      "Tests.Generators: CommitInLoopAnalyzerTests (SPO0090), PagedServerCollectionAnalyzerTests (SPO0091)"
+    ],
+    "storage_formats": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: StorageFormatTests, DateTimeTextUtcTests, DateOnlyTimeOnlyTests, ScaledDecimalTests",
+      "Tests.SQLite: ScaledDecimalStorageTests",
+      "Tests.PostgreSQL: ScaledDecimalColumnTests",
+      "Tests.Generators: PrecisionDiagnosticTests"
+    ],
+    "column_mapping": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ColumnNameTests, BaseColumnNameTests, NamingConventionTests, TablePrefixTests",
+      "Tests.Unit: NameConversionTests"
+    ],
+    "schema_check_only": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: SchemaCheckOnlyTests",
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: SchemaCheckAtFirstOpenTests (the check runs once per database and mode, at the first open; CheckSchemaOnEveryOpen is the opt-in, D-122)",
+      "Tests.SQLite: SchemaTests",
+      "Tests.PostgreSQL: PostgreSqlCheckOnlyTests, PostgreSqlCheckOnlyCollationTests"
+    ],
+    "soft_delete": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: DeleteTests, QueryTests (IncludeDeleted), RestoreAndPurgeTests (Restore, Purge, OnlyDeleted)"
+    ],
+    "sql_injection_regressions": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: QueryAndSchemaInjectionTests, ValueInjectionTests, IdentifierInjectionTests, ColumnNameInjectionTests, StorageFormatInjectionTests",
+      "Tests.Unit: IdentifierTests"
+    ],
+    "schema_migrations": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: MigrationHistoryTests, MigrationOperationTests, MigrationRunnerTests, MigrationAdoptionTests",
+      "Migration scaffolder (card P1.F9.4b): Tests.Conformance MigrationScaffoldTests on SQLite and PostgreSQL (scaffold, Migrate, CheckOnly, a second scaffold is empty; lossy changes refused); golden C# and SQL in SqliteScaffoldGoldenTests, PostgreSqlScaffoldGoldenTests and SqlServerScaffoldGoldenTests; files and options in MigrationScaffolderTests",
+      "A shipped application's forward updates on SQLite (card P1.F9.10): Tests.SQLite AppUpdateLifecycleTests (tenant and company mode, six updates behind RequireCurrent, status, replay equals create, isolation and sequences) and AppUpdateInterruptionTests (a failure and a killed process at every point of the upgrade, of a script and of the first start)"
+    ],
+    "execution_context": [
+      "Tests.Unit: ExecutionContextTests (immutable builder, validation, frozen sets and items)",
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: ExecutionContextTests, SystemObjectSpaceTests (SpoTenantScope, AllTenants read-only projections, off by default, creation sink)"
+    ],
+    "security_seams": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: QueryFilterSeamTests, WriteGateTests, FieldAccessTests, IsolationMatrixTests, SystemObjectSpaceTests, SpoFilterSqlTests, SpoFilterEquivalenceTests",
+      "Tests.Generators: SecurityRelevantGeneratorTests",
+      "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecurityQueryFilterTests, SecurityIsolationMatrixTests (the package's query filter by company groups and field access, card P1.F14.6)",
+      "A field denied on a class two levels below the class that declares it is withheld through the middle tier as locally: HierarchyFieldAccessTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate)"
+    ],
+    "security_rules": [
+      "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecuritySchemaTests (P1.F14.1), SecurityContextTests (P1.F14.2), UserAndRoleTests and RoleSeedingConcurrencyTests (P1.F14.3, P1.F14.18, P1.F14.19), SecurityRuleTests (P1.F14.4, P1.F14.23, P1.F14.24), PermissionRefreshTests and CommitRecheckTests (P1.F14.5), SecurityQueryFilterTests and SecurityIsolationMatrixTests (P1.F14.6, P1.F14.22), SecurityWriteGateTests (P1.F14.7)",
+      "Tests.Conformance: QueryFilterSeamTests and RemoteCommitHardeningTests (P1.F14.17)"
+    ],
+    "tenant_company_mode": [
+      "Tests.SQLite: CompanyModuleStreamTests (two module streams in company mode and in tenant plus company mode: replay equals create, created from empty, upgraded from an older database in dependency order, status and RequireCurrent per stream, a migration without the company column rolled back; also run on PostgreSQL and SQL Server)",
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: TenantSchemaTests, TenantIsolationTests, TenantMigrationTests, CompanySchemaTests, CompanyModeTests, CompanyCounterTests, CompanyMigrationTests, CompanySwitchTests",
+      "Tests.Unit: TenantSwitchOperationTests, CompanySwitchOperationTests",
+      "Tests.Generators: CompanyOwnedDiagnosticTests",
+      "Server-free golden DDL: PostgreSqlCompanySwitchGoldenTests, SqlServerCompanySwitchGoldenTests"
+    ],
+    "global_query_filters": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: GlobalFilterTests, SpoFilterSqlTests, SpoFilterEquivalenceTests",
+      "Tests.Generators: GlobalFilterDiagnosticTests",
+      "Public check of one object against a filter (ToPredicate, card P1.F18.30, experimental): FilterPredicateTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate)",
+      "Subtype condition in a saved filter (is(T), is(T, condition) in lambda, text and JSON; the probe carries the subtype's tenant, query filters, global filters and field grants; ToPredicate; card P1.F18.25, experimental): SubtypeFilterTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the LXC gate); golden SQL subtype-conditions (SqliteDynamicFilterGoldenTests, PostgreSqlDynamicFilterGoldenTests, SqlServerDynamicFilterGoldenTests)"
+    ],
+    "raw_sql_read": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlQueryTests, RawSqlResultTests, RawSqlGuardTests, RawSqlInjectionTests",
+      "Tests.Unit: RawSqlGuardTests",
+      "Tests.Generators: SqlResultGenerationTests, RawSqlStringAnalyzerTests (SPO0077)"
+    ],
+    "bulk_update_delete": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests"
+    ],
+    "raw_sql_write": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests",
+      "Tests.Generators: RawSqlStringAnalyzerTests (SPO0077)"
+    ],
+    "objectspace_events": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: CommitEventTests (the commit events on the phases, exclusion, failures and cancellation), StateEventTests (change and state events, Reject with a property), CommitEventIntentTests (what the removed save interceptor was used for, on the events)"
+    ],
+    "sync_async_cancellation": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: CancellationTests (cancellation per call: the caller's token, Cancel() from a hook and from another thread, the per-call timeout, the request-aborted token; statement boundaries; the commit point; the ObjectSpace stays usable), ObjectSpaceApiTests (the sync and async form of each call, optional tokens), TransactionTests (a cancelled commit rolls back and keeps the changes), CommitEventTests (CommitCancelled, never with CommitFailed)",
+      "Tests.Generators: BrowserPlatformTests (CA1416 on every sync database member in a browser project)"
+    ],
+    "readable_trace": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: TraceTests (start, first row and finish of get, query, load, insert, update and delete with operation, entity, SQL text, parameter names and types, rows and time; no value in any event, also for a constraint violation; the dispose line; a throwing trace; nothing allocated while the trace is off)",
+      "Tests.Unit: SpoTraceSinkTests (a trace exception is swallowed and reported once), SpoTraceEventTests (the stable event numbers)",
+      "Parameter values on request (card P1.F23.4, D-190), Tests.Conformance run on SQLite by Tests.SQLite (wrappers for PostgreSQL and SQL Server exist and run in the test gate): ValueLoggingTests (off by default; no string or binary value of a protected, audit-masked, audit-excluded or security-relevant class, direct or joined; raw values only with SpoSql.Loggable; ToSqlString with and without the switch); Tests.SQLite ValueRedactionTests; Tests.Hosting LoggerValueTests"
+    ],
+    "diagnostics": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): ActivityTests, MetricsTests, SlowStatementTests, RepeatedStatementWarningTests, ValueLoggingTests",
+      "Tests.Hosting: LoggerEventTests, LoggerTraceTests; Tests.Unit: SpoActivitiesTests, SpoMetricsTests, SpoTraceEventTests, DiagnosticsReferenceTests"
+    ],
+    "connection_resilience": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): TransientErrorTests, TransactionBlockTests, AvailabilityTests, RetryTests (the retry of whole reads, card P1.F23.6: once and twice, the maximum, the back-off cap, the per-call timeout, cancellation, nothing in a block or on an application connection, the counter and the warning), CommitRetryTests (the retry of whole commits)",
+      "Tests.SQLite: SqliteTransientDialectTests"
+    ],
+    "application_connection": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ApplicationConnectionTests"
+    ],
+    "entity_id_build_check": [
+      "Tests.Generators: EntityIdAttributeTests (ids published as assembly attributes), EntityIdClashTests (SPO0043 local against reference, SPO0045 between references, internal entities, built libraries), IncrementalCachingTests (emission stays cached)"
+    ],
+    "sequential_numbers": [
+      "Tests.Generators: SequentialGenerationTests (metadata, the generated series helper), SequentialDiagnosticTests (SPO0062 to SPO0068)",
+      "Tests.Conformance, run on the three providers: SequenceSchemaTests (counter table, FrankenSPO's own stream, the unique index of a number), SequentialAssignTests (assignment in the commit, AssignWhen, first use behind stored numbers, the plan of the start value, injection cases), SequentialRuleTests (frozen number and series fields, a failed commit and a rolled-back block leave no gap, hard delete), SequentialMigrationTests (duplicate numbers fail closed, ResetSequence, replay), SequentialAdminTests (SetNextNumber, AcceptSuppliedNumbers, CheckNumbers and repair), SequentialConcurrencyTests (parallel savers, first use by two savers, lock timeout, two first opens at once), SequentialSeedTests (saving into a long series)",
+      "Tests.Conformance SequentialLockTests with two real connections, run on PostgreSQL (PostgreSqlSequentialRaceTests, with the first use under RepeatableRead and Serializable) and SQL Server: a row lock and a counter in a deadlock, retry",
+      "Golden SQL for the three providers: sequence-schema.sql, sequence-take-series.sql, sequence-take-plain.sql, sequence-take-floor.sql, sequence-set-next.sql, sequence-reset.sql"
+    ],
+    "inheritance_mapping": [
+      "Tests.Generators: HierarchyGenerationTests, HierarchyDiagnosticTests, BaseClassGenerationTests, BaseLevelTests (the metadata of a hierarchy, SPO0078 to SPO0086, field numbers across levels and assemblies)",
+      "Tests.Unit: HierarchyWritePlanTests (the write plan across tables)",
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: HierarchyDeclarationTests, HierarchySchemaTests (the type column, parent-table columns, own tables, activation checks, CheckOnly), HierarchyMigrationTests, TypeTableTests (the spo_types table), HierarchySaveTests, HierarchyLoadTests, HierarchyQueryTests, HierarchyTypeFilterTests, HierarchyAssociationTests, HierarchyFilterTests, HierarchyBulkTests (SPO1190 and the bulk statements), HierarchyWiringTests (tenant and company columns, locks, server changes), HierarchyCounterTests, HierarchyVariantTests (concurrency, soft delete, purge, hooks, events, rollback and reload on a hierarchy)",
+      "Golden SQL for the three providers: the hierarchy query, write and schema shapes"
+    ],
+    "complex_value_types": [
+      "Tests.Unit: ValueTypeTrackingTests (one member marks one slot, an equal value no change, the old value, ChangedProperties lists the property once, no allocation for an equal struct value)",
+      "Tests.Generators: ValueTypeGenerationTests (slots, setters, read and write code, index paths), ValueTypeDiagnosticTests (SPO0087 to SPO0089)",
+      "Tests.Conformance, run on the three providers: ValueTypeSchemaTests (columns, migrations), ValueTypeTests (insert, load, one-member update, null and back, rollback, hostile text), ValueTypeHierarchyTests (parent table and own table), ValueTypeQueryTests (member filter, sort, group, projection, whole value, null test, SpoFilter member paths, injection cases), ValueTypeIndexTests (declared indexes and lengths on members)",
+      "Golden SQL for the three providers: value-types.sql (the one-column UPDATE and the query statements)"
+    ],
+    "declared_indexes": [
+      "Tests.Generators: IndexDiagnosticTests (the index in the metadata by field number; SPO0056, SPO0057, SPO0059), ReferenceIndexDiagnosticTests (a reference or its key view as a member, SPO0093, SPO0094, Index = false)",
+      "Tests.Conformance, run on the three providers: SchemaIndexTests (indexes with a condition in the schema, CheckOnly, migrations, snapshot), DeclaredIndexTests ([SpoIndex]: unique, NotDeleted, NotNull, a declared name, the typed unique violation with the index name and columns, the query plan), ReferenceIndexTests (a reference in a unique NotDeleted index, the default index of a reference, covered by a declared index and the Index = false opt-out, CheckOnly, snapshot, migration diff)",
+      "Tests.SqlServer: SqlServerIndexSizeTests (index width and text columns without a length)"
+    ],
+    "max_length": [
+      "Tests.Generators: MaxLengthDiagnosticTests (the length in the metadata, on a property and on the class for a string Id)",
+      "Tests.Conformance, run on the three providers: MaxLengthTests ([SpoMaxLength]: bounded columns, the length check before any statement on insert and update, counting in UTF-16 units, string keys, CheckOnly, narrowing with AllowDataLoss that fails closed on a longer stored value, replay)"
+    ],
+    "commit_result": [
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: CommitResultTests (the result lists, the shared instance for the return value, the Committed event and both errors, the empty commit, pending results in a block), ServerChangeCaptureTests (the sink, the mask, typed values, filtering by read rules, a block hands over once), ServerChangeApplyTests (the values arrive before OnSaved, a brought-in object, unknown entries, SPO1182, collection fix-up)",
+      "Tests.Conformance CommitEventTests and TransactionBlockTests: the commit events and blocks on the shared result"
+    ],
+    "batched_inserts": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): BatchedInsertTests, BatchFailureTests, BatchFaultTests, SecuredBatchTests"
+    ],
+    "batched_updates_deletes": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): BatchFailureTests, BatchFaultTests, SecuredBatchTests"
+    ],
+    "query_cache": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): SimpleQueryCacheTests, RenderCacheTests (query plans, FindObject and SQL templates), ProjectionCacheTests (a projection shape compiles once)",
+      "Tests.Conformance (SQLite locally, PostgreSQL and SQL Server in the provider gate): CursorPagingTests (keyset SQL template reuse across cursor values, separate sort and key-list shapes, P1.F18.4b)",
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: GetByKeyCacheTests (a warm get renders nothing, counters per key type, two tenants share one entry without seeing each other's rows, a denied field is not cached, size 0, allocation on SQLite), StatementCacheLayerTests (the layer's option, size, clearing by a migration run, one cache per layer); every conformance suite runs in verify mode, which renders each cache hit cold and compares it",
+      "Tests.Unit: StatementCacheTests (bound, LRU per shard, concurrent stress with fixed seeds, hash collisions are no hit, verify mode catches a planted entry), StatementShapeKeyTests (what the key holds and never holds)"
+    ],
+    "personal_data_fields": [
+      "Tests.Conformance (conformance suites; run on SQLite locally, PostgreSQL and SQL Server through their wrappers in the test gate): ProtectedFieldTests (encrypt at the commit and open after the read for every supported type, columns without a plain value, a ciphertext moved to another row, column or tenant fails, a not-granted field never decrypted, subject change re-encrypts, erased state and IsErased, query refusals, no plain value in traces or errors), SearchableFieldTests (equality and membership by hash, normalization, unique index, two tenants), KeyProviderTests (providers, cache, invalidation, wrong and missing roots, unknown key ids), KeyRotationTests (root rotation, data-key rotation with compare-and-swap, resume, key check), KeyDestructionTests (a subject's key and a tenant's keys, hashes cleared, Retain and privacy fields kept, idempotent, second instance sees it)",
+      "Tests.Unit: ValueCodecTests, PlainFormTests, KeyWrapTests, KeySlotTests, KeyCacheTests, NormalizerTests, SearchHashTests, ProtectionRuntimeTests, ProtectionActivationTests (golden vectors of the value format, the key wrap, the hash and the plain forms; markers: no key or plain value in an exception), ContentCipherStreamTests (chunked file content: golden vectors, truncation, reordering, foreign chunks, flipped bits, 100 MB in bounded memory, a destroyed key is SPO1422)",
+      "Tests.Generators: ProtectionDiagnosticTests, ProtectionGenerationTests (SPO0108 to SPO0119), RetentionDiagnosticTests (SPO0170 to SPO0179 and the grammar twin of the model). Tests.Unit (descriptions, card P1.F17.1): RetentionPeriodTests, InventoryTests, RetentionActivationTests (SPO1470 to SPO1473). Tests.SQLite: TenantKeyFactoryTests. Tests.Hosting: ConfigurationReaderTests (the Keys section)",
+      "Limits (site/personal-data.md): the encrypted file content cipher is tested on streams only, file properties and stores are step F5d; no export, restriction or retention workflow (step F17); no audit values (step F15); no rehash when Searchable or Normalize changes; rotate roots when the tenant is quiet; erasure does not reach backups"
+    ],
+    "text_collations": [
+      "Tests.SQLite: DefaultCollationTests (model-wide default, per-property override, CheckOnly and migration with an authored rebuild, P1.F18.19)",
+      "Tests.SQLite: CollationTests (Croatian order, the Unicode order is total and stable, a unique index that ignores case refuses the same word in lower case, equality that ignores case, the DDL, the version record, CheckOnly of a column's collation, a changed version rebuilt or reported, refusals at activation, the case function, an application's connection)",
+      "Tests.Unit: TextCollationTests (order, case rule, names that are never SQL, unknown cultures and invariant globalization, the in-memory evaluator compares with the collation)",
+      "Migrations (card P1.F18.12 part 2): CollationMigrationTests and SqliteScaffoldGoldenTests (Tests.SQLite: replay, Migrate create and add column, the version record and check, the stamp, a collation the model does not declare, the tenant switch, the scaffolder), MigrationBuilderTests and StreamSnapshotTests (Tests.Unit), PostgreSqlMigrationRendererTests and SqlServerMigrationRendererTests (refused)",
+      "Order by a culture (card P1.F18.12 part 2): CollationOrderingTests and SqliteCollationGoldenTests (Tests.SQLite: Croatian order through OrderBy/ThenBy with a culture comparer on a column without a collation, descending, ignoring case, the invariant culture as unicode, overriding the column's collation, paging and First, a group key, refusals of an undeclared culture or case rule, a sort variant, other comparers, a comparer on a column that is not text, and injection cases for the collation name), PostgreSqlCollationGoldenTests and SqlServerCollationGoldenTests (COLLATE with the native collation since card P1.F18.20; on PostgreSQL an undeclared unicode order is refused)",
+      "PostgreSQL and SQL Server (card P1.F18.20): CollationConformanceTests on SQLite, PostgreSQL and SQL Server (Croatian order, the Unicode order, a unique index that ignores case, equality that ignores case but not accents, string matches that stay ordinal, CheckOnly of the created schema), PostgreSqlCollationsTests and SqlServerCollationsTests (the ICU statements and the Windows collation map, refusals, SPO1237), SqliteCollatedColumnGoldenTests, PostgreSqlCollatedColumnGoldenTests and SqlServerCollatedColumnGoldenTests, and the migration renderer tests of PostgreSQL and SQL Server"
+    ],
+    "audit_levels": [
+      "Tests.Conformance, run on SQLite by Tests.SQLite, also through the remote client (the PostgreSQL and SQL Server wrappers run in the LXC gate): AuditCommitTextTests (AuditReason and AuditCorrelationId per commit, refusals, a hook overrides); Tests.MiddleTier: RemoteAuditTextTests (the server checks the values of the wire)",
+      "Tests.Unit: AuditMetadataTests (levels, precedence, SPO1380), AuditHashTests (canonical format version 1 hex vectors), AuditOffsetViewTests (CreatedAtOffset/ModifiedAtOffset/DeletedAtOffset views and query refusal)",
+      "Tests.Generators: AuditAttributeAnalyzerTests (SPO0128, SPO0129, SPO0130)",
+      "Tests.PostgreSQL (run in the test gate): AuditGuardMigrationTests (the audit tables of an empty database created by Migrate have their guards)",
+      "Tests.PostgreSQL: AuditGuardTests (guard trigger SPO1381 refuses raw UPDATE/DELETE, allows one-time seq assignment and purge setting)",
+      "Tests.SqlServer (run in the test gate): SqlServerAuditGuardTests (guard trigger SPO1381 refuses raw UPDATE/DELETE with a typed error and rolls back, allows one-time seq assignment and the purge of its own transaction; one sealer per chain), SqlServerAuditGuardGoldenTests (trigger text, no server)",
+      "Tests.Conformance (SQLite locally; PostgreSQL and SQL Server wrappers in the test gate): AuditSchemaTests, AuditChangesTests, AuditValuesTests, AuditProtectedValueTests, AuditSecurityTests, AuditLinkTests, AuditOnBehalfTests, AuditCoverageTests, AuditReadQueryTests, AuditReadPathTests, AuditReaderTests, AuditTamperTests, AuditReconstructionTests, AuditCustomEntryTests"
+    ],
+    "delayed_properties": [
+      "Tests.Conformance, run on SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): DelayedPropertyTests (the default select list has no delayed column and a row with a 5 MB value loads without reading it, one statement for the first read and none after, LoadDelayed and LoadDelayedAsync, the list overload with one statement, a write without a read and its rollback, reload and refresh, strict mode SPO1033, filter, sort and projection of a delayed column, the original value SPO1450, a denied field never loaded, the read filter, the tenant, a key that looks like SQL, a nested ObjectSpace, a protected value opened on its load, a read-only object), IsolationMatrixTests (LoadDelayed stays in the cell)",
+      "Delayed with protected and searchable fields (card P1.F5e.8): DelayedProtectedTests (Tests.Conformance, run on SQLite; wrappers for PostgreSQL and SQL Server run in the test gate)",
+      "Tests.Generators: DelayedDiagnosticTests (the metadata flag, one test per error SPO0144 to SPO0149 in four languages); Tests.Unit: DelayedActivationTests (SPO1452, SPO1453)",
+      "Golden SQL per provider: SqliteGoldenSqlTests, PostgreSqlGoldenSqlTests and SqlServerGoldenSqlTests (delayed-query, delayed-select-by-key, delayed-projection, delayed-load)",
+      "Wired into earlier steps (card P1.F5e.5): AliasAndDelayedWiringTests (Tests.Conformance, run on SQLite; a nested copy of a not loaded slot loads it once through the root for every child and for the root, a nested write merges without a load, a denied slot stays not granted in the copy, a server change never loads or lists a value nobody read)",
+      "In an inheritance hierarchy (card P1.F5e.5): HierarchyAliasDelayedTests (Tests.Conformance, run on SQLite; every read of every class leaves out the delayed columns of the hierarchy, typed and boxed, by query and by key; the first read loads from the root table, a parent-table column or an own table; the list overload over several classes; write without read, rollback, reload, refresh, strict mode; the read filter of a class above, a denied field, the tenant; SPO1452 for a column name two sibling classes share), HierarchyAliasDelayedGenerationTests (the inherited flag), DelayedActivationTests; golden hierarchy-delayed-alias per provider",
+      "Delayed groups (card P1.F5e.6, experimental): DelayedGroupTests (Tests.Conformance, run on SQLite; the PostgreSQL and SQL Server wrappers run in the LXC gate), DelayedDiagnosticTests, golden delayed-group-load per provider"
+    ],
+    "alias_properties": [
+      "Tests.Conformance, run on SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): AliasPropertyTests (every boolean alias selects in Where, negated and combined the rows its property is true for in memory, with nulls and boundary values; the expansion is parameters and no text value, an injection-shaped constant stays data; an alias over a withheld field is refused as the field is; OrderBy, Select and a comparison with a value are SPO1456; PropertyChanged for the aliases of a changed input only; activation errors SPO1454, SPO1455, SPO1457)",
+      "Tests.Generators: AliasGenerationTests (the emitted metadata and trees, evaluated equal to the property, the grouped SpoAliasesOf override, incremental caching), AliasDiagnosticTests (one test per error SPO0150 to SPO0167 in four languages)",
+      "Wired into earlier steps (card P1.F5e.5): AliasAndDelayedWiringTests (Tests.Conformance, run on SQLite; text, JSON and lambda filters by every boolean alias give the rows of the property and the SQL of the LINQ form, in memory too; JSON round trip and every misuse a typed error; a withheld input is SPO1169; the read filter applies; OrderBy by an alias is SPO1456), SqliteAliasGoldenTests (alias-text-negated, alias-text-combined, alias-json-null-check)",
+      "In an inheritance hierarchy (card P1.F5e.5): HierarchyAliasDelayedTests (Tests.Conformance, run on SQLite; aliases of the root in queries of every class, a derived alias over fields of three tables, OfType before a derived alias and SPO1013 for a cast without it, a withheld inherited input, PropertyChanged along the chain, SPO1457 for a name one above), HierarchyAliasDelayedGenerationTests (inherited inputs, the chained SpoAliasesOf, inherited inputs under the rules of own ones); golden hierarchy-delayed-alias per provider"
+    ],
+    "repeated_statement_warning": [
+      "Tests.Conformance, run on SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): RepeatedStatementWarningTests (a loop over objects loaded one by one gives one warning naming the entity and the association, a batched loop none, a delayed property read on 20 objects names the property, the threshold from the option and 0 off, no value or key in a warning, one ObjectSpace counts for itself, no allocation without an active trace); Tests.Unit: RepeatedStatementWatchTests (once per text, bounded)"
+    ],
+    "compliance_helpers": [
+      "Tests.Conformance, run on SQLite (PostgreSQL and SQL Server wrappers run in the LXC gate): RetentionPolicyTests (P1.F17.2: append-only policy rows per company, precedence, backdate audit, Check four findings, subject state isolation), SubjectSetTests (P1.F17.3a: 1..3-hop subject sets, links, references only, unattributed excluded, snapshot isolation), SubjectExportTests (P1.F17.3b: JSON v1, field exclusions, erased export, adversarial isolation), SubjectEraseTests (P1.F17.4a: single-transaction final erase, rows kept, SPO1481, audit unreadable, rollback atomicity), SubjectRestrictionTests (P1.F17.4b: commit rule SPO1482 across paths/links/hooks/child/revert/bulk, system override audited, lift, state_version fast path), RetentionTests (P1.F17.5: company-specific periods, validity dates, erased/restricted handling, batched explicit erase with version+cutoff WHERE, no key destruction)",
+      "Tests.Unit: RetentionPeriodTests, InventoryTests, SubjectExportJsonWriterTests, RetentionCutoffTests",
+      "Tests.Generators: ProtectionDiagnosticTests (SPO0170-SPO0179)",
+      "Golden SQL per provider: SqliteGoldenSqlTests, PostgreSqlGoldenSqlTests and SqlServerGoldenSqlTests (personal-data-schema, subject-restriction-exists, retention-erase)"
+    ],
+    "views": [
+      "Tests.Generators: ViewGenerationTests, ViewDiagnosticTests (SPO0098 to SPO0107, [SpoView], SPOBaseView/SPOBaseView<TKey>, ISpoView<TSelf>.Define, [DefaultProperty], [SpoViewFilter], [SpoViewUnrestricted])",
+      "Tests.Unit: ViewActivationTests (SPO1337 to SPO1341), LiteralRenderingTests (dialect literal rendering and SQL injection payloads across SQLite, PostgreSQL and SQL Server)",
+      "Tests.Conformance, run on SQLite (the PostgreSQL and SQL Server wrappers run in the LXC gate): ViewDefinitionTests, ViewQueryTests (Query, FindObject, GetObjectByKey, ToPage, ToPageAfter, SpoFilter, OrderBy string, ToLookupList, chunked streaming, CreateServerCollection, writes refused SPO1390), ViewSecurityTests (hidden tenant/company columns, grouped company key SPO1391, joined company dropped-row rule, [SpoViewFilter]/ISpoQueryFilter/SPO1339, ISpoFieldAccess, [SpoViewUnrestricted]), ViewMigrationTests (ViewDefinitionHash, CreateView/DropView dependency order, Migrate replay, CheckOnly MissingView/ViewDiffers, script API, ISpoModule.DependsOnStreams SPO1392), ViewCheckOnlyTests (CheckOnly names a missing and a differing view with no DDL in the command log, expression column types per provider, the scaffolded script of new views run by hand), IsolationMatrixTests (view rows)",
+      "Provider golden and dialect tests (view-definitions, view-drops, view-script): SqliteViewGoldenTests, PostgreSqlViewGoldenTests, PostgreSqlViewSchemaTests, PostgreSqlDialectViewTests, SqlServerViewGoldenTests, SqlServerViewSchemaTests, SqlServerDialectViewTests; Tests.SQLite SchemaCheckOnceTests (the per-open token covers views)"
+    ]
+  },
+  "since": {
+    "source_generated_metadata": "0.1.0-alpha.1",
+    "objectspace_crud": "0.1.0-alpha.1",
+    "transactions": "0.1.0-alpha.1",
+    "optimistic_concurrency": "0.1.0-alpha.1",
+    "queries": "0.1.0-alpha.1",
+    "storage_formats": "0.1.0-alpha.1",
+    "column_mapping": "0.1.0-alpha.1",
+    "schema_check_only": "0.1.0-alpha.1",
+    "schema_migrations": "0.1.0-alpha.1",
+    "execution_context": "0.1.0-alpha.1",
+    "application_connection": "0.1.0-alpha.1",
+    "soft_delete": "0.1.0-alpha.1",
+    "sql_injection_regressions": "0.1.0-alpha.1",
+    "associations": "0.1.0-alpha.1",
+    "persistent_properties": "0.1.0-alpha.2",
+    "change_tracking": "0.1.0-alpha.2",
+    "lifecycle_hooks": "0.1.0-alpha.2",
+    "objectspace_events": "0.1.0-alpha.2",
+    "sync_async_cancellation": "0.1.0-alpha.2",
+    "readable_trace": "0.1.0-alpha.2",
+    "entity_id_build_check": "0.1.0-alpha.2",
+    "provider:sqlite": "0.1.0-alpha.1",
+    "provider:postgresql": "0.1.0-alpha.1",
+    "lazy_loading": "0.1.0-alpha.3",
+    "data_layer_configuration": "0.1.0-alpha.3",
+    "explicit_transactions": "0.1.0-alpha.3",
+    "row_locks": "0.1.0-alpha.3",
+    "sequential_numbers": "0.1.0-alpha.3",
+    "declared_indexes": "0.1.0-alpha.3",
+    "max_length": "0.1.0-alpha.3",
+    "security_seams": "0.1.0-alpha.3",
+    "tenant_company_mode": "0.1.0-alpha.3",
+    "global_query_filters": "0.1.0-alpha.3",
+    "raw_sql_read": "0.1.0-alpha.3",
+    "bulk_update_delete": "0.1.0-alpha.3",
+    "raw_sql_write": "0.1.0-alpha.3",
+    "commit_result": "0.1.0-alpha.3",
+    "query_cache": "0.1.0-alpha.3",
+    "inheritance_mapping": "0.1.0-alpha.4.1",
+    "complex_value_types": "0.1.0-alpha.4.1",
+    "list_helpers": "0.1.0-alpha.4.1",
+    "batched_inserts": "0.1.0-alpha.4.1",
+    "batched_updates_deletes": "0.1.0-alpha.4.1",
+    "text_collations": "0.1.0-alpha.4.1",
+    "middle_tier": "0.1.0-alpha.4.2"
+  },
+  "note": "Statuses are declarations, not validation. Do not treat planned features as available. Order: planned, specified, implemented, tested, provider-verified, release-ready. 'evidence' names the test classes that prove each tested feature; the repository validation checks that they exist. 'since' gives the first tagged build that carries a feature (providers as provider:<key>); a feature without an entry is in no build yet, and every page under site/ shows the matching 'Since' or 'Planned, not released yet' line (D-153). audit_basics stays planned: only CreatedAt/ModifiedAt are set (ObjectSpaceTests); there is no audit of who changed what. associations (D-83, step F5c) is tested on both providers: declaring with [SpoAssociation], [SpoKeyOf] and [SpoAggregated] (the reference property is the stored field; a collection or reference may also be written by hand with GetCollection, GetPropertyValue and SetPropertyValue, P1.F5c.9; SpoCollection<T>.AddNew() and the protected ObjectSpace accessor of an object create a child from a business method, P1.F5c.10 (AddNewTests); a reference may keep its target in a backing field of its own, filled when its owner loads with one batched keyed load per property, D-180 and card P1.F5c.12, proven by BackingFieldReferenceTests), reference comparisons in queries, live SpoCollection<T> collections, Include, Load and the one keyed-load path, aggregated children (AggregatedTests), many-to-many through a generated link table (ManyToManyTests), the guard in front of a real delete and cycles with an optional reference (DeleteGuardTests), joins and save order. lazy_loading is tested: a read loads, batched from the second touch over a load group, with UseExplicitLoading() as the strict mode. schema_migrations is tested for authoring, history, the runner (lock, apply, verify) and adoption on both providers (D-68); the migration scaffolder (card P1.F9.4b) writes the C# migration, the provider's SQL script and the next snapshot from the committed snapshot and refuses lossy changes; the script API for pending migrations of a live database (step F2c-2) and the [SpoBaseline] attribute are not built. execution_context, save_interceptor and application_connection are experimental extension points (CONN-01); the reshape may change or remove them (D-72). Reshape (D-72, D-74 to D-99): the new features are planned and not available. save_interceptor (D-79) stays tested until the step that removes it (F5); objectspace_crud changes shape in F5 (CommitChanges replaces SaveChanges, D-80). views remain planned (D-100): P1.F19.1 validates declarations and generates typed metadata and readers; database creation and querying are planned; stored_procedures stay in the later backlog (D-99). web_api is paused (D-72) and stays external-planned. availability_monitor (D-185, card P1.F9.6) is experimental: CheckAvailabilityAsync and a monitor per PostgreSQL or SQL Server data layer (a pooled open and SELECT 1 with a 5 second timeout; retries after 10, 20 and 30 seconds with an event before each; a check every 120 seconds; real calls feed the state; a generic host retries before it fails start with SPO1351), proven by the monitor tests on a fake clock in Tests.Unit, the layer and host tests (Tests.Unit, Tests.Hosting) and the conformance AvailabilityTests on SQLite, PostgreSQL and SQL Server (a closed port gives Unavailable with the error code and no connection detail). It is not in a tagged build. Not built: the middle-tier ping route and its client the remote check (card P1.F26.44), an ASP.NET Core health-check package, layers resolved at run time, and detection of a failure in the middle of a call (only a failed open feeds the monitor). update_scripts (D-187, card P1.F9.7) is experimental: ISpoUpdateScript (constant id, order, phase BeforeSchema or AfterSchema) and ISpoSeeder declared by a module; one update runs the before scripts, the schema migrations, the after scripts and the seeders; a script runs once per database (per tenant or company the application names with UseUpdateScopes) in one transaction with its run record in spo_update_script, and a failure rolls back and fails the update with the module and script id; a new database records its scripts as skipped; GetMigrationStatus lists pending scripts and RequireCurrent refuses while any is pending; the analyzer SPO0124 refuses a non-constant id; proven by UpdateScriptTests (Tests.Conformance, run on SQLite locally and on PostgreSQL and SQL Server in the test gate), UpdateScriptPlanTests (Tests.Unit) and UpdateScriptIdAnalyzerTests (Tests.Generators). It is not in a tagged build. Not built: GenerateScript (it does not exist yet; the pending list is in the migration status), stamping a tenant or company created after an update, and a lock that stops two instances from running one script at once (the loser finds the record). middle_tier (D-161, D-164, D-172, step F26) is experimental, since 0.1.0-alpha.4.2: the packages Frelis.SPO.MiddleTier (server) and Frelis.SPO.MiddleTier.Client in this repository, a remote ObjectSpace over HTTP and JSON (reads, commit with an idempotent request id and outcome question, named server actions, keyset cursors, member-path projections, an entity allowlist with operations, the application's own sign-in mapped to an identity, an exact model-fingerprint match, hardening limits and a closed error envelope). It is not marked tested because it is not complete and its evidence is not a single set of classes: the conformance suites run over the wire in Tests.Remote (the shared ObjectSpace suites against a remote ObjectSpace; skips that name a remote design reason or a fixture limit are listed in the test project and in site/middle-tier.md), the server in Tests.MiddleTier (the pipeline, the path check, hostile wire requests, the isolation matrix, allowlist cascades, the request log), the client in Tests.MiddleTier.Client (real HTTP round trips, answer checks, the outcome question), the sample in Tests.MiddleTier.Sample (samples/MiddleTier, JWT sign-in) and the client platforms in samples/MiddleTier.Platforms (trimmed and native AOT publish and Blazor WebAssembly checked by scripts, Android built and run on a phone by hand; not part of the solution build). Not built: OData and GraphQL (web_api), built-in users, login and the permission snapshot for client UIs (step F14), the tenant-host check, the server-mode collection and several query shapes remotely (see the limits list on site/middle-tier.md), a named or per-tenant data layer over the wire (one data layer per server), additive model compatibility (the fingerprint must match exactly), database-generated keys remotely (F20), file content (F5d), device binding and signed requests, gRPC, change notifications, offline sync and a client cache. Application items on the context (card P1.F26.45, in no tagged build): the server's UseContextItems adds items to each request's context, shared ones of a closed set of types reach the client read-only through the session answer, and the server never takes one from a client; proven by ContextItemsTests (Tests.MiddleTier.Client), ContextItemsPipelineTests (Tests.MiddleTier) and the sealed-context test of RemoteSecurityTests (Tests.Remote, run on SQLite locally). A local application cannot add items to a context sealed by the security service. Providers: the remote tests run on SQLite locally and on PostgreSQL and SQL Server in the test gate. audit_levels covers the audit trail of D-92; audit_basics stays the Basic level. persistent_properties is tested for three of the four property styles of D-76 (generated partial, backing field with SetPropertyValue, no backing field with GetPropertyValue/SetPropertyValue); the no-backing-field style is proven by generator and unit tests, not yet by an ObjectSpace round trip; the delayed style ([SpoDelayed], LoadDelayed) is not built (step F5e) and nothing here claims it. change_tracking (D-106) covers scalar properties: changes are noticed in the setter and a save writes only the changed columns; Rollback and Refresh come in step F5. entity_id_build_check (D-97, step F2c-1) catches duplicate entity ids across referenced assemblies at build time in a project that references the Core package directly (SPO0043, SPO0045); id_tooling (the spo-ids.json registry, IDE fixes, templates) stays planned. data_layer_configuration (D-85, D-113, step F9) is tested: the ObjectSpace factory with default and named data layers and module subsets, provider factories chosen by key, configuration through the experimental Hosting package (AddSpo, scoped ObjectSpaces, the startup check, the logging bridge) and migration status and migrate through the factory; remote mode is served by the middle tier packages (middle_tier, experimental). sqlserver stays planned in the providers list: the provider is being built (step F12: connection, activation checks, schema, migrations, reads and writes, constraint errors; the first half of the conformance suites has SQL Server wrappers) and joins the list only when the whole conformance suite is green on it. commit_result (D-80, step F11) is tested: CommitChanges returns SpoCommitResult, the server-change sink captures what the server side of a commit set, and the internal apply routine writes it to a client ObjectSpace; the wire format and the remote ObjectSpace that applies the answer to its tracked objects are the middle tier (middle_tier, since 0.1.0-alpha.4.2), and values the database fills on its own are not read back (step F20). query_cache (D-118 (2), step F6b) is tested for get-by-key on the typed row path only: the statement cache core and the cached select-by-key. Simple filters and FindObject are not cached by statement text yet; their cache comes with step F6 (the render cache, card F6b.3b), and nothing here claims it. text_collations (D-154, cards P1.F18.12 and P1.F18.20) is tested: [SpoCollation] with the Unicode order or a culture, optionally ignoring case; on SQLite with registered collations, the case function spo_lower and the ICU version record; on PostgreSQL as ICU collations of the schema (nondeterministic when ignoring case) and on SQL Server as Windows collations from a fixed list of cultures (another is SPO1237); the ICU version record and index rebuild are SQLite only. Migrations carry the collation on SQLite (CollationMigrationTests): a created table or an added column gets it, Migrate and the install stamp record the versions, the tenant and company switches keep it, and the scaffolder writes it and refuses a changed collation (a table rebuild, not built). A query sorts with a culture through LINQ OrderBy/ThenBy with a culture comparer (StringComparer.Create), rendered as COLLATE on SQLite, when the model declares that collation; PostgreSQL and SQL Server refuse it, and the text sort OrderBy(string) has no culture syntax. list_helpers (D-91, step F18) is tested for ToPage with a count or totals, ToPageAfter with a signed cursor, ToLookupList and SetReference by key, streaming with AsEnumerable and AsAsyncEnumerable (also in chunks with Include), the server-mode collection (CreateServerCollection with Sort, Filter, keyset neighbors and async access) and ToSqlString with its two analyzers; the PostgreSQL and SQL Server conformance wrappers of these tests run in the test gate, not in a local build, and all three providers stream row by row (SQL Server uses SequentialAccess). It is in tagged builds since 0.1.0-alpha.4.1. Not built: backward cursors, change notifications of single rows in the server-mode collection (it raises Reset only), alias names in the filter grammar (step F5e) and protected or searchable fields with a keyed-hash column, rotation and key check, destroying a subject's key and a tenant's keys, and the chunked file-content cipher on streams. Not built: file properties and stores (step F16)."
+}

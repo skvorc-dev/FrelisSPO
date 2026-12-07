@@ -1,0 +1,1 @@
+SELECT [Id] FROM [dbo].[SfTask] WHERE ((([Code] IN (@p0, @p1, @p2, @p3)) OR (([Title] = @p4 AND DATALENGTH([Title]) = DATALENGTH(@p4)) OR ([Title] = @p5 AND DATALENGTH([Title]) = DATALENGTH(@p5)))) OR ((([Branch] IS NOT NULL) AND ([Branch] IN (@p6))) OR ([Branch] IS NULL))) ORDER BY [Id] ASC

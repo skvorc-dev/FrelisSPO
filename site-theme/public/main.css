@@ -1,0 +1,14 @@
+/* FrankenSPO shared DocFX header extensions */
+:root { --frelis-accent: #14CFC4; }
+header .navbar-brand img, header nav img:not(.frelis-family-item img), .navbar-brand .logo { width:32px!important;height:32px!important;max-width:32px!important;max-height:32px!important;object-fit:contain; }
+.frelis-family-nav { position:relative;display:flex;align-items:center;flex:0 0 auto;z-index:1100; }
+.frelis-family-button { background:transparent;color:var(--bs-body-color);border:1px solid var(--bs-border-color);border-radius:8px;min-height:38px;padding:6px 11px;white-space:nowrap;cursor:pointer; }
+.frelis-family-button:hover,.frelis-family-button[aria-expanded=true] { background:var(--bs-tertiary-bg); }
+.frelis-family-button:focus-visible { outline:2px solid var(--frelis-accent);outline-offset:2px; }
+.frelis-family-short { display:none; }
+.frelis-family-menu { position:absolute;right:0;top:calc(100% + 8px);width:min(310px,calc(100vw - 24px));background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:12px;padding:7px;box-shadow:0 12px 28px #0003; }
+.frelis-family-menu[hidden] { display:none!important; }
+.frelis-family-item { display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 10px;border-radius:8px;color:var(--bs-body-color);text-decoration:none;white-space:normal; }
+.frelis-family-item:hover,.frelis-family-item:focus-visible,.frelis-current { background:var(--bs-tertiary-bg);color:var(--bs-body-color); }
+.frelis-family-item img { width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;object-fit:contain;flex-shrink:0; }
+@media(max-width:767px) { .frelis-family-long { display:none; }.frelis-family-short { display:inline; } .frelis-family-button { min-height:36px;padding:5px 8px; } header .frelis-header-brand { min-width:0;font-size:1rem;max-width:calc(100vw - 180px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; } .frelis-responsive-nav { display:flex!important;flex-wrap:wrap!important;align-items:center;column-gap:6px;row-gap:9px; } .frelis-search-host { order:20;flex-basis:100%!important;width:100%!important; } .frelis-search-host input { width:100%!important; } .frelis-family-menu { position:fixed;right:12px;left:auto;top:auto;margin-top:8px;transform:translateY(34px); } }

@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Text", "Amount", "Folder" FROM "QfNote" WHERE "Id" = @p0 AND ((("CreatedBy" IS NOT DISTINCT FROM @p1) AND ("Amount" < @p2)))

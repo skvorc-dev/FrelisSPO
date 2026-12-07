@@ -1,0 +1,1 @@
+SELECT [Id] FROM [dbo].[SfTask] WHERE ((1 = 0) OR ([Rank] IS NOT DISTINCT FROM @p0)) ORDER BY [Id] ASC

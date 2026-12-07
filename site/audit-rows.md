@@ -1,0 +1,66 @@
+# Writing audit rows in the same commit
+
+<!-- spo-feature: objectspace_events -->
+Since `0.1.0-alpha.2`
+
+> **Alpha API.** This page shows `0.1.0-alpha.2`. An audit trail with levels is planned as a built-in feature (D-92); until then this is how an application writes its own.
+
+The `Committing` event of an ObjectSpace is raised when a commit starts, before any hook and before any SQL. Its handler sees every
+object the commit will write and may create more objects in the same ObjectSpace. They are written by the same commit, so an audit
+row commits or rolls back together with the change it describes.
+
+**Experimental.** The events may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). The behaviour below is covered by `CommitEventIntentTests`, which runs on SQLite and PostgreSQL. All events are described on the [Events](events.md) page.
+
+```csharp
+[SpoEntity("8c2f4a6e-1b3d-4e5f-9a7b-2c4e6f8a0b31")]
+public partial class AuditRow : SPOBaseObject
+{
+    [SpoField(1)] public partial string Subject { get; set; } = "";
+    [SpoField(2)] public partial string Action { get; set; } = "";
+    [SpoField(3)] public partial string Who { get; set; } = "";
+}
+
+public static class Audit
+{
+    // Call it where the application opens an ObjectSpace: events belong to one ObjectSpace, not to the model.
+    public static void Attach(ISpoObjectSpace space) => space.Committing += (sender, e) =>
+    {
+        var own = (ISpoObjectSpace)sender!;
+        foreach (var obj in e.Pending)
+        {
+            // The audit rows of an earlier, failed attempt are still pending: do not audit them, or their subjects, again.
+            if (obj is AuditRow || e.Pending.OfType<AuditRow>().Any(row => row.Subject == obj.GetType().Name))
+                continue;
+            var row = own.CreateObject<AuditRow>();
+            row.Subject = obj.GetType().Name;
+            row.Action = own.IsNewObject(obj) ? "Insert" : own.IsObjectToDelete(obj) ? "Delete" : "Update";
+            row.Who = own.Context.UserId ?? "system";
+        }
+    };
+}
+
+using var space = model.OpenObjectSpace(connectionString, SpoExecutionContext.Create(b => b.UserId = "alice"));
+Audit.Attach(space);
+```
+
+What to know:
+
+- `e.Pending` is fixed when the event is raised: the objects the commit will write. Objects the handler creates are not in it, and
+  the handler is not raised again for them in the same commit.
+- The state readers tell what will happen to each object: `IsNewObject`, `IsObjectToDelete`, otherwise it is an update.
+  `GetOriginalValue(obj, propertyName)` gives the value a changed property had before. For the changed fields of one object with
+  their old and new values, subscribe to `ObjectSaving` instead: it is raised once per object, after the object's own `OnSaving`.
+- Objects created with `CreateObject` in the handler take the normal insert path and are written in the same transaction.
+- An exception thrown by the handler fails the commit: nothing is written. The objects it created stay tracked and pending, like
+  every other change after a failed commit, so a handler that runs again on the retry must not create them twice (the check in the
+  example). `Rollback()` drops them with the other changes.
+- A handler may read through the ObjectSpace and call `CreateObject` and `Delete`. `CommitChanges`, `Rollback`, `ReloadObject`,
+  `Refresh` and `Dispose` from a handler are refused with `SPO1085`.
+- An async commit raises the same event; a handler is ordinary sync code.
+- Audit times are stamped after the handlers ran. A handler sees the `CreatedAt` and `ModifiedAt` the application set (a default
+  where it set none). A time set through the entity's own code in a handler counts as supplied, so with
+  [KeepSuppliedAuditTimes](querying.md#keeping-supplied-audit-times) it is the one written.
+- A commit with nothing pending still raises `Committing`, with an empty `Pending`.
+- [Bulk statements](bulk.md) (`ExecuteUpdate`, `ExecuteDelete`) and [raw SQL writes](raw-sql.md#raw-sql-writes-executesql--executesqlasync) (`ExecuteSql`) run outside `CommitChanges` and do not raise `Committing` or `ObjectSaving`. Bulk calls stamp `ModifiedAt`/`ModifiedBy` or `DeletedAt`/`DeletedBy`, enforce `BulkAuditRowLimit` (`SPO1178`), and raise `ISpoObjectSpace.BulkExecuted` with the affected row count.
+
+Not covered: audit levels, who-changed-what reports, built-in per-row bulk/raw-write audit entries and retention. They belong to the planned audit trail (D-92, step F15). For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).

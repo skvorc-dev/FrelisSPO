@@ -1,0 +1,15 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+
+namespace Migrations;
+
+// This migration loses data. Read the steps marked below; when they are what you want, remove the comment around AllowDataLoss.
+[SpoMigration("app", 3, "DisableTenantMode" /*, AllowDataLoss = true */)]
+public sealed class DisableTenantMode : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        // Loses data: the tenant column is dropped. Refused while a table holds rows of more than one tenant.
+        m.DisableTenantMode("TenantId", ["TnCustomer", "TnTag", "TnOrder", "TnPassport", "TnCustomerTags"]);
+    }
+}

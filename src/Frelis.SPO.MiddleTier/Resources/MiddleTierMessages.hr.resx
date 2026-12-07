@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuthenticationMissing" xml:space="preserve">
+    <value>Srednjem sloju treba shema autentikacije: svaki zahtjev mora doći od prijavljenog korisnika. Dodajte prijavu aplikacije (na primjer AddAuthentication().AddJwtBearer()) prije MapSpoMiddleTier.</value>
+  </data>
+  <data name="IdentityMappingMissing" xml:space="preserve">
+    <value>Srednjem sloju treba MapIdentity: on iz provjerenog korisnika gradi korisnika, uloge, zakupca i tvrtke zahtjeva.</value>
+  </data>
+  <data name="AnonymousOutsideDevelopment" xml:space="preserve">
+    <value>AllowAnonymousInDevelopment radi samo u okruženju Development; ovo okruženje je '{0}'.</value>
+  </data>
+  <data name="ExposedClassUnknown" xml:space="preserve">
+    <value>Izložena klasa '{0}' nije entitet modela koji srednji sloj poslužuje.</value>
+  </data>
+  <data name="ExposedSecurityTable" xml:space="preserve">
+    <value>Srednji sloj odbija izložiti '{0}': korijen njezine hijerarhije je sigurnosna tablica, a sigurnosne tablice se nikad ne poslužuju na daljinu.</value>
+  </data>
+  <data name="MiddleTierNotAdded" xml:space="preserve">
+    <value>MapSpoMiddleTier treba AddSpoMiddleTier na kolekciji servisa.</value>
+  </data>
+  <data name="DefaultLayerMissing" xml:space="preserve">
+    <value>Srednji sloj poslužuje zadani podatkovni sloj, a AddSpo nije registrirao nijedan.</value>
+  </data>
+  <data name="RequestLogMissing" xml:space="preserve">
+    <value>Srednji sloj treba dnevnik zahtjeva za svoju rutu za commit: pozovite UseMiddleTierRequestLog() na SpoModelBuilderu posluženog modela kako bi njegove migracije stvorile sistemsku tablicu spo_requests.</value>
+  </data>
+  <data name="CursorKeysMissing" xml:space="preserve">
+    <value>Srednji sloj potpisuje keyset kursore ključevima kursora podatkovnog sloja, a u okruženju '{0}' nijedan nije postavljen (slučajni ključ procesa uzrokovao bi neuspjeh kursora na drugoj instanci poslužitelja ili nakon ponovnog pokretanja). Pozovite UseCursorKeys na SpoHostingOptions ili SpoModelBuilder s jednom do osam tajni od 32 do 1 024 bajta.</value>
+  </data>
+  <data name="ActionNameInvalid" xml:space="preserve">
+    <value>Naziv serverske akcije mora počinjati ASCII slovom i nastaviti se s najviše 63 ASCII slova, znamenke, podvlake, točke ili crtice.</value>
+  </data>
+  <data name="ActionNameMapped" xml:space="preserve">
+    <value>Serverska akcija '{0}' već je registrirana.</value>
+  </data>
+  <data name="ActionPolicyMissing" xml:space="preserve">
+    <value>Serverska akcija '{0}' nema politiku autorizacije: proslijedite MapActionu naziv ASP.NET Core politike autorizacije.</value>
+  </data>
+  <data name="AuthorizationMissing" xml:space="preserve">
+    <value>Srednji sloj registrira serverske akcije, ali nijedna usluga autorizacije nije registrirana: pozovite AddAuthorization() i dodajte politike koje akcije navode.</value>
+  </data>
+  <data name="ActionPolicyUnknown" xml:space="preserve">
+    <value>Serverska akcija '{0}' navodi politiku autorizacije '{1}', koja nije registrirana: dodajte je s AddAuthorization().</value>
+  </data>
+  <data name="ActionTypeIsEntity" xml:space="preserve">
+    <value>Serverska akcija '{0}' odbija tip '{1}': argumenti i rezultat akcije su tipovi za prijenos podataka, nikad klasa entiteta ni tip koji je sadrži.</value>
+  </data>
+  <data name="ActionTypeUnknown" xml:space="preserve">
+    <value>Serverska akcija '{0}' treba tip '{1}' u JSON kontekstu proslijeđenom MapActionu: dodajte ga s [JsonSerializable].</value>
+  </data>
+  <data name="MiddleTierAlreadyAdded" xml:space="preserve">
+    <value>AddSpoMiddleTier je već pozvan za ovu kolekciju usluga; pozovite ga jednom i postavite sve opcije u njegovoj konfiguracijskoj akciji.</value>
+  </data>
+  <data name="SecurityServiceMissing" xml:space="preserve">
+    <value>Posluženi model koristi sigurnost (UseSecurity), ali za njega nije stvoren sigurnosni servis (SPO1370). Stvorite ga pomoću SpoSecurity.Create ili ga registrirajte pomoću AddSpoSecurity prije pokretanja srednjeg sloja.</value>
+  </data>
+  <data name="ContextItemKeyInvalid" xml:space="preserve">
+    <value>Ključ '{0}' stavke konteksta nije dopušten (SPO1245): ključ ima od 1 do 128 znakova, nije prazan i ne počinje s 'spo.'.</value>
+  </data>
+  <data name="ContextItemTypeRefused" xml:space="preserve">
+    <value>Stavka konteksta '{0}' ne može se podijeliti s klijentom (SPO1245). Dijeljena vrijednost je bool, int, long, decimal, string, Guid, DateTimeOffset ili DateOnly, ili HashSet, FrozenSet ili ImmutableHashSet vrijednosti string, Guid ili int sa zadanim (ordinalnim) usporednikom, bez vrijednosti null.</value>
+  </data>
+  <data name="SharedItemsTooLarge" xml:space="preserve">
+    <value>Dijeljene stavke konteksta prelaze ograničenje kod '{0}' (SPO1246): najviše {1} stavki i {2} bajtova, vrijednost opcije MaxSharedItemBytes.</value>
+  </data>
+</root>

@@ -1,0 +1,1 @@
+SELECT "Id" FROM "SfTask" WHERE (0 OR ("Rank" IS $p0)) ORDER BY "Id" ASC NULLS FIRST

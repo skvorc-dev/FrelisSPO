@@ -1,0 +1,49 @@
+name: Comparison correction
+description: Report an inaccuracy or outdated cell in the ORM feature comparison table
+title: "docs(comparison): "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every non-`not verified` cell in `docs/compatibility/comparison.json` must be backed by a link to the product's current official documentation.
+  - type: input
+    id: product
+    attributes:
+      label: Product
+      placeholder: e.g. EF Core, Dapper, linq2db, NHibernate, RepoDB, FreeSql, SqlSugar, NPoco, FrankenSPO
+    validations:
+      required: true
+  - type: input
+    id: feature
+    attributes:
+      label: Section and feature row
+      placeholder: e.g. Querying / Eager loading (Include)
+    validations:
+      required: true
+  - type: dropdown
+    id: proposed_value
+    attributes:
+      label: Proposed value
+      options:
+        - "yes"
+        - "partly"
+        - "no"
+        - "not applicable"
+        - "not verified"
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: Official documentation URL supporting the correction
+      placeholder: https://...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Explanation / note
+      description: Explain what is inaccurate and, for "partly", which part is supported or missing.
+    validations:
+      required: true

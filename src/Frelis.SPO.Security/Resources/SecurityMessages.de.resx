@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
+    <value>UseSecurity mit ExternalIdentity() lässt sich nicht mit {0} kombinieren: Bei externer Identität gibt es keine eingebauten Benutzer, also hat eine Option dafür nichts, worauf sie wirken könnte. Entfernen Sie eines von beiden.</value>
+  </data>
+  <data name="AlreadyConfigured" xml:space="preserve">
+    <value>UseSecurity wurde an diesem Modell-Builder schon aufgerufen. Rufen Sie es einmal auf und setzen Sie alle Optionen in seiner Konfigurationsaktion.</value>
+  </data>
+  <data name="UserTypeConflict" xml:space="preserve">
+    <value>UserType&lt;T&gt;() wurde mit '{0}' und mit '{1}' aufgerufen: Ein Modell hat eine Benutzerklasse.</value>
+  </data>
+  <data name="CompanyWithoutCompanyMode" xml:space="preserve">
+    <value>Das Modell hat keinen Firmenmodus, daher muss die Firma dieser Sicherheitszeile der leere Schlüssel sein.</value>
+  </data>
+  <data name="IdentityInvalid" xml:space="preserve">
+    <value>Die Identität kann nicht zu einem Sicherheitskontext versiegelt werden (SPO1296): {0} ist leer, zu lang, ein leerer Schlüssel, fehlt im Mandantenmodus oder wurde ohne Firmenmodus angegeben. Der Wert wird nicht angezeigt.</value>
+  </data>
+  <data name="CompanyNotAllowed" xml:space="preserve">
+    <value>Die Firma gehört nicht zu den Firmen, die dieser Benutzer verwenden darf (SPO1297).</value>
+  </data>
+  <data name="ContextRefused" xml:space="preserve">
+    <value>Für diesen Benutzer kann kein Sicherheitskontext ausgestellt werden (SPO1298): Der Benutzer ist unbekannt oder inaktiv, oder der Sicherheitsstempel ist nicht mehr aktuell.</value>
+  </data>
+  <data name="NoSecurity" xml:space="preserve">
+    <value>Die Modelldefinition hat keine Sicherheit (SPO1299): Rufen Sie UseSecurity am Modell-Builder auf, bevor Sie den Sicherheitsdienst erstellen.</value>
+  </data>
+  <data name="FactoryRequired" xml:space="preserve">
+    <value>Der Sicherheitsdienst eines Modells mit eingebauten Benutzern braucht die ObjectSpace-Factory (SPO1299): Er liest den Benutzer in einem System-ObjectSpace.</value>
+  </data>
+  <data name="WrongModeExternal" xml:space="preserve">
+    <value>Dieses Modell hat eine externe Identität ohne Benutzertabelle (SPO1299): Versiegeln Sie die Identität mit CreateContext, nicht mit CreateContextAsync.</value>
+  </data>
+  <data name="WrongModeBuiltIn" xml:space="preserve">
+    <value>Dieses Modell hat eingebaute Benutzer (SPO1299): Stellen Sie den Kontext mit CreateContextAsync aus, nicht mit CreateContext, das für eine externe Identität gedacht ist.</value>
+  </data>
+  <data name="NameBlank" xml:space="preserve">
+    <value>Der Name eines Benutzers oder einer Rolle darf nicht leer sein (SPO1305).</value>
+  </data>
+  <data name="CodeRoleLocked" xml:space="preserve">
+    <value>Eine im Code definierte Rolle kann nicht über Daten geändert oder gelöscht werden, und eine Datenrolle kann sich nicht als im Code definiert ausgeben (SPO1301). Ändern Sie die Definition im Code; die nächste Aussaat ersetzt die Kopie des Mandanten.</value>
+  </data>
+  <data name="RoleCycle" xml:space="preserve">
+    <value>Diese Kante impliziter Rollen würde eine Rolle sich selbst implizieren lassen, direkt oder über andere Rollen (SPO1302). Es wurde keine Kante geschrieben.</value>
+  </data>
+  <data name="TenantMismatch" xml:space="preserve">
+    <value>Der Mandant dieser Sicherheitseinstellungen oder Versionszeile ist nicht der Mandant des Ausführungskontexts oder wurde geändert (SPO1304).</value>
+  </data>
+  <data name="RoleDefinitionInvalid" xml:space="preserve">
+    <value>Die im Code definierten Rollen sind ungültig (SPO1303): {0}</value>
+  </data>
+  <data name="RoleNameInvalid" xml:space="preserve">
+    <value>ein Rollenname ist leer oder länger als 250 Zeichen.</value>
+  </data>
+  <data name="RoleNameRepeated" xml:space="preserve">
+    <value>die Rolle '{0}' ist zweimal definiert.</value>
+  </data>
+  <data name="RoleImpliesUnknown" xml:space="preserve">
+    <value>die Rolle '{0}' impliziert '{1}', die nicht im Code definiert ist.</value>
+  </data>
+  <data name="RoleImpliesCycle" xml:space="preserve">
+    <value>die Rolle '{0}' impliziert sich selbst, direkt oder über andere Rollen.</value>
+  </data>
+  <data name="SeedNeedsFactory" xml:space="preserve">
+    <value>Das Aussäen von Rollen braucht die ObjectSpace-Factory (SPO1299): sie schreibt die Rollen des Mandanten in einem System-ObjectSpace. Übergeben Sie die Factory an SpoSecurity.Create.</value>
+  </data>
+  <data name="TraceRoleUnknown" xml:space="preserve">
+    <value>Ein Rollenname des Ausführungskontexts passt zu keiner Rolle des Mandanten und gewährt nichts: '{0}'.</value>
+  </data>
+  <data name="SecurityDataDenied" xml:space="preserve">
+    <value>Sicherheitsdaten (Benutzer, Rollen, Regeln, Berechtigungen und Einstellungen) kann nur eine administrative Rolle oder die Operation 'security.manage' ändern (SPO1306).</value>
+  </data>
+  <data name="AdministratorRequired" xml:space="preserve">
+    <value>Eine administrative Rolle zuzuweisen oder zu implizieren, eine Rolle administrativ zu machen und 'security.manage' zu erteilen erfordert eine administrative Rolle (SPO1307).</value>
+  </data>
+  <data name="OperationGrantNameInvalid" xml:space="preserve">
+    <value>Der Name einer Operation hat höchstens 128 Zeichen aus a-z, 0-9, '.', '_' und '-' (SPO1308).</value>
+  </data>
+  <data name="RuleOperationsRejected" xml:space="preserve">
+    <value>Die Operationen einer Regel sind eine nicht leere Menge bekannter Operationen; eine Mitgliedsberechtigung erlaubt nur Lesen und Schreiben (SPO1309).</value>
+  </data>
+  <data name="RoleNameCaseConflict" xml:space="preserve">
+    <value>Ein Rollenname darf sich von einer anderen Rolle des Mandanten nicht nur durch Groß- und Kleinschreibung unterscheiden (SPO1310).</value>
+  </data>
+  <data name="RuleOperationsInvalid" xml:space="preserve">
+    <value>Die Rolle '{0}' gewährt für '{1}' keine oder eine unbekannte Operation.</value>
+  </data>
+  <data name="FieldAccessInvalid" xml:space="preserve">
+    <value>Die Rolle '{0}' gewährt für '{1}.{2}' weder Lesen noch Schreiben oder mehr als Lesen und Schreiben.</value>
+  </data>
+  <data name="OperationNameInvalid" xml:space="preserve">
+    <value>Die Rolle '{0}' nennt eine Operation außerhalb der Grammatik: höchstens 128 Zeichen aus a-z, 0-9, '.', '_' und '-'.</value>
+  </data>
+  <data name="RuleCriteriaNotStorable" xml:space="preserve">
+    <value>Die Kriterien der Rolle '{0}' für '{1}' lassen sich nicht als Filter speichern.</value>
+  </data>
+  <data name="RuleClassUnknown" xml:space="preserve">
+    <value>Die Rolle '{0}' nennt die Klasse '{1}', die das Modell nicht hat.</value>
+  </data>
+  <data name="RuleFieldUnknown" xml:space="preserve">
+    <value>Die Klasse '{0}' hat kein Feld '{1}' für eine Regel oder einen Schutz.</value>
+  </data>
+  <data name="FieldSelectorInvalid" xml:space="preserve">
+    <value>Ein Feld wird als einfache Eigenschaft der Klasse gewählt, zum Beispiel e =&gt; e.Salary.</value>
+  </data>
+  <data name="TraceRuleBroken" xml:space="preserve">
+    <value>Eine Regel gewährt nichts: {0} in {1} (Rolle '{2}').</value>
+  </data>
+  <data name="RulesNeedFactory" xml:space="preserve">
+    <value>Das Lesen der Regeln eines Mandanten braucht die ObjectSpace-Factory (SPO1299): Sie liest sie in einem System-ObjectSpace. Übergeben Sie die Factory an SpoSecurity.Create.</value>
+  </data>
+  <data name="ContextExpired" xml:space="preserve">
+    <value>Der Sicherheitskontext ist nicht mehr gültig: Der Benutzer wurde deaktiviert oder seine Sicherheitsdaten haben sich geändert. Melden Sie den Benutzer neu an und stellen Sie einen neuen Kontext aus (SPO1311).</value>
+  </data>
+  <data name="RoleEdgeImmutable" xml:space="preserve">
+    <value>Eine gespeicherte Rollenimplikation kann nicht auf eine andere Rolle umgelenkt werden (SPO1303). Löschen Sie die Kante und legen Sie stattdessen eine neue an.</value>
+  </data>
+  <data name="AssignmentUserImmutable" xml:space="preserve">
+    <value>Eine gespeicherte Rollenzuweisung oder Unternehmenszuordnung kann nicht auf einen anderen Benutzer verschoben werden (SPO1346). Löschen Sie den Eintrag und legen Sie stattdessen einen neuen an.</value>
+  </data>
+  <data name="SecurityVersionInvalid" xml:space="preserve">
+    <value>Die Sicherheitsversionszeile eines Mandanten kann nicht gelöscht werden, ihr Zähler muss beim Einfügen mindestens 1 sein und darf nur wachsen (SPO1347).</value>
+  </data>
+</root>

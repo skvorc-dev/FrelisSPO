@@ -1,0 +1,14 @@
+_site/
+artifacts/
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+**/LOCAL.md
+**/settings.local.json
+BenchmarkDotNet.Artifacts/
+
+# Python bytecode
+__pycache__/
+*.pyc

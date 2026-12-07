@@ -1,0 +1,288 @@
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Resources;
+using Frelis.SPO.Core.Sql;
+
+namespace Frelis.SPO.Core.ObjectSpace;
+
+/// <summary>
+/// The query-filter seam of one ObjectSpace (D-88, card P1.F10.7): the registered <see cref="ISpoQueryFilter"/>s asked once per entity type
+/// and operation, their answers checked against the entity, ANDed and rendered to the neutral predicate the SQL renderer takes. The named
+/// global filters of a class (D-128, card P1.F10.7b) are the first part of its read restriction, in front of the seam's own filters.
+/// </summary>
+/// <remarks>
+/// Only <see cref="RowScope"/> reads it, so the seam joins the one filter pipeline behind the tenant and company scope. The rendered
+/// predicate is kept with the answer: the context of an ObjectSpace does not change. A filter that cannot be rendered on the provider
+/// fails the statement (SPO1013) and is asked again by the next one, which fails the same way; nothing is evaluated in memory.
+/// <para>
+/// A global filter restricts reads only, never an update or a delete of an object the ObjectSpace holds. A query may leave out the ones its
+/// declaration allows (<c>IgnoreFilter</c>); the answer for such a query is kept under the sorted names it ignores. The tenant, the company
+/// and the registered filters are never left out.
+/// </para>
+/// </remarks>
+internal sealed class QueryFilterSeam
+{
+    private readonly SpoModel model;
+    private readonly ISpoExecutionContext context;
+    private readonly Func<ISqlDialect?> dialect;
+    // The ObjectSpace the seam belongs to, for a filter that reads what the ObjectSpace knows (ISpoSpaceQueryFilter); null in the tests that build a seam alone.
+    private readonly ISpoObjectSpace? space;
+    private readonly Dictionary<(EntityInfo Info, SpoOperation Operation, string? Ignored), SpoPredicate?> answers = [];
+    private readonly Lock gate = new();
+    // The registered filters behind each answer, without the global filters, for the write gate's checks in memory (card P1.F10.8).
+    private readonly Dictionary<(EntityInfo Info, SpoOperation Operation), SpoFilter[]> sources = [];
+    // The part of each class alone, without the classes above and below it in a hierarchy (card P1.F2b.10).
+    private readonly Dictionary<(EntityInfo Info, SpoOperation Operation), (SpoPredicate? Predicate, SpoFilter[] Filters)> owns = [];
+
+    // The restriction a keyed write of an object of a hierarchy class carries, per class and operation (card P1.F2b.13).
+    private readonly Dictionary<(EntityInfo Info, SpoOperation Operation), SpoPredicate?> chains = [];
+
+    private QueryFilterSeam(SpoModel model, ISpoExecutionContext context, Func<ISqlDialect?> dialect, ISpoObjectSpace? space)
+    {
+        this.space = space;
+        this.model = model;
+        this.context = context;
+        this.dialect = dialect;
+    }
+
+    /// <summary>The seam of an ObjectSpace of <paramref name="model"/>, or null when its data layer has no query filter and no class a global filter.</summary>
+    /// <param name="model">The model with the layer's filters.</param>
+    /// <param name="context">The ObjectSpace's checked context.</param>
+    /// <param name="dialect">The dialect of the ObjectSpace's connection, read when a filter is first rendered.</param>
+    /// <param name="space">The ObjectSpace, handed to filters that implement <see cref="ISpoSpaceQueryFilter"/>.</param>
+    public static QueryFilterSeam? For(SpoModel model, ISpoExecutionContext context, Func<ISqlDialect?> dialect, ISpoObjectSpace? space = null) =>
+        model.QueryFilters.Count == 0 && !model.HasGlobalFilters ? null : new(model, context, dialect, space);
+
+    /// <summary>
+    /// Forgets every answer, so the next statement asks the filters again (card P1.F14.6b): the security package's commit re-check calls it when it installs newer
+    /// knowledge of the context, which the filters read.
+    /// </summary>
+    public void Forget()
+    {
+        lock (gate)
+        {
+            answers.Clear();
+            sources.Clear();
+            owns.Clear();
+            chains.Clear();
+            readGrants.Clear();
+        }
+    }
+
+    /// <summary>The restriction on the rows of <paramref name="table"/>'s entity for <paramref name="operation"/>; null for none or for a table that is no entity's.</summary>
+    /// <param name="table">The table.</param>
+    /// <param name="operation">The operation.</param>
+    /// <param name="ignored">The names of the global filters the query leaves out, sorted, for a read of the query's own entity; null for none.</param>
+    /// <remarks>
+    /// Card P1.F2b.10: the view or the joined read of a class of a hierarchy gets the class's whole restriction (see
+    /// <see cref="For(EntityInfo, SpoOperation, IReadOnlyList{string}?)"/>). One stored table of a hierarchy gets the filters of the class
+    /// that owns the table alone; the keyed write of an object of a hierarchy does not ask it (card P1.F2b.13, <see cref="ForKeyedWrite"/>).
+    /// </remarks>
+    public SpoPredicate? For(SchemaTable table, SpoOperation operation, IReadOnlyList<string>? ignored = null)
+    {
+        if (model.EntityOfTable(table) is not { } info)
+            return null;
+        if (info.Levels is null || ReferenceEquals(table, info.Table) || table.Shape is not null)
+            return For(info, operation, ignored);
+        return Render(info, operation, operation == SpoOperation.Read && ignored is { Count: > 0 } ? ignored : null, null);
+    }
+
+    /// <summary>The restriction on the rows of <paramref name="info"/> for <paramref name="operation"/>, or null.</summary>
+    /// <remarks>
+    /// Card P1.F2b.10: for a class of a hierarchy, the filters of the class and of every class above it restrict all its rows, and the
+    /// filters of each class below it restrict only that class's rows, behind its type condition (<c>NOT spo_type IN (…) OR filter</c>).
+    /// A query that leaves out global filters leaves out only the ones of the class it reads.
+    /// </remarks>
+    public SpoPredicate? For(EntityInfo info, SpoOperation operation, IReadOnlyList<string>? ignored = null)
+    {
+        // Only a read is restricted by a global filter, so only a read has a different answer when one is left out.
+        var key = (info, operation, operation == SpoOperation.Read && ignored is { Count: > 0 } ? string.Join('\u001f', ignored) : null);
+        lock (gate)
+        {
+            if (answers.TryGetValue(key, out var known))
+                return known;
+        }
+        var used = key.Item3 is null ? new List<SpoFilter>() : null;
+        var rendered = info.Levels is null
+            ? Render(info, operation, key.Item3 is null ? null : ignored, used)
+            : Hierarchy(info, operation, key.Item3 is null ? null : ignored, used);
+        lock (gate)
+        {
+            answers[key] = rendered;
+            if (used is not null)
+                sources[(info, operation)] = [.. used];
+        }
+        return rendered;
+    }
+
+    /// <summary>
+    /// The registered query filters of <paramref name="info"/> for <paramref name="operation"/>, without the class's global filters: for
+    /// the write gate (card P1.F10.8), which evaluates them in memory against one object. A global filter is not a security rule and does
+    /// not restrict writes (D-128), so it is not among them. Empty for none. Each filter is asked only once. For a class of a hierarchy the filters of the classes above it come first (card P1.F2b.10).
+    /// </summary>
+    public IReadOnlyList<SpoFilter> Filters(EntityInfo info, SpoOperation operation)
+    {
+        For(info, operation);
+        lock (gate)
+            return sources.TryGetValue((info, operation), out var used) ? used : [];
+    }
+
+    /// <summary>
+    /// The restriction of a keyed write (update, soft delete, restore, delete) of an object of the hierarchy class <paramref name="info"/>
+    /// (card P1.F2b.13): the filters of <paramref name="operation"/> of the class and of every class above it, never those of the classes
+    /// below it, which restrict their own rows only. Null when no filter applies.
+    /// </summary>
+    /// <remarks>
+    /// The row is the class's own, so the answer carries no type condition of the classes below. It is one instance per class and operation,
+    /// which the row scope keeps its statements for.
+    /// </remarks>
+    public SpoPredicate? ForKeyedWrite(EntityInfo info, SpoOperation operation)
+    {
+        lock (gate)
+        {
+            if (chains.TryGetValue((info, operation), out var known))
+                return known;
+        }
+        SpoPredicate? combined = null;
+        foreach (var above in model.AncestorsOf(info))
+            if (Render(above, operation, null, null) is { } predicate)
+                combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
+        lock (gate)
+            return chains.TryAdd((info, operation), combined) ? combined : chains[(info, operation)];
+    }
+
+    private readonly Dictionary<EntityInfo, bool> readGrants = [];
+
+    /// <summary>
+    /// Whether the context may read <paramref name="info"/> at all (D-178 (1)): false when a filter that implements <see cref="ISpoSpaceQueryFilter"/> says so.
+    /// Asked once per class and kept, like the filters' answers; always true for a system ObjectSpace.
+    /// </summary>
+    public bool GrantsRead(EntityInfo info)
+    {
+        if (context.IsSystem || space is null)
+            return true;
+        lock (gate)
+        {
+            if (readGrants.TryGetValue(info, out var known))
+                return known;
+        }
+        var granted = true;
+        foreach (var source in model.QueryFilters)
+            if (source is ISpoSpaceQueryFilter withSpace && !withSpace.GrantsRead(info.Metadata, Ready(space), space))
+                granted = false;
+        lock (gate)
+            readGrants[info] = granted;
+        return granted;
+    }
+
+    // Card P1.F14.6: a filter that reads what the ObjectSpace knows of its context is asked after the ObjectSpace's first database call has refreshed that
+    // knowledge; a sync call reaches the seam before it opens its connection (the plan key of FindObject, for one), so the seam opens it first.
+    private ISpoExecutionContext Ready(ISpoObjectSpace target)
+    {
+        (target as SpoObjectSpace)?.EnsureContextKnown();
+        return context;
+    }
+
+    /// <summary>Whether any filter restricts <paramref name="info"/> for any operation: such a class is read and written without typed row access.</summary>
+    public bool Restricts(EntityInfo info) =>
+        For(info, SpoOperation.Read) is not null || For(info, SpoOperation.Update) is not null || For(info, SpoOperation.Delete) is not null;
+
+    // The restriction of a class of a hierarchy (card P1.F2b.10). Fail closed: a filter declared for any class whose rows the statement can
+    // return takes part, never only the one of the class that owns the table.
+    private SpoPredicate? Hierarchy(EntityInfo info, SpoOperation operation, IReadOnlyList<string>? ignored, List<SpoFilter>? used)
+    {
+        SpoPredicate? combined = null;
+        foreach (var above in model.AncestorsOf(info))
+            if (Render(above, operation, ReferenceEquals(above, info) ? ignored : null, used) is { } predicate)
+                combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
+        foreach (var below in model.ClassesOf(info))
+        {
+            if (ReferenceEquals(below, info) || below.Table.TypeFilter is not { } type || Render(below, operation, null, null) is not { } own)
+                continue;
+            var conditioned = new SpoOrPredicate(new SpoNotPredicate(type), own);
+            combined = combined is null ? conditioned : new SpoAndPredicate(combined, conditioned);
+        }
+        return combined;
+    }
+
+    // A class of a hierarchy takes part in the answers of the classes above and below it; its own part is asked once (card P1.F2b.10).
+    private SpoPredicate? Render(EntityInfo info, SpoOperation operation, IReadOnlyList<string>? ignored, List<SpoFilter>? used)
+    {
+        if (ignored is not null)
+            return RenderOwn(info, operation, ignored, used);
+        (SpoPredicate? Predicate, SpoFilter[] Filters) own;
+        lock (gate)
+            own = owns.TryGetValue((info, operation), out var known) ? known : default;
+        if (own.Filters is null)
+        {
+            var filters = new List<SpoFilter>();
+            own = (RenderOwn(info, operation, null, filters), [.. filters]);
+            lock (gate)
+                owns[(info, operation)] = own;
+        }
+        used?.AddRange(own.Filters);
+        return own.Predicate;
+    }
+
+    private SpoPredicate? RenderOwn(EntityInfo info, SpoOperation operation, IReadOnlyList<string>? ignored, List<SpoFilter>? used)
+    {
+        SpoPredicate? combined = null;
+        if (operation == SpoOperation.Read)
+            foreach (var global in info.GlobalFilters)
+            {
+                if (ignored is not null && ignored.Contains(global.Name, StringComparer.Ordinal))
+                    continue;
+                var predicate = FilterRenderer.Render(global.Filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity);
+                combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
+            }
+        // A system ObjectSpace skips the registered query filters, a security seam (card P1.F10.10); the named global filters of the
+        // classes are part of the model, like soft delete, and stay.
+        // A view marked [SpoViewUnrestricted] opts out of registered query filters too (card P1.F19.4); tenant and company isolation stay.
+        if (context.IsSystem || info.ViewUnrestrictedReason is not null)
+            return combined;
+        foreach (var source in model.QueryFilters)
+        {
+            var answer = source is ISpoSpaceQueryFilter withSpace && space is not null ? withSpace.FilterFor(info.Metadata, operation, Ready(space), space) : source.FilterFor(info.Metadata, operation, context);
+            if (answer is null && info.IsView && info.GlobalFilters.Count == 0 && info.ViewSourceEntities is { Count: > 0 } viewSources)
+            {
+                // Fail closed (card P1.F19.4): if a registered query filter restricts a source entity of the view and gave no rule for the view, hide all rows.
+                foreach (var src in viewSources)
+                {
+                    var srcAnswer = source is ISpoSpaceQueryFilter ws && space is not null ? ws.FilterFor(src.Metadata, operation, Ready(space), space) : source.FilterFor(src.Metadata, operation, context);
+                    if (srcAnswer is not null)
+                    {
+                        answer = SpoFilter.False;
+                        break;
+                    }
+                }
+            }
+            if (answer is not { } filter)
+                continue;
+            Check(source, filter, info);
+            var predicate = FilterRenderer.Render(filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity);
+            used?.Add(filter);
+            combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
+        }
+        return combined;
+    }
+
+    // The renderer matches fields by name (card P1.F10.6a), so a filter built for another entity would read the wrong columns. A filter
+    // over one of FrankenSPO's base classes (a rule on CreatedBy for every class) fits any entity whose table has its fields.
+    private static void Check(ISpoQueryFilter source, SpoFilter filter, EntityInfo info)
+    {
+        if (BuiltFor(filter, info.Metadata.ClrName))
+            return;
+        throw new SpoObjectSpaceException(SpoObjectSpaceException.QueryFilterEntityMismatch,
+            CoreMessages.QueryFilterEntityMismatch(source.GetType().Name, filter.EntityType!.Name, info.Metadata.ClrName)) { EntityName = info.Metadata.ClrName }; // Safe: a filter without an entity type fits any entity
+    }
+
+    /// <summary>Whether <paramref name="filter"/> fits the entity named <paramref name="clrName"/>: built for it, for a base class of FrankenSPO, or for none.</summary>
+    internal static bool BuiltFor(SpoFilter filter, string clrName) =>
+        filter.EntityType is not { } type
+        || string.Equals(type.FullName?.Replace('+', '.'), clrName, StringComparison.Ordinal)
+        || type.Assembly == typeof(SPOLiteObject).Assembly;
+}

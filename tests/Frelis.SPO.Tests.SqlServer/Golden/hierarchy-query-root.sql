@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [spo_type], [Number], [Total], [Customer], [Delta], [Amount] FROM [dbo].[HlDocument] ORDER BY [Number] ASC OFFSET @p0 ROWS FETCH NEXT @p1 ROWS ONLY

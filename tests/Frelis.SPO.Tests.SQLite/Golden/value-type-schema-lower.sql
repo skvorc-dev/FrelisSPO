@@ -1,0 +1,2 @@
+CREATE TABLE "vtcustomer" ("id" BLOB NOT NULL, "name" TEXT NOT NULL, "shipto_street" TEXT NOT NULL, "shipto_city" TEXT NOT NULL, "shipto_note" TEXT, "Bill_street" TEXT, "Bill_city" TEXT, "Bill_note" TEXT, "place_lat" REAL, "place_Longitude" REAL, PRIMARY KEY ("id"));
+CREATE TABLE "vtsupplier" ("id" BLOB NOT NULL, "office_street" TEXT NOT NULL, "office_city" TEXT NOT NULL, "office_note" TEXT, PRIMARY KEY ("id"))

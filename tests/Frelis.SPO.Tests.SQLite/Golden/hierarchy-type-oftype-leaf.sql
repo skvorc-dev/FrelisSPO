@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "spo_type", "Name", "Pages", "Genre", "Weight" FROM "HtItem" WHERE (("spo_type" = X'4A7B8C102D3E4F508A61B2C3D4E5FB05') AND ("IsDeleted" IS $p0)) LIMIT $p1

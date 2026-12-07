@@ -1,0 +1,14 @@
+update-one-member: UPDATE "VtCustomer" SET "ShipTo_City" = @p0 WHERE "Id" = @p1
+member-filter: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE (("ShipTo_City" IS NOT DISTINCT FROM @p0) AND ("ShipTo_Street" IS DISTINCT FROM @p1))
+member-of-nullable: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE ("Bill_City" IS NOT DISTINCT FROM @p0)
+member-like: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE ("ShipTo_Street" IS NOT NULL AND strpos("ShipTo_Street" COLLATE "C", @p0 COLLATE "C") > 0)
+member-sort: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" ORDER BY "ShipTo_City" COLLATE "C" ASC, "ShipTo_Street" COLLATE "C" DESC, "Id" ASC
+whole-equal: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE ((("ShipTo_Street" IS NOT DISTINCT FROM @p0) AND ("ShipTo_City" IS NOT DISTINCT FROM @p1)) AND ("ShipTo_Note" IS NULL))
+whole-not-equal: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE (NOT ((("ShipTo_Street" IS NOT DISTINCT FROM @p0) AND ("ShipTo_City" IS NOT DISTINCT FROM @p1)) AND ("ShipTo_Note" IS NULL)))
+null-test: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE ((("Bill_Street" IS NULL) AND ("Bill_City" IS NULL)) AND ("Bill_Note" IS NULL))
+not-null-test: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE (NOT ((("Bill_Street" IS NULL) AND ("Bill_City" IS NULL)) AND ("Bill_Note" IS NULL)))
+has-value: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE (NOT ((("Bill_Street" IS NULL) AND ("Bill_City" IS NULL)) AND ("Bill_Note" IS NULL)))
+group: SELECT "ShipTo_City", COUNT(*) FROM "VtCustomer" GROUP BY "ShipTo_City"
+project-member: SELECT "ShipTo_City" FROM "VtCustomer"
+project-whole: SELECT "ShipTo_Street", "ShipTo_City", "ShipTo_Note" FROM "VtCustomer"
+filter-text: SELECT "Id", "Name", "ShipTo_Street", "ShipTo_City", "ShipTo_Note", "Bill_Street", "Bill_City", "Bill_Note", "Place_Lat", "Place_Longitude" FROM "VtCustomer" WHERE (("ShipTo_City" IS NOT DISTINCT FROM @p0) AND ("ShipTo_Note" IS NULL))

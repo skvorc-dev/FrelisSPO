@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Hosting package as an application uses it (P1.F9.4): AddSpo from an in-memory configuration, a generic host, one object saved
+    through a scoped ObjectSpace. The FrankenSPO packages restore from artifacts/packages only; the Microsoft.Extensions host from nuget.org.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Frelis.SPO.Hosting" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+#nullable enable
+Frelis.SPO.Security.AspNetCore.SpoAspNetCoreServiceCollectionExtensions
+static Frelis.SPO.Security.AspNetCore.SpoAspNetCoreServiceCollectionExtensions.AddSpoAuthentication(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Frelis.SPO.Security.AspNetCore.SpoAspNetCoreServiceCollectionExtensions.UseSpoAuthentication(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions
+Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.ExternalIdentity(System.Func<System.Security.Claims.ClaimsPrincipal!, Frelis.SPO.Security.SpoExternalIdentity?>! map) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!
+Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.SelectActiveCompanies(System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Collections.Generic.IReadOnlyList<System.Guid>?>! selector) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!
+Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.SelectCompany(System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Guid?>! selector) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!

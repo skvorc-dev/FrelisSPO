@@ -1,0 +1,1937 @@
+{
+  "schema_version": 1,
+  "updated_on": "2026-11-28",
+  "products": [
+    {
+      "id": "frankenspo",
+      "name": "FrankenSPO",
+      "docs_url": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json"
+    },
+    {
+      "id": "efcore",
+      "name": "EF Core",
+      "docs_url": "https://learn.microsoft.com/en-us/ef/core/"
+    },
+    {
+      "id": "dapper",
+      "name": "Dapper",
+      "docs_url": "https://github.com/DapperLib/Dapper#readme"
+    },
+    {
+      "id": "linq2db",
+      "name": "linq2db",
+      "docs_url": "https://linq2db.github.io/"
+    },
+    {
+      "id": "nhibernate",
+      "name": "NHibernate",
+      "docs_url": "https://nhibernate.info/doc/nhibernate-reference/index.html"
+    },
+    {
+      "id": "repodb",
+      "name": "RepoDB",
+      "docs_url": "https://repodb.net/"
+    },
+    {
+      "id": "freesql",
+      "name": "FreeSql",
+      "docs_url": "https://freesql.net/"
+    },
+    {
+      "id": "sqlsugar",
+      "name": "SqlSugar",
+      "docs_url": "https://www.donet5.com/Home/Doc"
+    },
+    {
+      "id": "npoco",
+      "name": "NPoco",
+      "docs_url": "https://github.com/schotime/NPoco/wiki"
+    }
+  ],
+  "sections": [
+    {
+      "id": "model_and_tracking",
+      "title": "Model and tracking"
+    },
+    {
+      "id": "mapping",
+      "title": "Mapping"
+    },
+    {
+      "id": "querying",
+      "title": "Querying"
+    },
+    {
+      "id": "built_in_business_features",
+      "title": "Built-in business features"
+    },
+    {
+      "id": "schema_and_platform",
+      "title": "Schema and platform"
+    }
+  ],
+  "rows": [
+    {
+      "section": "model_and_tracking",
+      "feature": "Source-generated / compile-time metadata",
+      "frankenspo_feature_key": "source_generated_metadata",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "partly",
+          "source": "https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#compiled-models",
+          "checked_on": "2026-11-23",
+          "note": "Compiled models generated via 'dotnet ef dbcontext optimize' CLI / MSBuild task"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "no",
+          "source": "https://linq2db.github.io/articles/get-started/index.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "no",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/architecture.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/class-mapping/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "no",
+          "source": "https://freesql.net/guide/entity-attribute.html",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "no",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1182",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "no",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "model_and_tracking",
+      "feature": "Unit of work / ObjectSpace CRUD",
+      "frankenspo_feature_key": "objectspace_crud",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#the-dbcontext-lifetime",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "no",
+          "source": "https://linq2db.github.io/articles/general/managing-data-connection.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/transactions.html#transactions-basics",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/targeted-operations/#why-it-exists",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/unit-of-work.html",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "partly",
+          "source": "https://www.donet5.com/Home/Doc?typeId=2360",
+          "checked_on": "2026-11-23",
+          "note": "SugarUnitOfWork (db.CreateContext()) wraps shared transactions and repositories, or db.Tracking(list) + db.GridSave(list); no general identity-map ObjectSpace"
+        },
+        "npoco": {
+          "value": "no",
+          "source": "https://github.com/schotime/NPoco/wiki/Create-Read-Update-Delete",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "model_and_tracking",
+      "feature": "Change tracking",
+      "frankenspo_feature_key": "change_tracking",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "no",
+          "source": "https://github.com/linq2db/linq2db#linq-to-db",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/manipulatingdata.html#manipulatingdata-updating-insession",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/targeted-operations/#why-it-exists",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "partly",
+          "source": "https://freesql.net/guide/repository.html#%E5%AF%B9%E6%AF%94%E6%9B%B4%E6%96%B0",
+          "checked_on": "2026-11-23",
+          "note": "Snapshot dirty-field diffing when querying or attaching via FreeSql.Repository / FreeSql.DbContext; direct IFreeSql CRUD is stateless"
+        },
+        "sqlsugar": {
+          "value": "partly",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1191",
+          "checked_on": "2026-11-23",
+          "note": "Opt-in snapshot tracking via explicit db.Tracking(entityOrList) for Updateable or GridSave"
+        },
+        "npoco": {
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/Change-Tracking-for-Updates",
+          "checked_on": "2026-11-23",
+          "note": "Opt-in per-entity snapshot via db.StartSnapshot(entity) and snapshot.UpdatedColumns() passed to db.Update"
+        }
+      }
+    },
+    {
+      "section": "model_and_tracking",
+      "feature": "Optimistic concurrency",
+      "frankenspo_feature_key": "optimistic_concurrency",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency#optimistic-concurrency",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "no",
+          "source": "https://github.com/linq2db/linq2db#update",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/transactions.html#transactions-optimistic",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/operation/update/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/entity-attribute.html#%E4%B9%90%E8%A7%82%E9%94%81-rowversion",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=2399",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "yes",
+          "source": "https://github.com/schotime/NPoco/wiki/Version-column-support",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "model_and_tracking",
+      "feature": "Lifecycle hooks",
+      "frankenspo_feature_key": "lifecycle_hooks",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors#available-interceptors",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "partly",
+          "source": "https://linq2db.github.io/articles/general/interceptors.html#ientityserviceinterceptor",
+          "checked_on": "2026-11-23",
+          "note": "IEntityServiceInterceptor.EntityCreated on query materialization plus ICommandInterceptor/IDataContextInterceptor; no entity pre/post save callbacks"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/events.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/features/class-handlers/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/aop.html#%E5%AE%A1%E8%AE%A1%E5%B1%9E%E6%80%A7%E5%80%BC",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1204",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/Debugging-and-Profiling",
+          "checked_on": "2026-11-23",
+          "note": "Database virtual hooks (OnExecutingCommand, OnExecutedCommand, OnException, OnConnectionOpened); no per-entity lifecycle callbacks documented in the wiki"
+        }
+      }
+    },
+    {
+      "section": "model_and_tracking",
+      "feature": "Nested unit of work",
+      "frankenspo_feature_key": "nested_objectspace",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-28"
+        },
+        "efcore": {
+          "value": "no",
+          "source": "https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#the-dbcontext-lifetime",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "no",
+          "source": "https://linq2db.github.io/articles/general/managing-data-connection.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "no",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/transactions.html#transactions-basics",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/transaction/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "partly",
+          "source": "https://freesql.net/guide/unitofwork-manager.html",
+          "checked_on": "2026-11-23",
+          "note": "UnitOfWorkManager supports Propagation.Nested / transaction propagation across repositories, without parent-child in-memory identity-map commit"
+        },
+        "sqlsugar": {
+          "value": "partly",
+          "source": "https://www.donet5.com/Home/Doc?typeId=2360",
+          "checked_on": "2026-11-23",
+          "note": "Nested db.CreateContext(db.Ado.IsNoTran()) shares the ambient database transaction, without parent-child in-memory identity-map commit"
+        },
+        "npoco": {
+          "value": "no",
+          "source": "https://github.com/schotime/NPoco/wiki/SQL-Transaction-Support",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Table and column mapping",
+      "frankenspo_feature_key": "column_mapping",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/entity-types#table-name",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23",
+          "note": "Query-result column-to-property mapping by name, DefaultTypeMap.MatchNamesWithUnderscores, or CustomPropertyTypeMap; no table mapping in core Dapper"
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.TableAttribute.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/mapping.html#mapping-declaration-class",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/features/class-mapping/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/entity-attribute.html#%E8%A1%A8%E5%90%8D",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1182",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "yes",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Associations (1:N, M:N)",
+      "frankenspo_feature_key": "associations",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/relationships",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#multi-mapping",
+          "checked_on": "2026-11-23",
+          "note": "Manual multi-mapping via Query<TFirst, TSecond, TReturn>(sql, map, splitOn) on caller-written JOIN SQL; no declarative 1:N or M:N relationship metadata"
+        },
+        "linq2db": {
+          "value": "partly",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.AssociationAttribute.html",
+          "checked_on": "2026-11-23",
+          "note": "[Association] and fluent Association map 1:1 and 1:N relations (or custom query expressions) for LINQ joins and LoadWith; M:N requires an explicit link entity or query expression"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/associations.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://github.com/mikependon/RepoDB/blob/master/LIMITATIONS.md#join-query-support",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/navigate-attribute.html",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1188",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/One-to-Many-Query-Helpers",
+          "checked_on": "2026-11-23",
+          "note": "FetchOneToMany query helper hydrates a single 1:N list from caller-written JOIN SQL; no M:N or declarative relationship metadata"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Inheritance mapping",
+      "frankenspo_feature_key": "inheritance_mapping",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/inheritance",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#type-switching-per-row",
+          "checked_on": "2026-11-23",
+          "note": "Manual per-row discriminator switching via IDataReader.GetRowParser<T>(concreteType); no declarative inheritance hierarchy mapping"
+        },
+        "linq2db": {
+          "value": "partly",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.InheritanceMappingAttribute.html",
+          "checked_on": "2026-11-23",
+          "note": "Single-table discriminator inheritance (TPH) via [InheritanceMapping] and [Column(IsDiscriminator = true)]"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/inheritance.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/class-mapping/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "partly",
+          "source": "https://freesql.net/guide/entity-attribute.html#%E5%AD%97%E6%AE%B5%E4%BD%8D%E7%BD%AE-position",
+          "checked_on": "2026-11-23",
+          "note": "Entities can inherit shared base-class properties, but no polymorphic discriminator (TPH/TPT) inheritance mapping is documented"
+        },
+        "sqlsugar": {
+          "value": "partly",
+          "source": "https://www.donet5.com/Home/Doc?typeId=2567",
+          "checked_on": "2026-11-23",
+          "note": "Single-table discriminator mapping via [SugarTable(\"Table\", Discrimator = \"Type:1\")] on derived classes"
+        },
+        "npoco": {
+          "value": "no",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Complex value types",
+      "frankenspo_feature_key": "complex_value_types",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/complex-types",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#multi-mapping",
+          "checked_on": "2026-11-23",
+          "note": "Can split a single row across multiple objects via multi-mapping or serialize a single column via SqlMapper.TypeHandler<T>; no declarative embedded value-type column flattening"
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.ColumnAttribute.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/components.html#components-dependentobjects",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "partly",
+          "source": "https://repodb.net/features/property-handlers/",
+          "checked_on": "2026-11-23",
+          "note": "Single-column serialization of complex properties via IPropertyHandler (e.g., JSON); no multi-column component flattening"
+        },
+        "freesql": {
+          "value": "partly",
+          "source": "https://freesql.net/guide/type-mapping.html#json",
+          "checked_on": "2026-11-23",
+          "note": "Single-column JSON mapping via [JsonMap] (FreeSql.Extensions.JsonMap) or custom TypeHandler; no multi-column owned component flattening"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=2576",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping-to-Nested-Objects",
+          "checked_on": "2026-11-23",
+          "note": "Query-result mapping to nested objects via [ComplexMapping] (ignored on insert via [ResultColumn]), or single-column serialization via [SerializedColumn]"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Storage format control",
+      "frankenspo_feature_key": "storage_formats",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/value-conversions",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#ansi-strings-and-varchar",
+          "checked_on": "2026-11-23",
+          "note": "Custom SqlMapper.TypeHandler<T> and DbString parameter hints; no declarative model-level storage format configuration"
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.ValueConverterAttribute.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/mapping.html#mapping-types",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/features/type-mapping/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/type-mapping.html#maptype",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=2542",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
+          "checked_on": "2026-11-23",
+          "note": "[SerializedColumn] with IColumnSerializer and custom DefaultMapper value converters; no built-in per-property storage format attributes"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Declared indexes",
+      "frankenspo_feature_key": "declared_indexes",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/indexes",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "no",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.html",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/toolsetguide.html#toolsetguide-s1-2",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/class-mapping/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://freesql.net/guide/entity-attribute.html#%E5%94%AF%E4%B8%80%E9%94%AE-unique-key-%E3%80%81%E7%B4%A2%E5%BC%95-index",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1206",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "no",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "mapping",
+      "feature": "Text comparison and collations",
+      "frankenspo_feature_key": "text_collations",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/miscellaneous/collations-and-case-sensitivity",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#features",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "partly",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Sql.html#linq2db__LinqToDB_Sql_Collate_System_String_System_String_",
+          "checked_on": "2026-11-23",
+          "note": "Query-level Sql.Collate(expr, collation) extension method; no column-level collation mapping attribute"
+        },
+        "nhibernate": {
+          "value": "partly",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/mapping.html#mapping-types-basictypes",
+          "checked_on": "2026-11-23",
+          "note": "String type parameters IgnoreCase and ComparerCulture configure in-memory identifier/string comparison, and sql-type can embed raw DDL COLLATE; no portable column collation mapping attribute"
+        },
+        "repodb": {
+          "value": "no",
+          "source": "https://repodb.net/features/class-mapping/",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "partly",
+          "source": "https://freesql.net/guide/entity-attribute.html#%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B1%BB%E5%9E%8B-dbtype",
+          "checked_on": "2026-11-23",
+          "note": "Raw column DDL (including provider-specific collation clauses) can be supplied via [Column(DbType = \"...\")]; no dedicated collation mapping or query API"
+        },
+        "sqlsugar": {
+          "value": "partly",
+          "source": "https://www.donet5.com/Home/Doc?typeId=1206",
+          "checked_on": "2026-11-23",
+          "note": "Raw column DDL (including provider-specific collation clauses) can be supplied via [SugarColumn(ColumnDataType = \"...\")]; no dedicated collation mapping or query API"
+        },
+        "npoco": {
+          "value": "no",
+          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "LINQ queries, projections and paging",
+      "frankenspo_feature_key": "queries",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/querying/pagination",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#readme",
+          "checked_on": "2026-11-23",
+          "note": "The documented API takes SQL text and maps the rows to objects; it has no LINQ provider, projection builder or paging helper."
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://github.com/linq2db/linq2db#queries",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "partly",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/querylinq.html",
+          "checked_on": "2026-11-23",
+          "note": "The LINQ chapter documents queries and projections; paging is documented for HQL and SQL queries (SetFirstResult and SetMaxResults), not on the LINQ page."
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/operation/query",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql#readme",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://github.com/DotNetNext/SqlSugar#feature-characteristic",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/Query-Paging",
+          "checked_on": "2026-11-23",
+          "note": "Paging (Page and SkipTake) and queries are written as SQL text; the wiki home lists Simple LINQ Queries and a Query Provider, but those pages could not be opened, so LINQ is not confirmed."
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Lazy loading",
+      "frankenspo_feature_key": "lazy_loading",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/querying/related-data/lazy",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#readme",
+          "checked_on": "2026-11-23",
+          "note": "The documented API only maps the rows a query returns; there is no tracked entity to load related data later."
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/performance.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql#readme",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Global query filters",
+      "frankenspo_feature_key": "global_query_filters",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/querying/filters",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "no",
+          "source": "https://github.com/DapperLib/Dapper#readme",
+          "checked_on": "2026-11-23",
+          "note": "The documented API has no model and no filter hook; every condition is in the SQL text."
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/filters.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql#readme",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "yes",
+          "source": "https://github.com/DotNetNext/SqlSugar#feature-characteristic",
+          "checked_on": "2026-11-23"
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Raw SQL reads",
+      "frankenspo_feature_key": "raw_sql_read",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "yes",
+          "source": "https://github.com/DapperLib/Dapper#execute-a-query-and-map-it-to-a-list-of-typed-objects",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/querysql.html#querysql-creating",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/operation/executequery",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql/wiki/ADO",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "yes",
+          "source": "https://github.com/schotime/NPoco#getting-started-your-first-query",
+          "checked_on": "2026-11-23"
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Raw SQL writes",
+      "frankenspo_feature_key": "raw_sql_write",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/querying/sql-queries#executing-non-querying-sql",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "yes",
+          "source": "https://github.com/DapperLib/Dapper#execute-a-command-that-returns-no-results",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "partly",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/querysql.html#querysql-cud",
+          "checked_on": "2026-11-23",
+          "note": "The documented custom SQL is attached to the mapped create, update and delete statements of a class; ad hoc non-query SQL is not described on the pages checked."
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/operation/executenonquery",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql/wiki/ADO",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Bulk update and delete",
+      "frankenspo_feature_key": "bulk_update_delete",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#execute-a-command-that-returns-no-results",
+          "checked_on": "2026-11-23",
+          "note": "A set-based UPDATE or DELETE is written by hand and run with Execute; there is no query-model API for it. Execute with a list runs the command once per item."
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://github.com/linq2db/linq2db#update",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/querylinq.html#querylinq-modifying",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "partly",
+          "source": "https://repodb.net/operation/deleteall",
+          "checked_on": "2026-11-23",
+          "note": "Delete and Update take an entity or a key and DeleteAll deletes all rows or a set by primary key; a set-based update or delete by condition is not shown on the pages checked."
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql/wiki/Update-Data",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "partly",
+          "source": "https://github.com/DotNetNext/SqlSugar/wiki",
+          "checked_on": "2026-11-23",
+          "note": "A delete by condition (Deleteable with Where) is shown; an update by condition is not shown on the pages checked, which show updates of entities."
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Database views",
+      "frankenspo_feature_key": "views",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-29"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/modeling/keyless-entity-types",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "partly",
+          "source": "https://github.com/DapperLib/Dapper#execute-a-query-and-map-it-to-a-list-of-typed-objects",
+          "checked_on": "2026-11-23",
+          "note": "A view can be read with hand-written SQL like any table; there is no view mapping."
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://linq2db.github.io/articles/t4.html#table-mappings-configuration",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/basic_mapping.html",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "querying",
+      "feature": "Stored procedures",
+      "frankenspo_feature_key": "stored_procedures",
+      "cells": {
+        "frankenspo": {
+          "value": "no",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22",
+          "note": "Planned (P2 roadmap)"
+        },
+        "efcore": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-7.0/whatsnew#stored-procedure-mapping",
+          "checked_on": "2026-11-23"
+        },
+        "dapper": {
+          "value": "yes",
+          "source": "https://github.com/DapperLib/Dapper#stored-procedures",
+          "checked_on": "2026-11-23"
+        },
+        "linq2db": {
+          "value": "yes",
+          "source": "https://linq2db.github.io/articles/t4.html#procedures-and-functions-configuration",
+          "checked_on": "2026-11-23"
+        },
+        "nhibernate": {
+          "value": "yes",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/querysql.html#sp_query",
+          "checked_on": "2026-11-23"
+        },
+        "repodb": {
+          "value": "yes",
+          "source": "https://repodb.net/operation/executequery",
+          "checked_on": "2026-11-23"
+        },
+        "freesql": {
+          "value": "yes",
+          "source": "https://github.com/dotnetcore/FreeSql/wiki/ADO",
+          "checked_on": "2026-11-23"
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Soft delete and restore",
+      "frankenspo_feature_key": "soft_delete",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Tenant and company mode",
+      "frankenspo_feature_key": "tenant_company_mode",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Security seams (filters, write gates, field access)",
+      "frankenspo_feature_key": "security_seams",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Sequential numbers",
+      "frankenspo_feature_key": "sequential_numbers",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Audit trail",
+      "frankenspo_feature_key": "audit_basics",
+      "cells": {
+        "frankenspo": {
+          "value": "no",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22",
+          "note": "Planned (P1.F10.10 / P2)"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Explicit transactions and savepoints",
+      "frankenspo_feature_key": "explicit_transactions",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "built_in_business_features",
+      "feature": "Row locks (FOR UPDATE / UPDLOCK)",
+      "frankenspo_feature_key": "row_locks",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "Schema migrations",
+      "frankenspo_feature_key": "schema_migrations",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "Existing-database schema check (CheckOnly)",
+      "frankenspo_feature_key": "schema_check_only",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "Data layer configuration and DI hosting",
+      "frankenspo_feature_key": "data_layer_configuration",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "Sync and async API with cancellation",
+      "frankenspo_feature_key": "sync_async_cancellation",
+      "cells": {
+        "frankenspo": {
+          "value": "yes",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "SQLite provider",
+      "frankenspo_feature_key": "provider:sqlite",
+      "cells": {
+        "frankenspo": {
+          "value": "no",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22",
+          "note": "Status in features.json: implemented (not yet marked provider-verified)"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "PostgreSQL provider",
+      "frankenspo_feature_key": "provider:postgresql",
+      "cells": {
+        "frankenspo": {
+          "value": "no",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22",
+          "note": "Status in features.json: implemented (not yet marked provider-verified)"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    },
+    {
+      "section": "schema_and_platform",
+      "feature": "SQL Server provider",
+      "frankenspo_feature_key": "provider:sqlserver",
+      "cells": {
+        "frankenspo": {
+          "value": "no",
+          "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
+          "checked_on": "2026-11-22",
+          "note": "Planned (P1.F12)"
+        },
+        "efcore": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "dapper": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "linq2db": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "nhibernate": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "repodb": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "freesql": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "sqlsugar": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        },
+        "npoco": {
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
+        }
+      }
+    }
+  ]
+}

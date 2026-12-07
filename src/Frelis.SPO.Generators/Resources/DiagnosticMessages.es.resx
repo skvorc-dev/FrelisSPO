@@ -1,0 +1,1126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SPO0001_Title" xml:space="preserve">
+    <value>La clase de entidad debe ser partial</value>
+  </data>
+  <data name="SPO0001_Message" xml:space="preserve">
+    <value>La entidad '{0}' y cada clase que la contiene deben declararse como 'partial'</value>
+  </data>
+  <data name="SPO0002_Title" xml:space="preserve">
+    <value>Falta el ID de la entidad o no es un GUID</value>
+  </data>
+  <data name="SPO0002_Message" xml:space="preserve">
+    <value>La entidad '{0}' necesita [SpoEntity] con una cadena GUID no vacía, por ejemplo [SpoEntity("{1}")]</value>
+  </data>
+  <data name="SPO0003_Title" xml:space="preserve">
+    <value>ID de entidad usado dos veces</value>
+  </data>
+  <data name="SPO0003_Message" xml:space="preserve">
+    <value>El ID {1} lo usa más de una entidad o vista, incluida '{0}'</value>
+  </data>
+  <data name="SPO0004_Title" xml:space="preserve">
+    <value>Número de [SpoField] no válido</value>
+  </data>
+  <data name="SPO0004_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene [SpoField({1})]: {2}</value>
+  </data>
+  <data name="SPO0004_ReasonNotPositive" xml:space="preserve">
+    <value>el número debe ser positivo</value>
+  </data>
+  <data name="SPO0004_ReasonDuplicate" xml:space="preserve">
+    <value>el número ya se usa en esta entidad</value>
+  </data>
+  <data name="SPO0005_Title" xml:space="preserve">
+    <value>Tipo de propiedad no admitido</value>
+  </data>
+  <data name="SPO0005_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene el tipo '{1}', que no se admite para la persistencia</value>
+  </data>
+  <data name="SPO0006_Title" xml:space="preserve">
+    <value>La propiedad persistente necesita getter y setter</value>
+  </data>
+  <data name="SPO0006_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene [SpoField] pero le falta un getter o un setter, o su setter es solo init</value>
+  </data>
+  <data name="SPO0007_Title" xml:space="preserve">
+    <value>Entidad genérica no admitida</value>
+  </data>
+  <data name="SPO0007_Message" xml:space="preserve">
+    <value>La entidad '{0}' o una clase que la contiene es genérica, lo cual no se admite</value>
+  </data>
+  <data name="SPO0008_Title" xml:space="preserve">
+    <value>La entidad debe ser una clase</value>
+  </data>
+  <data name="SPO0008_Message" xml:space="preserve">
+    <value>[SpoEntity] en '{0}' no se admite: solo una 'class' puede ser una entidad, no un record, struct o record struct</value>
+  </data>
+  <data name="SPO0009_Title" xml:space="preserve">
+    <value>Tipo subyacente de enumeración no admitido</value>
+  </data>
+  <data name="SPO0009_Message" xml:space="preserve">
+    <value>La propiedad '{0}' es una enumeración con tipo subyacente 'ulong', que no cabe en una columna de 64 bits con signo</value>
+  </data>
+  <data name="SPO0010_Title" xml:space="preserve">
+    <value>Clase base de entidad no admitida</value>
+  </data>
+  <data name="SPO0010_Message" xml:space="preserve">
+    <value>La entidad '{0}' deriva de '{1}'; una entidad debe derivar directamente de SPOLiteObject&lt;TKey&gt;, SPOObject&lt;TKey&gt; o SPOBaseObject</value>
+  </data>
+  <data name="SPO0011_Title" xml:space="preserve">
+    <value>Número de campo reservado para el framework</value>
+  </data>
+  <data name="SPO0011_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene [SpoField({1})]: los números desde 1000000 están reservados para el framework</value>
+  </data>
+  <data name="SPO0012_Title" xml:space="preserve">
+    <value>Clase de entidad abstracta sin clase derivada</value>
+  </data>
+  <data name="SPO0012_Message" xml:space="preserve">
+    <value>'{0}' es una clase [SpoEntity] abstracta y ninguna clase de esta compilación deriva de ella; las clases derivadas pueden estar en otro ensamblado, si no la clase nunca se guarda</value>
+  </data>
+  <data name="SPO0013_Title" xml:space="preserve">
+    <value>Un miembro de la entidad oculta un miembro base</value>
+  </data>
+  <data name="SPO0013_Message" xml:space="preserve">
+    <value>El miembro '{1}' de la entidad '{0}' oculta un miembro de SPOBaseObject; renómbrelo o elimine el duplicado</value>
+  </data>
+  <data name="SPO0014_Title" xml:space="preserve">
+    <value>La clase de módulo debe terminar en Module</value>
+  </data>
+  <data name="SPO0014_Message" xml:space="preserve">
+    <value>La clase '{0}' implementa ISpoModule, así que su nombre debe terminar en 'Module'</value>
+  </data>
+  <data name="SPO0017_Title" xml:space="preserve">
+    <value>La clave debe ser Guid, string, int o long no anulable</value>
+  </data>
+  <data name="SPO0017_Message" xml:space="preserve">
+    <value>La clave '{1}' de la entidad '{0}' tiene el tipo '{2}'; una clave debe ser Guid, string, int o long no anulable</value>
+  </data>
+  <data name="SPO0025_Title" xml:space="preserve">
+    <value>La propiedad de navegación debe ser partial</value>
+  </data>
+  <data name="SPO0025_Message" xml:space="preserve">
+    <value>La navegación '{1}' de la entidad '{0}' debe declararse como propiedad 'partial' para que el generador pueda implementarla</value>
+  </data>
+  <data name="SPO0029_Title" xml:space="preserve">
+    <value>El destino de la asociación no es una entidad</value>
+  </data>
+  <data name="SPO0029_Message" xml:space="preserve">
+    <value>La navegación '{1}' de la entidad '{0}' se refiere al tipo '{2}', que no es una clase [SpoEntity] válida</value>
+  </data>
+  <data name="SPO0032_Title" xml:space="preserve">
+    <value>Declaración de navegación no válida</value>
+  </data>
+  <data name="SPO0032_Message" xml:space="preserve">
+    <value>La navegación '{1}' de la entidad '{0}' no es válida: {2}</value>
+  </data>
+  <data name="SPO0032_ReasonMultiple" xml:space="preserve">
+    <value>lleva tanto [SpoAssociation] como [SpoKeyOf]</value>
+  </data>
+  <data name="SPO0032_ReasonStatic" xml:space="preserve">
+    <value>debe ser una propiedad de instancia sin static, virtual, override, abstract, sealed ni required</value>
+  </data>
+  <data name="SPO0032_ReasonAccessors" xml:space="preserve">
+    <value>una colección necesita get y no set</value>
+  </data>
+  <data name="SPO0034_Title" xml:space="preserve">
+    <value>El tipo de la propiedad debe ser decimal para [SpoPrecision]</value>
+  </data>
+  <data name="SPO0034_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene [SpoPrecision] pero es de tipo {1}; un tamaño solo se aplica a un decimal</value>
+  </data>
+  <data name="SPO0035_Title" xml:space="preserve">
+    <value>La precisión o la escala de [SpoPrecision] está fuera de rango</value>
+  </data>
+  <data name="SPO0035_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene [SpoPrecision]({1}, {2}); la precisión debe ser de 1 a 29 y la escala de 0 hasta la precisión (como máximo 28)</value>
+  </data>
+  <data name="SPO0036_Title" xml:space="preserve">
+    <value>Una clase [SpoMigration] no se puede registrar</value>
+  </data>
+  <data name="SPO0036_Message" xml:space="preserve">
+    <value>'{0}' tiene [SpoMigration] pero {1}</value>
+  </data>
+  <data name="SPO0036_ReasonNotMigration" xml:space="preserve">
+    <value>no deriva de SpoMigration</value>
+  </data>
+  <data name="SPO0036_ReasonShape" xml:space="preserve">
+    <value>es abstracta, estática o genérica; use una clase concreta y no genérica</value>
+  </data>
+  <data name="SPO0036_ReasonConstructor" xml:space="preserve">
+    <value>no tiene un constructor sin parámetros accesible, o la propia clase no es accesible para el código generado</value>
+  </data>
+  <data name="SPO0037_Title" xml:space="preserve">
+    <value>Argumentos de [SpoMigration] no válidos</value>
+  </data>
+  <data name="SPO0037_Message" xml:space="preserve">
+    <value>Migración '{0}': {1}</value>
+  </data>
+  <data name="SPO0037_ReasonStream" xml:space="preserve">
+    <value>el flujo no debe estar vacío</value>
+  </data>
+  <data name="SPO0037_ReasonVersion" xml:space="preserve">
+    <value>la versión debe ser positiva</value>
+  </data>
+  <data name="SPO0037_ReasonName" xml:space="preserve">
+    <value>el nombre no debe estar vacío</value>
+  </data>
+  <data name="SPO0037_ReasonAfter" xml:space="preserve">
+    <value>After debe escribirse flujo:versión con una versión positiva</value>
+  </data>
+  <data name="SPO0038_Title" xml:space="preserve">
+    <value>Dos migraciones de un flujo tienen la misma versión</value>
+  </data>
+  <data name="SPO0038_Message" xml:space="preserve">
+    <value>La migración '{0}' repite la versión {2} del flujo '{1}'; una versión es única dentro de su flujo</value>
+  </data>
+  <data name="SPO0039_Title" xml:space="preserve">
+    <value>[SpoEnumFormat] no es válido para esta propiedad</value>
+  </data>
+  <data name="SPO0039_Message" xml:space="preserve">
+    <value>La propiedad '{0}' tiene [SpoEnumFormat], pero es de tipo {1} o el formato no está definido; el formato solo se aplica a una propiedad enum con un SpoEnumFormat definido</value>
+  </data>
+  <data name="SPO0041_Title" xml:space="preserve">
+    <value>[SpoSoftDelete], [SpoVersioning] o un nombre de columna del sistema en una entidad ligera</value>
+  </data>
+  <data name="SPO0041_Message" xml:space="preserve">
+    <value>La entidad '{0}' deriva de SPOLiteObject&lt;TKey&gt;, que solo tiene Id, así que '{1}' no actúa sobre nada; quítelo o derive de SPOObject&lt;TKey&gt;</value>
+  </data>
+  <data name="SPO0042_Title" xml:space="preserve">
+    <value>Los cambios de una propiedad persistente no se registran</value>
+  </data>
+  <data name="SPO0042_Message" xml:space="preserve">
+    <value>Los cambios de '{0}.{1}' no se registran y nunca se guardan: haga la propiedad partial (una propiedad automática conserva su inicializador) o haga que su setter llame a SetPropertyValue para '{1}', por ejemplo SetPropertyValue(nameof({1}), ref field, value)</value>
+  </data>
+  <data name="SPO0054_Title" xml:space="preserve">
+    <value>Lock en un hook que no es un hook de guardado del servidor</value>
+  </data>
+  <data name="SPO0054_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene [SpoHook(Lock = …)], pero un bloqueo solo se toma para OnSavingServer u OnSavingServerAsync en un hook que se ejecuta en el servidor; quite Lock o muévalo al hook de guardado del servidor</value>
+  </data>
+  <data name="SPO0044_Title" xml:space="preserve">
+    <value>El hook de ciclo de vida solo sobrescribe la forma asíncrona</value>
+  </data>
+  <data name="SPO0044_Message" xml:space="preserve">
+    <value>'{0}' sobrescribe '{1}' pero no '{2}': un commit síncrono solo llama a '{2}' y rechaza esta clase; sobrescriba también '{2}' o haga commit solo de forma asíncrona</value>
+  </data>
+  <data name="SPO0043_Title" xml:space="preserve">
+    <value>ID de entidad ya usado en un ensamblado referenciado</value>
+  </data>
+  <data name="SPO0043_Message" xml:space="preserve">
+    <value>'{0}' usa el ID '{1}', que '{2}' del ensamblado referenciado '{3}' ya usa. Asigne un ID nuevo.</value>
+  </data>
+  <data name="SPO0045_Title" xml:space="preserve">
+    <value>Dos ensamblados referenciados usan el mismo ID de entidad</value>
+  </data>
+  <data name="SPO0045_Message" xml:space="preserve">
+    <value>El ID de entidad '{0}' lo usan '{1}' del ensamblado '{2}' y '{3}' del ensamblado '{4}'; no pueden registrarse en un mismo modelo; si nunca se registran juntos, suprima esta advertencia con NoWarn</value>
+  </data>
+  <data name="SPO0046_Title" xml:space="preserve">
+    <value>[DefaultProperty] nombra un miembro que no es una propiedad persistente</value>
+  </data>
+  <data name="SPO0046_Message" xml:space="preserve">
+    <value>[DefaultProperty] en '{0}' nombra '{1}', que no es una propiedad persistente de la clase ni de sus clases base; indique una propiedad con [SpoField]</value>
+  </data>
+  <data name="SPO0047_Title" xml:space="preserve">
+    <value>Un objeto de entidad se crea con new</value>
+  </data>
+  <data name="SPO0047_Message" xml:space="preserve">
+    <value>'{0}' se crea con 'new': un objeto así no pertenece a ningún ObjectSpace y nunca se rastrea ni se guarda; use CreateObject&lt;{0}&gt;() del ObjectSpace</value>
+  </data>
+  <data name="SPO0032_ReasonCollectionField" xml:space="preserve">
+    <value>una colección no tiene columna y no lleva [SpoField]; el número de campo pertenece a la referencia del otro extremo</value>
+  </data>
+  <data name="SPO0032_ReasonAggregated" xml:space="preserve">
+    <value>[SpoAggregated] necesita [SpoAssociation] en la misma propiedad</value>
+  </data>
+  <data name="SPO0032_ReasonName" xml:space="preserve">
+    <value>el nombre de la asociación no debe estar vacío</value>
+  </data>
+  <data name="SPO0048_Title" xml:space="preserve">
+    <value>Colección sin referencia en la otra clase</value>
+  </data>
+  <data name="SPO0048_Message" xml:space="preserve">
+    <value>La colección '{1}' de la entidad '{0}' no tiene otro extremo: '{3}' no declara ni una referencia a '{0}' con [SpoField] y [SpoAssociation("{2}")] ni una colección de '{0}' con ese nombre de asociación</value>
+  </data>
+  <data name="SPO0049_Title" xml:space="preserve">
+    <value>Nombre de asociación usado dos veces en una clase</value>
+  </data>
+  <data name="SPO0049_Message" xml:space="preserve">
+    <value>La propiedad '{1}' de la entidad '{0}' usa el nombre de asociación '{2}', que '{3}' ya usa; una clase tiene un extremo de una asociación, o ambos cuando está asociada consigo misma</value>
+  </data>
+  <data name="SPO0050_Title" xml:space="preserve">
+    <value>Propiedad [SpoKeyOf] no válida</value>
+  </data>
+  <data name="SPO0050_Message" xml:space="preserve">
+    <value>La propiedad de clave '{1}' de la entidad '{0}' para la referencia '{2}' no es válida: {3}</value>
+  </data>
+  <data name="SPO0050_ReasonNotReference" xml:space="preserve">
+    <value>la propiedad nombrada no es una referencia de esta clase ([SpoField] y [SpoAssociation] en una propiedad cuyo tipo es una entidad)</value>
+  </data>
+  <data name="SPO0050_ReasonType" xml:space="preserve">
+    <value>su tipo debe ser el tipo de clave del destino de la referencia, anulable exactamente cuando la referencia lo es</value>
+  </data>
+  <data name="SPO0050_ReasonAccessors" xml:space="preserve">
+    <value>debe ser una propiedad de instancia 'partial' solo con get y sin [SpoField]</value>
+  </data>
+  <data name="SPO0050_ReasonDuplicate" xml:space="preserve">
+    <value>la referencia ya tiene una propiedad de clave</value>
+  </data>
+  <data name="SPO0051_Title" xml:space="preserve">
+    <value>Unique en una colección</value>
+  </data>
+  <data name="SPO0051_Message" xml:space="preserve">
+    <value>La colección '{1}' de la entidad '{0}' establece Unique; Unique pertenece a la referencia de una asociación uno a uno</value>
+  </data>
+  <data name="SPO0052_Title" xml:space="preserve">
+    <value>Referencia sin [SpoField]</value>
+  </data>
+  <data name="SPO0052_Message" xml:space="preserve">
+    <value>La referencia '{1}' de la entidad '{0}' necesita [SpoField] con un número de campo: la propiedad de referencia es el campo almacenado</value>
+  </data>
+  <data name="SPO0053_Title" xml:space="preserve">
+    <value>No se conoce el tipo de clave del destino de la asociación</value>
+  </data>
+  <data name="SPO0053_Message" xml:space="preserve">
+    <value>La navegación '{1}' de la entidad '{0}' se refiere a '{2}', cuyo tipo de clave no se puede determinar: la clase debe derivar directamente de SPOLiteObject&lt;TKey&gt;, SPOObject&lt;TKey&gt; o SPOBaseObject con una clave Guid, string, int o long</value>
+  </data>
+  <data name="SPO0055_Title" xml:space="preserve">
+    <value>[SpoIndex] nombra un miembro que no es una propiedad persistente</value>
+  </data>
+  <data name="SPO0055_Message" xml:space="preserve">
+    <value>[SpoIndex] en '{0}' nombra '{1}', que no es una propiedad persistente de la clase ni de sus clases base; nombre una propiedad con [SpoField]</value>
+  </data>
+  <data name="SPO0056_Title" xml:space="preserve">
+    <value>[SpoIndex] nombra una propiedad dos veces</value>
+  </data>
+  <data name="SPO0056_Message" xml:space="preserve">
+    <value>[SpoIndex] en '{0}' nombra '{1}' dos veces; una columna solo puede estar una vez en un índice</value>
+  </data>
+  <data name="SPO0057_Title" xml:space="preserve">
+    <value>Dos índices con el mismo nombre</value>
+  </data>
+  <data name="SPO0057_Message" xml:space="preserve">
+    <value>'{0}' declara dos índices con el nombre '{1}'; dé a cada [SpoIndex] su propio Name u omita Name</value>
+  </data>
+  <data name="SPO0058_Title" xml:space="preserve">
+    <value>[SpoIndex] sin propiedades</value>
+  </data>
+  <data name="SPO0058_Message" xml:space="preserve">
+    <value>[SpoIndex] en '{0}' no nombra ninguna propiedad; nombre al menos una propiedad persistente</value>
+  </data>
+  <data name="SPO0059_Title" xml:space="preserve">
+    <value>NotDeleted en una clase sin borrado lógico</value>
+  </data>
+  <data name="SPO0059_Message" xml:space="preserve">
+    <value>[SpoIndex] en '{0}' tiene Condition = NotDeleted, pero la clase no tiene borrado lógico; quite la condición o use una clase con borrado lógico</value>
+  </data>
+  <data name="SPO0060_Title" xml:space="preserve">
+    <value>[SpoMaxLength] en una propiedad que no es string</value>
+  </data>
+  <data name="SPO0060_Message" xml:space="preserve">
+    <value>[SpoMaxLength] se aplica a '{0}', que es '{1}' y no un string; póngalo en una propiedad string o en una clase cuyo Id sea un string</value>
+  </data>
+  <data name="SPO0061_Title" xml:space="preserve">
+    <value>[SpoMaxLength]: longitud fuera de rango</value>
+  </data>
+  <data name="SPO0061_Message" xml:space="preserve">
+    <value>[SpoMaxLength] en '{0}' tiene la longitud {1}; una longitud va de 1 a 1073741823</value>
+  </data>
+  <data name="SPO0062_Title" xml:space="preserve">
+    <value>[SpoSequential] en una propiedad que no es int ni long</value>
+  </data>
+  <data name="SPO0062_Message" xml:space="preserve">
+    <value>[SpoSequential] en '{0}.{1}' necesita un int, un long o su forma anulable; la propiedad es '{2}'</value>
+  </data>
+  <data name="SPO0063_Title" xml:space="preserve">
+    <value>[SpoSequential] en una propiedad que no es un campo de la clase</value>
+  </data>
+  <data name="SPO0063_Message" xml:space="preserve">
+    <value>[SpoSequential] en '{0}.{1}': un número secuencial es un campo almacenado de la clase con [SpoField]; no puede ser Id, una propiedad [SpoKeyOf] ni una propiedad no almacenada</value>
+  </data>
+  <data name="SPO0064_Title" xml:space="preserve">
+    <value>SeriesBy nombra una propiedad que no es un campo almacenado</value>
+  </data>
+  <data name="SPO0064_Message" xml:space="preserve">
+    <value>SeriesBy de '{0}.{1}' nombra '{2}', que no es un campo almacenado de la clase; nombre una propiedad con [SpoField]</value>
+  </data>
+  <data name="SPO0065_Title" xml:space="preserve">
+    <value>SeriesBy nombra una propiedad anulable o de un tipo no admitido</value>
+  </data>
+  <data name="SPO0065_Message" xml:space="preserve">
+    <value>SeriesBy de '{0}.{1}' nombra '{2}', que es anulable o de un tipo que una serie no puede usar; un campo de serie es un string, bool, int, long, Guid, DateOnly o enum no anulable</value>
+  </data>
+  <data name="SPO0066_Title" xml:space="preserve">
+    <value>SeriesBy nombra una propiedad dos veces o el propio número</value>
+  </data>
+  <data name="SPO0066_Message" xml:space="preserve">
+    <value>SeriesBy de '{0}.{1}' nombra '{2}' dos veces, o nombra la propia propiedad secuencial; nombre cada campo de serie una vez</value>
+  </data>
+  <data name="SPO0067_Title" xml:space="preserve">
+    <value>SeriesBy nombra más de cuatro propiedades</value>
+  </data>
+  <data name="SPO0067_Message" xml:space="preserve">
+    <value>SeriesBy de '{0}.{1}' nombra {2} propiedades; una serie tiene como máximo cuatro campos</value>
+  </data>
+  <data name="SPO0068_Title" xml:space="preserve">
+    <value>AssignWhen no nombra una propiedad bool</value>
+  </data>
+  <data name="SPO0068_Message" xml:space="preserve">
+    <value>AssignWhen de '{0}.{1}' nombra '{2}', que no es una propiedad bool legible de la clase; nombre una propiedad bool</value>
+  </data>
+  <data name="SPO0069_Title" xml:space="preserve">
+    <value>Una clase que no pertenece a una empresa referencia una clase de empresa</value>
+  </data>
+  <data name="SPO0069_Message" xml:space="preserve">
+    <value>'{0}.{1}' referencia '{2}', que pertenece a una empresa, pero '{0}' no; marque '{0}' con [SpoCompanyOwned] o quite la referencia</value>
+  </data>
+  <data name="SPO0070_Title" xml:space="preserve">
+    <value>Una asociación de muchos a muchos une una clase de empresa con una que no lo es</value>
+  </data>
+  <data name="SPO0070_Message" xml:space="preserve">
+    <value>La asociación de muchos a muchos '{0}.{1}' une '{0}' y '{2}', de las que solo una pertenece a una empresa; marque ambas con [SpoCompanyOwned] o ninguna</value>
+  </data>
+  <data name="SPO0071_Title" xml:space="preserve">
+    <value>El nombre de un filtro de consulta global se usa dos veces en una cadena de clases</value>
+  </data>
+  <data name="SPO0071_Message" xml:space="preserve">
+    <value>El nombre de filtro de consulta global '{1}' se usa dos veces en '{0}' o sus clases base; un nombre es único en la cadena de clases</value>
+  </data>
+  <data name="SPO0072_Title" xml:space="preserve">
+    <value>[SpoGlobalFilter] no está en una propiedad estática SpoFilter</value>
+  </data>
+  <data name="SPO0072_Message" xml:space="preserve">
+    <value>[SpoGlobalFilter] en '{0}.{1}' necesita una propiedad estática con getter que devuelva un SpoFilter</value>
+  </data>
+  <data name="SPO0073_Title" xml:space="preserve">
+    <value>Un filtro de consulta global no tiene nombre</value>
+  </data>
+  <data name="SPO0073_Message" xml:space="preserve">
+    <value>[SpoGlobalFilter] en '{0}.{1}' necesita un nombre que no esté vacío</value>
+  </data>
+  <data name="SPO0074_Title" xml:space="preserve">
+    <value>Un tipo [SpoSqlResult] no es una clase o record parcial de nivel superior y no genérico</value>
+  </data>
+  <data name="SPO0074_Message" xml:space="preserve">
+    <value>'{0}' está marcado con [SpoSqlResult], pero debe ser una clase o record parcial, no abstracto, no genérico y no anidado</value>
+  </data>
+  <data name="SPO0075_Title" xml:space="preserve">
+    <value>Un miembro [SpoSqlResult] no tiene un tipo escalar admitido</value>
+  </data>
+  <data name="SPO0075_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene el tipo '{2}', que un resultado de SQL directo no puede contener; use bool, int, long, double, decimal, string, Guid, DateTime, DateTimeOffset, DateOnly, TimeOnly o byte[] (anulable o no)</value>
+  </data>
+  <data name="SPO0076_Title" xml:space="preserve">
+    <value>Un tipo [SpoSqlResult] no tiene un constructor utilizable</value>
+  </data>
+  <data name="SPO0076_Message" xml:space="preserve">
+    <value>'{0}' necesita un único constructor público con parámetros (el constructor primario de un record) o un constructor público sin parámetros con propiedades públicas modificables</value>
+  </data>
+  <data name="SPO0077_Title" xml:space="preserve">
+    <value>La sobrecarga string de una llamada de SQL directo recibe texto con valores mezclados</value>
+  </data>
+  <data name="SPO0077_Message" xml:space="preserve">
+    <value>'{0}' recibe texto SQL construido con valores (concatenación, una cadena interpolada convertida a string, string.Format o string.Concat); pase los valores como parámetros con nombre (@name con SpoSqlParameters) o llame a la sobrecarga que recibe directamente la cadena interpolada, donde cada valor es un parámetro</value>
+  </data>
+  <data name="SPO0078_Title" xml:space="preserve">
+    <value>Una clase persistente derivada necesita [SpoMapInheritance]</value>
+  </data>
+  <data name="SPO0078_Message" xml:space="preserve">
+    <value>'{0}' deriva de la clase persistente '{1}' y debe decir dónde se guardan sus campos: [SpoMapInheritance(SpoInheritance.ParentTable)] o [SpoMapInheritance(SpoInheritance.OwnTable)]</value>
+  </data>
+  <data name="SPO0079_Title" xml:space="preserve">
+    <value>Los ajustes de toda la jerarquía pertenecen a la raíz</value>
+  </data>
+  <data name="SPO0079_Message" xml:space="preserve">
+    <value>'{0}' deriva de una clase persistente y lleva {1}; estos ajustes se hacen una vez en la raíz de la jerarquía y valen para cada clase de ella</value>
+  </data>
+  <data name="SPO0080_Title" xml:space="preserve">
+    <value>Número de campo ya usado en la jerarquía</value>
+  </data>
+  <data name="SPO0080_Message" xml:space="preserve">
+    <value>El número de campo {1} de '{0}' ya lo usa la cadena de padres ('{2}'); los números de campo son únicos en toda una jerarquía</value>
+  </data>
+  <data name="SPO0081_Title" xml:space="preserve">
+    <value>La clase de entidad no puede ser estática</value>
+  </data>
+  <data name="SPO0081_Message" xml:space="preserve">
+    <value>[SpoEntity] en '{0}' no es compatible: una clase estática no puede ser una entidad</value>
+  </data>
+  <data name="SPO0082_Title" xml:space="preserve">
+    <value>Clase [SpoBaseClass] no válida</value>
+  </data>
+  <data name="SPO0082_Message" xml:space="preserve">
+    <value>'{0}' tiene [SpoBaseClass] y debe ser una clase abstracta y no genérica (y partial, como toda clase en la que escribe el generador)</value>
+  </data>
+  <data name="SPO0083_Title" xml:space="preserve">
+    <value>Una clase [SpoBaseClass] no puede llevar esto</value>
+  </data>
+  <data name="SPO0083_Message" xml:space="preserve">
+    <value>'{0}' tiene [SpoBaseClass] y no puede llevar {1}; una clase base contiene solo campos simples, sin tabla, sin ajustes y sin asociaciones</value>
+  </data>
+  <data name="SPO0084_Title" xml:space="preserve">
+    <value>Una clase [SpoBaseClass] está por encima de las raíces</value>
+  </data>
+  <data name="SPO0084_Message" xml:space="preserve">
+    <value>'{0}' tiene [SpoBaseClass] y deriva de la clase persistente '{1}'; una clase base deriva de una clase base del framework o de otra clase [SpoBaseClass], nunca de una entidad</value>
+  </data>
+  <data name="SPO0085_Title" xml:space="preserve">
+    <value>Número de campo menor que 1000 bajo una clase de FrankenSPO</value>
+  </data>
+  <data name="SPO0085_Message" xml:space="preserve">
+    <value>El campo '{0}' usa el número {1}, pero '{2}' es una clase de FrankenSPO que las aplicaciones pueden extender y reserva del 1 al 999; los campos propios de la aplicación empiezan en 1000</value>
+  </data>
+  <data name="SPO0086_Title" xml:space="preserve">
+    <value>SeriesBy nombra un campo almacenado en otra tabla de la jerarquía</value>
+  </data>
+  <data name="SPO0086_Message" xml:space="preserve">
+    <value>SeriesBy de '{0}.{1}' nombra '{2}', que se almacena en la tabla de '{3}', pero el número se almacena en la tabla de '{4}'; un número y sus campos de serie se almacenan en una sola tabla</value>
+  </data>
+  <data name="SPO0087_Title" xml:space="preserve">
+    <value>Tipo de valor complejo no válido</value>
+  </data>
+  <data name="SPO0087_Message" xml:space="preserve">
+    <value>El tipo de valor '{0}' usado por '{2}' no es válido en '{1}': {3}</value>
+  </data>
+  <data name="SPO0087_ReasonShape" xml:space="preserve">
+    <value>un tipo de valor es un readonly record struct o una clase record sellada sin parámetros de tipo</value>
+  </data>
+  <data name="SPO0087_ReasonNumber" xml:space="preserve">
+    <value>un miembro necesita un número [SpoField] de 1 a 999 que ningún otro miembro del tipo de valor use</value>
+  </data>
+  <data name="SPO0087_ReasonMutable" xml:space="preserve">
+    <value>un miembro no tiene descriptor init; los miembros son solo init (un parámetro posicional de record lo es), para que un valor nunca cambie en el sitio y el código generado pueda crearlo</value>
+  </data>
+  <data name="SPO0087_ReasonNoMembers" xml:space="preserve">
+    <value>no tiene ningún miembro con [SpoField]</value>
+  </data>
+  <data name="SPO0088_Title" xml:space="preserve">
+    <value>Miembro no admitido de un tipo de valor complejo</value>
+  </data>
+  <data name="SPO0088_Message" xml:space="preserve">
+    <value>El miembro '{1}' del tipo de valor '{0}' (usado por '{2}') no se puede almacenar: {3}</value>
+  </data>
+  <data name="SPO0088_ReasonType" xml:space="preserve">
+    <value>su tipo no es uno de los tipos escalares que puede tener un campo de entidad</value>
+  </data>
+  <data name="SPO0088_ReasonReference" xml:space="preserve">
+    <value>un tipo de valor no contiene referencias a entidades</value>
+  </data>
+  <data name="SPO0088_ReasonCollection" xml:space="preserve">
+    <value>un tipo de valor no contiene colecciones</value>
+  </data>
+  <data name="SPO0088_ReasonNested" xml:space="preserve">
+    <value>un tipo de valor dentro de otro tipo de valor no se admite en esta versión</value>
+  </data>
+  <data name="SPO0088_ReasonSequential" xml:space="preserve">
+    <value>un tipo de valor no tiene miembros secuenciales</value>
+  </data>
+  <data name="SPO0088_ReasonKey" xml:space="preserve">
+    <value>un tipo de valor no tiene miembros de clave</value>
+  </data>
+  <data name="SPO0089_Title" xml:space="preserve">
+    <value>Una propiedad de tipo de valor anulable necesita un miembro obligatorio</value>
+  </data>
+  <data name="SPO0089_Message" xml:space="preserve">
+    <value>La propiedad '{0}' es anulable, pero el tipo de valor '{1}' no tiene ningún miembro que no pueda ser nulo; añada uno para que null y un valor con todos los miembros vacíos sigan siendo distintos</value>
+  </data>
+  <data name="SPO0090_Title" xml:space="preserve">
+    <value>CommitChanges se ejecuta en cada vuelta de un bucle</value>
+  </data>
+  <data name="SPO0090_Message" xml:space="preserve">
+    <value>'{0}' se llama en el cuerpo de un bucle, así que cada vuelta es una transacción y una ejecución de los hooks; cambie los objetos en el bucle y confirme una vez después, o ejecute el bucle en un bloque de ExecuteInTransaction</value>
+  </data>
+  <data name="SPO0091_Title" xml:space="preserve">
+    <value>La definición de una colección en modo servidor pagina o materializa la consulta</value>
+  </data>
+  <data name="SPO0091_Message" xml:space="preserve">
+    <value>La definición de CreateServerCollection llama a '{0}'; la colección pagina por sí misma, así que la definición solo puede filtrar, ordenar e incluir (un Skip, Take, ToPage o ToList cargaría primero todas las filas o sería rechazado)</value>
+  </data>
+  <data name="SPO0092_Title" xml:space="preserve">
+    <value>Un índice incluye una columna de texto sin longitud</value>
+  </data>
+  <data name="SPO0092_Message" xml:space="preserve">
+    <value>El índice de '{0}' incluye la columna de texto '{1}' sin [SpoMaxLength]; SQL Server la guarda como nvarchar(max) y no puede indexarla (la activación en SQL Server falla con SPO1122). Añada [SpoMaxLength(n)] a la propiedad o quite la columna del índice</value>
+  </data>
+  <data name="SPO0093_Title" xml:space="preserve">
+    <value>Una colección en un índice</value>
+  </data>
+  <data name="SPO0093_Message" xml:space="preserve">
+    <value>[SpoIndex] en '{0}' nombra la colección '{1}', que no tiene columna; nombre en su lugar la referencia de la otra clase o un campo de esta clase</value>
+  </data>
+  <data name="SPO0094_Title" xml:space="preserve">
+    <value>Index = false en una colección o en una referencia única</value>
+  </data>
+  <data name="SPO0094_Message" xml:space="preserve">
+    <value>La asociación '{1}' de la entidad '{0}' establece Index = false, algo que solo permite una referencia no única: una colección no tiene columna y el índice de una referencia uno a uno es su restricción</value>
+  </data>
+  <data name="SPO0095_Title" xml:space="preserve">
+    <value>Una referencia pasa a SetPropertyValue por ref algo que no es un campo de su clase</value>
+  </data>
+  <data name="SPO0095_Message" xml:space="preserve">
+    <value>La referencia '{1}' de la entidad '{0}' pasa por ref a SetPropertyValue un argumento que no es un campo de instancia (no de solo lectura) de la misma clase con el tipo de la propiedad: use el campo que guarda el destino, léala con GetPropertyValue&lt;T&gt;(nameof({1})) y asígnela con SetPropertyValue(nameof({1}), value), o declárela como propiedad 'partial'</value>
+  </data>
+  <data name="SPO0096_Title" xml:space="preserve">
+    <value>Una navegación escrita a mano no pasa por los métodos de acceso de la clase base</value>
+  </data>
+  <data name="SPO0096_Message" xml:space="preserve">
+    <value>La navegación '{1}' de la entidad '{0}' está escrita a mano pero no pasa por la clase base: el getter de una colección devuelve GetCollection&lt;T&gt;(nameof({1})); el getter de una referencia devuelve GetPropertyValue&lt;T&gt;(nameof({1})) y su setter llama a SetPropertyValue(nameof({1}), value). O declárela como propiedad 'partial'</value>
+  </data>
+  <data name="SPO0098_Title" xml:space="preserve">
+    <value>Clase de vista no válida</value>
+  </data>
+  <data name="SPO0098_Message" xml:space="preserve">
+    <value>La vista '{0}' debe ser una clase parcial concreta, no genérica, con un constructor sin parámetros y sin declarar Id ni SpoMetadata</value>
+  </data>
+  <data name="SPO0099_Title" xml:space="preserve">
+    <value>Clase base de vista no válida</value>
+  </data>
+  <data name="SPO0099_Message" xml:space="preserve">
+    <value>La vista '{0}' debe derivar directamente de SPOBaseView o SPOBaseView&lt;TKey&gt; con una clave Guid, string, int o long no anulable</value>
+  </data>
+  <data name="SPO0100_Title" xml:space="preserve">
+    <value>Identificador de vista no válido</value>
+  </data>
+  <data name="SPO0100_Message" xml:space="preserve">
+    <value>La vista '{0}' debe declarar un GUID no vacío en [SpoView]</value>
+  </data>
+  <data name="SPO0101_Title" xml:space="preserve">
+    <value>Propiedad de vista no válida</value>
+  </data>
+  <data name="SPO0101_Message" xml:space="preserve">
+    <value>La propiedad '{1}' de la vista '{0}' debe ser un escalar compatible declarado como partial con los accesores get e init</value>
+  </data>
+  <data name="SPO0102_Title" xml:space="preserve">
+    <value>Definición de vista no válida</value>
+  </data>
+  <data name="SPO0102_Message" xml:space="preserve">
+    <value>La vista '{0}' debe implementar ISpoView&lt;TSelf&gt;.Define con un cuerpo de expresión o una sola instrucción return</value>
+  </data>
+  <data name="SPO0103_Title" xml:space="preserve">
+    <value>Proyección de vista no válida</value>
+  </data>
+  <data name="SPO0103_Message" xml:space="preserve">
+    <value>Define para la vista '{0}' debe terminar en Queryable.Select con un inicializador de objeto del tipo de la vista</value>
+  </data>
+  <data name="SPO0104_Title" xml:space="preserve">
+    <value>Clave de vista ausente o anulable</value>
+  </data>
+  <data name="SPO0104_Message" xml:space="preserve">
+    <value>La proyección de la vista '{0}' debe asignar a Id una expresión de clave no anulable</value>
+  </data>
+  <data name="SPO0105_Title" xml:space="preserve">
+    <value>Asignación de vista no válida</value>
+  </data>
+  <data name="SPO0105_Message" xml:space="preserve">
+    <value>La proyección de la vista '{0}' debe asignar cada propiedad de la vista exactamente una vez. Compruebe '{1}'</value>
+  </data>
+  <data name="SPO0106_Title" xml:space="preserve">
+    <value>Valor capturado en la definición de vista</value>
+  </data>
+  <data name="SPO0106_Message" xml:space="preserve">
+    <value>Define para la vista '{0}' no puede capturar variables locales, parámetros ni miembros de instancia. Compruebe '{1}'</value>
+  </data>
+  <data name="SPO0107_Title" xml:space="preserve">
+    <value>Valor no constante en la definición de vista</value>
+  </data>
+  <data name="SPO0107_Message" xml:space="preserve">
+    <value>Define para la vista '{0}' debe usar literales, campos const o miembros de enumeración como valores constantes. Compruebe '{1}'</value>
+  </data>
+  <data name="SPO0097_Title" xml:space="preserve">
+    <value>El archivo de registro de identificadores no es válido</value>
+  </data>
+  <data name="SPO0097_Message" xml:space="preserve">
+    <value>El archivo de registro de identificadores 'spo-ids.json' no es válido: {0}. El registro no se ha leído; corrija el archivo o establezca la propiedad SpoIdRegistry de MSBuild en Off para ignorarlo</value>
+  </data>
+  <data name="SPO0097_ReasonHeader" xml:space="preserve">
+    <value>el archivo no comienza con '{"version":1,"records":['</value>
+  </data>
+  <data name="SPO0097_ReasonClosed" xml:space="preserve">
+    <value>el archivo termina antes de que se cierren la lista de registros y el objeto</value>
+  </data>
+  <data name="SPO0097_ReasonSeparator" xml:space="preserve">
+    <value>a un registro no le sigue ',' o ']'</value>
+  </data>
+  <data name="SPO0097_ReasonTrailing" xml:space="preserve">
+    <value>hay texto después de la '}' que cierra el archivo</value>
+  </data>
+  <data name="SPO0097_ReasonRecord" xml:space="preserve">
+    <value>un registro no es un objeto con '{' y '}' y una clave y un valor</value>
+  </data>
+  <data name="SPO0097_ReasonKey" xml:space="preserve">
+    <value>un registro nombra una clave que su clase no tiene, o la misma clave dos veces</value>
+  </data>
+  <data name="SPO0097_ReasonString" xml:space="preserve">
+    <value>un valor de cadena no está cerrado, o su escape no es uno de los escapes de JSON</value>
+  </data>
+  <data name="SPO0097_ReasonValue" xml:space="preserve">
+    <value>un valor no es la cadena, el número o el null que su clave exige</value>
+  </data>
+  <data name="SPO0097_ReasonKind" xml:space="preserve">
+    <value>el 'kind' de un registro no es 'entity' o 'field'</value>
+  </data>
+  <data name="SPO0097_ReasonMissing" xml:space="preserve">
+    <value>un registro no nombra todas las claves de su clase</value>
+  </data>
+  <data name="SPO0097_ReasonId" xml:space="preserve">
+    <value>el 'id' de un registro de entidad no es un GUID, o no es 'clr:' + un nombre de clase</value>
+  </data>
+  <data name="SPO0097_ReasonNumber" xml:space="preserve">
+    <value>el 'number' de un registro de campo no es un entero positivo</value>
+  </data>
+  <data name="SPO0097_ReasonStatus" xml:space="preserve">
+    <value>el 'status' de un registro no es 'active' o 'retired'</value>
+  </data>
+  <data name="SPO0097_ReasonDate" xml:space="preserve">
+    <value>una fecha no tiene la forma exacta 'yyyy-MM-dd'</value>
+  </data>
+  <data name="SPO0108_Title" xml:space="preserve">
+    <value>Una clave no se puede cifrar</value>
+  </data>
+  <data name="SPO0108_Message" xml:space="preserve">
+    <value>'{0}.{1}' no puede llevar [SpoGdpr] ni [SpoPrivacy]: la clave identifica la fila y no se cifra</value>
+  </data>
+  <data name="SPO0109_Title" xml:space="preserve">
+    <value>Una referencia o una propiedad de clave no se puede cifrar</value>
+  </data>
+  <data name="SPO0109_Message" xml:space="preserve">
+    <value>'{0}.{1}' no puede llevar [SpoGdpr] ni [SpoPrivacy]: las referencias, las colecciones y las propiedades [SpoKeyOf] contienen claves, que no se cifran (una propiedad de archivo sí puede llevarlos, sin Searchable, Purpose, Retention ni RetentionFrom: se cifra el contenido de su archivo)</value>
+  </data>
+  <data name="SPO0110_Title" xml:space="preserve">
+    <value>Un número secuencial y sus campos de serie no se pueden cifrar</value>
+  </data>
+  <data name="SPO0110_Message" xml:space="preserve">
+    <value>'{0}.{1}' no puede llevar [SpoGdpr] ni [SpoPrivacy]: es un número secuencial o uno de sus campos de serie, y la confirmación tiene que comparar el valor</value>
+  </data>
+  <data name="SPO0111_Title" xml:space="preserve">
+    <value>El tipo de un campo protegido no se cifra</value>
+  </data>
+  <data name="SPO0111_Message" xml:space="preserve">
+    <value>'{0}.{1}' de tipo '{2}' no se puede cifrar: solo los campos string, bool, int, long, decimal, double, Guid, DateOnly, DateTime, DateTimeOffset, enum y byte[], admitan o no valores nulos, pueden llevar [SpoGdpr] o [SpoPrivacy]; un tipo de valor complejo y sus miembros no</value>
+  </data>
+  <data name="SPO0112_Title" xml:space="preserve">
+    <value>Solo se normaliza el texto de un campo string que admite búsqueda</value>
+  </data>
+  <data name="SPO0112_Message" xml:space="preserve">
+    <value>'{0}.{1}' de tipo '{2}' admite búsqueda y establece Normalize, que solo se aplica a string; quite Normalize o establezca SpoNormalize.None</value>
+  </data>
+  <data name="SPO0113_Title" xml:space="preserve">
+    <value>Un campo es personal o confidencial, no ambas cosas</value>
+  </data>
+  <data name="SPO0113_Message" xml:space="preserve">
+    <value>'{0}.{1}' lleva [SpoGdpr] y [SpoPrivacy]; deje solo uno</value>
+  </data>
+  <data name="SPO0114_Title" xml:space="preserve">
+    <value>Los datos confidenciales no tienen Retain</value>
+  </data>
+  <data name="SPO0114_Message" xml:space="preserve">
+    <value>'{0}.{1}' establece Retain en [SpoPrivacy]: solo los datos personales ([SpoGdpr]) se borran con su persona, así que solo ellos se pueden conservar</value>
+  </data>
+  <data name="SPO0115_Title" xml:space="preserve">
+    <value>Un interesado es una clase de entidad</value>
+  </data>
+  <data name="SPO0115_Message" xml:space="preserve">
+    <value>'{0}' lleva [SpoDataSubject] pero no es una clase [SpoEntity], así que no tiene filas que puedan ser una persona</value>
+  </data>
+  <data name="SPO0116_Title" xml:space="preserve">
+    <value>SubjectVia no elige una única ruta al interesado</value>
+  </data>
+  <data name="SPO0116_Message" xml:space="preserve">
+    <value>'{0}.{1}': SubjectVia = '{2}' debe nombrar una referencia de la clase que lleve, en tres referencias como máximo, a exactamente una clase [SpoDataSubject]; un campo de una de esas clases no admite SubjectVia</value>
+  </data>
+  <data name="SPO0117_Title" xml:space="preserve">
+    <value>Un campo protegido sin búsqueda no se puede indexar</value>
+  </data>
+  <data name="SPO0117_Message" xml:space="preserve">
+    <value>[SpoIndex] en '{0}' nombra la propiedad protegida '{1}', cuya columna está cifrada; quítela del índice o haga que el campo sea Searchable</value>
+  </data>
+  <data name="SPO0118_Title" xml:space="preserve">
+    <value>Datos personales sin interesado</value>
+  </data>
+  <data name="SPO0118_Message" xml:space="preserve">
+    <value>'{0}.{1}' contiene datos personales, pero '{0}' no es una clase [SpoDataSubject] y ninguna ruta de tres referencias como máximo lleva a una</value>
+  </data>
+  <data name="SPO0119_Title" xml:space="preserve">
+    <value>Varias rutas llevan a un interesado</value>
+  </data>
+  <data name="SPO0119_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene varias rutas a un interesado ({2}); nombre la primera referencia con SubjectVia = nameof(...)</value>
+  </data>
+  <data name="SPO0170_Title" xml:space="preserve">
+    <value>Finalidad no válida</value>
+  </data>
+  <data name="SPO0170_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene la finalidad '{2}', que no es una finalidad: use letras, dígitos y puntos sueltos, de uno a 64 caracteres, sin punto al principio ni al final</value>
+  </data>
+  <data name="SPO0171_Title" xml:space="preserve">
+    <value>Conservación no válida</value>
+  </data>
+  <data name="SPO0171_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene la conservación '{2}', que no tiene la forma P&lt;n&gt;Y&lt;n&gt;M&lt;n&gt;D ni P&lt;n&gt;W (sin parte horaria, mayor que cero, en mayúsculas, como máximo cuatro dígitos por parte)</value>
+  </data>
+  <data name="SPO0172_Title" xml:space="preserve">
+    <value>Conservación sin finalidad</value>
+  </data>
+  <data name="SPO0172_Message" xml:space="preserve">
+    <value>'{0}.{1}' establece Retention o RetentionFrom sin Purpose: las filas de política de conservación se identifican por finalidad</value>
+  </data>
+  <data name="SPO0173_Title" xml:space="preserve">
+    <value>La conservación necesita una fecha de referencia</value>
+  </data>
+  <data name="SPO0173_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene una finalidad o una conservación y la clase no tiene CreatedAt (un objeto lite): indique con RetentionFrom = nameof(...) un campo de fecha de la clase</value>
+  </data>
+  <data name="SPO0174_Title" xml:space="preserve">
+    <value>El origen de la conservación no es un campo de fecha almacenado</value>
+  </data>
+  <data name="SPO0174_Message" xml:space="preserve">
+    <value>'{0}.{1}' cuenta su conservación desde '{2}', que no es un campo DateOnly, DateTime o DateTimeOffset almacenado y sin proteger de la clase ni de sus clases base</value>
+  </data>
+  <data name="SPO0175_Title" xml:space="preserve">
+    <value>Los datos confidenciales no tienen origen de conservación, base jurídica ni ajuste de exportación</value>
+  </data>
+  <data name="SPO0175_Message" xml:space="preserve">
+    <value>'{0}.{1}' establece RetentionFrom, LegalBasis o ExportExclude en [SpoPrivacy]: los datos confidenciales no tienen persona, nunca se exportan y su conservación cuenta desde CreatedAt</value>
+  </data>
+  <data name="SPO0176_Title" xml:space="preserve">
+    <value>Una finalidad, una conservación</value>
+  </data>
+  <data name="SPO0176_Message" xml:space="preserve">
+    <value>'{0}.{1}' declara la finalidad '{2}' con una conservación o base jurídica distinta de '{3}': las filas de política se identifican por finalidad, así que todos los campos de una finalidad indican lo mismo</value>
+  </data>
+  <data name="SPO0177_Title" xml:space="preserve">
+    <value>Finalidades que solo difieren en mayúsculas</value>
+  </data>
+  <data name="SPO0177_Message" xml:space="preserve">
+    <value>'{0}.{1}' usa la finalidad '{2}', que solo difiere de '{3}' en mayúsculas y minúsculas: las finalidades se comparan exactamente, casi siempre es una errata</value>
+  </data>
+  <data name="SPO0178_Title" xml:space="preserve">
+    <value>Base jurídica no definida</value>
+  </data>
+  <data name="SPO0178_Message" xml:space="preserve">
+    <value>'{0}.{1}' tiene un valor de LegalBasis ({2}) que SpoLegalBasis no define</value>
+  </data>
+  <data name="SPO0179_Title" xml:space="preserve">
+    <value>Exclusión de exportación en un lugar equivocado</value>
+  </data>
+  <data name="SPO0179_Message" xml:space="preserve">
+    <value>'{0}.{1}' lleva [SpoExportExclude], que va en un campo persistente simple de una clase de sujeto de datos; un campo [SpoGdpr] usa ExportExclude = true y los datos confidenciales nunca se exportan</value>
+  </data>
+  <data name="SPO0120_Title" xml:space="preserve">
+    <value>Una clase no persistente tiene un ajuste de almacenamiento</value>
+  </data>
+  <data name="SPO0120_Message" xml:space="preserve">
+    <value>'{0}' es una clase [SpoNonPersistent] y no puede tener {1}, que describe el almacenamiento; quítelo</value>
+  </data>
+  <data name="SPO0121_Title" xml:space="preserve">
+    <value>Una clase no persistente comparte una cadena de herencia con una persistente</value>
+  </data>
+  <data name="SPO0121_Message" xml:space="preserve">
+    <value>'{0}' deriva de '{1}': una clase [SpoNonPersistent] y una clase [SpoEntity] no pueden derivar una de otra, y una clase no persistente deriva directamente de una clase base del framework</value>
+  </data>
+  <data name="SPO0122_Title" xml:space="preserve">
+    <value>Una clase persistente se refiere a una clase no persistente</value>
+  </data>
+  <data name="SPO0122_Message" xml:space="preserve">
+    <value>'{0}.{1}' se refiere a la clase [SpoNonPersistent] '{2}': una clase persistente no puede tener una referencia ni una colección a un objeto que nunca se almacena</value>
+  </data>
+  <data name="SPO0123_Title" xml:space="preserve">
+    <value>Una clase es persistente y no persistente a la vez</value>
+  </data>
+  <data name="SPO0123_Message" xml:space="preserve">
+    <value>'{0}' tiene [SpoEntity] y [SpoNonPersistent]; una clase es una cosa o la otra</value>
+  </data>
+  <data name="SPO0124_Title" xml:space="preserve">
+    <value>El id de un script de actualización no es una constante</value>
+  </data>
+  <data name="SPO0124_Message" xml:space="preserve">
+    <value>El Id de '{0}' no es una constante: un script cuyo id cambia en cada inicio se ejecutaría en cada inicio. Devuelva un literal de cadena o una const.</value>
+  </data>
+  <data name="SPO0128_Title" xml:space="preserve">
+    <value>Atributos de auditoría incompatibles</value>
+  </data>
+  <data name="SPO0128_Message" xml:space="preserve">
+    <value>La propiedad '{0}' de '{1}' no puede llevar a la vez [SpoAuditExclude] y [SpoAuditMask]. Elija uno.</value>
+  </data>
+  <data name="SPO0129_Title" xml:space="preserve">
+    <value>[SpoAuditMask] redundante en propiedad protegida</value>
+  </data>
+  <data name="SPO0129_Message" xml:space="preserve">
+    <value>La propiedad '{0}' de '{1}' ya está marcada con [SpoGdpr] o [SpoPrivacy]; [SpoAuditMask] es redundante porque la protección personal/confidencial tiene prioridad.</value>
+  </data>
+  <data name="SPO0130_Title" xml:space="preserve">
+    <value>El sujeto de datos usa una clave de texto</value>
+  </data>
+  <data name="SPO0130_Message" xml:space="preserve">
+    <value>La clase sujeto de datos '{0}' usa una clave de texto; las claves permanecen legibles en el registro de auditoría, por lo que es preferible usar una clave Guid.</value>
+  </data>
+  <data name="SPO0144_Title" xml:space="preserve">
+    <value>[SpoDelayed] en Id</value>
+  </data>
+  <data name="SPO0144_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}': la clave siempre se lee con la fila; quite el atributo</value>
+  </data>
+  <data name="SPO0145_Title" xml:space="preserve">
+    <value>[SpoDelayed] en una propiedad sin [SpoField]</value>
+  </data>
+  <data name="SPO0145_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}', que no es una propiedad persistente [SpoField]; solo una columna almacenada puede ser diferida</value>
+  </data>
+  <data name="SPO0146_Title" xml:space="preserve">
+    <value>[SpoDelayed] en una referencia o una propiedad de clave</value>
+  </data>
+  <data name="SPO0146_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}', que es una referencia o su clave; una referencia se carga por su asociación (Include, Load o carga diferida)</value>
+  </data>
+  <data name="SPO0147_Title" xml:space="preserve">
+    <value>[SpoDelayed] en un número secuencial</value>
+  </data>
+  <data name="SPO0147_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}', que es un número secuencial; la confirmación lo asigna y el objeto lo necesita en memoria</value>
+  </data>
+  <data name="SPO0148_Title" xml:space="preserve">
+    <value>[SpoDelayed] en un tipo cuyo valor predeterminado podría confundirse con datos</value>
+  </data>
+  <data name="SPO0148_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}' de tipo '{2}': un valor no leído no debe parecer un dato; use un tipo de referencia o un tipo de valor que admita null</value>
+  </data>
+  <data name="SPO0149_Title" xml:space="preserve">
+    <value>[SpoDelayed] en una propiedad que no es parcial generada</value>
+  </data>
+  <data name="SPO0149_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}', cuyo getter está escrito a mano y no puede cargar el valor; declárela 'partial' sin implementación</value>
+  </data>
+  <data name="SPO0150_Title" xml:space="preserve">
+    <value>[SpoAlias] en una propiedad que no es de tipo bool</value>
+  </data>
+  <data name="SPO0150_Message" xml:space="preserve">
+    <value>[SpoAlias] en '{0}.{1}' de tipo '{2}': en esta versión un alias es de tipo 'bool'</value>
+  </data>
+  <data name="SPO0151_Title" xml:space="preserve">
+    <value>[SpoAlias] en una propiedad que no es una propiedad de instancia de solo lectura con cuerpo de expresión</value>
+  </data>
+  <data name="SPO0151_Message" xml:space="preserve">
+    <value>[SpoAlias] en '{0}.{1}': un alias es una propiedad de instancia con solo getter y cuerpo de expresión ('=&gt;') que no es static, partial, abstract, virtual, una invalidación ni un indizador</value>
+  </data>
+  <data name="SPO0152_Title" xml:space="preserve">
+    <value>[SpoAlias] en una propiedad [SpoField]</value>
+  </data>
+  <data name="SPO0152_Message" xml:space="preserve">
+    <value>[SpoAlias] en '{0}.{1}', que también es una propiedad [SpoField]: un alias se calcula y no tiene columna; quite uno de los dos atributos</value>
+  </data>
+  <data name="SPO0153_Title" xml:space="preserve">
+    <value>[SpoAlias] en una clase que no es una clase de entidad</value>
+  </data>
+  <data name="SPO0153_Message" xml:space="preserve">
+    <value>[SpoAlias] en '{0}.{1}': solo una clase [SpoEntity] declara alias (una raíz o una clase de su jerarquía), no una clase normal, ni una clase [SpoNonPersistent] ni una clase [SpoBaseClass]</value>
+  </data>
+  <data name="SPO0154_Title" xml:space="preserve">
+    <value>El alias usa una construcción que no puede traducir</value>
+  </data>
+  <data name="SPO0154_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' usa '{2}', que un alias no puede traducir en esta versión; use propiedades almacenadas de la clase, constantes, comparaciones, '&amp;&amp;', '||' y '!'</value>
+  </data>
+  <data name="SPO0155_Title" xml:space="preserve">
+    <value>El alias llama a un método</value>
+  </data>
+  <data name="SPO0155_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' llama a '{2}'; un alias no puede llamar a un método en esta versión</value>
+  </data>
+  <data name="SPO0156_Title" xml:space="preserve">
+    <value>El alias lee un miembro que no es una propiedad de su propia clase</value>
+  </data>
+  <data name="SPO0156_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee '{2}', que no es una propiedad del propio objeto; un alias solo lee las propiedades [SpoField] propias de la clase y constantes</value>
+  </data>
+  <data name="SPO0157_Title" xml:space="preserve">
+    <value>El alias lee una propiedad que no es una propiedad [SpoField] de su propia clase</value>
+  </data>
+  <data name="SPO0157_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee '{2}', que no es una propiedad [SpoField] declarada en '{0}'</value>
+  </data>
+  <data name="SPO0158_Title" xml:space="preserve">
+    <value>El alias lee otro alias</value>
+  </data>
+  <data name="SPO0158_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee el alias '{2}'; un alias sobre un alias no se admite en esta versión</value>
+  </data>
+  <data name="SPO0159_Title" xml:space="preserve">
+    <value>El alias lee una referencia</value>
+  </data>
+  <data name="SPO0159_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee la referencia '{2}'; un alias sobre una referencia o su clave no se admite en esta versión</value>
+  </data>
+  <data name="SPO0160_Title" xml:space="preserve">
+    <value>El alias lee una propiedad diferida</value>
+  </data>
+  <data name="SPO0160_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee la propiedad diferida '{2}', que no se carga con la fila</value>
+  </data>
+  <data name="SPO0161_Title" xml:space="preserve">
+    <value>El alias lee una propiedad protegida</value>
+  </data>
+  <data name="SPO0161_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee la propiedad protegida '{2}', cuyo valor almacenado la base de datos no puede comparar</value>
+  </data>
+  <data name="SPO0162_Title" xml:space="preserve">
+    <value>El alias lee una propiedad de un tipo que no es un escalar de una columna</value>
+  </data>
+  <data name="SPO0162_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' lee '{2}' de tipo '{3}'; un alias solo lee propiedades de un tipo escalar de una sola columna</value>
+  </data>
+  <data name="SPO0163_Title" xml:space="preserve">
+    <value>Comparación de alias sin una propiedad almacenada en un lado</value>
+  </data>
+  <data name="SPO0163_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' tiene una comparación '{2}' que no compara una propiedad almacenada con una constante o con otra propiedad almacenada</value>
+  </data>
+  <data name="SPO0164_Title" xml:space="preserve">
+    <value>El alias ordena valores que solo se comparan por igualdad</value>
+  </data>
+  <data name="SPO0164_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' ordena valores de tipo '{2}' con '{3}'; los valores de este tipo solo se comparan con '==' y '!='</value>
+  </data>
+  <data name="SPO0165_Title" xml:space="preserve">
+    <value>El alias usa una constante como condición</value>
+  </data>
+  <data name="SPO0165_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' usa una constante como condición; una condición es una comparación, una propiedad almacenada 'bool', o '&amp;&amp;', '||' y '!' sobre ellas</value>
+  </data>
+  <data name="SPO0166_Title" xml:space="preserve">
+    <value>El alias usa checked o unchecked</value>
+  </data>
+  <data name="SPO0166_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' usa '{2}'; un alias no tiene un contexto propio de comprobación de desbordamiento</value>
+  </data>
+  <data name="SPO0167_Title" xml:space="preserve">
+    <value>El alias compara una matriz de bytes con algo distinto de null</value>
+  </data>
+  <data name="SPO0167_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' compara la matriz de bytes '{2}' con algo distinto de null; C# compara las matrices por referencia, la base de datos por contenido</value>
+  </data>
+  <data name="SPO0168_Title" xml:space="preserve">
+    <value>La aritmética entera del alias no está probada dentro del rango int de 32 bits</value>
+  </data>
+  <data name="SPO0168_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' realiza '{2}' cuyo resultado entero no está probado dentro del rango 'int' de 32 bits; C# desborda en silencio mientras las bases de datos fallan</value>
+  </data>
+  <data name="SPO0169_Title" xml:space="preserve">
+    <value>La aritmética sobre long de 64 bits no está permitida en un alias</value>
+  </data>
+  <data name="SPO0169_Message" xml:space="preserve">
+    <value>El alias '{0}.{1}' realiza '{2}' sobre 'long' de 64 bits; la aritmética entera en un alias se limita a expresiones 'int' de 32 bits acotadas</value>
+  </data>
+  <data name="SPO0181_Title" xml:space="preserve">
+    <value>[SpoDelayed] en una propiedad de una clase [SpoBaseClass]</value>
+  </data>
+  <data name="SPO0181_Message" xml:space="preserve">
+    <value>[SpoDelayed] no se admite en una propiedad de una clase [SpoBaseClass] ('{0}.{1}'); mueva la propiedad a la clase persistente o quite [SpoDelayed].</value>
+  </data>
+  <data name="SPO0182_Title" xml:space="preserve">
+    <value>[SpoDatabaseKey] necesita una clave int o long</value>
+  </data>
+  <data name="SPO0182_Message" xml:space="preserve">
+    <value>'{0}' tiene [SpoDatabaseKey] y una clave de tipo '{1}'; una base de datos solo genera claves int y long, así que quite el atributo o cambie el tipo de la clave</value>
+  </data>
+  <data name="SPO0183_Title" xml:space="preserve">
+    <value>El nombre de una columna heredada no es un identificador</value>
+  </data>
+  <data name="SPO0183_Message" xml:space="preserve">
+    <value>'{0}' nombra en {1} una columna heredada que no es un identificador: use letras ASCII, dígitos y guion bajo, sin empezar por un dígito</value>
+  </data>
+  <data name="SPO0184_Title" xml:space="preserve">
+    <value>Una marca de borrado en una clase sin borrado lógico</value>
+  </data>
+  <data name="SPO0184_Message" xml:space="preserve">
+    <value>'{0}' nombra una marca de borrado heredada y desactiva el borrado lógico; una marca es un borrado lógico, quite una de las dos cosas</value>
+  </data>
+  <data name="SPO0185_Title" xml:space="preserve">
+    <value>Un contador de bloqueo en una clase sin versionado</value>
+  </data>
+  <data name="SPO0185_Message" xml:space="preserve">
+    <value>'{0}' nombra un contador de bloqueo heredado y desactiva el versionado; un contador es una versión, quite uno de los dos</value>
+  </data>
+  <data name="SPO0188_Title" xml:space="preserve">
+    <value>[SpoNotVersioned] en una propiedad del sistema</value>
+  </data>
+  <data name="SPO0188_Message" xml:space="preserve">
+    <value>[SpoNotVersioned] en '{0}.{1}', que es una propiedad del sistema; la clave, la versión, las marcas de auditoría y el marcador de borrado siempre cuentan</value>
+  </data>
+  <data name="SPO0189_Title" xml:space="preserve">
+    <value>[SpoNotVersioned] en una propiedad que no es un campo almacenado</value>
+  </data>
+  <data name="SPO0189_Message" xml:space="preserve">
+    <value>[SpoNotVersioned] en '{0}.{1}', que no es una propiedad [SpoField] almacenada en una columna de una clase persistente; quite el atributo</value>
+  </data>
+  <data name="SPO0190_Title" xml:space="preserve">
+    <value>Un grupo diferido de una sola propiedad</value>
+  </data>
+  <data name="SPO0190_Message" xml:space="preserve">
+    <value>El grupo '{2}' de [SpoDelayed] en '{0}.{1}' no tiene otro miembro; un grupo necesita al menos dos propiedades diferidas, o quite Group</value>
+  </data>
+  <data name="SPO0191_Title" xml:space="preserve">
+    <value>Un grupo diferido con nombre vacío</value>
+  </data>
+  <data name="SPO0191_Message" xml:space="preserve">
+    <value>[SpoDelayed] en '{0}.{1}' indica un grupo con nombre vacío; dele un nombre o quite Group</value>
+  </data>
+</root>

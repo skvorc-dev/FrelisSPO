@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="UnknownKey" xml:space="preserve">
+    <value>La clave de configuración '{0}' no se conoce (SPO1136). Revise cómo está escrita: FrankenSPO nunca ignora una clave que no conoce.</value>
+  </data>
+  <data name="RemoteNotAvailable" xml:space="preserve">
+    <value>'{0}' pide el modo Remote, que aún no está disponible (SPO1137). Use Direct.</value>
+  </data>
+  <data name="ValueInvalid" xml:space="preserve">
+    <value>El valor de '{0}' no se puede leer (SPO1138). Se esperaba: {1}. El valor no se repite aquí.</value>
+  </data>
+  <data name="ConnectionStringTwice" xml:space="preserve">
+    <value>Tanto '{0}' como '{1}' establecen la cadena de conexión (SPO1139). Establezca solo una.</value>
+  </data>
+  <data name="ConnectionStringNameMissing" xml:space="preserve">
+    <value>La cadena de conexión que nombra '{0}' no está en ConnectionStrings (SPO1140). El nombre no se repite aquí.</value>
+  </data>
+  <data name="ProviderTwice" xml:space="preserve">
+    <value>La capa de datos '{0}' nombra una base de datos en la configuración y además elige un proveedor en el código. Establezca o.Database = null en la acción configure para usar el proveedor elegido en el código, o quite el proveedor elegido en el código.</value>
+  </data>
+  <data name="LockWaitExpected" xml:space="preserve">
+    <value>[d.]hh:mm:ss[.fffffff] (cultura invariable), por ejemplo 00:00:10, de 00:00:00 a 24.20:31:23.647</value>
+  </data>
+  <data name="OptionsExpected" xml:space="preserve">
+    <value>una sección de ajustes del proveedor, no un valor</value>
+  </data>
+  <data name="ResolverWithDatabase" xml:space="preserve">
+    <value>La capa de datos '{0}' tiene un resolvedor, así que su base de datos se elige por destino en tiempo de ejecución, y además nombra una base de datos o una cadena de conexión. Quite Database y ConnectionString de su sección o establezca o.Database = null.</value>
+  </data>
+  <data name="PositiveNumberExpected" xml:space="preserve">
+    <value>un número entero de al menos 1</value>
+  </data>
+  <data name="CursorExpected" xml:space="preserve">
+    <value>una sección con la clave 'Keys', no un valor</value>
+  </data>
+  <data name="CursorKeyExpected" xml:space="preserve">
+    <value>un texto base64 de una clave de 32 a 1024 bytes; como máximo 8 claves, sin repetir</value>
+  </data>
+  <data name="KeysExpected" xml:space="preserve">
+    <value>una sección con las claves 'Provider' (Configuration o Database), 'Root', 'Tenants' y 'ServerKey', sin valor</value>
+  </data>
+  <data name="TenantKeyExpected" xml:space="preserve">
+    <value>un texto base64 de una clave de exactamente 32 bytes</value>
+  </data>
+  <data name="SectionExpected" xml:space="preserve">
+    <value>una sección, no un valor</value>
+  </data>
+  <data name="FileSizeExpected" xml:space="preserve">
+    <value>un tamaño en bytes, o un número entero con KB, MB o GB, por ejemplo 20MB</value>
+  </data>
+  <data name="FileTypesExpected" xml:space="preserve">
+    <value>un tipo de medio como application/pdf, o una familia como image/*, o una lista de ellos</value>
+  </data>
+  <data name="FolderExpected" xml:space="preserve">
+    <value>una ruta de carpeta completa</value>
+  </data>
+</root>

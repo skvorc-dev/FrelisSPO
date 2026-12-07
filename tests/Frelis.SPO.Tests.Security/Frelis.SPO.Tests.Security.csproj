@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Card P1.F14.1: the security suites that run on every provider. Like the conformance project this is a library of abstract suites; each provider's
+       test project derives one concrete class per suite and supplies its fixture. -->
+  <PropertyGroup><IsTestProject>false</IsTestProject><IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit" />
+    <ProjectReference Include="../../src/Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Security.AspNetCore/Frelis.SPO.Security.AspNetCore.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Card P1.F14.6: the golden SQL of the security query filter takes the Core renderer, which is internal; each provider's golden test calls it. -->
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.PostgreSQL" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="UnknownKey" xml:space="preserve">
+    <value>Konfiguracijski ključ '{0}' nije poznat (SPO1136). Provjerite kako je napisan: FrankenSPO nikad ne zanemaruje ključ koji ne poznaje.</value>
+  </data>
+  <data name="RemoteNotAvailable" xml:space="preserve">
+    <value>'{0}' traži način rada Remote, koji još nije dostupan (SPO1137). Koristite Direct.</value>
+  </data>
+  <data name="ValueInvalid" xml:space="preserve">
+    <value>Vrijednost od '{0}' ne može se pročitati (SPO1138). Očekivano: {1}. Vrijednost se ovdje ne ponavlja.</value>
+  </data>
+  <data name="ConnectionStringTwice" xml:space="preserve">
+    <value>I '{0}' i '{1}' postavljaju niz za povezivanje (SPO1139). Postavite samo jedan.</value>
+  </data>
+  <data name="ConnectionStringNameMissing" xml:space="preserve">
+    <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja.</value>
+  </data>
+  <data name="ProviderTwice" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' u konfiguraciji imenuje bazu podataka i u kodu još bira provider. Postavite o.Database = null u akciji configure da biste koristili provider odabran u kodu, ili uklonite provider odabran u kodu.</value>
+  </data>
+  <data name="LockWaitExpected" xml:space="preserve">
+    <value>[d.]hh:mm:ss[.fffffff] (invarijantna kultura), na primjer 00:00:10, od 00:00:00 do 24.20:31:23.647</value>
+  </data>
+  <data name="OptionsExpected" xml:space="preserve">
+    <value>odjeljak s postavkama providera, ne vrijednost</value>
+  </data>
+  <data name="ResolverWithDatabase" xml:space="preserve">
+    <value>Podatkovni sloj '{0}' ima razrješivač, pa se njegova baza bira po cilju pri izvođenju, a još imenuje bazu ili niz za spajanje. Uklonite Database i ConnectionString iz njegove sekcije ili postavite o.Database = null.</value>
+  </data>
+  <data name="PositiveNumberExpected" xml:space="preserve">
+    <value>cijeli broj od najmanje 1</value>
+  </data>
+  <data name="CursorExpected" xml:space="preserve">
+    <value>odjeljak s ključem 'Keys', ne vrijednost</value>
+  </data>
+  <data name="CursorKeyExpected" xml:space="preserve">
+    <value>base64 tekst ključa od 32 do 1024 bajta; najviše 8 ključeva, nijedna dva ista</value>
+  </data>
+  <data name="KeysExpected" xml:space="preserve">
+    <value>odjeljak s ključevima 'Provider' (Configuration ili Database), 'Root', 'Tenants' i 'ServerKey', bez vrijednosti</value>
+  </data>
+  <data name="TenantKeyExpected" xml:space="preserve">
+    <value>base64 tekst ključa od točno 32 bajta</value>
+  </data>
+  <data name="SectionExpected" xml:space="preserve">
+    <value>odjeljak, ne vrijednost</value>
+  </data>
+  <data name="FileSizeExpected" xml:space="preserve">
+    <value>veličina u bajtovima ili cijeli broj s KB, MB ili GB, na primjer 20MB</value>
+  </data>
+  <data name="FileTypesExpected" xml:space="preserve">
+    <value>medijski tip poput application/pdf ili obitelj poput image/*, ili popis njih</value>
+  </data>
+  <data name="FolderExpected" xml:space="preserve">
+    <value>puna putanja mape</value>
+  </data>
+</root>

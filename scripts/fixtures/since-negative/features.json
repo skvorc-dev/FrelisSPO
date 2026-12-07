@@ -1,0 +1,11 @@
+{
+  "providers": { "sqlite": "implemented" },
+  "features": { "alpha_feature": "tested", "released_feature": "tested", "new_feature": "tested", "planned_feature": "planned" },
+  "since": {
+    "released_feature": "0.1.0-alpha.1",
+    "alpha_feature": "0.1.0-alpha.9",
+    "unknown_feature": "0.1.0-alpha.1",
+    "planned_feature": "0.1.0-alpha.2",
+    "provider:sqlite": "0.1.0-alpha.1"
+  }
+}

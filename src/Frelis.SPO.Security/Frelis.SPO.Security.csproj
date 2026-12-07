@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>FrankenSPO security: opt-in roles, rules and users for a model, on an identity the application supplies or on built-in users (UseSecurity). In development (0.1.0-alpha builds, D-69).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Security" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Remote" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tests.Unit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- D-89, D-102: Core, Abstractions and DI abstractions only. No ASP.NET reference. -->
+    <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <!-- The generator writes the metadata of this package's entity classes; it is not a dependency of the package. -->
+    <ProjectReference Include="../Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

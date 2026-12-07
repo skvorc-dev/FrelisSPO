@@ -1,0 +1,1 @@
+SELECT "h"."Number", "h_2"."Bank" FROM "HqDocument" AS "h" INNER JOIN "HqRefund" AS "h_2" ON "h_2"."Id" = "h"."Id" WHERE ("h"."spo_type" = X'4A7B8C102D3E4F508A61B2C3D4E5FA05') ORDER BY "h"."Number" ASC NULLS FIRST

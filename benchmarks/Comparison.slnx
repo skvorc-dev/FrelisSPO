@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/comparison/">
+    <Project Path="comparison/Frelis.SPO.Benchmarks.Comparison/Frelis.SPO.Benchmarks.Comparison.csproj" />
+    <Project Path="comparison/Frelis.SPO.Benchmarks.Comparison.Tests/Frelis.SPO.Benchmarks.Comparison.Tests.csproj" />
+  </Folder>
+</Solution>

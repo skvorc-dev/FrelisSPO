@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    An application that references only the model library: it names no provider package and no provider type, and chooses SQLite
+    by its key (P1.F9.2). The FrankenSPO packages arrive through the library and restore from artifacts/packages.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Library/SmokeLibrary.csproj" />
+  </ItemGroup>
+</Project>

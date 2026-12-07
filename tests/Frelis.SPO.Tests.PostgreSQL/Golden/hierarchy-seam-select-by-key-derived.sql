@@ -1,0 +1,1 @@
+SELECT "Id", "spo_type", "Number", "Total", "Delta", "Amount" FROM "HfDocument" WHERE "Id" = @p0 AND ((("spo_type" = '7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a03'::uuid) AND ((NOT ("Number" IS NOT NULL AND left("Number", length(@p1)) COLLATE "C" = (@p1) COLLATE "C")) AND COALESCE("Total" < @p2, FALSE))))

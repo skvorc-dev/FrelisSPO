@@ -1,0 +1,1 @@
+SELECT "h"."Number", "h_2"."Bank" FROM "HqDocument" AS "h" INNER JOIN "HqRefund" AS "h_2" ON "h_2"."Id" = "h"."Id" WHERE ("h"."spo_type" = '4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa05'::uuid) ORDER BY "h"."Number" COLLATE "C" ASC

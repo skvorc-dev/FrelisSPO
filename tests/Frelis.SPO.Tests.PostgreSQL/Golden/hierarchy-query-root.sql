@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "spo_type", "Number", "Total", "Customer", "Delta", "Amount" FROM "HlDocument" ORDER BY "Number" COLLATE "C" ASC LIMIT @p0

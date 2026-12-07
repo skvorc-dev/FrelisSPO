@@ -1,0 +1,1 @@
+SELECT [Id] FROM [dbo].[SfTask] WHERE ([Branch] IS NOT DISTINCT FROM @p0) ORDER BY [Id] ASC

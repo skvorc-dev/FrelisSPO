@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../SpoExample.Module/SpoExample.Module.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.MiddleTier.Client/Frelis.SPO.MiddleTier.Client.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+</Project>

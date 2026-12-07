@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [spo_type], [Number], [Total], [Customer], [Delta], [Amount] FROM [dbo].[HlDocument] WHERE [Id] = @p0 AND (([spo_type] IN (CONVERT(uniqueidentifier, '02f9e5d4-c3b2-618a-4f50-4a7b8c102d3e'), CONVERT(uniqueidentifier, '03f9e5d4-c3b2-618a-4f50-4a7b8c102d3e'))))

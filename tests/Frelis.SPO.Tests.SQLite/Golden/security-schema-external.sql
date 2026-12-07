@@ -1,0 +1,17 @@
+CREATE TABLE "spo_role" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Name" TEXT NOT NULL, "IsAdministrative" INTEGER NOT NULL, "IsCodeDefined" INTEGER NOT NULL, "CodeHash" TEXT, PRIMARY KEY ("Id"));
+CREATE UNIQUE INDEX "ux_spo_role_Name" ON "spo_role" ("Name");
+CREATE TABLE "spo_role_implies" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Role" BLOB NOT NULL, "ImpliedRole" BLOB NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_role_implies_Role" FOREIGN KEY ("Role") REFERENCES "spo_role" ("Id"), CONSTRAINT "fk_spo_role_implies_ImpliedRole" FOREIGN KEY ("ImpliedRole") REFERENCES "spo_role" ("Id"));
+CREATE INDEX "ix_spo_role_implies_ImpliedRole" ON "spo_role_implies" ("ImpliedRole");
+CREATE UNIQUE INDEX "ux_spo_role_implies_Role_ImpliedRole" ON "spo_role_implies" ("Role", "ImpliedRole");
+CREATE TABLE "spo_access_rule" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Role" BLOB NOT NULL, "EntityId" BLOB NOT NULL, "Operations" INTEGER NOT NULL, "Criteria" TEXT, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_access_rule_Role" FOREIGN KEY ("Role") REFERENCES "spo_role" ("Id"));
+CREATE INDEX "ix_spo_access_rule_Role" ON "spo_access_rule" ("Role");
+CREATE TABLE "spo_protected_field" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "EntityId" BLOB NOT NULL, "FieldNumber" INTEGER NOT NULL, PRIMARY KEY ("Id"));
+CREATE UNIQUE INDEX "ux_spo_protected_field_EntityId_FieldNumber" ON "spo_protected_field" ("EntityId", "FieldNumber");
+CREATE TABLE "spo_member_grant" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Role" BLOB NOT NULL, "EntityId" BLOB NOT NULL, "FieldNumber" INTEGER NOT NULL, "Operations" INTEGER NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_member_grant_Role" FOREIGN KEY ("Role") REFERENCES "spo_role" ("Id"));
+CREATE UNIQUE INDEX "ux_spo_member_grant_Role_EntityId_FieldNumber" ON "spo_member_grant" ("Role", "EntityId", "FieldNumber");
+CREATE TABLE "spo_operation_grant" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Role" BLOB NOT NULL, "Operation" TEXT NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_operation_grant_Role" FOREIGN KEY ("Role") REFERENCES "spo_role" ("Id"));
+CREATE UNIQUE INDEX "ux_spo_operation_grant_Role_Operation" ON "spo_operation_grant" ("Role", "Operation");
+CREATE TABLE "spo_security_settings" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Tenant" BLOB NOT NULL, PRIMARY KEY ("Id"));
+CREATE UNIQUE INDEX "ux_spo_security_settings_Tenant" ON "spo_security_settings" ("Tenant");
+CREATE TABLE "spo_security_version" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Tenant" BLOB NOT NULL, "Counter" INTEGER NOT NULL, PRIMARY KEY ("Id"));
+CREATE UNIQUE INDEX "ux_spo_security_version_Tenant" ON "spo_security_version" ("Tenant")

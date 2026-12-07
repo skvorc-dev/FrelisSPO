@@ -1,0 +1,84 @@
+# Third-party notices and provenance
+
+No third-party source code is vendored yet. Reuse is allowed under D-101 as adapted source, never as a package (D-102; for example the DapperAOT generation approach from step F2); each reuse is listed here with its licence. Before adding dependencies or vendoring permitted source code, verify current licenses, record provenance, preserve required notices and document any changes. Never copy proprietary ORM implementations.
+
+## NuGet packages
+
+Licences were read from the `.nuspec` of each package on nuget.org. Versions are the ones in the project files;
+the `SQLitePCLRaw.*` packages are transitive through `Microsoft.Data.Sqlite` and are listed with the version
+restored into the build.
+
+| Package | Version | Licence (SPDX) | Use |
+|---------|---------|----------------|-----|
+| `Microsoft.Data.Sqlite` | 10.0.14 | MIT | runtime (SQLite provider) |
+| `SQLitePCLRaw.bundle_e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
+| `SQLitePCLRaw.core` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
+| `SQLitePCLRaw.lib.e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
+| `SQLitePCLRaw.provider.e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
+| `Npgsql` | 10.0.3 | PostgreSQL | runtime (PostgreSQL provider) |
+| `Microsoft.Extensions.Logging.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Npgsql` and `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Npgsql` and `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
+| `Microsoft.Extensions.Configuration.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
+| `Microsoft.Extensions.Primitives` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Configuration.Abstractions`) |
+| `Microsoft.Extensions.Hosting.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
+| `Microsoft.Extensions.Logging.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
+| `Microsoft.Extensions.Diagnostics.Abstractions` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Hosting.Abstractions`) |
+| `Microsoft.Extensions.FileProviders.Abstractions` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Hosting.Abstractions`) |
+| `Microsoft.Extensions.Options` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Hosting.Abstractions`) |
+| `Microsoft.Data.SqlClient` | 7.1.2 | MIT | runtime (SQL Server provider; the provider is in development) |
+| `Microsoft.Data.SqlClient.Extensions.Abstractions` | 7.1.2 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Data.SqlClient.Internal.Logging` | 7.1.2 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Data.SqlClient.SNI.runtime` | 7.1.2 | Microsoft Software License Terms (not an open-source licence; `LICENSE.txt` in the package) | runtime (transitive through `Microsoft.Data.SqlClient`: the driver's native network library, used on Windows only) |
+| `Microsoft.SqlServer.Server` | 1.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Bcl.Cryptography` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Caching.Abstractions` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Caching.Memory` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Options` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Primitives` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.IdentityModel.Abstractions` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.IdentityModel.JsonWebTokens` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.IdentityModel.Logging` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.IdentityModel.Protocols` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.IdentityModel.Protocols.OpenIdConnect` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.IdentityModel.Tokens` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Configuration.ConfigurationManager` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Diagnostics.EventLog` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.IdentityModel.Tokens.Jwt` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Security.Cryptography.Pkcs` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Security.Cryptography.ProtectedData` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Threading.RateLimiting` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.CodeAnalysis.CSharp` | 5.0.0 | MIT | build only (source generator with `PrivateAssets="all"`; also the generator test project) |
+| `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 5.6.0 | MIT | build only (enforces public API surface for `src/` projects with `PrivateAssets="all"`) |
+| `Microsoft.NET.Test.Sdk` | 18.11.0 | MIT | build/test only |
+| `xunit` | 2.9.3 | Apache-2.0 | build/test only |
+| `xunit.runner.visualstudio` | 4.0.1 | Apache-2.0 | build/test only |
+| `Microsoft.Extensions.Configuration` | 10.0.14 | MIT | build/test only (Hosting tests); samples (transitive in `samples/SpoExample.Migrate`) |
+| `Microsoft.Extensions.DependencyInjection` | 10.0.14 | MIT | build/test only (Hosting tests); samples (`samples/SpoExample.Migrate`) |
+| `Microsoft.Extensions.Hosting` | 10.0.14 | MIT | build/test only (Hosting tests: the generic host of the startup check) |
+| `Microsoft.AspNetCore.TestHost` | 10.0.15 | MIT | build/test only (MiddleTier tests: the in-process test server) |
+| `Microsoft.Extensions.Configuration.Json` | 10.0.14 | MIT | samples only (`samples/SpoExample.Migrate`: reads `appsettings.json`) |
+| `Microsoft.Extensions.Configuration.FileExtensions` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
+| `Microsoft.Extensions.FileProviders.Physical` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
+| `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.14 | MIT | samples only (`samples/MiddleTier/Server`: the sample's own JWT sign-in; never a dependency of a FrankenSPO package) |
+| `Microsoft.IdentityModel.*` (Abstractions, JsonWebTokens, Logging, Protocols, Protocols.OpenIdConnect, Tokens) | 8.19.2 | MIT | samples only (transitive through `Microsoft.AspNetCore.Authentication.JwtBearer`) |
+| `Microsoft.Extensions.FileSystemGlobbing` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
+| `BenchmarkDotNet` | 0.15.8 | MIT | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
+| `Dapper` | 2.1.89 | Apache-2.0 | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
+| `Microsoft.EntityFrameworkCore.Sqlite` | 10.0.14 | MIT | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
+
+## Adapted source
+
+No third-party source file is in the repository yet. When one lands, it is listed here with the project, the commit it
+was taken from, its licence, the FrankenSPO file and what was changed; the file itself keeps the original licence and
+copyright notice in its header (D-101).
+
+Prepared for the SQL Server provider (step F12; the map of every piece is
+[docs/architecture/sql-server-port-map.md](docs/architecture/sql-server-port-map.md)):
+
+| Source | Commit | Licence | Planned use | State |
+|--------|--------|---------|-------------|-------|
+| EF Core, `src/EFCore.SqlServer/Storage/Internal/SqlServerTransientExceptionDetector.cs` | `16f8a8be5a0f60a5282dde05d438d4ed879082d3` | MIT | The list of transient SQL Server error numbers (card P1.F12.10) | not taken yet |
+
+Read for reference only, no source taken: linq2db (MIT), FluentMigrator (Apache-2.0), DbUp (MIT), RepoDB (Apache-2.0),
+and the other EF Core files the map names.

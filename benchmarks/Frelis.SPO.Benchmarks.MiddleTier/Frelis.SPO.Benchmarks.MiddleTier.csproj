@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <!-- The same server and client as the sample, over a real loopback socket; the local side is the server's own data layer. -->
+    <ProjectReference Include="../../samples/MiddleTier/Server/SpoExample.MiddleTier.Server.csproj" />
+    <ProjectReference Include="../../samples/MiddleTier/Client/SpoExample.MiddleTier.Client.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

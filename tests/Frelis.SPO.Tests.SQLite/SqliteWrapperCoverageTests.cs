@@ -1,0 +1,22 @@
+using Frelis.SPO.Tests.Conformance;
+using Xunit;
+
+namespace Frelis.SPO.Tests.SQLite;
+
+/// <summary>Card P1.F12.8: every conformance suite has a wrapper on this provider, or an exemption below that says why not.</summary>
+public sealed class SqliteWrapperCoverageTests
+{
+    private static readonly Dictionary<string, string> Exemptions = new(StringComparer.Ordinal)
+    {
+        ["SchemaNameTests"] = "SQLite has no schemas and refuses such a model (SPO1001); SchemaNameSqliteTests shows it.",
+        ["RowLockTests"] = "SQLite has no row locks (a block holds the database write lock); the suite's own remarks say so.",
+        ["SequentialLockTests"] = "SQLite has no row locks (a block holds the database write lock); the suite's own remarks say so.",
+    };
+
+    [Fact]
+    public void EveryConformanceSuiteHasAWrapperOrAReasonNot()
+    {
+        var problems = WrapperCoverage.Problems(typeof(SqliteWrapperCoverageTests).Assembly, Exemptions);
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+}

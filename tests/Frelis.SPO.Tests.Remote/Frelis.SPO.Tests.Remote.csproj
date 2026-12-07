@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Card P1.F26.12a: the remote fixture that runs the shared conformance suites through a middle-tier client, an in-process test server and the
+       real database of each provider's test project. A library of test infrastructure, not a test project. -->
+  <PropertyGroup><IsTestProject>false</IsTestProject><IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.MiddleTier.Client/Frelis.SPO.MiddleTier.Client.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

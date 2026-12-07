@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A consumer project outside the solution. It references the packages only, never the projects, and restores them
+    from artifacts/packages (see nuget.config). The version comes from Directory.Build.props, so it matches the packed files.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Outside the solution: it restores the freshly packed FrankenSPO packages, whose hashes change on every pack,
+         so it uses neither central versions nor a lock file (D-104). Its only packages are ours. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The model library, its app (P1.F9.2) and the Hosting app (P1.F9.4) are projects of their own. -->
+    <Compile Remove="Library/**;LibraryApp/**;HostingApp/**" />
+    <None Remove="Library/**;LibraryApp/**;HostingApp/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PackagesDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../artifacts/packages</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Frelis.SPO.Abstractions" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Core" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Provider.PostgreSQL" Version="$(VersionPrefix)-$(VersionSuffix)" />
+  </ItemGroup>
+</Project>

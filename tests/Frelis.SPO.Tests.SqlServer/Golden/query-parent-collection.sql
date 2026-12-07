@@ -1,0 +1,1 @@
+SELECT [Id], [CreatedAt], [ModifiedAt], [IsDeleted], [DeletedAt], [Version], [CreatedBy], [ModifiedBy], [DeletedBy], [Invoice] FROM [dbo].[Line] WHERE (([Invoice] IS NOT DISTINCT FROM @p0) AND ([IsDeleted] IS NOT DISTINCT FROM @p1)) ORDER BY [Id] ASC

@@ -1,0 +1,31 @@
+// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.
+using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Sample.Migrations;
+
+[SpoMigration("app", 1, "Initial")]
+public sealed class Initial : SpoMigration
+{
+    protected override void Up(SpoMigrationBuilder m)
+    {
+        m.CreateTable("CoWord",
+            [
+                new SpoMigrationColumn("Id", SpoStorageType.Guid, false) { Format = "BlobBigEndian" },
+                new SpoMigrationColumn("CreatedAt", SpoStorageType.DateTime, false) { Format = "Ticks" },
+                new SpoMigrationColumn("ModifiedAt", SpoStorageType.DateTime, false) { Format = "Ticks" },
+                new SpoMigrationColumn("IsDeleted", SpoStorageType.Boolean, false),
+                new SpoMigrationColumn("DeletedAt", SpoStorageType.DateTime, true) { Format = "Ticks" },
+                new SpoMigrationColumn("Version", SpoStorageType.Int64, false),
+                new SpoMigrationColumn("CreatedBy", SpoStorageType.String, true) { MaxLength = 250 },
+                new SpoMigrationColumn("ModifiedBy", SpoStorageType.String, true) { MaxLength = 250 },
+                new SpoMigrationColumn("DeletedBy", SpoStorageType.String, true) { MaxLength = 250 },
+                new SpoMigrationColumn("Word", SpoStorageType.String, false) { MaxLength = 100, Collation = "hr-HR" },
+                new SpoMigrationColumn("Title", SpoStorageType.String, false) { Collation = "unicode" },
+                new SpoMigrationColumn("Code", SpoStorageType.String, false) { MaxLength = 50, Collation = "hr-HR", CollationIgnoresCase = true },
+            ],
+            ["Id"]);
+        m.CreateUniqueIndex("CoWord", "ux_CoWord_Code", ["Code"]);
+        m.CreateIndex("CoWord", "ix_CoWord_Word", ["Word"]);
+    }
+}

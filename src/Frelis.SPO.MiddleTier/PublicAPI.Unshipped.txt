@@ -1,0 +1,107 @@
+#nullable enable
+Frelis.SPO.MiddleTier.SpoContextItemsRequest
+Frelis.SPO.MiddleTier.SpoContextItemsRequest.CompanyIds.get -> System.Collections.Generic.IReadOnlyList<System.Guid>!
+Frelis.SPO.MiddleTier.SpoContextItemsRequest.Identity.get -> Frelis.SPO.MiddleTier.SpoRemoteIdentity!
+Frelis.SPO.MiddleTier.SpoContextItemsRequest.Services.get -> System.IServiceProvider!
+Frelis.SPO.MiddleTier.SpoContextItemsRequest.SetItem<T>(string! key, T value) -> void
+Frelis.SPO.MiddleTier.SpoContextItemsRequest.SetSharedItem<T>(string! key, T value) -> void
+Frelis.SPO.MiddleTier.SpoContextItemsRequest.User.get -> System.Security.Claims.ClaimsPrincipal!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxSharedItemBytes.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxSharedItemBytes.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.UseContextItems(System.Func<Frelis.SPO.MiddleTier.SpoContextItemsRequest!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>! items) -> Frelis.SPO.MiddleTier.SpoMiddleTierOptions!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.AnonymousOutsideDevelopment = "SPO1203" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.AuthenticationMissing = "SPO1201" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.ContextItemInvalid = "SPO1245" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.ExposedClassUnknown = "SPO1204" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.ExposedSecurityTable = "SPO1490" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.IdentityMappingMissing = "SPO1202" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.SetupMissing = "SPO1205" -> string!
+Frelis.SPO.MiddleTier.SpoMiddleTierEndpointRouteBuilderExtensions
+Frelis.SPO.MiddleTier.SpoMiddleTierException
+Frelis.SPO.MiddleTier.SpoMiddleTierException.Code.get -> string!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.AllowAnonymousInDevelopment() -> Frelis.SPO.MiddleTier.SpoMiddleTierOptions!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.Expose<T>(Frelis.SPO.MiddleTier.SpoRemoteAccess access = Frelis.SPO.MiddleTier.SpoRemoteAccess.All) -> Frelis.SPO.MiddleTier.SpoMiddleTierOptions!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MapIdentity(System.Func<System.Security.Claims.ClaimsPrincipal!, Frelis.SPO.MiddleTier.SpoRemoteIdentity?>! map) -> Frelis.SPO.MiddleTier.SpoMiddleTierOptions!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxBodyBytes.get -> long
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxBodyBytes.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxChangeSetEntries.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxChangeSetEntries.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxCompanies.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxCompanies.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFilterDepth.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFilterDepth.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFilterNodes.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFilterNodes.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxIncludeDepth.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxIncludeDepth.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxInItems.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxInItems.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPageSize.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPageSize.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.SpoMiddleTierOptions() -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.Timeout.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.Timeout.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.UseRequestAuthenticator(System.Func<Microsoft.AspNetCore.Http.HttpContext!, Frelis.SPO.MiddleTier.SpoRemoteIdentity!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! authenticate) -> Frelis.SPO.MiddleTier.SpoMiddleTierOptions!
+Frelis.SPO.MiddleTier.SpoMiddleTierServiceCollectionExtensions
+Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteAccess.All = Frelis.SPO.MiddleTier.SpoRemoteAccess.Read | Frelis.SPO.MiddleTier.SpoRemoteAccess.Create | Frelis.SPO.MiddleTier.SpoRemoteAccess.Update | Frelis.SPO.MiddleTier.SpoRemoteAccess.Delete -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteAccess.Create = 2 -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteAccess.Delete = 8 -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteAccess.None = 0 -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteAccess.Read = 1 -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteAccess.Update = 4 -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoRemoteIdentity
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.AllowedCompanyIds.get -> System.Collections.Generic.IReadOnlyCollection<System.Guid>!
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.AllowedCompanyIds.init -> void
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.Roles.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.Roles.init -> void
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.SpoRemoteIdentity() -> void
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.TenantId.get -> System.Guid?
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.TenantId.init -> void
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.UserId.get -> string?
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.UserId.init -> void
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.SharedItemsTooLarge = "SPO1246" -> string!
+static Frelis.SPO.MiddleTier.SpoMiddleTierEndpointRouteBuilderExtensions.MapSpoMiddleTier(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/spo") -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static Frelis.SPO.MiddleTier.SpoMiddleTierServiceCollectionExtensions.AddSpoMiddleTier(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Frelis.SPO.MiddleTier.SpoMiddleTierOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.RequestLogMissing = "SPO1224" -> string!
+Frelis.SPO.MiddleTier.SpoMiddleTierModelBuilderExtensions
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.RequestLogPurgeInterval.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.RequestLogPurgeInterval.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.RequestLogRetention.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.RequestLogRetention.set -> void
+static Frelis.SPO.MiddleTier.SpoMiddleTierModelBuilderExtensions.UseMiddleTierRequestLog(this Frelis.SPO.Core.Model.SpoModelBuilder! builder) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxChangeSetFields.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxChangeSetFields.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFilterLiteralLength.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFilterLiteralLength.set -> void
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.ActionPolicyMissing = "SPO1227" -> string!
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.ActionTypeRefused = "SPO1228" -> string!
+Frelis.SPO.MiddleTier.SpoActionContext
+Frelis.SPO.MiddleTier.SpoActionContext.ActionName.get -> string!
+Frelis.SPO.MiddleTier.SpoActionContext.Identity.get -> Frelis.SPO.MiddleTier.SpoRemoteIdentity!
+Frelis.SPO.MiddleTier.SpoActionContext.ObjectSpace.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.MiddleTier.SpoActionContext.RequestId.get -> System.Guid
+Frelis.SPO.MiddleTier.SpoActionContext.User.get -> System.Security.Claims.ClaimsPrincipal!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MapAction<TArgs, TResult>(string! name, System.Func<Frelis.SPO.MiddleTier.SpoActionContext!, TArgs, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! handler, System.Text.Json.Serialization.JsonSerializerContext! jsonContext, string! policy) -> Frelis.SPO.MiddleTier.SpoMiddleTierOptions!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxActionResultBytes.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxActionResultBytes.set -> void
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.CursorKeysMissing = "SPO1229" -> string!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.CursorLifetime.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.CursorLifetime.set -> void
+Frelis.SPO.MiddleTier.SpoRemoteAccess.Search = 16 -> Frelis.SPO.MiddleTier.SpoRemoteAccess
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MinSearchTermLength.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MinSearchTermLength.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxSearchClauses.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxSearchClauses.set -> void
+const Frelis.SPO.MiddleTier.SpoMiddleTierException.SecurityServiceMissing = "SPO1370" -> string!
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.FileTimeout.get -> System.TimeSpan
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.FileTimeout.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFileTransfersPerUser.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFileTransfersPerUser.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadBytesPerUser.get -> long
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadBytesPerUser.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadsPerUser.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadsPerUser.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxUploadBytes.get -> long
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxUploadBytes.set -> void

@@ -1,0 +1,1 @@
+SELECT [Id], [Comment] FROM [dbo].[SsLineNote] WHERE [TenantId] = @p0 AND (([Line] IN (SELECT [Id] FROM [dbo].[SsInvoiceLine] WHERE [TenantId] = @p1 AND (([Invoice] IN (SELECT [Id] FROM [dbo].[SsInvoice] WHERE [TenantId] = @p2 AND (([Customer] IS NOT DISTINCT FROM @p3)))))))) ORDER BY [Id] ASC

@@ -1,0 +1,1 @@
+SELECT [Id], [Email] FROM [dbo].[Contact] WHERE [TenantId] = @p0 AND ((([Email__h] IS NOT NULL AND [Email__h] = @p1 AND DATALENGTH([Email__h]) = DATALENGTH(@p1)) OR ([Email__h] IS NOT NULL AND [Email__h] = @p2 AND DATALENGTH([Email__h]) = DATALENGTH(@p2)))) ORDER BY [Id] ASC

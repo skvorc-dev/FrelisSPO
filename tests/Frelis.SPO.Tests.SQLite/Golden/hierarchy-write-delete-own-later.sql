@@ -1,0 +1,1 @@
+DELETE FROM "HkOrg" WHERE "Id" = $p0

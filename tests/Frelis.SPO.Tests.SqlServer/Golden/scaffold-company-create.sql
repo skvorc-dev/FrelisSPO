@@ -1,0 +1,26 @@
+-- FrankenSPO migration script: stream 'app', version 1, 'Initial', for SQL Server.
+-- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+SET LOCK_TIMEOUT 5000;
+CREATE TABLE [dbo].[app_CoCustomer] ([CompanyId] uniqueidentifier NOT NULL, [Id] int NOT NULL, [Code] nvarchar(20) COLLATE Latin1_General_100_BIN2 NOT NULL, [Parent] int NULL, [Country] int NULL, CONSTRAINT [pk_app_CoCustomer] PRIMARY KEY CLUSTERED ([Id]), CONSTRAINT [ux_app_CoCustomer_CompanyId_Id] UNIQUE ([CompanyId], [Id]), CONSTRAINT [fk_app_CoCustomer_CompanyId_Parent] FOREIGN KEY ([CompanyId], [Parent]) REFERENCES [dbo].[app_CoCustomer] ([CompanyId], [Id]));
+CREATE TABLE [dbo].[app_CoCountry] ([Id] int NOT NULL, [Name] nvarchar(40) COLLATE Latin1_General_100_BIN2 NOT NULL, CONSTRAINT [pk_app_CoCountry] PRIMARY KEY CLUSTERED ([Id]));
+CREATE TABLE [dbo].[app_CoTag] ([CompanyId] uniqueidentifier NOT NULL, [Id] nvarchar(40) COLLATE Latin1_General_100_BIN2 NOT NULL, [Name] nvarchar(max) COLLATE Latin1_General_100_BIN2 NOT NULL, CONSTRAINT [pk_app_CoTag] PRIMARY KEY CLUSTERED ([Id]), CONSTRAINT [ux_app_CoTag_CompanyId_Id] UNIQUE ([CompanyId], [Id]));
+CREATE TABLE [dbo].[app_CoOrder] ([CompanyId] uniqueidentifier NOT NULL, [Id] int NOT NULL, [Customer] int NULL, [Number] bigint NOT NULL, CONSTRAINT [pk_app_CoOrder] PRIMARY KEY CLUSTERED ([Id]), CONSTRAINT [ux_app_CoOrder_CompanyId_Id] UNIQUE ([CompanyId], [Id]));
+CREATE TABLE [dbo].[app_CoBranch] ([CompanyId] uniqueidentifier NOT NULL, [Id] int NOT NULL, [Country] int NOT NULL, CONSTRAINT [pk_app_CoBranch] PRIMARY KEY CLUSTERED ([Id]), CONSTRAINT [ux_app_CoBranch_CompanyId_Id] UNIQUE ([CompanyId], [Id]));
+CREATE TABLE [dbo].[app_CoCustomerTags] ([CompanyId] uniqueidentifier NOT NULL, [CoCustomer] int NOT NULL, [CoTag] nvarchar(40) COLLATE Latin1_General_100_BIN2 NOT NULL, CONSTRAINT [pk_app_CoCustomerTags] PRIMARY KEY CLUSTERED ([CompanyId], [CoCustomer], [CoTag]));
+DECLARE @spo_filter nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(c.name) + N' IS NOT NULL'), N' AND ') WITHIN GROUP (ORDER BY k.pos) FROM (VALUES (1, N'CompanyId'), (2, N'Code')) k(pos, name) JOIN sys.columns c ON c.object_id = OBJECT_ID(N'[dbo].[app_CoCustomer]') AND c.name = k.name AND c.is_nullable = 1); DECLARE @spo_sql nvarchar(max) = N'CREATE UNIQUE INDEX [ux_app_CoCustomer_CompanyId_Code] ON [dbo].[app_CoCustomer] ([CompanyId], [Code])' + ISNULL(N' WHERE ' + @spo_filter, N''); EXEC sp_executesql @spo_sql;
+CREATE INDEX [ix_app_CoCustomer_CompanyId_Parent] ON [dbo].[app_CoCustomer] ([CompanyId], [Parent]);
+CREATE INDEX [ix_app_CoCustomer_Country] ON [dbo].[app_CoCustomer] ([Country]);
+CREATE INDEX [ix_app_CoOrder_CompanyId_Customer] ON [dbo].[app_CoOrder] ([CompanyId], [Customer]);
+DECLARE @spo_filter nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(c.name) + N' IS NOT NULL'), N' AND ') WITHIN GROUP (ORDER BY k.pos) FROM (VALUES (1, N'CompanyId'), (2, N'Number')) k(pos, name) JOIN sys.columns c ON c.object_id = OBJECT_ID(N'[dbo].[app_CoOrder]') AND c.name = k.name AND c.is_nullable = 1); DECLARE @spo_sql nvarchar(max) = N'CREATE UNIQUE INDEX [ux_app_CoOrder_CompanyId_Number] ON [dbo].[app_CoOrder] ([CompanyId], [Number])' + ISNULL(N' WHERE ' + @spo_filter + N' AND [Number] <> 0', N' WHERE [Number] <> 0'); EXEC sp_executesql @spo_sql;
+DECLARE @spo_filter nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(c.name) + N' IS NOT NULL'), N' AND ') WITHIN GROUP (ORDER BY k.pos) FROM (VALUES (1, N'CompanyId'), (2, N'Country')) k(pos, name) JOIN sys.columns c ON c.object_id = OBJECT_ID(N'[dbo].[app_CoBranch]') AND c.name = k.name AND c.is_nullable = 1); DECLARE @spo_sql nvarchar(max) = N'CREATE UNIQUE INDEX [ux_app_CoBranch_CompanyId_Country] ON [dbo].[app_CoBranch] ([CompanyId], [Country])' + ISNULL(N' WHERE ' + @spo_filter, N''); EXEC sp_executesql @spo_sql;
+CREATE INDEX [ix_app_CoCustomerTags_CompanyId_CoTag] ON [dbo].[app_CoCustomerTags] ([CompanyId], [CoTag]);
+ALTER TABLE [dbo].[app_CoCustomer] ADD CONSTRAINT [fk_app_CoCustomer_Country] FOREIGN KEY ([Country]) REFERENCES [dbo].[app_CoCountry] ([Id]);
+ALTER TABLE [dbo].[app_CoOrder] ADD CONSTRAINT [fk_app_CoOrder_CompanyId_Customer] FOREIGN KEY ([CompanyId], [Customer]) REFERENCES [dbo].[app_CoCustomer] ([CompanyId], [Id]);
+ALTER TABLE [dbo].[app_CoBranch] ADD CONSTRAINT [fk_app_CoBranch_Country] FOREIGN KEY ([Country]) REFERENCES [dbo].[app_CoCountry] ([Id]);
+ALTER TABLE [dbo].[app_CoCustomerTags] ADD CONSTRAINT [fk_app_CoCustomerTags_CompanyId_CoCustomer] FOREIGN KEY ([CompanyId], [CoCustomer]) REFERENCES [dbo].[app_CoCustomer] ([CompanyId], [Id]);
+ALTER TABLE [dbo].[app_CoCustomerTags] ADD CONSTRAINT [fk_app_CoCustomerTags_CompanyId_CoTag] FOREIGN KEY ([CompanyId], [CoTag]) REFERENCES [dbo].[app_CoTag] ([CompanyId], [Id]);
+-- EnableTenantMode: changes [app_CoCustomer], [app_CoCountry], [app_CoTag], [app_CoOrder], [app_CoBranch], [app_CoCustomerTags] (and [app_spo_sequence] when it exists) with ALTER TABLE: the tenant column [TenantId] is added and leads every key, foreign key and index.
+-- The shape of each table is read from the database when Migrate runs.
+COMMIT TRANSACTION;

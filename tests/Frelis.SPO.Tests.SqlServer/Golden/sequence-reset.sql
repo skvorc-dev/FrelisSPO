@@ -1,0 +1,1 @@
+IF OBJECT_ID(N'[dbo].[app_spo_sequence]', N'U') IS NOT NULL DELETE FROM [dbo].[app_spo_sequence] WHERE [entity_id] = CONVERT(uniqueidentifier, '011f0e9d-8c7b-71a0-4e6f-8e3a4b523c4d') AND [field_no] = 4

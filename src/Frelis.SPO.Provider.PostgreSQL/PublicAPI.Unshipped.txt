@@ -1,0 +1,20 @@
+#nullable enable
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider.PostgreSqlProvider(Npgsql.NpgsqlDataSource! dataSource, System.Action<Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions!>! configure) -> void
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.PostgreSqlProviderOptions() -> void
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.MaintenanceDatabase.get -> string!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.MaintenanceDatabase.set -> void
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.UseSchemaChangeCounter() -> Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlDataLayerExtensions
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.Create(Frelis.SPO.Abstractions.Providers.SpoProviderSettings! settings) -> Frelis.SPO.Abstractions.Providers.ISpoProvider!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.Key.get -> string!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.PostgreSqlProviderFactory() -> void
+const Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.MaintenanceDatabaseKey = "MaintenanceDatabase" -> string!
+const Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.ProviderKey = "postgresql" -> string!
+const Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.SchemaChangeCounterKey = "SchemaChangeCounter" -> string!
+static Frelis.SPO.Provider.PostgreSQL.PostgreSqlDataLayerExtensions.UsePostgreSql(this Frelis.SPO.Core.Model.SpoDataLayerOptions! options, Npgsql.NpgsqlDataSource! dataSource, System.Action<Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+static Frelis.SPO.Provider.PostgreSQL.PostgreSqlDataLayerExtensions.UsePostgreSql(this Frelis.SPO.Core.Model.SpoDataLayerOptions! options, string! connectionString, System.Action<Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
+const Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.MaxAutoPrepareKey = "MaxAutoPrepare" -> string!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.MaxAutoPrepare.get -> int
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.MaxAutoPrepare.set -> void

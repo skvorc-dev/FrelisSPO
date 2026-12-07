@@ -1,0 +1,1 @@
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE (("Amount" > $p0) AND ("IsDeleted" IS $p1)) ORDER BY "Id" ASC NULLS FIRST LIMIT $p2

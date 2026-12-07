@@ -1,0 +1,57 @@
+#nullable enable
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.ServerNotSupported = 1 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.ConnectionHook = 0 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.CompatibilityLevelTooLow = 4 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.SnapshotIsolationOff = 3 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.ReadCommittedSnapshotOff = 2 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.SessionOption = 5 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.MultipleActiveResultSets = 6 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.DatabaseMissing = 8 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.DatabaseCollation = 7 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.ConnectionHookCode = "SPO1023" -> string!
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.ServerNotSupportedCode = "SPO1095" -> string!
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.DecimalPrecision = 9 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.ReadCommittedSnapshotOffCode = "SPO1096" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.SnapshotIsolationOffCode = "SPO1097" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.CompatibilityLevelTooLowCode = "SPO1098" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.MultipleActiveResultSetsCode = "SPO1100" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.SessionOptionCode = "SPO1099" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.DatabaseCollationCode = "SPO1101" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.DatabaseMissingCode = "SPO1102" -> string!
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.DecimalPrecisionCode = "SPO1103" -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions
+Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.SqlServerProviderOptions() -> void
+Frelis.SPO.Provider.SqlServer.SqlServerModelExtensions
+Frelis.SPO.Provider.SqlServer.SqlServerProvider
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.Kind.get -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.UseSchema(string! schema) -> Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!
+Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.OnConnectionOpened(System.Action<Microsoft.Data.SqlClient.SqlConnection!>! hook) -> Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.Code.get -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.SqlServerProvider(string! connectionString) -> void
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.SqlServerProvider(string! connectionString, System.Action<Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!>! configure) -> void
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.SqlServerProvider(System.Func<Microsoft.Data.SqlClient.SqlConnection!>! connectionFactory) -> void
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.SqlServerProvider(System.Func<Microsoft.Data.SqlClient.SqlConnection!>! connectionFactory, System.Action<Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!>! configure) -> void
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.Name.get -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.Capabilities.get -> System.Collections.Generic.IReadOnlySet<Frelis.SPO.Abstractions.Providers.SpoCapability>!
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.MaxIdentifierLength.get -> int
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.MaxParameters.get -> int
+Frelis.SPO.Provider.SqlServer.SqlServerProvider.HasConnectionSource.get -> bool
+static Frelis.SPO.Provider.SqlServer.SqlServerModelExtensions.OpenObjectSpace(this Frelis.SPO.Core.Model.SpoModel! model, Microsoft.Data.SqlClient.SqlConnection! connection, Microsoft.Data.SqlClient.SqlTransaction? transaction = null, Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext? context = null, Frelis.SPO.Abstractions.Schema.SpoSchemaMode? schemaMode = null) -> Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace!
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.IndexKeyTooLarge = 10 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.IndexKeyTooLargeCode = "SPO1104" -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerGuids
+static Frelis.SPO.Provider.SqlServer.SqlServerGuids.ToStored(System.Guid value) -> System.Guid
+static Frelis.SPO.Provider.SqlServer.SqlServerGuids.FromStored(System.Guid stored) -> System.Guid
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.EnumNameTooLong = 11 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.EnumNameTooLongCode = "SPO1106" -> string!
+Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind.IndexColumnUnbounded = 12 -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
+const Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.IndexColumnUnboundedCode = "SPO1122" -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerDataLayerExtensions
+Frelis.SPO.Provider.SqlServer.SqlServerProviderFactory
+Frelis.SPO.Provider.SqlServer.SqlServerProviderFactory.Create(Frelis.SPO.Abstractions.Providers.SpoProviderSettings! settings) -> Frelis.SPO.Abstractions.Providers.ISpoProvider!
+Frelis.SPO.Provider.SqlServer.SqlServerProviderFactory.Key.get -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerProviderFactory.SqlServerProviderFactory() -> void
+const Frelis.SPO.Provider.SqlServer.SqlServerProviderFactory.ProviderKey = "sqlserver" -> string!
+static Frelis.SPO.Provider.SqlServer.SqlServerDataLayerExtensions.UseSqlServer(this Frelis.SPO.Core.Model.SpoDataLayerOptions! options, string! connectionString, System.Action<Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!>? configure = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!

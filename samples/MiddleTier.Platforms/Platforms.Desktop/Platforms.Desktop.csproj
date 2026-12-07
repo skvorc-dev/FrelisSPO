@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <!-- scripts/platforms/publish-check.sh passes -p:PlatformPublish=trim or aot; plain properties would reach the generator project too. -->
+  <PropertyGroup Condition="'$(PlatformPublish)' != ''">
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>true</PublishTrimmed>
+    <PublishAot Condition="'$(PlatformPublish)' == 'aot'">true</PublishAot>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Platforms.Shared/Platforms.Shared.csproj" />
+  </ItemGroup>
+</Project>

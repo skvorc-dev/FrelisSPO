@@ -1,0 +1,99 @@
+# Audit trail
+
+<!-- spo-feature: audit_levels -->
+Planned, not released yet
+
+> **Status:** Experimental (D-64, D-92). Planned, not released yet.
+
+FrankenSPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
+Audit rows are written **on the server in the save's transaction**: a rolled-back save leaves zero audit rows, and a commit never succeeds without its audit rows.
+
+## Levels
+
+Configure the model-wide default with `UseAudit(level, configure)` and override per class with `[SpoAudit(level)]` (never below `Basic`):
+
+| Level | What is recorded | Tables created |
+|---|---|---|
+| `Basic` (default) | `CreatedAt`, `ModifiedAt`, `DeletedAt`, `CreatedBy`, `ModifiedBy`, `DeletedBy` on the entity row (and read-only UTC `DateTimeOffset` views `CreatedAtOffset`, `ModifiedAtOffset`, `DeletedAtOffset`, non-persistent and refused in queries). | None (zero overhead). |
+| `Changes` | One `spo_audit` row per inserted, updated, deleted, restored, or purged entity, plus many-to-many links (`LinkAdded`/`LinkRemoved`), aggregated owner links, migrations, level changes, and custom events. | `spo_audit`, `spo_audit_value`, `spo_audit_seal` (`frankenspo-audit` stream). |
+| `Values` | Everything in `Changes`, plus one `spo_audit_value` row per changed field with old and new values according to its treatment. | Same as `Changes`. |
+| `Security` | Everything in `Values`, plus `Denied` (write-gate / field-access refusals) and `LockTimeout` entries written on the same connection after rollback (never storing refused values). | Same as `Changes`. |
+| `Reads` | Everything in `Security`, plus `spo_audit_read` and `spo_audit_read_key` rows for queries, pages, cursor pages, projections, aggregates, get-by-key, streams, and raw SQL reads. | Adds `spo_audit_read`, `spo_audit_read_key` (`frankenspo-audit-reads` stream). |
+
+## Field treatments
+
+Precedence: **`[SpoAuditExclude]` > `[SpoGdpr]` / `[SpoPrivacy]` > `[SpoAuditMask]` > `Hash` (binary) > `Plain`**.
+
+| Marker / Type | Stored in `spo_audit_value` | Shown in `space.Audit` | Key |
+|---|---|---|---|
+| None (scalar / reference key) | Invariant text | The value | — |
+| `[SpoGdpr]` | AES-256-GCM ciphertext | `[gdpr]` | Person's key (step F16) |
+| `[SpoPrivacy]` | AES-256-GCM ciphertext | `[privacy]` | Tenant privacy key |
+| `[SpoAuditMask]` | AES-256-GCM ciphertext + mask hint | `****1234` (last 4 chars) | Audit purpose key |
+| `[SpoAuditExclude]` | Nothing (`null`) | `[excluded]` | — |
+| `byte[]` (unprotected) | Byte length + keyed HMAC-SHA256 | `[42 KB]` | Audit purpose key |
+| `byte[]` with `[SpoGdpr]` / `[SpoPrivacy]` | Byte length only | `[42 KB, gdpr]` | — |
+
+### The identifier rule
+
+Identifiers (`actor`, row keys `entity_key` / `related_entity_key`, `reason`, mask hints, custom entry messages) stay readable on purpose so the log remains usable to meet legal duties and defend claims.
+**Protected values** (personal, confidential, masked) are encrypted and become permanently unreadable (`[erased]`) when the corresponding key is destroyed.
+Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer warning `SPO0130`).
+
+## Who, when, on behalf, and causation
+
+- **`actor`**: `Context.UserId` (capped at 250 chars), `system:<reason>` for a system ObjectSpace, or `anonymous` when unset.
+- **`occurred_at`**: Always the model's `TimeProvider` UTC time at save (even when `KeepSuppliedAuditTimes()` keeps imported row timestamps).
+- **Acting on behalf**: `SpoExecutionContextBuilder.WithOnBehalf(name, id)` is accepted **only** when `ISpoAuditAccess` grants `SpoAuditPermission.Impersonate` (or in a system ObjectSpace); otherwise commits fail closed with `SPO1382`.
+- **`correlation_id` / `causation_id`**: Cleaned of control characters and capped at 200 characters; transaction blocks supply a default correlation id.
+- **Reason and correlation id of your commits**: set `space.AuditReason` (up to 1000 characters) and `space.AuditCorrelationId` (up to 200)
+  before `CommitChanges`. They belong to the next commit: a **successful** commit clears both (also one with nothing to write; inside a
+  transaction block, the block's commit), and so does `Rollback`; a **failed** commit keeps them, so a retry carries them. A nested
+  ObjectSpace writes nothing: its values are not carried to the parent, set them on the root. A value that is empty, too long or holds a control character is `SPO1393`: nothing is cut. Without a
+  correlation id nothing is invented (a transaction block still supplies its own); passing the current trace id
+  (`Activity.Current?.TraceId.ToString()`) links the entries to your traces. They cover the entries a `CommitChanges` writes (custom entries
+  included), not bulk or raw writes. A value set here wins over the context's item; a reason FrankenSPO writes itself (a revert) stays.
+  A remote ObjectSpace works the same way ([middle tier](middle-tier.md#audit-reason-and-correlation-id)). Reasons stay readable: no personal data.
+
+  ```csharp
+  space.AuditReason = "price correction, ticket 4711";
+  space.AuditCorrelationId = Activity.Current?.TraceId.ToString();
+  space.CommitChanges();
+  ```
+- **`client_info`**: Off by default (`CaptureClientInfo(false)`) because IP addresses are personal data.
+
+## Threat model and tamper evidence
+
+FrankenSPO provides layered tamper evidence with clear boundaries (the database guard triggers are created together with the audit tables, also when `Migrate` creates an empty PostgreSQL database; a database an earlier build created that way has none):
+
+1. **Append-only API**: FrankenSPO exposes no update or delete operation for audit rows except the audited, system-only `Purge`.
+2. **PostgreSQL guard trigger (`SPO1381`)**: Refuses raw `UPDATE` and `DELETE` on audit tables unless `SET LOCAL spo.audit_purge = 'on'` is set, and permits only one-time `seq` assignment (`NULL -> non-NULL`) on `spo_audit`. This protects against application bugs and casual SQL, **not** against a database superuser who can disable triggers. For production deployments, split database roles so a migration role owns the tables and the runtime role holds only `INSERT` and `SELECT` (plus the narrow `seq` update). SQLite has no guard trigger.
+3. **SQL Server guard trigger (`SPO1381`)**: An `AFTER UPDATE, DELETE` trigger on each audit table refuses the statement unless the session value `spo.audit_purge` equals the current transaction's id (the purge sets it and clears it afterwards, so a value left behind opens nothing), and permits only the one-time `seq` assignment on `spo_audit` with every other column unchanged. A refusal rolls the whole transaction back; through FrankenSPO's own writes it is a `SpoObjectSpaceException` with code `SPO1381`. The limits are those of PostgreSQL: the trigger does not protect against someone who owns the tables, `TRUNCATE TABLE` fires none, and the database role split is the protection. The trigger is created with the table; tables that exist already get none.
+4. **SHA-256 entry hashes (`entry_hash`)**: Computed on every entry and its value rows in canonical format version 1 when written.
+5. **Keyed HMAC-SHA256 seal chain (`spo_audit_seal`)**: A background sealer (or `systemSpace.Audit.Seal()`) assigns monotonic `seq` values to entries older than `SealLag` (must exceed `UseLockWait`, `SPO1380`) and appends chained HMAC seals keyed from the tenant's key chain. Without a tenant key provider, activation fails closed (`SPO1387`) unless you explicitly opt out with `UseAudit(..., a => a.NoSeals())`.
+6. **What remains possible**: Anyone holding **both** write access to the database **and** the sealing key (including unwrapped database-stored root keys) can forge a new chain. Protect root keys outside the database and publish or archive seal hashes externally if your threat model includes full database compromise.
+
+### Canonical entry hash format (version 1)
+
+External verification tools can recompute `entry_hash = SHA-256(bytes)` from:
+1. Format version byte `0x01`.
+2. 20 entry fields in fixed order (`tenant_id`, `id`, `company_id`, `occurred_at` ISO-8601 `"O"` UTC, `actor_id`, `actor`, `on_behalf_id`, `on_behalf`, `kind` decimal int, `entity_id`, `entity_name`, `entity_key`, `row_version` decimal long, `related_entity_id`, `related_entity_key`, `transaction_id`, `correlation_id`, `causation_id`, `reason`, `client_info`), each encoded as `0x00` for null or `0x01 || uint32_be(utf8_len) || utf8_bytes`. (`seq` and `entry_hash` are excluded.)
+3. `int32_be(value_count)` followed by value rows sorted ascending by `field_number`, each encoded as `int32_be(field_number)`, `field_name`, `int32_be(treatment)`, `old_value`, `new_value`, `old_hint`, `new_hint`, `key_id` (values exactly as stored, including ciphertext).
+
+## Level `Reads`
+
+- **`SpoAuditFailure.Block` (default)**: Inserts `spo_audit_read` and `spo_audit_read_key` on the read's own connection before returning results; if the insert fails, the read fails.
+- **`SpoAuditFailure.Log`**: Buffers read entries in an in-process channel flushed every 500 ms or 200 entries (and on `SpoDataLayer.Dispose()`). Up to ~500 ms of read entries can be lost on an abrupt process crash.
+- **Filter text**: Stored structurally with `?` in place of every filter value (never literal values).
+- **`ReadKeyCap` (default 1 000)**: Records up to `ReadKeyCap` keys per read and sets `truncated = true` when more rows were returned.
+- **Limits**: Objects served from the identity map without a database query are not recorded. Raw SQL reads on a model with any `Reads`-level class must declare `SpoSqlOptions.Tables` (`SPO1384`); they record statement hash and row count without row keys. Read tables are not yet included in the HMAC seal chain.
+
+## Reading, decrypting, purging, reconstructing, reverting, and custom entries
+
+- **Permissions**: Without a registered `ISpoAuditAccess`, only a system ObjectSpace may read, decrypt, purge, seal, or verify (`SPO1385`). Reads enforce tenant/company scope, `ISpoQueryFilter`, and `ISpoFieldAccess` (denied fields render as `[denied]` and cannot be decrypted).
+- **`space.Audit.ForObject(obj, includeAggregated)`**, **`space.Audit.Query()`**, **`space.Audit.ReadsOf<T>(key)`**: Read history newest-first with shown values.
+- **`space.Audit.Decrypt(entries)`**: Requires `SpoAuditPermission.Decrypt`; writes one `AuditDecrypt` entry per call; destroyed keys return `[erased]` (`IsErased = true`).
+- **`systemSpace.Audit.Purge(olderThanUtc)`**: System-only; removes only whole sealed ranges older than `olderThanUtc`, writes an `AuditPurge` entry and a purge seal in the same transaction, keeps its own entry, and preserves chain verifiability.
+- **`space.Audit.GetStateAt(obj, atUtc)`** and **`space.Audit.Revert(obj, transactionId, force)`** (first scope: scalar fields and reference keys of one object; children and link membership are later): `GetStateAt` refuses times before the last `LevelChanged` to `Values` (`SPO1388`) and returns `null` before `Create`; `Revert` applies an `Update` commit's old values through normal setters so the next commit runs hooks, write gates, and version checks and records `SpoAuditKind.Revert` (`SPO1389` for refusals; `force: true` overrides only later-change conflicts, never erased/excluded/hashed values).
+- **Custom entries**: `space.Audit.Write(code, message, about)` enqueues a `SpoAuditKind.Custom` entry committed atomically with `CommitChanges` (cleared on `Rollback`); `WriteNow`/`WriteAsync` writes immediately. Codes must be 1–128 ASCII letters, digits, `.`, or `-`; messages are stored readable and must not contain personal data.
+- **Personal-data request entries**: retention policy changes (`PrivacyPolicyChanged`), subject erasure (`PrivacyErase`), processing restriction and lift (`PrivacyRestrict`, `PrivacyLift`), and explicit retention erasure (`PrivacyRetentionErase`) write entries in the same transaction as their action; see [Personal-data requests](privacy-requests.md).

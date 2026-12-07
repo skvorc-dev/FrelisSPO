@@ -1,0 +1,21 @@
+<h1>FrankenSPO middle tier client in the browser</h1>
+<p>Status: <span id="result">@result</span></p>
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    private string result = "RUNNING";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // The static host and the server are one origin, so the browser needs no CORS.
+            result = await PlatformRoundTrip.RunAsync(new Uri(new Uri(Navigation.BaseUri), "spo/"));
+        }
+        catch (Exception e)
+        {
+            result = "ROUNDTRIP FAILED: " + e;
+        }
+    }
+}

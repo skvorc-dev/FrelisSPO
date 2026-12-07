@@ -1,0 +1,2 @@
+CREATE TABLE "LcDoc" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER, "ModifiedAt" INTEGER, "IsDeleted" INTEGER NOT NULL, "DeletedAt" INTEGER, "LockCount" INTEGER, "CreatedBy" TEXT, "ModifiedBy" TEXT, "DeletedBy" TEXT, "Code" TEXT NOT NULL, "Number" INTEGER NOT NULL, PRIMARY KEY ("Id"));
+CREATE TABLE "LcBoth" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER, "ModifiedAt" INTEGER, "DeletedMark" INTEGER, "LockCount" INTEGER, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Code" TEXT NOT NULL, PRIMARY KEY ("Id"))

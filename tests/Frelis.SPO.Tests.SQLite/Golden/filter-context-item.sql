@@ -1,0 +1,1 @@
+SELECT "Id" FROM "SfTask" WHERE (("Rank" <= $p0) AND ("Title" IS NOT NULL AND COALESCE(substr(CAST("Title" AS BLOB), 1, length(CAST($p1 AS BLOB))) = CAST($p1 AS BLOB), length(CAST($p1 AS BLOB)) = 0))) ORDER BY "Id" ASC NULLS FIRST

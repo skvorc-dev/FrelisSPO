@@ -1,0 +1,1 @@
+UPDATE [dbo].[RetCustomer] SET [Email] = NULL, [Email__h] = NULL, [Version] = @p0, [ModifiedAt] = @p1, [ModifiedBy] = @p2 WHERE [TenantId] = @p3 AND ([CompanyId] IN (@p4)) AND (((([Id] IS NOT DISTINCT FROM @p5) AND (([ClosedOn] IS NOT NULL) AND ([ClosedOn] IS NOT NULL AND [ClosedOn] < @p6))) AND ([Version] IS NOT DISTINCT FROM @p7)))

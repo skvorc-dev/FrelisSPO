@@ -1,0 +1,749 @@
+using System.Security.Cryptography;
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Sql;
+
+namespace Frelis.SPO.Core.ObjectSpace;
+
+internal sealed partial class SpoObjectSpace
+{
+    private async ValueTask WriteAuditChangesAsync(
+        bool async,
+        ISpoTransaction transaction,
+        List<(Tracked Tracked, long? NewVersion, SpoChangeOperation Operation)> pending,
+        List<LinkChangeSet.Change>? writtenLinks,
+        bool inBlock,
+        CancellationToken ct)
+    {
+        Guid? blockCorrelation = inBlock && block is not null
+            ? (block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider))
+            : null;
+
+        var items = new List<AuditWriter.ChangeItem>(pending.Count);
+        for (var i = 0; i < pending.Count; i++)
+        {
+            var (tracked, newVersion, operation) = pending[i];
+            var level = model.ResolveAuditLevel(tracked.Info.Metadata);
+            if (level < SpoAuditLevel.Changes)
+                continue;
+
+            Guid? companyId = tracked.Info.CompanySlot >= 0
+                ? await CompanyOfAsync(async, tracked.Info, tracked.Entity, 0, ct).ConfigureAwait(false)
+                : context?.CurrentCompanyId;
+
+            IReadOnlyList<AuditValueRecord>? values = level >= SpoAuditLevel.Values
+                ? await BuildAuditValuesAsync(async, transaction, tracked, operation, companyId ?? Guid.Empty, ct).ConfigureAwait(false)
+                : null;
+
+            var (relatedId, relatedKey) = ResolveAggregatedOwner(tracked.Info, tracked.Entity);
+            SpoAuditKind? kindOverride = null;
+            string? reasonOverride = null;
+            if (operation == SpoChangeOperation.Updated && AuditReconstructor.TryConsumePendingRevert(tracked.Entity, out var revertTxId))
+            {
+                kindOverride = SpoAuditKind.Revert;
+                reasonOverride = "revert:" + revertTxId.ToString("D");
+            }
+            items.Add(new AuditWriter.ChangeItem(tracked.Entity, tracked.Info, newVersion, companyId, operation, values, relatedId, relatedKey, kindOverride, reasonOverride));
+        }
+
+        List<AuditWriter.LinkItem>? linkItems = null;
+        if (writtenLinks is { Count: > 0 })
+        {
+            for (var i = 0; i < writtenLinks.Count; i++)
+            {
+                var link = writtenLinks[i];
+                var firstInfo = model.FindEntity(link.First.GetType());
+                var secondInfo = model.FindEntity(link.Second.GetType());
+                if (firstInfo is null || secondInfo is null)
+                    continue;
+                var maxLevel = (SpoAuditLevel)Math.Max(
+                    (int)model.ResolveAuditLevel(firstInfo.Metadata),
+                    (int)model.ResolveAuditLevel(secondInfo.Metadata));
+                if (maxLevel < SpoAuditLevel.Changes)
+                    continue;
+
+                Guid? companyId = firstInfo.CompanySlot >= 0
+                    ? GetCompanyOf(link.First)
+                    : secondInfo.CompanySlot >= 0
+                        ? GetCompanyOf(link.Second)
+                        : context?.CurrentCompanyId;
+
+                (linkItems ??= []).Add(new AuditWriter.LinkItem(
+                    link.Added ? SpoAuditKind.LinkAdded : SpoAuditKind.LinkRemoved,
+                    firstInfo,
+                    link.First,
+                    secondInfo,
+                    link.Second,
+                    companyId));
+            }
+        }
+
+        var customEntries = AuditCustomEntries.Peek(this);
+        if (items.Count == 0 && (linkItems is null || linkItems.Count == 0) && customEntries is null)
+            return;
+
+        await AuditWriter.WriteChangesAsync(
+            async,
+            model,
+            connection!,
+            transaction,
+            context,
+            SystemReason,
+            blockCorrelation,
+            items,
+            linkItems,
+            ct,
+            customEntries,
+            AuditReason,
+            AuditCorrelationId).ConfigureAwait(false);
+
+        for (var i = 0; i < items.Count; i++)
+            if (items[i].KindOverride == SpoAuditKind.Revert && items[i].Entity is SPOLiteObject revertedEntity)
+                AuditReconstructor.ClearPendingRevert(revertedEntity);
+    }
+
+    /// <summary>Finds the aggregated owner of <paramref name="entity"/> (if any) so child entries carry their owner in related columns (card P1.F15.6).</summary>
+    private (Guid? OwnerEntityId, string? OwnerKey) ResolveAggregatedOwner(EntityInfo childInfo, SPOLiteObject entity)
+    {
+        var associations = childInfo.Metadata.Associations;
+        for (var i = 0; i < associations.Count; i++)
+        {
+            var assoc = associations[i];
+            if (assoc.Kind != AssociationKind.Reference || assoc.ForeignKeyFieldNumbers.Count != 1)
+                continue;
+            var ownerInfo = model.FindEntity(assoc.TargetClrType);
+            if (ownerInfo is null)
+                continue;
+            var isOwnedByAggregated = false;
+            var ownerAssocs = ownerInfo.Metadata.Associations;
+            for (var j = 0; j < ownerAssocs.Count; j++)
+            {
+                if (ownerAssocs[j].IsAggregated && string.Equals(ownerAssocs[j].AssociationName, assoc.AssociationName, StringComparison.Ordinal))
+                {
+                    isOwnedByAggregated = true;
+                    break;
+                }
+            }
+            if (!isOwnedByAggregated)
+                continue;
+
+            var fkNumber = assoc.ForeignKeyFieldNumbers[0];
+            var fkCol = childInfo.FindColumnByNumber(fkNumber);
+            if (fkCol < 0)
+                continue;
+            var fkProp = childInfo.ColumnProperties[fkCol];
+            var rawKey = fkProp?.GetValue?.Invoke(entity);
+            if (rawKey is null)
+            {
+                var slot = childInfo.Slots(entity)[fkCol];
+                if (slot >= 0 && entity.SpoIsChanged(slot))
+                    rawKey = EntityInfo.StoredOld(entity.SpoOldValue(slot));
+            }
+            if (rawKey is null)
+                continue;
+            var keyText = rawKey is Guid g ? g.ToString("D") : Convert.ToString(rawKey, System.Globalization.CultureInfo.InvariantCulture);
+            return (ownerInfo.Metadata.Id.Value, keyText);
+        }
+        return (null, null);
+    }
+
+    private async ValueTask<IReadOnlyList<AuditValueRecord>?> BuildAuditValuesAsync(
+        bool async,
+        ISpoTransaction transaction,
+        Tracked tracked,
+        SpoChangeOperation operation,
+        Guid companyId,
+        CancellationToken ct)
+    {
+        var info = tracked.Info;
+        var entity = tracked.Entity;
+        var slots = info.Slots(entity);
+        var isCreate = operation == SpoChangeOperation.Added;
+        var isFullOld = operation == SpoChangeOperation.Purged
+            || (operation == SpoChangeOperation.Deleted && !info.HasSoftDelete);
+
+        List<AuditValueRecord>? records = null;
+        var tenantId = KeyTenant;
+        var rowKey = tracked.Key.ValueAt(0);
+
+        for (var c = 0; c < info.ColumnProperties.Count; c++)
+        {
+            var property = info.ColumnProperties[c];
+            if (property is null || property.GetValue is null)
+                continue;
+            if (IsAuditSkippedSystemColumn(info, c))
+                continue;
+
+            var slot = slots[c];
+            object? oldVal;
+            object? newVal;
+
+            if (isCreate)
+            {
+                newVal = property.GetValue(entity);
+                if (AuditValueFormatter.IsDefaultValue(newVal, property))
+                    continue;
+                oldVal = null;
+            }
+            else if (isFullOld)
+            {
+                oldVal = slot >= 0 && entity.SpoIsChanged(slot)
+                    ? UnwrapOldValue(entity.SpoOldValue(slot))
+                    : property.GetValue(entity);
+                newVal = null;
+            }
+            else
+            {
+                if (slot < 0 || !entity.SpoIsChanged(slot))
+                    continue;
+                oldVal = UnwrapOldValue(entity.SpoOldValue(slot));
+                newVal = property.GetValue(entity);
+            }
+
+            var treatment = AuditResolution.ResolveTreatment(property);
+            var record = await BuildOneAuditValueAsync(
+                async, transaction, tracked, info, c, property, treatment, oldVal, newVal, tenantId, companyId, rowKey, ct).ConfigureAwait(false);
+            (records ??= []).Add(record);
+        }
+
+        if (records is { Count: > 1 })
+            records.Sort(static (a, b) => a.FieldNumber.CompareTo(b.FieldNumber));
+
+        return records;
+    }
+
+    private async ValueTask<AuditValueRecord> BuildOneAuditValueAsync(
+        bool async,
+        ISpoTransaction transaction,
+        Tracked tracked,
+        EntityInfo info,
+        int columnIndex,
+        PropertyMetadata property,
+        SpoAuditTreatment treatment,
+        object? oldVal,
+        object? newVal,
+        Guid tenantId,
+        Guid companyId,
+        object rowKey,
+        CancellationToken ct)
+    {
+        switch (treatment)
+        {
+            case SpoAuditTreatment.Exclude:
+                return new AuditValueRecord(property.Number, property.ClrName, treatment, null, null, null, null, null);
+
+            case SpoAuditTreatment.Plain:
+                return new AuditValueRecord(
+                    property.Number,
+                    property.ClrName,
+                    treatment,
+                    AuditValueFormatter.FormatPlain(oldVal, property),
+                    AuditValueFormatter.FormatPlain(newVal, property),
+                    null,
+                    null,
+                    null);
+
+            case SpoAuditTreatment.SizeOnly:
+                return new AuditValueRecord(
+                    property.Number,
+                    property.ClrName,
+                    treatment,
+                    AuditValueFormatter.FormatSize(oldVal as byte[]),
+                    AuditValueFormatter.FormatSize(newVal as byte[]),
+                    null,
+                    null,
+                    null);
+
+            case SpoAuditTreatment.Hash:
+            {
+                var (auditKeyId, auditKey, shouldZero) = await GetAuditPurposeKeyAsync(async, transaction, companyId, ct).ConfigureAwait(false);
+                try
+                {
+                    var oldBytes = oldVal as byte[];
+                    var newBytes = newVal as byte[];
+                    var oldText = AuditValueFormatter.FormatSizeAndHmac(oldBytes, AuditValueProtector.ComputeHmacHex(oldBytes, auditKey));
+                    var newText = AuditValueFormatter.FormatSizeAndHmac(newBytes, AuditValueProtector.ComputeHmacHex(newBytes, auditKey));
+                    return new AuditValueRecord(property.Number, property.ClrName, treatment, oldText, newText, null, null, auditKeyId);
+                }
+                finally
+                {
+                    if (shouldZero)
+                        CryptographicOperations.ZeroMemory(auditKey);
+                }
+            }
+
+            case SpoAuditTreatment.Mask:
+            {
+                var oldText = AuditValueFormatter.FormatPlain(oldVal, property);
+                var newText = AuditValueFormatter.FormatPlain(newVal, property);
+                var oldHint = AuditValueFormatter.FormatMaskHint(oldText);
+                var newHint = AuditValueFormatter.FormatMaskHint(newText);
+                var (auditKeyId, auditKey, shouldZero) = await GetAuditPurposeKeyAsync(async, transaction, companyId, ct).ConfigureAwait(false);
+                try
+                {
+                    var bound = AuditValueProtector.BuildBoundData(tenantId, companyId, info.Metadata.Id, property.Number, rowKey);
+                    var oldCipher = AuditValueProtector.EncryptText(oldText, auditKeyId, auditKey, bound);
+                    var newCipher = AuditValueProtector.EncryptText(newText, auditKeyId, auditKey, bound);
+                    return new AuditValueRecord(property.Number, property.ClrName, treatment, oldCipher, newCipher, oldHint, newHint, auditKeyId);
+                }
+                finally
+                {
+                    if (shouldZero)
+                        CryptographicOperations.ZeroMemory(auditKey);
+                }
+            }
+
+            case SpoAuditTreatment.Personal:
+            case SpoAuditTreatment.Confidential:
+            {
+                var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+                var protectedCol = FindProtectedColumn(info, columnIndex)
+                    ?? throw new InvalidOperationException($"Protected column metadata missing for {info.Metadata.ClrName}.{property.ClrName}.");
+                var keySlot = await SlotOfAsync(async, tracked, protectedCol, companyId, ct).ConfigureAwait(false);
+                var scope = RunningKeys();
+                using var key = await chain.GetActiveKeyAsync(
+                    async, connection!, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), scope, tenantId, keySlot, ct).ConfigureAwait(false);
+                var bound = AuditValueProtector.BuildBoundData(tenantId, companyId, info.Metadata.Id, property.Number, rowKey);
+                var oldText = AuditValueFormatter.FormatPlain(oldVal, property);
+                var newText = AuditValueFormatter.FormatPlain(newVal, property);
+                var oldCipher = AuditValueProtector.EncryptText(oldText, key.Id, key.Key, bound);
+                var newCipher = AuditValueProtector.EncryptText(newText, key.Id, key.Key, bound);
+                return new AuditValueRecord(property.Number, property.ClrName, treatment, oldCipher, newCipher, null, null, key.Id);
+            }
+
+            default:
+                throw new InvalidOperationException($"Unsupported audit treatment '{treatment}'.");
+        }
+    }
+
+    private async ValueTask<(Guid KeyId, byte[] KeyBytes, bool ShouldZero)> GetAuditPurposeKeyAsync(
+        bool async,
+        ISpoTransaction transaction,
+        Guid companyId,
+        CancellationToken ct)
+    {
+        if (model.TenantKeys is { } chain)
+        {
+            var scope = RunningKeys();
+            var slot = KeyStore.Slot.Purpose(KeyKind.Privacy, companyId);
+            using var baseKey = await chain.GetActiveKeyAsync(
+                async, connection!, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), scope, KeyTenant, slot, ct).ConfigureAwait(false);
+            return (baseKey.Id, AuditValueProtector.DeriveAuditKey(baseKey.Key), true);
+        }
+        var fallback = model.GetFallbackAuditKey();
+        return (fallback.Id, fallback.Key, false);
+    }
+
+    private static ProtectedColumn? FindProtectedColumn(EntityInfo info, int columnIndex)
+    {
+        for (var i = 0; i < info.Protected.Length; i++)
+            if (info.Protected[i].Column == columnIndex)
+                return info.Protected[i];
+        return null;
+    }
+
+    private static bool IsAuditSkippedSystemColumn(EntityInfo info, int column) =>
+        info.IsKeyColumn(column)
+        || column == info.VersionColumn
+        || column == info.IsDeletedColumn
+        || column == info.CreatedColumn
+        || column == info.CreatedByColumn
+        || column == info.CreatedByIdColumn
+        || column == info.ModifiedColumn
+        || column == info.ModifiedByColumn
+        || column == info.ModifiedByIdColumn
+        || column == info.DeletedAtColumn
+        || column == info.DeletedByColumn
+        || column == info.DeletedByIdColumn;
+
+    private static object? UnwrapOldValue(object? raw) => EntityInfo.StoredOld(raw);
+
+    /// <summary>Records a level-Security audit event for a denied save or lock timeout (D-92, card P1.F15.5).</summary>
+    private ValueTask RecordSecurityAuditAsync(
+        bool async,
+        SpoAuditKind kind,
+        EntityMetadata metadata,
+        string? entityKey,
+        string? reasonCode)
+    {
+        if (model.AuditTable is null || model.ResolveAuditLevel(metadata) < SpoAuditLevel.Security)
+            return ValueTask.CompletedTask;
+
+        var blockCorr = block is not null
+            ? (block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider))
+            : (Guid?)null;
+        var ev = new AuditWriter.SecurityEvent(
+            kind,
+            metadata.Id.Value,
+            metadata.ClrName,
+            entityKey,
+            context?.CurrentCompanyId,
+            reasonCode,
+            blockCorr);
+
+        if (block is not null)
+        {
+            (block.SecurityAudits ??= []).Add(ev);
+            return ValueTask.CompletedTask;
+        }
+
+        if (connection is null || disposed)
+            return ValueTask.CompletedTask;
+
+        return AuditWriter.WriteSecurityEventAsync(async, model, connection, context, SystemReason, in ev);
+    }
+
+    private EntityMetadata? FindAuditEntityByClrName(string? clrName)
+    {
+        if (string.IsNullOrEmpty(clrName))
+            return null;
+        foreach (var entity in model.Entities)
+            if (string.Equals(entity.ClrName, clrName, StringComparison.Ordinal))
+                return entity;
+        return null;
+    }
+
+    private EntityMetadata? FindFirstSecurityAuditedPendingEntity()
+    {
+        for (var i = 0; i < added.Count; i++)
+            if (!added[i].Excluded && !added[i].PendingDelete && model.ResolveAuditLevel(added[i].Info.Metadata) >= SpoAuditLevel.Security)
+                return added[i].Info.Metadata;
+        foreach (var tracked in map.Values)
+            if (!tracked.IsNew && !tracked.Excluded && (tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges)
+                && model.ResolveAuditLevel(tracked.Info.Metadata) >= SpoAuditLevel.Security)
+                return tracked.Info.Metadata;
+        return null;
+    }
+
+    /// <summary>Records a level-Reads audit entry for a query/load path (D-92, cards P1.F15.8 and P1.F15.9).</summary>
+    private ValueTask RecordReadAuditAsync(
+        bool async,
+        EntityInfo info,
+        string accessKind,
+        Frelis.SPO.Abstractions.Query.SpoPredicate? predicate,
+        int rowCount,
+        IReadOnlyList<string>? keys,
+        CancellationToken ct)
+    {
+        if (model.AuditReadTable is null || connection is null || model.ResolveAuditLevel(info.Metadata) < SpoAuditLevel.Reads)
+            return ValueTask.CompletedTask;
+
+        var filterText = FilterTextWriter.Format(accessKind, predicate);
+        return ReadAuditRecorder.RecordAsync(
+            async,
+            model,
+            connection,
+            block?.Transaction,
+            model.ReadAuditChannel,
+            context,
+            SystemReason,
+            info.Metadata.Id.Value,
+            info.Metadata.ClrName,
+            filterText,
+            rowCount,
+            keys,
+            ct);
+    }
+
+    private ValueTask RecordEntityListReadAuditAsync<T>(
+        bool async,
+        EntityInfo info,
+        string accessKind,
+        Frelis.SPO.Abstractions.Query.SpoPredicate? predicate,
+        IReadOnlyList<T> items,
+        CancellationToken ct)
+    {
+        if (model.AuditReadTable is null || items.Count == 0 || model.ResolveAuditLevel(info.Metadata) < SpoAuditLevel.Reads)
+            return ValueTask.CompletedTask;
+
+        var cap = model.AuditOptions.ReadKeyCapValue;
+        var limit = Math.Min(items.Count, cap + 1); // +1 so ReadAuditRecorder detects truncation accurately
+        var keys = new List<string>(limit);
+        for (var i = 0; i < limit; i++)
+        {
+            if (items[i] is { } item && AuditEntryBuilder.KeyTextOf(info, item) is { } k)
+                keys.Add(k);
+        }
+        return RecordReadAuditAsync(async, info, accessKind, predicate, items.Count, keys, ct);
+    }
+
+    private async ValueTask RecordRawReadAuditAsync(
+        bool async,
+        Frelis.SPO.Abstractions.Query.SpoSqlOptions? options,
+        IReadOnlyList<RawPart> parts,
+        int rowCount,
+        CancellationToken ct)
+    {
+        if (model.AuditReadTable is null || connection is null || options?.Tables is not { Count: > 0 } tables)
+            return;
+
+        var hash = RawSqlGuard.Hash(parts);
+        var reasonSuffix = string.IsNullOrWhiteSpace(options.Reason) ? string.Empty : $" reason={AuditEntryBuilder.Sanitize(options.Reason, 200)}";
+        var filterText = $"raw-read: hash={hash}{reasonSuffix}";
+
+        var recorded = new HashSet<Guid>();
+        for (var i = 0; i < tables.Count; i++)
+        {
+            if (model.FindEntity(tables[i]) is not { } info)
+                continue;
+            if (!info.Metadata.IsPersistent || model.ResolveAuditLevel(info.Metadata) < SpoAuditLevel.Reads)
+                continue;
+            if (!recorded.Add(info.Metadata.Id.Value))
+                continue;
+            await ReadAuditRecorder.RecordAsync(
+                async,
+                model,
+                connection,
+                block?.Transaction,
+                model.ReadAuditChannel,
+                context,
+                SystemReason,
+                info.Metadata.Id.Value,
+                info.Metadata.ClrName,
+                filterText,
+                rowCount,
+                null,
+                ct).ConfigureAwait(false);
+        }
+    }
+
+    // The audit trail lives on the server: a remote client is refused before any call (site/middle-tier.md member table).
+    ISpoAudit ISpoObjectSpace.Audit
+    {
+        get
+        {
+            RefuseRemote("Audit");
+            return new SpoAuditFacade(this);
+        }
+    }
+
+    private async ValueTask<ISpoConnection> OpenForAuditAsync(bool async, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (async)
+        {
+            await EnsureOpenAsync(true, ct).ConfigureAwait(false);
+            return opened!;
+        }
+        return connection;
+    }
+
+    internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditForObjectAsync(bool async, SPOLiteObject obj, bool includeAggregated, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        var info = model.FindEntity(obj.GetType())
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(obj.GetType().Name));
+        var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditReader.ForObjectAsync(
+            async, model, conn, block?.Transaction, context, SystemReason, IsSystem, KeyTenant,
+            info, keyText, includeAggregated, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditQueryAsync(
+        bool async,
+        string? actor,
+        SpoAuditKind? kind,
+        Type? entityType,
+        string? entityKey,
+        Guid? transactionId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int? skip,
+        int? take,
+        bool includeValues,
+        CancellationToken ct,
+        string? customCode = null)
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "Query", ct).ConfigureAwait(false);
+        var pred = BuildAuditQueryPredicate(actor, kind, entityType, entityKey, transactionId, fromUtc, toUtc, customCode);
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        var entries = await AuditReader.ReadEntriesAsync(
+            async, model, conn, context, IsSystem, KeyTenant, pred,
+            [new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.OccurredAt, true), new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.Id, true)],
+            skip, take, includeValues, ct).ConfigureAwait(false);
+        await AuditReader.RecordAuditSelfReadAsync(async, model, conn, block?.Transaction, context, SystemReason,
+            "audit-read: Query", entries.Count, ct).ConfigureAwait(false);
+        return entries;
+    }
+
+    internal async ValueTask<long> AuditQueryCountAsync(
+        bool async,
+        string? actor,
+        SpoAuditKind? kind,
+        Type? entityType,
+        string? entityKey,
+        Guid? transactionId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken ct,
+        string? customCode = null)
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "Query.Count", ct).ConfigureAwait(false);
+        var pred = BuildAuditQueryPredicate(actor, kind, entityType, entityKey, transactionId, fromUtc, toUtc, customCode);
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        var query = new Frelis.SPO.Abstractions.Query.SpoQuery(model.AuditTable!, pred, [], null, null);
+        return async
+            ? await conn.CountAsync(query, ct).ConfigureAwait(false)
+            : conn.Count(query);
+    }
+
+    private Frelis.SPO.Abstractions.Query.SpoPredicate? BuildAuditQueryPredicate(
+        string? actor,
+        SpoAuditKind? kind,
+        Type? entityType,
+        string? entityKey,
+        Guid? transactionId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        string? customCode = null)
+    {
+        var pred = AuditReader.BuildScopePredicate(model, KeyTenant, context, IsSystem, hasCompanyColumn: true);
+        void And(Frelis.SPO.Abstractions.Query.SpoPredicate p) =>
+            pred = pred is null ? p : new Frelis.SPO.Abstractions.Query.SpoAndPredicate(pred, p);
+
+        if (actor is not null)
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.Actor, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, actor));
+        if (kind.HasValue)
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.Kind, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, (int)kind.Value));
+        if (customCode is not null)
+        {
+            var exact = new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.Reason, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, customCode);
+            var prefix = new Frelis.SPO.Abstractions.Query.SpoStringMatchPredicate(
+                AuditTables.Reason,
+                Frelis.SPO.Abstractions.Query.SpoStringMatchKind.StartsWith,
+                customCode + AuditCustomEntries.CodeSeparator);
+            And(new Frelis.SPO.Abstractions.Query.SpoOrPredicate(exact, prefix));
+        }
+        if (entityType is not null)
+        {
+            var info = model.FindEntity(entityType)
+                ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(entityType.Name));
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.EntityId, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, info.Metadata.Id.Value));
+        }
+        if (entityKey is not null)
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.EntityKey, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, entityKey));
+        if (transactionId.HasValue)
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.TransactionId, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, transactionId.Value));
+        if (fromUtc.HasValue)
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.OccurredAt, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.GreaterThanOrEqual, fromUtc.Value));
+        if (toUtc.HasValue)
+            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.OccurredAt, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.LessThanOrEqual, toUtc.Value));
+        return pred;
+    }
+
+    internal async ValueTask<IReadOnlyList<SpoAuditReadEntry>> AuditReadsOfAsync<T>(bool async, SpoKeyValue key, CancellationToken ct) where T : SPOLiteObject
+    {
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
+        var raw = key.ValueAt(0);
+        var keyText = raw is Guid g ? g.ToString("D") : Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditReader.ReadsOfAsync(
+            async, model, conn, block?.Transaction, context, SystemReason, IsSystem, KeyTenant, info, keyText, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditDecryptAsync(bool async, IEnumerable<SpoAuditEntry> entries, CancellationToken ct)
+    {
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditReader.DecryptAsync(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, entries, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<SpoAuditPurgeResult> AuditPurgeAsync(bool async, DateTime olderThanUtc, CancellationToken ct)
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        AuditReader.EnsureSystem(IsSystem, "Purge");
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditPurge.PurgeAsync(async, model, conn, context, SystemReason, KeyTenant, olderThanUtc, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<SpoAuditSealResult> AuditSealAsync(bool async, bool ignoreLag, CancellationToken ct)
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        AuditReader.EnsureSystem(IsSystem, "Seal");
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditSealer.SealAsync(async, model, conn, KeyTenant, ignoreLag, null, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<SpoAuditVerifyReport> AuditVerifyAsync(bool async, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct)
+    {
+        AuditReader.EnsureAuditEnabled(model);
+        AuditReader.EnsureSystem(IsSystem, "Verify");
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditVerifier.VerifyAsync(async, model, conn, context, SystemReason, KeyTenant, fromUtc, toUtc, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<SpoAuditSnapshot<T>?> AuditGetStateAtAsync<T>(bool async, T obj, DateTime atUtc, CancellationToken ct) where T : SPOLiteObject
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
+        var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
+        var keyVal = info.KeyOf(obj);
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        return await AuditReconstructor.GetStateAtAsync(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyVal, keyText, atUtc, ct).ConfigureAwait(false);
+    }
+
+    internal async ValueTask AuditRevertAsync<T>(bool async, T obj, Guid transactionId, bool force, CancellationToken ct) where T : SPOLiteObject
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        if (!ReferenceEquals(obj.SpoOwner, this))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.NotTracked, Core.Resources.CoreMessages.ObjectSpaceNotTracked(obj.GetType().Name));
+        var info = model.FindEntity(typeof(T))
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
+        var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        await AuditReconstructor.RevertAsync(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyText, transactionId, force, ct).ConfigureAwait(false);
+    }
+
+    internal void AuditWritePending(string code, string? message, SPOLiteObject? about)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        AuditReader.EnsureAuditEnabled(model);
+        AuditCustomEntries.ValidateCode(code);
+        var entry = BuildPendingCustom(code, message, about);
+        AuditCustomEntries.Enqueue(this, in entry);
+    }
+
+    internal async ValueTask AuditWriteNowAsync(bool async, string code, string? message, SPOLiteObject? about, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        AuditReader.EnsureAuditEnabled(model);
+        AuditCustomEntries.ValidateCode(code);
+        var entry = BuildPendingCustom(code, message, about);
+        var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
+        var reasonText = AuditCustomEntries.FormatReason(entry.Code, entry.Message);
+        await AuditWriter.WriteAdminEntryAsync(
+            async, model, conn, block?.Transaction, context, SystemReason,
+            SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct).ConfigureAwait(false);
+    }
+
+    private AuditCustomEntries.PendingCustom BuildPendingCustom(string code, string? message, SPOLiteObject? about)
+    {
+        Guid? entityId = null;
+        string? entityName = null;
+        string? entityKey = null;
+        Guid? companyId = context?.CurrentCompanyId;
+        if (about is not null)
+        {
+            var info = model.FindEntity(about.GetType())
+                ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(about.GetType().Name));
+            entityId = info.Metadata.Id.Value;
+            entityName = info.Metadata.ClrName;
+            entityKey = AuditEntryBuilder.KeyTextOf(info, about);
+            if (info.CompanySlot >= 0)
+                companyId = GetCompanyOf(about);
+        }
+        return new AuditCustomEntries.PendingCustom(code, message, entityId, entityName, entityKey, companyId);
+    }
+}

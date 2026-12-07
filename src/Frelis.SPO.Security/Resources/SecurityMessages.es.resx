@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
+    <value>UseSecurity con ExternalIdentity() no se puede combinar con {0}: la identidad externa no tiene usuarios integrados, así que una opción para ellos no tiene nada a lo que aplicarse. Quite una de las dos.</value>
+  </data>
+  <data name="AlreadyConfigured" xml:space="preserve">
+    <value>UseSecurity ya se llamó en este generador de modelo. Llámelo una vez y fije todas las opciones en su acción de configuración.</value>
+  </data>
+  <data name="UserTypeConflict" xml:space="preserve">
+    <value>UserType&lt;T&gt;() se llamó con '{0}' y con '{1}': un modelo tiene una clase de usuario.</value>
+  </data>
+  <data name="CompanyWithoutCompanyMode" xml:space="preserve">
+    <value>El modelo no tiene modo de empresa, así que la empresa de esta fila de seguridad debe ser la clave vacía.</value>
+  </data>
+  <data name="IdentityInvalid" xml:space="preserve">
+    <value>La identidad no se puede sellar en un contexto de seguridad (SPO1296): {0} está en blanco, es demasiado largo, es una clave vacía, falta en el modo de inquilino o se dio sin modo de empresa. No se muestra el valor.</value>
+  </data>
+  <data name="CompanyNotAllowed" xml:space="preserve">
+    <value>La empresa no es una de las que este usuario puede usar (SPO1297).</value>
+  </data>
+  <data name="ContextRefused" xml:space="preserve">
+    <value>No se puede emitir un contexto de seguridad para este usuario (SPO1298): el usuario es desconocido o está inactivo, o el sello de seguridad ya no es el actual.</value>
+  </data>
+  <data name="NoSecurity" xml:space="preserve">
+    <value>La definición del modelo no tiene seguridad (SPO1299): llame a UseSecurity en el generador del modelo antes de crear el servicio de seguridad.</value>
+  </data>
+  <data name="FactoryRequired" xml:space="preserve">
+    <value>El servicio de seguridad de un modelo con usuarios integrados necesita la fábrica de ObjectSpace (SPO1299): lee al usuario en un ObjectSpace de sistema.</value>
+  </data>
+  <data name="WrongModeExternal" xml:space="preserve">
+    <value>Este modelo tiene una identidad externa, sin tabla de usuarios (SPO1299): selle la identidad con CreateContext, no con CreateContextAsync.</value>
+  </data>
+  <data name="WrongModeBuiltIn" xml:space="preserve">
+    <value>Este modelo tiene usuarios integrados (SPO1299): emita el contexto con CreateContextAsync, no con CreateContext, que es para una identidad externa.</value>
+  </data>
+  <data name="NameBlank" xml:space="preserve">
+    <value>El nombre de un usuario o de un rol no puede estar en blanco (SPO1305).</value>
+  </data>
+  <data name="CodeRoleLocked" xml:space="preserve">
+    <value>Un rol definido en código no se puede cambiar ni eliminar mediante datos, y un rol de datos no puede declararse definido en código (SPO1301). Cambie la definición en el código; la siguiente siembra reemplaza la copia del inquilino.</value>
+  </data>
+  <data name="RoleCycle" xml:space="preserve">
+    <value>Esta arista de rol implícito haría que un rol se implique a sí mismo, directamente o a través de otros roles (SPO1302). No se escribió ninguna arista.</value>
+  </data>
+  <data name="TenantMismatch" xml:space="preserve">
+    <value>El inquilino de esta fila de ajustes o versión de seguridad no es el del contexto de ejecución, o se cambió (SPO1304).</value>
+  </data>
+  <data name="RoleDefinitionInvalid" xml:space="preserve">
+    <value>Los roles definidos en código no son válidos (SPO1303): {0}</value>
+  </data>
+  <data name="RoleNameInvalid" xml:space="preserve">
+    <value>un nombre de rol está en blanco o tiene más de 250 caracteres.</value>
+  </data>
+  <data name="RoleNameRepeated" xml:space="preserve">
+    <value>el rol '{0}' está definido dos veces.</value>
+  </data>
+  <data name="RoleImpliesUnknown" xml:space="preserve">
+    <value>el rol '{0}' implica '{1}', que no está definido en código.</value>
+  </data>
+  <data name="RoleImpliesCycle" xml:space="preserve">
+    <value>el rol '{0}' se implica a sí mismo, directamente o a través de otros roles.</value>
+  </data>
+  <data name="SeedNeedsFactory" xml:space="preserve">
+    <value>La siembra de roles necesita la fábrica de ObjectSpace (SPO1299): escribe los roles del inquilino en un ObjectSpace del sistema. Pase la fábrica a SpoSecurity.Create.</value>
+  </data>
+  <data name="TraceRoleUnknown" xml:space="preserve">
+    <value>Un nombre de rol del contexto de ejecución no coincide con ningún rol del inquilino y no concede nada: '{0}'.</value>
+  </data>
+  <data name="SecurityDataDenied" xml:space="preserve">
+    <value>Los datos de seguridad (usuarios, roles, reglas, concesiones y ajustes) solo los puede cambiar un rol administrativo o la operación 'security.manage' (SPO1306).</value>
+  </data>
+  <data name="AdministratorRequired" xml:space="preserve">
+    <value>Asignar o implicar un rol administrativo, hacer administrativo un rol y conceder 'security.manage' requieren un rol administrativo (SPO1307).</value>
+  </data>
+  <data name="OperationGrantNameInvalid" xml:space="preserve">
+    <value>El nombre de una operación tiene como máximo 128 caracteres de a-z, 0-9, '.', '_' y '-' (SPO1308).</value>
+  </data>
+  <data name="RuleOperationsRejected" xml:space="preserve">
+    <value>Las operaciones de una regla son un conjunto no vacío de operaciones conocidas; una concesión de miembro permite solo lectura y escritura (SPO1309).</value>
+  </data>
+  <data name="RoleNameCaseConflict" xml:space="preserve">
+    <value>Un nombre de rol no puede diferir de otro rol del inquilino solo en mayúsculas y minúsculas (SPO1310).</value>
+  </data>
+  <data name="RuleOperationsInvalid" xml:space="preserve">
+    <value>El rol '{0}' no concede ninguna operación o una desconocida sobre '{1}'.</value>
+  </data>
+  <data name="FieldAccessInvalid" xml:space="preserve">
+    <value>El rol '{0}' no concede lectura ni escritura sobre '{1}.{2}', o concede más que lectura y escritura.</value>
+  </data>
+  <data name="OperationNameInvalid" xml:space="preserve">
+    <value>El rol '{0}' nombra una operación fuera de la gramática: como máximo 128 caracteres de a-z, 0-9, '.', '_' y '-'.</value>
+  </data>
+  <data name="RuleCriteriaNotStorable" xml:space="preserve">
+    <value>Los criterios del rol '{0}' sobre '{1}' no se pueden guardar como filtro.</value>
+  </data>
+  <data name="RuleClassUnknown" xml:space="preserve">
+    <value>El rol '{0}' nombra la clase '{1}', que el modelo no tiene.</value>
+  </data>
+  <data name="RuleFieldUnknown" xml:space="preserve">
+    <value>La clase '{0}' no tiene el campo '{1}' para una regla o una protección.</value>
+  </data>
+  <data name="FieldSelectorInvalid" xml:space="preserve">
+    <value>Un campo se elige como una propiedad simple de la clase, por ejemplo e =&gt; e.Salary.</value>
+  </data>
+  <data name="TraceRuleBroken" xml:space="preserve">
+    <value>Una regla no concede nada: {0} en {1} (rol '{2}').</value>
+  </data>
+  <data name="RulesNeedFactory" xml:space="preserve">
+    <value>Leer las reglas de un inquilino necesita la fábrica de ObjectSpace (SPO1299): las lee en un ObjectSpace de sistema. Pase la fábrica a SpoSecurity.Create.</value>
+  </data>
+  <data name="ContextExpired" xml:space="preserve">
+    <value>El contexto de seguridad ya no es válido: el usuario fue desactivado o sus datos de seguridad cambiaron. Inicie sesión de nuevo y emita un contexto nuevo (SPO1311).</value>
+  </data>
+  <data name="RoleEdgeImmutable" xml:space="preserve">
+    <value>Una arista de implicación de roles guardada no puede apuntar a otro rol (SPO1303). Elimine la arista y agregue una nueva en su lugar.</value>
+  </data>
+  <data name="AssignmentUserImmutable" xml:space="preserve">
+    <value>Una asignación de rol o vínculo de empresa guardado no puede moverse a otro usuario (SPO1346). Elimine la fila y agregue una nueva en su lugar.</value>
+  </data>
+  <data name="SecurityVersionInvalid" xml:space="preserve">
+    <value>La fila de versión de seguridad de un inquilino no puede eliminarse, su contador debe ser al menos 1 al insertar y solo puede crecer (SPO1347).</value>
+  </data>
+</root>

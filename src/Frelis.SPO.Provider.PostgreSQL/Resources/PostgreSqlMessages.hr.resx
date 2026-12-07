@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="KeyColumnRequired" xml:space="preserve">
+    <value>Tablica '{0}' za ovu operaciju zahtijeva primarni ključ.</value>
+  </data>
+  <data name="ValueCountMismatch" xml:space="preserve">
+    <value>Tablica '{0}' ima {1} stupaca, ali je predano {2} vrijednosti.</value>
+  </data>
+  <data name="UnknownColumn" xml:space="preserve">
+    <value>Tablica '{0}' nema stupac '{1}'.</value>
+  </data>
+  <data name="KeyValueCountMismatch" xml:space="preserve">
+    <value>Tablica '{0}' ima {1} stupaca primarnog ključa, a ključ ima {2} vrijednosti.</value>
+  </data>
+  <data name="DatabaseNameInvalid" xml:space="preserve">
+    <value>Naziv baze podataka u PostgreSQL nizu za povezivanje nedostaje ili nije valjani SQL identifikator (najviše {0} ASCII slova, znamenki ili podvlaka, ne smije počinjati znamenkom).</value>
+  </data>
+  <data name="DatabaseCreateDenied" xml:space="preserve">
+    <value>Nije moguće stvoriti PostgreSQL bazu podataka '{0}' jer korisnik nema pravo 'create database' (SPO1250). Prvo stvorite bazu podataka ili dodijelite CREATEDB.</value>
+  </data>
+  <data name="ApplicationDatabaseNotCreated" xml:space="preserve">
+    <value>PostgreSQL baza podataka ne postoji i FrankenSPO je ne može stvoriti jer pružatelj koristi izvor podataka u vlasništvu aplikacije (SPO1251): aplikacija je vlasnik svoje baze podataka. Prvo stvorite bazu podataka ili proslijedite niz za povezivanje u UsePostgreSql.</value>
+  </data>
+</root>
