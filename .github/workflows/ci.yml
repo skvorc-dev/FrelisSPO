@@ -18,32 +18,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/validate_repository.py
-  dotnet:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Public repository: all three systems (free minutes). Windows and macOS report without failing the run until their first
-        # green runs; then drop continue-on-error.
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.1xx'
-      - name: Build and test when solution exists
-        shell: pwsh
-        run: |
-          $solution = Get-ChildItem -Path . -Recurse -File | Where-Object { $_.Extension -in '.sln', '.slnx' } | Select-Object -First 1
-          if ($null -eq $solution) { Write-Host 'No solution committed yet; build gate activates when it exists.'; exit 0 }
-          dotnet restore $solution.FullName
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet build $solution.FullName --configuration Release --no-restore
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test $solution.FullName --configuration Release --no-build
-          exit $LASTEXITCODE
-
   # GitHub service containers run on Linux runners only, so the PostgreSQL tests have their own job. Elsewhere they skip (no server).
   postgresql:
     runs-on: ubuntu-latest

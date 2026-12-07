@@ -1,5 +1,15 @@
 <p align="center"><img src="https://raw.githubusercontent.com/skvorc-dev/FrelisSPO/main/branding/frelis-spo/social-preview-1280x640.png" alt="Frelis SPO: modern ORM for .NET" width="100%"/></p>
 
+<p align="center">
+  <a href="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci-linux.yml"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci-linux.yml/badge.svg?branch=main" alt="Linux"/></a>
+  <a href="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci-windows.yml"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci-windows.yml/badge.svg?branch=main" alt="Windows"/></a>
+  <a href="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci-macos.yml"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci-macos.yml/badge.svg?branch=main" alt="macOS"/></a>
+  <a href="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci.yml"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci.yml/badge.svg?branch=main" alt="Databases and packages"/></a>
+  <a href="https://spo.frelis.dev/"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/pages.yml/badge.svg?branch=main" alt="Documentation"/></a>
+  <a href="https://github.com/skvorc-dev/FrelisSPO/releases"><img src="https://img.shields.io/github/v/release/skvorc-dev/FrelisSPO?include_prereleases&amp;label=release" alt="Latest release"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"/></a>
+</p>
+
 # Frelis SPO
 
 **Frelis SPO** by Skvorc Dev is an early-stage, MIT-licensed, modular, general-purpose .NET object-relational mapping project.

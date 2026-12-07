@@ -1,0 +1,53 @@
+name: Release
+# A tag v<version> on the public repository builds, tests and packs the solution and publishes a GitHub release with the packages.
+# A version with a suffix (0.1.0-alpha.5) is a pre-release. Nothing is pushed to NuGet.org.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.1xx'
+      - name: Check that the tag matches the version
+        id: version
+        shell: bash
+        run: |
+          prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
+          suffix=$(sed -n 's:.*<VersionSuffix>\(.*\)</VersionSuffix>.*:\1:p' Directory.Build.props)
+          version=$prefix${suffix:+-$suffix}
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version $version in Directory.Build.props"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$suffix" ]; then echo "prerelease=--prerelease" >> "$GITHUB_OUTPUT"; else echo "prerelease=" >> "$GITHUB_OUTPUT"; fi
+      - name: Restore
+        run: dotnet restore FrankenSPO.slnx
+      - name: Build
+        run: dotnet build FrankenSPO.slnx --configuration Release --no-restore
+      - name: Test
+        run: dotnet test FrankenSPO.slnx --configuration Release --no-build
+      - name: Pack
+        shell: bash
+        run: |
+          dotnet pack FrankenSPO.slnx --configuration Release --no-build -o artifacts/packages
+          cd artifacts/packages && sha256sum *.nupkg *.snupkg 2>/dev/null > SHA256SUMS.txt && ls -la
+      - name: Publish the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          notes=docs/release-notes/$VERSION.md
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$GITHUB_REF_NAME" artifacts/packages/* --title "Frelis SPO $VERSION" --verify-tag $PRERELEASE "$@"
