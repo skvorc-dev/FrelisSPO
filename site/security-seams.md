@@ -61,7 +61,20 @@ public interface ISpoFieldAccess
 - **Read denied (`SpoOperation.Read`):** the column is omitted from the `SELECT` list, so the value never leaves the database. Reading that property on a loaded object, reading `Original<T>` / `GetOriginalValue`, or filtering/sorting/grouping/aggregating/projecting over it throws `SpoFieldNotGrantedException` (`SPO1169`), naming the class and property.
 - **Why it throws instead of returning a default:** returning `0`, `false` or `null` would silently look like real data (a salary of `0` or an unset flag) and could be written back on save. Throwing fails closed.
 - **Write denied (`SpoOperation.Update` / `Insert`):** changing a not-granted field and committing throws `SpoAccessDeniedException` (`SPO1168`) and rolls back the transaction.
-- **Always-granted fields:** the primary key, version, and base-class system fields (and hand-written or reference getters) cannot be denied; attempting to deny them throws `SPO1170`.
+- **Fields required for materialization.** A model that denies the key, version, system fields or a getter without a recognized read guard fails with `SPO1170` before materialization. A plain `get => field` getter requires a read grant.
+
+For a value property whose column can be withheld, use the protected backing-field overload. Apply the same name to both accessors.
+
+```csharp
+[SpoField(2)]
+public decimal Salary
+{
+    get => GetPropertyValue(nameof(Salary), ref field);
+    set => SetPropertyValue(nameof(Salary), ref field, value);
+}
+```
+
+The generator recognizes this getter so the row can load without `Salary`. Accessing a withheld value raises `SPO1169`. You can pass an explicit backing field in both accessors instead.
 
 ### Views
 

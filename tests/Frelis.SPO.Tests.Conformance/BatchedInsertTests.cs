@@ -12,20 +12,20 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("f30e3c01-f1ff-4e60-84e1-4dbcb8084ca7")]
 public partial class BiRow : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Marker { get; set; }
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Marker { get => field; set => SetPropertyValue(nameof(Marker), ref field, value); }
 }
 
 [SpoEntity("9c5b7701-f8d3-4747-b134-a8f63ea53eb1")]
 public partial class BiParent : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7d84c5ed-d9e4-4cc6-9280-f0ef2bc7e6e0")]
 public partial class BiChild : SPOLiteObject<Guid>
 {
-    [SpoField(2), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(2), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("BiChild-Parent")] public partial BiParent Parent { get; set; }
 
@@ -36,7 +36,7 @@ public partial class BiChild : SPOLiteObject<Guid>
 [SpoEntity("6f915c21-7fd8-4a29-bdaa-5281ed77a8d4")]
 public partial class BiNote : SPOObject<string>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     // D-125: only the entity's own code sets these; the tests use them where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
@@ -47,19 +47,19 @@ public partial class BiNote : SPOObject<string>
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class BiWide : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
-    [SpoField(2), SpoMaxLength(200)] public partial string? Text { get; set; }
-    [SpoField(3)] public partial int? Number { get; set; }
-    [SpoField(4)] public partial long? Big { get; set; }
-    [SpoField(5)][SpoPrecision(18, 2)] public partial decimal? Money { get; set; }
-    [SpoField(6)] public partial double? Real { get; set; }
-    [SpoField(7)] public partial bool? Flag { get; set; }
-    [SpoField(8)] public partial Guid? Other { get; set; }
-    [SpoField(9)] public partial DateTime? When { get; set; }
-    [SpoField(10)] public partial DateTimeOffset? WhenOffset { get; set; }
-    [SpoField(11)] public partial DateOnly? Day { get; set; }
-    [SpoField(12)] public partial TimeOnly? Time { get; set; }
-    [SpoField(13)] public partial byte[]? Blob { get; set; }
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(200)] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
+    [SpoField(3)] public int? Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(4)] public long? Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+    [SpoField(5)][SpoPrecision(18, 2)] public decimal? Money { get => field; set => SetPropertyValue(nameof(Money), ref field, value); }
+    [SpoField(6)] public double? Real { get => field; set => SetPropertyValue(nameof(Real), ref field, value); }
+    [SpoField(7)] public bool? Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(8)] public Guid? Other { get => field; set => SetPropertyValue(nameof(Other), ref field, value); }
+    [SpoField(9)] public DateTime? When { get => field; set => SetPropertyValue(nameof(When), ref field, value); }
+    [SpoField(10)] public DateTimeOffset? WhenOffset { get => field; set => SetPropertyValue(nameof(WhenOffset), ref field, value); }
+    [SpoField(11)] public DateOnly? Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(12)] public TimeOnly? Time { get => field; set => SetPropertyValue(nameof(Time), ref field, value); }
+    [SpoField(13)] public byte[]? Blob { get => field; set => SetPropertyValue(nameof(Blob), ref field, value); }
 }
 
 public sealed class BatchedInsertModule : ISpoModule

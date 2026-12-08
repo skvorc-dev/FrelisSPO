@@ -8,16 +8,16 @@ namespace Frelis.SPO.Tests.Generators;
 public sealed class SequentialDiagnosticTests
 {
     private const string Fields = """
-        [SpoField(1)] public partial string DeviceCode { get; set; } = "";
-        [SpoField(2)] public partial int Year { get; set; }
-        [SpoField(3)] public partial int? Month { get; set; }
-        [SpoField(5)] public partial decimal Total { get; set; }
-        [SpoField(6)] public partial DateTime At { get; set; }
-        [SpoField(7)] public partial string? Tag { get; set; }
-        [SpoField(8)] public partial byte[]? Hash { get; set; }
-        [SpoField(9)] public partial long A { get; set; }
-        [SpoField(10)] public partial long B { get; set; }
-        [SpoField(11)] public partial long C { get; set; }
+        [SpoField(1)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+        [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+        [SpoField(3)] public int? Month { get => field; set => SetPropertyValue(nameof(Month), ref field, value); }
+        [SpoField(5)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+        [SpoField(6)] public DateTime At { get => field; set => SetPropertyValue(nameof(At), ref field, value); }
+        [SpoField(7)] public string? Tag { get => field; set => SetPropertyValue(nameof(Tag), ref field, value); }
+        [SpoField(8)] public byte[]? Hash { get => field; set => SetPropertyValue(nameof(Hash), ref field, value); }
+        [SpoField(9)] public long A { get => field; set => SetPropertyValue(nameof(A), ref field, value); }
+        [SpoField(10)] public long B { get => field; set => SetPropertyValue(nameof(B), ref field, value); }
+        [SpoField(11)] public long C { get => field; set => SetPropertyValue(nameof(C), ref field, value); }
         public string Shown => DeviceCode;
         public bool Ready => Year > 0;
         public int Count => 1;
@@ -35,7 +35,7 @@ public sealed class SequentialDiagnosticTests
     }
 
     private static string Number(string arguments = "", string type = "long") =>
-        $"[SpoField(4), SpoSequential{(arguments.Length == 0 ? "" : "(" + arguments + ")")}] public partial {type} Number {{ get; set; }}{(type.StartsWith("string", StringComparison.Ordinal) ? " = \"\";" : "")}";
+        $"[SpoField(4), SpoSequential{(arguments.Length == 0 ? "" : "(" + arguments + ")")}] public {type} Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }}{(type.StartsWith("string", StringComparison.Ordinal) ? " = \"\";" : "")}";
 
     [Theory]
     [InlineData("string")]
@@ -79,7 +79,7 @@ public sealed class SequentialDiagnosticTests
             [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3302")]
             public partial class Maker : SPOLiteObject<long>
             {
-                [SpoField(1)] public partial string Name { get; set; } = "";
+                [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
             }
             """;
 
@@ -157,9 +157,9 @@ public sealed class SequentialDiagnosticTests
     {
         var run = GeneratorHarness.Run(SequentialGenerationTests.Source(Fields + """
 
-            [SpoField(4), SpoSequential(SeriesBy = new[] { "Missing" })] public partial long Number { get; set; }
-            [SpoField(12), SpoSequential(AssignWhen = "Count")] public partial int Other { get; set; }
-            [SpoField(13), SpoSequential] public partial decimal Wrong { get; set; }
+            [SpoField(4), SpoSequential(SeriesBy = new[] { "Missing" })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+            [SpoField(12), SpoSequential(AssignWhen = "Count")] public int Other { get => field; set => SetPropertyValue(nameof(Other), ref field, value); }
+            [SpoField(13), SpoSequential] public decimal Wrong { get => field; set => SetPropertyValue(nameof(Wrong), ref field, value); }
             """));
 
         Assert.Equal(["SPO0062", "SPO0064", "SPO0068"], run.GeneratorDiagnostics.Select(d => d.Id).Order());
@@ -216,13 +216,13 @@ public sealed class SequentialDiagnosticTests
         [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3311")]
         public partial class Doc : SPOObject<System.Guid>
         {
-            [SpoField(1)] public partial int Year { get; set; }
+            [SpoField(1)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
         }
         [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3312"), SpoMapInheritance(SpoInheritance.{{mapping}})]
         public partial class Sub : Doc
         {
-            [SpoField(2)] public partial string Branch { get; set; } = "";
-            [SpoField(3), SpoSequential(SeriesBy = new[] { {{seriesBy}} })] public partial long Number { get; set; }
+            [SpoField(2)] public string Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); } = "";
+            [SpoField(3), SpoSequential(SeriesBy = new[] { {{seriesBy}} })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
         }
         """;
 
@@ -270,12 +270,12 @@ public sealed class SequentialDiagnosticTests
             [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3321")]
             public partial class Doc : SPOObject<System.Guid>
             {
-                [SpoField(1), SpoSequential] public partial long Number { get; set; }
+                [SpoField(1), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
             }
             [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3322"), SpoMapInheritance(SpoInheritance.OwnTable)]
             public partial class Sub : Doc
             {
-                [SpoField(2)] public partial string Branch { get; set; } = "";
+                [SpoField(2)] public string Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); } = "";
             }
             """;
 

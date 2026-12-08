@@ -13,21 +13,21 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c01", Table = "DkEntry")]
 public partial class DkEntry : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>The same table with a key the application assigns: what <see cref="DkEntry"/> was before it got the attribute.</summary>
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c02", Table = "DkEntry")]
 public partial class DkAssignedEntry : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoDatabaseKey]
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c03")]
 public partial class DkOrder : SPOObject<int>
 {
-    [SpoField(1)] public partial string Code { get; set; } = "";
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
     [SpoAssociation("DkOrder-Lines")] public partial SpoCollection<DkLine> Lines { get; }
     [SpoAssociation("DkOrder-Tags")] public partial SpoCollection<DkTag> Tags { get; }
 }
@@ -49,14 +49,14 @@ public partial class DkTag : SPOLiteObject<int>
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c06")]
 public partial class DkParty : SPOObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoMapInheritance(SpoInheritance.OwnTable)]
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c07")]
 public partial class DkPerson : DkParty
 {
-    [SpoField(2)] public partial string? Title { get; set; }
+    [SpoField(2)] public string? Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); }
 }
 
 public sealed class DkEntryModule : ISpoModule

@@ -11,7 +11,7 @@ namespace Frelis.SPO.Tests.Conformance.Security;
 [SpoEntity("9d4e6f10-2c7b-4a85-8e31-6b0f5d2a7c42")]
 public partial class HostileColumnRecord : SPOBaseObject
 {
-    [SpoField(1)][SpoColumn("x\"; DROP TABLE y; --")] public partial string Name { get; set; } = "";
+    [SpoField(1)][SpoColumn("x\"; DROP TABLE y; --")] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class HostileColumnModule : ISpoModule

@@ -15,16 +15,16 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000001")]
 public partial class SfDoc : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 /// <summary>A credit with a nullable reason; a credit of 1000 points or more is hidden from every read by its global filter.</summary>
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000002"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class SfCredit : SfDoc
 {
-    [SpoField(2), SpoMaxLength(40)] public partial string? Reason { get; set; }
+    [SpoField(2), SpoMaxLength(40)] public string? Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }
 
-    [SpoField(3)] public partial int Points { get; set; }
+    [SpoField(3)] public int Points { get => GetPropertyValue(nameof(Points), ref field); set => SetPropertyValue(nameof(Points), ref field, value); }
 
     [SpoGlobalFilter("small")]
     public static SpoFilter Small { get; } = SpoFilter.FromLambda<SfCredit>(x => x.Points < 1000);
@@ -33,20 +33,20 @@ public partial class SfCredit : SfDoc
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000003"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class SfPartial : SfCredit
 {
-    [SpoField(4)] public partial int Share { get; set; }
+    [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000004"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class SfInvoice : SfDoc
 {
-    [SpoField(5)] public partial int Total { get; set; }
+    [SpoField(5)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 /// <summary>A class of the hierarchy that no module registers: no class of the model.</summary>
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000005"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class SfStray : SfDoc
 {
-    [SpoField(6)] public partial int Weight { get; set; }
+    [SpoField(6)] public int Weight { get => field; set => SetPropertyValue(nameof(Weight), ref field, value); }
 }
 
 public sealed class SubtypeFilterModule : ISpoModule
@@ -58,28 +58,28 @@ public sealed class SubtypeFilterModule : ISpoModule
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000011")]
 public partial class OfDoc : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000012"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class OfCredit : OfDoc
 {
-    [SpoField(2), SpoMaxLength(40)] public partial string? Reason { get; set; }
+    [SpoField(2), SpoMaxLength(40)] public string? Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }
 
-    [SpoField(3)] public partial int Points { get; set; }
+    [SpoField(3)] public int Points { get => field; set => SetPropertyValue(nameof(Points), ref field, value); }
 }
 
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000013"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class OfPartial : OfCredit
 {
-    [SpoField(4)] public partial int Share { get; set; }
+    [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 
 /// <summary>A sibling with a field of the same name as the credit's, in its own table.</summary>
 [SpoEntity("019a2f10-7c25-7e00-8a10-5f1e00000014"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class OfInvoice : OfDoc
 {
-    [SpoField(5), SpoMaxLength(40)] public partial string? Reason { get; set; }
+    [SpoField(5), SpoMaxLength(40)] public string? Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }
 }
 
 public sealed class SubtypeOwnTableModule : ISpoModule

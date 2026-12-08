@@ -96,6 +96,7 @@ internal sealed class ReadOperations(SpoMiddleTierOptions options, PathCheck che
             query.Sort,
             query.Skip, query.Take, query.IncludeDeleted, query.OnlyDeleted, query.Include,
             Cursor: query.Keyset ? new ServerCursor(query.After, time, options.CursorLifetime) : null,
-            Select: query.Select);
+            Select: query.Select,
+            SelectExpressions: query.SelectExpressions?.Select(e => e is { } computed ? check.ParseComputed(query.Entity, computed) : null).ToList());
     }
 }

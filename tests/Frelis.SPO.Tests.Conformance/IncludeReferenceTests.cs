@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e71")]
 public partial class IncRegion : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("IncCustomer-Region")] public partial SpoCollection<IncCustomer> Customers { get; }
 }
@@ -22,7 +22,7 @@ public partial class IncRegion : SPOLiteObject<Guid>
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e72")]
 public partial class IncCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("IncCustomer-Region")] public partial IncRegion? Region { get; set; }
 
     [SpoKeyOf(nameof(Region))] public partial Guid? RegionId { get; }
@@ -38,7 +38,7 @@ public partial class IncCustomer : SPOBaseObject
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e73")]
 public partial class IncProfile : SPOBaseObject
 {
-    [SpoField(2)] public partial string Bio { get; set; } = "";
+    [SpoField(2)] public string Bio { get => field; set => SetPropertyValue(nameof(Bio), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("IncProfile-Customer", Unique = true)] public partial IncCustomer Customer { get; set; }
 
@@ -48,7 +48,7 @@ public partial class IncProfile : SPOBaseObject
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e74")]
 public partial class IncOrder : SPOBaseObject
 {
-    [SpoField(3)] public partial int Number { get; set; }
+    [SpoField(3)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(1), SpoAssociation("IncOrder-Customer")] public partial IncCustomer Customer { get; set; }
 

@@ -13,26 +13,26 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4f8a2c17-9d3e-4b60-8a51-e7c0b2d9f313")]
 public partial class WideRecord : SPOBaseObject
 {
-    [SpoField(1)] public partial int C0 { get; set; }
-    [SpoField(2)] public partial int C1 { get; set; }
-    [SpoField(3)] public partial int C2 { get; set; }
-    [SpoField(4)] public partial int C3 { get; set; }
-    [SpoField(5)] public partial int C4 { get; set; }
-    [SpoField(6)] public partial int C5 { get; set; }
-    [SpoField(7)] public partial int C6 { get; set; }
-    [SpoField(8)] public partial int C7 { get; set; }
-    [SpoField(9)] public partial int C8 { get; set; }
-    [SpoField(10)] public partial int C9 { get; set; }
-    [SpoField(11)] public partial int C10 { get; set; }
-    [SpoField(12)] public partial int C11 { get; set; }
-    [SpoField(13)] public partial int C12 { get; set; }
-    [SpoField(14)] public partial int C13 { get; set; }
-    [SpoField(15)] public partial int C14 { get; set; }
-    [SpoField(16)] public partial int C15 { get; set; }
-    [SpoField(17)] public partial int C16 { get; set; }
-    [SpoField(18)] public partial int C17 { get; set; }
-    [SpoField(19)] public partial int C18 { get; set; }
-    [SpoField(20)] public partial int C19 { get; set; }
+    [SpoField(1)] public int C0 { get => field; set => SetPropertyValue(nameof(C0), ref field, value); }
+    [SpoField(2)] public int C1 { get => field; set => SetPropertyValue(nameof(C1), ref field, value); }
+    [SpoField(3)] public int C2 { get => field; set => SetPropertyValue(nameof(C2), ref field, value); }
+    [SpoField(4)] public int C3 { get => field; set => SetPropertyValue(nameof(C3), ref field, value); }
+    [SpoField(5)] public int C4 { get => field; set => SetPropertyValue(nameof(C4), ref field, value); }
+    [SpoField(6)] public int C5 { get => field; set => SetPropertyValue(nameof(C5), ref field, value); }
+    [SpoField(7)] public int C6 { get => field; set => SetPropertyValue(nameof(C6), ref field, value); }
+    [SpoField(8)] public int C7 { get => field; set => SetPropertyValue(nameof(C7), ref field, value); }
+    [SpoField(9)] public int C8 { get => field; set => SetPropertyValue(nameof(C8), ref field, value); }
+    [SpoField(10)] public int C9 { get => field; set => SetPropertyValue(nameof(C9), ref field, value); }
+    [SpoField(11)] public int C10 { get => field; set => SetPropertyValue(nameof(C10), ref field, value); }
+    [SpoField(12)] public int C11 { get => field; set => SetPropertyValue(nameof(C11), ref field, value); }
+    [SpoField(13)] public int C12 { get => field; set => SetPropertyValue(nameof(C12), ref field, value); }
+    [SpoField(14)] public int C13 { get => field; set => SetPropertyValue(nameof(C13), ref field, value); }
+    [SpoField(15)] public int C14 { get => field; set => SetPropertyValue(nameof(C14), ref field, value); }
+    [SpoField(16)] public int C15 { get => field; set => SetPropertyValue(nameof(C15), ref field, value); }
+    [SpoField(17)] public int C16 { get => field; set => SetPropertyValue(nameof(C16), ref field, value); }
+    [SpoField(18)] public int C17 { get => field; set => SetPropertyValue(nameof(C17), ref field, value); }
+    [SpoField(19)] public int C18 { get => field; set => SetPropertyValue(nameof(C18), ref field, value); }
+    [SpoField(20)] public int C19 { get => field; set => SetPropertyValue(nameof(C19), ref field, value); }
 }
 
 public sealed record WidePair(int A, int B);
@@ -47,8 +47,8 @@ public sealed record CacheRow(string Name, int Qty);
 [SpoEntity("4f8a2c17-9d3e-4b60-8a51-e7c0b2d9f314")]
 public partial class CacheRecord : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Qty { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
 }
 
 public sealed class CacheModule : ISpoModule

@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("3b9e5d10-7c2a-4f6b-8e41-5a0d9c7f2b61")]
 public partial class Dispatch : SPOBaseObject
 {
-    [SpoField(1)] public partial DateTime Due { get; set; }
+    [SpoField(1)] public DateTime Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
 }
 
 public sealed class DispatchModule : ISpoModule

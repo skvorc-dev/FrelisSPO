@@ -23,57 +23,57 @@ public enum VlKind
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a2301")]
 public partial class VlPlain : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(500)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Count { get; set; }
-    [SpoField(3)] public partial bool Flag { get; set; }
-    [SpoField(4)] public partial Guid Token { get; set; }
-    [SpoField(5)] public partial DateTime Seen { get; set; }
-    [SpoField(6)] public partial DateOnly Day { get; set; }
-    [SpoField(7), SpoPrecision(12, 2)] public partial decimal Amount { get; set; }
-    [SpoField(8)] public partial VlKind Kind { get; set; }
-    [SpoField(9)] public partial byte[]? Blob { get; set; }
+    [SpoField(1), SpoMaxLength(500)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
+    [SpoField(3)] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(4)] public Guid Token { get => field; set => SetPropertyValue(nameof(Token), ref field, value); }
+    [SpoField(5)] public DateTime Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+    [SpoField(6)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(7), SpoPrecision(12, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(8)] public VlKind Kind { get => field; set => SetPropertyValue(nameof(Kind), ref field, value); }
+    [SpoField(9)] public byte[]? Blob { get => field; set => SetPropertyValue(nameof(Blob), ref field, value); }
 }
 
 /// <summary>A data subject with protected values, one of them searchable.</summary>
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a2302"), SpoDataSubject]
 public partial class VlPerson : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(200)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoGdpr] public partial string? Memo { get; set; }
-    [SpoField(3), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public partial string? Email { get; set; }
-    [SpoField(4)] public partial int Number { get; set; }
+    [SpoField(1), SpoMaxLength(200)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoGdpr] public string? Memo { get => field; set => SetPropertyValue(nameof(Memo), ref field, value); }
+    [SpoField(3), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+    [SpoField(4)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a2303")]
 public partial class VlMasked : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(200)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoAuditMask, SpoMaxLength(200)] public partial string Card { get; set; } = "";
-    [SpoField(3)] public partial int Number { get; set; }
+    [SpoField(1), SpoMaxLength(200)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoAuditMask, SpoMaxLength(200)] public string Card { get => field; set => SetPropertyValue(nameof(Card), ref field, value); } = "";
+    [SpoField(3)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a2304")]
 public partial class VlExcluded : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(200)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoAuditExclude, SpoMaxLength(200)] public partial string Pin { get; set; } = "";
-    [SpoField(3)] public partial int Number { get; set; }
+    [SpoField(1), SpoMaxLength(200)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoAuditExclude, SpoMaxLength(200)] public string Pin { get => field; set => SetPropertyValue(nameof(Pin), ref field, value); } = "";
+    [SpoField(3)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A security-relevant class, as the security package's classes with their code hashes are.</summary>
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a2305"), SpoSecurityRelevant]
 public partial class VlSecret : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(200)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoMaxLength(200)] public partial string CodeHash { get; set; } = "";
-    [SpoField(3)] public partial int Number { get; set; }
+    [SpoField(1), SpoMaxLength(200)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(200)] public string CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); } = "";
+    [SpoField(3)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A class with nothing sensitive that points at each sensitive one, so a path in a filter joins it.</summary>
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a2306")]
 public partial class VlNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(200)] public partial string Label { get; set; } = "";
+    [SpoField(1), SpoMaxLength(200)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
     [SpoField(2), SpoAssociation("VlNote-Person")] public partial VlPerson? Person { get; set; }
     [SpoField(3), SpoAssociation("VlNote-Masked")] public partial VlMasked? Masked { get; set; }
     [SpoField(4), SpoAssociation("VlNote-Excluded")] public partial VlExcluded? Excluded { get; set; }

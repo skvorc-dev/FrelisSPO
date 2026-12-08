@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("3e8a1c5d-7b2f-4a96-b0d4-5c1e9f7a2b01")]
 public partial class SpRole : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("SpRole-Members")] public partial SpoCollection<SpMember> Members { get; }
 }
@@ -24,8 +24,8 @@ public partial class SpRole : SPOLiteObject<int>
 [SpoEntity("3e8a1c5d-7b2f-4a96-b0d4-5c1e9f7a2b02")]
 public partial class SpMember : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     [SpoAssociation("SpRole-Members")] public partial SpoCollection<SpRole> Roles { get; }
 }

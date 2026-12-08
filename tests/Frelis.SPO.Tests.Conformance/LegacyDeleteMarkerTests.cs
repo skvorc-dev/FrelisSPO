@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5a0e7c11-2b6d-4c83-9f4a-7e1d3b9c4a01")]
 public partial class LmFolder : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
     [SpoAssociation("LmFolder-Pages"), SpoAggregated] public partial SpoCollection<LmPage> Pages { get; }
 }
 
@@ -25,20 +25,20 @@ public partial class LmFolder : SPOBaseObject
 public partial class LmPage : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("LmFolder-Pages")] public partial LmFolder? Folder { get; set; }
-    [SpoField(2)] public partial int Number { get; set; }
+    [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A class without the attribute: standard soft delete, unless the model names a marker.</summary>
 [SpoEntity("5a0e7c11-2b6d-4c83-9f4a-7e1d3b9c4a03")]
 public partial class LmPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("5a0e7c11-2b6d-4c83-9f4a-7e1d3b9c4a04")]
 public partial class LmLite : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A standard class that owns objects of a marker class: the two forms cannot be mixed in one aggregation.</summary>
@@ -60,7 +60,7 @@ public partial class LmMixedItem : SPOBaseObject
 [SpoEntity("5a0e7c11-2b6d-4c83-9f4a-7e1d3b9c4a07")]
 public partial class LmBinder : LmFolder
 {
-    [SpoField(2)] public partial string? Colour { get; set; }
+    [SpoField(2)] public string? Colour { get => field; set => SetPropertyValue(nameof(Colour), ref field, value); }
 }
 
 public sealed class LmBinderModule : ISpoModule

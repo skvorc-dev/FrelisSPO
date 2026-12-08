@@ -14,10 +14,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9d4b5c6e-7f80-4b92-8c1d-2e3f4a5b6c01")]
 public partial class SvOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Total { get; set; }
-    [SpoField(3)] public partial int Limit { get; set; } = 100;
-    [SpoField(4)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public int Limit { get => field; set => SetPropertyValue(nameof(Limit), ref field, value); } = 100;
+    [SpoField(4)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     /// <summary>How often the saving hook ran on this instance.</summary>
     public int Runs { get; private set; }
@@ -41,8 +41,8 @@ public partial class SvOrder : SPOBaseObject
 [SpoEntity("9d4b5c6e-7f80-4b92-8c1d-2e3f4a5b6c02")]
 public partial class SvLine : SPOBaseObject
 {
-    [SpoField(2)] public partial int Amount { get; set; }
-    [SpoField(3)] public partial bool Counted { get; set; }
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(3)] public bool Counted { get => field; set => SetPropertyValue(nameof(Counted), ref field, value); }
 
     [SpoField(1), SpoAssociation("SvLine-Order")] public partial SvOrder? Order { get; set; }
 
@@ -70,7 +70,7 @@ public partial class SvLine : SPOBaseObject
 [SpoEntity("9d4b5c6e-7f80-4b92-8c1d-2e3f4a5b6c03")]
 public partial class SvSpin : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Counter { get; set; }
+    [SpoField(1)] public int Counter { get => field; set => SetPropertyValue(nameof(Counter), ref field, value); }
 
     public SvSpin? Partner { get; set; }
 
@@ -88,7 +88,7 @@ public partial class SvSpin : SPOLiteObject<Guid>
 [SpoEntity("9d4b5c6e-7f80-4b92-8c1d-2e3f4a5b6c04")]
 public partial class SvBoth : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Via { get; set; } = "";
+    [SpoField(1)] public string Via { get => field; set => SetPropertyValue(nameof(Via), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save) => Via = "sync";
 
@@ -105,7 +105,7 @@ public partial class SvBoth : SPOLiteObject<Guid>
 [SpoEntity("9d4b5c6e-7f80-4b92-8c1d-2e3f4a5b6c05")]
 public partial class SvAsyncOnly : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Via { get; set; } = "";
+    [SpoField(1)] public string Via { get => field; set => SetPropertyValue(nameof(Via), ref field, value); } = "";
 
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
@@ -119,7 +119,7 @@ public partial class SvAsyncOnly : SPOLiteObject<Guid>
 [SpoEntity("9d4b5c6e-7f80-4b92-8c1d-2e3f4a5b6c06")]
 public partial class SvCode : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save)
     {

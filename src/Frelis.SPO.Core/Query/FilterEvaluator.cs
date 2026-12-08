@@ -527,6 +527,56 @@ internal sealed class FilterEvaluator
         });
     }
 
+    private static Value EvaluateArithmetic(SpoArithmeticOperator op, SpoStorageType type, in Value left, in Value right)
+    {
+        if (op == SpoArithmeticOperator.Remainder && type == SpoStorageType.Double)
+            throw SpoQueryNotSupportedException.ForOperator(op.ToString());
+        if (left.IsNull || right.IsNull)
+            return Value.Null;
+        static decimal AsDecimal(in Value value) => value.Kind == ValueKind.Decimal ? value.Number : value.Integer;
+        static double AsDouble(in Value value) => value.Kind == ValueKind.Real ? value.Real : value.Integer;
+
+        if (op is SpoArithmeticOperator.Divide or SpoArithmeticOperator.Remainder)
+        {
+            var zero = type switch
+            {
+                SpoStorageType.Decimal => AsDecimal(right) == 0,
+                SpoStorageType.Double => AsDouble(right) == 0,
+                _ => right.Integer == 0,
+            };
+            if (zero)
+                throw SpoQueryNotSupportedException.ForOperator(op.ToString());
+        }
+
+        return type switch
+        {
+            SpoStorageType.Decimal => Value.Of(op switch
+            {
+                SpoArithmeticOperator.Add => AsDecimal(left) + AsDecimal(right),
+                SpoArithmeticOperator.Subtract => AsDecimal(left) - AsDecimal(right),
+                SpoArithmeticOperator.Multiply => AsDecimal(left) * AsDecimal(right),
+                SpoArithmeticOperator.Divide => AsDecimal(left) / AsDecimal(right),
+                _ => AsDecimal(left) % AsDecimal(right),
+            }),
+            SpoStorageType.Double => Value.Of(op switch
+            {
+                SpoArithmeticOperator.Add => AsDouble(left) + AsDouble(right),
+                SpoArithmeticOperator.Subtract => AsDouble(left) - AsDouble(right),
+                SpoArithmeticOperator.Multiply => AsDouble(left) * AsDouble(right),
+                SpoArithmeticOperator.Divide => AsDouble(left) / AsDouble(right),
+                _ => AsDouble(left) % AsDouble(right),
+            }),
+            _ => Value.Of(op switch
+            {
+                SpoArithmeticOperator.Add => checked(left.Integer + right.Integer),
+                SpoArithmeticOperator.Subtract => checked(left.Integer - right.Integer),
+                SpoArithmeticOperator.Multiply => checked(left.Integer * right.Integer),
+                SpoArithmeticOperator.Divide => left.Integer / right.Integer,
+                _ => left.Integer % right.Integer,
+            }),
+        };
+    }
+
     private sealed class Constant(bool value) : Node
     {
         public override bool Matches(Row row) => value;
@@ -878,6 +928,12 @@ internal sealed class FilterEvaluator
                 {
                     var value = Value.From(constant.Value);
                     return _ => value;
+                }
+                case SpoArithmeticValueExpression arithmetic:
+                {
+                    var left = ScalarOperand(arithmetic.Left);
+                    var right = ScalarOperand(arithmetic.Right);
+                    return row => EvaluateArithmetic(arithmetic.Operator, arithmetic.StorageType, left(row), right(row));
                 }
                 case SpoFunctionValueExpression function:
                 {

@@ -9,7 +9,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("6a1e9c20-4b5d-4e6f-8a7b-9c0d1e2f3a01")]
 public partial class ScShelf : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>The note of the scaffolding model: release 2, the model as it is now. Each case's release 1 differs from it in one way.</summary>
@@ -17,10 +17,10 @@ public partial class ScShelf : SPOLiteObject<Guid>
 [SpoEntity("6a1e9c20-4b5d-4e6f-8a7b-9c0d1e2f3a02")]
 public partial class ScNote : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
-    [SpoField(2)] public partial string? Memo { get; set; }
-    [SpoField(3), SpoColumn("Body")] public partial string Text { get; set; } = "";
-    [SpoField(4)] public partial int? Rank { get; set; }
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public string? Memo { get => field; set => SetPropertyValue(nameof(Memo), ref field, value); }
+    [SpoField(3), SpoColumn("Body")] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(4)] public int? Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
     [SpoField(6), SpoAssociation("ScNote-Shelf")] public partial ScShelf? Shelf { get; set; }
 }
 
@@ -28,14 +28,14 @@ public partial class ScNote : SPOLiteObject<Guid>
 [SpoEntity("6a1e9c20-4b5d-4e6f-8a7b-9c0d1e2f3a03", Table = "Order")]
 public partial class ScOrder : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoColumn("Select")] public partial string? Group { get; set; }
+    [SpoField(1), SpoColumn("Select")] public string? Group { get => field; set => SetPropertyValue(nameof(Group), ref field, value); }
 }
 
 /// <summary>A class only release 1 of the remove-entity case has.</summary>
 [SpoEntity("6a1e9c20-4b5d-4e6f-8a7b-9c0d1e2f3a04")]
 public partial class ScGone : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string? Label { get; set; }
+    [SpoField(1)] public string? Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); }
 }
 
 /// <summary>Release 2 of the scaffolding model.</summary>

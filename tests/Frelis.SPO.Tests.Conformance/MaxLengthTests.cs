@@ -16,9 +16,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7d2f3a41-2b3c-4d5e-9f60-6a7b8c9d0e01")]
 public partial class MlNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(5)] public partial string Code { get; set; } = "";
-    [SpoField(2), SpoMaxLength(3)] public partial string? Tag { get; set; }
-    [SpoField(3)] public partial string Free { get; set; } = "";
+    [SpoField(1), SpoMaxLength(5)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(3)] public string? Tag { get => field; set => SetPropertyValue(nameof(Tag), ref field, value); }
+    [SpoField(3)] public string Free { get => field; set => SetPropertyValue(nameof(Free), ref field, value); } = "";
 }
 
 /// <summary>A class with a string key of a declared length.</summary>
@@ -26,7 +26,7 @@ public partial class MlNote : SPOBaseObject
 [SpoEntity("7d2f3a41-2b3c-4d5e-9f60-6a7b8c9d0e02")]
 public partial class MlShelf : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7d2f3a41-2b3c-4d5e-9f60-6a7b8c9d0e03")]

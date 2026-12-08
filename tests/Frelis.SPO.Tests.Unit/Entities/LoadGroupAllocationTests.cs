@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Unit.Entities;
 [SpoEntity("8b4a5d23-6eaf-4a81-9c93-9e5f6a7b8c01")]
 public partial class LgaOwner : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoAssociation("LgaItem-Owner")] public partial SpoCollection<LgaItem> Items { get; }
 }
@@ -21,7 +21,7 @@ public partial class LgaOwner : SPOLiteObject<Guid>
 [SpoEntity("8b4a5d23-6eaf-4a81-9c93-9e5f6a7b8c02")]
 public partial class LgaItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("LgaItem-Owner")] public partial LgaOwner? Owner { get; set; }
 }
@@ -30,9 +30,9 @@ public partial class LgaItem : SPOLiteObject<Guid>
 [SpoEntity("8b4a5d23-6eaf-4a81-9c93-9e5f6a7b8c03")]
 public partial class LgaPlain : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
-    [SpoField(2)] public partial Guid? Owner { get; set; }
+    [SpoField(2)] public Guid? Owner { get => field; set => SetPropertyValue(nameof(Owner), ref field, value); }
 }
 
 /// <summary>

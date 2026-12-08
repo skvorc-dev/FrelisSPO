@@ -14,22 +14,22 @@ public partial class JoinCustomer : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public bool OwnIsDeleted { get => IsDeleted; set => IsDeleted = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial string? Region { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string? Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); }
 }
 
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e62")]
 public partial class JoinOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial Guid CustomerId { get; set; }
-    [SpoField(2)] public partial int Number { get; set; }
-    [SpoField(3)] public partial Guid? ShipperKey { get; set; }
+    [SpoField(1)] public Guid CustomerId { get => field; set => SetPropertyValue(nameof(CustomerId), ref field, value); }
+    [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(3)] public Guid? ShipperKey { get => field; set => SetPropertyValue(nameof(ShipperKey), ref field, value); }
 }
 
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e63")]
 public partial class JoinShipper : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Carrier { get; set; } = "";
+    [SpoField(1)] public string Carrier { get => field; set => SetPropertyValue(nameof(Carrier), ref field, value); } = "";
 }
 
 public sealed class JoinModule : ISpoModule

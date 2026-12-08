@@ -15,9 +15,9 @@ namespace Frelis.SPO.Tests.Unit.Text;
 [SpoEntity("9e3fab5c-c4d7-4c6b-9f90-5bac4d2e7f64")]
 public partial class TcWord : SPOBaseObject
 {
-    [SpoField(1)][SpoCollation("hr-HR", IgnoreCase = true)] public partial string Code { get; set; } = "";
-    [SpoField(2)][SpoCollation("hr-HR")] public partial string Word { get; set; } = "";
-    [SpoField(3)] public partial string Plain { get; set; } = "";
+    [SpoField(1)][SpoCollation("hr-HR", IgnoreCase = true)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)][SpoCollation("hr-HR")] public string Word { get => field; set => SetPropertyValue(nameof(Word), ref field, value); } = "";
+    [SpoField(3)] public string Plain { get => field; set => SetPropertyValue(nameof(Plain), ref field, value); } = "";
 }
 
 public sealed class TcWordModule : ISpoModule

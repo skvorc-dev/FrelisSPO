@@ -15,22 +15,22 @@ public enum UfLevel
 [SpoEntity("0d6e3b51-7a2c-4f38-9c1e-5b7a2d9e4f01")]
 public partial class UfCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("0d6e3b51-7a2c-4f38-9c1e-5b7a2d9e4f02")]
 public partial class UfTask : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial string? Note { get; set; }
-    [SpoField(3)] public partial int Rank { get; set; }
-    [SpoField(4)] public partial long? Size { get; set; }
-    [SpoField(5)] public partial DateTime? Due { get; set; }
-    [SpoField(6)] public partial Guid Code { get; set; }
-    [SpoField(7)] public partial Guid? Branch { get; set; }
-    [SpoField(8)] public partial UfLevel Level { get; set; }
-    [SpoField(9)] public partial bool Active { get; set; }
-    [SpoField(10)] public partial byte[]? Data { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(3)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(4)] public long? Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
+    [SpoField(5)] public DateTime? Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+    [SpoField(6)] public Guid Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+    [SpoField(7)] public Guid? Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); }
+    [SpoField(8)] public UfLevel Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
+    [SpoField(9)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(10)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }
     [SpoField(11), SpoAssociation("UfTask-Customer")] public partial UfCustomer? Customer { get; set; }
 
     public string Display => Title + "!";
@@ -208,7 +208,7 @@ public sealed class SpoFilterTests
             "Equals" => F(x => x.Title.Equals("a")),
             "Length" => F(x => (x.Note ?? x.Title).Length == 1),
             "Count" => F(x => new[] { 1 }.Count(r => r == x.Rank) > 0),
-            "GreaterThan" => F(x => x.Customer != null && x.Customer.Id != Key && x.Rank > x.Title.Length + 1),
+            "GreaterThan" => F(x => x.Customer != null && x.Customer.Id != Key && x.Rank > checked(x.Title.Length + 1)),
             "Equal" => F(x => x.Title == (string?)SpoFilterContext.Item<object>("k")),
             _ => F(x => x.Title == SpoFilterContext.UserId + "x"),
         });

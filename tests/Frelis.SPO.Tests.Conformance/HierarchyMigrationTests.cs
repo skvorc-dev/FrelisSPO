@@ -13,13 +13,13 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f701")]
 public partial class HmNote : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f702"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HmUrgentNote : HmNote
 {
-    [SpoField(2)] public partial int Level { get; set; }
+    [SpoField(2)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 }
 
 public sealed class HierarchyFirstReleaseModule : ISpoModule

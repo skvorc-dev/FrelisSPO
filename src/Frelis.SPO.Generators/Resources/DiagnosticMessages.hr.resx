@@ -248,7 +248,7 @@
     <value>Promjene perzistentnog svojstva se ne prate</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Promjene od '{0}.{1}' se ne prate i nikad se ne spremaju: učinite svojstvo partial (automatsko svojstvo zadržava inicijalizator) ili neka njegov setter pozove SetPropertyValue za '{1}', na primjer SetPropertyValue(nameof({1}), ref field, value)</value>
+    <value>Promjene svojstva '{0}.{1}' se ne prate i nikad se ne spremaju: napišite setter koji poziva SetPropertyValue za '{1}'</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock na hooku koji nije poslužiteljski hook spremanja</value>
@@ -1128,5 +1128,11 @@
   </data>
   <data name="SPO0192_Message" xml:space="preserve">
     <value>Svojstvo '{1}' klase '{0}' je ključ i ne može deklarirati [SpoNotCloned].</value>
+  </data>
+  <data name="SPO0193_Title" xml:space="preserve">
+    <value>Setter svojstva obične vrijednosti mora biti napisan izričito</value>
+  </data>
+  <data name="SPO0193_Message" xml:space="preserve">
+    <value>Uklonite 'partial' sa svojstva '{0}.{1}' i napišite {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

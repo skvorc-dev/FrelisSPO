@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Unit.Associations;
 [SpoEntity("be7d8056-91d2-4db4-8fc6-c18293a41f01")]
 public partial class LinkBook : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     [SpoAssociation("book authors!")] public partial SpoCollection<LinkAuthor> Authors { get; }
 }
@@ -22,7 +22,7 @@ public partial class LinkBook : SPOLiteObject<Guid>
 [SpoEntity("be7d8056-91d2-4db4-8fc6-c18293a41f02")]
 public partial class LinkAuthor : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("book authors!")] public partial SpoCollection<LinkBook> Books { get; }
 }

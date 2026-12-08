@@ -12,9 +12,9 @@ public sealed class HierarchyGenerationTests
 
     // Document (root, abstract) -> CreditNote (own table) -> PartialCredit (parent table, so the credit note's table).
     private const string Hierarchy = $@"
-[SpoEntity(""{DocId}"")] public abstract partial class Document : SPOBaseObject {{ [SpoField(1)] public partial string Number {{ get; set; }} = """"; }}
-[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable), SpoTypeName(""Credit note"")] public partial class CreditNote : Document {{ [SpoField(3)] public partial string Reason {{ get; set; }} = """"; }}
-[SpoEntity(""{PartialId}""), SpoMapInheritance(SpoInheritance.ParentTable)] public sealed partial class PartialCredit : CreditNote {{ [SpoField(4)] public partial decimal Share {{ get; set; }} }}";
+[SpoEntity(""{DocId}"")] public abstract partial class Document : SPOBaseObject {{ [SpoField(1)] public string Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} = """"; }}
+[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable), SpoTypeName(""Credit note"")] public partial class CreditNote : Document {{ [SpoField(3)] public string Reason {{ get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }} = """"; }}
+[SpoEntity(""{PartialId}""), SpoMapInheritance(SpoInheritance.ParentTable)] public sealed partial class PartialCredit : CreditNote {{ [SpoField(4)] public decimal Share {{ get => field; set => SetPropertyValue(nameof(Share), ref field, value); }} }}";
 
     private static string TreeOf(GeneratorRun run, string name) =>
         run.GeneratedTrees.Single(t => Path.GetFileName(t.FilePath).StartsWith(name + "_", StringComparison.Ordinal)).ToString();
@@ -96,16 +96,16 @@ public sealed class HierarchyGenerationTests
     public void AParentInAnotherAssemblyContinuesTheSlotsAndItsFieldNumbersAreChecked()
     {
         var reference = GeneratorHarness.NamedReferenceOf("Parents", Usings + $@"
-[SpoEntity(""{DocId}"")] public abstract partial class Document : SPOBaseObject {{ [SpoField(1)] public partial string Number {{ get; set; }} = """"; }}");
+[SpoEntity(""{DocId}"")] public abstract partial class Document : SPOBaseObject {{ [SpoField(1)] public string Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} = """"; }}");
 
         var ok = GeneratorHarness.RunAs("Children", [reference], Usings + $@"
-[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(3)] public partial string Reason {{ get; set; }} = """"; }}");
+[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(3)] public string Reason {{ get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }} = """"; }}");
         Assert.Empty(ok.GeneratorDiagnostics);
         Assert.Empty(ok.CompilationErrors);
         Assert.Contains("reader.GetString(13)", ok.GeneratedTrees.Single(t => Path.GetFileName(t.FilePath).StartsWith("CreditNote_", StringComparison.Ordinal)).ToString(), StringComparison.Ordinal);
 
         var clash = GeneratorHarness.RunAs("Children", [reference], Usings + $@"
-[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(1)] public partial string Reason {{ get; set; }} = """"; }}");
+[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(1)] public string Reason {{ get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }} = """"; }}");
         var diagnostic = Assert.Single(clash.GeneratorDiagnostics);
         Assert.Equal("SPO0080", diagnostic.Id);
         Assert.Contains("Document", diagnostic.GetMessage(), StringComparison.Ordinal);
@@ -118,7 +118,7 @@ public sealed class HierarchyGenerationTests
 [SpoEntity(""{CustomerId}"")] public partial class Customer : SPOBaseObject {{ [SpoAssociation(""Document-Customer"")] public partial SpoCollection<Document> Documents {{ get; }} }}
 [SpoEntity(""{DocId}"")] public abstract partial class Document : SPOBaseObject {{ [SpoField(1), SpoAssociation(""Document-Customer"")] public partial Customer? Customer {{ get; set; }} }}
 [SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(3), SpoAssociation(""CreditNote-Original"")] public partial PartialCredit? Original {{ get; set; }} }}
-[SpoEntity(""{PartialId}""), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class PartialCredit : CreditNote {{ [SpoField(4)] public partial decimal Share {{ get; set; }} [SpoAssociation(""CreditNote-Original"")] public partial SpoCollection<CreditNote> Corrections {{ get; }} }}";
+[SpoEntity(""{PartialId}""), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class PartialCredit : CreditNote {{ [SpoField(4)] public decimal Share {{ get => field; set => SetPropertyValue(nameof(Share), ref field, value); }} [SpoAssociation(""CreditNote-Original"")] public partial SpoCollection<CreditNote> Corrections {{ get; }} }}";
 
     [Fact]
     public void AParentsAssociationsAreTheDerivedClassesTooAndReuseTheParentsMetadata()
@@ -140,11 +140,11 @@ public sealed class HierarchyGenerationTests
     public void AParentsReferenceInAnotherAssemblyIsCarriedAndItsFieldNumbersMatch()
     {
         var reference = GeneratorHarness.NamedReferenceOf("Parents", Usings + $@"
-[SpoEntity(""{CustomerId}"")] public partial class Customer : SPOBaseObject {{ [SpoField(1)] public partial string Name {{ get; set; }} = """"; }}
+[SpoEntity(""{CustomerId}"")] public partial class Customer : SPOBaseObject {{ [SpoField(1)] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = """"; }}
 [SpoEntity(""{DocId}"")] public abstract partial class Document : SPOBaseObject {{ [SpoField(1), SpoAssociation(""Document-Customer"")] public partial Customer? Customer {{ get; set; }} }}");
 
         var run = GeneratorHarness.RunAs("Children", [reference], Usings + $@"
-[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(3)] public partial string Reason {{ get; set; }} = """"; }}");
+[SpoEntity(""{NoteId}""), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class CreditNote : Document {{ [SpoField(3)] public string Reason {{ get => field; set => SetPropertyValue(nameof(Reason), ref field, value); }} = """"; }}");
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);
@@ -170,7 +170,7 @@ using Frelis.SPO.Abstractions.Entities;
     [Fact]
     public void AModelWithoutADerivedClassGeneratesTheSameRowCodeAsBefore()
     {
-        var run = GeneratorHarness.Run(Usings + $"[SpoEntity(\"{DocId}\")] public partial class Plain : SPOBaseObject {{ [SpoField(1)] public partial string Name {{ get; set; }} = \"\"; }}");
+        var run = GeneratorHarness.Run(Usings + $"[SpoEntity(\"{DocId}\")] public partial class Plain : SPOBaseObject {{ [SpoField(1)] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\"; }}");
 
         var text = run.GeneratedTrees.Single().ToString();
         Assert.Contains("ReadBase(reader);", text, StringComparison.Ordinal);

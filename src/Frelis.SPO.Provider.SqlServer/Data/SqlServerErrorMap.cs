@@ -197,17 +197,18 @@ internal static class SqlServerErrorMap
     private const int CannotOpenDatabase = 4060;
     private const int LoginFailed = 18456;
     private const int Win32ConnectionRefused = 1225;
+    private const int Win32WaitTimeout = 258;
 
-    // The managed SNI reports a refused connection as number 0 with a SocketException. Windows native SNI can report the Win32
-    // error as number 1225. The SQL engine also uses 1225 for an invalid application lock mode (severity 16).
+    // Managed SNI can report a refused connection as number 0 with a SocketException. Native SNI can report Win32
+    // connection refusal (1225) or wait timeout (258). The SQL engine also uses 1225 for an invalid application lock mode (severity 16).
     internal static SpoTransientException? MapOpenError(IReadOnlyList<int> numbers, byte severity, Exception? cause, Exception exception)
     {
         if (numbers.Any(static n => n is CannotOpenDatabase or LoginFailed))
             return null;
         var unreachable = numbers.Any(IsTransientErrorNumber)
-            || (severity >= 20 && (numbers.Contains(Win32ConnectionRefused)
+            || (severity >= 20 && (numbers.Any(static n => n is Win32ConnectionRefused or Win32WaitTimeout)
                 || (numbers.All(static n => n == 0)
-                    && cause is System.Net.Sockets.SocketException or Win32Exception { NativeErrorCode: Win32ConnectionRefused })));
+                    && cause is System.Net.Sockets.SocketException or Win32Exception { NativeErrorCode: Win32ConnectionRefused or Win32WaitTimeout })));
         return unreachable ? new SpoTransientException(exception, SpoTransientPhase.BeforeSend) : null;
     }
 

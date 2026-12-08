@@ -36,7 +36,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     {
         SpoScalarFunction.ToUpper => $"(UPPER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",
         SpoScalarFunction.ToLower => $"(LOWER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",
-        SpoScalarFunction.Length => $"(DATALENGTH(CAST({operand} AS nvarchar(max))) / 2)",
+        SpoScalarFunction.Length => $"CAST(DATALENGTH(CAST({operand} AS nvarchar(max))) / 2 AS int)",
         SpoScalarFunction.Trim => $"TRIM({trimCharacters} FROM {operand} COLLATE Latin1_General_100_BIN2)",
         SpoScalarFunction.Date => $"CAST(CAST({operand} AS date) AS datetime2(6))",
         SpoScalarFunction.Year => $"DATEPART(year, {operand})",

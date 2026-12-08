@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52001")]
 public partial class DgTarget : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("Dg-Parts"), SpoAggregated] public partial SpoCollection<DgPart> Parts { get; }
 
@@ -25,7 +25,7 @@ public partial class DgTarget : SPOBaseObject
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52002")]
 public partial class DgReferrer : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("Dg-First")] public partial DgTarget? First { get; set; }
 
@@ -48,7 +48,7 @@ public partial class DgPart : SPOBaseObject
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52005")]
 public partial class DgLabel : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoAssociation("Dg-Labels")] public partial SpoCollection<DgTarget> Targets { get; }
 }
@@ -56,7 +56,7 @@ public partial class DgLabel : SPOBaseObject
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52006")]
 public partial class DgLiteTarget : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52007")]
@@ -69,7 +69,7 @@ public partial class DgLiteReferrer : SPOLiteObject<int>
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52008")]
 public partial class DgNodeA : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("Dg-AB")] public partial DgNodeB? B { get; set; }
 }
@@ -77,7 +77,7 @@ public partial class DgNodeA : SPOBaseObject
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52009")]
 public partial class DgNodeB : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("Dg-BA")] public partial DgNodeA A { get; set; }
 }
@@ -85,7 +85,7 @@ public partial class DgNodeB : SPOBaseObject
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b5200a")]
 public partial class DgWideTarget : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>Thirty-one associations that refer to one class: one more than a guard statement asks for.</summary>

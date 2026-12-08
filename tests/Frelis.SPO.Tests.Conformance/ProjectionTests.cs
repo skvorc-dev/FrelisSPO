@@ -200,11 +200,11 @@ public abstract class ProjectionTests(ProviderFixture fixture) : ConformanceTest
 #pragma warning restore SPO0047
         var cases = new (string Name, Func<object> Run)[]
         {
-            ("arithmetic", () => q.Select(x => x.Qty + 1).ToList()),
-            ("method call", () => q.Select(x => x.Name.ToUpper()).ToList()),
-            ("property of a column", () => q.Select(x => x.Name.Length).ToList()),
+            ("arithmetic", () => q.Select(x => checked(x.Qty + 1)).ToList()),
+            ("method call", () => q.Select(x => x.Name.ToUpper(System.Globalization.CultureInfo.InvariantCulture)).ToList()),
+            ("property of a column", () => q.Select(x => x.Name.Substring(1).Length).ToList()),
             ("computed member", () => q.Select(x => new { N = x.Name + "!" }).ToList()),
-            ("computed argument", () => q.Select(x => new ProductRow(x.Name, x.Qty * 2)).ToList()),
+            ("computed argument", () => q.Select(x => new ProductRow(x.Name, checked(x.Qty * 2))).ToList()),
             ("conversion", () => q.Select(x => (long)x.Qty).ToList()),
             ("nullable value", () => q.Select(x => x.Rating!.Value).ToList()),
             ("the entity itself", () => q.Select(x => x).ToList()),

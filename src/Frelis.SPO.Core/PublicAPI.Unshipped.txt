@@ -638,6 +638,7 @@ Frelis.SPO.Core.Files.SpoFileStorageBuilder.AddFileSystem(System.Enum! value, st
 const Frelis.SPO.Core.Model.SpoModelException.FileFolderLinksOut = "SPO1624" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.FileFoldersNest = "SPO1623" -> string!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileMaintenanceRefused = "SPO1626" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.InvalidObjectHandle = "SPO1633" -> string!
 Frelis.SPO.Core.Files.SpoFileStorageBuilder.UseScanner(Frelis.SPO.Abstractions.Files.ISpoFileScanner! scanner) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
 const Frelis.SPO.Core.Model.SpoModelException.FileOwnerCompanyOwned = "SPO1629" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.FileOwnerFiltered = "SPO1630" -> string!
@@ -675,3 +676,6 @@ Frelis.SPO.Core.Diagnostics.SpoTraceEvent.RetryAttempt = 2403 -> Frelis.SPO.Core
 Frelis.SPO.Core.Model.SpoDataLayerOptions.RetryOnTransientError(int maxRetries = 3, System.TimeSpan? baseDelay = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CloneKeyRequired = "SPO1635" -> string!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CloneSourceRefused = "SPO1634" -> string!
+Frelis.SPO.Core.Query.SpoEvaluationExtensions
+static Frelis.SPO.Core.Query.SpoEvaluationExtensions.Evaluate<T, TResult>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TResult>!>! aggregate) -> TResult
+static Frelis.SPO.Core.Query.SpoEvaluationExtensions.EvaluateAsync<T, TResult>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TResult>!>! aggregate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!

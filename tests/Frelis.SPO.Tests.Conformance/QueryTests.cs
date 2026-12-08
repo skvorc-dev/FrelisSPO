@@ -13,17 +13,17 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5b0d7e42-91c3-4f6a-8d2e-7a41c9e03b55")]
 public partial class Product : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Qty { get; set; }
-    [SpoField(3)] public partial int? Rating { get; set; }
-    [SpoField(4)] public partial bool Active { get; set; }
-    [SpoField(5)] public partial string? Note { get; set; }
-    [SpoField(6)] public partial Tier Level { get; set; }
-    [SpoField(7)] public partial DateTime Stamp { get; set; }
-    [SpoField(8)] public partial double Weight { get; set; }
-    [SpoField(9)][SpoPrecision(18, 4)] public partial decimal Price { get; set; }
-    [SpoField(10)] public partial DateTimeOffset Seen { get; set; }
-    [SpoField(11)] public partial byte[]? Photo { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(3)] public int? Rating { get => field; set => SetPropertyValue(nameof(Rating), ref field, value); }
+    [SpoField(4)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(5)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(6)] public Tier Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
+    [SpoField(7)] public DateTime Stamp { get => field; set => SetPropertyValue(nameof(Stamp), ref field, value); }
+    [SpoField(8)] public double Weight { get => field; set => SetPropertyValue(nameof(Weight), ref field, value); }
+    [SpoField(9)][SpoPrecision(18, 4)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(10)] public DateTimeOffset Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+    [SpoField(11)] public byte[]? Photo { get => field; set => SetPropertyValue(nameof(Photo), ref field, value); }
 }
 
 public sealed class QueryModule : ISpoModule
@@ -305,7 +305,7 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
             ("ToUpper", () => q.Where(x => x.Name.ToUpper(System.Globalization.CultureInfo.InvariantCulture) == "ALPHA").ToList()),
             ("culture-insensitive comparison", () => q.Where(x => x.Name.StartsWith("a", StringComparison.OrdinalIgnoreCase)).ToList()),
             ("column comparison of two stored forms", () => q.Where(x => x.Qty < x.Weight).ToList()),
-            ("arithmetic", () => q.Where(x => x.Qty + 1 == 3).ToList()),
+            ("arithmetic", () => q.Where(x => checked(x.Qty + 1) == 3).ToList()),
             ("GroupBy", () => q.GroupBy(x => x.Active).ToList()),
             ("Where after Take", () => q.Take(2).Where(x => x.Active).ToList()),
             ("OrderBy after Skip", () => q.Skip(1).OrderBy(x => x.Qty).ToList()),

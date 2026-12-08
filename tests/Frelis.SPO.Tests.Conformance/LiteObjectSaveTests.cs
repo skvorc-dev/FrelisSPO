@@ -12,8 +12,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e51")]
 public partial class LiteNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 public sealed class LiteNoteModule : ISpoModule

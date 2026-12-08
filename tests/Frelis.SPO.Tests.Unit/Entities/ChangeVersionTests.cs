@@ -14,9 +14,9 @@ namespace Frelis.SPO.Tests.Unit.Entities;
 [SpoEntity("5e0f7c21-9d3a-4b8e-a4c6-2f1b7d9e0a31")]
 public partial class CvOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 #pragma warning disable SPO0047 // These tests exercise the object on its own, without an ObjectSpace: every 'new' on an entity class here is on purpose.

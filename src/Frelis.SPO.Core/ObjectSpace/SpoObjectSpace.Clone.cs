@@ -15,6 +15,8 @@ internal sealed partial class SpoObjectSpace
 
     private sealed record CloneEdge(AssociationMetadata Association, SPOLiteObject Target);
 
+    private sealed record CloneFile(AssociationMetadata Association, SpoFileBase Source);
+
     private sealed class CloneNode(Tracked source)
     {
         public Tracked Source { get; } = source;
@@ -22,6 +24,7 @@ internal sealed partial class SpoObjectSpace
         public HashSet<string> OwnerCollections { get; } = new(StringComparer.Ordinal);
         public List<CloneField> Fields { get; } = [];
         public List<CloneEdge> Edges { get; } = [];
+        public List<CloneFile>? Files { get; set; }
     }
 
     [UnsupportedOSPlatform("browser")]
@@ -85,6 +88,19 @@ internal sealed partial class SpoObjectSpace
             {
                 ct.ThrowIfCancellationRequested();
                 ApplyCloneEdges(node, clones);
+            }
+            foreach (var node in graph)
+            {
+                if (node.Files is not { } files)
+                    continue;
+                var owner = clones[node.Source.Entity];
+                foreach (var (association, file) in files)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var copy = await CopyCloneFileAsync(async, file, created.Add, ct);
+                    ct.ThrowIfCancellationRequested();
+                    SetCloneReference(owner, association, copy);
+                }
             }
         }
         catch
@@ -162,7 +178,10 @@ internal sealed partial class SpoObjectSpace
         }
         foreach (var association in associations)
         {
-            if (association.IsNotCloned || FileEnd(association) || !association.IsAggregated && association.ForeignKeyFieldNumbers.Count != 0)
+            if (association.IsNotCloned || !association.IsAggregated && association.ForeignKeyFieldNumbers.Count != 0)
+                continue;
+            var fileEnd = FileEnd(association);
+            if (fileEnd && (association.Kind != AssociationKind.Reference || association.ContentProtection is not null && !includeProtected))
                 continue;
             if (association.Kind == AssociationKind.Reference && association.ForeignKeyFieldNumbers is [var number]
                 && !Readable(info.FindColumnByNumber(number)))
@@ -170,7 +189,20 @@ internal sealed partial class SpoObjectSpace
             if (!association.GetIsLoaded(entity))
                 await LoadNavigationInCallAsync(async, entity, association.Name, ct);
             if (association.Kind == AssociationKind.Reference && HeldTarget(association, entity) is { } target)
-                AddEdge(association, target);
+            {
+                if (fileEnd && target is SpoFileBase file)
+                {
+                    var trackedFile = CloneSource(file);
+                    // A reassigned stored file must not carry another property's protected content into the copy.
+                    if (!trackedFile.IsNew && (file.OwnerType != RootIdOf(info)
+                        || file.OwnerId != Audit.AuditEntryBuilder.KeyTextOf(info, entity)
+                        || file.OwnerField != association.ForeignKeyFieldNumbers[0]))
+                        throw FileAlreadyOwned(trackedFile);
+                    (node.Files ??= []).Add(new CloneFile(association, file));
+                }
+                else
+                    AddEdge(association, target);
+            }
             else if (association.Kind == AssociationKind.Collection && association.GetValue(entity) is IEnumerable members)
                 foreach (var member in members.OfType<SPOLiteObject>())
                     AddEdge(association, member);
@@ -194,6 +226,31 @@ internal sealed partial class SpoObjectSpace
             }
             node.Edges.Add(new CloneEdge(association, target));
         }
+    }
+
+    private async ValueTask<SpoFileBase> CopyCloneFileAsync(bool async, SpoFileBase file, Action<Tracked> onCreated, CancellationToken ct)
+    {
+        var type = file.GetType();
+        if (remote is not null)
+        {
+            var content = await OpenRemoteContentAsync(async, file, "Clone", ct);
+            try
+            {
+                return await UploadFileAsync(async, type, content, file.FileName, file.MimeType, ct, onCreated);
+            }
+            finally
+            {
+                if (async)
+                    await content.DisposeAsync();
+                else
+                    content.Dispose();
+            }
+        }
+
+        var storage = FileIntake("Clone", type);
+        // A staged file and a stored, possibly encrypted file both provide plain content. Only the clone's owner decides how it is stored.
+        var local = await ((ISpoFileSpace)this).OpenFileContentAsync(async, file, ct);
+        return await NewFileCopyAsync(async, file, storage, local, ct, onCreated);
     }
 
     private void ApplyCloneEdges(CloneNode node, Dictionary<SPOLiteObject, SPOLiteObject> clones)

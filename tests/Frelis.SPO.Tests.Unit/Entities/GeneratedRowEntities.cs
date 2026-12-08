@@ -21,7 +21,7 @@ public partial class StyledItem : SPOBaseObject
 
     private string code = "";
 
-    [SpoField(5)] public partial string Name { get; set; }
+    [SpoField(5)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
 
     // Backing field passed to SetPropertyValue.
     [SpoField(1)] public string Code { get => code; set => SetPropertyValue(nameof(Code), ref code, value); }
@@ -32,11 +32,11 @@ public partial class StyledItem : SPOBaseObject
     // The C# 14 field keyword with the [CallerMemberName] form.
     [SpoField(3)] public decimal Price { get; set => SetPropertyValue(ref field, value); }
 
-    [SpoField(4)] public partial RowShade? Shade { get; set; }
+    [SpoField(4)] public RowShade? Shade { get => field; set => SetPropertyValue(nameof(Shade), ref field, value); }
 
-    [SpoField(6)] public partial byte[]? Photo { get; set; }
+    [SpoField(6)] public byte[]? Photo { get => field; set => SetPropertyValue(nameof(Photo), ref field, value); }
 
-    [SpoField(7)] public partial DateOnly Day { get; private set; }
+    [SpoField(7)] public DateOnly Day { get => field; private set => SetPropertyValue(nameof(Day), ref field, value); }
 
     public void ChangeDay(DateOnly day) => Day = day;
 }
@@ -57,9 +57,9 @@ internal sealed class StyledItemProbe : StyledItem
 [SpoEntity("7c2e4a10-5d3b-4e8f-9a61-2b0c8d4e7f02")]
 public partial class LiteLabel : SPOLiteObject<string>
 {
-    [SpoField(2)] public partial int Size { get; set; }
+    [SpoField(2)] public int Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
 
-    [SpoField(1)] public partial string? Text { get; set; }
+    [SpoField(1)] public string? Text { get => GetPropertyValue(nameof(Text), ref field); set => SetPropertyValue(nameof(Text), ref field, value); }
 }
 
 internal sealed class LiteLabelProbe : LiteLabel
@@ -77,7 +77,7 @@ internal sealed class LiteLabelProbe : LiteLabel
 [SpoEntity("7c2e4a10-5d3b-4e8f-9a61-2b0c8d4e7f03")]
 public sealed partial class SealedTag : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Value { get; set; }
+    [SpoField(1)] public string Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); } = null!;
 }
 
 /// <summary>References to targets with each key type (D-110 link rules).</summary>

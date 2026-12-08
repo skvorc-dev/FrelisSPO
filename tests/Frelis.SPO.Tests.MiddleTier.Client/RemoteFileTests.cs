@@ -21,7 +21,7 @@ namespace Frelis.SPO.Tests.MiddleTier.Client;
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0f01")]
 public partial class ClCard : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("ClCard-Scan")] public partial SpoFile? Scan { get; set; }
     [SpoAssociation("ClCardPage-Card"), SpoAggregated] public partial SpoCollection<ClCardPage> Pages { get; }
 }
@@ -175,6 +175,28 @@ public sealed class RemoteFileTests
         var held = new MemoryStream();
         sync.CopyTo(held);
         Assert.Equal(scan, held.ToArray());
+    }
+
+    [Fact]
+    public async Task CloneCopiesAStoredFileOverTheWire()
+    {
+        await using var rig = await Rig.StartAsync();
+        var bytes = Text("owned file");
+        await rig.SeedAsync("original", bytes);
+        await using (var space = await rig.OpenAsync())
+        {
+            var original = await CardAsync(space, "original");
+            var clone = await space.CloneAsync(original);
+            clone.Name = "clone";
+            Assert.NotEqual(original.Scan!.Id, Assert.IsType<SpoFile>(clone.Scan).Id);
+            await space.CommitChangesAsync();
+        }
+
+        await using var read = await rig.OpenAsync();
+        var saved = await CardAsync(read, "clone");
+        var file = Assert.IsType<SpoFile>(saved.Scan);
+        Assert.Equal(saved.Id.ToString("D"), file.OwnerId);
+        Assert.Equal(bytes, await BytesAsync(file));
     }
 
     [Fact]

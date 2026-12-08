@@ -15,17 +15,17 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3b0-19a5-7c00-8000-000000000001")]
 public partial class VmOrder : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Code { get; set; }
-    [SpoField(2)] public partial int Amount { get; set; }
-    [SpoField(3), SpoMaxLength(40)] public partial string? Extra { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = null!;
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(3), SpoMaxLength(40)] public string? Extra { get => field; set => SetPropertyValue(nameof(Extra), ref field, value); }
 }
 
 // Renamed class & property, and without Extra; VmChainRenamedModule maps this to VmOrder's EntityId for hash stability & drop-column scaffold tests.
 [SpoEntity("0199e3b0-19a5-7c00-8000-000000000002")]
 public partial class VmOrderV2 : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string OrderCode { get; set; }
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string OrderCode { get => field; set => SetPropertyValue(nameof(OrderCode), ref field, value); } = null!;
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 // Three-view dependency chain: VmOrder -> VmBaseView -> VmMidView -> VmTopView.

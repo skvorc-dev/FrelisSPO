@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000b01")]
 public partial class RqLogItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class RqLogModule : ISpoModule

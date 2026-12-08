@@ -13,14 +13,14 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5c1d7a20-91b4-4e3f-8a60-2f4e9d1b7c01")]
 public partial class UpdateNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 [SpoCompanyOwned]
 [SpoEntity("5c1d7a20-91b4-4e3f-8a60-2f4e9d1b7c02")]
 public partial class UpdateCompanyNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 /// <summary>
@@ -101,7 +101,7 @@ internal sealed class TestSeeder(string name, Action<SpoUpdateContext> run, int 
 /// </summary>
 public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
-    private const string RecordTable = "spo_update_script";
+    protected const string RecordTable = "spo_update_script";
     private static readonly Guid TenantA = new("0195f3a0-0000-7000-8000-0000000000a1");
     private static readonly Guid TenantB = new("0195f3a0-0000-7000-8000-0000000000b2");
     private static readonly Guid CompanyA = new("0195f3a0-0000-7000-8000-0000000000c1");
@@ -393,6 +393,8 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
     // SQL Server can report the real lock wait. The shared test always starts the contender while the first script holds the lock.
     protected virtual Task ObserveConcurrentUpdateAsync(ISpoObjectSpace lockHolder, Task contender) => Task.CompletedTask;
 
+    protected virtual void AssertUpdateLockReleased() { }
+
     [ConformanceFact]
     public async Task TwoConcurrentUpdatesWaitOnTheUpdateLockAndRunTheScriptOnce()
     {
@@ -428,6 +430,7 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
             await Task.WhenAll(first, second).WaitAsync(ConcurrentUpdateLimit);
         }
 
+        AssertUpdateLockReleased();
         Assert.Equal(1, script.Runs);
         Assert.Equal(1, seederRuns);
         Assert.Equal(2, Count("UpdateNote"));
@@ -498,11 +501,13 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
         Assert.Contains("'app'", failure.Message);
         Assert.DoesNotContain("secret-value-4711", failure.Message);
         Assert.Equal("risky", failure.ScriptId);
+        AssertUpdateLockReleased();
         Assert.Equal(0, Count("UpdateNote"));
         Assert.Equal(0, Count(RecordTable));
 
         fail = false;
         Db.ApplyMigrations(Builder(false).Build(NewProvider()));
+        AssertUpdateLockReleased();
 
         Assert.Equal(1, Count("UpdateNote"));
         Assert.Equal(1, Count(RecordTable));

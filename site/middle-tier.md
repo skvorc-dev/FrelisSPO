@@ -88,12 +88,18 @@ The server's model calls `UseMiddleTierRequestLog()`, which adds the request log
 | `RefreshAsync` | read |  |
 | `GetObjectByKey` | read |  |
 | `GetObjectByKeyAsync` | read |  |
+| `GetObjectHandle` | local | Formats the class and stored identity on the client. |
+| `GetObjectHandleAsync` | local | Formats the handle with cancellation. |
+| `GetObjectByHandle` | read | Resolves the handle through the scoped keyed read. |
+| `GetObjectByHandleAsync` | read | Resolves the handle through the scoped keyed read. |
 | `GetObjectsByKey` | read |  |
 | `GetObjectsByKeyAsync` | read |  |
 | `GetObject` | read |  |
 | `GetObjectAsync` | read |  |
 | `FindObject` | read |  |
 | `FindObjectAsync` | read |  |
+| `Evaluate` | read | Runs one scoped query aggregate over a filter. |
+| `EvaluateAsync` | read | Runs one scoped query aggregate over a filter. |
 | `Load` | read |  |
 | `LoadAsync` | read |  |
 | `Where` | read |  |

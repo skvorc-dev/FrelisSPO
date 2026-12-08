@@ -2,12 +2,14 @@ using Frelis.SPO.Abstractions.Schema;
 
 namespace Frelis.SPO.Abstractions.Query;
 
-/// <summary>An arithmetic operator in a <see cref="SpoValueExpression"/> (card P1.F5e.2b, D-83). Division is out of scope (P1.F5e.7).</summary>
+/// <summary>An arithmetic operator in a <see cref="SpoValueExpression"/> (cards P1.F5e.2b and P1.F18.26b).</summary>
 internal enum SpoArithmeticOperator
 {
     Add,
     Subtract,
     Multiply,
+    Divide,
+    Remainder,
 }
 
 /// <summary>
@@ -27,7 +29,10 @@ internal sealed record SpoArithmeticValueExpression(
     SpoArithmeticOperator Operator,
     SpoValueExpression Left,
     SpoValueExpression Right,
-    SpoStorageType StorageType) : SpoValueExpression(StorageType);
+    SpoStorageType StorageType) : SpoValueExpression(StorageType)
+{
+    internal bool CheckStorage { get; init; }
+}
 
 /// <summary>Unary negation (<c>-</c>) of a numeric value expression.</summary>
 internal sealed record SpoNegateValueExpression(

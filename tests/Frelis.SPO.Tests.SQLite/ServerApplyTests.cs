@@ -38,14 +38,14 @@ public static class XaScript
 [SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a101")]
 public partial class XaItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(Region) })] public partial long Number { get; set; }
-    [SpoField(3)] public partial string Region { get; set; } = "";
-    [SpoField(4)] public partial string Note { get; set; } = "";
-    [SpoField(5)] public partial string Secret { get; set; } = "";
-    [SpoField(6)] public partial string Stamp { get; set; } = "";
-    [SpoField(7)] public partial string Echo { get; set; } = "";
-    [SpoField(8)] public partial string? Private { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(Region) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(3)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(4)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
+    [SpoField(5)] public string Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
+    [SpoField(6)] public string Stamp { get => field; set => SetPropertyValue(nameof(Stamp), ref field, value); } = "";
+    [SpoField(7)] public string Echo { get => field; set => SetPropertyValue(nameof(Echo), ref field, value); } = "";
+    [SpoField(8)] public string? Private { get => GetPropertyValue(nameof(Private), ref field); set => SetPropertyValue(nameof(Private), ref field, value); }
 
     // Both sides: what the client's own OnChanged set, it sends; the server's run sets the same value again.
     protected override void OnChanged(string propertyName, object? oldValue, object? newValue)
@@ -63,14 +63,14 @@ public partial class XaItem : SPOBaseObject
 [SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a102")]
 public partial class XaLog : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Count { get; set; }
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
 }
 
 [SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a103")]
 public partial class XaPost : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     [SpoAssociation("XaPost-Tags")] public partial SpoCollection<XaTag> Tags { get; }
 }
@@ -78,7 +78,7 @@ public partial class XaPost : SPOLiteObject<Guid>
 [SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a104")]
 public partial class XaTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("XaPost-Tags")] public partial SpoCollection<XaPost> Posts { get; }
 }
@@ -86,7 +86,7 @@ public partial class XaTag : SPOLiteObject<Guid>
 [SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a105")]
 public partial class XaPlain : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class XaModule : ISpoModule

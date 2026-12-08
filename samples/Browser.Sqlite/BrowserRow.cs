@@ -7,8 +7,8 @@ namespace Frelis.SPO.Samples.BrowserSqlite;
 [SpoEntity("019cc35b-3eef-7135-896b-50d874b107b1")]
 public partial class BrowserRow : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; }
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = null!;
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 public sealed class BrowserModule : ISpoModule

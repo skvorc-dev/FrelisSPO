@@ -28,6 +28,7 @@ switch (before.State)
         return 0;
     case SpoMigrationState.Empty or SpoMigrationState.Pending:
         Console.WriteLine(before.State == SpoMigrationState.Empty ? "Installing the schema..." : "Applying the pending migrations...");
+        // SQLite releases its temporary update lock file when this call exits.
         await factory.MigrateAsync();
         var after = await factory.GetMigrationStatusAsync();
         Print("After", after);

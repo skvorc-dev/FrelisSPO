@@ -24,6 +24,18 @@ internal sealed class SqliteDialect : ISqlDialect
 
     public static SqliteDialect Instance { get; } = new();
 
+    public bool SupportsArithmetic(SpoArithmeticOperator op, SchemaColumn left, SchemaColumn right)
+    {
+        if (left.StorageType != SpoStorageType.Decimal && right.StorageType != SpoStorageType.Decimal)
+            return op != SpoArithmeticOperator.Remainder || (left.StorageType != SpoStorageType.Double && right.StorageType != SpoStorageType.Double);
+        if (op is SpoArithmeticOperator.Divide or SpoArithmeticOperator.Remainder)
+            return false;
+        // A decimal literal borrows the stored scale from the other operand.
+        return (left.Name == "__c" || left.DecimalFormat == SpoDecimalFormat.ScaledInteger)
+            && (right.Name == "__c" || right.DecimalFormat == SpoDecimalFormat.ScaledInteger)
+            && (left.DecimalFormat == SpoDecimalFormat.ScaledInteger || right.DecimalFormat == SpoDecimalFormat.ScaledInteger);
+    }
+
     public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) => function switch
     {
         SpoScalarFunction.ToUpper => $"{Text.SqliteText.UpperFunction}({operand})",

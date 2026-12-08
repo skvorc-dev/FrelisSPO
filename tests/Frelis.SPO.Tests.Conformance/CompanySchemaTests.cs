@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class CoCustomer : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
     [SpoField(2), SpoAssociation("CoCustomer-Parent")] public partial CoCustomer? Parent { get; set; }
     [SpoField(3), SpoAssociation("CoCustomer-Country")] public partial CoCountry? Country { get; set; }
 
@@ -27,7 +27,7 @@ public partial class CoCustomer : SPOLiteObject<int>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5d02")]
 public partial class CoCountry : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A company-owned tag with a string key, linked many-to-many to customers.</summary>
@@ -36,7 +36,7 @@ public partial class CoCountry : SPOLiteObject<int>
 [SpoMaxLength(40)]
 public partial class CoTag : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("CoCustomer-Tags")] public partial SpoCollection<CoCustomer> Customers { get; }
 }
@@ -47,7 +47,7 @@ public partial class CoTag : SPOLiteObject<string>
 public partial class CoOrder : SPOLiteObject<int>
 {
     [SpoField(1), SpoAssociation("CoOrder-Customer")] public partial CoCustomer? Customer { get; set; }
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A company-owned class with a one-to-one reference to a shared class.</summary>

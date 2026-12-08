@@ -11,13 +11,13 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("c1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b51")]
 public partial class DiTarget : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("c1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b52")]
 public partial class DiChild : SPOBaseObject
 {
-    [SpoField(2)] public partial string Label { get; set; } = "";
+    [SpoField(2)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("DiChild-Target")] public partial DiTarget? Target { get; set; }
 
@@ -27,14 +27,14 @@ public partial class DiChild : SPOBaseObject
 [SpoEntity("c1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b53")]
 public partial class DiSoftItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("c1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b54")]
 [SpoSoftDelete(false)]
 public partial class DiHardItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class DeletedInstanceModule : ISpoModule

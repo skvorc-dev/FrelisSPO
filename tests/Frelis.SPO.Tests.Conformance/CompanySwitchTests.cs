@@ -476,7 +476,7 @@ public abstract class CompanySwitchTests(ProviderFixture fixture) : ConformanceT
 [SpoIndex(nameof(Declared))]
 public partial class CoLabel : SPOLiteObject<string>
 {
-    [SpoField(2), SpoMaxLength(442)] public partial string Declared { get; set; } = "";
+    [SpoField(2), SpoMaxLength(442)] public string Declared { get => field; set => SetPropertyValue(nameof(Declared), ref field, value); } = "";
 }
 
 public sealed class CompanyLabelModule : ISpoModule

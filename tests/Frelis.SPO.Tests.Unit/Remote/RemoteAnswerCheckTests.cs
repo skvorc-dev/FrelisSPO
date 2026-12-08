@@ -16,20 +16,20 @@ namespace Frelis.SPO.Tests.Unit.Remote;
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8f01")]
 public abstract partial class HcDocument : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8f02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HcNote : HcDocument
 {
-    [SpoField(2)] public partial int Pages { get; set; }
+    [SpoField(2)] public int Pages { get => field; set => SetPropertyValue(nameof(Pages), ref field, value); }
 }
 
 [SpoCompanyOwned]
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8f03")]
 public partial class HcLedger : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class HcModule : ISpoModule

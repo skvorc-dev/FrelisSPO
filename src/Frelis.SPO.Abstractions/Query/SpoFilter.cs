@@ -261,9 +261,9 @@ public sealed class SpoFilter : IEquatable<SpoFilter>
 
     private static string? ScalarFields(SpoFilterScalarComparison scalar, List<string> found)
     {
-        if (SpoFilterScalarComparison.Field(scalar.Left) is { } left && !found.Contains(left, StringComparer.Ordinal))
-            found.Add(left);
-        return SpoFilterScalarComparison.Field(scalar.Right);
+        SpoFilterScalarComparison.CollectFields(scalar.Left, found);
+        SpoFilterScalarComparison.CollectFields(scalar.Right, found);
+        return null;
     }
 
     private static string? Pair(string field, string other, List<string> found)

@@ -13,15 +13,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1c7a20-3b8d-4f61-9a2e-0c4d6b8f1a01")]
 public partial class Track : SPOBaseObject
 {
-    [SpoField(1)][SpoColumn("title_text")] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial int DurationMs { get; set; }
-    [SpoField(3)][SpoColumn("order")] public partial int Position { get; set; }
+    [SpoField(1)][SpoColumn("title_text")] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public int DurationMs { get => field; set => SetPropertyValue(nameof(DurationMs), ref field, value); }
+    [SpoField(3)][SpoColumn("order")] public int Position { get => field; set => SetPropertyValue(nameof(Position), ref field, value); }
 }
 
 [SpoEntity("5e1c7a20-3b8d-4f61-9a2e-0c4d6b8f1a02")]
 public partial class Badge : SPOLiteObject<Guid>
 {
-    [SpoField(1)][SpoColumn("select")] public partial string Text { get; set; } = "";
+    [SpoField(1)][SpoColumn("select")] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class ColumnNameModule : ISpoModule
@@ -33,8 +33,8 @@ public sealed class ColumnNameModule : ISpoModule
 [SpoEntity("5e1c7a20-3b8d-4f61-9a2e-0c4d6b8f1a03")]
 public partial class ClashingRecord : SPOBaseObject
 {
-    [SpoField(1)][SpoColumn("Shared")] public partial string First { get; set; } = "";
-    [SpoField(2)] public partial string Shared { get; set; } = "";
+    [SpoField(1)][SpoColumn("Shared")] public string First { get => field; set => SetPropertyValue(nameof(First), ref field, value); } = "";
+    [SpoField(2)] public string Shared { get => field; set => SetPropertyValue(nameof(Shared), ref field, value); } = "";
 }
 
 public sealed class ClashingModule : ISpoModule

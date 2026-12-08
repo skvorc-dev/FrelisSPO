@@ -15,9 +15,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001531")]
 public sealed partial class AuditOrder : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Code { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
-    [SpoField(3)] public partial bool RejectSave { get; set; }
+    [SpoField(1), SpoMaxLength(100)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(3)] public bool RejectSave { get => field; set => SetPropertyValue(nameof(RejectSave), ref field, value); }
 
     public void SetHistoricalAuditTimes(DateTime utc)
     {
@@ -35,19 +35,19 @@ public sealed partial class AuditOrder : SPOBaseObject
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001532"), SpoAudit(SpoAuditLevel.Basic)]
 public sealed partial class AuditBasicNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001533")]
 public sealed partial class AuditHardItem : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Label { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoNonPersistent]
 public sealed partial class AuditTempDto : SPOBaseObject
 {
-    [SpoField(1)] public partial string Info { get; set; } = "";
+    [SpoField(1)] public string Info { get => field; set => SetPropertyValue(nameof(Info), ref field, value); } = "";
 }
 
 public sealed class AuditChangesModule : ISpoModule

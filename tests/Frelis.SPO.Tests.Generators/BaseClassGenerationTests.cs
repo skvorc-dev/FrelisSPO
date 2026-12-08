@@ -11,9 +11,9 @@ public sealed class BaseClassGenerationTests
     private const string OtherId = "3f2504e0-4f89-11d3-9a0c-0305e82c3702";
 
     private const string TwoLevels = $@"
-[SpoBaseClass] public abstract partial class AuditedBase : SPOBaseObject {{ [SpoField(900001)] public partial string? Notes {{ get; set; }} }}
-[SpoBaseClass] public abstract partial class OwnedBase : AuditedBase {{ [SpoField(900002)] public partial int OwnerRank {{ get; set; }} }}
-[SpoEntity(""{RootId}"")] public partial class Order : OwnedBase {{ [SpoField(1)] public partial string Number {{ get; set; }} = """"; }}";
+[SpoBaseClass] public abstract partial class AuditedBase : SPOBaseObject {{ [SpoField(900001)] public string? Notes {{ get => field; set => SetPropertyValue(nameof(Notes), ref field, value); }} }}
+[SpoBaseClass] public abstract partial class OwnedBase : AuditedBase {{ [SpoField(900002)] public int OwnerRank {{ get => field; set => SetPropertyValue(nameof(OwnerRank), ref field, value); }} }}
+[SpoEntity(""{RootId}"")] public partial class Order : OwnedBase {{ [SpoField(1)] public string Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} = """"; }}";
 
     private static string Tree(GeneratorRun run, string name) =>
         run.GeneratedTrees.Single(t => Path.GetFileName(t.FilePath).StartsWith(name + "_", StringComparison.Ordinal)).ToString();
@@ -56,14 +56,14 @@ public sealed class BaseClassGenerationTests
     public void ABaseClassInAnotherAssemblyContinuesTheSlotsAndClashesAreReported()
     {
         var reference = GeneratorHarness.NamedReferenceOf("Shared", Usings
-            + "[SpoBaseClass] public abstract partial class AuditedBase : SPOBaseObject { [SpoField(900001)] public partial string? Notes { get; set; } }");
+            + "[SpoBaseClass] public abstract partial class AuditedBase : SPOBaseObject { [SpoField(900001)] public string? Notes { get => field; set => SetPropertyValue(nameof(Notes), ref field, value); } }");
 
-        var ok = GeneratorHarness.RunAs("App", [reference], Usings + $"[SpoEntity(\"{RootId}\")] public partial class Order : AuditedBase {{ [SpoField(1)] public partial string Number {{ get; set; }} = \"\"; }}");
+        var ok = GeneratorHarness.RunAs("App", [reference], Usings + $"[SpoEntity(\"{RootId}\")] public partial class Order : AuditedBase {{ [SpoField(1)] public string Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} = \"\"; }}");
         Assert.Empty(ok.GeneratorDiagnostics);
         Assert.Empty(ok.CompilationErrors);
         Assert.Contains("reader.GetString(13)", Tree(ok, "Order"), StringComparison.Ordinal);
 
-        var clash = GeneratorHarness.RunAs("App", [reference], Usings + $"[SpoEntity(\"{RootId}\")] public partial class Order : AuditedBase {{ [SpoField(900001)] public partial string Number {{ get; set; }} = \"\"; }}");
+        var clash = GeneratorHarness.RunAs("App", [reference], Usings + $"[SpoEntity(\"{RootId}\")] public partial class Order : AuditedBase {{ [SpoField(900001)] public string Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} = \"\"; }}");
         var diagnostic = Assert.Single(clash.GeneratorDiagnostics);
         Assert.Equal("SPO0080", diagnostic.Id);
         Assert.Contains("AuditedBase", diagnostic.GetMessage(), StringComparison.Ordinal);
@@ -73,7 +73,7 @@ public sealed class BaseClassGenerationTests
     public void ADerivedClassBelowARootWithBaseClassesChainsThroughAllOfThem()
     {
         var run = GeneratorHarness.Run(Usings + TwoLevels
-            + $"\n[SpoEntity(\"{OtherId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class RushOrder : Order {{ [SpoField(2)] public partial int Days {{ get; set; }} }}");
+            + $"\n[SpoEntity(\"{OtherId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class RushOrder : Order {{ [SpoField(2)] public int Days {{ get => field; set => SetPropertyValue(nameof(Days), ref field, value); }} }}");
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);
@@ -140,15 +140,15 @@ public sealed class BaseClassGenerationTests
     [Fact]
     public void AFieldNumberBelow1000UnderAFrankenSpoOwnedClassIsAWarningAndTheClassStillGenerates()
     {
-        var owned = GeneratorHarness.NamedReferenceOf("Frelis.SPO.Fake", Usings + $"[SpoEntity(\"{RootId}\")] public abstract partial class Party : SPOBaseObject {{ [SpoField(1)] public partial string Name {{ get; set; }} = \"\"; }}");
+        var owned = GeneratorHarness.NamedReferenceOf("Frelis.SPO.Fake", Usings + $"[SpoEntity(\"{RootId}\")] public abstract partial class Party : SPOBaseObject {{ [SpoField(1)] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\"; }}");
 
-        var low = GeneratorHarness.RunAs("App", [owned], Usings + $"[SpoEntity(\"{OtherId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class Customer : Party {{ [SpoField(2)] public partial int Rank {{ get; set; }} }}");
+        var low = GeneratorHarness.RunAs("App", [owned], Usings + $"[SpoEntity(\"{OtherId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class Customer : Party {{ [SpoField(2)] public int Rank {{ get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }} }}");
         var warning = Assert.Single(low.GeneratorDiagnostics);
         Assert.Equal(("SPO0085", DiagnosticSeverity.Warning), (warning.Id, warning.Severity));
         Assert.Contains("'Rank'", warning.GetMessage(), StringComparison.Ordinal);
         Assert.Single(low.GeneratedTrees.Where(t => Path.GetFileName(t.FilePath).StartsWith("Customer_", StringComparison.Ordinal)));
 
-        var fine = GeneratorHarness.RunAs("App", [owned], Usings + $"[SpoEntity(\"{OtherId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class Customer : Party {{ [SpoField(1000)] public partial int Rank {{ get; set; }} }}");
+        var fine = GeneratorHarness.RunAs("App", [owned], Usings + $"[SpoEntity(\"{OtherId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class Customer : Party {{ [SpoField(1000)] public int Rank {{ get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }} }}");
         Assert.Empty(fine.GeneratorDiagnostics);
     }
 

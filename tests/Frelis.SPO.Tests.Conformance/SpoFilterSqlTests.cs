@@ -23,25 +23,25 @@ public enum SfState
 [SpoEntity("4e97a671-6430-4324-868d-7782d249fe4e")]
 public partial class SfCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>The entity of the filter tests (card P1.F10.6a): a field of each kind a filter compares, a reference, and a property that is not stored.</summary>
 [SpoEntity("a708a422-8d23-49f4-87a2-8878e4a68547")]
 public partial class SfTask : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial string? Note { get; set; }
-    [SpoField(3)] public partial int Rank { get; set; }
-    [SpoField(4)] public partial long? Size { get; set; }
-    [SpoField(5), SpoPrecision(18, 2)] public partial decimal Amount { get; set; }
-    [SpoField(6)] public partial DateTime? Due { get; set; }
-    [SpoField(7)] public partial Guid Code { get; set; }
-    [SpoField(8)] public partial Guid? Branch { get; set; }
-    [SpoField(9)] public partial SfState State { get; set; }
-    [SpoField(10), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public partial SfState Stage { get; set; }
-    [SpoField(11)] public partial bool Active { get; set; }
-    [SpoField(12)] public partial byte[]? Data { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(3)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(4)] public long? Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
+    [SpoField(5), SpoPrecision(18, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(6)] public DateTime? Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+    [SpoField(7)] public Guid Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+    [SpoField(8)] public Guid? Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); }
+    [SpoField(9)] public SfState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(10), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public SfState Stage { get => field; set => SetPropertyValue(nameof(Stage), ref field, value); }
+    [SpoField(11)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(12)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }
     [SpoField(13), SpoAssociation("SfTask-Customer")] public partial SfCustomer? Customer { get; set; }
 
     /// <summary>Not stored: a filter refuses it (SPO1013).</summary>

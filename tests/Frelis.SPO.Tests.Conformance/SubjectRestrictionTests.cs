@@ -20,11 +20,11 @@ namespace Frelis.SPO.Tests.Conformance;
 public sealed partial class RestrPerson : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2)]
     [SpoGdpr(Purpose = "restr.contact", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent)]
-    public partial string? Email { get; set; }
+    public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
 
     [SpoAssociation("RestrPerson-Tags")]
     public SpoCollection<RestrTag> Tags => GetCollection<RestrTag>(nameof(Tags));
@@ -35,7 +35,7 @@ public sealed partial class RestrPerson : SPOBaseObject
 public sealed partial class RestrTag : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Label { get; set; } = "";
+    public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoAssociation("RestrPerson-Tags")]
     public SpoCollection<RestrPerson> People => GetCollection<RestrPerson>(nameof(People));
@@ -50,10 +50,10 @@ public sealed partial class RestrOrder : SPOBaseObject
 
     [SpoField(2)]
     [SpoGdpr(Purpose = "restr.shipping", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract)]
-    public partial string? Note { get; set; }
+    public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 
     [SpoField(3)]
-    public partial int Total { get; set; }
+    public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 [SpoEntity("f174b001-0000-0000-0000-000000000004")]
@@ -65,10 +65,10 @@ public sealed partial class RestrOrderLine : SPOBaseObject
 
     [SpoField(2)]
     [SpoGdpr(Purpose = "restr.shipping", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract)]
-    public partial string? Recipient { get; set; }
+    public string? Recipient { get => field; set => SetPropertyValue(nameof(Recipient), ref field, value); }
 
     [SpoField(3)]
-    public partial int Qty { get; set; }
+    public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
 }
 
 [SpoEntity("f174b001-0000-0000-0000-000000000005")]
@@ -76,10 +76,10 @@ public sealed partial class RestrOrderLine : SPOBaseObject
 public sealed partial class RestrHookTrigger : SPOBaseObject
 {
     [SpoField(1)]
-    public partial Guid TargetPersonId { get; set; }
+    public Guid TargetPersonId { get => field; set => SetPropertyValue(nameof(TargetPersonId), ref field, value); }
 
     [SpoField(2)]
-    public partial string Title { get; set; } = "";
+    public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext context)
     {

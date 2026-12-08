@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3a0-5f11-7c2e-9d41-6b8a2f3c5a01")]
 public partial class CqOrder : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("CqOrder-Parent")] public partial CqOrder? Parent { get; set; }
     [SpoAssociation("CqOrder-Parent")] public partial SpoCollection<CqOrder> Children { get; }
     [SpoAssociation("CqOrder-Lines")] public partial SpoCollection<CqLine> Lines { get; }
@@ -24,9 +24,9 @@ public partial class CqOrder : SPOLiteObject<int>
 [SpoEntity("0199e3a0-5f11-7c2e-9d41-6b8a2f3c5a02")]
 public partial class CqLine : SPOObject<int>
 {
-    [SpoField(1)] public partial int Amount { get; set; }
+    [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(2), SpoAssociation("CqOrder-Lines")] public partial CqOrder? Order { get; set; }
-    [SpoField(3)] public partial int Secret { get; set; }
+    [SpoField(3)] public int Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
     [SpoAssociation("CqLine-Notes")] public partial SpoCollection<CqNote> Notes { get; }
 
     /// <summary>A line with a negative amount is hidden from every read of lines, whoever asks.</summary>
@@ -37,14 +37,14 @@ public partial class CqLine : SPOObject<int>
 [SpoEntity("0199e3a0-5f11-7c2e-9d41-6b8a2f3c5a03")]
 public partial class CqNote : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
     [SpoField(2), SpoAssociation("CqLine-Notes")] public partial CqLine? Line { get; set; }
 }
 
 [SpoEntity("0199e3a0-5f11-7c2e-9d41-6b8a2f3c5a04")]
 public partial class CqTag : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Label { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
     [SpoAssociation("CqOrder-Tags")] public partial SpoCollection<CqOrder> Orders { get; }
 }
 

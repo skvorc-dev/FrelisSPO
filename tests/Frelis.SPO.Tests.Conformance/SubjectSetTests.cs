@@ -114,7 +114,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task OwnRowContainsPlainPersonalRetainedWithoutConfidentialOrExcluded()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         Guid customerId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -148,7 +148,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task RowsOneTwoAndThreeReferencesAwayAreCollected()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         Guid c1Id, invId, lineId, noteId, otherInvId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -216,7 +216,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task HierarchySubjectResolvesConcreteDerivedRowAndRelatedRows()
     {
-        var (factory, _) = BuildFactory<SsHierarchyModule>();
+        using var factory = BuildFactory<SsHierarchyModule>().Factory;
         Guid vipId, noteId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -247,7 +247,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task LinkRowsAreIncludedWithoutExpandingOtherEnd()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         Guid cId, tagId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -275,7 +275,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task RowReachedThroughNonSubjectPathIsOnlyAReference()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         Guid cId, approvalId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -303,7 +303,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task UnattributedValueIsInNoSet()
     {
-        var (factory, _) = BuildFactory<SsMainModule>(subjectRequired: false);
+        using var factory = BuildFactory<SsMainModule>(subjectRequired: false).Factory;
         Guid cId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -335,7 +335,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task SoftDeletedRowIsStillInTheSet()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         Guid cId, invId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -367,7 +367,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task OtherTenantRowsWithSameKeyAreNotInTheSet()
     {
-        var (factory, _) = BuildFactory<SsStringKeyModule>(tenantMode: true);
+        using var factory = BuildFactory<SsStringKeyModule>(tenantMode: true).Factory;
         var tenantA = Guid.CreateVersion7();
         var tenantB = Guid.CreateVersion7();
 
@@ -403,7 +403,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task CompanyOwnedRowsOfEveryCompanyAreInTheSet()
     {
-        var (factory, _) = BuildFactory<SsCompanyModule>(tenantMode: true, companyMode: true);
+        using var factory = BuildFactory<SsCompanyModule>(tenantMode: true, companyMode: true).Factory;
         var tenant = Guid.CreateVersion7();
         var compA = Guid.CreateVersion7();
         var compB = Guid.CreateVersion7();
@@ -447,7 +447,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     public async Task DeniedFieldIsNotSelected()
     {
         var recorder = new SqlRecorder();
-        var (factory, _) = BuildFactory<SsMainModule>(fieldAccess: new DenyDeniedField(), trace: recorder);
+        using var factory = BuildFactory<SsMainModule>(fieldAccess: new DenyDeniedField(), trace: recorder).Factory;
         Guid cId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -472,7 +472,8 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task IndexPlanUsesForeignKeyIndex()
     {
-        var (factory, providerName) = BuildFactory<SsMainModule>();
+        var (openedFactory, providerName) = BuildFactory<SsMainModule>();
+        using var factory = openedFactory;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
             var c = space.CreateObject<SsCustomer>();
@@ -518,7 +519,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
             resumeExport.Wait(TimeSpan.FromSeconds(30));
         });
 
-        var (factory, _) = BuildFactory<SsMainModule>(trace: pauseTrace);
+        using var factory = BuildFactory<SsMainModule>(trace: pauseTrace).Factory;
         Guid cId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -601,7 +602,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task RefusedOutsideSystemSpaceOrCompanyLimitedOrAllTenants()
     {
-        var (factory, _) = BuildFactory<SsCompanyModule>(tenantMode: true, companyMode: true);
+        using var factory = BuildFactory<SsCompanyModule>(tenantMode: true, companyMode: true).Factory;
         var tenant = Guid.CreateVersion7();
         var compA = Guid.CreateVersion7();
 
@@ -640,7 +641,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task RefusedInsideTransactionBlock()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         await using var space = factory.CreateSystemObjectSpace("export");
         var ex = await Assert.ThrowsAsync<SpoObjectSpaceException>(() =>
             space.ExecuteInTransactionAsync(async _ =>
@@ -651,7 +652,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task MissingSubjectThrowsSubjectNotFound()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         var missingKey = Guid.CreateVersion7();
         await using var space = factory.CreateSystemObjectSpace("export");
         var ex = await Assert.ThrowsAsync<SpoObjectSpaceException>(() =>
@@ -665,7 +666,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     public async Task HostileStringKeyStaysParameter()
     {
         var recorder = new SqlRecorder();
-        var (factory, _) = BuildFactory<SsStringKeyModule>(trace: recorder);
+        using var factory = BuildFactory<SsStringKeyModule>(trace: recorder).Factory;
         const string hostile = "x' OR 1=1 --";
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -692,7 +693,7 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceFact]
     public async Task OverMaxRowsThrowsSubjectExportTooLarge()
     {
-        var (factory, _) = BuildFactory<SsMainModule>();
+        using var factory = BuildFactory<SsMainModule>().Factory;
         Guid cId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {

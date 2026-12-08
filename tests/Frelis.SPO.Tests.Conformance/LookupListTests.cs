@@ -13,21 +13,21 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3c2-7b31-7e40-9f63-8d0c4b5e6f01")]
 public partial class LkCustomer : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 [SpoEntity("0199e3c2-7b31-7e40-9f63-8d0c4b5e6f02")]
 public partial class LkOrder : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Total { get; set; }
+    [SpoField(1)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
     [SpoField(2), SpoAssociation("LkOrder-Customer")] public partial LkCustomer? Customer { get; set; }
 }
 
 [SpoEntity("0199e3c2-7b31-7e40-9f63-8d0c4b5e6f03")]
 public partial class LkPlain : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class LookupModule : ISpoModule

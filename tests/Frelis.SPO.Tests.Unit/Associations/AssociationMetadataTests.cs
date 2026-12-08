@@ -32,7 +32,7 @@ public partial class AssocOrder : SPOBaseObject
 
     [SpoKeyOf(nameof(Region))] public partial string? RegionCode { get; }
 
-    [SpoField(4)] public partial string Note { get; set; } = "";
+    [SpoField(4)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 [SpoEntity("6a1d0c10-2b7e-4c55-8f31-0d9a4e7b1003")]

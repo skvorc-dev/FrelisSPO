@@ -422,7 +422,7 @@
     <value>El filtro de consulta global '{1}' de '{0}' no se puede usar (SPO1167): su propiedad devolvió null o lanzó un error, se construyó para otra clase, o la clase declara el nombre dos veces. El modelo no se activa.</value>
   </data>
   <data name="FieldAccessRequired" xml:space="preserve">
-    <value>Un acceso a campos deniega el campo '{1}' de '{0}' (SPO1170): la clave, la versión y los campos del sistema siempre están concedidos, y solo se puede denegar la lectura de una propiedad cuyo getter implementa el generador. No se ejecutó nada.</value>
+    <value>Un acceso a campos deniega el campo '{1}' de '{0}' (SPO1170): la clave, la versión y los campos del sistema siempre están concedidos, y solo se puede ocultar el valor de una propiedad cuyo descriptor get comprueba el permiso de lectura. No se ejecutó nada.</value>
   </data>
   <data name="ModelResolvedTargetMissing" xml:space="preserve">
     <value>El resolvedor de la capa de datos '{0}' no devolvió ningún destino (SPO1173).</value>
@@ -960,5 +960,8 @@
   </data>
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Para clonar '{0}', SpoCloneOptions.{1} debe proporcionar una clave válida asignada por la aplicación (SPO1635).</value>
+  </data>
+  <data name="InvalidObjectHandle" xml:space="preserve">
+    <value>El identificador del objeto no es válido o no identifica una clase y una clave de este modelo (SPO1633).</value>
   </data>
 </root>

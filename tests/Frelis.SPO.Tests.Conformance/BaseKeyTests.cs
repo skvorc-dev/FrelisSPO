@@ -16,7 +16,7 @@ public partial class BkCountry : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(2)] public partial string Name { get; set; } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7b1c2d3e-4f50-4a61-9b72-8c93a4b5c6d2")]
@@ -25,7 +25,7 @@ public partial class BkRank : SPOObject<int>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public int OwnId { get => Id; set => Id = value; }
 
-    [SpoField(2)] public partial string Label { get; set; } = "";
+    [SpoField(2)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("7b1c2d3e-4f50-4a61-9b72-8c93a4b5c6d3")]
@@ -34,13 +34,13 @@ public partial class BkLedger : SPOObject<long>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public long OwnId { get => Id; set => Id = value; }
 
-    [SpoField(2)] public partial string Label { get; set; } = "";
+    [SpoField(2)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("7b1c2d3e-4f50-4a61-9b72-8c93a4b5c6d4")]
 public partial class BkCity : SPOBaseObject
 {
-    [SpoField(2)] public partial string Name { get; set; } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("BkCity-Country")] public partial BkCountry? Country { get; set; }
 
@@ -54,7 +54,7 @@ public partial class BkRenamedId : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class BaseKeyModule : ISpoModule

@@ -15,16 +15,16 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3b0-19a3-7c00-8000-000000000001")]
 public partial class VqCustomer : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("0199e3b0-19a3-7c00-8000-000000000002")]
 public partial class VqInvoice : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
     [SpoField(2), SpoAssociation("VqInvoice-Customer")] public partial VqCustomer? Customer { get; set; }
-    [SpoField(3)] public partial int Amount { get; set; }
-    [SpoField(4), SpoMaxLength(60)] public partial string? Note { get; set; }
+    [SpoField(3)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(4), SpoMaxLength(60)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 }
 
 [DefaultProperty(nameof(Number))]

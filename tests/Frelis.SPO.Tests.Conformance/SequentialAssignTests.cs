@@ -21,14 +21,14 @@ public enum SaKind
 [SpoEntity("9f4b5c63-4d5e-4f70-b182-8c9d0e1f2a01")]
 public partial class SaInvoice : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string DeviceCode { get; set; } = "";
-    [SpoField(2)] public partial int Year { get; set; }
-    [SpoField(3)] public partial int Status { get; set; }
-    [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode), nameof(Year) }, AssignWhen = nameof(IsFinalized))] public partial long Number { get; set; }
-    [SpoField(5), SpoSequential] public partial int? Ticket { get; set; }
-    [SpoField(6)] public partial SaKind Kind { get; set; }
-    [SpoField(7), SpoSequential(SeriesBy = new[] { nameof(Kind) })] public partial long? Slip { get; set; }
-    [SpoField(8)] public partial string Formatted { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+    [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+    [SpoField(3)] public int Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+    [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode), nameof(Year) }, AssignWhen = nameof(IsFinalized))] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(5), SpoSequential] public int? Ticket { get => field; set => SetPropertyValue(nameof(Ticket), ref field, value); }
+    [SpoField(6)] public SaKind Kind { get => field; set => SetPropertyValue(nameof(Kind), ref field, value); }
+    [SpoField(7), SpoSequential(SeriesBy = new[] { nameof(Kind) })] public long? Slip { get => field; set => SetPropertyValue(nameof(Slip), ref field, value); }
+    [SpoField(8)] public string Formatted { get => field; set => SetPropertyValue(nameof(Formatted), ref field, value); } = "";
 
     /// <summary>Read in memory when the commit assigns numbers.</summary>
     public bool IsFinalized => Status == 2;

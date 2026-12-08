@@ -36,9 +36,9 @@ public static class NcScript
 [SpoEntity("c1a7e4b2-3f9d-4c58-9a61-0d5e8b2f7a01")]
 public partial class NcInvoice : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Total { get; set; }
-    [SpoField(3)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     [SpoAssociation("NcInvoice-Lines")] public partial SpoCollection<NcLine> Lines { get; }
 
@@ -68,20 +68,20 @@ public partial class NcInvoice : SPOBaseObject
 [SpoEntity("c1a7e4b2-3f9d-4c58-9a61-0d5e8b2f7a02")]
 public partial class NcLine : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("NcInvoice-Lines")] public partial NcInvoice? Invoice { get; set; }
 }
 
 [SpoEntity("c1a7e4b2-3f9d-4c58-9a61-0d5e8b2f7a03")]
 public partial class NcAudit : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 [SpoEntity("c1a7e4b2-3f9d-4c58-9a61-0d5e8b2f7a04")]
 public partial class NcCode : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class NestedCommitModule : ISpoModule

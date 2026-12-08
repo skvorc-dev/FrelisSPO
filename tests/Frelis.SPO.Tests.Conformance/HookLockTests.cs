@@ -36,8 +36,8 @@ public static class HlScript
 [SpoEntity("a4d7a2ff-6a62-4275-8141-a79ac70a8354")]
 public partial class HlAccount : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Balance { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Balance { get => field; set => SetPropertyValue(nameof(Balance), ref field, value); }
 
     [SpoHook(SpoHookSide.Server, Lock = SpoLockMode.Exclusive)]
     protected override void OnSavingServer(SpoSavingContext save) => HlScript.Server(this, Name, save);
@@ -47,8 +47,8 @@ public partial class HlAccount : SPOBaseObject
 [SpoEntity("12beb2b1-6ab3-457b-8798-7d9330506116")]
 public partial class HlCounter : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Value { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 
     [SpoHook(SpoHookSide.Server, Lock = SpoLockMode.Shared)]
     protected override void OnSavingServer(SpoSavingContext save) => HlScript.Server(this, Name, save);
@@ -58,7 +58,7 @@ public partial class HlCounter : SPOLiteObject<int>
 [SpoEntity("34aeaa35-f8cf-4bc3-8494-f38f67a2a649")]
 public partial class HlPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     protected override void OnSavingServer(SpoSavingContext save) => HlScript.Server(this, Name, save);
 }

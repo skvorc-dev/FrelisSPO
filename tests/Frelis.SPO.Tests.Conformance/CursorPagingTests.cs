@@ -16,21 +16,21 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199f1d0-7a10-7b2c-9e41-3d5a6b7c8d01")]
 public partial class KsRegion : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("0199f1d0-7a10-7b2c-9e41-3d5a6b7c8d02")]
 public partial class KsRow : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int? Score { get; set; }
-    [SpoField(3)] public partial int Bucket { get; set; }
-    [SpoField(4)] public partial DateTime? Due { get; set; }
-    [SpoField(5), SpoMaxLength(40)] public partial string? Note { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int? Score { get => field; set => SetPropertyValue(nameof(Score), ref field, value); }
+    [SpoField(3)] public int Bucket { get => field; set => SetPropertyValue(nameof(Bucket), ref field, value); }
+    [SpoField(4)] public DateTime? Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+    [SpoField(5), SpoMaxLength(40)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
     [SpoField(6), SpoAssociation("KsRow-Region")] public partial KsRegion? Region { get; set; }
-    [SpoField(7), SpoCollation("hr-HR", IgnoreCase = true), SpoMaxLength(40)] public partial string Word { get; set; } = "";
-    [SpoField(8), SpoCollation("hr-HR"), SpoMaxLength(40)] public partial string Title { get; set; } = "";
-    [SpoField(9), SpoMaxLength(2000)] public partial string? Long { get; set; }
+    [SpoField(7), SpoCollation("hr-HR", IgnoreCase = true), SpoMaxLength(40)] public string Word { get => field; set => SetPropertyValue(nameof(Word), ref field, value); } = "";
+    [SpoField(8), SpoCollation("hr-HR"), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(9), SpoMaxLength(2000)] public string? Long { get => field; set => SetPropertyValue(nameof(Long), ref field, value); }
 }
 
 public sealed class CursorPagingModule : ISpoModule

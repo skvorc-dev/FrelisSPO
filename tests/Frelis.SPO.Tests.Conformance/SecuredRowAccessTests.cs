@@ -15,10 +15,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8e41c6a2-3d57-4b90-a1f8-0c5b7d92e601")]
 public partial class SraDoc : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Owner { get; set; } = "";
-    [SpoField(2), SpoMaxLength(40)] public partial string Title { get; set; } = "";
-    [SpoField(3), SpoMaxLength(40)] public partial string Secret { get; set; } = "";
-    [SpoField(4)] public partial int Salary { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Owner { get => field; set => SetPropertyValue(nameof(Owner), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
+    [SpoField(4)] public int Salary { get => GetPropertyValue(nameof(Salary), ref field); set => SetPropertyValue(nameof(Salary), ref field, value); }
 }
 
 public sealed class SecuredRowAccessModule : ISpoModule

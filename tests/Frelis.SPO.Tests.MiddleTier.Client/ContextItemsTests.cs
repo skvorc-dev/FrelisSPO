@@ -24,7 +24,7 @@ public partial class CiOrder : SPOBaseObject
 {
     public const string Permissions = "app.permissions";
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -42,9 +42,9 @@ public partial class CiNote : SPOLiteObject<Guid>
 {
     public const string Grant = "app.grant";
 
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
-    [SpoField(2)] public partial string CheckedBy { get; set; } = "";
+    [SpoField(2)] public string CheckedBy { get => field; set => SetPropertyValue(nameof(CheckedBy), ref field, value); } = "";
 
     [SpoHook(SpoHookSide.Server)]
     protected override void OnSaving(SpoSavingContext save)
@@ -60,7 +60,7 @@ public partial class CiNote : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0b33")]
 public partial class CiDoc : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Region { get; set; } = "";
+    [SpoField(1)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
 }
 
 public sealed class ContextItemsModule : ISpoModule

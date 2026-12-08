@@ -10,33 +10,33 @@ namespace Frelis.SPO.Tests.Unit.Protection;
 [SpoEntity("7a1c5e10-0000-4000-8000-000000000001"), SpoDataSubject]
 public partial class ProtectedCustomer : SPOBaseObject
 {
-    [SpoField(1), SpoGdpr(Searchable = true)] public partial string Email { get; set; } = "";
+    [SpoField(1), SpoGdpr(Searchable = true)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
 }
 
 [SpoEntity("7a1c5e10-0000-4000-8000-000000000002")]
 public partial class ProtectedInvoice : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("ProtectedCustomer-Invoices")] public partial ProtectedCustomer? Customer { get; set; }
-    [SpoField(2), SpoGdpr(Retain = true)] public partial string CustomerName { get; set; } = "";
+    [SpoField(2), SpoGdpr(Retain = true)] public string CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); } = "";
 }
 
 [SpoEntity("7a1c5e10-0000-4000-8000-000000000003")]
 public partial class ProtectedLine : SPOBaseObject
 {
     [SpoField(4), SpoAssociation("ProtectedInvoice-Lines")] public partial ProtectedInvoice? Invoice { get; set; }
-    [SpoField(5), SpoGdpr] public partial string? Text { get; set; }
+    [SpoField(5), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
 }
 
 [SpoEntity("7a1c5e10-0000-4000-8000-000000000004")]
 public partial class SalaryRow : SPOBaseObject
 {
-    [SpoField(1), SpoPrivacy] public partial decimal Salary { get; set; }
+    [SpoField(1), SpoPrivacy] public decimal Salary { get => field; set => SetPropertyValue(nameof(Salary), ref field, value); }
 }
 
 [SpoEntity("7a1c5e10-0000-4000-8000-000000000005"), SpoDataSubject]
 public partial class PersonWithoutProtectedFields : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>Activation of a model with protected fields (card P1.F16.1, D-93): subject paths, generated keys and the refusal without a tenant key provider.</summary>

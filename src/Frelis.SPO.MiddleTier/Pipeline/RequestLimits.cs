@@ -88,11 +88,17 @@ internal static class RequestLimits
             if (select.Any(static path => path is null))
                 throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
         }
-        if (query.Filter is { } filter)
+        var nodes = 0;
+        if (query.SelectExpressions is { } expressions)
         {
-            var nodes = 0;
-            Filter(filter, 1, ref nodes, options);
+            if (expressions.Count > PathCheck.MaxSelectPaths)
+                throw RemoteError.Limit(400, nameof(PathCheck.MaxSelectPaths));
+            foreach (var expression in expressions)
+                if (expression is { } computed)
+                    Filter(computed, 1, ref nodes, options);
         }
+        if (query.Filter is { } filter)
+            Filter(filter, 1, ref nodes, options);
     }
 
     private static void Filter(JsonElement element, int depth, ref int nodes, SpoMiddleTierOptions options)

@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Unit.Model;
 [SpoEntity("4d7e9f1a-2b3c-4d5e-8f60-7a8b9c0d1e01")]
 public partial class AsItem : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial bool Active { get; set; }
+    [SpoField(1)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
 
     [SpoGlobalFilter("active")]
     public static SpoFilter OnlyActive { get; } = SpoFilter.FromLambda<AsItem>(x => x.Active);
@@ -25,7 +25,7 @@ public partial class AsItem : SPOLiteObject<int>
 [SpoEntity("4d7e9f1a-2b3c-4d5e-8f60-7a8b9c0d1e02")]
 public partial class AsPlain : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 public sealed class AsItemModule : ISpoModule

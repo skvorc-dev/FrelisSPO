@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Unit.Model;
 [SpoEntity("4f1d7a20-3b2c-4d5e-8f60-71829304a501")]
 public partial class DfCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
 
     [SpoAssociation("DfOrder-Customer")] public partial SpoCollection<DfOrder> Orders { get; }
 }
@@ -31,7 +31,7 @@ public partial class DfOrder : SPOBaseObject
 [SpoEntity("4f1d7a20-3b2c-4d5e-8f60-71829304a503")]
 public partial class DfProduct : SPOBaseObject
 {
-    [SpoField(1)] public partial string Code { get; set; }
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = null!;
 
     [SpoAssociation("DfProduct-Tags")] public partial SpoCollection<DfTag> Tags { get; }
 }
@@ -39,7 +39,7 @@ public partial class DfProduct : SPOBaseObject
 [SpoEntity("4f1d7a20-3b2c-4d5e-8f60-71829304a504")]
 public partial class DfTag : SPOBaseObject
 {
-    [SpoField(1)] public partial string Label { get; set; }
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = null!;
 
     [SpoAssociation("DfProduct-Tags")] public partial SpoCollection<DfProduct> Products { get; }
 }
@@ -47,7 +47,7 @@ public partial class DfTag : SPOBaseObject
 [SpoEntity("4f1d7a20-3b2c-4d5e-8f60-71829304a505")]
 public partial class DfNote : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; }
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = null!;
 }
 
 public sealed class DfCustomerModule : ISpoModule

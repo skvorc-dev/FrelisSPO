@@ -16,7 +16,7 @@ public partial class SwCountry : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class BaseSwitchModule : ISpoModule

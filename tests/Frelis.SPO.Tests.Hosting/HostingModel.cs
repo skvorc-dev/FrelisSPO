@@ -8,7 +8,7 @@ namespace Frelis.SPO.Tests.Hosting;
 [SpoEntity("01a1e490-edb3-7d94-8dcf-dd7382e18d9a")]
 public partial class HsNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class HostingModule : ISpoModule
@@ -26,7 +26,7 @@ internal static class HostingModel
 [SpoEntity("01a1e4b2-5c3e-7a41-9b0e-6f2d8c1a7e53")]
 public partial class HsTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class HostingTagModule : ISpoModule

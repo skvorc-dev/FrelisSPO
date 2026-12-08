@@ -15,8 +15,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Values)]
 public sealed partial class AuditTamperItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 public sealed class AuditTamperTestModule : ISpoModule

@@ -14,32 +14,32 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9d3e4f50-6172-4c83-9d94-aeb5c6d7e8f1")]
 public partial class LtTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("9d3e4f50-6172-4c83-9d94-aeb5c6d7e8f2")]
 public partial class LtCode : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("9d3e4f50-6172-4c83-9d94-aeb5c6d7e8f3")]
 public partial class LtSlot : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("9d3e4f50-6172-4c83-9d94-aeb5c6d7e8f4")]
 public partial class LtTick : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 // A full entity that references lite entities.
 [SpoEntity("9d3e4f50-6172-4c83-9d94-aeb5c6d7e8f5")]
 public partial class LtNote : SPOBaseObject
 {
-    [SpoField(3)] public partial string Text { get; set; } = "";
+    [SpoField(3)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("LtNote-Tag")] public partial LtTag? Tag { get; set; }
 
@@ -63,7 +63,7 @@ public partial class LtPin : SPOLiteObject<long>
 [SpoBaseObject(IdColumn = "lt_marker_id")]
 public partial class LtMarker : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class LiteObjectModule : ISpoModule

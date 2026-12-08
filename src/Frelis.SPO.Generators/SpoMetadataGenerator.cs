@@ -51,8 +51,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             members.Add("ExportExclude = true");
         if (p.AuditTreatment is { } treatment)
             members.Add("AuditTreatment = " + AuditTreatmentExpression(treatment));
-        // The generated getter of a partial property checks the not-granted state (card P1.F10.9).
-        if (p.Reference is null && p.Access?.PartialHeader is not null)
+        // Generated value getters and the guarded backing-field getter check the not-granted state (P1.F10.9, D-199).
+        if (p.Reference is null && p.Access is { } access && (access.PartialHeader is not null || access.GuardsReads))
             members.Add("GuardsReads = true");
         if (p.IsDelayed)
             members.Add("IsDelayed = true");
@@ -518,6 +518,13 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             var collationName = collation is null ? null
                 : collation.ConstructorArguments.Length > 0 && collation.ConstructorArguments[0].Value is string cn ? cn : string.Empty;
             var collationIgnoresCase = collation?.NamedArguments.Any(static a => a.Key == "IgnoreCase" && a.Value.Value is true) == true;
+
+            if (valid && own && reference is null && valueType is null && !IsDelayed(property)
+                && property is { IsPartialDefinition: true, PartialImplementationPart: null })
+            {
+                diagnostics.Add(new(Diagnostics.GeneratedValueProperty, location, Args(displayName, property.Name, SetterCalls.Identifier(property.Name))));
+                continue;
+            }
 
             if (valid)
                 into.Add(new(number, property.Name, typeExpression, nullable, enumUnderlying, enumMembers, ColumnNameOf(property), precision, scale, enumFormat)

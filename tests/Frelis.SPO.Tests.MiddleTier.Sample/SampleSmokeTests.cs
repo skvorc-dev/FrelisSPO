@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Frelis.SPO.Tests.Infrastructure;
 using SpoExample.Module;
 using SpoExample.MiddleTier;
 using SpoExample.MiddleTier.Server;
@@ -19,7 +20,7 @@ public sealed class SampleSmokeTests
         // The sample server reads its configuration from memory anyway.
         var app = SampleServer.Build(["--hostBuilder:reloadConfigOnChange=false"], builder =>
         {
-            builder.WebHost.UseTestServer();
+            builder.WebHost.UseTestServer().UseTestRequestScopes();
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Spo:ConnectionString"] = $"Data Source={path};Pooling=False",

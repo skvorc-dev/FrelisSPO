@@ -47,6 +47,23 @@ public abstract class IsolationMatrixTests(ProviderFixture fixture) : Conformanc
             Assert.Null(space.GetObjectByKeyAsync<IxDoc>(s.ForeignCompanyDoc).GetAwaiter().GetResult());
             Assert.Null(space.GetObjectByKey<IxTag>(new SpoKeyValue("tag" + (s.ForeignCompanyDoc))));
         }),
+        new("GetObjectHandle", "formats the object identity held in memory", null, "Formats the class and key without a read."),
+        new("GetObjectByHandle", "a handle resolves within the cell, including for a repeated ID", s =>
+        {
+            using var space = s.User();
+            using var otherCompany = s.Open(s.Tenant, 1 - s.Company);
+            using var otherTenant = s.OtherTenant();
+            var own = space.GetObjectByKey<IxDoc>(s.OwnIds[0])!;
+            var companyDoc = otherCompany.GetObjectByKey<IxDoc>(s.ForeignCompanyDoc)!;
+            var tenantDoc = otherTenant.GetObjectByKey<IxDoc>(s.OwnIds[0])!;
+            var handle = space.GetObjectHandleAsync(own).GetAwaiter().GetResult();
+
+            Assert.Same(own, space.GetObjectByHandle(handle));
+            Assert.Null(space.GetObjectByHandle(otherTenant.GetObjectHandle(tenantDoc)));
+            Assert.Null(space.GetObjectByHandleAsync(otherCompany.GetObjectHandle(companyDoc)).GetAwaiter().GetResult());
+            Assert.Equal(SpoObjectSpaceException.InvalidObjectHandle,
+                Assert.Throws<SpoObjectSpaceException>(() => space.GetObjectByHandle(HostileKeys[1])).Code);
+        }),
         new("GetObjectsByKey", "a list with foreign and hostile keys gives the own rows only", s =>
         {
             using var space = s.User();
@@ -78,6 +95,17 @@ public abstract class IsolationMatrixTests(ProviderFixture fixture) : Conformanc
             Assert.Null(space.FindObject<IxDoc>(x => x.Id == s.ForeignCompanyDoc));
             Assert.StartsWith(s.Prefix, space.FindObject<IxDoc>(x => x.Id == s.OwnIds[0])!.Name, StringComparison.Ordinal);
             Assert.Null(space.FindObject<IxDoc>(x => x.Name == "x" || x.Id > 1000 || x.Number == -1));
+        }),
+        new("Evaluate", "filtered aggregates include only rows visible to the cell", s =>
+        {
+            using var space = s.User();
+            var present = SpoFilter.FromLambda<IxDoc>(d => d.Id > 0);
+            var foreignId = s.ForeignCompanyDoc;
+            var foreign = SpoFilter.FromLambda<IxDoc>(d => d.Id == foreignId);
+            Assert.Equal(s.OwnIds.Length, Assert.IsType<int>(space.Evaluate(typeof(IxDoc), SpoAggregate.Count, null, present)));
+            Assert.False(Assert.IsType<bool>(space.EvaluateAsync(typeof(IxDoc), SpoAggregate.Exists, null, foreign, default).GetAwaiter().GetResult()));
+            Assert.Equal(s.OwnIds.Length, space.Evaluate<IxDoc, int>(present, q => q.Count()));
+            Assert.False(space.EvaluateAsync<IxDoc, bool>(foreign, q => q.Any()).GetAwaiter().GetResult());
         }),
         new("Query", "reads, count, sum, any, grouping and ordering see the cell only; hostile values stay data", s =>
         {

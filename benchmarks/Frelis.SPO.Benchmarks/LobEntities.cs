@@ -14,7 +14,7 @@ namespace Frelis.SPO.Benchmarks;
 public partial class PlainOwner : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("PlainChild-Owner")]
     public partial SpoCollection<PlainChild> Children { get; }
@@ -26,10 +26,10 @@ public partial class PlainOwner : SPOBaseObject
 public partial class PlainChild : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2)]
-    public partial int Value { get; set; }
+    public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 
     [SpoField(3), SpoAssociation("PlainChild-Owner")]
     public partial PlainOwner? Owner { get; set; }
@@ -42,13 +42,13 @@ public partial class PlainChild : SPOBaseObject
 public partial class CompanyItem : SPOBaseObject
 {
     [SpoField(2)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(3)]
-    public partial string Description { get; set; } = "";
+    public string Description { get => field; set => SetPropertyValue(nameof(Description), ref field, value); } = "";
 
     [SpoField(4)]
-    public partial int Value { get; set; }
+    public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 }
 
 [SpoCompanyOwned]
@@ -58,7 +58,7 @@ public partial class CompanyItem : SPOBaseObject
 public partial class CompanyOwner : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("CompanyChild-Owner")]
     public partial SpoCollection<CompanyChild> Children { get; }
@@ -71,10 +71,10 @@ public partial class CompanyOwner : SPOBaseObject
 public partial class CompanyChild : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2)]
-    public partial int Value { get; set; }
+    public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 
     [SpoField(3), SpoAssociation("CompanyChild-Owner")]
     public partial CompanyOwner? Owner { get; set; }
@@ -86,17 +86,17 @@ public partial class CompanyChild : SPOBaseObject
 public partial class SecuredItem : SPOBaseObject
 {
     [SpoField(2)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(3)]
-    public partial string Description { get; set; } = "";
+    public string Description { get => field; set => SetPropertyValue(nameof(Description), ref field, value); } = "";
 
     [SpoField(4)]
-    public partial int Value { get; set; }
+    public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 
     // The withheld field: the field-access seam denies reading it, so it is never selected.
     [SpoField(5)]
-    public partial string? Secret { get; set; }
+    public string? Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
 }
 
 [SpoEntity("01931f82-7489-7001-a1b2-c3d4e5f60302", Table = "secured_owners")]
@@ -105,7 +105,7 @@ public partial class SecuredItem : SPOBaseObject
 public partial class SecuredOwner : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("SecuredChild-Owner")]
     public partial SpoCollection<SecuredChild> Children { get; }
@@ -117,10 +117,10 @@ public partial class SecuredOwner : SPOBaseObject
 public partial class SecuredChild : SPOBaseObject
 {
     [SpoField(1)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2)]
-    public partial int Value { get; set; }
+    public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 
     [SpoField(3), SpoAssociation("SecuredChild-Owner")]
     public partial SecuredOwner? Owner { get; set; }

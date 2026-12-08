@@ -23,8 +23,8 @@ public enum WeUIntKind : uint
 [SpoEntity("c4e8a1b2-9d3f-4e5a-8b7c-6d5e4f3a2b10")]
 public partial class WeRecord : SPOBaseObject
 {
-    [SpoField(1)] public partial WeLongKind LongKind { get; set; }
-    [SpoField(2)] public partial WeUIntKind UIntKind { get; set; }
+    [SpoField(1)] public WeLongKind LongKind { get => field; set => SetPropertyValue(nameof(LongKind), ref field, value); }
+    [SpoField(2)] public WeUIntKind UIntKind { get => field; set => SetPropertyValue(nameof(UIntKind), ref field, value); }
 }
 
 public sealed class WideEnumModule : ISpoModule

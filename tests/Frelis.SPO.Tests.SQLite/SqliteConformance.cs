@@ -134,7 +134,14 @@ public sealed class GroupByTests(SqliteFixture fixture) : Conformance.GroupByTes
 public sealed class MigrationOperationTests(SqliteFixture fixture) : Conformance.MigrationOperationTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class MigrationRunnerTests(SqliteFixture fixture) : Conformance.MigrationRunnerTests(fixture), IClassFixture<SqliteFixture>;
-public sealed class UpdateScriptTests(SqliteFixture fixture) : Conformance.UpdateScriptTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class UpdateScriptTests(SqliteFixture fixture) : Conformance.UpdateScriptTests(fixture), IClassFixture<SqliteFixture>
+{
+    protected override void AssertUpdateLockReleased()
+    {
+        var databasePath = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(Db.ConnectionString).DataSource;
+        Assert.False(File.Exists($"{databasePath}.{RecordTable}.lock"));
+    }
+}
 
 public sealed class MigrationAdoptionTests(SqliteFixture fixture) : Conformance.MigrationAdoptionTests(fixture), IClassFixture<SqliteFixture>;
 

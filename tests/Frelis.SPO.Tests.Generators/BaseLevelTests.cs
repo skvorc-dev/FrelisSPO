@@ -17,7 +17,7 @@ public sealed class BaseLevelTests
 
     private static string[] SetterErrors(string baseClass, string statement)
     {
-        var source = Entity(baseClass, "[SpoField(1)] public partial string Name { get; set; } public void Import(Item other) { " + InsideTheEntity + " }")
+        var source = Entity(baseClass, "[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!; public void Import(Item other) { " + InsideTheEntity + " }")
             + "\npublic static class Outside { public static void Touch(Item item) { " + statement + " } }";
         return [.. GeneratorHarness.Run(source).CompilationErrors.Select(d => d.Id)];
     }
@@ -60,7 +60,7 @@ public sealed class BaseLevelTests
     public void TheEntitysOwnCodeMaySetItsIdAndSystemFields()
     {
         var source = Entity("SPOObject<string>",
-            "[SpoField(1)] public partial string Name { get; set; } " +
+            "[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!; " +
             "public void Import(string id, System.DateTime created, long version) { Id = id; CreatedAt = created; ModifiedAt = created; Version = version; IsDeleted = false; }");
 
         Assert.Empty(GeneratorHarness.Run(source).CompilationErrors);

@@ -25,8 +25,8 @@ public sealed class HierarchyAliasDelayedGenerationTests
             [SpoEntity("{{RootId}}")]
             public abstract partial class Doc : SPOBaseObject
             {
-                [SpoField(1)] public partial int Amount { get; set; }
-                [SpoField(2)] public partial bool Closed { get; set; }
+                [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+                [SpoField(2)] public bool Closed { get => field; set => SetPropertyValue(nameof(Closed), ref field, value); }
                 [SpoField(3), SpoDelayed] public partial string? Body { get; set; }
                 public int Computed => 1;
                 [SpoAlias] public bool IsOpenBig => !Closed && Amount > 100;
@@ -34,13 +34,13 @@ public sealed class HierarchyAliasDelayedGenerationTests
             [SpoEntity("{{MiddleId}}"), SpoMapInheritance(SpoInheritance.OwnTable)]
             public partial class Contract : Doc
             {
-                [SpoField(4)] public partial int Parties { get; set; }
+                [SpoField(4)] public int Parties { get => field; set => SetPropertyValue(nameof(Parties), ref field, value); }
                 {{middleMembers}}
             }
             [SpoEntity("{{LeafId}}"), SpoMapInheritance(SpoInheritance.ParentTable)]
             public sealed partial class Amendment : Contract
             {
-                [SpoField(5)] public partial int Round { get; set; }
+                [SpoField(5)] public int Round { get => field; set => SetPropertyValue(nameof(Round), ref field, value); }
                 {{leafMembers}}
             }
             public static class Probe

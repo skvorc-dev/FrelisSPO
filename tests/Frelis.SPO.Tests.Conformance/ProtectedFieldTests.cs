@@ -25,56 +25,56 @@ public enum PfColor
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000e01"), SpoDataSubject]
 public partial class PfCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoGdpr] public partial string Email { get; set; } = "";
-    [SpoField(3), SpoGdpr] public partial int Age { get; set; }
-    [SpoField(4), SpoGdpr] public partial DateOnly? Birthday { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoGdpr] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
+    [SpoField(3), SpoGdpr] public int Age { get => field; set => SetPropertyValue(nameof(Age), ref field, value); }
+    [SpoField(4), SpoGdpr] public DateOnly? Birthday { get => field; set => SetPropertyValue(nameof(Birthday), ref field, value); }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000e02")]
 public partial class PfInvoice : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("PfCustomer-Invoices")] public partial PfCustomer? Customer { get; set; }
-    [SpoField(5), SpoGdpr(Retain = true)] public partial string CustomerName { get; set; } = "";
-    [SpoField(6), SpoGdpr] public partial string? DeliveryNote { get; set; }
-    [SpoField(7)] public partial string Title { get; set; } = "";
+    [SpoField(5), SpoGdpr(Retain = true)] public string CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); } = "";
+    [SpoField(6), SpoGdpr] public string? DeliveryNote { get => field; set => SetPropertyValue(nameof(DeliveryNote), ref field, value); }
+    [SpoField(7)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000e03")]
 public partial class PfEmployee : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(4), SpoPrivacy] public partial decimal Salary { get; set; }
-    [SpoField(5), SpoPrivacy] public partial string? Secret { get; set; }
-    [SpoField(6), SpoPrivacy] public partial string? Other { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(4), SpoPrivacy] public decimal Salary { get => field; set => SetPropertyValue(nameof(Salary), ref field, value); }
+    [SpoField(5), SpoPrivacy] public string? Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
+    [SpoField(6), SpoPrivacy] public string? Other { get => field; set => SetPropertyValue(nameof(Other), ref field, value); }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000e04")]
 public partial class PfEverything : SPOBaseObject
 {
-    [SpoField(1), SpoPrivacy] public partial string Text { get; set; } = "";
-    [SpoField(2), SpoPrivacy] public partial int Int { get; set; }
-    [SpoField(3), SpoPrivacy] public partial long Long { get; set; }
-    [SpoField(4), SpoPrivacy] public partial decimal Money { get; set; }
-    [SpoField(5), SpoPrivacy] public partial double Real { get; set; }
-    [SpoField(6), SpoPrivacy] public partial bool Flag { get; set; }
-    [SpoField(7), SpoPrivacy] public partial Guid Unique { get; set; }
-    [SpoField(8), SpoPrivacy] public partial DateOnly Day { get; set; }
-    [SpoField(9), SpoPrivacy] public partial DateTime Moment { get; set; }
-    [SpoField(10), SpoPrivacy] public partial DateTimeOffset Offset { get; set; }
-    [SpoField(11), SpoPrivacy] public partial PfColor Color { get; set; }
-    [SpoField(12), SpoPrivacy] public partial byte[]? Bytes { get; set; }
-    [SpoField(13), SpoPrivacy] public partial string? NothingHere { get; set; }
-    [SpoField(14), SpoPrivacy] public partial int? NoNumber { get; set; }
+    [SpoField(1), SpoPrivacy] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2), SpoPrivacy] public int Int { get => field; set => SetPropertyValue(nameof(Int), ref field, value); }
+    [SpoField(3), SpoPrivacy] public long Long { get => field; set => SetPropertyValue(nameof(Long), ref field, value); }
+    [SpoField(4), SpoPrivacy] public decimal Money { get => field; set => SetPropertyValue(nameof(Money), ref field, value); }
+    [SpoField(5), SpoPrivacy] public double Real { get => field; set => SetPropertyValue(nameof(Real), ref field, value); }
+    [SpoField(6), SpoPrivacy] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(7), SpoPrivacy] public Guid Unique { get => field; set => SetPropertyValue(nameof(Unique), ref field, value); }
+    [SpoField(8), SpoPrivacy] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(9), SpoPrivacy] public DateTime Moment { get => field; set => SetPropertyValue(nameof(Moment), ref field, value); }
+    [SpoField(10), SpoPrivacy] public DateTimeOffset Offset { get => field; set => SetPropertyValue(nameof(Offset), ref field, value); }
+    [SpoField(11), SpoPrivacy] public PfColor Color { get => field; set => SetPropertyValue(nameof(Color), ref field, value); }
+    [SpoField(12), SpoPrivacy] public byte[]? Bytes { get => field; set => SetPropertyValue(nameof(Bytes), ref field, value); }
+    [SpoField(13), SpoPrivacy] public string? NothingHere { get => field; set => SetPropertyValue(nameof(NothingHere), ref field, value); }
+    [SpoField(14), SpoPrivacy] public int? NoNumber { get => field; set => SetPropertyValue(nameof(NoNumber), ref field, value); }
 }
 
 [SpoCompanyOwned, SpoDataSubject]
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000e05")]
 public partial class PfStaff : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoGdpr] public partial string Phone { get; set; } = "";
-    [SpoField(3), SpoPrivacy] public partial int Pay { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoGdpr] public string Phone { get => field; set => SetPropertyValue(nameof(Phone), ref field, value); } = "";
+    [SpoField(3), SpoPrivacy] public int Pay { get => field; set => SetPropertyValue(nameof(Pay), ref field, value); }
 }
 
 public sealed class PfCompanyModule : ISpoModule

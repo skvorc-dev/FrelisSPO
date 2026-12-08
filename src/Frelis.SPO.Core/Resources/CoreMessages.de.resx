@@ -422,7 +422,7 @@
     <value>Der globale Abfragefilter '{1}' von '{0}' ist nicht verwendbar (SPO1167): seine Eigenschaft lieferte null oder warf einen Fehler, er wurde für eine andere Klasse gebaut, oder die Klasse deklariert den Namen doppelt. Das Modell wird nicht aktiviert.</value>
   </data>
   <data name="FieldAccessRequired" xml:space="preserve">
-    <value>Ein Feldzugriff verweigert das Feld '{1}' von '{0}' (SPO1170): Schlüssel, Version und Systemfelder sind immer freigegeben, und nur eine Eigenschaft, deren Getter der Generator implementiert, kann für das Lesen verweigert werden. Es wurde nichts ausgeführt.</value>
+    <value>Ein Feldzugriff verweigert das Feld '{1}' von '{0}' (SPO1170): Schlüssel, Version und Systemfelder sind immer freigegeben, und nur der Wert einer Eigenschaft mit einer erkannten Leseprüfung kann vorenthalten werden. Es wurde nichts ausgeführt.</value>
   </data>
   <data name="ModelResolvedTargetMissing" xml:space="preserve">
     <value>Der Resolver der Datenschicht '{0}' hat kein Ziel zurückgegeben (SPO1173).</value>
@@ -960,5 +960,8 @@
   </data>
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Beim Klonen von '{0}' muss SpoCloneOptions.{1} einen gültigen Anwendungsschlüssel liefern (SPO1635).</value>
+  </data>
+  <data name="InvalidObjectHandle" xml:space="preserve">
+    <value>Das Objekthandle ist ungültig oder bezeichnet keine Klasse und keinen Schlüssel in diesem Modell (SPO1633).</value>
   </data>
 </root>

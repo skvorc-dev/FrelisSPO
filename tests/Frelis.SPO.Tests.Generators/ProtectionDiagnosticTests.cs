@@ -38,17 +38,17 @@ public sealed class ProtectionDiagnosticTests
     {
         "SPO0108" => Source(ToCustomer + "[SpoGdpr] public new Guid Id { get; set; }"),
         "SPO0109" => Source("[SpoField(1), SpoAssociation(\"Of\"), SpoGdpr] public partial Customer? Customer { get; set; }"),
-        "SPO0110" => Source(ToCustomer + "[SpoField(2), SpoSequential, SpoPrivacy] public partial long Number { get; set; }"),
-        "SPO0111" => Source("[SpoField(1), SpoPrivacy] public partial TimeOnly Opens { get; set; }"),
-        "SPO0112" => Source("[SpoField(1), SpoPrivacy(Searchable = true, Normalize = SpoNormalize.Trim)] public partial int Badge { get; set; }"),
-        "SPO0113" => Source(ToCustomer + "[SpoField(2), SpoGdpr, SpoPrivacy] public partial string? Note { get; set; }"),
-        "SPO0114" => Source("[SpoField(1), SpoPrivacy(Retain = true)] public partial string? Note { get; set; }"),
+        "SPO0110" => Source(ToCustomer + "[SpoField(2), SpoSequential, SpoPrivacy] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }"),
+        "SPO0111" => Source("[SpoField(1), SpoPrivacy] public TimeOnly Opens { get => field; set => SetPropertyValue(nameof(Opens), ref field, value); }"),
+        "SPO0112" => Source("[SpoField(1), SpoPrivacy(Searchable = true, Normalize = SpoNormalize.Trim)] public int Badge { get => field; set => SetPropertyValue(nameof(Badge), ref field, value); }"),
+        "SPO0113" => Source(ToCustomer + "[SpoField(2), SpoGdpr, SpoPrivacy] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0114" => Source("[SpoField(1), SpoPrivacy(Retain = true)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
         "SPO0115" => Source("", others: "[SpoDataSubject] public class Visitor { }"),
-        "SPO0116" => Source(ToCustomer + "[SpoField(2), SpoGdpr(SubjectVia = \"Buyer\")] public partial string? Note { get; set; }"),
-        "SPO0117" => Source("[SpoField(1), SpoPrivacy] public partial string? Note { get; set; }", "[SpoIndex(nameof(Note))]"),
-        "SPO0118" => Source("[SpoField(1), SpoGdpr] public partial string? Note { get; set; }"),
+        "SPO0116" => Source(ToCustomer + "[SpoField(2), SpoGdpr(SubjectVia = \"Buyer\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0117" => Source("[SpoField(1), SpoPrivacy] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }", "[SpoIndex(nameof(Note))]"),
+        "SPO0118" => Source("[SpoField(1), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
         "SPO0119" => Source(ToCustomer + "[SpoField(2), SpoAssociation(\"Pays\")] public partial Customer? Payer { get; set; }\n"
-            + "[SpoField(3), SpoGdpr] public partial string? Note { get; set; }"),
+            + "[SpoField(3), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
         _ => throw new ArgumentOutOfRangeException(nameof(id)),
     };
 
@@ -116,9 +116,9 @@ public sealed class ProtectionDiagnosticTests
     }
 
     [Theory]
-    [InlineData("[SpoField(1), SpoPrivacy] public partial int Year { get; set; }\n[SpoField(2), SpoSequential(SeriesBy = [nameof(Year)])] public partial long Number { get; set; }")]
-    [InlineData("[SpoField(1), SpoPrivacy] public partial int Year { get; set; }\n[SpoField(2), SpoSequential(SeriesBy = [nameof(Year)])] public partial long First { get; set; }\n"
-        + "[SpoField(3), SpoSequential(SeriesBy = [nameof(Year)])] public partial long Second { get; set; }")]
+    [InlineData("[SpoField(1), SpoPrivacy] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }\n[SpoField(2), SpoSequential(SeriesBy = [nameof(Year)])] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }")]
+    [InlineData("[SpoField(1), SpoPrivacy] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }\n[SpoField(2), SpoSequential(SeriesBy = [nameof(Year)])] public long First { get => field; set => SetPropertyValue(nameof(First), ref field, value); }\n"
+        + "[SpoField(3), SpoSequential(SeriesBy = [nameof(Year)])] public long Second { get => field; set => SetPropertyValue(nameof(Second), ref field, value); }")]
     public void ASeriesFieldCannotBeProtected(string members)
     {
         var found = Run(Source(members)).Where(d => d.Id == "SPO0110").ToList();
@@ -131,8 +131,8 @@ public sealed class ProtectionDiagnosticTests
     public void AnInheritedSeriesFieldCannotBeProtected()
     {
         var source = Usings + $$"""
-            [SpoBaseClass] public abstract partial class Dated : SPOBaseObject { [SpoField(1), SpoPrivacy] public partial int Year { get; set; } }
-            [SpoEntity("{{Id(1)}}")] public partial class Invoice : Dated { [SpoField(2), SpoSequential(SeriesBy = [nameof(Year)])] public partial long Number { get; set; } }
+            [SpoBaseClass] public abstract partial class Dated : SPOBaseObject { [SpoField(1), SpoPrivacy] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); } }
+            [SpoEntity("{{Id(1)}}")] public partial class Invoice : Dated { [SpoField(2), SpoSequential(SeriesBy = [nameof(Year)])] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } }
             """;
 
         Assert.Contains("Invoice.Year", Single(source, "SPO0110").GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
@@ -163,7 +163,7 @@ public sealed class ProtectionDiagnosticTests
     public void AnUnknownSubjectViaIsReported(string via)
     {
         var source = Source(ToCustomer + "[SpoField(2), SpoAssociation(\"At\")] public partial Place? Place { get; set; }\n"
-            + $"[SpoField(3), SpoGdpr(SubjectVia = \"{via}\")] public partial string? Note {{ get; set; }}",
+            + $"[SpoField(3), SpoGdpr(SubjectVia = \"{via}\")] public string? Note {{ get => field; set => SetPropertyValue(nameof(Note), ref field, value); }}",
             others: $"[SpoEntity(\"{Id(3)}\")] public partial class Place : SPOBaseObject {{ }}");
 
         Assert.Equal("SPO0116", Assert.Single(Run(source)).Id);
@@ -173,7 +173,7 @@ public sealed class ProtectionDiagnosticTests
     public void ASubjectViaThatStillHasTwoPathsIsAmbiguous()
     {
         var source = Source(
-            "[SpoField(1), SpoAssociation(\"At\")] public partial Order? Order { get; set; }\n[SpoField(2), SpoGdpr(SubjectVia = nameof(Order))] public partial string? Note { get; set; }",
+            "[SpoField(1), SpoAssociation(\"At\")] public partial Order? Order { get; set; }\n[SpoField(2), SpoGdpr(SubjectVia = nameof(Order))] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }",
             others: $$"""
             [SpoEntity("{{Id(3)}}")]
             public partial class Order : SPOBaseObject
@@ -194,7 +194,7 @@ public sealed class ProtectionDiagnosticTests
             public partial class Employee : SPOBaseObject
             {
                 [SpoField(1), SpoAssociation("Manages")] public partial Employee? Manager { get; set; }
-                [SpoField(2), SpoGdpr(SubjectVia = nameof(Manager))] public partial string? Note { get; set; }
+                [SpoField(2), SpoGdpr(SubjectVia = nameof(Manager))] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
             }
             """;
 
@@ -204,7 +204,7 @@ public sealed class ProtectionDiagnosticTests
     [Fact]
     public void AFourthReferenceIsNoPath()
     {
-        var source = Source("[SpoField(1), SpoAssociation(\"a\")] public partial A? A { get; set; }\n[SpoField(2), SpoGdpr] public partial string? Note { get; set; }",
+        var source = Source("[SpoField(1), SpoAssociation(\"a\")] public partial A? A { get; set; }\n[SpoField(2), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }",
             others: $$"""
             [SpoEntity("{{Id(3)}}")] public partial class A : SPOBaseObject { [SpoField(1), SpoAssociation("b")] public partial B? B { get; set; } }
             [SpoEntity("{{Id(4)}}")] public partial class B : SPOBaseObject { [SpoField(1), SpoAssociation("c")] public partial C? C { get; set; } }
@@ -224,7 +224,7 @@ public sealed class ProtectionDiagnosticTests
 
     private static string Documents(string parentMembers, string childMembers) => Usings + $$"""
         [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Customer : SPOBaseObject { }
-        [SpoEntity("{{Id(2)}}")] public partial class Document : SPOBaseObject { {{parentMembers}} [SpoField(1), SpoGdpr] public partial string? Note { get; set; } }
+        [SpoEntity("{{Id(2)}}")] public partial class Document : SPOBaseObject { {{parentMembers}} [SpoField(1), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } }
         [SpoEntity("{{Id(3)}}"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class Invoice : Document { {{childMembers}} }
         """;
 
@@ -251,7 +251,7 @@ public sealed class ProtectionDiagnosticTests
     [Fact]
     public void AnIndexOnASearchableAndAPlainFieldIsAccepted()
     {
-        var source = Source("[SpoField(1), SpoPrivacy(Searchable = true)] public partial string? Code { get; set; }\n[SpoField(2)] public partial int Year { get; set; }",
+        var source = Source("[SpoField(1), SpoPrivacy(Searchable = true)] public string? Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }\n[SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }",
             "[SpoIndex(nameof(Year), nameof(Code))]");
 
         Assert.DoesNotContain(Run(source), d => d.Id == "SPO0117");

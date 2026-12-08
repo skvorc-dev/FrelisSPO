@@ -8,9 +8,9 @@ namespace Frelis.SPO.Abstractions.Files;
 [SpoEntity("01a24576-72f0-7314-9627-0f19d5811dec", Table = "spo_file_content")]
 internal sealed partial class SpoFileContent : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial Guid FileId { get; set; }
+    [SpoField(1)] public Guid FileId { get => field; set => SetPropertyValue(nameof(FileId), ref field, value); }
 
-    [SpoField(2)] public partial int Seq { get; set; }
+    [SpoField(2)] public int Seq { get => field; set => SetPropertyValue(nameof(Seq), ref field, value); }
 
-    [SpoField(3)] public partial byte[] Data { get; set; }
+    [SpoField(3)] public byte[] Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); } = null!;
 }

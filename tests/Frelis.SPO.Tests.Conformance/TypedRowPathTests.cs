@@ -16,27 +16,27 @@ public enum TrLevel { Low = 1, High = 2 }
 [SpoEntity("7d2f3a4b-5c6e-4f70-8b9c-0d1e2f3a4b01")]
 public partial class TrItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
-    [SpoField(3)] public partial long? Big { get; set; }
-    [SpoField(4)][SpoPrecision(18, 4)] public partial decimal Price { get; set; }
-    [SpoField(5)] public partial double Ratio { get; set; }
-    [SpoField(6)] public partial bool Flag { get; set; }
-    [SpoField(7)] public partial Guid Ref { get; set; }
-    [SpoField(8)] public partial DateTime? When { get; set; }
-    [SpoField(9)] public partial DateOnly Day { get; set; }
-    [SpoField(10)] public partial TimeOnly At { get; set; }
-    [SpoField(11)] public partial DateTimeOffset Stamp { get; set; }
-    [SpoField(12)] public partial byte[]? Data { get; set; }
-    [SpoField(13)] public partial TrLevel Level { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(3)] public long? Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+    [SpoField(4)][SpoPrecision(18, 4)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(5)] public double Ratio { get => field; set => SetPropertyValue(nameof(Ratio), ref field, value); }
+    [SpoField(6)] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(7)] public Guid Ref { get => field; set => SetPropertyValue(nameof(Ref), ref field, value); }
+    [SpoField(8)] public DateTime? When { get => field; set => SetPropertyValue(nameof(When), ref field, value); }
+    [SpoField(9)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(10)] public TimeOnly At { get => field; set => SetPropertyValue(nameof(At), ref field, value); }
+    [SpoField(11)] public DateTimeOffset Stamp { get => field; set => SetPropertyValue(nameof(Stamp), ref field, value); }
+    [SpoField(12)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }
+    [SpoField(13)] public TrLevel Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 }
 
 // A sealed class: its generated ReadOwn, WriteOwn and ReadKey are private, reached only through the metadata's delegates.
 [SpoEntity("7d2f3a4b-5c6e-4f70-8b9c-0d1e2f3a4b02")]
 public sealed partial class TrNote : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
-    [SpoField(2)] public partial int Score { get; set; }
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
+    [SpoField(2)] public int Score { get => field; set => SetPropertyValue(nameof(Score), ref field, value); }
 }
 
 // A hand-written setter that names its backing field: the generated row code assigns and reads the field directly (D-76), so the getter

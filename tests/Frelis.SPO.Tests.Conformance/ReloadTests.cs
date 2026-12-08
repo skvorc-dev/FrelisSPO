@@ -32,8 +32,8 @@ public static class RlScript
 [SpoEntity("1b207a8c-70fe-4f18-9acf-255f6bd4232e")]
 public partial class RlItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 
     protected override void OnLoading()
     {
@@ -50,7 +50,7 @@ public partial class RlItem : SPOBaseObject
 [SpoEntity("ee1829c8-b2ff-4422-868f-7ce6ffd2722f")]
 public partial class RlTag : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class ReloadModule : ISpoModule

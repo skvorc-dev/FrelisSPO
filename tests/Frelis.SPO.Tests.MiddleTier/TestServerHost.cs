@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Frelis.SPO.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -73,7 +74,7 @@ internal sealed class TestServerHost : IAsyncDisposable
             EnvironmentName = environment,
             Args = ["--hostBuilder:reloadConfigOnChange=false"],
         });
-        builder.WebHost.UseTestServer();
+        builder.WebHost.UseTestServer().UseTestRequestScopes();
         builder.Logging.ClearProviders();
         if (addSpo)
             builder.Services.AddSpo(definition ?? MiddleTierModel.Definition(requestLog, clock), o =>

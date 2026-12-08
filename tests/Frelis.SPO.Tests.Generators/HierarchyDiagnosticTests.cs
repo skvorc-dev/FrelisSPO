@@ -10,7 +10,7 @@ public sealed class HierarchyDiagnosticTests
     private const string RootId = "3f2504e0-4f89-11d3-9a0c-0305e82c3601";
     private const string ChildId = "3f2504e0-4f89-11d3-9a0c-0305e82c3602";
 
-    private static string Root(string body = "") => $"[SpoEntity(\"{RootId}\")] public partial class Root : SPOBaseObject {{ [SpoField(1)] public partial int A {{ get; set; }} {body} }}\n";
+    private static string Root(string body = "") => $"[SpoEntity(\"{RootId}\")] public partial class Root : SPOBaseObject {{ [SpoField(1)] public int A {{ get => field; set => SetPropertyValue(nameof(A), ref field, value); }} {body} }}\n";
 
     [Fact]
     public void ADerivedClassWithoutAMappingModeIsReportedAndNothingIsGeneratedForIt()
@@ -42,7 +42,7 @@ public sealed class HierarchyDiagnosticTests
         // Card P1.F2b.10: the root decides for its hierarchy; a derived class's reference to a company-owned class is not SPO0069.
         const string grandChildId = "3f2504e0-4f89-11d3-9a0c-0305e82c3603";
         var run = GeneratorHarness.Run(Usings
-            + $"[SpoCompanyOwned, SpoEntity(\"{RootId}\")] public partial class Root : SPOBaseObject {{ [SpoField(1)] public partial int A {{ get; set; }} }}\n"
+            + $"[SpoCompanyOwned, SpoEntity(\"{RootId}\")] public partial class Root : SPOBaseObject {{ [SpoField(1)] public int A {{ get => field; set => SetPropertyValue(nameof(A), ref field, value); }} }}\n"
             + $"[SpoCompanyOwned, SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3604\")] public partial class Other : SPOBaseObject {{ [SpoAssociation(\"Other-Children\")] public partial SpoCollection<Child> Children {{ get; }} }}\n"
             + $"[SpoEntity(\"{ChildId}\"), SpoMapInheritance(SpoInheritance.OwnTable)] public partial class Child : Root {{ [SpoField(2), SpoAssociation(\"Other-Children\")] public partial Other? Other {{ get; set; }} }}\n"
             + $"[SpoEntity(\"{grandChildId}\"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class GrandChild : Child {{ }}");
@@ -56,7 +56,7 @@ public sealed class HierarchyDiagnosticTests
     [Fact]
     public void AFieldNumberOfTheParentChainClashesInOneCompilation()
     {
-        var run = GeneratorHarness.Run(Usings + Root() + $"[SpoEntity(\"{ChildId}\"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class Child : Root {{ [SpoField(1)] public partial int B {{ get; set; }} }}");
+        var run = GeneratorHarness.Run(Usings + Root() + $"[SpoEntity(\"{ChildId}\"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class Child : Root {{ [SpoField(1)] public int B {{ get => field; set => SetPropertyValue(nameof(B), ref field, value); }} }}");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0080", diagnostic.Id);

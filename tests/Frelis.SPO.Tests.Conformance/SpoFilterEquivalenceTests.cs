@@ -25,34 +25,34 @@ public enum EqState
 [SpoEntity("2f0c8d6e-4b1a-4e7c-9a35-61d2b7e0c401")]
 public partial class EqCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>The row of the equivalence suite (card P1.F10.6b): every field kind a filter compares, nullable where it can be, every enum format.</summary>
 [SpoEntity("2f0c8d6e-4b1a-4e7c-9a35-61d2b7e0c402")]
 public partial class EqRow : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Tag { get; set; }
-    [SpoField(2)] public partial string Title { get; set; } = "";
-    [SpoField(3)] public partial string? Note { get; set; }
-    [SpoField(4)] public partial int Small { get; set; }
-    [SpoField(5)] public partial long? Big { get; set; }
-    [SpoField(6)] public partial double? Ratio { get; set; }
-    [SpoField(7), SpoPrecision(18, 2)] public partial decimal? Amount { get; set; }
-    [SpoField(8)] public partial DateTime? Moment { get; set; }
-    [SpoField(9)] public partial DateTimeOffset? Instant { get; set; }
-    [SpoField(10)] public partial DateOnly? OnDay { get; set; }
-    [SpoField(11)] public partial TimeOnly? AtTime { get; set; }
-    [SpoField(12)] public partial Guid Code { get; set; }
-    [SpoField(13)] public partial Guid? Branch { get; set; }
-    [SpoField(14)] public partial EqState State { get; set; }
-    [SpoField(15)] public partial EqState? MaybeState { get; set; }
-    [SpoField(16), SpoEnumFormat(SpoEnumFormat.TextCamelCase)] public partial EqState Camel { get; set; }
-    [SpoField(17), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public partial EqState? Pascal { get; set; }
-    [SpoField(18)] public partial bool Flag { get; set; }
-    [SpoField(19)] public partial bool? MaybeFlag { get; set; }
+    [SpoField(1)] public int Tag { get => field; set => SetPropertyValue(nameof(Tag), ref field, value); }
+    [SpoField(2)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(4)] public int Small { get => field; set => SetPropertyValue(nameof(Small), ref field, value); }
+    [SpoField(5)] public long? Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+    [SpoField(6)] public double? Ratio { get => field; set => SetPropertyValue(nameof(Ratio), ref field, value); }
+    [SpoField(7), SpoPrecision(18, 2)] public decimal? Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(8)] public DateTime? Moment { get => field; set => SetPropertyValue(nameof(Moment), ref field, value); }
+    [SpoField(9)] public DateTimeOffset? Instant { get => field; set => SetPropertyValue(nameof(Instant), ref field, value); }
+    [SpoField(10)] public DateOnly? OnDay { get => field; set => SetPropertyValue(nameof(OnDay), ref field, value); }
+    [SpoField(11)] public TimeOnly? AtTime { get => field; set => SetPropertyValue(nameof(AtTime), ref field, value); }
+    [SpoField(12)] public Guid Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+    [SpoField(13)] public Guid? Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); }
+    [SpoField(14)] public EqState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(15)] public EqState? MaybeState { get => field; set => SetPropertyValue(nameof(MaybeState), ref field, value); }
+    [SpoField(16), SpoEnumFormat(SpoEnumFormat.TextCamelCase)] public EqState Camel { get => field; set => SetPropertyValue(nameof(Camel), ref field, value); }
+    [SpoField(17), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public EqState? Pascal { get => field; set => SetPropertyValue(nameof(Pascal), ref field, value); }
+    [SpoField(18)] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(19)] public bool? MaybeFlag { get => field; set => SetPropertyValue(nameof(MaybeFlag), ref field, value); }
     [SpoField(20), SpoAssociation("EqRow-Customer")] public partial EqCustomer? Customer { get; set; }
-    [SpoField(21)] public partial byte[]? Blob { get; set; }
+    [SpoField(21)] public byte[]? Blob { get => field; set => SetPropertyValue(nameof(Blob), ref field, value); }
 }
 
 public sealed class SpoFilterEquivalenceModule : ISpoModule

@@ -13,9 +13,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0195f0a2-0000-7000-8000-000000000321")]
 public partial class CloneDocument : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial byte[]? Data { get; set; }
-    [SpoField(3), SpoNotCloned] public partial string DraftLabel { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }
+    [SpoField(3), SpoNotCloned] public string DraftLabel { get => field; set => SetPropertyValue(nameof(DraftLabel), ref field, value); } = "";
     [SpoField(4), SpoAssociation("CloneDocument-Category")] public partial CloneCategory? Category { get; set; }
     [SpoAssociation("CloneDocument-Tag")] public partial SpoCollection<CloneTag> Tags { get; }
 
@@ -25,27 +25,27 @@ public partial class CloneDocument : SPOBaseObject
 [SpoEntity("0195f0a2-0000-7000-8000-000000000324"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class CloneDetailedDocument : CloneDocument
 {
-    [SpoField(5)] public partial int Pages { get; set; }
+    [SpoField(5)] public int Pages { get => field; set => SetPropertyValue(nameof(Pages), ref field, value); }
 }
 
 [SpoEntity("0195f0a2-0000-7000-8000-000000000322")]
 public partial class CloneCategory : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoAssociation("CloneDocument-Category")] public partial SpoCollection<CloneDocument> Documents { get; }
 }
 
 [SpoEntity("0195f0a2-0000-7000-8000-000000000323")]
 public partial class CloneTag : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoAssociation("CloneDocument-Tag")] public partial SpoCollection<CloneDocument> Documents { get; }
 }
 
 [SpoEntity("0195f0a2-0000-7000-8000-000000000325")]
 public partial class CloneKeyRoot : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoAssociation("CloneKeyRoot-Child"), SpoAggregated] public partial SpoCollection<CloneKeyChild> Children { get; }
     [SpoAssociation("CloneKeyRoot-Note"), SpoAggregated] public partial SpoCollection<CloneKeyNote> Notes { get; }
 }

@@ -13,14 +13,14 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3d3-8c42-7f51-a074-9e1d5c6f7a01")]
 public partial class StmOwner : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("0199e3d3-8c42-7f51-a074-9e1d5c6f7a02")]
 public partial class StmRow : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Value { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
     [SpoField(3), SpoAssociation("StmRow-Owner")] public partial StmOwner? Owner { get; set; }
 }
 

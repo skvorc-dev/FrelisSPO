@@ -78,7 +78,7 @@ public sealed class UntrackedSetterAnalyzerTests
     {
         var diagnostic = Assert.Single(await AnalyzeAsync(Entity("[SpoField(1)] public string Name { get; set; } = \"\";")));
         Assert.Contains("'Customer.Name'", diagnostic.GetMessage());
-        Assert.Contains("partial", diagnostic.GetMessage());
+        Assert.Contains("SetPropertyValue", diagnostic.GetMessage());
     }
 
     [Fact]

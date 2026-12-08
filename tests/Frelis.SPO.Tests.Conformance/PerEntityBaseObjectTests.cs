@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoSoftDelete(false)]
 public partial class Gizmo : SPOBaseObject
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("b1a2c3d4-0002-4000-8000-000000000002")]
@@ -21,13 +21,13 @@ public partial class Gizmo : SPOBaseObject
 [SpoVersioning(true)]
 public partial class Sprocket : SPOBaseObject
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("b1a2c3d4-0003-4000-8000-000000000003")]
 public partial class Widget : SPOBaseObject
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("b1a2c3d4-0004-4000-8000-000000000004")]
@@ -38,7 +38,7 @@ public partial class Bolt : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("b1a2c3d4-0005-4000-8000-000000000005")]
@@ -48,7 +48,7 @@ public partial class Nut : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class PerEntityModule : ISpoModule

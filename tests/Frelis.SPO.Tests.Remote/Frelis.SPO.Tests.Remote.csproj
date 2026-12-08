@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../Shared/TestServerRequestScopes.cs" Link="TestServerRequestScopes.cs" />
     <PackageReference Include="xunit" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />

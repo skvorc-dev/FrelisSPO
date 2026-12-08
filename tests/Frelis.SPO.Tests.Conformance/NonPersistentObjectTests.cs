@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoNonPersistent]
 public partial class NpNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
     [SpoField(2), SpoAssociation("NpNote-Invoice")] public partial NcInvoice? Invoice { get; set; }
 
     protected override void OnSaving(SpoSavingContext save)

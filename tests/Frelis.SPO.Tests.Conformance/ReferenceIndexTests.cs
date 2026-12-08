@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5a1d3c20-7e11-4b0a-9c01-2d3e4f506a01")]
 public partial class RxParent : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A child whose code is unique per parent among the rows that are not soft-deleted: a reference as an index member.</summary>
@@ -22,7 +22,7 @@ public partial class RxParent : SPOBaseObject
 public partial class RxContact : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("RxParent-RxContact")] public partial RxParent? Parent { get; set; }
-    [SpoField(2)] public partial int Code { get; set; }
+    [SpoField(2)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
 }
 
 /// <summary>A child with a plain declared index that starts with the reference: it serves the child list, so no second index is made.</summary>
@@ -31,7 +31,7 @@ public partial class RxContact : SPOBaseObject
 public partial class RxCovered : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("RxParent-RxCovered")] public partial RxParent? Parent { get; set; }
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 /// <summary>A child that opted out of the default index.</summary>
@@ -55,7 +55,7 @@ public partial class RxKeyed : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("RxParent-RxKeyed")] public partial RxParent? Parent { get; set; }
     [SpoKeyOf(nameof(Parent))] public partial Guid? ParentId { get; }
-    [SpoField(2)] public partial int Code { get; set; }
+    [SpoField(2)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
 }
 
 public sealed class ReferenceIndexModule : ISpoModule

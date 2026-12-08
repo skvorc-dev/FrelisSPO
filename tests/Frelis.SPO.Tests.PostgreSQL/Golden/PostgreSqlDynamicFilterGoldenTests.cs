@@ -11,6 +11,10 @@ public sealed class PostgreSqlDynamicFilterGoldenTests
     private static readonly Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider Provider = new(Npgsql.NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Timeout=1"));
 
     [Fact]
+    public void ArithmeticAndComputedGroupKeysMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("query-arithmetic", DynamicFilterGolden.RenderArithmetic(Renderer, PostgreSqlDialect.Instance, Provider));
+
+    [Fact]
     public void ScalarFunctionsMatchTheGoldenFile() =>
         GoldenSql.VerifyText("query-functions", DynamicFilterGolden.RenderScalarFunctions(Renderer, PostgreSqlDialect.Instance, Provider));
 

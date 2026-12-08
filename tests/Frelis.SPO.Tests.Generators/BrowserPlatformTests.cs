@@ -85,6 +85,7 @@ public sealed class BrowserPlatformTests
     [InlineData("_ = space.GetObjectByKey<Item>(System.Guid.Empty);", "space.GetObjectByKey<Item>(System.Guid.Empty)")]
     [InlineData("_ = space.FindObject<Item>(i => i.IsDeleted);", "space.FindObject<Item>(i => i.IsDeleted)")]
     [InlineData("_ = space.GetObject(item);", "space.GetObject(item)")]
+    [InlineData("_ = space.GetObjectByHandle(space.GetObjectHandle(item));", "space.GetObjectByHandle(space.GetObjectHandle(item))")]
     [InlineData("space.ExecuteInTransaction(_ => { });", "space.ExecuteInTransaction(_ => { })")]
     [InlineData("_ = space.ExecuteInTransaction(_ => 1);", "space.ExecuteInTransaction(_ => 1)")]
     public async Task ASyncDatabaseCallIsCa1416InAProjectThatSupportsTheBrowser(string call, string warned)
@@ -100,6 +101,8 @@ public sealed class BrowserPlatformTests
             _ = await space.GetObjectByKeyAsync<Item>(System.Guid.Empty);
             _ = await space.FindObjectAsync<Item>(i => i.IsDeleted);
             _ = await space.GetObjectAsync(item);
+            var handle = await space.GetObjectHandleAsync(item);
+            _ = await space.GetObjectByHandleAsync(handle);
             _ = space.CreateObject<Item>();
             space.Delete(item);
             space.Cancel();
@@ -124,7 +127,7 @@ public sealed class BrowserPlatformTests
 
         var marked = methods.Where(Marked).Select(m => m.Name).Distinct().Order(StringComparer.Ordinal).ToList();
 
-        Assert.Equal(["CheckNumbers", "Clone", "CommitChanges", "ExecuteInTransaction", "FindObject", "GetForUpdate", "GetObject", "GetObjectByKey", "GetObjectsByKey", "Load", "LoadDelayed", "Refresh", "ReloadObject", "SetNextNumber"], marked);
+        Assert.Equal(["CheckNumbers", "Clone", "CommitChanges", "Evaluate", "ExecuteInTransaction", "FindObject", "GetForUpdate", "GetObject", "GetObjectByHandle", "GetObjectByKey", "GetObjectsByKey", "Load", "LoadDelayed", "Refresh", "ReloadObject", "SetNextNumber"], marked);
         Assert.DoesNotContain(methods, m => Marked(m) && typeof(Task).IsAssignableFrom(m.ReturnType));
     }
 }

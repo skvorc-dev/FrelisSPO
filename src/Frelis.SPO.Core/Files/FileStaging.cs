@@ -29,9 +29,10 @@ internal static class FileStaging
     /// <summary>How the name of a temp file ends, in the moment it has one.</summary>
     internal const string Suffix = ".staged";
 
-    public static StagedContent Stage(Stream input, FileDescription description, FileLimits limits, FileStagingOptions options) =>
+    public static StagedContent Stage(Stream input, FileDescription description, FileLimits limits, FileStagingOptions options,
+        CancellationToken cancellationToken = default) =>
         // Safe: with async false nothing is awaited that is not already complete.
-        StageCoreAsync(false, input, description, limits, options, CancellationToken.None).GetAwaiter().GetResult();
+        StageCoreAsync(false, input, description, limits, options, cancellationToken).GetAwaiter().GetResult();
 
     public static Task<StagedContent> StageAsync(Stream input, FileDescription description, FileLimits limits, FileStagingOptions options,
         CancellationToken cancellationToken) =>

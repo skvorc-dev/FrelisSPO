@@ -152,6 +152,7 @@ internal static class Program
     private static void RunScenario(SpoModel model, string spaceConnectionString)
     {
         Guid id;
+        string handle;
         using (var space = OpenSpace(model, spaceConnectionString))
         {
             var now = DateTime.UtcNow;
@@ -166,12 +167,13 @@ internal static class Program
             space.Discard(copy);
             space.CommitChanges();
             id = customer.Id;
+            handle = space.GetObjectHandle(customer);
             Console.WriteLine($"Added    {customer.Id} {customer.Name}, tier {customer.Tier}, credit {customer.Credit}");
         }
 
         using (var reader = OpenSpace(model, spaceConnectionString))
         {
-            var customer = Load(reader, id);
+            var customer = (Customer)reader.GetObjectByHandle(handle)!;
             Console.WriteLine($"Read     {customer.Id} {customer.Name}, tier {customer.Tier}, credit {customer.Credit}, last order {customer.LastOrderAt:O}");
         }
 
@@ -240,10 +242,12 @@ internal static class Program
             var matching = SpoFilter.FromLambda<Customer>(c => c.Name.Trim().Length >= 3);
             var byNormalizedName = summary.Query<Customer>().Where(matching).OrderBy(c => c.Name.ToUpperInvariant()).ToList();
             Console.WriteLine($"Names    {string.Join(", ", byNormalizedName.Select(c => c.Name))}");
-            var count = summary.Query<Customer>().Count();
+            var labels = summary.Query<Customer>().Select(c => new { Name = c.Name.Trim(), LabelWidth = c.Name.Length + 2 }).ToList();
+            Console.WriteLine($"Labels   {string.Join(", ", labels.Select(c => $"{c.Name} ({c.LabelWidth})"))}");
+            var count = summary.Evaluate<Customer, int>(matching, q => q.Count());
             var lines = summary.Query<Customer>().OrderBy(c => c.Name).Select(c => new CustomerLine(c.Name, c.Credit)).ToList();
             Console.WriteLine($"First    {first.Name}, the first Gold customer by name");
-            Console.WriteLine($"Count    {count} customers, soft-deleted ones left out");
+            Console.WriteLine($"Count    {count} visible customers match the filter");
             Console.WriteLine($"Lines    {string.Join("; ", lines.Select(l => $"{l.Name} {l.Credit}"))}");
         }
 

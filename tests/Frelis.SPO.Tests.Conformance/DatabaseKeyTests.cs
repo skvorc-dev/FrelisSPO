@@ -18,7 +18,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c21")]
 public partial class DkNote : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     public List<string> Seen { get; } = [];
 
@@ -40,7 +40,7 @@ public partial class DkTicket : SPOLiteObject<long>;
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c2f")]
 public partial class DkMarked : SPOObject<long>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class DkMarkedModule : ISpoModule

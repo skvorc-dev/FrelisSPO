@@ -15,51 +15,51 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f801"), SpoIndex(nameof(Number), Unique = true, Name = "ux_hs_document_number")]
 public abstract partial class HsDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class with a required text: its column in the root table is nullable, so the save checks it.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f802"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HsInvoice : HsDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 
-    [SpoField(5), SpoMaxLength(40)] public partial string Customer { get; set; } = "";
+    [SpoField(5), SpoMaxLength(40)] public string Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = "";
 }
 
 /// <summary>A second parent-table class of the root table: with the root and the invoice, three classes share it.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f803"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HsReceipt : HsDocument
 {
-    [SpoField(6)] public partial int Amount { get; set; }
+    [SpoField(6)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 /// <summary>A class with its own table, joined to the root row by its id.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f804"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HsCreditNote : HsDocument
 {
-    [SpoField(3), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class under the own-table class: its column joins the credit note's table, the nearest that has one.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f805"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HsPartialCredit : HsCreditNote
 {
-    [SpoField(4)] public partial int Share { get; set; }
+    [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 
 /// <summary>A lite root (no version, no soft delete): its delete removes the rows at once.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f806")]
 public abstract partial class HsTask : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 /// <summary>An own-table class of the lite root.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f807"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HsReview : HsTask
 {
-    [SpoField(2)] public partial int Score { get; set; }
+    [SpoField(2)] public int Score { get => field; set => SetPropertyValue(nameof(Score), ref field, value); }
 }
 
 public sealed class HierarchySaveModule : ISpoModule

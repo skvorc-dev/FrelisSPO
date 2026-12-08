@@ -17,7 +17,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0021")]
 public partial class WcDoc : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(2), SpoDelayed] public partial string? Body { get; set; }
 
     protected override void OnSavingServer(SpoSavingContext save) => Title = Title.ToUpperInvariant();

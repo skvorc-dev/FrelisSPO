@@ -13,9 +13,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8c2f4a6e-1b3d-4e5f-9a7b-2c4e6f8a0b31")]
 public partial class AuditRow : SPOBaseObject
 {
-    [SpoField(1)] public partial string Subject { get; set; } = "";
-    [SpoField(2)] public partial string Action { get; set; } = "";
-    [SpoField(3)] public partial string Who { get; set; } = "";
+    [SpoField(1)] public string Subject { get => field; set => SetPropertyValue(nameof(Subject), ref field, value); } = "";
+    [SpoField(2)] public string Action { get => field; set => SetPropertyValue(nameof(Action), ref field, value); } = "";
+    [SpoField(3)] public string Who { get => field; set => SetPropertyValue(nameof(Who), ref field, value); } = "";
 }
 
 public sealed class SaveHookModule : ISpoModule

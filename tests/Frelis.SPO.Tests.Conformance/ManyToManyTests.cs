@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("ad6c7f45-80c1-4ca3-9eb5-b07182930e01")]
 public partial class MmPost : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     [SpoAssociation("MmPost-Tags")] public partial SpoCollection<MmTag> Tags { get; }
 }
@@ -24,7 +24,7 @@ public partial class MmPost : SPOBaseObject
 [SpoEntity("ad6c7f45-80c1-4ca3-9eb5-b07182930e02")]
 public partial class MmTag : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MmPost-Tags")] public partial SpoCollection<MmPost> Posts { get; }
 }
@@ -33,7 +33,7 @@ public partial class MmTag : SPOBaseObject
 [SpoEntity("ad6c7f45-80c1-4ca3-9eb5-b07182930e03")]
 public partial class MmRoom : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MmRoom-Guests")] public partial SpoCollection<MmGuest> Guests { get; }
 }
@@ -41,7 +41,7 @@ public partial class MmRoom : SPOLiteObject<int>
 [SpoEntity("ad6c7f45-80c1-4ca3-9eb5-b07182930e04")]
 public partial class MmGuest : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MmRoom-Guests")] public partial SpoCollection<MmRoom> Rooms { get; }
 }

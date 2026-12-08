@@ -18,10 +18,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Reads)]
 public sealed partial class AuditReadDoc : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoGdpr] public partial string Secret { get; set; } = "";
-    [SpoField(3), SpoAuditMask] public partial string Card { get; set; } = "";
-    [SpoField(4)] public partial string Restricted { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoGdpr] public string Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
+    [SpoField(3), SpoAuditMask] public string Card { get => field; set => SetPropertyValue(nameof(Card), ref field, value); } = "";
+    [SpoField(4)] public string Restricted { get => GetPropertyValue(nameof(Restricted), ref field); set => SetPropertyValue(nameof(Restricted), ref field, value); } = "";
 
     [SpoAssociation("DocLines"), SpoAggregated]
     public partial SpoCollection<AuditReadDocLine> Lines { get; }
@@ -31,7 +31,7 @@ public sealed partial class AuditReadDoc : SPOBaseObject
 [SpoAudit(SpoAuditLevel.Values)]
 public sealed partial class AuditReadDocLine : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(2)]
     [SpoAssociation("DocLines")]

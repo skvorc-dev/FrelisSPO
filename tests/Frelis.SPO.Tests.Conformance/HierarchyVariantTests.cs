@@ -25,9 +25,9 @@ internal static class HvLog
 [SpoEntity("8e4f0b21-6c3d-4f72-a08b-2d3e4f5a6b01")]
 public partial class HvDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 
-    [SpoField(2), SpoMaxLength(40)] public partial string Note { get; set; } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -40,9 +40,9 @@ public partial class HvDocument : SPOBaseObject
 [SpoEntity("8e4f0b21-6c3d-4f72-a08b-2d3e4f5a6b02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HvInvoice : HvDocument
 {
-    [SpoField(3)] public partial int Total { get; set; }
+    [SpoField(3)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 
-    [SpoField(4), SpoSequential] public partial long Serial { get; set; }
+    [SpoField(4), SpoSequential] public long Serial { get => field; set => SetPropertyValue(nameof(Serial), ref field, value); }
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -59,9 +59,9 @@ public partial class HvInvoice : HvDocument
 [SpoEntity("8e4f0b21-6c3d-4f72-a08b-2d3e4f5a6b03"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HvCredit : HvDocument
 {
-    [SpoField(5), SpoMaxLength(60)] public partial string Reason { get; set; } = "";
+    [SpoField(5), SpoMaxLength(60)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 
-    [SpoField(6), SpoSequential] public partial long Slip { get; set; }
+    [SpoField(6), SpoSequential] public long Slip { get => field; set => SetPropertyValue(nameof(Slip), ref field, value); }
 
     /// <summary>The server hook of the child changes a column of the root's table and one of its own, inside the commit's transaction.</summary>
     protected override void OnSavingServer(SpoSavingContext save)

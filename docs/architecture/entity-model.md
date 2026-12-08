@@ -53,11 +53,12 @@ the fields Frelis SPO fills get no public setter; a chosen key goes through `Cre
 | Style | How | Status |
 |---|---|---|
 | `field` keyword or backing field (the usual style) | The setter calls `SetPropertyValue(nameof(X), ref field, value)` | Available |
-| No backing field | `GetPropertyValue` / `SetPropertyValue` | Available (generator and unit tests; no ObjectSpace round-trip test yet) |
+| No backing field | `GetPropertyValue` / `SetPropertyValue` | Available |
 | Delayed | `[SpoDelayed]` on a generated `partial` property: left out of the default select, loaded on first read | Experimental |
 
-A hand-written `[SpoField]` setter that never calls `SetPropertyValue` is a build error (SPO0042). How a change is
-noticed is on the [tracking](tracking.md) page.
+A `[SpoField]` setter that never calls `SetPropertyValue` is a build error (`SPO0042`). A plain single-column
+value property that relies on a generated `partial` setter is a build error (`SPO0193`). See the
+[tracking guide](../../site/tracking.md) for setter examples.
 
 **Notifications.** Every entity raises `PropertyChanged` (Available). `PropertyChanging` and the `OnChanging` override
  are built and not yet declared. They notify; they do not veto. Rules belong in `OnSaving` with

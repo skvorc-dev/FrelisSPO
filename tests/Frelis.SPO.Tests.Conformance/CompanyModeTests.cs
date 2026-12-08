@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5e01")]
 public partial class CmCustomer : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("CmCustomer-Country")] public partial CmCountry? Country { get; set; }
 }
 
@@ -24,7 +24,7 @@ public partial class CmCustomer : SPOLiteObject<int>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5e02")]
 public partial class CmCountry : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A company-owned invoice: a customer, aggregated lines and tags linked many-to-many.</summary>
@@ -32,8 +32,8 @@ public partial class CmCountry : SPOLiteObject<int>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5e03")]
 public partial class CmInvoice : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(3), SpoAssociation("CmInvoice-Customer")] public partial CmCustomer? Customer { get; set; }
     [SpoField(4), SpoAssociation("CmInvoice-Note"), SpoAggregated] public partial CmNote? Note { get; set; }
 
@@ -46,7 +46,7 @@ public partial class CmInvoice : SPOLiteObject<int>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5e04")]
 public partial class CmLine : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Amount { get; set; }
+    [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(2), SpoAssociation("CmLine-Invoice")] public partial CmInvoice? Invoice { get; set; }
 }
 
@@ -56,7 +56,7 @@ public partial class CmLine : SPOLiteObject<int>
 [SpoMaxLength(40)]
 public partial class CmTag : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("CmInvoice-Tags")] public partial SpoCollection<CmInvoice> Invoices { get; }
 }
@@ -66,7 +66,7 @@ public partial class CmTag : SPOLiteObject<string>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5e06")]
 public partial class CmNote : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoAssociation("CmInvoice-Note")] public partial SpoCollection<CmInvoice> Invoices { get; }
 }
@@ -182,6 +182,20 @@ public abstract class CompanyModeTests(ProviderFixture fixture) : ConformanceTes
         // A shared class is seen by every company.
         Assert.Equal(1, a.Query<CmCountry>().Count());
         Assert.Equal(1, b.Query<CmCountry>().Count());
+    }
+
+    [ConformanceFact]
+    public void AHandleFollowsTheReadersActiveCompanySet()
+    {
+        var model = Seeded(tenantMode: true);
+        using var a = Open(model, CompanyA);
+        using var b = Open(model, CompanyB);
+        using var both = Open(model, CompanyA, CompanyB);
+        var invoiceB = b.GetObjectByKey<CmInvoice>(11)!;
+        var handle = b.GetObjectHandle(invoiceB);
+        Assert.Null(a.GetObjectByHandle(handle));
+        Assert.Same(invoiceB, b.GetObjectByHandle(handle));
+        Assert.Equal(11, Assert.IsType<CmInvoice>(both.GetObjectByHandle(handle)).Id);
     }
 
     [ConformanceFact]

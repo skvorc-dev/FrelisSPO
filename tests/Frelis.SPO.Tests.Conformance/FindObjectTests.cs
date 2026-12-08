@@ -15,16 +15,16 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("e2003fe0-5191-4877-a3ed-0a0f7f457414")]
 public partial class FoItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
-    [SpoField(3)] public partial string? Note { get; set; }
-    [SpoField(4)] public partial bool Active { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(3)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(4)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
 }
 
 [SpoEntity("fb496702-e907-45b2-b723-52ba1d56de94")]
 public partial class FoCode : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class FindModule : ISpoModule

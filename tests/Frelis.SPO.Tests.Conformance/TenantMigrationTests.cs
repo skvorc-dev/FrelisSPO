@@ -19,7 +19,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoIndex(nameof(Declared))]
 public partial class TnLabel : SPOLiteObject<string>
 {
-    [SpoField(2), SpoMaxLength(442)] public partial string Declared { get; set; } = "";
+    [SpoField(2), SpoMaxLength(442)] public string Declared { get => field; set => SetPropertyValue(nameof(Declared), ref field, value); } = "";
 }
 
 public sealed class TenantLabelModule : ISpoModule

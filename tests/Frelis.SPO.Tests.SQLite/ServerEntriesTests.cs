@@ -16,10 +16,10 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c9a01")]
 public partial class SeCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     // Stored as text on SQLite, where it does not compare in SQL (D-46, D-67).
-    [SpoField(2)] public partial decimal Credit { get; set; }
+    [SpoField(2)] public decimal Credit { get => field; set => SetPropertyValue(nameof(Credit), ref field, value); }
 
     [SpoAssociation("SeOrder-Customer")] public partial SpoCollection<SeOrder> Orders { get; }
 }
@@ -27,14 +27,14 @@ public partial class SeCustomer : SPOLiteObject<Guid>
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c9a02")]
 public partial class SeOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(2), SpoAssociation("SeOrder-Customer")] public partial SeCustomer? Customer { get; set; }
 }
 
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c9a03")]
 public partial class SePost : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     [SpoAssociation("SePost-Tags")] public partial SpoCollection<SeTag> Tags { get; }
 }
@@ -42,7 +42,7 @@ public partial class SePost : SPOLiteObject<Guid>
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c9a04")]
 public partial class SeTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("SePost-Tags")] public partial SpoCollection<SePost> Posts { get; }
 }

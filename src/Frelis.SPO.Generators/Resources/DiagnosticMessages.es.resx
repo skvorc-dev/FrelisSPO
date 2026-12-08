@@ -248,7 +248,7 @@
     <value>Los cambios de una propiedad persistente no se registran</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Los cambios de '{0}.{1}' no se registran y nunca se guardan: haga la propiedad partial (una propiedad automática conserva su inicializador) o haga que su setter llame a SetPropertyValue para '{1}', por ejemplo SetPropertyValue(nameof({1}), ref field, value)</value>
+    <value>Los cambios de '{0}.{1}' no se registran ni se guardan: escriba un descriptor set que llame a SetPropertyValue para '{1}'</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock en un hook que no es un hook de guardado del servidor</value>
@@ -1128,5 +1128,11 @@
   </data>
   <data name="SPO0192_Message" xml:space="preserve">
     <value>La propiedad '{1}' de '{0}' es una clave y no puede declarar [SpoNotCloned].</value>
+  </data>
+  <data name="SPO0193_Title" xml:space="preserve">
+    <value>El descriptor set de una propiedad de valor simple debe escribirse de forma explícita</value>
+  </data>
+  <data name="SPO0193_Message" xml:space="preserve">
+    <value>Quite 'partial' de '{0}.{1}' y escriba {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

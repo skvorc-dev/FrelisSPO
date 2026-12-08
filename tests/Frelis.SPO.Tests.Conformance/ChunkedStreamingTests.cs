@@ -11,14 +11,14 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3e4-9d53-7a62-b185-af2e6d7a8b01")]
 public partial class CsOwner : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoAssociation("CsItem-Owner")] public partial SpoCollection<CsItem> Items { get; }
 }
 
 [SpoEntity("0199e3e4-9d53-7a62-b185-af2e6d7a8b02")]
 public partial class CsItem : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Qty { get; set; }
+    [SpoField(1)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
     [SpoField(2), SpoAssociation("CsItem-Owner")] public partial CsOwner? Owner { get; set; }
 }
 

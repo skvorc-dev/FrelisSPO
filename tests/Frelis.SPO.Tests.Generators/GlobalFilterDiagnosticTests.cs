@@ -15,7 +15,7 @@ public sealed class GlobalFilterDiagnosticTests
     private const string Active = "[SpoGlobalFilter(\"active\", CanIgnore = true)] public static SpoFilter ActiveOnly { get; } = SpoFilter.True;";
 
     private static string Item(params string[] members) =>
-        $"[SpoEntity(\"{ItemId}\")] public partial class Item : SPOBaseObject {{ [SpoField(1)] public partial bool IsActive {{ get; set; }} {string.Join(" ", members)} }}";
+        $"[SpoEntity(\"{ItemId}\")] public partial class Item : SPOBaseObject {{ [SpoField(1)] public bool IsActive {{ get => field; set => SetPropertyValue(nameof(IsActive), ref field, value); }} {string.Join(" ", members)} }}";
 
     private static GeneratorRun Run(string code) => GeneratorHarness.Run(Usings + code);
 

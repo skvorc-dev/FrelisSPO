@@ -52,9 +52,9 @@ public static class DhScript
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4001")]
 public partial class DhDoc : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Total { get; set; }
-    [SpoField(3)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save) => DhScript.Saving(this, Number, save);
 
@@ -67,8 +67,8 @@ public partial class DhDoc : SPOBaseObject
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4002")]
 public partial class DhItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     protected override void OnSaving(SpoSavingContext save) => DhScript.Saving(this, Label, save);
 
@@ -81,7 +81,7 @@ public partial class DhItem : SPOLiteObject<Guid>
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4003")]
 public partial class DhBoth : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Via { get; set; } = "";
+    [SpoField(1)] public string Via { get => field; set => SetPropertyValue(nameof(Via), ref field, value); } = "";
 
     protected override void OnSavingServer(SpoSavingContext save) => Via = "sync";
 
@@ -105,7 +105,7 @@ public partial class DhBoth : SPOLiteObject<Guid>
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4004")]
 public partial class DhAsyncDelete : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
@@ -117,7 +117,7 @@ public partial class DhAsyncDelete : SPOLiteObject<Guid>
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4005")]
 public partial class DhAsyncServer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Via { get; set; } = "";
+    [SpoField(1)] public string Via { get => field; set => SetPropertyValue(nameof(Via), ref field, value); } = "";
 
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
     {
@@ -131,7 +131,7 @@ public partial class DhAsyncServer : SPOLiteObject<Guid>
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4006")]
 public partial class DhFolder : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("DhNote-Folder")] public partial SpoCollection<DhNote> Notes { get; }
 
@@ -143,7 +143,7 @@ public partial class DhFolder : SPOLiteObject<Guid>
 [SpoEntity("a7c1e2f3-4b5d-4e6f-8a9b-0c1d2e3f4007")]
 public partial class DhNote : SPOLiteObject<Guid>
 {
-    [SpoField(2)] public partial string Text { get; set; } = "";
+    [SpoField(2)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("DhNote-Folder")] public partial DhFolder? Folder { get; set; }
 

@@ -13,35 +13,35 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fb01")]
 public partial class HtItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A middle class with two descendants: one in the root table, one with its own table.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fb02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HtBook : HtItem
 {
-    [SpoField(2)] public partial int Pages { get; set; }
+    [SpoField(2)] public int Pages { get => field; set => SetPropertyValue(nameof(Pages), ref field, value); }
 }
 
 /// <summary>A leaf under the middle class, stored in the root table.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fb03"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HtNovel : HtBook
 {
-    [SpoField(3), SpoMaxLength(40)] public partial string Genre { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Genre { get => field; set => SetPropertyValue(nameof(Genre), ref field, value); } = "";
 }
 
 /// <summary>A leaf under the middle class with its own table.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fb04"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HtManual : HtBook
 {
-    [SpoField(4)] public partial int Edition { get; set; }
+    [SpoField(4)] public int Edition { get => field; set => SetPropertyValue(nameof(Edition), ref field, value); }
 }
 
 /// <summary>A leaf beside the middle class, stored in the root table.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fb05"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HtTool : HtItem
 {
-    [SpoField(5)] public partial int Weight { get; set; }
+    [SpoField(5)] public int Weight { get => field; set => SetPropertyValue(nameof(Weight), ref field, value); }
 }
 
 public sealed class HierarchyTypeFilterModule : ISpoModule

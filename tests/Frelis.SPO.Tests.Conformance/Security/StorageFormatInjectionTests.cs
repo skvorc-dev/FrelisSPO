@@ -14,11 +14,11 @@ public enum Tint : byte { Gold = 1, Silver = 2 }
 [SpoEntity("e0b7c4d2-8a19-4f3e-b6d5-3c9a1f7e2d08")]
 public partial class FormatRecord : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial string? Note { get; set; }
-    [SpoField(3)] public partial Tint Tone { get; set; }
-    [SpoField(4)] public partial DateTimeOffset Seen { get; set; }
-    [SpoField(5)] public partial DateTime Due { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(3)] public Tint Tone { get => field; set => SetPropertyValue(nameof(Tone), ref field, value); }
+    [SpoField(4)] public DateTimeOffset Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+    [SpoField(5)] public DateTime Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
 }
 
 public sealed class FormatModule : ISpoModule

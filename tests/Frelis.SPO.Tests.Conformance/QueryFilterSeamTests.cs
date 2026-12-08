@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f01")]
 public partial class QfFolder : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("QfNote-Folder")] public partial SpoCollection<QfNote> Notes { get; }
 }
@@ -24,8 +24,8 @@ public partial class QfFolder : SPOObject<int>
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f02")]
 public partial class QfNote : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(3), SpoAssociation("QfNote-Folder")] public partial QfFolder? Folder { get; set; }
 
     [SpoAssociation("QfNote-Tags")] public partial SpoCollection<QfTag> Tags { get; }
@@ -36,7 +36,7 @@ public partial class QfNote : SPOObject<int>
 [SpoMaxLength(40)]
 public partial class QfTag : SPOLiteObject<string>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("QfNote-Tags")] public partial SpoCollection<QfNote> Notes { get; }
 }
@@ -45,7 +45,7 @@ public partial class QfTag : SPOLiteObject<string>
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f04")]
 public partial class QfOrder : SPOObject<int>
 {
-    [SpoField(1), SpoSequential] public partial long Number { get; set; }
+    [SpoField(1), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 public sealed class QueryFilterSeamModule : ISpoModule

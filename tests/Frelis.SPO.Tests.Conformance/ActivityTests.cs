@@ -14,15 +14,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a1301")]
 public partial class SpnOwner : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a1302")]
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class SpnItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(80)] public partial string Code { get; set; } = "";
-    [SpoField(2), SpoMaxLength(80)] public partial string? Note { get; set; }
+    [SpoField(1), SpoMaxLength(80)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(80)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
     [SpoField(3), SpoAssociation("SpnItem-Owner")] public partial SpnOwner? Owner { get; set; }
 }
 

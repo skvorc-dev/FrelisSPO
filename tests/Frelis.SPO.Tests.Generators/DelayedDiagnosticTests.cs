@@ -27,7 +27,7 @@ public sealed class DelayedDiagnosticTests
         [SpoEntity("{{Id2}}")]
         public partial class Maker : SPOLiteObject<int>
         {
-            [SpoField(1)] public partial string Name { get; set; } = "";
+            [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
         }
         public static class Probe { public static EntityMetadata Get() => Page.SpoMetadata; }
         """;
@@ -44,11 +44,11 @@ public sealed class DelayedDiagnosticTests
     }
 
     private const string Members = """
-        [SpoField(1)] public partial string Title { get; set; } = "";
+        [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
         [SpoField(2), SpoDelayed] public partial byte[]? Scan { get; set; }
         [SpoField(3), SpoDelayed] public partial string Text { get; set; } = "";
         [SpoField(4), SpoDelayed] public partial int? Pages { get; set; }
-        [SpoField(5)] public partial int Number { get; set; }
+        [SpoField(5)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
         """;
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class DelayedDiagnosticTests
     [Fact]
     public void OnIdItIsSpo0144()
     {
-        var diagnostic = Only(Source("[SpoField(1)] public partial string Title { get; set; } = \"\";\n[SpoDelayed] public new int Id { get; set; }"), "SPO0144");
+        var diagnostic = Only(Source("[SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = \"\";\n[SpoDelayed] public new int Id { get; set; }"), "SPO0144");
 
         Assert.Equal("SPO0144", diagnostic.Id);
         Assert.Contains("'Shop.Model.Page.Id'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
@@ -138,7 +138,7 @@ public sealed class DelayedDiagnosticTests
     {
         var member = id switch
         {
-            "SPO0144" => "[SpoField(1)] public partial string Title { get; set; } = \"\";\n[SpoDelayed] public new int Id { get; set; }",
+            "SPO0144" => "[SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = \"\";\n[SpoDelayed] public new int Id { get; set; }",
             "SPO0145" => "[SpoDelayed] public byte[]? Scan { get; set; }",
             "SPO0146" => "[SpoField(1), SpoDelayed, SpoAssociation(\"Page-Maker\")] public partial Maker? Maker { get; set; }",
             "SPO0147" => "[SpoField(1), SpoDelayed, SpoSequential] public partial int? Number { get; set; }",
@@ -166,7 +166,7 @@ public sealed class DelayedDiagnosticTests
             [SpoEntity("{{Id1}}")]
             public partial class Page : Audited
             {
-                [SpoField(1)] public partial string Title { get; set; } = "";
+                [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
             }
             """;
 

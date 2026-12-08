@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Changes)]
 public sealed partial class AuditOnBehalfItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class AuditOnBehalfModule : ISpoModule

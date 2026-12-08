@@ -14,20 +14,20 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000f11"), SpoDataSubject]
 public partial class DestPerson : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public partial string? Email { get; set; }
-    [SpoField(3), SpoGdpr(Retain = true, Searchable = true)] public partial int? Badge { get; set; }
-    [SpoField(4), SpoPrivacy] public partial string? Plain { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+    [SpoField(3), SpoGdpr(Retain = true, Searchable = true)] public int? Badge { get => field; set => SetPropertyValue(nameof(Badge), ref field, value); }
+    [SpoField(4), SpoPrivacy] public string? Plain { get => field; set => SetPropertyValue(nameof(Plain), ref field, value); }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000f12")]
 public partial class DestOrder : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("DestPerson-Orders")] public partial DestPerson? Person { get; set; }
-    [SpoField(2), SpoGdpr(Searchable = true)] public partial string? ContactEmail { get; set; }
-    [SpoField(3), SpoGdpr] public partial string? Note { get; set; }
-    [SpoField(4), SpoGdpr(Retain = true)] public partial string? CustomerName { get; set; }
-    [SpoField(5)] public partial string Title { get; set; } = "";
+    [SpoField(2), SpoGdpr(Searchable = true)] public string? ContactEmail { get => field; set => SetPropertyValue(nameof(ContactEmail), ref field, value); }
+    [SpoField(3), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(4), SpoGdpr(Retain = true)] public string? CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); }
+    [SpoField(5)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 public sealed class DestModule : ISpoModule

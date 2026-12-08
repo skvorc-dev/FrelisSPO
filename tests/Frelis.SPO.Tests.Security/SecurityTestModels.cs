@@ -12,14 +12,14 @@ namespace Frelis.SPO.Tests.Security;
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d01"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class AppUser : SpoUser
 {
-    [SpoField(1000), SpoMaxLength(40)] public partial string? Department { get; set; }
+    [SpoField(1000), SpoMaxLength(40)] public string? Department { get => field; set => SetPropertyValue(nameof(Department), ref field, value); }
 }
 
 /// <summary>A second user class, only to name twice.</summary>
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class OtherUser : SpoUser
 {
-    [SpoField(1000)] public partial int Level { get; set; }
+    [SpoField(1000)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 }
 
 /// <summary>The application's module that lists its user class.</summary>
@@ -32,7 +32,7 @@ public sealed class AppUserModule : ISpoModule
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d14"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class BypassUser : SpoUser
 {
-    [SpoField(1000), SpoMaxLength(40)] public partial string? Note { get; set; }
+    [SpoField(1000), SpoMaxLength(40)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 
     protected override void OnSavingServer(SpoSavingContext context)
     {
@@ -59,7 +59,7 @@ public sealed class BypassUserModule : ISpoModule
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d03")]
 public sealed partial class SecPlainNote : Frelis.SPO.Abstractions.Entities.SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class SecPlainModule : ISpoModule
@@ -71,7 +71,7 @@ public sealed class SecPlainModule : ISpoModule
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d04")]
 public sealed partial class SecNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 public sealed class SecNoteModule : ISpoModule
@@ -83,23 +83,23 @@ public sealed class SecNoteModule : ISpoModule
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d05")]
 public partial class RuleAsset : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => GetPropertyValue(nameof(Name), ref field); set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A class below <see cref="RuleAsset"/>.</summary>
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d06"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class RuleVehicle : RuleAsset
 {
-    [SpoField(3)] public partial int Wheels { get; set; }
+    [SpoField(3)] public int Wheels { get => field; set => SetPropertyValue(nameof(Wheels), ref field, value); }
 }
 
 /// <summary>A class with a field that rules protect.</summary>
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d07")]
 public sealed partial class RuleEmployee : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(2)] public partial int Salary { get; set; }
+    [SpoField(2)] public int Salary { get => GetPropertyValue(nameof(Salary), ref field); set => SetPropertyValue(nameof(Salary), ref field, value); }
 }
 
 /// <summary>The module of the rule tests.</summary>
@@ -113,11 +113,11 @@ public sealed class RuleModelModule : ISpoModule
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d10")]
 public sealed partial class QfDoc : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
-    [SpoField(3)] public partial int Secret { get; set; }
+    [SpoField(3)] public int Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
 
     [SpoField(4), SpoAssociation("QfDoc-Hidden")] public partial QfHidden? Hidden { get; set; }
 
@@ -129,7 +129,7 @@ public sealed partial class QfDoc : SPOBaseObject
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d11")]
 public sealed partial class QfHidden : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("QfDoc-Hidden")] public partial SpoCollection<QfDoc> Docs { get; }
 }
@@ -139,7 +139,7 @@ public sealed partial class QfHidden : SPOBaseObject
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d12")]
 public sealed partial class QfLine : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("QfLine-Doc")] public partial QfDoc? Doc { get; set; }
 }
@@ -148,9 +148,9 @@ public sealed partial class QfLine : SPOBaseObject
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d13")]
 public sealed partial class QfShared : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(2)] public partial int Level { get; set; }
+    [SpoField(2)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 }
 
 /// <summary>The module of the query filter tests.</summary>

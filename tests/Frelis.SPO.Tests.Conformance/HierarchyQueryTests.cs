@@ -13,42 +13,42 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa01")]
 public abstract partial class HqDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class of the root.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HqInvoice : HqDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 /// <summary>An own-table class with descendants: a parent-table one in its table and an own-table one below it.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa03"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HqCreditNote : HqDocument
 {
-    [SpoField(3), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class under the own-table class: its column is in the credit note's table.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa04"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HqPartialCredit : HqCreditNote
 {
-    [SpoField(4)] public partial int Share { get; set; }
+    [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 
 /// <summary>An own-table class under an own-table class: three tables for each of its objects.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa05"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HqRefund : HqCreditNote
 {
-    [SpoField(5), SpoMaxLength(40)] public partial string Bank { get; set; } = "";
+    [SpoField(5), SpoMaxLength(40)] public string Bank { get => field; set => SetPropertyValue(nameof(Bank), ref field, value); } = "";
 }
 
 /// <summary>A second own-table chain of the root.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fa06"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HqTransfer : HqDocument
 {
-    [SpoField(6), SpoMaxLength(40)] public partial string Account { get; set; } = "";
+    [SpoField(6), SpoMaxLength(40)] public string Account { get => field; set => SetPropertyValue(nameof(Account), ref field, value); } = "";
 }
 
 public sealed class HierarchyQueryModule : ISpoModule

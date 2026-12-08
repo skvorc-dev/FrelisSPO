@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0011"), SpoDataSubject]
 public partial class DpPerson : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoDelayed, SpoGdpr] public partial string? Memo { get; set; }
     [SpoField(3), SpoDelayed, SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public partial string? Email { get; set; }
 }

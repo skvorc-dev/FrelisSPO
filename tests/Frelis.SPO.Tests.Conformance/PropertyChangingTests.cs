@@ -13,8 +13,8 @@ public partial class PcItem : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public Guid OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Count { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
 
     public List<string> Log { get; } = [];
 
@@ -36,7 +36,7 @@ public partial class PcItem : SPOBaseObject
 [SpoEntity("7b1c9e42-5a3d-4c8f-a2e6-4d9b0f1c3a02")]
 public partial class PcPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial int Count { get; set; }
+    [SpoField(1)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
 }
 
 public sealed class PcModule : ISpoModule

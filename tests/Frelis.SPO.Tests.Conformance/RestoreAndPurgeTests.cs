@@ -29,7 +29,7 @@ public static class RpScript
 [SpoEntity("c4f6161a-da1e-4da3-bb0e-58be93ec17e5")]
 public partial class RpDoc : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -51,14 +51,14 @@ public partial class RpDoc : SPOBaseObject
 [SpoVersioning(false)]
 public partial class RpMemo : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 // A lite class: no soft delete at all.
 [SpoEntity("44d28618-8caf-47d0-bf93-96aeecdfdc9c")]
 public partial class RpNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 // A full class with soft delete switched off.
@@ -66,7 +66,7 @@ public partial class RpNote : SPOLiteObject<Guid>
 [SpoSoftDelete(false)]
 public partial class RpPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class RestoreModule : ISpoModule

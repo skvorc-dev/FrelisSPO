@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Frelis.SPO.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -32,11 +33,11 @@ namespace Frelis.SPO.Tests.Remote;
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d99")]
 public sealed partial class RsDoc : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
-    [SpoField(3)] public partial int Secret { get; set; }
+    [SpoField(3)] public int Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
 }
 
 public sealed class RemoteSecurityModule : ISpoModule
@@ -169,7 +170,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             EnvironmentName = "Production",
             Args = ["--hostBuilder:reloadConfigOnChange=false"],
         });
-        web.WebHost.UseTestServer();
+        web.WebHost.UseTestServer().UseTestRequestScopes();
         web.Logging.ClearProviders();
         web.Services.AddSingleton<TimeProvider>(clock);
         var provider = NewProvider();

@@ -14,9 +14,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b01")]
 public partial class BkItem : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
-    [SpoField(3), SpoMaxLength(40)] public partial string? Note { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(3), SpoMaxLength(40)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 
     [SpoAssociation("BkItem-Tags")] public partial SpoCollection<BkTag> Tags { get; }
 }
@@ -25,8 +25,8 @@ public partial class BkItem : SPOObject<int>
 [SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b02")]
 public partial class BkRaw : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     [SpoAssociation("BkRaw-Tags")] public partial SpoCollection<BkTag> Tags { get; }
 }
@@ -36,7 +36,7 @@ public partial class BkRaw : SPOLiteObject<int>
 [SpoMaxLength(40)]
 public partial class BkTag : SPOLiteObject<string>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("BkItem-Tags")] public partial SpoCollection<BkItem> Items { get; }
     [SpoAssociation("BkRaw-Tags")] public partial SpoCollection<BkRaw> Raws { get; }
@@ -46,7 +46,7 @@ public partial class BkTag : SPOLiteObject<string>
 [SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b04")]
 public partial class BkOwner : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("BkPart-Owner"), SpoAggregated] public partial SpoCollection<BkPart> Parts { get; }
 }
@@ -63,7 +63,7 @@ public partial class BkPart : SPOLiteObject<int>
 [SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b06")]
 public partial class BkRole : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class BulkStatementModule : ISpoModule

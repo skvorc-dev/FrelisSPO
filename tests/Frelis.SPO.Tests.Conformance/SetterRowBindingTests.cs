@@ -45,11 +45,11 @@ public partial class SrbTask : SPOBaseObject
 
     [SpoField(2)] public string Title { get => title ?? ""; set => SetPropertyValue(nameof(Title), ref title, value); }
 
-    [SpoField(3)] public partial string @event { get; set; } = "";
+    [SpoField(3)] public string @event { get => field; set => SetPropertyValue(nameof(@event), ref field, value); } = "";
 
     [SpoField(4)] public int @int { get => @class; set => SetPropertyValue(nameof(@int), ref @class, value); }
 
-    [SpoField(5)] public partial int Priority { get; set; }
+    [SpoField(5)] public int Priority { get => field; set => SetPropertyValue(nameof(Priority), ref field, value); }
 }
 
 /// <summary>A class the generator never saw; its <c>OnChanged</c> must still run.</summary>

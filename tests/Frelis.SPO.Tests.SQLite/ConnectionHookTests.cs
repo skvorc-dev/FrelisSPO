@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoEntity("a4c1e7f2-9b3d-4e85-8f16-2d7b0c5e9a31")]
 public partial class Account : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class AccountModule : ISpoModule

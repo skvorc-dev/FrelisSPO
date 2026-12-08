@@ -11,21 +11,21 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f604"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HdInvoice : HdDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 /// <summary>A second parent-table class whose property takes the column name of <see cref="HdInvoice.Total"/>: the collision case.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f605"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HdReceipt : HdDocument
 {
-    [SpoField(5), SpoColumn("Total")] public partial int Amount { get; set; }
+    [SpoField(5), SpoColumn("Total")] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 /// <summary>A root without derived classes: its schema must be what it was before inheritance existed.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f606")]
 public partial class HdMemo : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class HierarchySchemaModule : ISpoModule

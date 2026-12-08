@@ -48,7 +48,7 @@ return 0;
 [SpoEntity("01a1e5c0-3f7a-7d21-8c4b-2e9f6a0b1d38")]
 public partial class HostedNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class HostingSmokeModule : ISpoModule

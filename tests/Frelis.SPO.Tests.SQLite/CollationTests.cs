@@ -22,10 +22,10 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoIndex(nameof(Word))]
 public partial class CoWord : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)][SpoCollation("hr-HR")] public partial string Word { get; set; } = "";
-    [SpoField(2)][SpoCollation(SpoCollationAttribute.Unicode)] public partial string Title { get; set; } = "";
-    [SpoField(3), SpoMaxLength(50)][SpoCollation("hr-HR", IgnoreCase = true)] public partial string Code { get; set; } = "";
-    [SpoField(4)][SpoCollation(SpoCollationAttribute.Unicode)] public partial string? Note { get; set; }
+    [SpoField(1), SpoMaxLength(100)][SpoCollation("hr-HR")] public string Word { get => field; set => SetPropertyValue(nameof(Word), ref field, value); } = "";
+    [SpoField(2)][SpoCollation(SpoCollationAttribute.Unicode)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3), SpoMaxLength(50)][SpoCollation("hr-HR", IgnoreCase = true)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(4)][SpoCollation(SpoCollationAttribute.Unicode)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 }
 
 public sealed class CoWordModule : ISpoModule
@@ -36,7 +36,7 @@ public sealed class CoWordModule : ISpoModule
 [SpoEntity("7c1d8f3e-a2b5-4a4f-9d7e-3f8a2b0c5d42")]
 public partial class CoUnknown : SPOLiteObject<int>
 {
-    [SpoField(1)][SpoCollation("xx-NOPE")] public partial string Word { get; set; } = "";
+    [SpoField(1)][SpoCollation("xx-NOPE")] public string Word { get => field; set => SetPropertyValue(nameof(Word), ref field, value); } = "";
 }
 
 public sealed class CoUnknownModule : ISpoModule
@@ -47,7 +47,7 @@ public sealed class CoUnknownModule : ISpoModule
 [SpoEntity("8d2e9a4f-b3c6-4b5a-8e8f-4a9b3c1d6e53")]
 public partial class CoNumber : SPOLiteObject<int>
 {
-    [SpoField(1)][SpoCollation(SpoCollationAttribute.Unicode)] public partial int Value { get; set; }
+    [SpoField(1)][SpoCollation(SpoCollationAttribute.Unicode)] public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 }
 
 public sealed class CoNumberModule : ISpoModule

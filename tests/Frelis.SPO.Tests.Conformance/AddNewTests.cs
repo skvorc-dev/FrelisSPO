@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c11")]
 public partial class AnCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("AnOrder-Customer")]
     public SpoCollection<AnOrder> Orders => GetCollection<AnOrder>(nameof(Orders));
@@ -41,9 +41,9 @@ public partial class AnCustomer : SPOBaseObject
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c12")]
 public partial class AnOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
-    [SpoField(2)] public partial string Label { get; set; } = "";
+    [SpoField(2)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoField(3), SpoAssociation("AnOrder-Customer")] public partial AnCustomer? Customer { get; set; }
 
@@ -54,7 +54,7 @@ public partial class AnOrder : SPOBaseObject
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c13")]
 public partial class AnNote : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("AnNote-Customer")] public partial AnCustomer? Customer { get; set; }
 }

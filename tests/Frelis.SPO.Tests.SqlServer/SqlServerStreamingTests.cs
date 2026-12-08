@@ -14,11 +14,11 @@ namespace Frelis.SPO.Tests.SqlServer;
 [SpoEntity("0199e3d3-8c42-7f51-a074-9e1d5c6f7b01")]
 public partial class SqlStmBlob : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string? LeadNote { get; set; }
-    [SpoField(2)] public partial byte[]? Payload { get; set; }
-    [SpoField(3)] public partial string? Body { get; set; }
-    [SpoField(4)] public partial int Seq { get; set; }
-    [SpoField(5)] public partial Guid Tag { get; set; }
+    [SpoField(1)] public string? LeadNote { get => field; set => SetPropertyValue(nameof(LeadNote), ref field, value); }
+    [SpoField(2)] public byte[]? Payload { get => field; set => SetPropertyValue(nameof(Payload), ref field, value); }
+    [SpoField(3)] public string? Body { get => field; set => SetPropertyValue(nameof(Body), ref field, value); }
+    [SpoField(4)] public int Seq { get => field; set => SetPropertyValue(nameof(Seq), ref field, value); }
+    [SpoField(5)] public Guid Tag { get => field; set => SetPropertyValue(nameof(Tag), ref field, value); }
 }
 
 public sealed class SqlServerStreamingModule : ISpoModule

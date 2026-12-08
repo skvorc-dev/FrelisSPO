@@ -14,8 +14,8 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class DcWord : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Code { get; set; } = "";
-    [SpoField(2), SpoCollation("unicode"), SpoMaxLength(40)] public partial string Exact { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoCollation("unicode"), SpoMaxLength(40)] public string Exact { get => field; set => SetPropertyValue(nameof(Exact), ref field, value); } = "";
 }
 
 public sealed class DefaultCollationModule : ISpoModule

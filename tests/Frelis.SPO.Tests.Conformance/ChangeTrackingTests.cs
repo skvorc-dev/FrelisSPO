@@ -18,15 +18,15 @@ public partial class CtItem : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public Guid OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
-    [SpoField(3)] public partial byte[]? Data { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(3)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }
 }
 
 [SpoEntity("6c1e2f3a-4b5d-4e6f-8a7b-9c0d1e2f3a02")]
 public partial class CtCode : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class ChangeTrackingModule : ISpoModule

@@ -28,13 +28,13 @@ public sealed class AliasGenerationTests
             {{modifiers}} class Order : SPOLiteObject<int>
             {
                 public const int Limit = 100;
-                [SpoField(1)] public partial OrderStatus Status { get; set; }
-                [SpoField(2)] public partial System.DateTime? Due { get; set; }
-                [SpoField(3)] public partial int Quantity { get; set; }
-                [SpoField(4)] public partial int Reserved { get; set; }
-                [SpoField(5)] public partial bool IsActive { get; set; }
-                [SpoField(6)] public partial string? Note { get; set; }
-                [SpoField(7)] public partial decimal Total { get; set; }
+                [SpoField(1)] public OrderStatus Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+                [SpoField(2)] public System.DateTime? Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+                [SpoField(3)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+                [SpoField(4)] public int Reserved { get => field; set => SetPropertyValue(nameof(Reserved), ref field, value); }
+                [SpoField(5)] public bool IsActive { get => field; set => SetPropertyValue(nameof(IsActive), ref field, value); }
+                [SpoField(6)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+                [SpoField(7)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
                 {{aliases}}
             }
             public static class Probe { public static EntityMetadata Get() => Order.SpoMetadata; }
@@ -207,7 +207,7 @@ public sealed class AliasGenerationTests
     [Fact]
     public void AByteArrayComparedWithNullIsAllowed()
     {
-        var (_, metadata) = Load(Source("[SpoField(9)] public partial byte[]? Data { get; set; }\n[SpoAlias] public bool HasData => Data != null;"));
+        var (_, metadata) = Load(Source("[SpoField(9)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }\n[SpoAlias] public bool HasData => Data != null;"));
 
         Assert.Equal(["Data"], Assert.Single(metadata.Aliases).Inputs);
     }
@@ -235,10 +235,10 @@ public sealed class AliasGenerationTests
     public void ValueAliasesArithmeticConditionalCoalesceRangeProofAndChainingMatchInMemory()
     {
         var source = Source("""
-            [SpoField(8)] public partial decimal Tax { get; set; }
-            [SpoField(9)] public partial decimal? Discount { get; set; }
-            [SpoField(10)] public partial int Units { get; set; }
-            [SpoField(11)] public partial int Bonus { get; set; }
+            [SpoField(8)] public decimal Tax { get => field; set => SetPropertyValue(nameof(Tax), ref field, value); }
+            [SpoField(9)] public decimal? Discount { get => field; set => SetPropertyValue(nameof(Discount), ref field, value); }
+            [SpoField(10)] public int Units { get => field; set => SetPropertyValue(nameof(Units), ref field, value); }
+            [SpoField(11)] public int Bonus { get => field; set => SetPropertyValue(nameof(Bonus), ref field, value); }
             [SpoAlias] public decimal Net => Total - Tax;
             [SpoAlias] public decimal EffectiveDiscount => Discount ?? 0m;
             [SpoAlias] public decimal FinalAmount => Net - EffectiveDiscount;

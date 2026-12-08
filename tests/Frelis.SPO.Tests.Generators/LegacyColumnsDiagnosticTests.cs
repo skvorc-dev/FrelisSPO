@@ -20,7 +20,7 @@ public sealed class LegacyColumnsDiagnosticTests
     [InlineData("x\"; DROP TABLE y;--")]
     public void TheSchemaOfTheEntityIsInTheMetadataAsALiteral(string schema)
     {
-        var run = Run($"[SpoEntity(\"{RootId}\", Schema = {SymbolDisplay.FormatLiteral(schema, quote: true)})] public partial class Customer : SPOBaseObject {{ [SpoField(1)] public partial int Number {{ get; set; }} }}");
+        var run = Run($"[SpoEntity(\"{RootId}\", Schema = {SymbolDisplay.FormatLiteral(schema, quote: true)})] public partial class Customer : SPOBaseObject {{ [SpoField(1)] public int Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} }}");
 
         Assert.Empty(run.CompilationErrors);
         Assert.Contains("Schema = " + SymbolDisplay.FormatLiteral(schema, quote: true) + ",", Generated(run), StringComparison.Ordinal);
@@ -98,7 +98,7 @@ public sealed class LegacyColumnsDiagnosticTests
     }
 
     private static string Root(string attributes, string baseClass = "SPOBaseObject") =>
-        $"{attributes}[SpoEntity(\"{RootId}\")] public partial class Customer : {baseClass} {{ [SpoField(1)] public partial int Number {{ get; set; }} }}";
+        $"{attributes}[SpoEntity(\"{RootId}\")] public partial class Customer : {baseClass} {{ [SpoField(1)] public int Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} }}";
 
     private static GeneratorRun Run(params string[] code) => GeneratorHarness.Run(Usings + string.Join("\n", code));
 
@@ -165,13 +165,13 @@ public sealed class LegacyColumnsDiagnosticTests
     [Fact]
     public void TheAttributeOnADerivedABaseAndANonPersistentClassIsRefused()
     {
-        var derived = Run(Root(""), $"{Marker("DeletedMark")}[SpoMapInheritance(SpoInheritance.OwnTable)] [SpoEntity(\"{DerivedId}\")] public partial class Vip : Customer {{ [SpoField(2)] public partial int Rank {{ get; set; }} }}");
+        var derived = Run(Root(""), $"{Marker("DeletedMark")}[SpoMapInheritance(SpoInheritance.OwnTable)] [SpoEntity(\"{DerivedId}\")] public partial class Vip : Customer {{ [SpoField(2)] public int Rank {{ get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }} }}");
         Assert.Equal("SPO0079", Assert.Single(derived.GeneratorDiagnostics).Id);
 
-        var shared = Run($"{Marker("DeletedMark")}[SpoBaseClass] public abstract partial class Shared : SPOBaseObject {{ [SpoField(1000)] public partial int Number {{ get; set; }} }}");
+        var shared = Run($"{Marker("DeletedMark")}[SpoBaseClass] public abstract partial class Shared : SPOBaseObject {{ [SpoField(1000)] public int Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} }}");
         Assert.Equal("SPO0083", Assert.Single(shared.GeneratorDiagnostics).Id);
 
-        var memory = Run($"{Marker("DeletedMark")}[SpoNonPersistent] public partial class Row : SPOBaseObject {{ [SpoField(1)] public partial int Number {{ get; set; }} }}");
+        var memory = Run($"{Marker("DeletedMark")}[SpoNonPersistent] public partial class Row : SPOBaseObject {{ [SpoField(1)] public int Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} }}");
         Assert.Equal("SPO0120", Assert.Single(memory.GeneratorDiagnostics).Id);
     }
 

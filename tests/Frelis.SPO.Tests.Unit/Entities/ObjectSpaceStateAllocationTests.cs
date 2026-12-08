@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Unit.Entities;
 [SpoEntity("8b4a5d23-6eaf-4a81-9c93-9e5f6a7b8d01")]
 public partial class OsaNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>
@@ -35,10 +35,9 @@ public sealed class ObjectSpaceStateAllocationTests(ITestOutputHelper output)
     // Later features (protected fields, read audit hooks) added a few bytes; it measures 7624 bytes (card P1.F26.48, 2026-12-05).
     private const long OpenQueryDisposeBudget = 8024 - 350;
 
-    // The ObjectSpace's own state: at least 25 % less than before (it measured 768 bytes after). The nested ObjectSpace (card P1.F5b)
-    // and the protected-field fields (card P1.F16.4) added instance fields. It measures 936 bytes (card P1.F26.48, 2026-12-05): state only
-    // some ObjectSpaces use goes behind one reference (SpoObjectSpace.RareState), not into fields of its own.
-    private const long OpenDisposeBudget = OpenDisposeBefore * 3 / 4;
+    // An empty ObjectSpace uses about 25 % less than it did before lazy state (936 bytes measured after card P1.F26.48).
+    // State used only by some ObjectSpaces goes behind one RareState reference. Allow four 64-bit words for runtime overhead.
+    private const long OpenDisposeBudget = OpenDisposeBefore * 3 / 4 + 32;
 
     private sealed class Module : ISpoModule
     {

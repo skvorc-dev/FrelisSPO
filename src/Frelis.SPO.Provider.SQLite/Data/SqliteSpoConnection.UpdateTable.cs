@@ -50,7 +50,9 @@ internal sealed partial class SqliteSpoConnection
             {
                 try
                 {
-                    lockFile = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    // Delete as part of releasing the exclusive handle so an updater never unlinks a renewed lock.
+                    lockFile = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
+                        bufferSize: 1, options: FileOptions.DeleteOnClose);
                     break;
                 }
                 catch (IOException ex)

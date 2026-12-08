@@ -24,7 +24,7 @@ public enum FpWide : long
 [SpoEntity("6a3e1c70-41d2-4b8e-9f1a-2c3d4e5f6071")]
 public partial class FpCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("FpItem-Customer")] public partial SpoCollection<FpItem> Items { get; }
 }
@@ -32,26 +32,26 @@ public partial class FpCustomer : SPOLiteObject<Guid>
 [SpoEntity("6a3e1c70-41d2-4b8e-9f1a-2c3d4e5f6072")]
 public partial class FpItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial string? Note { get; set; }
-    [SpoField(3)] public partial int Rank { get; set; }
-    [SpoField(4)] public partial long? Size { get; set; }
-    [SpoField(7), SpoPrecision(18, 2)] public partial decimal Amount { get; set; }
-    [SpoField(8)] public partial double Ratio { get; set; }
-    [SpoField(10)] public partial DateTime? Due { get; set; }
-    [SpoField(11)] public partial DateTimeOffset Stamp { get; set; }
-    [SpoField(12)] public partial DateOnly Day { get; set; }
-    [SpoField(13)] public partial TimeOnly Time { get; set; }
-    [SpoField(15)] public partial Guid Code { get; set; }
-    [SpoField(16)] public partial Guid? Branch { get; set; }
-    [SpoField(17)] public partial FpLevel Level { get; set; }
-    [SpoField(18), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public partial FpLevel Stage { get; set; }
-    [SpoField(19)] public partial bool Active { get; set; }
-    [SpoField(20)] public partial byte[]? Data { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(3)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(4)] public long? Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
+    [SpoField(7), SpoPrecision(18, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(8)] public double Ratio { get => field; set => SetPropertyValue(nameof(Ratio), ref field, value); }
+    [SpoField(10)] public DateTime? Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+    [SpoField(11)] public DateTimeOffset Stamp { get => field; set => SetPropertyValue(nameof(Stamp), ref field, value); }
+    [SpoField(12)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(13)] public TimeOnly Time { get => field; set => SetPropertyValue(nameof(Time), ref field, value); }
+    [SpoField(15)] public Guid Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+    [SpoField(16)] public Guid? Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); }
+    [SpoField(17)] public FpLevel Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
+    [SpoField(18), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public FpLevel Stage { get => field; set => SetPropertyValue(nameof(Stage), ref field, value); }
+    [SpoField(19)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(20)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }
     [SpoField(21), SpoAssociation("FpItem-Customer")] public partial FpCustomer? Customer { get; set; }
-    [SpoField(22)] public partial FpWide Wide { get; set; }
-    [SpoField(23)] public partial FpLevel? Maybe { get; set; }
-    [SpoField(24)] public partial string In { get; set; } = "";
+    [SpoField(22)] public FpWide Wide { get => field; set => SetPropertyValue(nameof(Wide), ref field, value); }
+    [SpoField(23)] public FpLevel? Maybe { get => field; set => SetPropertyValue(nameof(Maybe), ref field, value); }
+    [SpoField(24)] public string In { get => field; set => SetPropertyValue(nameof(In), ref field, value); } = "";
 
     [SpoAssociation("FpChild-Parent")] public partial SpoCollection<FpChild> Children { get; }
 

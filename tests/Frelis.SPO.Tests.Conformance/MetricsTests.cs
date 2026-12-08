@@ -16,8 +16,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-0000000a1401")]
 public partial class MtrItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(80)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Count { get; set; }
+    [SpoField(1), SpoMaxLength(80)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
 }
 
 public sealed class MeterModule : ISpoModule

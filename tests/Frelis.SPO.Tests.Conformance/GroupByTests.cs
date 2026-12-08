@@ -409,7 +409,7 @@ public abstract class GroupByTests(ProviderFixture fixture) : ConformanceTests(f
             "afterJoin" => () => query.Join(space.Query<Sale>(), a => a.Qty, b => b.Qty, (a, b) => new RegionCount { Region = a.Region, Orders = b.Qty })
                 .GroupBy(x => x.Region).Select(g => g.Key).ToList(),
             "afterInclude" => () => query.Include(x => x.Region).GroupBy(x => x.Region).Select(g => g.Key).ToList(),
-            "keyIsComputed" => () => query.GroupBy(x => x.Qty + 1).Select(g => g.Key).ToList(),
+            "keyIsComputed" => () => query.GroupBy(x => checked(x.Qty + 1)).Select(g => g.Key).ToList(),
             "withElementSelector" => () => query.GroupBy(x => x.Region, x => x.Qty).Select(g => g.Key).ToList(),
             "withResultSelector" => () => query.GroupBy(x => x.Region, (key, rows) => key).ToList(),
             "filterAfterPaging" => () => query.GroupBy(x => x.Region).Skip(1).Where(g => g.Count() > 1).Select(g => g.Key).ToList(),

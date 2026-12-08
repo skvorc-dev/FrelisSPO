@@ -114,7 +114,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     public async Task PreparedSubjectMatchesCommittedGoldenJson()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
-        var factory = BuildFactory<SeModule>(clock: clock);
+        await using var factory = BuildFactory<SeModule>(clock: clock);
 
         var addrId = new Guid("019ab5e2-7c00-7d1e-9f00-00000000a001");
         var custId = new Guid("019ab5e2-7c00-7d1e-9f00-00000000a002");
@@ -202,7 +202,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     public async Task ErasedSubjectExportsStateRetainedFieldsKeysAndReferencesOnly()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
-        var factory = BuildFactory<SeModule>(clock: clock);
+        await using var factory = BuildFactory<SeModule>(clock: clock);
         Guid custId, appId;
 
         await using (var space = factory.CreateSystemObjectSpace("seed"))
@@ -251,7 +251,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task RefusedOutsideSystemSpace()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         await using var userSpace = factory.CreateObjectSpace();
 
         var exAsync = await Assert.ThrowsAsync<SpoObjectSpaceException>(() =>
@@ -266,7 +266,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task AuditSeamIsCalledOnceInsideSnapshotTransactionWithSystemReason()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         Guid custId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -295,7 +295,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task SharedAddressOfAnotherPersonIsNotExpanded()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         Guid aId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -331,7 +331,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task LineOfAnotherCustomersInvoiceIsNotExportedAndAppearsAfterMoving()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         Guid aId, invAId, lineBId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -391,7 +391,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task ReassignedMiddleHopValueIsResealedAndIncludedInNewSubjectExport()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         Guid aId, bId, invId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -447,7 +447,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task OutOfBandForeignKeyValueIsOmittedFromExport()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         Guid bId, invId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -494,7 +494,8 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     public async Task ExportReadsEachStatementFullyBeforeTheNextOne()
     {
         Guid aId, bId, invId;
-        await using (var space = BuildFactory<SeModule>().CreateSystemObjectSpace("seed"))
+        await using var factory = BuildFactory<SeModule>();
+        await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
             var a = space.CreateObject<SeCustomer>();
             a.Name = "Customer A";
@@ -519,13 +520,14 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         }
 
         // Out-of-band move: the line stays sealed under A's key while the invoice points to B, so exporting B looks up A's key.
-        await using (var bulkSpace = BuildFactory<SeModule>().CreateSystemObjectSpace("oob-move"))
+        await using (var bulkSpace = factory.CreateSystemObjectSpace("oob-move"))
         {
             var b = await bulkSpace.GetObjectByKeyAsync<SeCustomer>(bId);
             await bulkSpace.Query<SeInvoice>().Where(i => i.Id == invId).ExecuteUpdateAsync(s => s.Set(i => i.Customer, b));
         }
 
-        await using var exportSpace = BuildFactory<SeModule>(refuseOverlappingReads: true).CreateSystemObjectSpace("export-b");
+        await using var exportFactory = BuildFactory<SeModule>(refuseOverlappingReads: true);
+        await using var exportSpace = exportFactory.CreateSystemObjectSpace("export-b");
         var export = await exportSpace.PersonalData.ExportSubjectAsync<SeCustomer>(new SpoKeyValue(bId));
         var json = await ExportJsonAsync(export);
 
@@ -537,7 +539,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task NonSubjectPathReferenceListsOnlyTypeAndKey()
     {
-        var factory = BuildFactory<SeModule>();
+        await using var factory = BuildFactory<SeModule>();
         Guid cId, appId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {
@@ -571,7 +573,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task SameKeyInOtherTenantIsNotExported()
     {
-        var factory = BuildFactory<SsStringKeyModule>(tenantMode: true);
+        await using var factory = BuildFactory<SsStringKeyModule>(tenantMode: true);
         var tenantA = Guid.CreateVersion7();
         var tenantB = Guid.CreateVersion7();
 
@@ -605,7 +607,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public async Task UnattributedValueUnderNullPathIsNotExported()
     {
-        var factory = BuildFactory<SeModule>(subjectRequired: false);
+        await using var factory = BuildFactory<SeModule>(subjectRequired: false);
         Guid cId;
         await using (var space = factory.CreateSystemObjectSpace("seed"))
         {

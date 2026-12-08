@@ -10,13 +10,13 @@ namespace Frelis.SPO.Tests.MiddleTier;
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a11")]
 public partial class MtInvoice : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => GetPropertyValue(nameof(Number), ref field); set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a12")]
 public partial class MtCountry : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>
@@ -31,9 +31,9 @@ public partial class MtOrder : SPOBaseObject
     /// <summary>Per order name: set when the hook is entered, and the gate it waits on.</summary>
     public static readonly ConcurrentDictionary<string, (ManualResetEventSlim Entered, ManualResetEventSlim Release)> Gates = new(StringComparer.Ordinal);
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
-    [SpoField(3)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -62,7 +62,7 @@ public partial class MtOrder : SPOBaseObject
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a15")]
 public partial class MtSale : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => GetPropertyValue(nameof(Name), ref field); set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MtSale-Lines")] public partial SpoCollection<MtSaleLine> Lines { get; }
 }
@@ -70,7 +70,7 @@ public partial class MtSale : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a16")]
 public partial class MtSaleLine : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Product { get; set; } = "";
+    [SpoField(1)] public string Product { get => field; set => SetPropertyValue(nameof(Product), ref field, value); } = "";
     [SpoField(2), SpoAssociation("MtSale-Lines")] public partial MtSale? Sale { get; set; }
 }
 
@@ -82,7 +82,7 @@ public partial class MtSaleLine : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a17")]
 public partial class MtLedger : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoHook(SpoHookSide.Server)]
     protected override void OnSaving(SpoSavingContext save)
@@ -98,7 +98,7 @@ public partial class MtLedger : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a18")]
 public partial class MtLedgerEntry : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 /// <summary>
@@ -108,7 +108,7 @@ public partial class MtLedgerEntry : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a20")]
 public partial class MtFolder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MtFolder-Pages"), SpoAggregated] public partial SpoCollection<MtPage> Pages { get; }
 
@@ -118,34 +118,34 @@ public partial class MtFolder : SPOBaseObject
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a21")]
 public partial class MtPage : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
     [SpoField(2), SpoAssociation("MtFolder-Pages")] public partial MtFolder? Folder { get; set; }
 }
 
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a22")]
 public partial class MtFile : SPOBaseObject
 {
-    [SpoField(1)] public partial string Path { get; set; } = "";
+    [SpoField(1)] public string Path { get => field; set => SetPropertyValue(nameof(Path), ref field, value); } = "";
     [SpoField(2), SpoAssociation("MtFolder-Files")] public partial MtFolder? Folder { get; set; }
 }
 
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a23"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class MtImage : MtFile
 {
-    [SpoField(3)] public partial int Width { get; set; }
+    [SpoField(3)] public int Width { get => field; set => SetPropertyValue(nameof(Width), ref field, value); }
 }
 
 /// <summary>The root of an own-table hierarchy, for the answer to a reference to a row of another class (card P1.F26.28).</summary>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a27")]
 public partial class MtDoc : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a28"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class MtMemo : MtDoc
 {
-    [SpoField(2)] public partial string Body { get; set; } = "";
+    [SpoField(2)] public string Body { get => field; set => SetPropertyValue(nameof(Body), ref field, value); } = "";
 
     [SpoAssociation("MtShot-Image")] public partial SpoCollection<MtShot> Shots { get; }
 }
@@ -154,7 +154,7 @@ public partial class MtMemo : MtDoc
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a26")]
 public partial class MtShot : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("MtShot-Image")] public partial MtMemo? Image { get; set; }
 
     // A server hook that reads the reference of a shot named read-image and records what it found (card P1.F26.37).
@@ -169,7 +169,7 @@ public partial class MtShot : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a24")]
 public partial class MtClient : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MtTicket-Client")] public partial SpoCollection<MtTicket> Tickets { get; }
 }
@@ -177,7 +177,7 @@ public partial class MtClient : SPOLiteObject<Guid>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a25")]
 public partial class MtTicket : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Subject { get; set; } = "";
+    [SpoField(1)] public string Subject { get => field; set => SetPropertyValue(nameof(Subject), ref field, value); } = "";
     [SpoField(2), SpoAssociation("MtTicket-Client")] public partial MtClient? Client { get; set; }
 }
 
@@ -192,7 +192,7 @@ public sealed class MiddleTierCascadeModule : ISpoModule
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0a13")]
 public partial class MtStranger : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class MiddleTierModule : ISpoModule

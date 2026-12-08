@@ -14,7 +14,8 @@ namespace Frelis.SPO.Core.Remote;
 internal sealed record RemoteQueryPlan(SpoRemoteQuery Query, RemoteProjection? Projection, Type EntityType, bool Keyset);
 
 /// <summary>One value a projection reads: the member path sent as <see cref="SpoRemoteQuery.Select"/> and the property whose type the value has.</summary>
-internal sealed record RemoteProjectionColumn(IReadOnlyList<int> Path, PropertyMetadata Property);
+internal sealed record RemoteProjectionColumn(IReadOnlyList<int> Path, PropertyMetadata? Property,
+    SpoValueExpression? Expression = null, SpoWireType? ComputedType = null);
 
 /// <summary>
 /// The result shape of a <c>Select</c>, built from the caller's own expression: each column read becomes one slot of the value array.
@@ -149,6 +150,7 @@ internal static class RemoteQueryEncoder
 
             // The parsed document rents its buffers from the pool; the clone owns its own memory, so the document goes back (card P1.F26.37).
             using var filterDocument = filter is null ? null : JsonDocument.Parse(filter.ToJson());
+            var selected = terminal is SpoRemoteTerminal.Count or SpoRemoteTerminal.LongCount or SpoRemoteTerminal.Any ? null : projection?.Columns;
             var query = new SpoRemoteQuery
             {
                 Entity = info.Metadata.Id.Value,
@@ -158,8 +160,10 @@ internal static class RemoteQueryEncoder
                 Take = take,
                 Include = includes.Count == 0 ? null : IncludePaths(),
                 // A projection before Count, LongCount or Any changes no count, as locally; a scalar travels without it (card P1.F26.24).
-                Select = terminal is SpoRemoteTerminal.Count or SpoRemoteTerminal.LongCount or SpoRemoteTerminal.Any
-                    ? null : projection?.Columns.Select(static c => c.Path).ToList(),
+                Select = selected?.Select(static c => c.Path).ToList(),
+                SelectExpressions = selected?.Any(static c => c.Expression is not null) == true
+                    ? selected.Select(static c => c.Expression is { } e ? (JsonElement?)FilterJsonWriter.WriteComputed(e) : null).ToList()
+                    : null,
                 IncludeDeleted = includeDeleted && !onlyDeleted,
                 OnlyDeleted = onlyDeleted,
                 ReadOnly = readOnly,
@@ -646,8 +650,11 @@ internal static class RemoteQueryEncoder
 
         // ---- Projection ----
 
-        private RemoteProjection ProjectionOf(LambdaExpression lambda) =>
-            info.Projections.GetOrCreateRemote(ProjectionShape.Of(lambda), () => CompileProjection(lambda));
+        private RemoteProjection ProjectionOf(LambdaExpression lambda)
+        {
+            var shape = ProjectionShape.Of(lambda);
+            return shape.Cacheable ? info.Projections.GetOrCreateRemote(shape, () => CompileProjection(lambda)) : CompileProjection(lambda);
+        }
 
         private RemoteProjection CompileProjection(LambdaExpression lambda)
         {
@@ -662,6 +669,21 @@ internal static class RemoteQueryEncoder
                     throw Refused("RowTenant");
                 if (WholeValue(e) is { } whole)
                     return whole;
+                if (FilterBuilder.Computed(e, x, ValueTypeOf) is { } computed)
+                {
+                    var bound = FilterRenderer.BindComputed(computed, info, null, "Remote");
+                    var schema = Frelis.SPO.Core.Sql.SqlRenderer.SchemaOfExpression(info.Table, bound);
+                    var wireType = SpoWireType.Of(e.Type);
+                    if (schema.StorageType != QueryTranslator.StorageTypeOf(e.Type) || (schema.IsNullable && !wireType.IsNullable))
+                        throw SpoQueryNotSupportedException.ForOperator("Select");
+                    var slot = columns.FindIndex(c => Equals(c.Expression, computed) && c.ComputedType == wireType);
+                    if (slot < 0)
+                    {
+                        slot = columns.Count;
+                        columns.Add(new RemoteProjectionColumn([], null, computed, wireType));
+                    }
+                    return Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(slot)), e.Type);
+                }
                 // x.Rating.Value would unbox a null on the client: refused as the local projection refuses it (card P1.F26.23). A member read through
                 // Value (x.BillTo.Value.City) is a column and stays.
                 var read = e is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var lifted } && Nullable.GetUnderlyingType(e.Type) == lifted.Type ? lifted : e;

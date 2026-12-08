@@ -14,13 +14,13 @@ public enum Shape { Triangle, Square, Circle }
 [SpoEntity("b7d4a3e2-1c5f-4e8a-9b6d-2f0c8e4a1d37")]
 public partial class Roster : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial Shape Kind { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public Shape Kind { get => field; set => SetPropertyValue(nameof(Kind), ref field, value); }
 
     // The model default is the integer; this property overrides it to the declared name (TY-03).
     [SpoField(3)]
     [SpoEnumFormat(SpoEnumFormat.TextPascalCase)]
-    public partial Shape Form { get; set; }
+    public Shape Form { get => field; set => SetPropertyValue(nameof(Form), ref field, value); }
 }
 
 public sealed class RosterModule : ISpoModule

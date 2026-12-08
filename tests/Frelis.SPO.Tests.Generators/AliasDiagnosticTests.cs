@@ -27,16 +27,16 @@ public sealed class AliasDiagnosticTests
             public const int Limit = 100;
             public static int Threshold { get; } = 1;
             public int Computed => 2;
-            [SpoField(1)] public partial OrderStatus Status { get; set; }
-            [SpoField(2)] public partial int Quantity { get; set; }
-            [SpoField(3)] public partial bool IsActive { get; set; }
-            [SpoField(4)] public partial string? Note { get; set; }
+            [SpoField(1)] public OrderStatus Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+            [SpoField(2)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+            [SpoField(3)] public bool IsActive { get => field; set => SetPropertyValue(nameof(IsActive), ref field, value); }
+            [SpoField(4)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
             {{members}}
         }
         [SpoEntity("{{Id2}}")]
         public partial class Maker : SPOLiteObject<int>
         {
-            [SpoField(1)] public partial string Name { get; set; } = "";
+            [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
         }
         """;
 
@@ -58,14 +58,14 @@ public sealed class AliasDiagnosticTests
         { "SPO0153", Header + $$"""
             [SpoNonPersistent] public partial class Draft : SPOLiteObject<int>
             {
-                [SpoField(1)] public partial int Quantity { get; set; }
+                [SpoField(1)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
                 [SpoAlias] public bool IsBig => Quantity > 1;
             }
             """, "IsBig", null },
         { "SPO0153", Header + $$"""
             [SpoBaseClass] public abstract partial class Counted : SPOLiteObject<int>
             {
-                [SpoField(900001)] public partial int Quantity { get; set; }
+                [SpoField(900001)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
                 [SpoAlias] public bool IsBig => Quantity > 1;
             }
             [SpoEntity("{{Id1}}")] public partial class Order : Counted { }
@@ -91,20 +91,20 @@ public sealed class AliasDiagnosticTests
         { "SPO0158", Source("[SpoAlias] public bool LoopA => LoopB;\n[SpoAlias] public bool LoopB => LoopA;"), "LoopA", "'LoopA'" },
         { "SPO0159", Source("[SpoField(9), SpoAssociation(\"Order-Maker\")] public partial Maker? Maker { get; set; }\n[SpoAlias] public bool HasMaker => Maker != null;"), "HasMaker", "'Maker'" },
         { "SPO0160", Source("[SpoField(9), SpoDelayed] public partial string? Text { get; set; }\n[SpoAlias] public bool HasText => Text != null;"), "HasText", "'Text'" },
-        { "SPO0161", Source("[SpoField(9), SpoPrivacy] public partial string? Secret { get; set; }\n[SpoAlias] public bool HasSecret => Secret != null;"), "HasSecret", "'Secret'" },
+        { "SPO0161", Source("[SpoField(9), SpoPrivacy] public string? Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); }\n[SpoAlias] public bool HasSecret => Secret != null;"), "HasSecret", "'Secret'" },
         { "SPO0162", Source("[SpoField(9)] public partial Geo? Place { get; set; }\n[SpoAlias] public bool HasPlace => Place != null;"), "HasPlace", "'Place'" },
         { "SPO0163", Source("[SpoAlias] public bool Always => Limit > 0;"), "Always", "'>'" },
         { "SPO0163", Source("[SpoAlias] public bool Same => (Quantity > 1) == IsActive;"), "Same", "'=='" },
         { "SPO0164", Source("[SpoAlias] public bool IsLate => Status > OrderStatus.Open;"), "IsLate", "'Shop.Model.OrderStatus'" },
-        { "SPO0164", Source("[SpoField(9)] public partial System.Guid Code { get; set; }\n[SpoAlias] public bool IsHigh => Code > default(System.Guid);"), "IsHigh", "'System.Guid'" },
+        { "SPO0164", Source("[SpoField(9)] public System.Guid Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }\n[SpoAlias] public bool IsHigh => Code > default(System.Guid);"), "IsHigh", "'System.Guid'" },
         { "SPO0165", Source("[SpoAlias] public bool Always => true;"), "Always", null },
         { "SPO0165", Source("[SpoAlias] public bool Live => IsActive && true;"), "Live", null },
         { "SPO0166", Source("[SpoAlias] public bool IsBig => checked(Quantity + 1) > 2;"), "IsBig", "'checked'" },
         { "SPO0166", Source("[SpoAlias] public bool IsBig => unchecked(Quantity) > 2;"), "IsBig", "'unchecked'" },
-        { "SPO0167", Source("[SpoField(9)] public partial byte[]? Data { get; set; }\n[SpoField(10)] public partial byte[]? Copy { get; set; }\n[SpoAlias] public bool Same => Data == Copy;"), "Same", "'Data'" },
+        { "SPO0167", Source("[SpoField(9)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }\n[SpoField(10)] public byte[]? Copy { get => field; set => SetPropertyValue(nameof(Copy), ref field, value); }\n[SpoAlias] public bool Same => Data == Copy;"), "Same", "'Data'" },
         { "SPO0168", Source("[SpoAlias] public int Next => Quantity + 1;"), "Next", "'+'" },
         { "SPO0168", Source("[SpoAlias] public int Neg => -Quantity;"), "Neg", "'-'" },
-        { "SPO0169", Source("[SpoField(9)] public partial long Big { get; set; }\n[SpoAlias] public long NextBig => Big + 1L;"), "NextBig", "'+'" },
+        { "SPO0169", Source("[SpoField(9)] public long Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }\n[SpoAlias] public long NextBig => Big + 1L;"), "NextBig", "'+'" },
     };
 
     // Some sources carry an error of the compiler or of another rule too (a [SpoField] alias has no setter, SPO0006); the one asked for is the alias rule.

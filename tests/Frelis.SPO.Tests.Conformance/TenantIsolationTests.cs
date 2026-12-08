@@ -14,8 +14,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5c21")]
 public partial class TiAccount : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(3), SpoAssociation("TiAccount-Parent")] public partial TiAccount? Parent { get; set; }
 
     [SpoAssociation("TiAccount-Parent")] public partial SpoCollection<TiAccount> Children { get; }
@@ -25,7 +25,7 @@ public partial class TiAccount : SPOLiteObject<int>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5c22")]
 public partial class TiNote : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class TenantIsolationModule : ISpoModule
@@ -82,6 +82,24 @@ public abstract class TenantIsolationTests(ProviderFixture fixture) : Conformanc
         Assert.Equal("b1", b.GetObjectByKey<TiAccount>(1)!.Name);
         using var stranger = Open(model, Guid.CreateVersion7());
         Assert.Null(stranger.GetObjectByKey<TiAccount>(1));
+    }
+
+    [ConformanceFact]
+    public void AHandleCannotResolveTheSameLogicalKeyInAnotherTenant()
+    {
+        var model = Seeded();
+        using var a = Open(model, TenantA);
+        using var b = Open(model, TenantB);
+        var accountA = a.GetObjectByKey<TiAccount>(1)!;
+        var accountB = b.GetObjectByKey<TiAccount>(1)!;
+        var handleA = a.GetObjectHandle(accountA);
+        var handleB = b.GetObjectHandle(accountB);
+        Assert.NotEqual(handleA, handleB);
+        Assert.Equal(handleA, b.GetObjectHandle(accountA));
+        Assert.Null(b.GetObjectByHandle(handleA));
+        Assert.Null(a.GetObjectByHandle(handleB));
+        Assert.Same(accountA, a.GetObjectByHandle(handleA));
+        Assert.Same(accountB, b.GetObjectByHandle(handleB));
     }
 
     [ConformanceFact]

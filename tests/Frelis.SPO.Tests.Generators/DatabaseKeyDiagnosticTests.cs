@@ -16,7 +16,7 @@ public sealed class DatabaseKeyDiagnosticTests
     private const string Marker = "KeyGeneration = global::Frelis.SPO.Abstractions.Metadata.SpoKeyGeneration.Database,";
 
     private static string Root(string baseClass, string attributes = "[SpoDatabaseKey] ") =>
-        $"{attributes}[SpoEntity(\"{RootId}\")] public partial class Customer : {baseClass} {{ [SpoField(1)] public partial int Number {{ get; set; }} }}";
+        $"{attributes}[SpoEntity(\"{RootId}\")] public partial class Customer : {baseClass} {{ [SpoField(1)] public int Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }} }}";
 
     private static GeneratorRun Run(params string[] code) => GeneratorHarness.Run(Usings + string.Join("\n", code));
 
@@ -47,7 +47,7 @@ public sealed class DatabaseKeyDiagnosticTests
     }
 
     private static string Derived(string attributes = "") =>
-        $"{attributes}[SpoMapInheritance(SpoInheritance.OwnTable)] [SpoEntity(\"{DerivedId}\")] public partial class Vip : Customer {{ [SpoField(2)] public partial int Rank {{ get; set; }} }}";
+        $"{attributes}[SpoMapInheritance(SpoInheritance.OwnTable)] [SpoEntity(\"{DerivedId}\")] public partial class Vip : Customer {{ [SpoField(2)] public int Rank {{ get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }} }}";
 
     [Fact]
     public void ADerivedClassTakesTheKeyGenerationOfItsRoot()
@@ -99,7 +99,7 @@ public sealed class DatabaseKeyDiagnosticTests
     [Fact]
     public void TheAttributeOnABaseClassWithoutATableIsSpo0083()
     {
-        var run = Run("[SpoDatabaseKey] [SpoBaseClass] public abstract partial class Shared : SPOObject<int> { [SpoField(1000)] public partial int Number { get; set; } }");
+        var run = Run("[SpoDatabaseKey] [SpoBaseClass] public abstract partial class Shared : SPOObject<int> { [SpoField(1000)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } }");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0083", diagnostic.Id);
@@ -109,7 +109,7 @@ public sealed class DatabaseKeyDiagnosticTests
     [Fact]
     public void TheAttributeOnANonPersistentClassIsSpo0120()
     {
-        var run = Run("[SpoDatabaseKey] [SpoNonPersistent] public partial class Row : SPOLiteObject<int> { [SpoField(1)] public partial int Number { get; set; } }");
+        var run = Run("[SpoDatabaseKey] [SpoNonPersistent] public partial class Row : SPOLiteObject<int> { [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } }");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0120", diagnostic.Id);

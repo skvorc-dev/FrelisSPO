@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.Generators;
 
-/// <summary>Generated tracked setters, slots and typed row code (P1.F2.5, D-76, D-106, D-107, D-110).</summary>
+/// <summary>Tracked setters, slots and typed row code (D-76, D-106, D-107, D-199).</summary>
 public sealed class TrackedPropertyGenerationTests
 {
     private const string Usings = "using Frelis.SPO.Abstractions.Metadata;\nusing Frelis.SPO.Abstractions.Entities;\n";
@@ -25,44 +25,58 @@ public sealed class TrackedPropertyGenerationTests
 
     private const string AllStyles = """
         private string code = "";
-        [SpoField(5)] public partial string Name { get; set; } = "";
+        [SpoField(5)] public string Name { get => GetPropertyValue(nameof(Name), ref field); set => SetPropertyValue(nameof(Name), ref field, value); } = "";
         [SpoField(1)] public string Code { get => code; set => SetPropertyValue(nameof(Code), ref code, value); }
         [SpoField(2)] public int? Count { get => GetPropertyValue<int?>(nameof(Count)); set => SetPropertyValue(nameof(Count), value); }
         [SpoField(3)] public decimal Price { get; set => SetPropertyValue(ref field, value); }
-        [SpoField(4)] public partial long Plain { get; set; }
+        [SpoField(4)] public long Plain { get => field; set => SetPropertyValue(nameof(Plain), ref field, value); }
         """;
 
     // ---- property styles (D-76) ----
 
     [Fact]
-    public void APartialPropertyUsesTheFieldKeywordAndATrackedSetterWithItsSlot()
+    public void APlainPartialPropertyReportsItsReplacement()
+    {
+        var run = GeneratorHarness.Run(Entity("SPOBaseObject", "[SpoField(1)] public partial int Rank { get; set; }"));
+
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("SPO0193", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Contains("get => field; set => SetPropertyValue(nameof(Rank), ref field, value);", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Empty(run.GeneratedTrees);
+    }
+
+    [Fact]
+    public void AGuardedFieldGetterIsMarkedAsGuardingReads()
     {
         var code = Generated(Entity("SPOBaseObject", AllStyles));
 
-        Assert.DoesNotContain("__spo_", code); // no generated backing field: the `field` keyword keeps the declaration's initializer
-        Assert.Contains("public partial string Name", code);
-        // The getter checks the not-granted state of field access first (card P1.F10.9).
-        Assert.Contains("get { SpoCheckGranted(16, nameof(Name)); return field; }", code);
-        Assert.Contains("set => SetPropertyValue(16, nameof(Name), ref field, value);", code);
+        Assert.Equal(1, code.Split("GuardsReads = true").Length - 1); // Name uses the guarded backing-field overload.
         Assert.Contains("if (reader.IsPresent(16)) this.Name = reader.GetString(16);", code);
+        Assert.DoesNotContain("public partial string Name", code);
     }
 
-    [Fact]
-    public void OnlyAGeneratedGetterIsMarkedAsGuardingReads()
+    [Theory]
+    [InlineData("GetPropertyValue(nameof(Other), ref field)")]
+    [InlineData("OtherObject.GetPropertyValue(nameof(Name), ref field)")]
+    public void AGetterThatChecksAnotherSlotOrInstanceIsNotMarkedAsGuarded(string getter)
     {
-        var code = Generated(Entity("SPOBaseObject", AllStyles));
+        var code = Generated(Entity("SPOBaseObject", $$"""
+            private Item OtherObject => this;
+            [SpoField(1)] public int Other { get => field; set => SetPropertyValue(nameof(Other), ref field, value); }
+            [SpoField(2)] public int Name { get => {{getter}}; set => SetPropertyValue(nameof(Name), ref field, value); }
+            """));
 
-        // Field access may deny the read only of a property whose getter checks the not-granted state (card P1.F10.9).
-        Assert.Equal(2, code.Split("GuardsReads = true").Length - 1); // Name and Plain; Code, Count and Price have hand-written getters
+        Assert.DoesNotContain("GuardsReads = true", code);
     }
 
     [Fact]
-    public void APartialPropertyKeepsItsInitializer()
+    public void AnExplicitFieldPropertyKeepsItsInitializer()
     {
         var run = GeneratorHarness.Run(Usings + $$"""
             [SpoEntity("{{Id1}}")] public partial class Note : SPOLiteObject<int>
             {
-                [SpoField(1)] public partial string Text { get; set; } = "empty";
+                [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "empty";
             }
             """);
 
@@ -112,20 +126,19 @@ public sealed class TrackedPropertyGenerationTests
     }
 
     [Fact]
-    public void APartialPropertyKeepsItsModifiersAndAccessorAccessibility()
+    public void ADelayedPropertyKeepsItsModifiersAndAccessorAccessibility()
     {
-        var code = Generated(Entity("SPOBaseObject", "[SpoField(1)] public virtual partial System.DateOnly Day { get; protected set; }"));
+        var code = Generated(Entity("SPOBaseObject", "[SpoField(1), SpoDelayed] public virtual partial System.DateOnly? Day { get; protected set; }"));
 
-        Assert.Contains("public virtual partial global::System.DateOnly Day", code);
+        Assert.Contains("public virtual partial global::System.DateOnly? Day", code);
         Assert.Contains("protected set => SetPropertyValue(12, nameof(Day), ref field, value);", code);
     }
 
     [Fact]
-    public void ANullablePartialPropertyKeepsItsAnnotation()
+    public void ANullableFieldPropertyUsesTheNullableRowPath()
     {
-        var code = Generated(Entity("SPOBaseObject", "[SpoField(1)] public partial string? Note { get; set; }"));
+        var code = Generated(Entity("SPOBaseObject", "[SpoField(1)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"));
 
-        Assert.Contains("public partial string? Note", code);
         Assert.Contains("this.Note = reader.IsNull(12) ? (string?)null : reader.GetString(12);", code);
     }
 
@@ -133,7 +146,10 @@ public sealed class TrackedPropertyGenerationTests
     public void EveryMappedTypeHasTypedRowCalls()
     {
         string[] types = ["bool", "int", "long", "decimal", "double", "string", "System.Guid", "System.DateTime", "System.DateTimeOffset", "System.DateOnly", "System.TimeOnly", "byte[]", "System.DayOfWeek"];
-        var members = types.Select((t, i) => $"[SpoField({i * 2 + 1})] public partial {t} P{i * 2} {{ get; set; }}\n[SpoField({i * 2 + 2})] public partial {t}? P{i * 2 + 1} {{ get; set; }}");
+        var members = types.SelectMany((type, i) => new[] { Field(type, i * 2), Field(type + "?", i * 2 + 1) });
+
+        static string Field(string type, int index) =>
+            $"[SpoField({index + 1})] public {type} P{index} {{ get => field; set => SetPropertyValue(nameof(P{index}), ref field, value); }} = default!;";
 
         var code = Generated(Entity("SPOLiteObject<System.Guid>", string.Join("\n", members)));
 
@@ -155,7 +171,7 @@ public sealed class TrackedPropertyGenerationTests
     [InlineData("SPOBaseObject", 12)]
     public void OwnSlotsStartAfterTheLevelsBaseSlotsInFieldNumberOrder(string baseClass, int first)
     {
-        var code = Generated(Entity(baseClass, "[SpoField(20)] public partial int B { get; set; } [SpoField(3)] public partial int A { get; set; }"));
+        var code = Generated(Entity(baseClass, "[SpoField(20)] public int B { get => field; set => SetPropertyValue(nameof(B), ref field, value); } [SpoField(3)] public int A { get => field; set => SetPropertyValue(nameof(A), ref field, value); }"));
 
         Assert.Contains($"case nameof(A): return {first};", code);
         Assert.Contains($"case nameof(B): return {first + 1};", code);
@@ -187,7 +203,7 @@ public sealed class TrackedPropertyGenerationTests
     [Fact]
     public void ASealedClassGetsPrivateRowMembers()
     {
-        var code = Generated(Entity("SPOLiteObject<long>", "[SpoField(1)] public partial int A { get; set; }", "public sealed partial"));
+        var code = Generated(Entity("SPOLiteObject<long>", "[SpoField(1)] public int A { get => field; set => SetPropertyValue(nameof(A), ref field, value); }", "public sealed partial"));
 
         Assert.Contains("private const int SpoSlotEnd = 2;", code);
         Assert.Contains("private void ReadOwn(", code);
@@ -201,7 +217,7 @@ public sealed class TrackedPropertyGenerationTests
     public void TheMetadataBindsTheRowCodeThroughDelegatesWrittenInsideTheClass()
     {
         // Private members of a sealed class are reachable because the lambdas live in the class; Generated() also checks that it compiles.
-        var code = Generated(Entity("SPOLiteObject<long>", "[SpoField(1)] public partial int A { get; set; }", "public sealed partial"));
+        var code = Generated(Entity("SPOLiteObject<long>", "[SpoField(1)] public int A { get => field; set => SetPropertyValue(nameof(A), ref field, value); }", "public sealed partial"));
 
         Assert.Contains("Rows = new global::Frelis.SPO.Abstractions.Data.SpoRowAccess(", code);
         Assert.Contains("            ReadKey,", code);
@@ -247,8 +263,8 @@ public sealed class TrackedPropertyGenerationTests
         Assert.DoesNotContain("base.WriteOwn", code);
 
         var run = GeneratorHarness.Run(Usings + $$"""
-            [SpoEntity("{{Id1}}")] public partial class Parent : SPOBaseObject { [SpoField(1)] public partial int A { get; set; } }
-            [SpoEntity("{{Id2}}"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class Child : Parent { [SpoField(2)] public partial int B { get; set; } }
+            [SpoEntity("{{Id1}}")] public partial class Parent : SPOBaseObject { [SpoField(1)] public int A { get => field; set => SetPropertyValue(nameof(A), ref field, value); } }
+            [SpoEntity("{{Id2}}"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class Child : Parent { [SpoField(2)] public int B { get => field; set => SetPropertyValue(nameof(B), ref field, value); } }
             """);
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);
@@ -340,11 +356,11 @@ public sealed class TrackedPropertyGenerationTests
                 {
                     private string code = "";
                     /// <summary>Doc.</summary>
-                    [SpoField(1)] public partial string Name { get; set; }
+                    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
                     /// <summary>Doc.</summary>
-                    [SpoField(2)] public partial Shade? Shade { get; set; }
+                    [SpoField(2)] public Shade? Shade { get => field; set => SetPropertyValue(nameof(Shade), ref field, value); }
                     /// <summary>Doc.</summary>
-                    [SpoField(3)] public partial byte[]? Photo { get; private set; }
+                    [SpoField(3)] public byte[]? Photo { get => field; private set => SetPropertyValue(nameof(Photo), ref field, value); }
                     /// <summary>Doc.</summary>
                     [SpoField(4)] public string Code { get => code; set => SetPropertyValue(nameof(Code), ref code, value); }
                     /// <summary>Doc.</summary>
@@ -358,7 +374,7 @@ public sealed class TrackedPropertyGenerationTests
                 [SpoEntity("{{Id2}}")] public sealed partial class Closed : SPOLiteObject<System.Guid>
                 {
                     /// <summary>Doc.</summary>
-                    [SpoField(1)] public partial int Size { get; set; }
+                    [SpoField(1)] public int Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
                 }
             }
             """;
@@ -486,14 +502,12 @@ public sealed class TrackedPropertyGenerationTests
     {
         var code = Generated(Entity("SPOBaseObject", """
             private int @class;
-            [SpoField(1)] public partial string @event { get; set; } = "";
+            [SpoField(1)] public string @event { get => field; set => SetPropertyValue(nameof(@event), ref field, value); } = "";
             [SpoField(2)] public int @int { get => @class; set => SetPropertyValue(nameof(@int), ref @class, value); }
             [SpoField(3)] public long @value { get => GetPropertyValue<long>(nameof(@value)); set => SetPropertyValue(nameof(@value), value); }
-            [SpoField(4)] public partial string @field { get; set; } = "";
+            [SpoField(4)] public string @field { get => field; set => SetPropertyValue(nameof(@field), ref field, value); } = "";
             """));
 
-        Assert.Contains("public partial string @event", code);
-        Assert.Contains("set => SetPropertyValue(12, nameof(@event), ref field, value);", code);
         Assert.Contains("case nameof(@event): return 12;", code);
         Assert.Contains("if (reader.IsPresent(12)) this.@event = reader.GetString(12);", code);
         Assert.Contains("if (reader.IsPresent(13)) this.@class = reader.GetInt32(13);", code);

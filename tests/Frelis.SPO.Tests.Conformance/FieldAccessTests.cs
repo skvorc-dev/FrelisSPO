@@ -16,9 +16,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5b1f7c2e-8a3d-4e6f-b0c9-2d4e6f8a1c01")]
 public partial class FaEmployee : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Salary { get; set; }
-    [SpoField(3), SpoMaxLength(40)] public partial string Note { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Salary { get => GetPropertyValue(nameof(Salary), ref field); set => SetPropertyValue(nameof(Salary), ref field, value); }
+    [SpoField(3), SpoMaxLength(40)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
     [SpoField(4)] public int Grade { get; set => SetPropertyValue(ref field, value); }
 }
 
@@ -125,6 +125,20 @@ public abstract class FieldAccessTests(ProviderFixture fixture) : ConformanceTes
         AssertNotGranted(readOnly);
         AssertNotGranted(locked!);
         Assert.All(ReadSql(), sql => Assert.DoesNotContain("salary", sql, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [ConformanceFact]
+    public async Task EvaluateAppliesTheSameFieldGrantsToBothForms()
+    {
+        Seed();
+        await using var space = OpenAs(NoSalaryRead());
+        var filter = SpoFilter.FromLambda<FaEmployee>(x => x.Id > 0);
+        var typed = Assert.Throws<SpoFieldNotGrantedException>(
+            () => space.Evaluate<FaEmployee, int>(filter, source => source.Sum(x => x.Salary)));
+        var runtime = await Assert.ThrowsAsync<SpoFieldNotGrantedException>(
+            () => space.EvaluateAsync(typeof(FaEmployee), SpoAggregate.Sum, nameof(FaEmployee.Salary), filter, default));
+        Assert.Equal(nameof(FaEmployee.Salary), typed.Property);
+        Assert.Equal(nameof(FaEmployee.Salary), runtime.Property);
     }
 
     [ConformanceFact]

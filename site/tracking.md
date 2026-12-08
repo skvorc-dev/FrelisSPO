@@ -3,7 +3,7 @@
 <!-- spo-feature: change_tracking -->
 Since `0.1.0-alpha.2`
 
-> **Alpha API.** This page shows `0.1.0-alpha.2`.
+> **Alpha API.** These examples follow the current source checkout.
 
 Frelis SPO notices a change when a property is set, not by comparing copies of the rows at save time. This page explains what that means for your classes and your code. Examples are copied from the tests named under each one.
 
@@ -24,6 +24,8 @@ public partial class CtItem : SPOBaseObject
 ```
 
 Source: `TrackedPropertyGenerationTests.TheFieldKeywordAndTheNoBackingFieldStyleGoThroughTheSetter`.
+
+Use the [guarded getter](security-seams.md#3-field-access-ispofieldaccess) for a value property whose column a read may withhold.
 
 A field of your own works the same way:
 
@@ -75,9 +77,11 @@ public Customer? Customer
 
 A reference may keep its target in a backing field (`SetPropertyValue(nameof(Customer), ref customer, value)`): the key stays in generated storage, so the setter sets key, change bit, inverse collection and `PropertyChanged` and then your field; a rollback puts the old target back into the field. Because a plain field cannot load on read, the ObjectSpace fills it when the owner loads (one batched keyed load per property; not in strict mode, where it reads null until `Include` or `Load`), see [associations](associations.md). A `ref` argument that is not a field of the class with the property's type is `SPO0095`. A hand-written navigation that does not call `GetCollection`, `GetPropertyValue` and `SetPropertyValue` for its own property is `SPO0096`. Sources: `HandWrittenAssociationTests` (Generators and Conformance).
 
-### A plain auto-property is refused
+### Setter diagnostics
 
 A `[SpoField]` written as a plain auto-property (`{ get; set; }` or `{ get; init; }`) has no setter that can notice a change, so the build refuses it with `SPO0042`. Give it a setter that calls `SetPropertyValue`. A hand-written setter that never calls `SetPropertyValue` for its own property is reported with the same id. Only `[SpoField]` properties are stored, and get-only properties never are. Source: `UntrackedSetterAnalyzerTests` (`AutoPropertyIsReported`, `InitOnlyAutoPropertyIsReported`).
+
+A plain single-column `[SpoField]` declared `partial` without a setter body produces `SPO0193`. Remove `partial` and use the `field` example above. Delayed fields, complex value types, associations, collections and `[SpoKeyOf]` keys still support generated bodies.
 
 ## What the setter does
 

@@ -19,8 +19,8 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoEntity("3f6a2c9e-7b1d-4e8a-9c5f-6d2b8e4a1f07")]
 public partial class CoName : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 /// <summary>The names, with <see cref="CoWord"/> declaring the Croatian collation in both case rules.</summary>

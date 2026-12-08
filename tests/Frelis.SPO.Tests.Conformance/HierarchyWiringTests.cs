@@ -14,28 +14,28 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoCompanyOwned, SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fe01")]
 public abstract partial class HwDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class of the company-owned root.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fe02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HwInvoice : HwDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 /// <summary>An own-table class: its table carries the hidden company column and refers to the root's unique key ([tenant,] company, id).</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fe03"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HwCredit : HwDocument
 {
-    [SpoField(3), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
 /// <summary>An own-table class below an own-table class: its table refers to the credit's table.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5fe04"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HwRefund : HwCredit
 {
-    [SpoField(4)] public partial int Days { get; set; }
+    [SpoField(4)] public int Days { get => field; set => SetPropertyValue(nameof(Days), ref field, value); }
 }
 
 public sealed class HierarchyWiringModule : ISpoModule

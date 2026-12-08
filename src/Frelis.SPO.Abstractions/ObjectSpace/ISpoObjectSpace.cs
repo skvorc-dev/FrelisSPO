@@ -34,6 +34,19 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken);
 
+    /// <summary>Formats the class and canonical key of a registered persistent object as a stable URL-safe handle.</summary>
+    string GetObjectHandle(object entity) => throw new NotSupportedException();
+
+    /// <summary>Formats a registered persistent object's handle, observing cancellation before reading its key.</summary>
+    Task<string> GetObjectHandleAsync(object entity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>Gets the visible object identified by a handle, or null when the row is missing or filtered.</summary>
+    [UnsupportedOSPlatform("browser")]
+    object? GetObjectByHandle(string handle) => throw new NotSupportedException();
+
+    /// <summary>Asynchronously gets the visible object identified by a handle, or null when the row is missing or filtered.</summary>
+    Task<object?> GetObjectByHandleAsync(string handle, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>Finds the first match for a filter over a registered runtime CLR type.</summary>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     object? FindObject(Type entityType, Query.SpoFilter filter);
@@ -41,6 +54,26 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <summary>Asynchronously finds the first match for a filter over a registered runtime CLR type.</summary>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     Task<object?> FindObjectAsync(Type entityType, Query.SpoFilter filter, CancellationToken cancellationToken);
+
+    /// <summary>Evaluates an aggregate over the visible rows that match a filter for a runtime entity type.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="aggregate">The aggregate to run in the database.</param>
+    /// <param name="field">A mapped scalar property name, or null for Count and Exists.</param>
+    /// <param name="filter">The filter applied before aggregation.</param>
+    /// <returns>The boxed LINQ aggregate result, or null for an empty nullable minimum, maximum or average.</returns>
+    /// <remarks>Uses the same access and empty-result rules as a query. Experimental (D-64).</remarks>
+    [UnsupportedOSPlatform("browser")]
+    [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]
+    [RequiresUnreferencedCode("Runtime evaluation reads the mapped CLR property for the aggregate selector.")]
+    object? Evaluate(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter) => throw new NotSupportedException();
+
+    /// <summary>Asynchronously evaluates an aggregate over the visible rows that match a filter for a runtime entity type.</summary>
+    /// <inheritdoc cref="Evaluate(Type, Query.SpoAggregate, string, Query.SpoFilter)" path="/param|/returns|/remarks"/>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]
+    [RequiresUnreferencedCode("Runtime evaluation reads the mapped CLR property for the aggregate selector.")]
+    Task<object?> EvaluateAsync(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     /// <summary>The execution context this ObjectSpace was opened with; <see cref="SpoExecutionContext.Empty"/> (never null) when none was passed (CTX-01).</summary>
     /// <remarks>Read-only for consumers. Hooks and policies read it; FrankenSPO itself does not interpret it. Experimental (D-64).</remarks>
@@ -218,7 +251,10 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="source">The object tracked by this ObjectSpace.</param>
     /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
     /// <returns>The new object. A later commit saves it and the new owned objects.</returns>
-    /// <remarks>References and many-to-many links keep their targets. Keys, system values and file or image properties are not copied.</remarks>
+    /// <remarks>
+    /// Ordinary references and many-to-many links keep their targets. File and image properties get independent owned copies.
+    /// Clone assigns new keys and system values through the normal creation and commit pipeline.
+    /// </remarks>
     [UnsupportedOSPlatform("browser")]
     T Clone<T>(T source, SpoCloneOptions? options = null) where T : SPOLiteObject;
 
@@ -226,7 +262,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="source">The object tracked by this ObjectSpace.</param>
     /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
     /// <param name="cancellationToken">Cancels the clone and its source loads.</param>
-    /// <returns>The new object. Keys, system values and file or image properties are not copied.</returns>
+    /// <returns>The new object and its owned graph, with independent copies of its file and image properties.</returns>
     Task<T> CloneAsync<T>(T source, SpoCloneOptions? options = null, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>Marks a tracked object for delete; the next commit soft-deletes an entity with soft delete (sets <c>IsDeleted</c> and <c>DeletedAt</c>) and deletes the row of any other.</summary>

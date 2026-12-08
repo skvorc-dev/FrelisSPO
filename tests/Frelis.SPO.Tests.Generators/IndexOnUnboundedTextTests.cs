@@ -20,7 +20,7 @@ public sealed class IndexOnUnboundedTextTests
     [InlineData("[SpoIndex(\"Count\", \"Code\")]")]
     public void AnIndexOnAStringWithoutALengthIsReported(string index)
     {
-        var run = Run(index, "[SpoField(1)] public partial string Code { get; set; } = \"\"; [SpoField(2)] public partial int Count { get; set; }");
+        var run = Run(index, "[SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = \"\"; [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0092", diagnostic.Id);
@@ -33,7 +33,7 @@ public sealed class IndexOnUnboundedTextTests
     [Fact]
     public void TheWarningHasASyntaxTreeSoThatAPragmaCanSuppressIt()
     {
-        var run = Run("[SpoIndex(\"Code\")]", "[SpoField(1)] public partial string Code { get; set; } = \"\";");
+        var run = Run("[SpoIndex(\"Code\")]", "[SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = \"\";");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.NotNull(diagnostic.Location.SourceTree);
@@ -62,10 +62,10 @@ public sealed class IndexOnUnboundedTextTests
     }
 
     [Theory]
-    [InlineData("[SpoIndex(\"Code\")]", "[SpoField(1), SpoMaxLength(30)] public partial string Code { get; set; } = \"\";")]
-    [InlineData("[SpoIndex(\"Code\", Unique = true)]", "[SpoField(1), SpoMaxLength(30)] public partial string Code { get; set; } = \"\";")]
-    [InlineData("[SpoIndex(\"Code\")]", "[SpoField(1)] public partial int Code { get; set; }")]
-    [InlineData("", "[SpoField(1)] public partial string Code { get; set; } = \"\";")]
+    [InlineData("[SpoIndex(\"Code\")]", "[SpoField(1), SpoMaxLength(30)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = \"\";")]
+    [InlineData("[SpoIndex(\"Code\", Unique = true)]", "[SpoField(1), SpoMaxLength(30)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = \"\";")]
+    [InlineData("[SpoIndex(\"Code\")]", "[SpoField(1)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }")]
+    [InlineData("", "[SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = \"\";")]
     public void ALengthAnotherTypeOrNoIndexIsNotReported(string index, string members)
     {
         Assert.Empty(Run(index, members).GeneratorDiagnostics);
@@ -78,7 +78,7 @@ public sealed class IndexOnUnboundedTextTests
     [InlineData("hr", "ne može ga indeksirati")]
     public void TheMessageIsTranslated(string culture, string expected)
     {
-        var run = Run("[SpoIndex(\"Code\")]", "[SpoField(1)] public partial string Code { get; set; } = \"\";");
+        var run = Run("[SpoIndex(\"Code\")]", "[SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = \"\";");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Contains(expected, diagnostic.GetMessage(new CultureInfo(culture)), StringComparison.Ordinal);

@@ -37,7 +37,7 @@ public static class LzScript
 [SpoEntity("6f2e3b01-4c8d-4e6f-9a71-7c3d4e5f6a01")]
 public partial class LzCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("LzOrder-Customer")] public partial SpoCollection<LzOrder> Orders { get; }
 }
@@ -45,7 +45,7 @@ public partial class LzCustomer : SPOBaseObject
 [SpoEntity("6f2e3b01-4c8d-4e6f-9a71-7c3d4e5f6a02")]
 public partial class LzOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("LzOrder-Customer")] public partial LzCustomer Customer { get; set; }
 

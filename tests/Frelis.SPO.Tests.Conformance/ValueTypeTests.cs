@@ -164,7 +164,7 @@ public abstract class ValueTypeTests(ProviderFixture fixture) : ConformanceTests
 [SpoEntity("5b8c9d21-3e4f-4a61-9b72-c3d4e5f6a911")]
 public abstract partial class VtDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class with a value type: its member columns are in the root's table.</summary>

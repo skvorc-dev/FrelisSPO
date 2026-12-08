@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Frelis.SPO.Core.Remote;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Frelis.SPO.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -73,7 +74,7 @@ internal sealed class RemoteServer : IDisposable
         });
         // Where the test asks for it, a request runs in the caller's execution context, so the per-test script of a suite's hooks (an AsyncLocal of
         // the test's flow) is the one the server's copies of the hooks read and write (ProviderDatabase.ServerSharesTheTestFlow).
-        builder.WebHost.UseTestServer(o => o.PreserveExecutionContext = sharesTheTestFlow);
+        builder.WebHost.UseTestServer(o => o.PreserveExecutionContext = sharesTheTestFlow).UseTestRequestScopes();
         builder.Logging.ClearProviders();
         if (Environment.GetEnvironmentVariable("SPO_REMOTE_DIAG") is { Length: > 0 } diagFile)
             builder.Logging.AddProvider(new DiagLoggerProvider(diagFile));

@@ -32,8 +32,8 @@ public static class CeScript
 [SpoEntity("cccbdeee-377d-4736-b859-dd2783c9d383")]
 public partial class CeItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -58,7 +58,7 @@ public partial class CeItem : SPOBaseObject
 [SpoEntity("393e94ad-b82d-4923-806c-d8dfa3426989")]
 public partial class CePlain : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class CommitEventModule : ISpoModule

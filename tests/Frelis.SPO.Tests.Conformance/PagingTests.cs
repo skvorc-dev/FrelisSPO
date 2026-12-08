@@ -14,9 +14,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3b1-6a20-7d3f-8e52-7c9b3a4d5e01")]
 public partial class PgRow : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoPrecision(18, 2)] public partial decimal Amount { get; set; }
-    [SpoField(3)] public partial int Bucket { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoPrecision(18, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(3)] public int Bucket { get => field; set => SetPropertyValue(nameof(Bucket), ref field, value); }
 }
 
 public sealed class PagingModule : ISpoModule

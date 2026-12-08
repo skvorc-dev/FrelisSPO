@@ -21,22 +21,22 @@ public sealed partial class ErasePerson : SPOBaseObject
 {
     [SpoField(1)]
     [SpoGdpr(Purpose = "erase.contact", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent, Searchable = true)]
-    public partial string? Email { get; set; }
+    public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
 
     [SpoField(2)]
     [SpoGdpr(Purpose = "erase.contact", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent)]
-    public partial string? FullName { get; set; }
+    public string? FullName { get => field; set => SetPropertyValue(nameof(FullName), ref field, value); }
 
     [SpoField(3)]
     [SpoGdpr(Purpose = "erase.billing", Retention = "P10Y", LegalBasis = SpoLegalBasis.LegalObligation, Retain = true, Searchable = true)]
-    public partial string? TaxId { get; set; }
+    public string? TaxId { get => field; set => SetPropertyValue(nameof(TaxId), ref field, value); }
 
     [SpoField(4)]
     [SpoPrivacy]
-    public partial string? InternalScore { get; set; }
+    public string? InternalScore { get => field; set => SetPropertyValue(nameof(InternalScore), ref field, value); }
 
     [SpoField(5)]
-    public partial string Status { get; set; } = "";
+    public string Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); } = "";
 }
 
 [SpoEntity("f174a001-0000-0000-0000-000000000002")]
@@ -48,14 +48,14 @@ public sealed partial class EraseOrder : SPOBaseObject
 
     [SpoField(2)]
     [SpoGdpr(Purpose = "erase.shipping", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract)]
-    public partial string? DeliveryNote { get; set; }
+    public string? DeliveryNote { get => field; set => SetPropertyValue(nameof(DeliveryNote), ref field, value); }
 
     [SpoField(3)]
     [SpoGdpr(Purpose = "erase.billing", Retention = "P10Y", LegalBasis = SpoLegalBasis.LegalObligation, Retain = true)]
-    public partial string? InvoiceCode { get; set; }
+    public string? InvoiceCode { get => field; set => SetPropertyValue(nameof(InvoiceCode), ref field, value); }
 
     [SpoField(4)]
-    public partial int Total { get; set; }
+    public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 public sealed class SubjectEraseModule : ISpoModule

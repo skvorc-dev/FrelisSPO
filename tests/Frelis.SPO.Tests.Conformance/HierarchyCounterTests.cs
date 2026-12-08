@@ -13,25 +13,25 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d401")]
 public partial class HnDocument : SPOBaseObject
 {
-    [SpoField(1), SpoSequential] public partial long Number { get; set; }
+    [SpoField(1), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
-    [SpoField(2), SpoMaxLength(40)] public partial string Note { get; set; } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class: its number is the root's.</summary>
 [SpoEntity("6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d402"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HnInvoice : HnDocument
 {
-    [SpoField(3)] public partial int Total { get; set; }
+    [SpoField(3)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 /// <summary>An own-table class with a number of its own, and a server hook that writes both of its tables.</summary>
 [SpoEntity("6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d403"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HnCredit : HnDocument
 {
-    [SpoField(4), SpoMaxLength(60)] public partial string Reason { get; set; } = "";
+    [SpoField(4), SpoMaxLength(60)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 
-    [SpoField(5), SpoSequential] public partial long Slip { get; set; }
+    [SpoField(5), SpoSequential] public long Slip { get => field; set => SetPropertyValue(nameof(Slip), ref field, value); }
 
     protected override void OnSavingServer(SpoSavingContext save)
     {
@@ -44,7 +44,7 @@ public partial class HnCredit : HnDocument
 [SpoEntity("6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d404"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HnRefund : HnCredit
 {
-    [SpoField(6), SpoMaxLength(40)] public partial string Bank { get; set; } = "";
+    [SpoField(6), SpoMaxLength(40)] public string Bank { get => field; set => SetPropertyValue(nameof(Bank), ref field, value); } = "";
 }
 
 public sealed class HierarchyCounterModule : ISpoModule

@@ -503,6 +503,9 @@ public sealed class SpoObjectSpaceException : Exception
     /// <summary>File rows were asked for directly while a query filter, a field rule or a missing read grant restricts a class that owns such files (D-90, card P1.F5d.8). Read them through the owner.</summary>
     public const string FileReadRestricted = "SPO1631";
 
+    /// <summary>The object handle is malformed or names a class or key the model cannot read.</summary>
+    public const string InvalidObjectHandle = "SPO1633";
+
     /// <summary>
     /// An <c>UPDATE</c> or <c>DELETE</c> on an audit table was refused by the table's guard trigger (D-92, card P1.F12.13). Thrown by the
     /// SQL Server provider; the transaction is rolled back. Experimental (D-64).

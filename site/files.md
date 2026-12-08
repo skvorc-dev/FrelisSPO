@@ -73,7 +73,7 @@ using var content = await card.Photo.OpenReadAsync(cancellationToken);
 
 Each file belongs to exactly one property of one object. It is saved, deleted, restored and purged with its owner; assigning
 another file or `null` deletes the old one at the commit. Giving an owned file to a second property is refused (`SPO1601`);
-`await file.CopyAsync(space)` makes an independent copy. A file class with a reference back into an `[SpoAggregated]`
+`await file.CopyAsync(space)` makes an independent copy. [Cloning the owner](clone.md) copies its file and image properties and assigns each copy to the new owner at commit. A file class with a reference back into an `[SpoAggregated]`
 collection gives an object any number of attachments.
 
 ## What is checked

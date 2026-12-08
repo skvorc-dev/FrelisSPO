@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Basic)]
 public sealed partial class AuditBasicTag : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoAssociation("AuditArticle_Tag")] public partial SpoCollection<AuditValuesArticle> Articles { get; }
 }
 
@@ -23,7 +23,7 @@ public sealed partial class AuditBasicTag : SPOBaseObject
 [SpoAudit(SpoAuditLevel.Values)]
 public sealed partial class AuditValuesArticle : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoAssociation("AuditArticle_Tag")] public partial SpoCollection<AuditBasicTag> Tags { get; }
 }
 
@@ -31,7 +31,7 @@ public sealed partial class AuditValuesArticle : SPOBaseObject
 [SpoAudit(SpoAuditLevel.Changes)]
 public sealed partial class AuditAggParent : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoAssociation("AuditAggParent_Child"), SpoAggregated] public partial SpoCollection<AuditAggChild> Children { get; }
 }
 
@@ -39,7 +39,7 @@ public sealed partial class AuditAggParent : SPOBaseObject
 [SpoAudit(SpoAuditLevel.Changes)]
 public sealed partial class AuditAggChild : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Label { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
     [SpoField(2), SpoAssociation("AuditAggParent_Child")] public partial AuditAggParent? Parent { get; set; }
 }
 

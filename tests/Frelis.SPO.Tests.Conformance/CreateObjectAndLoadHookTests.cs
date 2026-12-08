@@ -67,7 +67,7 @@ public static class HkTrace
 [SpoEntity("8c3a4b5d-6e7f-4a81-9b0c-1d2e3f4a5b01")]
 public partial class HkCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("HkOrder-Customer")] public partial SpoCollection<HkOrder> Orders { get; }
 
@@ -79,9 +79,9 @@ public partial class HkCustomer : SPOLiteObject<Guid>
 [SpoEntity("8c3a4b5d-6e7f-4a81-9b0c-1d2e3f4a5b02")]
 public partial class HkOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Total { get; set; }
-    [SpoField(3)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
     [SpoField(4), SpoAssociation("HkOrder-Customer")] public partial HkCustomer? Customer { get; set; }
 
     [SpoKeyOf(nameof(Customer))] public partial Guid? CustomerId { get; }
@@ -118,7 +118,7 @@ public partial class HkOrder : SPOBaseObject
 [SpoEntity("8c3a4b5d-6e7f-4a81-9b0c-1d2e3f4a5b03")]
 public partial class HkCode : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override void AfterConstruction()
     {
@@ -130,7 +130,7 @@ public partial class HkCode : SPOLiteObject<string>
 [SpoEntity("8c3a4b5d-6e7f-4a81-9b0c-1d2e3f4a5b04")]
 public partial class HkCounter : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override void AfterConstruction()
     {
@@ -143,7 +143,7 @@ public partial class HkCounter : SPOLiteObject<int>
 [SpoEntity("8c3a4b5d-6e7f-4a81-9b0c-1d2e3f4a5b05")]
 public partial class HkBig : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override void AfterConstruction() => HkTrace.Hit(nameof(AfterConstruction), $"big:{Id}");
 }
@@ -152,7 +152,7 @@ public partial class HkBig : SPOLiteObject<long>
 [SpoEntity("8c3a4b5d-6e7f-4a81-9b0c-1d2e3f4a5b06")]
 public partial class HkPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class HookModule : ISpoModule

@@ -39,7 +39,7 @@ public sealed class HookMaskGenerationTests
     [Fact]
     public void ClassWithoutHooksHasAnEmptyMask()
     {
-        var metadata = Metadata("[SpoField(1)] public partial string Name { get; set; }");
+        var metadata = Metadata("[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;");
         Assert.Equal(SpoHookMask.None, metadata.Hooks);
         Assert.Empty(metadata.HookSides);
     }

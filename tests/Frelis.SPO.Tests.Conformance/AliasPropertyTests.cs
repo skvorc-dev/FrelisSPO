@@ -23,11 +23,11 @@ public enum AlState
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0010")]
 public partial class AlOrder : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial AlState State { get; set; }
-    [SpoField(2)] public partial int Qty { get; set; }
-    [SpoField(3)] public partial int? Reserved { get; set; }
-    [SpoField(4), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(5)] public partial bool Paid { get; set; }
+    [SpoField(1)] public AlState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(2)] public int Qty { get => GetPropertyValue(nameof(Qty), ref field); set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(3)] public int? Reserved { get => field; set => SetPropertyValue(nameof(Reserved), ref field, value); }
+    [SpoField(4), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(5)] public bool Paid { get => field; set => SetPropertyValue(nameof(Paid), ref field, value); }
 
     [SpoAlias] public bool IsOpenUnpaid => State == AlState.Open && !Paid;
     [SpoAlias] public bool IsShort => Reserved < Qty;

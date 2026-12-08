@@ -28,28 +28,28 @@ public sealed class ProtectionGenerationTests
         [SpoEntity("{{Id(1)}}"), SpoDataSubject]
         public partial class Customer : SPOBaseObject
         {
-            [SpoField(1), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public partial string Email { get; set; } = "";
-            [SpoField(2), SpoPrivacy(Searchable = true, Normalize = SpoNormalize.Trim)] public partial string? Rating { get; set; }
-            [SpoField(3)] public partial string Number { get; set; } = "";
+            [SpoField(1), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
+            [SpoField(2), SpoPrivacy(Searchable = true, Normalize = SpoNormalize.Trim)] public string? Rating { get => field; set => SetPropertyValue(nameof(Rating), ref field, value); }
+            [SpoField(3)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
         }
         [SpoEntity("{{Id(2)}}")]
         public partial class Invoice : SPOBaseObject
         {
             [SpoField(1), SpoAssociation("Customer-Invoices")] public partial Customer? Customer { get; set; }
-            [SpoField(5), SpoGdpr(Retain = true)] public partial string CustomerName { get; set; } = "";
-            [SpoField(6), SpoGdpr] public partial string? DeliveryNote { get; set; }
+            [SpoField(5), SpoGdpr(Retain = true)] public string CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); } = "";
+            [SpoField(6), SpoGdpr] public string? DeliveryNote { get => field; set => SetPropertyValue(nameof(DeliveryNote), ref field, value); }
         }
         [SpoEntity("{{Id(3)}}")]
         public partial class Line : SPOBaseObject
         {
             [SpoField(2), SpoAssociation("Invoice-Lines")] public partial Invoice? Invoice { get; set; }
-            [SpoField(3), SpoGdpr] public partial string? Text { get; set; }
+            [SpoField(3), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
         }
         [SpoEntity("{{Id(4)}}")]
         public partial class Remark : SPOBaseObject
         {
             [SpoField(7), SpoAssociation("Line-Remarks")] public partial Line? Line { get; set; }
-            [SpoField(8), SpoGdpr] public partial string? Text { get; set; }
+            [SpoField(8), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
         }
         public static class Probe
         {
@@ -131,8 +131,8 @@ public sealed class ProtectionGenerationTests
             {
                 [SpoField(1), SpoAssociation("Buyer")] public partial Customer? Buyer { get; set; }
                 [SpoField(2), SpoAssociation("Payer")] public partial Customer? Payer { get; set; }
-                [SpoField(3), SpoGdpr(SubjectVia = nameof(Payer))] public partial string? BillingNote { get; set; }
-                [SpoField(4), SpoGdpr(SubjectVia = nameof(Buyer))] public partial string? Greeting { get; set; }
+                [SpoField(3), SpoGdpr(SubjectVia = nameof(Payer))] public string? BillingNote { get => field; set => SetPropertyValue(nameof(BillingNote), ref field, value); }
+                [SpoField(4), SpoGdpr(SubjectVia = nameof(Buyer))] public string? Greeting { get => field; set => SetPropertyValue(nameof(Greeting), ref field, value); }
             }
             public static class Probe { public static EntityMetadata[] All() => [Customer.SpoMetadata, Order.SpoMetadata]; }
             """);
@@ -157,7 +157,7 @@ public sealed class ProtectionGenerationTests
             {
                 [SpoField(1), SpoAssociation("Parent")] public partial Category? Parent { get; set; }
                 [SpoField(2), SpoAssociation("Owner")] public partial Customer? Owner { get; set; }
-                [SpoField(3), SpoGdpr] public partial string? Comment { get; set; }
+                [SpoField(3), SpoGdpr] public string? Comment { get => field; set => SetPropertyValue(nameof(Comment), ref field, value); }
             }
             public static class Probe { public static EntityMetadata[] All() => [Customer.SpoMetadata, Person.SpoMetadata, Category.SpoMetadata]; }
             """);
@@ -171,7 +171,7 @@ public sealed class ProtectionGenerationTests
     public void AClassBelowADataSubjectIsOneAndSharedFieldsResolvePerClass()
     {
         var all = Metadata($$"""
-            [SpoBaseClass] public abstract partial class Noted : SPOBaseObject { [SpoField(1), SpoGdpr] public partial string? Note { get; set; } }
+            [SpoBaseClass] public abstract partial class Noted : SPOBaseObject { [SpoField(1), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } }
             [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Person : Noted { }
             [SpoEntity("{{Id(2)}}"), SpoMapInheritance(SpoInheritance.ParentTable)] public partial class Employee : Person { }
             [SpoEntity("{{Id(3)}}")] public partial class Visit : Noted { [SpoField(2), SpoAssociation("Visitor")] public partial Person? Visitor { get; set; } }
@@ -189,7 +189,7 @@ public sealed class ProtectionGenerationTests
     {
         var all = Metadata($$"""
             [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Customer : SPOBaseObject { }
-            [SpoEntity("{{Id(2)}}")] public abstract partial class Document : SPOBaseObject { [SpoField(1), SpoGdpr] public partial string? Note { get; set; } }
+            [SpoEntity("{{Id(2)}}")] public abstract partial class Document : SPOBaseObject { [SpoField(1), SpoGdpr] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } }
             [SpoEntity("{{Id(3)}}"), SpoMapInheritance(SpoInheritance.ParentTable)]
             public partial class Invoice : Document { [SpoField(2), SpoAssociation("Of")] public partial Customer? Customer { get; set; } }
             public static class Probe { public static EntityMetadata[] All() => [Customer.SpoMetadata, Document.SpoMetadata, Invoice.SpoMetadata]; }
@@ -209,7 +209,7 @@ public sealed class ProtectionGenerationTests
         var all = Metadata($$"""
             [SpoIndex(nameof(Customer.Email), Unique = true)]
             [SpoEntity("{{Id(1)}}"), SpoDataSubject]
-            public partial class Customer : SPOBaseObject { [SpoField(1), SpoGdpr(Searchable = true)] public partial string Email { get; set; } = ""; }
+            public partial class Customer : SPOBaseObject { [SpoField(1), SpoGdpr(Searchable = true)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = ""; }
             public static class Probe { public static EntityMetadata[] All() => [Customer.SpoMetadata]; }
             """);
 
@@ -224,22 +224,22 @@ public sealed class ProtectionGenerationTests
             [SpoEntity("{{Id(1)}}")]
             public partial class Employee : SPOBaseObject
             {
-                [SpoField(1), SpoPrivacy] public partial string Text { get; set; } = "";
-                [SpoField(2), SpoPrivacy] public partial string? OptionalText { get; set; }
-                [SpoField(3), SpoPrivacy] public partial int Number { get; set; }
-                [SpoField(4), SpoPrivacy] public partial long? Big { get; set; }
-                [SpoField(5), SpoPrivacy] public partial decimal Salary { get; set; }
-                [SpoField(6), SpoPrivacy] public partial double? Score { get; set; }
-                [SpoField(7), SpoPrivacy] public partial bool Flag { get; set; }
-                [SpoField(8), SpoPrivacy] public partial Guid? Token { get; set; }
-                [SpoField(9), SpoPrivacy] public partial DateOnly Born { get; set; }
-                [SpoField(10), SpoPrivacy] public partial DateTime? Seen { get; set; }
-                [SpoField(11), SpoPrivacy] public partial DateTimeOffset Joined { get; set; }
-                [SpoField(12), SpoPrivacy] public partial Level Level { get; set; }
-                [SpoField(13), SpoPrivacy] public partial Level? OptionalLevel { get; set; }
-                [SpoField(14), SpoPrivacy] public partial byte[] Photo { get; set; } = [];
-                [SpoField(15), SpoPrivacy] public partial byte[]? Scan { get; set; }
-                [SpoField(16), SpoPrivacy(Searchable = true)] public partial int Badge { get; set; }
+                [SpoField(1), SpoPrivacy] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+                [SpoField(2), SpoPrivacy] public string? OptionalText { get => field; set => SetPropertyValue(nameof(OptionalText), ref field, value); }
+                [SpoField(3), SpoPrivacy] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+                [SpoField(4), SpoPrivacy] public long? Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+                [SpoField(5), SpoPrivacy] public decimal Salary { get => field; set => SetPropertyValue(nameof(Salary), ref field, value); }
+                [SpoField(6), SpoPrivacy] public double? Score { get => field; set => SetPropertyValue(nameof(Score), ref field, value); }
+                [SpoField(7), SpoPrivacy] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+                [SpoField(8), SpoPrivacy] public Guid? Token { get => field; set => SetPropertyValue(nameof(Token), ref field, value); }
+                [SpoField(9), SpoPrivacy] public DateOnly Born { get => field; set => SetPropertyValue(nameof(Born), ref field, value); }
+                [SpoField(10), SpoPrivacy] public DateTime? Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+                [SpoField(11), SpoPrivacy] public DateTimeOffset Joined { get => field; set => SetPropertyValue(nameof(Joined), ref field, value); }
+                [SpoField(12), SpoPrivacy] public Level Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
+                [SpoField(13), SpoPrivacy] public Level? OptionalLevel { get => field; set => SetPropertyValue(nameof(OptionalLevel), ref field, value); }
+                [SpoField(14), SpoPrivacy] public byte[] Photo { get => field; set => SetPropertyValue(nameof(Photo), ref field, value); } = [];
+                [SpoField(15), SpoPrivacy] public byte[]? Scan { get => field; set => SetPropertyValue(nameof(Scan), ref field, value); }
+                [SpoField(16), SpoPrivacy(Searchable = true)] public int Badge { get => field; set => SetPropertyValue(nameof(Badge), ref field, value); }
             }
             public static class Probe { public static EntityMetadata[] All() => [Employee.SpoMetadata]; }
             """);
@@ -277,7 +277,7 @@ public sealed class ProtectionGenerationTests
             public partial class Note : SPOBaseObject
             {
                 [SpoField(1), SpoAssociation("Note-Of")] public partial {{target}}? About { get; set; }
-                [SpoField(2), SpoGdpr] public partial string? Text { get; set; }
+                [SpoField(2), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
             }
             public static class Probe { public static EntityMetadata[] All() => {{entities}}; }
             """);
@@ -301,7 +301,7 @@ public sealed class ProtectionGenerationTests
             public partial class Note : SPOBaseObject
             {
                 [SpoField(1), SpoAssociation("Note-Of")] public partial {{target}}? About { get; set; }
-                [SpoField(2), SpoGdpr] public partial string? Text { get; set; }
+                [SpoField(2), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
             }
             public static class Probe { public static EntityMetadata[] All() => {{entities}}; }
             """);
@@ -324,7 +324,7 @@ public sealed class ProtectionGenerationTests
             {
                 [SpoField(1), SpoAssociation("Note-A")] public partial Customer? First { get; set; }
                 [SpoField(2), SpoAssociation("Note-B")] public partial Customer? Second { get; set; }
-                [SpoField(3), SpoGdpr] public partial string? Text { get; set; }
+                [SpoField(3), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
             }
             """);
 

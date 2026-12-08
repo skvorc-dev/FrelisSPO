@@ -15,8 +15,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("05e9c3c2-adf4-4e49-aa79-4f7615fd2573")]
 public partial class TcItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial long Amount { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public long Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     [SpoAssociation("TcLine-Item")] public partial SpoCollection<TcLine> Lines { get; }
 }
@@ -24,7 +24,7 @@ public partial class TcItem : SPOBaseObject
 [SpoEntity("05641f6e-b73b-4b19-b658-07e901901a28")]
 public partial class TcLine : SPOLiteObject<Guid>
 {
-    [SpoField(2)] public partial string Text { get; set; } = "";
+    [SpoField(2)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("TcLine-Item")] public partial TcItem Item { get; set; }
 
@@ -34,7 +34,7 @@ public partial class TcLine : SPOLiteObject<Guid>
 [SpoEntity("deb41e10-4df9-4d55-99e7-a164747cce32")]
 public partial class TcNote : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class TraceModule : ISpoModule

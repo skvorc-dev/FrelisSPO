@@ -18,8 +18,8 @@ namespace Frelis.SPO.Tests.SqlServer;
 [SpoEntity("9f4b5c63-4d5e-4f70-b182-8c9d0e1f2a77")]
 public partial class SqRaceDoc : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string DeviceCode { get; set; } = "";
-    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(DeviceCode) })] public partial long Number { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(DeviceCode) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 public sealed class SqRaceModule : ISpoModule

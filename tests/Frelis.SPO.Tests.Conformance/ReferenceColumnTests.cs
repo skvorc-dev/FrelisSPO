@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f11", Table = "RqOrder")]
 public partial class RqOrderNarrow : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("RqOrderNarrow-Customer")] public partial RqCustomer Customer { get; set; }
 }
@@ -28,13 +28,13 @@ public sealed class ReferenceNarrowModule : ISpoModule
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f21")]
 public partial class MrOwner : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f22")]
 public partial class MrItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("MrItem-Owner")] public partial MrOwner? Owner { get; set; }
 }
@@ -46,7 +46,7 @@ public partial class MrItem : SPOLiteObject<Guid>
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f24", Table = "MrItem")]
 public partial class MrItemRenamed : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("MrItem-Owner")] public partial MrOwner? Keeper { get; set; }
 }

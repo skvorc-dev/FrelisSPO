@@ -21,7 +21,7 @@ public enum PfcStores { Base, Disk, App }
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000f51"), SpoDataSubject]
 public partial class PfcPerson : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("PfcPerson-Passport"), SpoGdpr] public partial SpoFile? Passport { get; set; }
 }
@@ -564,6 +564,66 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         Assert.NotEqual(app.Content[ids.Passport][1..17], app.Content[copied][1..17]);
         using var read = Space(Model(PfcStores.App));
         Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(copied)!.OpenReadAsync()));
+    }
+
+    [ConformanceFact]
+    public async Task CloneCopiesProtectedContentOnlyOnRequestAndEncryptsItForTheNewSubject()
+    {
+        var content = Content(3000);
+        (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
+        using (var seed = Space(Model(PfcStores.App)))
+            ids = await SeedAsync(seed, content);
+
+        Guid copyId;
+        using (var space = Space(Model(PfcStores.App)))
+        {
+            var person = Assert.IsType<PfcPerson>(await space.GetObjectByKeyAsync<PfcPerson>(ids.Person));
+            var sourceCase = Assert.IsType<PfcCase>(await space.GetObjectByKeyAsync<PfcCase>(ids.Case));
+            var defaultCopy = await space.CloneAsync(sourceCase);
+            Assert.Null(defaultCopy.Scan);
+            Assert.Null(defaultCopy.Contract);
+            var plain = Assert.IsType<SpoFile>(defaultCopy.Open);
+            Assert.NotEqual(ids.Open, plain.Id);
+
+            var clone = await space.CloneAsync(person, new SpoCloneOptions { IncludeProtected = true });
+            var copy = Assert.IsType<SpoFile>(clone.Passport);
+            copyId = copy.Id;
+            Assert.NotEqual(ids.Passport, copyId);
+            await space.CommitChangesAsync();
+            Assert.Equal(clone.Id.ToString("D"), copy.OwnerId);
+            Assert.Equal(content, app.Content[plain.Id]);
+        }
+
+        Assert.False(HoldsMarker(app.Content[copyId]));
+        Assert.False(app.Content[ids.Passport].AsSpan(1, 16).SequenceEqual(app.Content[copyId].AsSpan(1, 16)));
+        using var read = Space(Model(PfcStores.App));
+        var stored = Assert.IsType<SpoFile>(await read.GetObjectByKeyAsync<SpoFile>(copyId));
+        Assert.Equal(content, await ReadAllAsync(stored.OpenReadAsync()));
+    }
+
+    [ConformanceFact]
+    public async Task CloneRefusesAStoredProtectedFileAssignedToAnotherOwnersPlainProperty()
+    {
+        (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
+        using (var seed = Space(Model(PfcStores.App)))
+            ids = await SeedAsync(seed, Content(3000));
+
+        using var space = Space(Model(PfcStores.App));
+        var source = Assert.IsType<PfcCase>(await space.GetObjectByKeyAsync<PfcCase>(ids.Case));
+        var passport = Assert.IsType<SpoFile>(await space.GetObjectByKeyAsync<SpoFile>(ids.Passport));
+        source.Open = passport;
+        var created = 0;
+        space.ObjectsChanged += (_, args) =>
+        {
+            if (args.Kind == SpoObjectsChangeKind.Created)
+                created += args.Objects.Count;
+        };
+
+        var error = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.CloneAsync(source));
+
+        Assert.Equal(SpoObjectSpaceException.FileAlreadyOwned, error.Code);
+        Assert.Same(passport, source.Open);
+        Assert.Equal(0, created);
     }
 
     [ConformanceFact]

@@ -13,13 +13,13 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("f8ff1c5f-cb73-4fb8-91a2-02cec7e000c2")]
 public partial class OrdParent : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7ea873e3-23e8-4732-b234-f3a2804493f7")]
 public partial class OrdChild : SPOLiteObject<Guid>
 {
-    [SpoField(2)] public partial string Name { get; set; } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("OrdChild-Parent")] public partial OrdParent Parent { get; set; }
 

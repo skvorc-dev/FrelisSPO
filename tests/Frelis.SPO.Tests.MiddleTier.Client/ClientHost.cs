@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Frelis.SPO.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -49,7 +50,7 @@ internal sealed class ClientHost : IAsyncDisposable
             EnvironmentName = "Production",
             Args = ["--hostBuilder:reloadConfigOnChange=false"],
         });
-        builder.WebHost.UseTestServer();
+        builder.WebHost.UseTestServer().UseTestRequestScopes();
         builder.Logging.ClearProviders();
         builder.Services.AddSpo(definition ?? ClientModel.Definition(), o =>
         {
@@ -131,7 +132,21 @@ internal sealed class ScriptedHandler(HttpMessageHandler server) : SyncHandler(s
         if (Before is not null && await Before(route, request, cancellationToken) is { } early)
             return early;
         var response = await base.SendAsync(request, cancellationToken);
-        return After is null ? response : After(route, response);
+        var after = After;
+        if (after is null)
+            return response;
+
+        HttpResponseMessage? forwarded = null;
+        try
+        {
+            forwarded = after(route, response);
+            return forwarded;
+        }
+        finally
+        {
+            if (!ReferenceEquals(response, forwarded))
+                response.Dispose();
+        }
     }
 
     public int Count(string route)

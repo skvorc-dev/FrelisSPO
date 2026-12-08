@@ -13,8 +13,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("c1a7e4b2-3f9d-4c58-9a61-0d5e8b2f7a31")]
 public partial class NpsItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Count { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
 
     [SpoHook(SpoHookSide.Client)]
     protected override void OnSaving(SpoSavingContext save)

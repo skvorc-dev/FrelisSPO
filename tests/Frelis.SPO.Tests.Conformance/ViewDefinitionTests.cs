@@ -21,13 +21,13 @@ public enum VdState
 [SpoEntity("0199e3b0-19a2-7c00-8000-000000000001")]
 public partial class VdCountry : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("0199e3b0-19a2-7c00-8000-000000000002")]
 public partial class VdCustomer : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("VdCustomer-Country")] public partial VdCountry? Country { get; set; }
 }
 
@@ -35,25 +35,25 @@ public partial class VdCustomer : SPOLiteObject<int>
 [SpoEntity("0199e3b0-19a2-7c00-8000-000000000003")]
 public partial class VdInvoice : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
     [SpoField(2), SpoAssociation("VdInvoice-Customer")] public partial VdCustomer? Customer { get; set; }
-    [SpoField(3), SpoPrecision(12, 2)] public partial decimal Total { get; set; }
-    [SpoField(4)] public partial VdState State { get; set; }
-    [SpoField(5), SpoEnumFormat(SpoEnumFormat.TextCamelCase)] public partial VdState Mood { get; set; }
-    [SpoField(6)] public partial DateTime Issued { get; set; }
-    [SpoField(7), SpoMaxLength(20)] public partial string Region { get; set; } = "";
-    [SpoField(8)] public partial int Year { get; set; }
-    [SpoField(9)] public partial int Qty { get; set; }
-    [SpoField(10)] public partial DateOnly Due { get; set; }
-    [SpoField(11)] public partial DateTimeOffset Instant { get; set; }
+    [SpoField(3), SpoPrecision(12, 2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(4)] public VdState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(5), SpoEnumFormat(SpoEnumFormat.TextCamelCase)] public VdState Mood { get => field; set => SetPropertyValue(nameof(Mood), ref field, value); }
+    [SpoField(6)] public DateTime Issued { get => field; set => SetPropertyValue(nameof(Issued), ref field, value); }
+    [SpoField(7), SpoMaxLength(20)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(8)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+    [SpoField(9)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(10)] public DateOnly Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+    [SpoField(11)] public DateTimeOffset Instant { get => field; set => SetPropertyValue(nameof(Instant), ref field, value); }
 }
 
 /// <summary>A class with a global filter: a view may not read it until rules for views exist (card P1.F19.4).</summary>
 [SpoEntity("0199e3b0-19a2-7c00-8000-000000000004")]
 public partial class VdHidden : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial bool Visible { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public bool Visible { get => field; set => SetPropertyValue(nameof(Visible), ref field, value); }
 
     [SpoGlobalFilter("visible")]
     public static SpoFilter OnlyVisible { get; } = SpoFilter.FromLambda<VdHidden>(x => x.Visible);
@@ -605,6 +605,10 @@ public abstract class ViewDefinitionTests(ProviderFixture fixture) : Conformance
         Assert.Contains(SpoViewKey.Of("a|b", "c"), ids);
         Assert.Contains(SpoViewKey.Of("a", "b|c"), ids);
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
+        var combined = SpoViewKey.Of("a|b", "c");
+        var pair = space.GetObjectByKey<VdPairView>(combined)!;
+        var handle = space.GetObjectHandle(pair);
+        Assert.Equal(combined, Assert.IsType<VdPairView>(await space.GetObjectByHandleAsync(handle)).Id);
         await space.AssertUniqueIdsAsync<VdPairView>();
         await space.AssertUniqueIdsAsync<VdOpenView>();
 

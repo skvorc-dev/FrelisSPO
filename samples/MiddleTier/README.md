@@ -74,7 +74,8 @@ Refusal   InternalNote is not exposed: SPO1215
 
 ## Test and benchmark
 
-`tests/Frelis.SPO.Tests.MiddleTier.Sample` starts this server in process and runs the client flow once; it runs with the normal test suite.
+`tests/Frelis.SPO.Tests.MiddleTier.Sample` starts this server in process and runs the client flow once; it runs with the normal test suite. The in-process server closes each request scope before completing the response so
+the test can remove its SQLite database after shutdown.
 The round-trip benchmark (remote against local) is in `benchmarks/Frelis.SPO.Benchmarks.MiddleTier`:
 
 ```bash

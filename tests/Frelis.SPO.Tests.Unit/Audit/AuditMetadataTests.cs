@@ -14,29 +14,29 @@ namespace Frelis.SPO.Tests.Unit.Audit;
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001501")]
 public sealed partial class AuditDefaultEntity : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoAuditMask] public partial string Card { get; set; } = "";
-    [SpoField(3), SpoAuditExclude] public partial string Token { get; set; } = "";
-    [SpoField(4)] public partial byte[] Payload { get; set; } = [];
-    [SpoField(5), SpoAuditMask] public partial byte[] MaskedBlob { get; set; } = [];
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoAuditMask] public string Card { get => field; set => SetPropertyValue(nameof(Card), ref field, value); } = "";
+    [SpoField(3), SpoAuditExclude] public string Token { get => field; set => SetPropertyValue(nameof(Token), ref field, value); } = "";
+    [SpoField(4)] public byte[] Payload { get => field; set => SetPropertyValue(nameof(Payload), ref field, value); } = [];
+    [SpoField(5), SpoAuditMask] public byte[] MaskedBlob { get => field; set => SetPropertyValue(nameof(MaskedBlob), ref field, value); } = [];
 }
 
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001502"), SpoAudit(SpoAuditLevel.Reads)]
 public sealed partial class AuditUpEntity : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001503"), SpoAudit(SpoAuditLevel.Basic)]
 public sealed partial class AuditDownEntity : SPOBaseObject
 {
-    [SpoField(1)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 [SpoNonPersistent]
 public sealed partial class AuditNonPersistentEntity : SPOBaseObject
 {
-    [SpoField(1)] public partial string Temp { get; set; } = "";
+    [SpoField(1)] public string Temp { get => field; set => SetPropertyValue(nameof(Temp), ref field, value); } = "";
 }
 
 public sealed class AuditUnitModule : ISpoModule

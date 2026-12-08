@@ -9,15 +9,15 @@ namespace Frelis.SPO.Tests.MiddleTier.Client;
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0b11")]
 public partial class ClInvoice : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 /// <summary>A versioned entity with a sequential number the server sets and a hook that rejects names starting with <c>reject</c>.</summary>
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0b12")]
 public partial class ClOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -30,7 +30,7 @@ public partial class ClOrder : SPOBaseObject
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0b13")]
 public partial class ClHidden : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A complex value type of three members (card P1.F26.21): its members travel as fields of their own, by packed number.</summary>
@@ -44,7 +44,7 @@ public readonly record struct ClAddress(
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0b14")]
 public partial class ClShipment : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2)] public partial ClAddress ShipTo { get; set; }
     [SpoField(3)] public partial ClAddress? BillTo { get; set; }
 
@@ -62,17 +62,17 @@ public enum ClKind { None = 0, Big = 7 }
 [SpoEntity("01a9b6c0-3f21-7c4d-8e5a-2b7d9f1c0b19")]
 public partial class ClTyped : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Count { get; set; }
-    [SpoField(2)] public partial long Big { get; set; }
-    [SpoField(3)] public partial decimal Price { get; set; }
-    [SpoField(4)] public partial bool Flag { get; set; }
-    [SpoField(5)] public partial DateTime When { get; set; }
-    [SpoField(6)] public partial DateTimeOffset At { get; set; }
-    [SpoField(7)] public partial Guid Token { get; set; }
-    [SpoField(8)] public partial ClKind Kind { get; set; }
-    [SpoField(9)] public partial int? Maybe { get; set; }
-    [SpoField(10)] public partial string? Note { get; set; }
-    [SpoField(11)] public partial double Ratio { get; set; }
+    [SpoField(1)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
+    [SpoField(2)] public long Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+    [SpoField(3)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(4)] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(5)] public DateTime When { get => field; set => SetPropertyValue(nameof(When), ref field, value); }
+    [SpoField(6)] public DateTimeOffset At { get => field; set => SetPropertyValue(nameof(At), ref field, value); }
+    [SpoField(7)] public Guid Token { get => field; set => SetPropertyValue(nameof(Token), ref field, value); }
+    [SpoField(8)] public ClKind Kind { get => field; set => SetPropertyValue(nameof(Kind), ref field, value); }
+    [SpoField(9)] public int? Maybe { get => field; set => SetPropertyValue(nameof(Maybe), ref field, value); }
+    [SpoField(10)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(11)] public double Ratio { get => field; set => SetPropertyValue(nameof(Ratio), ref field, value); }
 }
 
 public sealed class ClientModule : ISpoModule

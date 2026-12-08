@@ -11,9 +11,10 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
     private readonly object?[] parts;
     private readonly int hash;
 
-    private ProjectionShape(object?[] parts)
+    private ProjectionShape(object?[] parts, bool cacheable)
     {
         this.parts = parts;
+        Cacheable = cacheable;
         var hasher = new HashCode();
         foreach (var part in parts)
             hasher.Add(part);
@@ -24,20 +25,42 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
     public static ProjectionShape Of(LambdaExpression lambda)
     {
         var parts = new List<object?>();
-        Describe(lambda.Body, lambda.Parameters[0], parts);
-        return new ProjectionShape(parts.ToArray());
+        var cacheable = true;
+        Describe(lambda.Body, lambda.Parameters[0], parts, ref cacheable);
+        return new ProjectionShape(parts.ToArray(), cacheable);
     }
 
+    internal bool Cacheable { get; }
+
     // A preorder encoding: every node writes its kind and its arity, so equal encodings are equal trees.
-    private static void Describe(Expression e, ParameterExpression x, List<object?> into)
+    private static void Describe(Expression e, ParameterExpression x, List<object?> into, ref bool cacheable)
     {
+        var unwrapped = e is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var lifted }
+            && Nullable.GetUnderlyingType(e.Type) == lifted.Type ? lifted : e;
+        if (unwrapped is BinaryExpression binary && ScalarFunctions.ArithmeticOperator(binary.NodeType) is not null)
+        {
+            // Arithmetic may contain captured values. Compiling it per query prevents a cached selector from keeping an old value.
+            cacheable = false;
+            return;
+        }
+        if (ScalarFunctions.FromExpression(unwrapped) is { } function)
+        {
+            into.Add(function.Function);
+            into.Add(e.Type);
+            var input = function.Operand;
+            if (input is MemberExpression { Member.Name: "Value", Expression: { } nullable } && Nullable.GetUnderlyingType(nullable.Type) is not null)
+                input = nullable;
+            Describe(input, x, into, ref cacheable);
+            return;
+        }
+
         switch (e)
         {
             case NewExpression n:
                 into.Add(n.Constructor);
                 into.Add(n.Arguments.Count);
                 foreach (var argument in n.Arguments)
-                    Describe(argument, x, into);
+                    Describe(argument, x, into, ref cacheable);
                 into.Add(n.Members?.Count ?? -1);
                 if (n.Members is not null)
                     foreach (var member in n.Members)
@@ -45,7 +68,7 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
                 return;
             case MemberInitExpression init:
                 into.Add(typeof(MemberInitExpression));
-                Describe(init.NewExpression, x, into);
+                Describe(init.NewExpression, x, into, ref cacheable);
                 into.Add(init.Bindings.Count);
                 foreach (var binding in init.Bindings)
                 {
@@ -53,7 +76,7 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
                     if (binding is MemberAssignment assignment)
                     {
                         into.Add(assignment.Member);
-                        Describe(assignment.Expression, x, into);
+                        Describe(assignment.Expression, x, into, ref cacheable);
                     }
                 }
                 return;

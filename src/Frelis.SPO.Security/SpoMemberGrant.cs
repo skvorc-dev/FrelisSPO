@@ -19,13 +19,13 @@ internal partial class SpoMemberGrant : SPOBaseObject
     [SpoField(1), SpoAssociation("SpoMemberGrant-Role")] public partial SpoRole Role { get; set; }
 
     /// <summary>The entity ID of the class that declares the field.</summary>
-    [SpoField(2)] public partial Guid EntityId { get; set; }
+    [SpoField(2)] public Guid EntityId { get => field; set => SetPropertyValue(nameof(EntityId), ref field, value); }
 
     /// <summary>The number of the field in its class (D-37).</summary>
-    [SpoField(3)] public partial int FieldNumber { get; set; }
+    [SpoField(3)] public int FieldNumber { get => field; set => SetPropertyValue(nameof(FieldNumber), ref field, value); }
 
     /// <summary>What the grant allows, as a bit set of read and write.</summary>
-    [SpoField(4)] public partial int Operations { get; set; }
+    [SpoField(4)] public int Operations { get => field; set => SetPropertyValue(nameof(Operations), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

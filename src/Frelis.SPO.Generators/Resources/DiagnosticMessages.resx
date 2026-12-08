@@ -248,7 +248,7 @@
     <value>Changes of a persistent property are not tracked</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Changes of '{0}.{1}' are not tracked and never saved: make the property partial (an auto-property keeps its initializer), or let its setter call SetPropertyValue for '{1}', for example SetPropertyValue(nameof({1}), ref field, value)</value>
+    <value>Changes of '{0}.{1}' are not tracked and never saved: write a setter that calls SetPropertyValue for '{1}'</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock on a hook that is not a server saving hook</value>
@@ -1128,5 +1128,11 @@
   </data>
   <data name="SPO0192_Message" xml:space="preserve">
     <value>Property '{1}' of '{0}' is a key and cannot declare [SpoNotCloned].</value>
+  </data>
+  <data name="SPO0193_Title" xml:space="preserve">
+    <value>A plain value property's setter must be written explicitly</value>
+  </data>
+  <data name="SPO0193_Message" xml:space="preserve">
+    <value>Remove 'partial' from '{0}.{1}' and write {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

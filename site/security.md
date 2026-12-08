@@ -127,7 +127,7 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
   removed field grants nothing, is reported by `security.CheckRulesAsync(...)`, and emits `SpoTraceEvent.SecurityRuleBroken`.
 - **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in data (`SpoProtectedField`). Code protections fail closed even
   before seeding and walk the inheritance chain. A protected field requires a `SpoMemberGrant` for `Read` and/or `Write`; otherwise reads
-  throw `SpoFieldNotGrantedException` (`SPO1169`) and writes throw `SpoAccessDeniedException` (`SPO1168`). `SpoUser.SecurityStamp` is
+  throw `SpoFieldNotGrantedException` (`SPO1169`) through a guarded getter and writes throw `SpoAccessDeniedException` (`SPO1168`). Use the [guarded getter](security-seams.md#3-field-access-ispofieldaccess) for values that can be withheld. `SpoUser.SecurityStamp` is
   always withheld from non-system reads.
 - **Named operations**: lowercase names (`a-z`, `0-9`, `.`, `_`, `-`, max 128 chars) granted via `AllowOperation(...)` or
   `SpoOperationGrant`, checked via `await security.HasPermissionAsync(context, "invoices.approve", ct)`. Administrative roles hold every

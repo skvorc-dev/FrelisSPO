@@ -97,6 +97,14 @@ internal sealed partial class QueryTranslator
                 throw SpoQueryNotSupportedException.ForColumn(aliasName, TypeName(exprSchema));
             return new KeyColumn(member, exprSchema, null, expr);
         }
+        if (ComputedExpression(e, x) is { } computed)
+        {
+            var operation = ComputedOperator(computed);
+            var resultSchema = SqlRenderer.SchemaOfExpression(info.Table, computed) with { Name = "$function:" + (member ?? operation) };
+            if (!IsComparable(resultSchema) || (resultSchema.IsNullable && e.Type.IsValueType && Nullable.GetUnderlyingType(e.Type) is null))
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+            return new KeyColumn(member, resultSchema, null, computed);
+        }
         var column = EntityColumn(e, x);
         if (column is null || !KeyReadAsStored(e, column))
             throw SpoQueryNotSupportedException.ForOperator(operatorName);

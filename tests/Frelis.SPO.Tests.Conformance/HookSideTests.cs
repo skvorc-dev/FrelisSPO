@@ -20,7 +20,7 @@ public static class HsScript
 [SpoEntity("5b0d8c1e-7a43-4e2f-9d16-3c4a5b6c7d01")]
 public partial class HsSided : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     protected override void AfterConstruction() => HsScript.Trace.Add("AfterConstruction");
 
@@ -44,7 +44,7 @@ public partial class HsSided : SPOLiteObject<Guid>
 [SpoEntity("5b0d8c1e-7a43-4e2f-9d16-3c4a5b6c7d02")]
 public partial class HsServerAsync : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoHook(SpoHookSide.Server)]
 #pragma warning disable SPO0044 // the point of the test: an async-only hook that runs on the server alone
@@ -60,7 +60,7 @@ public partial class HsServerAsync : SPOLiteObject<Guid>
 [SpoEntity("5b0d8c1e-7a43-4e2f-9d16-3c4a5b6c7d03")]
 public partial class HsForms : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoHook(SpoHookSide.Client)]
     protected override void OnSaving(SpoSavingContext save) => HsScript.Trace.Add("OnSaving.Client");

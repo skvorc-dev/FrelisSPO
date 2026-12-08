@@ -26,34 +26,34 @@ public enum CvLong : long { Minus = long.MinValue, Zero = 0, Plus = long.MaxValu
 [SpoEntity("3b8e2c47-91d5-4a0f-b6c3-7e1a9d54f201")]
 public partial class CvRow : SPOBaseObject
 {
-    [SpoField(1)] public partial bool Flag { get; set; }
-    [SpoField(2)] public partial bool? MaybeFlag { get; set; }
-    [SpoField(3)] public partial int Whole { get; set; }
-    [SpoField(4)] public partial int? MaybeWhole { get; set; }
-    [SpoField(5)] public partial long Big { get; set; }
-    [SpoField(6)] public partial long? MaybeBig { get; set; }
-    [SpoField(7)] public partial double Real { get; set; }
-    [SpoField(8), SpoPrecision(18, 2)] public partial decimal Money { get; set; }
-    [SpoField(9), SpoMaxLength(40)] public partial string? Text { get; set; }
-    [SpoField(10)] public partial Guid Key { get; set; }
-    [SpoField(11)] public partial DateTime At { get; set; }
-    [SpoField(12)] public partial DateTime? MaybeAt { get; set; }
-    [SpoField(13)] public partial DateTimeOffset Offset { get; set; }
-    [SpoField(14)] public partial DateOnly Day { get; set; }
-    [SpoField(15)] public partial DateOnly? MaybeDay { get; set; }
-    [SpoField(16)] public partial TimeOnly Time { get; set; }
-    [SpoField(17)] public partial TimeOnly? MaybeTime { get; set; }
-    [SpoField(18)] public partial CvByte Byte { get; set; }
-    [SpoField(19)] public partial CvByte? MaybeByte { get; set; }
-    [SpoField(20)] public partial CvSByte SByte { get; set; }
-    [SpoField(21)] public partial CvShort Short { get; set; }
-    [SpoField(22)] public partial CvShort? MaybeShort { get; set; }
-    [SpoField(23)] public partial CvUShort UShort { get; set; }
-    [SpoField(24)] public partial CvInt Int { get; set; }
-    [SpoField(25)] public partial CvUInt UInt { get; set; }
-    [SpoField(26)] public partial CvLong Long { get; set; }
-    [SpoField(27), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public partial CvByte ByteText { get; set; }
-    [SpoField(28), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public partial CvLong? MaybeLongText { get; set; }
+    [SpoField(1)] public bool Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
+    [SpoField(2)] public bool? MaybeFlag { get => field; set => SetPropertyValue(nameof(MaybeFlag), ref field, value); }
+    [SpoField(3)] public int Whole { get => field; set => SetPropertyValue(nameof(Whole), ref field, value); }
+    [SpoField(4)] public int? MaybeWhole { get => field; set => SetPropertyValue(nameof(MaybeWhole), ref field, value); }
+    [SpoField(5)] public long Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+    [SpoField(6)] public long? MaybeBig { get => field; set => SetPropertyValue(nameof(MaybeBig), ref field, value); }
+    [SpoField(7)] public double Real { get => field; set => SetPropertyValue(nameof(Real), ref field, value); }
+    [SpoField(8), SpoPrecision(18, 2)] public decimal Money { get => field; set => SetPropertyValue(nameof(Money), ref field, value); }
+    [SpoField(9), SpoMaxLength(40)] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
+    [SpoField(10)] public Guid Key { get => field; set => SetPropertyValue(nameof(Key), ref field, value); }
+    [SpoField(11)] public DateTime At { get => field; set => SetPropertyValue(nameof(At), ref field, value); }
+    [SpoField(12)] public DateTime? MaybeAt { get => field; set => SetPropertyValue(nameof(MaybeAt), ref field, value); }
+    [SpoField(13)] public DateTimeOffset Offset { get => field; set => SetPropertyValue(nameof(Offset), ref field, value); }
+    [SpoField(14)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(15)] public DateOnly? MaybeDay { get => field; set => SetPropertyValue(nameof(MaybeDay), ref field, value); }
+    [SpoField(16)] public TimeOnly Time { get => field; set => SetPropertyValue(nameof(Time), ref field, value); }
+    [SpoField(17)] public TimeOnly? MaybeTime { get => field; set => SetPropertyValue(nameof(MaybeTime), ref field, value); }
+    [SpoField(18)] public CvByte Byte { get => field; set => SetPropertyValue(nameof(Byte), ref field, value); }
+    [SpoField(19)] public CvByte? MaybeByte { get => field; set => SetPropertyValue(nameof(MaybeByte), ref field, value); }
+    [SpoField(20)] public CvSByte SByte { get => field; set => SetPropertyValue(nameof(SByte), ref field, value); }
+    [SpoField(21)] public CvShort Short { get => field; set => SetPropertyValue(nameof(Short), ref field, value); }
+    [SpoField(22)] public CvShort? MaybeShort { get => field; set => SetPropertyValue(nameof(MaybeShort), ref field, value); }
+    [SpoField(23)] public CvUShort UShort { get => field; set => SetPropertyValue(nameof(UShort), ref field, value); }
+    [SpoField(24)] public CvInt Int { get => field; set => SetPropertyValue(nameof(Int), ref field, value); }
+    [SpoField(25)] public CvUInt UInt { get => field; set => SetPropertyValue(nameof(UInt), ref field, value); }
+    [SpoField(26)] public CvLong Long { get => field; set => SetPropertyValue(nameof(Long), ref field, value); }
+    [SpoField(27), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public CvByte ByteText { get => field; set => SetPropertyValue(nameof(ByteText), ref field, value); }
+    [SpoField(28), SpoEnumFormat(SpoEnumFormat.TextPascalCase)] public CvLong? MaybeLongText { get => field; set => SetPropertyValue(nameof(MaybeLongText), ref field, value); }
 }
 
 public sealed class CvModule : ISpoModule

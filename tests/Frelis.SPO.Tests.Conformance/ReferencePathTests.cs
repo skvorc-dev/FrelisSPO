@@ -13,30 +13,30 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0199e3a0-5f10-7c2e-9d41-6b8a2f3c4d01")]
 public partial class RpRegion : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RpRegion-Parent")] public partial RpRegion? Parent { get; set; }
 }
 
 [SpoEntity("0199e3a0-5f10-7c2e-9d41-6b8a2f3c4d02")]
 public partial class RpCountry : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RpCountry-Region")] public partial RpRegion? Region { get; set; }
 }
 
 [SpoEntity("0199e3a0-5f10-7c2e-9d41-6b8a2f3c4d03")]
 public partial class RpCustomer : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RpCustomer-Country")] public partial RpCountry? Country { get; set; }
-    [SpoField(3)] public partial int Rank { get; set; }
+    [SpoField(3)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
     [SpoAssociation("RpOrder-Customer")] public partial SpoCollection<RpOrder> Orders { get; }
 }
 
 [SpoEntity("0199e3a0-5f10-7c2e-9d41-6b8a2f3c4d04")]
 public partial class RpOrder : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Total { get; set; }
+    [SpoField(1)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
     [SpoField(2), SpoAssociation("RpOrder-Customer")] public partial RpCustomer? Customer { get; set; }
 }
 
@@ -49,8 +49,8 @@ public sealed class ReferencePathModule : ISpoModule
 [SpoEntity("0199e3a0-5f10-7c2e-9d41-6b8a2f3c4d05")]
 public partial class RpSecret : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial bool Visible { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public bool Visible { get => field; set => SetPropertyValue(nameof(Visible), ref field, value); }
 
     [SpoGlobalFilter("visible")]
     public static SpoFilter OnlyVisible { get; } = SpoFilter.FromLambda<RpSecret>(x => x.Visible);
@@ -90,7 +90,7 @@ public partial class RpProfileOwner : SPOLiteObject<int>
 public partial class RpProfile : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("RpProfile-Owner", Unique = true)] public partial RpProfileOwner Owner { get; set; }
-    [SpoField(2), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class ReferencePathInverseModule : ISpoModule

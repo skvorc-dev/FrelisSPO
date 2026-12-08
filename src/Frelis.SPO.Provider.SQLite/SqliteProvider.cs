@@ -139,7 +139,7 @@ public sealed class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoLaye
 
     IDisposable Frelis.SPO.Core.Data.ISpoLayerDatabase.OpenLayerPool(string connectionString)
     {
-        if (!poolingEnabled)
+        if (!poolingEnabled || !new SqliteConnectionStringBuilder(connectionString).Pooling)
             return NoPool.Instance;
         lock (layerPoolGate)
         {

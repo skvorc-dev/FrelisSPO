@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Remote;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.MiddleTier.Client;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
@@ -43,6 +45,40 @@ public abstract class RemoteBarrierTests(ProviderFixture fixture) : ConformanceT
         OutcomeWhileHeld,
         ReleaseThenOutcome,
         OutcomeThenRelease,
+    }
+
+    [ConformanceFact]
+    public async Task ServerRequestSpaceIsDisposedBeforeResponseCompletionCallbacks()
+    {
+        var definition = new SpoModelBuilder().AddModule<RemoteBarrierModule>().Define();
+        var provider = Db.CreateProvider();
+        var callbackStarted = new TaskCompletionSource<ISpoObjectSpace>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(30);
+        using var server = RemoteServer.Start(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            pipeline: app => app.Use(async (http, next) =>
+            {
+                await next(http);
+                if (http.Request.Path.Value != "/spo/v1/" + SpoWireProtocol.ScalarRoute)
+                    return;
+                var requestSpace = http.RequestServices.GetRequiredService<ISpoObjectSpace>();
+                // The default request scope's disposal is registered earlier and runs after this callback.
+                http.Response.OnCompleted(() =>
+                {
+                    callbackStarted.SetResult(requestSpace);
+                    return releaseCallback.Task.WaitAsync(timeout);
+                });
+            }));
+        await using var space = server.Open(context: null, options: null);
+        try
+        {
+            Assert.Equal(0, await space.Query<RbItem>().CountAsync().WaitAsync(timeout));
+            Assert.True((await callbackStarted.Task.WaitAsync(timeout)).IsDisposed);
+        }
+        finally
+        {
+            releaseCallback.TrySetResult();
+        }
     }
 
     public static TheoryData<HoldPoint, ReleaseOrder> Combinations()

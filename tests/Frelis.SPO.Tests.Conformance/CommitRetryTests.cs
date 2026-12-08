@@ -30,7 +30,7 @@ public static class CrScript
 [SpoEntity("4f6c2a10-7e3b-4c55-9a1d-2b8e0c7d5a01")]
 public partial class CrItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     protected override void OnSavingServer(SpoSavingContext save) => CrScript.Now.Add("server " + Name);
 
@@ -41,7 +41,7 @@ public partial class CrItem : SPOBaseObject
 [SpoEntity("4f6c2a10-7e3b-4c55-9a1d-2b8e0c7d5a04")]
 public partial class CrNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A parent whose key the database generates, with a sequential number, stamps and a version.</summary>
@@ -49,8 +49,8 @@ public partial class CrNote : SPOBaseObject
 [SpoEntity("4f6c2a10-7e3b-4c55-9a1d-2b8e0c7d5a02")]
 public partial class CrParent : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     protected override void OnSavingServer(SpoSavingContext save) =>
         CrScript.Now.Add(string.Create(CultureInfo.InvariantCulture, $"server parent id={Id} number={Number}"));
@@ -63,7 +63,7 @@ public partial class CrParent : SPOObject<int>
 [SpoEntity("4f6c2a10-7e3b-4c55-9a1d-2b8e0c7d5a03")]
 public partial class CrChild : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("CrChild-Parent")] public partial CrParent? Parent { get; set; }
 }
 

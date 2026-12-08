@@ -193,6 +193,27 @@ public sealed class SqliteConnectionPoolTests : IDisposable
     }
 
     [Fact]
+    public void PoolingFalseClosesTheHandleWhenEachLayerObjectSpaceIsDisposed()
+    {
+        var handles = new List<SQLitePCL.sqlite3>();
+        var definition = new SpoModelBuilder().AddModule<IncludeModule>().Define();
+        var connectionString = ConnectionString + ";Pooling=False";
+        using var factory = SpoDataLayers.Create(d => d.Default(definition,
+            o => o.UseSqlite(connectionString, p => p.OnConnectionOpened(c => handles.Add(c.Handle!)))));
+
+        using (var space = factory.CreateObjectSpace())
+            space.Query<IncRegion>().ToList();
+        Assert.NotEmpty(handles);
+        var first = handles[^1];
+        Assert.True(first.IsClosed);
+
+        using (var space = factory.CreateObjectSpace())
+            space.Query<IncRegion>().ToList();
+        Assert.NotSame(first, handles[^1]);
+        Assert.All(handles, handle => Assert.True(handle.IsClosed));
+    }
+
+    [Fact]
     public void ThePoolConnectionsSettingOfTheSqliteKeyTurnsPoolingOffAndRefusesANonBoolean()
     {
         var definition = new SpoModelBuilder().AddModule<IncludeModule>().Define();

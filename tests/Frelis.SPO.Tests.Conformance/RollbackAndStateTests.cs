@@ -35,15 +35,15 @@ public static class RbScript
 [SpoEntity("04ecf0f2-a22e-4897-934f-90a1f0373a6a")]
 public partial class RbOwner : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("a7b53f3e-77b4-4f97-aad5-c4c654ae102a")]
 public partial class RbItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
-    [SpoField(3)] public partial string? Note { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(3)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
     [SpoField(4), SpoAssociation("RbItem-Owner")] public partial RbOwner? Owner { get; set; }
 
     [SpoKeyOf(nameof(Owner))] public partial string? OwnerId { get; }

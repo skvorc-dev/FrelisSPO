@@ -36,7 +36,7 @@ public sealed class AuditAttributeAnalyzerTests
             public partial class Sample : SPOBaseObject
             {
                 [SpoField(1), SpoAuditExclude, SpoAuditMask]
-                public partial string Secret { get; set; } = "";
+                public string Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
             }
             """);
         var d = Assert.Single(diagnostics);
@@ -71,7 +71,7 @@ public sealed class AuditAttributeAnalyzerTests
             public partial class Customer : SPOObject<string>
             {
                 [SpoField(1)]
-                public partial string Name { get; set; } = "";
+                public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
             }
             """);
         var d = Assert.Single(diagnostics);
@@ -87,13 +87,13 @@ public sealed class AuditAttributeAnalyzerTests
             public partial class Patient : SPOBaseObject
             {
                 [SpoField(1), SpoGdpr]
-                public partial string FullName { get; set; } = "";
+                public string FullName { get => field; set => SetPropertyValue(nameof(FullName), ref field, value); } = "";
 
                 [SpoField(2), SpoAuditMask]
-                public partial string CardNumber { get; set; } = "";
+                public string CardNumber { get => field; set => SetPropertyValue(nameof(CardNumber), ref field, value); } = "";
 
                 [SpoField(3), SpoAuditExclude]
-                public partial string InternalToken { get; set; } = "";
+                public string InternalToken { get => field; set => SetPropertyValue(nameof(InternalToken), ref field, value); } = "";
             }
             """);
         Assert.Empty(diagnostics);
@@ -112,10 +112,10 @@ public sealed class AuditAttributeAnalyzerTests
             public partial class AllThree : SPOObject<string>
             {
                 [SpoField(1), SpoAuditExclude, SpoAuditMask]
-                public partial string Conflict { get; set; } = "";
+                public string Conflict { get => field; set => SetPropertyValue(nameof(Conflict), ref field, value); } = "";
 
                 [SpoField(2), SpoPrivacy, SpoAuditMask]
-                public partial string Redundant { get; set; } = "";
+                public string Redundant { get => field; set => SetPropertyValue(nameof(Redundant), ref field, value); } = "";
             }
             """);
         Assert.Equal(3, diagnostics.Length);
@@ -138,10 +138,10 @@ public sealed class AuditAttributeAnalyzerTests
             public partial class AuditedDoc : SPOBaseObject
             {
                 [SpoField(1), SpoAuditMask]
-                public partial string Account { get; set; } = "";
+                public string Account { get => field; set => SetPropertyValue(nameof(Account), ref field, value); } = "";
 
                 [SpoField(2), SpoAuditExclude]
-                public partial string Secret { get; set; } = "";
+                public string Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
             }
             """);
         var generated = string.Join("\n", run.GeneratedTrees.Select(t => t.GetText().ToString()));
