@@ -16,15 +16,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Reads)]
 public sealed partial class AuditPatient : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Code { get; set; } = "";
-    [SpoField(2), SpoMaxLength(200)] public partial string Note { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(200)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001582")]
 [SpoAudit(SpoAuditLevel.Values)]
 public sealed partial class AuditNonReadItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 public sealed class AuditReadsModule : ISpoModule

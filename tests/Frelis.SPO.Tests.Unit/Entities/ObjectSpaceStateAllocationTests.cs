@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Unit.Entities;
 [SpoEntity("8b4a5d23-6eaf-4a81-9c93-9e5f6a7b8d01")]
 public partial class OsaNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>

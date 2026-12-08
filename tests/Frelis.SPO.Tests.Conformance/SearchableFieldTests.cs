@@ -18,11 +18,11 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoIndex(nameof(Email), Unique = true)]
 public partial class SrchPerson : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public partial string? Email { get; set; }
-    [SpoField(3), SpoPrivacy(Searchable = true)] public partial int? Badge { get; set; }
-    [SpoField(4), SpoPrivacy(Searchable = true)] public partial decimal? Rate { get; set; }
-    [SpoField(5), SpoPrivacy] public partial string? Plain { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+    [SpoField(3), SpoPrivacy(Searchable = true)] public int? Badge { get => field; set => SetPropertyValue(nameof(Badge), ref field, value); }
+    [SpoField(4), SpoPrivacy(Searchable = true)] public decimal? Rate { get => field; set => SetPropertyValue(nameof(Rate), ref field, value); }
+    [SpoField(5), SpoPrivacy] public string? Plain { get => field; set => SetPropertyValue(nameof(Plain), ref field, value); }
 }
 
 [SpoCompanyOwned, SpoDataSubject]
@@ -30,7 +30,7 @@ public partial class SrchPerson : SPOBaseObject
 [SpoIndex(nameof(Login), Unique = true)]
 public partial class SrchStaff : SPOLiteObject<int>
 {
-    [SpoField(1), SpoGdpr(Searchable = true, Normalize = SpoNormalize.Trim)] public partial string? Login { get; set; }
+    [SpoField(1), SpoGdpr(Searchable = true, Normalize = SpoNormalize.Trim)] public string? Login { get => field; set => SetPropertyValue(nameof(Login), ref field, value); }
 }
 
 public enum SrchLevel
@@ -42,9 +42,9 @@ public enum SrchLevel
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000000f03")]
 public partial class SrchToken : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoPrivacy(Searchable = true)] public partial Guid? Reference { get; set; }
-    [SpoField(3), SpoPrivacy(Searchable = true)] public partial SrchLevel? Level { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoPrivacy(Searchable = true)] public Guid? Reference { get => field; set => SetPropertyValue(nameof(Reference), ref field, value); }
+    [SpoField(3), SpoPrivacy(Searchable = true)] public SrchLevel? Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 }
 
 public sealed class SrchModule : ISpoModule

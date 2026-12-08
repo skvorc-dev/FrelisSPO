@@ -17,7 +17,7 @@ public partial class BgHooked : SPOLiteObject<int>
 {
     private static readonly AsyncLocal<int> Count = new();
 
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     /// <summary>How often the hook ran in the running test (per test, as tests run in parallel).</summary>
     public static int Calls
@@ -33,7 +33,7 @@ public partial class BgHooked : SPOLiteObject<int>
 [SpoEntity("6d8f2b31-5e4a-4c97-8b10-9a3e7c1d4f02")]
 public partial class BgDoc : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("BgDoc-Item")] public partial BgItem? Item { get; set; }
 }
 
@@ -41,7 +41,7 @@ public partial class BgDoc : SPOLiteObject<int>
 [SpoEntity("6d8f2b31-5e4a-4c97-8b10-9a3e7c1d4f03")]
 public partial class BgItem : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Amount { get; set; }
+    [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     [SpoAssociation("BgDoc-Item")] public partial SpoCollection<BgDoc> Docs { get; }
 }

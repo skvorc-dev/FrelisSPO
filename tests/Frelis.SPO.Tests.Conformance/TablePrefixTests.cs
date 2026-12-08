@@ -12,27 +12,27 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("01931f82-7489-7001-a1b2-c3d4e5f60001", TablePrefix = "crm_")]
 public partial class PrefixedCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial string? EmailAddress { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string? EmailAddress { get => field; set => SetPropertyValue(nameof(EmailAddress), ref field, value); }
 }
 
 [SpoEntity("01931f82-7489-7001-a1b2-c3d4e5f60002")]
 public partial class UnprefixedOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Description { get; set; } = "";
-    [SpoField(2)][SpoPrecision(18, 4)] public partial decimal TotalAmount { get; set; }
+    [SpoField(1)] public string Description { get => field; set => SetPropertyValue(nameof(Description), ref field, value); } = "";
+    [SpoField(2)][SpoPrecision(18, 4)] public decimal TotalAmount { get => field; set => SetPropertyValue(nameof(TotalAmount), ref field, value); }
 }
 
 [SpoEntity("01931f82-7489-7001-a1b2-c3d4e5f60003", Table = "custom_invoice")]
 public partial class ExplicitInvoice : SPOBaseObject
 {
-    [SpoField(1)] public partial string InvoiceNumber { get; set; } = "";
+    [SpoField(1)] public string InvoiceNumber { get => field; set => SetPropertyValue(nameof(InvoiceNumber), ref field, value); } = "";
 }
 
 [SpoEntity("01931f82-7489-7001-a1b2-c3d4e5f60004", Table = "custom_note", TablePrefix = "crm_")]
 public partial class ExplicitWithPrefixNote : SPOBaseObject
 {
-    [SpoField(1)] public partial string Content { get; set; } = "";
+    [SpoField(1)] public string Content { get => field; set => SetPropertyValue(nameof(Content), ref field, value); } = "";
 }
 
 public sealed class PrefixedCustomerModule : ISpoModule

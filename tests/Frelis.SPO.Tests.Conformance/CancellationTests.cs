@@ -34,8 +34,8 @@ public static class CnScript
 [SpoEntity("ea902202-7961-4200-8c0e-49ee0a43431b")]
 public partial class CnItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 
     protected override void OnSaving(SpoSavingContext save)
     {

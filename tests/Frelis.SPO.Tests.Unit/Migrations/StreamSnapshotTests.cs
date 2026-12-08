@@ -14,15 +14,15 @@ namespace Frelis.SPO.Tests.Unit.Migrations;
 [SpoEntity("7a1f0c52-3e9d-4b61-8f20-1d5c9e4a7b01")]
 public partial class SnapCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(2)] [SpoPrecision(10, 2)] public partial decimal Balance { get; set; }
+    [SpoField(2)] [SpoPrecision(10, 2)] public decimal Balance { get => field; set => SetPropertyValue(nameof(Balance), ref field, value); }
 
-    [SpoField(3)] public partial DateOnly Day { get; set; }
+    [SpoField(3)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
 
-    [SpoField(4)] public partial TimeOnly? Start { get; set; }
+    [SpoField(4)] public TimeOnly? Start { get => field; set => SetPropertyValue(nameof(Start), ref field, value); }
 
-    [SpoField(5)] public partial SnapTier Tier { get; set; }
+    [SpoField(5)] public SnapTier Tier { get => field; set => SetPropertyValue(nameof(Tier), ref field, value); }
 
     [SpoAssociation("SnapOrder-Customer")] public partial SpoCollection<SnapOrder> Orders { get; }
 }
@@ -30,7 +30,7 @@ public partial class SnapCustomer : SPOBaseObject
 [SpoEntity("7a1f0c52-3e9d-4b61-8f20-1d5c9e4a7b02")]
 public partial class SnapOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("SnapOrder-Customer")] public partial SnapCustomer Customer { get; set; }
 

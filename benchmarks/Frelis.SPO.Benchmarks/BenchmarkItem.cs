@@ -21,13 +21,13 @@ public partial class BenchmarkItem : SPOBaseObject
     public DateTime OwnCreatedAt { get => CreatedAt; set => CreatedAt = value; }
 
     [SpoField(2)]
-    public partial string Name { get; set; } = "";
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(3)]
-    public partial string Description { get; set; } = "";
+    public string Description { get => field; set => SetPropertyValue(nameof(Description), ref field, value); } = "";
 
     [SpoField(4)]
-    public partial int Value { get; set; }
+    public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
 }
 
 public sealed record BenchmarkDto

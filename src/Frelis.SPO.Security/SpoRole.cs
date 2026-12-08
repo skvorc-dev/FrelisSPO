@@ -18,16 +18,16 @@ namespace Frelis.SPO.Security;
 internal partial class SpoRole : SPOBaseObject
 {
     /// <summary>The role's name, as the application's sign-in or code names it. At most 250 characters.</summary>
-    [SpoField(1), SpoMaxLength(250)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(250)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     /// <summary>Whether the role holds every operation, field and named operation of its tenant.</summary>
-    [SpoField(2)] public partial bool IsAdministrative { get; set; }
+    [SpoField(2)] public bool IsAdministrative { get => field; set => SetPropertyValue(nameof(IsAdministrative), ref field, value); }
 
     /// <summary>Whether the role is defined in code and seeded into the tenant, so that code wins over a data edit.</summary>
-    [SpoField(3)] public partial bool IsCodeDefined { get; set; }
+    [SpoField(3)] public bool IsCodeDefined { get => field; set => SetPropertyValue(nameof(IsCodeDefined), ref field, value); }
 
     /// <summary>The hash of the code definition of a code-defined role, or null for a role made as data.</summary>
-    [SpoField(4), SpoMaxLength(64)] public partial string? CodeHash { get; set; }
+    [SpoField(4), SpoMaxLength(64)] public string? CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

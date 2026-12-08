@@ -46,12 +46,12 @@ public static class ScScript
 [SpoEntity("3d5b6a10-7e2c-4f81-9a64-c0b1d2e3f501")]
 public partial class ScItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
-    [SpoField(3), SpoPrecision(18, 4)] public partial decimal Total { get; set; }
-    [SpoField(4)] public partial ScState State { get; set; }
-    [SpoField(5)] public partial DateTime? Seen { get; set; }
-    [SpoField(6), SpoMaxLength(40)] public partial string Secret { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(3), SpoPrecision(18, 4)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(4)] public ScState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
+    [SpoField(5)] public DateTime? Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+    [SpoField(6), SpoMaxLength(40)] public string Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
 
     protected override void OnSavingServer(SpoSavingContext save) => ScScript.Server?.Invoke(this, save);
 

@@ -13,27 +13,27 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("6b2e4d71-1c3f-4a58-9d60-e1f2a3b4c701")]
 public partial class GcGuid : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoMaxLength(40)] public partial string Secret { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
 }
 
 [SpoEntity("6b2e4d71-1c3f-4a58-9d60-e1f2a3b4c702")]
 [SpoMaxLength(40)]
 public partial class GcText : SPOLiteObject<string>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("6b2e4d71-1c3f-4a58-9d60-e1f2a3b4c703")]
 public partial class GcInt : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("6b2e4d71-1c3f-4a58-9d60-e1f2a3b4c704")]
 public partial class GcLong : SPOLiteObject<long>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class GetByKeyCacheModule : ISpoModule

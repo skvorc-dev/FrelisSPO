@@ -293,6 +293,8 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor DelayedGroupEmptyName = Error("SPO0191");
 
+    public static readonly DiagnosticDescriptor GeneratedValueProperty = Error("SPO0193");
+
     // Card P1.F5e.2a: [SpoAlias].
     public static readonly DiagnosticDescriptor AliasNotBool = Error("SPO0150");
 

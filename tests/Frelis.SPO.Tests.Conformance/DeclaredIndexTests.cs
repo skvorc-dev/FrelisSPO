@@ -19,11 +19,11 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e01")]
 public partial class DxInvoice : SPOBaseObject
 {
-    [SpoField(1)] public partial int Company { get; set; }
-    [SpoField(2)] public partial int Series { get; set; }
-    [SpoField(3)] public partial int Year { get; set; }
-    [SpoField(4)] public partial long Number { get; set; }
-    [SpoField(5)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public int Company { get => field; set => SetPropertyValue(nameof(Company), ref field, value); }
+    [SpoField(2)] public int Series { get => field; set => SetPropertyValue(nameof(Series), ref field, value); }
+    [SpoField(3)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+    [SpoField(4)] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(5)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 /// <summary>A code that a soft-deleted row gives back: unique over rows that are not soft-deleted.</summary>
@@ -31,7 +31,7 @@ public partial class DxInvoice : SPOBaseObject
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e02")]
 public partial class DxCoupon : SPOBaseObject
 {
-    [SpoField(1)] public partial int Code { get; set; }
+    [SpoField(1)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
 }
 
 /// <summary>A code that stays taken: the unique index covers soft-deleted rows too.</summary>
@@ -39,7 +39,7 @@ public partial class DxCoupon : SPOBaseObject
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e03")]
 public partial class DxVoucher : SPOBaseObject
 {
-    [SpoField(1)] public partial int Code { get; set; }
+    [SpoField(1)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
 }
 
 /// <summary>An optional tag that is unique where it is set; the index has a name that follows no convention.</summary>
@@ -47,8 +47,8 @@ public partial class DxVoucher : SPOBaseObject
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e04")]
 public partial class DxLabel : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int? Tag { get; set; }
-    [SpoField(2)] public partial int Shelf { get; set; }
+    [SpoField(1)] public int? Tag { get => field; set => SetPropertyValue(nameof(Tag), ref field, value); }
+    [SpoField(2)] public int Shelf { get => field; set => SetPropertyValue(nameof(Shelf), ref field, value); }
 }
 
 public sealed class DeclaredIndexModule : ISpoModule
@@ -61,7 +61,7 @@ public sealed class DeclaredIndexModule : ISpoModule
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e05")]
 public partial class DxArchive : SPOBaseObject
 {
-    [SpoField(1)] public partial int Kind { get; set; }
+    [SpoField(1)] public int Kind { get => field; set => SetPropertyValue(nameof(Kind), ref field, value); }
 }
 
 /// <summary>An index on a text column without a declared length.</summary>
@@ -71,7 +71,7 @@ public partial class DxArchive : SPOBaseObject
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e10")]
 public partial class DxTagged : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class DxTaggedModule : ISpoModule
@@ -88,14 +88,14 @@ public sealed class DxArchiveModule : ISpoModule
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e06")]
 public partial class DxFirst : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Rank { get; set; }
+    [SpoField(1)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 [SpoIndex(nameof(Rank), Name = "dx_shared_name")]
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e07")]
 public partial class DxSecond : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Rank { get; set; }
+    [SpoField(1)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 public sealed class DxSharedNameModule : ISpoModule
@@ -107,7 +107,7 @@ public sealed class DxSharedNameModule : ISpoModule
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e08")]
 public partial class DxBadName : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Rank { get; set; }
+    [SpoField(1)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 public sealed class DxBadNameModule : ISpoModule
@@ -120,7 +120,7 @@ public sealed class DxBadNameModule : ISpoModule
 [SpoEntity("6c1e2f30-1a2b-4c3d-8e4f-5a6b7c8d9e09")]
 public partial class DxBlob : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial byte[]? Hash { get; set; }
+    [SpoField(1)] public byte[]? Hash { get => field; set => SetPropertyValue(nameof(Hash), ref field, value); }
 }
 
 public sealed class DxBlobModule : ISpoModule

@@ -45,9 +45,9 @@ public static class ShScript
 [SpoEntity("b8d2f3a4-5c6e-4f70-9b1c-1d2e3f405101")]
 public partial class ShDoc : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Total { get; set; }
-    [SpoField(3)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save) => ShScript.Now.Saving?.Invoke(this, save);
 
@@ -60,7 +60,7 @@ public partial class ShDoc : SPOBaseObject
 [SpoEntity("b8d2f3a4-5c6e-4f70-9b1c-1d2e3f405102")]
 public partial class ShItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override void OnSaved() => ShScript.Saved(this, Label);
 
@@ -71,7 +71,7 @@ public partial class ShItem : SPOLiteObject<Guid>
 [SpoEntity("b8d2f3a4-5c6e-4f70-9b1c-1d2e3f405103")]
 public partial class ShBoth : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override void OnSaved() => ShScript.Now.Trace.Add("saved sync");
 
@@ -95,7 +95,7 @@ public partial class ShBoth : SPOLiteObject<Guid>
 [SpoEntity("b8d2f3a4-5c6e-4f70-9b1c-1d2e3f405104")]
 public partial class ShAsyncSaved : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override async ValueTask OnSavedAsync()
     {
@@ -107,7 +107,7 @@ public partial class ShAsyncSaved : SPOLiteObject<Guid>
 [SpoEntity("b8d2f3a4-5c6e-4f70-9b1c-1d2e3f405105")]
 public partial class ShAsyncDeleted : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     protected override async ValueTask OnDeletedAsync()
     {

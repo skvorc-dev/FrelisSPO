@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a3f4c12-5d9e-4f70-8b82-8d4e5f6a7b01")]
 public partial class LgRegion : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("LgCustomer-Region")] public partial SpoCollection<LgCustomer> Customers { get; }
 }
@@ -23,7 +23,7 @@ public partial class LgRegion : SPOLiteObject<int>
 [SpoEntity("7a3f4c12-5d9e-4f70-8b82-8d4e5f6a7b02")]
 public partial class LgProduct : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("LgOrder-Product")] public partial SpoCollection<LgOrder> Orders { get; }
 }
@@ -31,7 +31,7 @@ public partial class LgProduct : SPOLiteObject<int>
 [SpoEntity("7a3f4c12-5d9e-4f70-8b82-8d4e5f6a7b03")]
 public partial class LgCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("LgCustomer-Region")] public partial LgRegion? Region { get; set; }
 
@@ -41,7 +41,7 @@ public partial class LgCustomer : SPOBaseObject
 [SpoEntity("7a3f4c12-5d9e-4f70-8b82-8d4e5f6a7b04")]
 public partial class LgOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("LgOrder-Customer")] public partial LgCustomer Customer { get; set; }
 

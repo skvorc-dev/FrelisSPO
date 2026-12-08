@@ -1,11 +1,16 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Remote;
 using Frelis.SPO.MiddleTier.Client;
+using Frelis.SPO.Provider.SQLite;
 using Xunit;
 
 namespace Frelis.SPO.Tests.MiddleTier.Client;
@@ -84,6 +89,58 @@ public sealed class ClientSetupTests
 
 public sealed class ClientRoundTripTests
 {
+    [Fact]
+    public async Task TheQuerySpaceIsDisposedBeforeResponseCompletionCallbacks()
+    {
+        var callbackStarted = new TaskCompletionSource<ISpoObjectSpace>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(30);
+        var handles = new ConcurrentQueue<SQLitePCL.sqlite3>();
+        await using var host = await ClientHost.StartAsync(
+            services: services => services.AddSingleton<IStartupFilter>(new ObserveQueryCompletion(callbackStarted, releaseCallback.Task, timeout)),
+            layer: options =>
+            {
+                options.Database = null;
+                options.DataLayer.UseSqlite(options.ConnectionString!, sqlite =>
+                    sqlite.OnConnectionOpened(connection => handles.Enqueue(connection.Handle!)));
+            });
+        await using var provider = ClientHost.Client(host.Server);
+        var factory = provider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
+        await using var space = await factory.CreateObjectSpaceAsync();
+        try
+        {
+            Assert.Equal(0, await space.Query<ClOrder>().CountAsync().WaitAsync(timeout));
+            var serverSpace = await callbackStarted.Task.WaitAsync(timeout);
+            Assert.NotEmpty(handles);
+            Assert.All(handles, handle => Assert.True(handle.IsClosed, "The SQLite handle is still open while response completion is blocked."));
+            Assert.True(serverSpace.IsDisposed);
+        }
+        finally
+        {
+            releaseCallback.TrySetResult();
+        }
+    }
+
+    private sealed class ObserveQueryCompletion(TaskCompletionSource<ISpoObjectSpace> started, Task release, TimeSpan timeout) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (http, handle) =>
+            {
+                await handle(http);
+                if (http.Request.Path.Value != "/spo/v1/" + SpoWireProtocol.ScalarRoute)
+                    return;
+                var space = http.RequestServices.GetRequiredService<ISpoObjectSpace>();
+                http.Response.OnCompleted(() =>
+                {
+                    started.SetResult(space);
+                    return release.WaitAsync(timeout);
+                });
+            });
+            next(app);
+        };
+    }
+
     // Card P1.F26.18: a Select of member paths through the client API, answered as values and built into the client's own result objects.
     [Fact]
     public async Task SelectOfMemberPathsBuildsTheResultOnTheClient()

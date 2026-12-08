@@ -20,25 +20,25 @@ public enum RqState
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8d01")]
 public partial class RqRegion : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8d02")]
 public partial class RqCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => GetPropertyValue(nameof(Name), ref field); set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RqCustomer-Region")] public partial RqRegion? Region { get; set; }
 }
 
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8d03")]
 public partial class RqOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial decimal Total { get; set; }
-    [SpoField(3)] public partial int Rank { get; set; }
-    [SpoField(4)] public partial RqState State { get; set; }
+    [SpoField(1)] public string Title { get => GetPropertyValue(nameof(Title), ref field); set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(4)] public RqState State { get => field; set => SetPropertyValue(nameof(State), ref field, value); }
     [SpoField(5), SpoAssociation("RqOrder-Customer")] public partial RqCustomer? Customer { get; set; }
-    [SpoField(6)] public partial DateTime? Due { get; set; }
+    [SpoField(6)] public DateTime? Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
 
     [SpoAssociation("RqLine-Order")] public partial SpoCollection<RqLine> Lines { get; }
 
@@ -52,7 +52,7 @@ public partial class RqOrder : SPOBaseObject
 public partial class RqLine : SPOLiteObject<Guid>
 {
     [SpoField(1), SpoAssociation("RqLine-Order")] public partial RqOrder? Order { get; set; }
-    [SpoField(2)] public partial int Quantity { get; set; }
+    [SpoField(2)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
 }
 
 public sealed class RqModule : ISpoModule

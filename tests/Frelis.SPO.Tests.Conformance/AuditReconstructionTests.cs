@@ -13,11 +13,11 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Values)]
 public sealed partial class AuditReconOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Code { get; set; } = "";
-    [SpoField(2)] public partial int Quantity { get; set; }
-    [SpoField(3), SpoPrecision(18, 2)] public partial decimal Price { get; set; }
-    [SpoField(4), SpoAuditExclude] public partial string? Scratch { get; set; }
-    [SpoField(5)] public partial byte[]? Payload { get; set; }
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+    [SpoField(3), SpoPrecision(18, 2)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(4), SpoAuditExclude] public string? Scratch { get => field; set => SetPropertyValue(nameof(Scratch), ref field, value); }
+    [SpoField(5)] public byte[]? Payload { get => field; set => SetPropertyValue(nameof(Payload), ref field, value); }
 }
 
 public sealed class AuditReconTestModule : ISpoModule

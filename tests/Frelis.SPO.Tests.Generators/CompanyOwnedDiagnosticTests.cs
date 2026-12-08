@@ -45,7 +45,7 @@ public sealed class CompanyOwnedDiagnosticTests
     [Fact]
     public void TheMetadataOfAnOwnedClassSaysSoAndASharedOneDoesNot()
     {
-        var run = Run(Customer(true), Order(false, "[SpoField(1)] public partial int Number { get; set; }"));
+        var run = Run(Customer(true), Order(false, "[SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }"));
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Contains("CompanyOwned = true,", Generated(run, "Customer"), StringComparison.Ordinal);

@@ -208,7 +208,7 @@ public sealed class MiddleTierStartupTests
 [SpoEntity("7c2e9b14-5a31-4d68-9f10-8b4c1d2e6a40"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class MtAppUser : SpoUser
 {
-    [SpoField(1000)] public partial int Badge { get; set; }
+    [SpoField(1000)] public int Badge { get => field; set => SetPropertyValue(nameof(Badge), ref field, value); }
 }
 
 /// <summary>Lists the derived user class; the security tables come from <c>UseSecurity</c>.</summary>

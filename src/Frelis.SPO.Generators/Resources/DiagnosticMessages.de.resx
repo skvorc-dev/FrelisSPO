@@ -248,7 +248,7 @@
     <value>Änderungen einer persistenten Eigenschaft werden nicht verfolgt</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Änderungen von '{0}.{1}' werden nicht verfolgt und nie gespeichert: die Eigenschaft partial machen (eine automatische Eigenschaft behält ihren Initialisierer) oder ihren Setter SetPropertyValue für '{1}' aufrufen lassen, zum Beispiel SetPropertyValue(nameof({1}), ref field, value)</value>
+    <value>Änderungen an '{0}.{1}' werden nicht verfolgt und nie gespeichert: Schreiben Sie einen Setter, der SetPropertyValue für '{1}' aufruft</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock auf einem Hook, der kein serverseitiger Speicher-Hook ist</value>
@@ -1128,5 +1128,11 @@
   </data>
   <data name="SPO0192_Message" xml:space="preserve">
     <value>Die Eigenschaft '{1}' von '{0}' ist ein Schlüssel und darf [SpoNotCloned] nicht deklarieren.</value>
+  </data>
+  <data name="SPO0193_Title" xml:space="preserve">
+    <value>Der Setter einer einfachen Werteigenschaft muss explizit geschrieben werden</value>
+  </data>
+  <data name="SPO0193_Message" xml:space="preserve">
+    <value>Entfernen Sie 'partial' von '{0}.{1}' und schreiben Sie {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

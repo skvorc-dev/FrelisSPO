@@ -9,19 +9,19 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoBaseClass]
 public abstract partial class BcAudited : SPOBaseObject
 {
-    [SpoField(900001), SpoMaxLength(40)] public partial string? Remark { get; set; }
+    [SpoField(900001), SpoMaxLength(40)] public string? Remark { get => field; set => SetPropertyValue(nameof(Remark), ref field, value); }
 }
 
 [SpoBaseClass]
 public abstract partial class BcOwned : BcAudited
 {
-    [SpoField(900002)] public partial int Rank { get; set; }
+    [SpoField(900002)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 [SpoEntity("5c8d9e21-3e4f-4a61-9b72-c3d4e5f6a701")]
 public partial class BcOrder : BcOwned
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 public sealed class BaseClassModule : ISpoModule

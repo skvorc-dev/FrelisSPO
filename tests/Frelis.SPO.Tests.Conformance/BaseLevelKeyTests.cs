@@ -18,7 +18,7 @@ public partial class BlCountry : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("BlCity-Country")] public partial SpoCollection<BlCity> Cities { get; }
 }
@@ -29,7 +29,7 @@ public partial class BlRank : SPOObject<int>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public int OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("8c2d3e4f-5061-4b72-8c83-9da4b5c6d7e3")]
@@ -38,7 +38,7 @@ public partial class BlLedger : SPOObject<long>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public long OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("8c2d3e4f-5061-4b72-8c83-9da4b5c6d7e4")]
@@ -47,13 +47,13 @@ public partial class BlInvoice : SPOObject<Guid>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public Guid OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("8c2d3e4f-5061-4b72-8c83-9da4b5c6d7e5")]
 public partial class BlCity : SPOBaseObject
 {
-    [SpoField(2)] public partial string Name { get; set; } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("BlCity-Country")] public partial BlCountry? Country { get; set; }
 
@@ -66,7 +66,7 @@ public partial class BlEntry : SPOObject<long>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public long OwnId { get => Id; set => Id = value; }
 
-    [SpoField(3)] public partial string Text { get; set; } = "";
+    [SpoField(3)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("BlEntry-Rank")] public partial BlRank? Rank { get; set; }
 

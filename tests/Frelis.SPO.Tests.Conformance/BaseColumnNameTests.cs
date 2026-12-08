@@ -13,13 +13,13 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoBaseObject(ModifiedAtColumn = "updated_at")]
 public partial class Invoice : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("7d2e4a10-5b3c-4f8e-9a61-2c0b8e7d4f02")]
 public partial class Ledger : SPOBaseObject
 {
-    [SpoField(1)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 public sealed class BaseColumnModule : ISpoModule

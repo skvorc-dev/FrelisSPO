@@ -13,15 +13,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("42524379-7277-4bfd-87b6-f4d5f25a5355")]
 public partial class NrRow : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int? A { get; set; }
-    [SpoField(2)] public partial int? B { get; set; }
-    [SpoField(3), SpoMaxLength(20)] public partial string? S { get; set; }
-    [SpoField(4), SpoMaxLength(20)] public partial string? T { get; set; }
-    [SpoField(5)] public partial Guid? G { get; set; }
-    [SpoField(6)] public partial Guid? H { get; set; }
-    [SpoField(7)] public partial int N { get; set; }
-    [SpoField(8)] public partial int M { get; set; }
-    [SpoField(9)] public partial long? L { get; set; }
+    [SpoField(1)] public int? A { get => field; set => SetPropertyValue(nameof(A), ref field, value); }
+    [SpoField(2)] public int? B { get => field; set => SetPropertyValue(nameof(B), ref field, value); }
+    [SpoField(3), SpoMaxLength(20)] public string? S { get => field; set => SetPropertyValue(nameof(S), ref field, value); }
+    [SpoField(4), SpoMaxLength(20)] public string? T { get => field; set => SetPropertyValue(nameof(T), ref field, value); }
+    [SpoField(5)] public Guid? G { get => field; set => SetPropertyValue(nameof(G), ref field, value); }
+    [SpoField(6)] public Guid? H { get => field; set => SetPropertyValue(nameof(H), ref field, value); }
+    [SpoField(7)] public int N { get => field; set => SetPropertyValue(nameof(N), ref field, value); }
+    [SpoField(8)] public int M { get => field; set => SetPropertyValue(nameof(M), ref field, value); }
+    [SpoField(9)] public long? L { get => field; set => SetPropertyValue(nameof(L), ref field, value); }
 }
 
 public sealed class NullRuleModule : ISpoModule

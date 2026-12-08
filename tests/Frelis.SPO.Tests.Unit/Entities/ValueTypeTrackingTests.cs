@@ -18,7 +18,7 @@ public readonly record struct TrackedShip(
 [SpoEntity("7c2e4a10-5d3b-4e8f-9a61-2b0c8d4e7f11")]
 public partial class TrackedOrder : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
 
     [SpoField(2)] public partial TrackedShip ShipTo { get; set; }
 

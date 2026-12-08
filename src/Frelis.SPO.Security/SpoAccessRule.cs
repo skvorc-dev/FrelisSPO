@@ -19,13 +19,13 @@ internal partial class SpoAccessRule : SPOBaseObject
     [SpoField(1), SpoAssociation("SpoAccessRule-Role")] public partial SpoRole Role { get; set; }
 
     /// <summary>The entity ID of the class the rule is about; a rule on a base class applies to its derived classes.</summary>
-    [SpoField(2)] public partial Guid EntityId { get; set; }
+    [SpoField(2)] public Guid EntityId { get => field; set => SetPropertyValue(nameof(EntityId), ref field, value); }
 
     /// <summary>The operations the rule grants, as a bit set.</summary>
-    [SpoField(3)] public partial int Operations { get; set; }
+    [SpoField(3)] public int Operations { get => field; set => SetPropertyValue(nameof(Operations), ref field, value); }
 
     /// <summary>The criteria in the stored JSON form of a filter, or null for every row.</summary>
-    [SpoField(4)] public partial string? Criteria { get; set; }
+    [SpoField(4)] public string? Criteria { get => field; set => SetPropertyValue(nameof(Criteria), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

@@ -14,9 +14,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f11")]
 public partial class GfItem : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial bool Active { get; set; }
-    [SpoField(3)] public partial int Level { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(3)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 
     [SpoAssociation("GfLine-Item")] public partial SpoCollection<GfLine> Lines { get; }
 
@@ -31,7 +31,7 @@ public partial class GfItem : SPOObject<int>
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f12")]
 public partial class GfLine : SPOObject<int>
 {
-    [SpoField(1)] public partial int Qty { get; set; }
+    [SpoField(1)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
     [SpoField(2), SpoAssociation("GfLine-Item")] public partial GfItem? Item { get; set; }
 
     [SpoGlobalFilter("positive")]
@@ -43,8 +43,8 @@ public partial class GfLine : SPOObject<int>
 [SpoEntity("5c0f7d2e-91b4-4a3e-8d6f-2b7a4c9e1f13")]
 public partial class GfOwned : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial bool Active { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
 
     [SpoGlobalFilter("active", CanIgnore = true)]
     public static SpoFilter OnlyActive { get; } = SpoFilter.FromLambda<GfOwned>(x => x.Active);

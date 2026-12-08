@@ -19,17 +19,17 @@ public partial class DsAmount : SPOBaseObject
 {
     private decimal byHand;
 
-    [SpoField(1)][SpoPrecision(18, 2)] public partial decimal Total { get; set; }
+    [SpoField(1)][SpoPrecision(18, 2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 
-    [SpoField(2)][SpoPrecision(18, 2)] public partial decimal? Maybe { get; set; }
+    [SpoField(2)][SpoPrecision(18, 2)] public decimal? Maybe { get => field; set => SetPropertyValue(nameof(Maybe), ref field, value); }
 
     [SpoField(3)][SpoPrecision(18, 2)] public decimal ByHand { get => byHand; set => SetPropertyValue(ref byHand, value); }
 
     [SpoField(4)] public partial DsPrice Price { get; set; }
 
-    [SpoField(5)] public partial bool Locked { get; set; }
+    [SpoField(5)] public bool Locked { get => field; set => SetPropertyValue(nameof(Locked), ref field, value); }
 
-    [SpoField(6), SpoMaxLength(40)] public partial string Note { get; set; } = "";
+    [SpoField(6), SpoMaxLength(40)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     /// <summary>The rule of a locked document: a save that changes it is refused.</summary>
     protected override void OnSaving(SpoSavingContext save)

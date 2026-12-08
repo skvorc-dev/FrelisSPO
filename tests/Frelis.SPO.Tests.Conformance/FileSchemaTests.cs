@@ -16,7 +16,7 @@ public enum FsStores { Database }
 [SpoEntity("6c1d8f42-3a57-4e90-b2c4-8f0a15d7e301")]
 public partial class FsDocument : SpoFile
 {
-    [SpoField(1000), SpoMaxLength(40)] public partial string? Title { get; set; }
+    [SpoField(1000), SpoMaxLength(40)] public string? Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); }
 
     public void ForgeSize(long size) => Size = size;
 

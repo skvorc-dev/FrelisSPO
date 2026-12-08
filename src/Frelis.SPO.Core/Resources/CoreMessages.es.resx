@@ -422,7 +422,7 @@
     <value>El filtro de consulta global '{1}' de '{0}' no se puede usar (SPO1167): su propiedad devolvió null o lanzó un error, se construyó para otra clase, o la clase declara el nombre dos veces. El modelo no se activa.</value>
   </data>
   <data name="FieldAccessRequired" xml:space="preserve">
-    <value>Un acceso a campos deniega el campo '{1}' de '{0}' (SPO1170): la clave, la versión y los campos del sistema siempre están concedidos, y solo se puede denegar la lectura de una propiedad cuyo getter implementa el generador. No se ejecutó nada.</value>
+    <value>Un acceso a campos deniega el campo '{1}' de '{0}' (SPO1170): la clave, la versión y los campos del sistema siempre están concedidos, y solo se puede ocultar el valor de una propiedad cuyo descriptor get comprueba el permiso de lectura. No se ejecutó nada.</value>
   </data>
   <data name="ModelResolvedTargetMissing" xml:space="preserve">
     <value>El resolvedor de la capa de datos '{0}' no devolvió ningún destino (SPO1173).</value>

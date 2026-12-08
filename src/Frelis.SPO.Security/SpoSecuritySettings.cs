@@ -18,7 +18,7 @@ internal partial class SpoSecuritySettings : SPOBaseObject
 {
     /// <summary>The tenant's key, or <see cref="Guid.Empty"/> without tenant mode.</summary>
     /// <remarks>Checked at save: it equals the tenant of the execution context and never changes.</remarks>
-    [SpoField(1)] public partial Guid Tenant { get; set; }
+    [SpoField(1)] public Guid Tenant { get => field; set => SetPropertyValue(nameof(Tenant), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

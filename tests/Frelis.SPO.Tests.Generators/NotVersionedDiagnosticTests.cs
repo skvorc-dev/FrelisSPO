@@ -25,7 +25,7 @@ public sealed class NotVersionedDiagnosticTests
         [SpoEntity("{{Id2}}")]
         public partial class Maker : SPOLiteObject<int>
         {
-            [SpoField(1)] public partial string Name { get; set; } = "";
+            [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
         }
         """;
 
@@ -33,8 +33,8 @@ public sealed class NotVersionedDiagnosticTests
     public void TheGeneratedMetadataMarksTheProperty()
     {
         var run = GeneratorHarness.Run(Source("""
-            [SpoField(1)] public partial string Title { get; set; } = "";
-            [SpoField(2), SpoNotVersioned] public partial int Views { get; set; }
+            [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+            [SpoField(2), SpoNotVersioned] public int Views { get => field; set => SetPropertyValue(nameof(Views), ref field, value); }
             """, "SPOBaseObject"));
 
         Assert.Empty(run.GeneratorDiagnostics);
@@ -49,7 +49,7 @@ public sealed class NotVersionedDiagnosticTests
     [InlineData("[SpoNotVersioned] public new int Id => 0;", "SPOLiteObject<int>", "SPO0188")]
     [InlineData("[SpoNotVersioned] public int Plain { get; set; }", "SPOLiteObject<int>", "SPO0189")]
     [InlineData("[SpoField(1), SpoAssociation(\"Page-Maker\"), SpoNotVersioned] public partial Maker? Maker { get; set; }", "SPOLiteObject<int>", "SPO0189")]
-    [InlineData("[SpoField(1), SpoSequential, SpoNotVersioned] public partial int? Number { get; set; }", "SPOBaseObject", "SPO0189")]
+    [InlineData("[SpoField(1), SpoSequential, SpoNotVersioned] public int? Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }", "SPOBaseObject", "SPO0189")]
     public void TheAttributeAnywhereElseIsAnErrorInFourLanguages(string members, string baseClass, string id)
     {
         var run = GeneratorHarness.Run(Source(members, baseClass));
@@ -64,7 +64,7 @@ public sealed class NotVersionedDiagnosticTests
     [Fact]
     public void ANonPersistentClassRefusesIt()
     {
-        var run = GeneratorHarness.Run(Source("[SpoField(1), SpoNotVersioned] public partial int Views { get; set; }", attribute: "SpoNonPersistent"));
+        var run = GeneratorHarness.Run(Source("[SpoField(1), SpoNotVersioned] public int Views { get => field; set => SetPropertyValue(nameof(Views), ref field, value); }", attribute: "SpoNonPersistent"));
 
         Assert.Single(run.GeneratorDiagnostics, d => d.Id == "SPO0189");
     }

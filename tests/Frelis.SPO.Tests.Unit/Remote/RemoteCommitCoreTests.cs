@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Unit.Remote;
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8e01")]
 public partial class CcPost : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 
     [SpoAssociation("CcPost-Tags")] public partial SpoCollection<CcTag> Tags { get; }
 }
@@ -22,7 +22,7 @@ public partial class CcPost : SPOLiteObject<Guid>
 [SpoEntity("7a1c0f00-5d11-4c3e-9a01-0e5f6b7c8e02")]
 public partial class CcTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("CcPost-Tags")] public partial SpoCollection<CcPost> Posts { get; }
 }

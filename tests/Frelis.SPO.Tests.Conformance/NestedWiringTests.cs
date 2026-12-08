@@ -15,10 +15,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5b8e2d7a-1c4f-4e69-b0a3-6d9f1e2c3b01")]
 public partial class WrOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Total { get; set; }
-    [SpoField(3)] public partial string Stamp { get; set; } = "";
-    [SpoField(4)] public partial string? Secret { get; set; }
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public string Stamp { get => field; set => SetPropertyValue(nameof(Stamp), ref field, value); } = "";
+    [SpoField(4)] public string? Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
 
     [SpoAssociation("WrOrder-Lines")] public partial SpoCollection<WrLine> Lines { get; }
     [SpoAssociation("WrOrder-Tags")] public partial SpoCollection<WrTag> Tags { get; }
@@ -33,14 +33,14 @@ public partial class WrOrder : SPOBaseObject
 [SpoEntity("5b8e2d7a-1c4f-4e69-b0a3-6d9f1e2c3b02")]
 public partial class WrLine : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("WrOrder-Lines")] public partial WrOrder? Order { get; set; }
 }
 
 [SpoEntity("5b8e2d7a-1c4f-4e69-b0a3-6d9f1e2c3b03")]
 public partial class WrTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("WrOrder-Tags")] public partial SpoCollection<WrOrder> Orders { get; }
 }
@@ -49,15 +49,15 @@ public partial class WrTag : SPOLiteObject<Guid>
 [SpoEntity("5b8e2d7a-1c4f-4e69-b0a3-6d9f1e2c3b04")]
 public partial class WrTicket : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoSequential] public partial int? Ticket { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoSequential] public int? Ticket { get => field; set => SetPropertyValue(nameof(Ticket), ref field, value); }
 }
 
 /// <summary>A box that owns its parts: removing a part from its collection deletes it.</summary>
 [SpoEntity("5b8e2d7a-1c4f-4e69-b0a3-6d9f1e2c3b05")]
 public partial class WrBox : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("WrBox-Parts"), SpoAggregated] public partial SpoCollection<WrPart> Parts { get; }
 }
@@ -65,7 +65,7 @@ public partial class WrBox : SPOLiteObject<Guid>
 [SpoEntity("5b8e2d7a-1c4f-4e69-b0a3-6d9f1e2c3b06")]
 public partial class WrPart : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("WrBox-Parts")] public partial WrBox? Box { get; set; }
 }
 

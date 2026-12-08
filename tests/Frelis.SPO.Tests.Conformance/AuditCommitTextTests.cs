@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5c0a8e12-9d4b-4f7a-b1c3-000000002647")]
 public sealed partial class AtNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     protected override void OnSaving(SpoSavingContext save)
     {

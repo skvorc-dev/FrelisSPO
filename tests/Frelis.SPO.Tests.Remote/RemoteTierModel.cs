@@ -8,7 +8,7 @@ namespace Frelis.SPO.Tests.Remote;
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a01")]
 public partial class RbItem : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>The class of the barrier model.</summary>
@@ -24,7 +24,7 @@ public sealed class RemoteBarrierModule : ISpoModule
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a10")]
 public partial class RcFolder : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RcFolder-Secret")] public partial RcSecret? Secret { get; set; }
 
     [SpoAssociation("RcFolder-Pages"), SpoAggregated] public partial SpoCollection<RcPage> Pages { get; }
@@ -37,27 +37,27 @@ public partial class RcFolder : SPOBaseObject
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a11")]
 public partial class RcPage : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RcFolder-Pages")] public partial RcFolder? Folder { get; set; }
 }
 
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a12")]
 public partial class RcFile : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Path { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Path { get => field; set => SetPropertyValue(nameof(Path), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RcFolder-Files")] public partial RcFolder? Folder { get; set; }
 }
 
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a13"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class RcImage : RcFile
 {
-    [SpoField(3)] public partial int Width { get; set; }
+    [SpoField(3)] public int Width { get => field; set => SetPropertyValue(nameof(Width), ref field, value); }
 }
 
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a14")]
 public partial class RcTag : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("RcFolder-Tags")] public partial SpoCollection<RcFolder> Folders { get; }
 }
@@ -65,7 +65,7 @@ public partial class RcTag : SPOLiteObject<Guid>
 [SpoEntity("01ab0c12-5e30-7a41-9b62-3c4d5e6f7a15")]
 public partial class RcSecret : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
 
     [SpoAssociation("RcFolder-Secret")] public partial SpoCollection<RcFolder> Folders { get; }
 }

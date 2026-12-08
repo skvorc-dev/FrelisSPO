@@ -46,7 +46,7 @@ public sealed class SequentialGenerationTests
     [Fact]
     public void WithoutSeriesByThereIsOneSeriesAndTheHelperHasNoParameter()
     {
-        var assembly = Build(Source("[SpoField(1), SpoSequential] public partial long Number { get; set; }\n[SpoField(2)] public partial string Note { get; set; } = \"\";"));
+        var assembly = Build(Source("[SpoField(1), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }\n[SpoField(2)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = \"\";"));
         var metadata = Metadata(assembly);
 
         var sequential = Property(metadata, "Number").Sequential;
@@ -70,7 +70,7 @@ public sealed class SequentialGenerationTests
     [InlineData("long?")]
     public void EachNumberTypeIsAccepted(string type)
     {
-        var metadata = Metadata(Build(Source($"[SpoField(3), SpoSequential] public partial {type} Number {{ get; set; }}")));
+        var metadata = Metadata(Build(Source($"[SpoField(3), SpoSequential] public {type} Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }}")));
 
         Assert.NotNull(Property(metadata, "Number").Sequential);
         Assert.Equal(type.EndsWith('?'), Property(metadata, "Number").IsNullable);
@@ -80,8 +80,8 @@ public sealed class SequentialGenerationTests
     public void OneSeriesFieldIsRecordedByItsFieldNumber()
     {
         var assembly = Build(Source("""
-            [SpoField(7)] public partial int Year { get; set; }
-            [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(Year) })] public partial long Number { get; set; }
+            [SpoField(7)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+            [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(Year) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
             """));
 
         Assert.Equal([7], Property(Metadata(assembly), "Number").Sequential!.SeriesFieldNumbers);
@@ -96,15 +96,15 @@ public sealed class SequentialGenerationTests
     public void FourSeriesFieldsOfMixedTypesKeepTheOrderOfSeriesByInTheMetadataAndInTheHelper()
     {
         var assembly = Build(Source("""
-            [SpoField(1)] public partial string DeviceCode { get; set; } = "";
-            [SpoField(2)] public partial int Year { get; set; }
-            [SpoField(3)] public partial Kind Kind { get; set; }
-            [SpoField(5)] public partial Guid Branch { get; set; }
-            [SpoField(6)] public partial DateOnly Day { get; set; }
-            [SpoField(8)] public partial bool Internal { get; set; }
-            [SpoField(9)] public partial long Batch { get; set; }
-            [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(Kind), nameof(DeviceCode), nameof(Branch), nameof(Year) })] public partial long Number { get; set; }
-            [SpoField(10), SpoSequential(SeriesBy = new[] { nameof(Day), nameof(Internal), nameof(Batch) })] public partial int? DayNumber { get; set; }
+            [SpoField(1)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+            [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+            [SpoField(3)] public Kind Kind { get => field; set => SetPropertyValue(nameof(Kind), ref field, value); }
+            [SpoField(5)] public Guid Branch { get => field; set => SetPropertyValue(nameof(Branch), ref field, value); }
+            [SpoField(6)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+            [SpoField(8)] public bool Internal { get => field; set => SetPropertyValue(nameof(Internal), ref field, value); }
+            [SpoField(9)] public long Batch { get => field; set => SetPropertyValue(nameof(Batch), ref field, value); }
+            [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(Kind), nameof(DeviceCode), nameof(Branch), nameof(Year) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+            [SpoField(10), SpoSequential(SeriesBy = new[] { nameof(Day), nameof(Internal), nameof(Batch) })] public int? DayNumber { get => field; set => SetPropertyValue(nameof(DayNumber), ref field, value); }
             """));
         var metadata = Metadata(assembly);
         var invoice = assembly.GetType("Shop.Model.Invoice")!;
@@ -132,8 +132,8 @@ public sealed class SequentialGenerationTests
     public void ANullTextValueIsRefusedByTheHelper()
     {
         var assembly = Build(Source("""
-            [SpoField(1)] public partial string DeviceCode { get; set; } = "";
-            [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode) })] public partial long Number { get; set; }
+            [SpoField(1)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+            [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
             """));
         var helper = assembly.GetType("Shop.Model.Invoice")!.GetMethod("NumberSeries")!;
 
@@ -145,8 +145,8 @@ public sealed class SequentialGenerationTests
     public void AssignWhenIsReadFromAComputedGetOnlyPropertyThroughAGeneratedDelegate()
     {
         const string members = """
-            [SpoField(1)] public partial int Status { get; set; }
-            [SpoField(4), SpoSequential(AssignWhen = nameof(IsFinalized))] public partial long Number { get; set; }
+            [SpoField(1)] public int Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+            [SpoField(4), SpoSequential(AssignWhen = nameof(IsFinalized))] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
             public bool IsFinalized => Status == 2;
             public static Invoice Make(int status) { var invoice = new Invoice(); invoice.Status = status; return invoice; }
             """;
@@ -168,34 +168,38 @@ public sealed class SequentialGenerationTests
     }
 
     [Theory]
-    [InlineData("[SpoField(2)] public partial bool Finalized { get; set; }", "Finalized")] // a stored field
+    [InlineData("[SpoField(2)] public bool Finalized { get => field; set => SetPropertyValue(nameof(Finalized), ref field, value); }", "Finalized")] // a stored field
     [InlineData("private bool Hidden => true;", "Hidden")] // a private property of the class itself
     [InlineData("public bool Ready { get; set; }", "Ready")] // an ordinary property
     public void AssignWhenTakesAnyReadableBoolPropertyOfTheClass(string member, string name)
     {
-        var metadata = Metadata(Build(Source($"{member}\n[SpoField(4), SpoSequential(AssignWhen = \"{name}\")] public partial long Number {{ get; set; }}")));
+        var metadata = Metadata(Build(Source($"{member}\n[SpoField(4), SpoSequential(AssignWhen = \"{name}\")] public long Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }}")));
 
         Assert.NotNull(Property(metadata, "Number").Sequential!.AssignWhen);
     }
 
-    [Fact]
-    public void TheSetterOfASequentialPropertyIsAnOrdinaryTrackedSetter()
+    [Theory]
+    [InlineData("[SpoField(4)]", false)]
+    [InlineData("[SpoField(4), SpoSequential]", true)]
+    public void TheMetadataUsesTheExplicitTrackedSetter(string attributes, bool sequential)
     {
-        var plain = string.Concat(GeneratorHarness.Run(Source("[SpoField(4)] public partial long Number { get; set; }")).GeneratedTrees.Select(t => t.ToString()));
-        var sequential = string.Concat(GeneratorHarness.Run(Source("[SpoField(4), SpoSequential] public partial long Number { get; set; }")).GeneratedTrees.Select(t => t.ToString()));
+        var metadata = Metadata(Build(Source($"{attributes} public long Number {{ get => field; set => SetPropertyValue(nameof(Number), ref field, value); }}")));
+        var invoice = (SPOLiteObject)metadata.CreateInstance!();
+        var property = Property(metadata, "Number");
+        string? changed = null;
+        invoice.PropertyChanged += (_, args) => changed = args.PropertyName;
 
-        // The only differences are the metadata initializer and the helper: the property itself is generated as for any field.
-        var setter = plain[plain.IndexOf("public partial long Number", StringComparison.Ordinal)..];
-        setter = setter[..setter.IndexOf("    }", StringComparison.Ordinal)];
-        Assert.Contains(setter, sequential, StringComparison.Ordinal);
-        Assert.Contains("public static global::Frelis.SPO.Abstractions.Entities.SpoSeries NumberSeries()", sequential, StringComparison.Ordinal);
-        Assert.DoesNotContain("NumberSeries", plain, StringComparison.Ordinal);
+        property.SetValue!(invoice, 42L);
+
+        Assert.Equal(42L, property.GetValue!(invoice));
+        Assert.Equal("Number", changed);
+        Assert.Equal(sequential, property.Sequential is not null);
     }
 
     [Fact]
     public void ALiteClassCanHaveASequentialProperty()
     {
-        var metadata = Metadata(Build(Source("[SpoField(1)] public partial int Year { get; set; }\n[SpoField(2), SpoSequential(SeriesBy = new[] { \"Year\" })] public partial int Number { get; set; }",
+        var metadata = Metadata(Build(Source("[SpoField(1)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }\n[SpoField(2), SpoSequential(SeriesBy = new[] { \"Year\" })] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }",
             "SPOLiteObject<Guid>")));
 
         Assert.Equal([1], Property(metadata, "Number").Sequential!.SeriesFieldNumbers);

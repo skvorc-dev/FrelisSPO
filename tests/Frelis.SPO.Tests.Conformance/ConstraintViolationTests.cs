@@ -12,10 +12,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51")]
 public partial class ConstraintItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Sku { get; set; } = "";
-    [SpoField(2)] public partial string RequiredName { get; set; } = "";
-    [SpoField(3)][SpoPrecision(18, 4)] public partial decimal Price { get; set; }
-    [SpoField(4)] public partial Guid? ParentId { get; set; }
+    [SpoField(1)] public string Sku { get => field; set => SetPropertyValue(nameof(Sku), ref field, value); } = "";
+    [SpoField(2)] public string RequiredName { get => field; set => SetPropertyValue(nameof(RequiredName), ref field, value); } = "";
+    [SpoField(3)][SpoPrecision(18, 4)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(4)] public Guid? ParentId { get => field; set => SetPropertyValue(nameof(ParentId), ref field, value); }
 }
 
 [SpoEntity("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c52")]
@@ -24,7 +24,7 @@ public partial class ConstraintParent : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public Guid OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class ConstraintViolationModule : ISpoModule

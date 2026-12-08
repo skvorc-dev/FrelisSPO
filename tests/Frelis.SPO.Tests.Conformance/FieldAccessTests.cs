@@ -16,9 +16,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5b1f7c2e-8a3d-4e6f-b0c9-2d4e6f8a1c01")]
 public partial class FaEmployee : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Salary { get; set; }
-    [SpoField(3), SpoMaxLength(40)] public partial string Note { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Salary { get => GetPropertyValue(nameof(Salary), ref field); set => SetPropertyValue(nameof(Salary), ref field, value); }
+    [SpoField(3), SpoMaxLength(40)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
     [SpoField(4)] public int Grade { get; set => SetPropertyValue(ref field, value); }
 }
 

@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d2f3a-4b5c-4d6e-8f70-1a2b3c4d5e81")]
 public partial class KeySetting : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Value { get; set; } = "";
+    [SpoField(1)] public string Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); } = "";
 
     [SpoAssociation("KeySettingUse-Setting")] public partial SpoCollection<KeySettingUse> Uses { get; }
 }
@@ -20,19 +20,19 @@ public partial class KeySetting : SPOLiteObject<string>
 [SpoEntity("5e1d2f3a-4b5c-4d6e-8f70-1a2b3c4d5e82")]
 public partial class KeyCounter : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("5e1d2f3a-4b5c-4d6e-8f70-1a2b3c4d5e83")]
 public partial class KeyBig : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("5e1d2f3a-4b5c-4d6e-8f70-1a2b3c4d5e84")]
 public partial class KeySettingUse : SPOBaseObject
 {
-    [SpoField(2)] public partial string Note { get; set; } = "";
+    [SpoField(2)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("KeySettingUse-Setting")] public partial KeySetting? Setting { get; set; }
 

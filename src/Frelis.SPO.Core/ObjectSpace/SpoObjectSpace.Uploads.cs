@@ -44,7 +44,7 @@ internal sealed partial class SpoObjectSpace
     // ---- Client ----
 
     private async ValueTask<SpoFileBase> UploadFileAsync(bool async, Type type, Stream content, string fileName, string? mimeType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Action<Tracked>? onCreated = null)
     {
         RefuseNested("FromStream");
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -66,7 +66,7 @@ internal sealed partial class SpoObjectSpace
         {
             Leave(nested);
         }
-        var file = (SpoFileBase)CreateObject(type);
+        var file = (SpoFileBase)CreateCore(type, key: null, onCreated: onCreated);
         (file.FileName, file.MimeType) = (fileName, answer.MimeType);
         file.SpoSetContent(answer.Size, answer.Sha256, string.Empty);
         if (file is SpoImage image)

@@ -13,13 +13,13 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoAudit(SpoAuditLevel.Values)]
 public sealed partial class AuditCustomInvoice : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("f15f0002-0000-0000-0000-000000000002")]
 public sealed partial class AuditBasicOnlyRow : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class AuditCustomModule : ISpoModule

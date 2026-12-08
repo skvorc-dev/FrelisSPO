@@ -17,13 +17,13 @@ namespace Frelis.SPO.Tests.MiddleTier;
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e01")]
 public partial class PcCountry : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e02")]
 public partial class PcCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("PcCustomer-Country")] public partial PcCountry? Country { get; set; }
     [SpoField(3), SpoAssociation("PcCustomer-Secret")] public partial PcSecret? Secret { get; set; }
 
@@ -34,12 +34,12 @@ public partial class PcCustomer : SPOLiteObject<Guid>
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e03")]
 public partial class PcOrder : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial decimal Total { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
     [SpoField(3), SpoAssociation("PcOrder-Customer")] public partial PcCustomer? Customer { get; set; }
     [SpoField(4), SpoAssociation("PcOrder-Party")] public partial PcParty? Party { get; set; }
-    [SpoField(5)] public partial DateTime Created { get; set; }
-    [SpoField(6)] public partial string Note { get; set; } = "";
+    [SpoField(5)] public DateTime Created { get => field; set => SetPropertyValue(nameof(Created), ref field, value); }
+    [SpoField(6)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 
     [SpoAssociation("PcLine-Order")] public partial SpoCollection<PcLine> Lines { get; }
     [SpoAssociation("PcOrder-Tags")] public partial SpoCollection<PcTag> Tags { get; }
@@ -49,14 +49,14 @@ public partial class PcOrder : SPOLiteObject<Guid>
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e04")]
 public partial class PcLine : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Product { get; set; } = "";
+    [SpoField(1)] public string Product { get => field; set => SetPropertyValue(nameof(Product), ref field, value); } = "";
     [SpoField(2), SpoAssociation("PcLine-Order")] public partial PcOrder? Order { get; set; }
 }
 
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e05")]
 public partial class PcTag : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("PcOrder-Tags")] public partial SpoCollection<PcOrder> Orders { get; }
 }
@@ -65,7 +65,7 @@ public partial class PcTag : SPOLiteObject<Guid>
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e06")]
 public partial class PcSecret : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Code { get; set; } = "";
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
     [SpoField(2), SpoAssociation("PcSecret-Customer")] public partial PcCustomer? Customer { get; set; }
 
     [SpoAssociation("PcOrder-Secrets")] public partial SpoCollection<PcOrder> Orders { get; }
@@ -75,19 +75,19 @@ public partial class PcSecret : SPOLiteObject<Guid>
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e07")]
 public abstract partial class PcParty : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e08"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class PcPerson : PcParty
 {
-    [SpoField(2)] public partial string Email { get; set; } = "";
+    [SpoField(2)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
 }
 
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e09"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class PcFirm : PcParty
 {
-    [SpoField(3)] public partial string Vat { get; set; } = "";
+    [SpoField(3)] public string Vat { get => field; set => SetPropertyValue(nameof(Vat), ref field, value); } = "";
 }
 
 /// <summary>A complex value type (card P1.F26.21): its members travel as fields of their own, by packed number.</summary>
@@ -97,7 +97,7 @@ public readonly record struct PcAddress([property: SpoField(1)] string Street, [
 [SpoEntity("5c3e9a10-7b21-4d6f-9e01-0a1b2c3d4e0a")]
 public partial class PcShipment : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2)] public partial PcAddress ShipTo { get; set; }
 }
 

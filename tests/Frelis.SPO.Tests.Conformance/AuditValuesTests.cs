@@ -24,29 +24,29 @@ public enum AuditOrderStatus
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001541")]
 public sealed partial class AuditValCustomer : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001542")]
 public sealed partial class AuditValInvoice : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Code { get; set; } = "";
-    [SpoField(2), SpoPrecision(18, 2)] public partial decimal Total { get; set; }
-    [SpoField(3)] public partial bool Paid { get; set; }
-    [SpoField(4)] public partial DateTime IssuedAt { get; set; }
-    [SpoField(5)] public partial AuditOrderStatus Status { get; set; }
-    [SpoField(6), SpoAuditMask, SpoMaxLength(100)] public partial string CardNumber { get; set; } = "";
-    [SpoField(7), SpoAuditExclude, SpoMaxLength(200)] public partial string SecretNote { get; set; } = "";
-    [SpoField(8)] public partial byte[]? Attachment { get; set; }
-    [SpoField(9)] public partial string? LongText { get; set; }
+    [SpoField(1), SpoMaxLength(100)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoPrecision(18, 2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public bool Paid { get => field; set => SetPropertyValue(nameof(Paid), ref field, value); }
+    [SpoField(4)] public DateTime IssuedAt { get => field; set => SetPropertyValue(nameof(IssuedAt), ref field, value); }
+    [SpoField(5)] public AuditOrderStatus Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+    [SpoField(6), SpoAuditMask, SpoMaxLength(100)] public string CardNumber { get => field; set => SetPropertyValue(nameof(CardNumber), ref field, value); } = "";
+    [SpoField(7), SpoAuditExclude, SpoMaxLength(200)] public string SecretNote { get => field; set => SetPropertyValue(nameof(SecretNote), ref field, value); } = "";
+    [SpoField(8)] public byte[]? Attachment { get => field; set => SetPropertyValue(nameof(Attachment), ref field, value); }
+    [SpoField(9)] public string? LongText { get => field; set => SetPropertyValue(nameof(LongText), ref field, value); }
     [SpoField(10), SpoAssociation("AuditValInvoice_Customer")] public partial AuditValCustomer? Customer { get; set; }
 }
 
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001543")]
 public sealed partial class AuditValHardDoc : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial int Count { get; set; }
+    [SpoField(1), SpoMaxLength(100)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
 }
 
 public sealed class AuditValuesModule : ISpoModule

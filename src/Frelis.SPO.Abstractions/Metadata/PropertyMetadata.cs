@@ -83,10 +83,11 @@ public sealed class PropertyMetadata
     /// <remarks>Experimental (D-64).</remarks>
     public bool CollationIgnoresCase { get; init; }
 
-    /// <summary>Whether the property's getter throws on a slot loaded without its value (card P1.F10.9): set by the generator for the partial properties it implements.</summary>
+    /// <summary>Whether the property's getter rejects a read of a withheld value (P1.F10.9, D-199).</summary>
     /// <remarks>
-    /// Field access can deny the read only of such a property: a hand-written getter would return a default value that could be taken for
-    /// data, so a denial of its read is an error (<c>SPO1170</c>). Experimental (D-64).
+    /// The generator sets this for its guarded getters and for a backing-field getter that returns the protected
+    /// <c>GetPropertyValue</c> call for this property. Field access rejects a denial on a property without a recognized guard
+    /// (<c>SPO1170</c>). Experimental (D-64).
     /// </remarks>
     public bool GuardsReads { get; init; }
 

@@ -30,8 +30,8 @@ public static class RoScript
 [SpoEntity("ce87e40f-5864-4bf3-a515-ae91a47b7521")]
 public partial class RoCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Level { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
 
     [SpoAssociation("RoOrder-Customer")] public partial SpoCollection<RoOrder> Orders { get; }
 
@@ -52,7 +52,7 @@ public partial class RoCustomer : SPOBaseObject
 [SpoEntity("f867beed-3efb-4fc4-8a7a-af2a30723b79")]
 public partial class RoOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial string Number { get; set; } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
     [SpoField(2), SpoAssociation("RoOrder-Customer")] public partial RoCustomer? Customer { get; set; }
 
     [SpoKeyOf(nameof(Customer))] public partial Guid? CustomerId { get; }
@@ -61,7 +61,7 @@ public partial class RoOrder : SPOBaseObject
 [SpoEntity("0c9eddcf-29cd-4a97-ae89-c7d03b82443a")]
 public partial class RoTag : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class ReadOnlyModule : ISpoModule

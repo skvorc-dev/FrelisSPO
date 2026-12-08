@@ -9,7 +9,7 @@ public sealed class NonPersistentGenerationTests
     private const string Id1 = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
     private const string Note = Usings +
-        "[SpoNonPersistent] public partial class Note : SPOLiteObject<System.Guid> { [SpoField(1)] public partial string Text { get; set; } = \"\"; }";
+        "[SpoNonPersistent] public partial class Note : SPOLiteObject<System.Guid> { [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = \"\"; }";
 
     [Fact]
     public void ANonPersistentClassGetsMetadataAndRowCodeWithoutATable()
@@ -39,7 +39,7 @@ public sealed class NonPersistentGenerationTests
     [Fact]
     public void ThePersistentClassesNextToItAreUnchanged()
     {
-        var persistent = Usings + $"[SpoEntity(\"{Id1}\")] public partial class Tag : SPOLiteObject<System.Guid> {{ [SpoField(1)] public partial string Name {{ get; set; }} = \"\"; }}";
+        var persistent = Usings + $"[SpoEntity(\"{Id1}\")] public partial class Tag : SPOLiteObject<System.Guid> {{ [SpoField(1)] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\"; }}";
         var run = GeneratorHarness.Run(Note, persistent);
 
         Assert.Empty(run.GeneratorDiagnostics);
@@ -74,7 +74,7 @@ public sealed class NonPersistentGenerationTests
     public void ANonPersistentClassMayReferToAPersistentOne()
     {
         var run = GeneratorHarness.Run(Usings
-            + $"[SpoEntity(\"{Id1}\")] public partial class Tag : SPOLiteObject<System.Guid> {{ [SpoField(1)] public partial string Name {{ get; set; }} = \"\"; }}\n"
+            + $"[SpoEntity(\"{Id1}\")] public partial class Tag : SPOLiteObject<System.Guid> {{ [SpoField(1)] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\"; }}\n"
             + "[SpoNonPersistent] public partial class Pick : SPOLiteObject<System.Guid> { [SpoField(1), SpoAssociation(\"Pick-Tag\")] public partial Tag? Tag { get; set; } }");
 
         Assert.Empty(run.GeneratorDiagnostics);

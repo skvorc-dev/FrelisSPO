@@ -20,10 +20,10 @@ public sealed partial class RetPolCustomer : SPOBaseObject
 {
     [SpoField(1)]
     [SpoGdpr(Purpose = "billing.invoice", Retention = "P2Y", LegalBasis = SpoLegalBasis.Contract, RetentionFrom = nameof(ContractEndedAt))]
-    public partial string TaxId { get; set; }
+    public string TaxId { get => field; set => SetPropertyValue(nameof(TaxId), ref field, value); } = null!;
 
     [SpoField(2)]
-    public partial DateOnly? ContractEndedAt { get; set; }
+    public DateOnly? ContractEndedAt { get => field; set => SetPropertyValue(nameof(ContractEndedAt), ref field, value); }
 }
 
 [SpoEntity("f1720001-0000-0000-0000-000000000002")]
@@ -32,7 +32,7 @@ public sealed partial class RetPolSharedContact : SPOBaseObject
 {
     [SpoField(1)]
     [SpoGdpr(Purpose = "shared.contact", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent)]
-    public partial string Email { get; set; }
+    public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = null!;
 }
 
 public sealed class RetentionPolicyModule : ISpoModule

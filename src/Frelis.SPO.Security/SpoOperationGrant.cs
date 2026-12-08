@@ -18,7 +18,7 @@ internal partial class SpoOperationGrant : SPOBaseObject
     [SpoField(1), SpoAssociation("SpoOperationGrant-Role")] public partial SpoRole Role { get; set; }
 
     /// <summary>The name of the operation.</summary>
-    [SpoField(2), SpoMaxLength(128)] public partial string Operation { get; set; } = "";
+    [SpoField(2), SpoMaxLength(128)] public string Operation { get => field; set => SetPropertyValue(nameof(Operation), ref field, value); } = "";
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

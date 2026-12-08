@@ -21,7 +21,7 @@ internal partial class SpoUserCompany : SPOBaseObject
     [SpoKeyOf(nameof(User))] public partial Guid UserId { get; }
 
     /// <summary>The company's key.</summary>
-    [SpoField(2)] public partial Guid Company { get; set; }
+    [SpoField(2)] public Guid Company { get => field; set => SetPropertyValue(nameof(Company), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

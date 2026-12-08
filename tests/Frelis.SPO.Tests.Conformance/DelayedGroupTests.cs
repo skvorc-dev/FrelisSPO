@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0006")]
 public partial class DlMedia : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(2), SpoDelayed(Group = "media")] public partial byte[]? Scan { get; set; }
     [SpoField(3), SpoDelayed(Group = "media")] public partial byte[]? Thumb { get; set; }
     [SpoField(4), SpoDelayed] public partial string? Text { get; set; }

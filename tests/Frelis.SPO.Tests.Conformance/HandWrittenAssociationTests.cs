@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c01")]
 public partial class HwCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("HwOrder-Customer")]
     public SpoCollection<HwOrder> Orders => GetCollection<HwOrder>(nameof(Orders));
@@ -26,7 +26,7 @@ public partial class HwCustomer : SPOBaseObject
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c02")]
 public partial class HwOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("HwOrder-Customer")]
     public HwCustomer Customer
@@ -42,7 +42,7 @@ public partial class HwOrder : SPOBaseObject
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c03")]
 public partial class HwNote : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("HwNote-Customer")] public partial HwCustomer? Customer { get; set; }
 }

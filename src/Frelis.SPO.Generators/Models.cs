@@ -138,7 +138,8 @@ internal sealed record ValueMemberModel(int Number, string Name, string ClrTypeE
 /// <param name="PartialHeader">For a <c>partial</c> property the generator implements: modifiers, type and name; otherwise null.</param>
 /// <param name="GetKeyword">The getter of a generated <c>partial</c> property, with its accessibility.</param>
 /// <param name="SetKeyword">The setter of a generated <c>partial</c> property, with its accessibility.</param>
-internal sealed record PropertyAccess(string? BackingField = null, string? PartialHeader = null, string? GetKeyword = null, string? SetKeyword = null);
+internal sealed record PropertyAccess(string? BackingField = null, string? PartialHeader = null, string? GetKeyword = null, string? SetKeyword = null,
+    bool GuardsReads = false);
 
 /// <summary>The reference part of a <c>[SpoField]</c> property that is a reference (D-83): the property stores the target's key.</summary>
 /// <param name="TargetType">The target entity class, fully qualified.</param>

@@ -11,8 +11,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("e4b1d2c3-5a6f-4b7e-8c9d-0f1a2b3c4d5e")]
 public partial class Shipment : SPOBaseObject
 {
-    [SpoField(1)] public partial string Code { get; set; } = "";
-    [SpoField(2)] public partial int? Weight { get; set; }
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public int? Weight { get => field; set => SetPropertyValue(nameof(Weight), ref field, value); }
 }
 
 public sealed class ShipmentModule : ISpoModule
@@ -23,7 +23,7 @@ public sealed class ShipmentModule : ISpoModule
 [SpoEntity("cef5fa60-8ea4-401b-96df-e75be5b05aa5")]
 public partial class Depot : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 // Depot comes first in the model, so its missing table is the first difference listed (CHK-01).

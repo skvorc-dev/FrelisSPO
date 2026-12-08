@@ -38,7 +38,7 @@ public partial class KrCountry : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public DateTime OwnCreatedAt { get => CreatedAt; set => CreatedAt = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("ae4f5061-7283-4d94-8ea5-bfc6d7e8f902")]
@@ -47,7 +47,7 @@ public partial class KrCity : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public Guid OwnId { get => Id; set => Id = value; }
 
-    [SpoField(2)] public partial string Name { get; set; } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(1), SpoAssociation("KrCity-Country")] public partial KrCountry? Country { get; set; }
 
@@ -60,7 +60,7 @@ public partial class KrRank : SPOObject<int>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public int OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 [SpoEntity("ae4f5061-7283-4d94-8ea5-bfc6d7e8f904")]
@@ -69,7 +69,7 @@ public partial class KrBadge : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public Guid OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 // A real DELETE without a version: soft delete and versioning off.
@@ -84,14 +84,14 @@ public partial class KrCode : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 // The lite level always deletes with a real DELETE and has no version.
 [SpoEntity("ae4f5061-7283-4d94-8ea5-bfc6d7e8f906")]
 public partial class KrTag : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 // A table name of the longest length (63 characters): PostgreSQL cuts the table part of its primary-key name to fit.
@@ -101,7 +101,7 @@ public partial class KrLongName : SPOObject<string>
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public string OwnId { get => Id; set => Id = value; }
 
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 // A child that links to a Guid-keyed parent.

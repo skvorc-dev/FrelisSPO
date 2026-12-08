@@ -9,10 +9,10 @@ namespace Frelis.SPO.Abstractions.Files;
 public partial class SpoImage : SpoFileBase
 {
     /// <summary>The width in pixels, or null when unknown; set by FrankenSPO.</summary>
-    [SpoField(10)] public partial int? Width { get; protected set; }
+    [SpoField(10)] public int? Width { get => field; protected set => SetPropertyValue(nameof(Width), ref field, value); }
 
     /// <summary>The height in pixels, or null when unknown; set by FrankenSPO.</summary>
-    [SpoField(11)] public partial int? Height { get; protected set; }
+    [SpoField(11)] public int? Height { get => field; protected set => SetPropertyValue(nameof(Height), ref field, value); }
 
     /// <summary>Creates a new image from <paramref name="content"/>; see <see cref="SpoFileBase.CreateFromStreamAsync{TFile}(ISpoObjectSpace, Stream, string, CancellationToken)"/>.</summary>
     /// <param name="space">The ObjectSpace the new image belongs to.</param>

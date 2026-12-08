@@ -15,15 +15,15 @@ public enum Grade : byte { Low = 1, High = 2 }
 [SpoEntity("7e3b9d24-4c1a-4f8b-9d62-0a5e8c1f3b71")]
 public partial class Sale : SPOBaseObject
 {
-    [SpoField(1)] public partial int Qty { get; set; }
-    [SpoField(2)] public partial long Big { get; set; }
-    [SpoField(3)] public partial double Price { get; set; }
-    [SpoField(4)] public partial int? Discount { get; set; }
-    [SpoField(5)][SpoPrecision(18, 4)] public partial decimal Total { get; set; }
-    [SpoField(6)] public partial DateTime Due { get; set; }
-    [SpoField(7)] public partial DateTimeOffset Seen { get; set; }
-    [SpoField(8)] public partial string Region { get; set; } = "";
-    [SpoField(9)] public partial Grade Tier { get; set; }
+    [SpoField(1)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(2)] public long Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }
+    [SpoField(3)] public double Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(4)] public int? Discount { get => field; set => SetPropertyValue(nameof(Discount), ref field, value); }
+    [SpoField(5)][SpoPrecision(18, 4)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(6)] public DateTime Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+    [SpoField(7)] public DateTimeOffset Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+    [SpoField(8)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(9)] public Grade Tier { get => field; set => SetPropertyValue(nameof(Tier), ref field, value); }
 }
 
 public sealed class SaleModule : ISpoModule

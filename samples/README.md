@@ -63,6 +63,18 @@ Rollback 3 customers before, 3 after: nothing was written
 Legacy   Margaret Hamilton, tier Gold, in the snake_case table (CheckOnly)
 ```
 
+### Clone an owner with a file property
+
+With file storage configured and a tracked object whose `Photo` is a `SpoImage` property, clone it and commit the independent image copy with its new owner.
+
+```csharp
+var copy = await space.CloneAsync(card, cancellationToken: cancellationToken);
+await space.CommitChangesAsync(cancellationToken);
+using var photo = await copy.Photo!.OpenReadAsync(cancellationToken);
+```
+
+[Clone guide](../site/clone.md)
+
 ### What it does not show yet
 
 - Hard delete of an `SPOBaseObject` entity. `Delete` on this entity is a soft delete. The real `DELETE` of an `SPOLiteObject<TKey>` entity is not shown.

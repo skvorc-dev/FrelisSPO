@@ -17,8 +17,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7c2d9a10-4e8b-4f56-a1c3-6b5d0e9f2a01")]
 public partial class LcDoc : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
-    [SpoField(2)] public partial int Number { get; set; }
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A class with both legacy columns.</summary>
@@ -26,20 +26,20 @@ public partial class LcDoc : SPOBaseObject
 [SpoEntity("7c2d9a10-4e8b-4f56-a1c3-6b5d0e9f2a02")]
 public partial class LcBoth : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
 }
 
 /// <summary>A class without the attribute: the standard version column, unless the model names a counter.</summary>
 [SpoEntity("7c2d9a10-4e8b-4f56-a1c3-6b5d0e9f2a03")]
 public partial class LcPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("7c2d9a10-4e8b-4f56-a1c3-6b5d0e9f2a04")]
 public partial class LcLite : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A class with a table of its own below the counter class: the counter is on the root's table.</summary>
@@ -47,7 +47,7 @@ public partial class LcLite : SPOLiteObject<Guid>
 [SpoEntity("7c2d9a10-4e8b-4f56-a1c3-6b5d0e9f2a05")]
 public partial class LcLetter : LcDoc
 {
-    [SpoField(3)] public partial string? Sender { get; set; }
+    [SpoField(3)] public string? Sender { get => field; set => SetPropertyValue(nameof(Sender), ref field, value); }
 }
 
 public sealed class LcModule : ISpoModule

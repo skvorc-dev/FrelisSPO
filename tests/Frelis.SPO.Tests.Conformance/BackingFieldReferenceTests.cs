@@ -18,7 +18,7 @@ public partial class BfRegion : SPOBaseObject
 {
     private BfCustomer? mainCustomer;
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("BfRegion-MainCustomer")]
     public BfCustomer? MainCustomer { get => mainCustomer; set => SetPropertyValue(nameof(MainCustomer), ref mainCustomer, value); }
@@ -30,7 +30,7 @@ public partial class BfCustomer : SPOBaseObject
 {
     private BfRegion? region;
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("BfCustomer-Region")]
     public BfRegion? Region { get => region; set => SetPropertyValue(nameof(Region), ref region, value); }
@@ -43,7 +43,7 @@ public partial class BfCustomer : SPOBaseObject
 [SpoEntity("8b4a5d23-6e0f-4a81-9c93-9e5f6a7b8c23")]
 public partial class BfRep : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => GetPropertyValue(nameof(Name), ref field); set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>An order with two references in the backing-field form (D-180, card P1.F5c.12).</summary>
@@ -53,7 +53,7 @@ public partial class BfOrder : SPOBaseObject
     private BfCustomer? customer;
     private BfRep? rep;
 
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("BfOrder-Customer")]
     public BfCustomer? Customer { get => customer; set => SetPropertyValue(nameof(Customer), ref customer, value); }

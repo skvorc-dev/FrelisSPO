@@ -29,7 +29,7 @@ public sealed record VtGeo
 [SpoEntity("5b8c9d21-3e4f-4a61-9b72-c3d4e5f6a901")]
 public partial class VtCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2)] public partial VtAddress ShipTo { get; set; }
 

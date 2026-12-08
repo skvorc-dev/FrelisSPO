@@ -11,9 +11,9 @@ namespace Frelis.SPO.Tests.Conformance.Security;
 [SpoEntity("9d4e2a71-6b3c-4f08-a5d1-2c8e7f0b3a46")]
 public partial class ValueRecord : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial string? Note { get; set; }
-    [SpoField(3)] public partial int Number { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(3)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 public sealed class ValueModule : ISpoModule

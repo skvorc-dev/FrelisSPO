@@ -212,6 +212,19 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
         return ValueAt<T>(slot);
     }
 
+    /// <summary>Reads a persistent value from its backing field after checking the field's read grant.</summary>
+    /// <typeparam name="T">The property type.</typeparam>
+    /// <param name="propertyName">The persistent property, usually <c>nameof(Property)</c>.</param>
+    /// <param name="field">The property's backing field, including the C# <c>field</c> keyword in an accessor.</param>
+    /// <returns>The value held in <paramref name="field"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="propertyName"/> is not a persistent property of this class.</exception>
+    /// <exception cref="SpoFieldNotGrantedException">The property was loaded without its value because the execution context may not read it (SPO1169).</exception>
+    protected T GetPropertyValue<T>(string propertyName, ref T field)
+    {
+        SpoCheckGranted(RequireSlot(propertyName), propertyName);
+        return field;
+    }
+
     /// <summary>Reads a hand-written reference property from its generated storage, for <see cref="GetPropertyValue{T}(string)"/>.</summary>
     /// <param name="slot">The property's slot.</param>
     /// <param name="target">The target, or null when the reference is empty.</param>

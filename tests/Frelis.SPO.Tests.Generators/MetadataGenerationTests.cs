@@ -63,7 +63,7 @@ public sealed class MetadataGenerationTests
             [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3302")]
             public partial class Order : SPOBaseObject
             {
-                [SpoField(2)] public partial int Number { get; set; }
+                [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
                 [SpoField(1), SpoAssociation("Customer-Orders"), SpoColumn("customer_ref")] public partial Customer Customer { get; set; }
                 [SpoKeyOf(nameof(Customer))] public partial System.Guid CustomerId { get; }
                 [SpoField(3), SpoAssociation("Order-Invoice", Unique = true)] public partial Order? Invoice { get; set; }

@@ -17,8 +17,8 @@ namespace Frelis.SPO.Tests.SqlServer;
 [SpoEntity("5b0c7e0e-2d6f-4a53-9d0a-6f0c2b6a9e01")]
 public partial class MgItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 public sealed class MgModule : ISpoModule

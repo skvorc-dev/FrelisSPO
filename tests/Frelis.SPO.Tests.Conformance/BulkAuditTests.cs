@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b11")]
 public partial class BaNote : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 /// <summary>A row that refers to a note.</summary>

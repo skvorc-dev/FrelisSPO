@@ -19,7 +19,7 @@ public sealed class RetentionDiagnosticTests
 
     private static string Id(int n) => $"3f2504e0-4f89-11d3-9a0c-0305e82c3b{n:d2}";
 
-    private const string ToCustomer = "[SpoField(1), SpoAssociation(\"Of\")] public partial Customer? Customer { get; set; }\n[SpoField(9)] public partial DateOnly Billed { get; set; }\n";
+    private const string ToCustomer = "[SpoField(1), SpoAssociation(\"Of\")] public partial Customer? Customer { get; set; }\n[SpoField(9)] public DateOnly Billed { get => field; set => SetPropertyValue(nameof(Billed), ref field, value); }\n";
 
     private static string Source(string members, string others = "") => Usings + $$"""
         [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Customer : SPOBaseObject { }
@@ -38,21 +38,21 @@ public sealed class RetentionDiagnosticTests
 
     private static string Case(string id) => id switch
     {
-        "SPO0170" => Source("[SpoField(2), SpoGdpr(Purpose = \"Bad purpose\")] public partial string? Note { get; set; }"),
-        "SPO0171" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P0D\")] public partial string? Note { get; set; }"),
-        "SPO0172" => Source("[SpoField(2), SpoGdpr(Retention = \"P1Y\")] public partial string? Note { get; set; }"),
+        "SPO0170" => Source("[SpoField(2), SpoGdpr(Purpose = \"Bad purpose\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0171" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P0D\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0172" => Source("[SpoField(2), SpoGdpr(Retention = \"P1Y\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
         "SPO0173" => Usings + $$"""
             [SpoEntity("{{Id(1)}}"), SpoDataSubject]
-            public partial class Invoice : SPOLiteObject<Guid> { [SpoField(2), SpoGdpr(Purpose = "Billing")] public partial string? Note { get; set; } }
+            public partial class Invoice : SPOLiteObject<Guid> { [SpoField(2), SpoGdpr(Purpose = "Billing")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } }
             """,
-        "SPO0174" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", RetentionFrom = \"Nowhere\")] public partial string? Note { get; set; }"),
-        "SPO0175" => Source("[SpoField(2), SpoPrivacy(Purpose = \"Payroll\", RetentionFrom = nameof(Billed))] public partial string? Note { get; set; }"),
-        "SPO0176" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P1Y\")] public partial string? Note { get; set; }\n"
-            + "[SpoField(3), SpoGdpr(Purpose = \"Billing\", Retention = \"P2Y\")] public partial string? Other { get; set; }"),
-        "SPO0177" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\")] public partial string? Note { get; set; }\n"
-            + "[SpoField(3), SpoGdpr(Purpose = \"billing\")] public partial string? Other { get; set; }"),
-        "SPO0178" => Source("[SpoField(2), SpoGdpr(LegalBasis = (SpoLegalBasis)99)] public partial string? Note { get; set; }"),
-        "SPO0179" => Source("[SpoField(2), SpoExportExclude] public partial string? Note { get; set; }"),
+        "SPO0174" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", RetentionFrom = \"Nowhere\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0175" => Source("[SpoField(2), SpoPrivacy(Purpose = \"Payroll\", RetentionFrom = nameof(Billed))] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0176" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P1Y\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }\n"
+            + "[SpoField(3), SpoGdpr(Purpose = \"Billing\", Retention = \"P2Y\")] public string? Other { get => field; set => SetPropertyValue(nameof(Other), ref field, value); }"),
+        "SPO0177" => Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }\n"
+            + "[SpoField(3), SpoGdpr(Purpose = \"billing\")] public string? Other { get => field; set => SetPropertyValue(nameof(Other), ref field, value); }"),
+        "SPO0178" => Source("[SpoField(2), SpoGdpr(LegalBasis = (SpoLegalBasis)99)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
+        "SPO0179" => Source("[SpoField(2), SpoExportExclude] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"),
         _ => throw new ArgumentOutOfRangeException(nameof(id)),
     };
 
@@ -110,7 +110,7 @@ public sealed class RetentionDiagnosticTests
     public void ARetentionSourceOfTheSameClassIsResolvedToItsFieldNumber(string purpose)
     {
         var run = GeneratorHarness.Run(Source(
-            $"[SpoField(2), SpoGdpr(Purpose = \"{purpose}\", Retention = \"P10Y\", RetentionFrom = nameof(Billed), LegalBasis = SpoLegalBasis.LegalObligation, ExportExclude = true)] public partial string? Note {{ get; set; }}"));
+            $"[SpoField(2), SpoGdpr(Purpose = \"{purpose}\", Retention = \"P10Y\", RetentionFrom = nameof(Billed), LegalBasis = SpoLegalBasis.LegalObligation, ExportExclude = true)] public string? Note {{ get => field; set => SetPropertyValue(nameof(Note), ref field, value); }}"));
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);
@@ -130,11 +130,11 @@ public sealed class RetentionDiagnosticTests
             [SpoEntity("{{Id(1)}}"), SpoDataSubject]
             public partial class Tag : SPOLiteObject<Guid>
             {
-                [SpoField(1)] public partial DateTime Seen { get; set; }
-                [SpoField(2), SpoGdpr(Purpose = "Audit", Retention = "P1W", RetentionFrom = nameof(Seen))] public partial string? Note { get; set; }
+                [SpoField(1)] public DateTime Seen { get => field; set => SetPropertyValue(nameof(Seen), ref field, value); }
+                [SpoField(2), SpoGdpr(Purpose = "Audit", Retention = "P1W", RetentionFrom = nameof(Seen))] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
             }
             """);
-        var full = GeneratorHarness.Run(Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P1Y\")] public partial string? Note { get; set; }"));
+        var full = GeneratorHarness.Run(Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P1Y\")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"));
 
         Assert.Empty(lite.GeneratorDiagnostics);
         Assert.Empty(full.GeneratorDiagnostics);
@@ -145,7 +145,7 @@ public sealed class RetentionDiagnosticTests
     [Fact]
     public void ACreationTimeCanBeNamedAsTheSourceOfAFullClass()
     {
-        var run = GeneratorHarness.Run(Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", RetentionFrom = nameof(CreatedAt))] public partial string? Note { get; set; }"));
+        var run = GeneratorHarness.Run(Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", RetentionFrom = nameof(CreatedAt))] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }"));
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Contains("retentionFromField: 1000002", run.GeneratedTrees.Single(t => t.ToString().Contains("Invoice", StringComparison.Ordinal)).ToString(), StringComparison.Ordinal);
@@ -154,16 +154,16 @@ public sealed class RetentionDiagnosticTests
     [Theory]
     // A reference, a protected date, a time of day, a number, a computed property, a dotted name and a name no property has.
     [InlineData("[SpoField(3), SpoAssociation(\"Of2\")] public partial Customer? Other { get; set; }", "Other")]
-    [InlineData("[SpoField(3), SpoGdpr] public partial DateOnly Secret { get; set; }", "Secret")]
-    [InlineData("[SpoField(3), SpoPrivacy] public partial DateOnly Secret { get; set; }", "Secret")]
-    [InlineData("[SpoField(3)] public partial TimeOnly Opens { get; set; }", "Opens")]
-    [InlineData("[SpoField(3)] public partial int Count { get; set; }", "Count")]
+    [InlineData("[SpoField(3), SpoGdpr] public DateOnly Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); }", "Secret")]
+    [InlineData("[SpoField(3), SpoPrivacy] public DateOnly Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); }", "Secret")]
+    [InlineData("[SpoField(3)] public TimeOnly Opens { get => field; set => SetPropertyValue(nameof(Opens), ref field, value); }", "Opens")]
+    [InlineData("[SpoField(3)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }", "Count")]
     [InlineData("public DateOnly Computed => Billed;", "Computed")]
     [InlineData("", "Billed.Year")]
     [InlineData("", "billed")]
     public void ARetentionSourceThatIsNoStoredDateFieldIsRefused(string members, string source)
     {
-        var diagnostic = Single(Source(members + $"\n[SpoField(2), SpoGdpr(Purpose = \"Billing\", RetentionFrom = \"{source}\")] public partial string? Note {{ get; set; }}"), "SPO0174");
+        var diagnostic = Single(Source(members + $"\n[SpoField(2), SpoGdpr(Purpose = \"Billing\", RetentionFrom = \"{source}\")] public string? Note {{ get => field; set => SetPropertyValue(nameof(Note), ref field, value); }}"), "SPO0174");
 
         Assert.Contains(source, diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
@@ -175,18 +175,18 @@ public sealed class RetentionDiagnosticTests
             [SpoBaseClass]
             public abstract partial class Dated : SPOBaseObject
             {
-                [SpoField(1)] public partial DateOnly Opened { get; set; }
-                [SpoField(2), SpoGdpr(Purpose = "Billing", RetentionFrom = nameof(Opened))] public partial string? Note { get; set; }
+                [SpoField(1)] public DateOnly Opened { get => field; set => SetPropertyValue(nameof(Opened), ref field, value); }
+                [SpoField(2), SpoGdpr(Purpose = "Billing", RetentionFrom = nameof(Opened))] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
             }
-            [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Person : Dated { [SpoField(3)] public partial DateOnly Closed { get; set; } }
+            [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Person : Dated { [SpoField(3)] public DateOnly Closed { get => field; set => SetPropertyValue(nameof(Closed), ref field, value); } }
             """);
         var bad = GeneratorHarness.Run(Usings + $$"""
             [SpoBaseClass]
             public abstract partial class Dated : SPOBaseObject
             {
-                [SpoField(2), SpoGdpr(Purpose = "Billing", RetentionFrom = "Closed")] public partial string? Note { get; set; }
+                [SpoField(2), SpoGdpr(Purpose = "Billing", RetentionFrom = "Closed")] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
             }
-            [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Person : Dated { [SpoField(3)] public partial DateOnly Closed { get; set; } }
+            [SpoEntity("{{Id(1)}}"), SpoDataSubject] public partial class Person : Dated { [SpoField(3)] public DateOnly Closed { get => field; set => SetPropertyValue(nameof(Closed), ref field, value); } }
             """);
 
         Assert.Empty(good.GeneratorDiagnostics);
@@ -197,13 +197,13 @@ public sealed class RetentionDiagnosticTests
     [Fact]
     public void ThePurposeRulesHoldAcrossClassesOfTheAssembly()
     {
-        var run = GeneratorHarness.Run(Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P1Y\", LegalBasis = SpoLegalBasis.Contract)] public partial string? Note { get; set; }",
+        var run = GeneratorHarness.Run(Source("[SpoField(2), SpoGdpr(Purpose = \"Billing\", Retention = \"P1Y\", LegalBasis = SpoLegalBasis.Contract)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }",
             $$"""
             [SpoEntity("{{Id(3)}}")]
             public partial class Quote : SPOBaseObject
             {
                 [SpoField(1), SpoAssociation("Of3")] public partial Customer? Customer { get; set; }
-                [SpoField(2), SpoGdpr(Purpose = "Billing", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent)] public partial string? Remark { get; set; }
+                [SpoField(2), SpoGdpr(Purpose = "Billing", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent)] public string? Remark { get => field; set => SetPropertyValue(nameof(Remark), ref field, value); }
             }
             """));
 

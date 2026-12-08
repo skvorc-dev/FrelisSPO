@@ -11,8 +11,8 @@ public sealed class SecurityRelevantGeneratorTests
     public void TheMetadataOfAMarkedClassSaysSoAndAnUnmarkedOneDoesNot()
     {
         var run = GeneratorHarness.Run(Usings
-            + "[SpoSecurityRelevant] [SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3321\")] public partial class Role : SPOBaseObject { [SpoField(1)] public partial int Level { get; set; } }\n"
-            + "[SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3322\")] public partial class Note : SPOBaseObject { [SpoField(1)] public partial int Number { get; set; } }");
+            + "[SpoSecurityRelevant] [SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3321\")] public partial class Role : SPOBaseObject { [SpoField(1)] public int Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); } }\n"
+            + "[SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3322\")] public partial class Note : SPOBaseObject { [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } }");
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);

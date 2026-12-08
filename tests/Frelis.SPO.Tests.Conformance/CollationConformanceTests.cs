@@ -14,10 +14,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class CcWord : SPOBaseObject
 {
-    [SpoField(1)][SpoCollation("hr-HR")][SpoMaxLength(100)] public partial string Word { get; set; } = "";
-    [SpoField(2)][SpoCollation(SpoCollationAttribute.Unicode)][SpoMaxLength(100)] public partial string Title { get; set; } = "";
-    [SpoField(3)][SpoCollation("hr-HR", IgnoreCase = true)][SpoMaxLength(100)] public partial string Code { get; set; } = "";
-    [SpoField(4)][SpoMaxLength(100)] public partial string Plain { get; set; } = "";
+    [SpoField(1)][SpoCollation("hr-HR")][SpoMaxLength(100)] public string Word { get => field; set => SetPropertyValue(nameof(Word), ref field, value); } = "";
+    [SpoField(2)][SpoCollation(SpoCollationAttribute.Unicode)][SpoMaxLength(100)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3)][SpoCollation("hr-HR", IgnoreCase = true)][SpoMaxLength(100)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(4)][SpoMaxLength(100)] public string Plain { get => field; set => SetPropertyValue(nameof(Plain), ref field, value); } = "";
 }
 
 public sealed class CollationConformanceModule : ISpoModule
@@ -29,7 +29,7 @@ public sealed class CollationConformanceModule : ISpoModule
 [SpoEntity("d5f2b8e3-6c4a-4d9f-8b7e-8a3c2f1d4ea6")]
 public partial class CcJapanese : SPOLiteObject<int>
 {
-    [SpoField(1)][SpoCollation("ja-JP")] public partial string Name { get; set; } = "";
+    [SpoField(1)][SpoCollation("ja-JP")] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class CollationJapaneseModule : ISpoModule

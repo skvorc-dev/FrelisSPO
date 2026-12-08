@@ -493,7 +493,7 @@ public enum Shade : byte { Gold = 1, gold = 2 }
 [SpoEntity("f92e7c72-8ae4-481f-8120-8d619b545a9a")]
 public partial class Swatch : SPOBaseObject
 {
-    [SpoField(1)] public partial Shade Tone { get; set; }
+    [SpoField(1)] public Shade Tone { get => field; set => SetPropertyValue(nameof(Tone), ref field, value); }
 }
 
 public sealed class SwatchModule : ISpoModule

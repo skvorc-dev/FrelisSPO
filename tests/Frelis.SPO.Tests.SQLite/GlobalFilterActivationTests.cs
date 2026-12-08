@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoEntity("4d7e9f1a-2b3c-4d5e-8f60-7a8b9c0d1e11")]
 public partial class GaPriced : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial decimal Price { get; set; }
+    [SpoField(1)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
 
     [SpoGlobalFilter("cheap")]
     public static SpoFilter Cheap { get; } = SpoFilter.FromLambda<GaPriced>(x => x.Price < 10m);

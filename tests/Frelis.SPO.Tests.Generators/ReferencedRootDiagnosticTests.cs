@@ -13,11 +13,11 @@ public sealed class ReferencedRootDiagnosticTests
 
     private static readonly MetadataReference Library = GeneratorHarness.NamedReferenceOf("BuiltInLibrary", Usings +
         "namespace BuiltIn;\n[SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3341\")] public partial class Document : SPOBaseObject " +
-        "{ [SpoField(1)] public partial long Size { get; protected set; } }");
+        "{ [SpoField(1)] public long Size { get => field; protected set => SetPropertyValue(nameof(Size), ref field, value); } }");
 
     private static GeneratorRun Derive(string attributes) => GeneratorHarness.RunAs("Application", [Library], Usings +
         attributes + "[SpoMapInheritance(SpoInheritance.ParentTable)][SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3342\")] " +
-        "public partial class Contract : BuiltIn.Document { [SpoField(1000)] public partial int Number { get; set; } }");
+        "public partial class Contract : BuiltIn.Document { [SpoField(1000)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } }");
 
     [Fact]
     public void ASubclassOfAReferencedRootCompilesWithItsProtectedSystemProperties()

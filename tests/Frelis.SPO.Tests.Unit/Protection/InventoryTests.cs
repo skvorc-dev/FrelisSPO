@@ -11,36 +11,36 @@ namespace Frelis.SPO.Tests.Unit.Protection;
 public partial class InventoryCustomer : SPOBaseObject
 {
     [SpoField(1), SpoGdpr(Purpose = "Account", Retention = "P3Y", LegalBasis = SpoLegalBasis.Contract, Searchable = true)]
-    public partial string Email { get; set; } = "";
+    public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
 
-    [SpoField(2), SpoExportExclude] public partial string? InternalMemo { get; set; }
+    [SpoField(2), SpoExportExclude] public string? InternalMemo { get => field; set => SetPropertyValue(nameof(InternalMemo), ref field, value); }
 
-    [SpoField(3)] public partial string Number { get; set; } = "";
+    [SpoField(3)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("7a1c5e17-0000-4000-8000-000000000002")]
 public partial class InventoryInvoice : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("InventoryCustomer-Invoices")] public partial InventoryCustomer? Customer { get; set; }
-    [SpoField(2)] public partial DateOnly InvoiceDate { get; set; }
+    [SpoField(2)] public DateOnly InvoiceDate { get => field; set => SetPropertyValue(nameof(InvoiceDate), ref field, value); }
 
     [SpoField(3), SpoGdpr(Purpose = "Billing", Retention = "P10Y", RetentionFrom = nameof(InvoiceDate), LegalBasis = SpoLegalBasis.LegalObligation, Retain = true)]
-    public partial string CustomerName { get; set; } = "";
+    public string CustomerName { get => field; set => SetPropertyValue(nameof(CustomerName), ref field, value); } = "";
 
-    [SpoField(4), SpoGdpr(ExportExclude = true)] public partial string? DeliveryNote { get; set; }
+    [SpoField(4), SpoGdpr(ExportExclude = true)] public string? DeliveryNote { get => field; set => SetPropertyValue(nameof(DeliveryNote), ref field, value); }
 }
 
 [SpoEntity("7a1c5e17-0000-4000-8000-000000000003")]
 public partial class InventoryLine : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("InventoryInvoice-Lines")] public partial InventoryInvoice? Invoice { get; set; }
-    [SpoField(2), SpoGdpr] public partial string? Text { get; set; }
+    [SpoField(2), SpoGdpr] public string? Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); }
 }
 
 [SpoEntity("7a1c5e17-0000-4000-8000-000000000004")]
 public partial class InventorySalary : SPOBaseObject
 {
-    [SpoField(1), SpoPrivacy(Purpose = "Payroll", Retention = "P7Y", Searchable = true)] public partial decimal Amount { get; set; }
+    [SpoField(1), SpoPrivacy(Purpose = "Payroll", Retention = "P7Y", Searchable = true)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 /// <summary>The inventory of the protected fields of a model (card P1.F17.1, D-94).</summary>

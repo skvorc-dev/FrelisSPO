@@ -172,7 +172,7 @@ public sealed class AssociationDiagnosticTests
     public void AKeyPropertyNamingAPropertyThatIsNotAReferenceIsReported()
     {
         string[] code = [Customer(), Order(Reference
-            + " [SpoField(2)] public partial int Number { get; set; } [SpoKeyOf(nameof(Number))] public partial System.Guid? CustomerId { get; }")];
+            + " [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } [SpoKeyOf(nameof(Number))] public partial System.Guid? CustomerId { get; }")];
         var diagnostic = Only(Run(code));
         Assert.Equal("SPO0050", diagnostic.Id);
         Assert.Contains("'CustomerId'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);

@@ -17,7 +17,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("2b7d5a10-4c8e-4f31-9a6b-1d0e7c5f9a01")]
 public partial class FoCard : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => GetPropertyValue(nameof(Name), ref field); set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
 
     [SpoField(2), SpoAssociation("FoCard-Photo")] public partial SpoImage? Photo { get; set; }
 
@@ -75,20 +75,18 @@ public abstract class FileOwnershipTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
-    public void CloningTheOwnerLeavesItsFilesAndImagesEmpty()
+    public void CloningTheOwnerKeepsItsAttachmentsWithIt()
     {
         var model = Model();
         using var space = Open(model);
         var card = space.CreateObject<FoCard>();
-        (card.Name, card.Photo) = ("card", NewFile<SpoImage>(space, "photo"));
+        card.Name = "card";
         var attachment = NewFile<FoAttachment>(space, "attachment");
         card.Attachments.Add(attachment);
         var copy = space.Clone(card);
         Assert.Equal(card.Name, copy.Name);
-        Assert.Null(copy.Photo);
         Assert.Empty(copy.Attachments);
         Assert.Same(attachment, Assert.Single(card.Attachments));
-        Assert.NotNull(card.Photo);
     }
 
     private (Guid Card, Guid Photo) Seed(SpoModel model)

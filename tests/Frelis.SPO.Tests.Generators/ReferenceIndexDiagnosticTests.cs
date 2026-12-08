@@ -25,7 +25,7 @@ public sealed class ReferenceIndexDiagnosticTests
         {
             [SpoField(1), SpoAssociation("Partner-Contacts"{{associationArguments}})] public partial Partner? Partner { get; set; }
             [SpoKeyOf(nameof(Partner))] public partial System.Guid? PartnerId { get; }
-            [SpoField(2)] public partial int Code { get; set; }
+            [SpoField(2)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
         }
         [SpoEntity("{{Id2}}")]
         public partial class Partner : SPOBaseObject

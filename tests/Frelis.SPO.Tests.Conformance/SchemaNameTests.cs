@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9e4f1c32-7a8d-4b19-a3c5-2d8f6e1b4c01", Table = "Item", Schema = "sales")]
 public partial class SnSale : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("Sn-Sales")] public partial SnBuyer? Buyer { get; set; }
 }
 
@@ -22,7 +22,7 @@ public partial class SnSale : SPOBaseObject
 [SpoEntity("9e4f1c32-7a8d-4b19-a3c5-2d8f6e1b4c02", Table = "Item", Schema = "crm")]
 public partial class SnBuyer : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoAssociation("Sn-Sales")] public partial SpoCollection<SnSale> Sales { get; }
     [SpoAssociation("Sn-Tags")] public partial SpoCollection<SnTag> Tags { get; }
 }
@@ -31,7 +31,7 @@ public partial class SnBuyer : SPOBaseObject
 [SpoEntity("9e4f1c32-7a8d-4b19-a3c5-2d8f6e1b4c03")]
 public partial class SnTag : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoAssociation("Sn-Tags")] public partial SpoCollection<SnBuyer> Buyers { get; }
 }
 
@@ -45,7 +45,7 @@ public sealed class SnModule : ISpoModule
 [SpoEntity("9e4f1c32-7a8d-4b19-a3c5-2d8f6e1b4c05", Schema = "sales")]
 public partial class SnTicket : SPOLiteObject<long>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class SnTicketModule : ISpoModule
@@ -57,7 +57,7 @@ public sealed class SnTicketModule : ISpoModule
 [SpoEntity("9e4f1c32-7a8d-4b19-a3c5-2d8f6e1b4c04")]
 public partial class SnPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class SnPlainModule : ISpoModule

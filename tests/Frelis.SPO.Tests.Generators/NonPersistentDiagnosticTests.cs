@@ -11,7 +11,7 @@ public sealed class NonPersistentDiagnosticTests
     private const string Id2 = "3f2504e0-4f89-11d3-9a0c-0305e82c3302";
 
     private static string Np(string attributes = "", string members = "") =>
-        Usings + $"{attributes} [SpoNonPersistent] public partial class Draft : SPOLiteObject<System.Guid> {{ [SpoField(1)] public partial string Text {{ get; set; }} = \"\"; {members} }}";
+        Usings + $"{attributes} [SpoNonPersistent] public partial class Draft : SPOLiteObject<System.Guid> {{ [SpoField(1)] public string Text {{ get => field; set => SetPropertyValue(nameof(Text), ref field, value); }} = \"\"; {members} }}";
 
     [Theory]
     [InlineData("[SpoSoftDelete]", "[SpoSoftDelete]")]
@@ -41,7 +41,7 @@ public sealed class NonPersistentDiagnosticTests
     [Fact]
     public void ASequentialPropertyIsReported()
     {
-        var run = GeneratorHarness.Run(Np(members: "[SpoField(2), SpoSequential] public partial int Number { get; set; }"));
+        var run = GeneratorHarness.Run(Np(members: "[SpoField(2), SpoSequential] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }"));
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics.Where(d => d.Id == "SPO0120"));
         Assert.Contains("Draft.Number", diagnostic.GetMessage(CultureInfo.InvariantCulture));
@@ -56,7 +56,7 @@ public sealed class NonPersistentDiagnosticTests
     {
         // The step F16 attributes are matched by name (that step is not in this branch), so a stand-in with the same name is enough.
         var attribute = $"[System.AttributeUsage(System.AttributeTargets.Property)] public sealed class {name}Attribute : System.Attribute {{ }}\n";
-        var run = GeneratorHarness.Run(Np(members: $"[SpoField(2), {name}] public partial string Owner {{ get; set; }} = \"\";") + "\n" + attribute);
+        var run = GeneratorHarness.Run(Np(members: $"[SpoField(2), {name}] public string Owner {{ get => field; set => SetPropertyValue(nameof(Owner), ref field, value); }} = \"\";") + "\n" + attribute);
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics.Where(d => d.Id == "SPO0120"));
         Assert.Contains("Draft.Owner", diagnostic.GetMessage(CultureInfo.InvariantCulture));
@@ -75,7 +75,7 @@ public sealed class NonPersistentDiagnosticTests
     public void ANonPersistentClassBelowAPersistentOneIsReported()
     {
         var run = GeneratorHarness.Run(Usings
-            + $"[SpoEntity(\"{Id1}\")] public partial class Doc : SPOLiteObject<System.Guid> {{ [SpoField(1)] public partial string A {{ get; set; }} = \"\"; }}\n"
+            + $"[SpoEntity(\"{Id1}\")] public partial class Doc : SPOLiteObject<System.Guid> {{ [SpoField(1)] public string A {{ get => field; set => SetPropertyValue(nameof(A), ref field, value); }} = \"\"; }}\n"
             + "[SpoNonPersistent] public partial class Sub : Doc { }");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics.Where(d => d.Id == "SPO0121"));
@@ -95,7 +95,7 @@ public sealed class NonPersistentDiagnosticTests
     public void APersistentReferenceToANonPersistentClassIsReported()
     {
         var run = GeneratorHarness.Run(Usings
-            + "[SpoNonPersistent] public partial class Pick : SPOLiteObject<System.Guid> { [SpoField(1)] public partial string Text { get; set; } = \"\"; }\n"
+            + "[SpoNonPersistent] public partial class Pick : SPOLiteObject<System.Guid> { [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = \"\"; }\n"
             + $"[SpoEntity(\"{Id1}\")] public partial class Doc : SPOLiteObject<System.Guid> {{ [SpoField(1), SpoAssociation(\"Doc-Pick\")] public partial Pick? Pick {{ get; set; }} }}");
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics.Where(d => d.Id == "SPO0122"));
@@ -145,7 +145,7 @@ public sealed class NonPersistentDiagnosticTests
         {
             "SPO0120" => Np("[SpoSoftDelete]"),
             "SPO0121" => Np() + "\n[SpoNonPersistent] public partial class Sub : Draft { }",
-            "SPO0122" => Usings + "[SpoNonPersistent] public partial class Pick : SPOLiteObject<System.Guid> { [SpoField(1)] public partial string Text { get; set; } = \"\"; }\n"
+            "SPO0122" => Usings + "[SpoNonPersistent] public partial class Pick : SPOLiteObject<System.Guid> { [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = \"\"; }\n"
                 + $"[SpoEntity(\"{Id1}\")] public partial class Doc : SPOLiteObject<System.Guid> {{ [SpoField(1), SpoAssociation(\"Doc-Pick\")] public partial Pick? Pick {{ get; set; }} }}",
             _ => Np($"[SpoEntity(\"{Id1}\")]"),
         };

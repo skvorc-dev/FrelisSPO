@@ -18,32 +18,32 @@ public interface IApNamed
 [SpoEntity("657b6c95-ca7e-47a5-8c7d-af02ee284255")]
 public partial class ApGuidItem : SPOBaseObject, IApNamed
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("47a1a952-7755-4199-9f39-aa490ae3341b")]
 public partial class ApTextItem : SPOObject<string>, IApNamed
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("6799435a-c065-4fdc-9ccb-0f3062c7a4b1")]
 public partial class ApIntItem : SPOObject<int>, IApNamed
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("66f3d829-5e35-4c83-a61f-2ec798b2a45e")]
 public partial class ApLongItem : SPOObject<long>, IApNamed
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 // Counts its AfterConstruction runs per instance, so a test sees "once" without shared state.
 [SpoEntity("1a418b3f-0abc-40b3-b92e-5c9f189b16bc")]
 public partial class ApCounted : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     public int Constructed { get; private set; }
 

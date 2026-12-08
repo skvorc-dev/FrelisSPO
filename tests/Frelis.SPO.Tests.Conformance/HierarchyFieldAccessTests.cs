@@ -13,19 +13,19 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e0c9a14-2b7d-4c35-9f1e-7a6b3d2c8e01")]
 public partial class FgDoc : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 [SpoEntity("5e0c9a14-2b7d-4c35-9f1e-7a6b3d2c8e02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class FgCredit : FgDoc
 {
-    [SpoField(2)] public partial int Points { get; set; }
+    [SpoField(2)] public int Points { get => GetPropertyValue(nameof(Points), ref field); set => SetPropertyValue(nameof(Points), ref field, value); }
 }
 
 [SpoEntity("5e0c9a14-2b7d-4c35-9f1e-7a6b3d2c8e03"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class FgPartial : FgCredit
 {
-    [SpoField(3)] public partial int Share { get; set; }
+    [SpoField(3)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 
 public sealed class FieldGrantHierarchyModule : ISpoModule

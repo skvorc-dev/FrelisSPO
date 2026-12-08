@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.SQLite;
 [SpoEntity("1f0d6b84-5a2e-4c71-9a3b-7d2e8c4a9001")]
 public partial class AlCountry : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(60)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(60)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A company's customer: a unique code, money, a reference, and the columns later releases add.</summary>
@@ -24,20 +24,20 @@ public partial class AlCountry : SPOLiteObject<int>
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class AlCustomer : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
 
     // Release 5 renames the column from "Name" and keeps the property and its field number.
-    [SpoField(2), SpoMaxLength(80), SpoColumn("DisplayName")] public partial string Name { get; set; } = "";
+    [SpoField(2), SpoMaxLength(80), SpoColumn("DisplayName")] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(3), SpoPrecision(18, 2)] public partial decimal CreditLimit { get; set; }
+    [SpoField(3), SpoPrecision(18, 2)] public decimal CreditLimit { get => field; set => SetPropertyValue(nameof(CreditLimit), ref field, value); }
 
     [SpoField(4), SpoAssociation("AlCustomer-Country")] public partial AlCountry? Country { get; set; }
 
     // Release 2, with a default for the rows that are there.
-    [SpoField(5)] public partial int Rating { get; set; }
+    [SpoField(5)] public int Rating { get => field; set => SetPropertyValue(nameof(Rating), ref field, value); }
 
     // Release 6, filled by an update script.
-    [SpoField(6), SpoMaxLength(80)] public partial string? SearchName { get; set; }
+    [SpoField(6), SpoMaxLength(80)] public string? SearchName { get => field; set => SetPropertyValue(nameof(SearchName), ref field, value); }
 }
 
 /// <summary>An invoice with a gap-free number per company and year.</summary>
@@ -48,11 +48,11 @@ public partial class AlInvoice : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("AlInvoice-Customer")] public partial AlCustomer? Customer { get; set; }
 
-    [SpoField(2)] public partial int Year { get; set; }
+    [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
 
-    [SpoField(3), SpoSequential(SeriesBy = new[] { nameof(Year) })] public partial long Number { get; set; }
+    [SpoField(3), SpoSequential(SeriesBy = new[] { nameof(Year) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
-    [SpoField(4), SpoPrecision(18, 2)] public partial decimal Total { get; set; }
+    [SpoField(4), SpoPrecision(18, 2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 /// <summary>A table release 3 adds, with a reference to an invoice.</summary>
@@ -62,9 +62,9 @@ public partial class AlPayment : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("AlPayment-Invoice")] public partial AlInvoice? Invoice { get; set; }
 
-    [SpoField(2), SpoPrecision(18, 2)] public partial decimal Amount { get; set; }
+    [SpoField(2), SpoPrecision(18, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
-    [SpoField(3), SpoMaxLength(20)] public partial string Method { get; set; } = "";
+    [SpoField(3), SpoMaxLength(20)] public string Method { get => field; set => SetPropertyValue(nameof(Method), ref field, value); } = "";
 }
 
 /// <summary>The releases of the application.</summary>

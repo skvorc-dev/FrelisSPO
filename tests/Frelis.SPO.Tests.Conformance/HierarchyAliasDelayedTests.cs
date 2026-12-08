@@ -17,10 +17,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0501")]
 public abstract partial class HdDoc : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => GetPropertyValue(nameof(Amount), ref field); set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(3), SpoDelayed] public partial string? Body { get; set; }
-    [SpoField(4)] public partial bool Closed { get; set; }
+    [SpoField(4)] public bool Closed { get => field; set => SetPropertyValue(nameof(Closed), ref field, value); }
 
     [SpoAlias] public bool IsOpenBig => !Closed && Amount > 100;
 }
@@ -30,7 +30,7 @@ public abstract partial class HdDoc : SPOBaseObject
 public sealed partial class HdLetter : HdDoc
 {
     [SpoField(5), SpoDelayed] public partial byte[]? Scan { get; set; }
-    [SpoField(6)] public partial int Pages { get; set; }
+    [SpoField(6)] public int Pages { get => field; set => SetPropertyValue(nameof(Pages), ref field, value); }
 
     [SpoAlias] public bool IsLongOpen => Pages > 3 && !Closed;
 }
@@ -40,7 +40,7 @@ public sealed partial class HdLetter : HdDoc
 public partial class HdContract : HdDoc
 {
     [SpoField(7), SpoDelayed] public partial byte[]? Pdf { get; set; }
-    [SpoField(8)] public partial int Parties { get; set; }
+    [SpoField(8)] public int Parties { get => field; set => SetPropertyValue(nameof(Parties), ref field, value); }
 
     [SpoAlias] public bool IsMulti => Parties > 2 && Amount > 0;
 }
@@ -50,7 +50,7 @@ public partial class HdContract : HdDoc
 public sealed partial class HdAmendment : HdContract
 {
     [SpoField(9), SpoDelayed] public partial string? Change { get; set; }
-    [SpoField(10)] public partial int Round { get; set; }
+    [SpoField(10)] public int Round { get => field; set => SetPropertyValue(nameof(Round), ref field, value); }
 
     [SpoAlias] public bool IsLate => Round > 1 && Parties > 2 && !Closed;
 }
@@ -64,7 +64,7 @@ public sealed class HierarchyDelayedModule : ISpoModule
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0511")]
 public abstract partial class HdClashRoot : SPOBaseObject
 {
-    [SpoField(1)] public partial int Size { get; set; }
+    [SpoField(1)] public int Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
 }
 
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0512"), SpoMapInheritance(SpoInheritance.OwnTable)]
@@ -76,7 +76,7 @@ public sealed partial class HdClashDelayed : HdClashRoot
 [SpoEntity("5e1d0a00-1c4b-4f6e-9a01-5e5e5e5e0513"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HdClashPlain : HdClashRoot
 {
-    [SpoField(3)] public partial string? Note { get; set; }
+    [SpoField(3)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 }
 
 public sealed class HierarchyDelayedClashModule : ISpoModule

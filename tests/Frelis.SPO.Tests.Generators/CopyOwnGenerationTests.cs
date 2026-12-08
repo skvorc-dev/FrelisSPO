@@ -27,7 +27,7 @@ public sealed class CopyOwnGenerationTests
             [SpoEntity("{{Id1}}")] public partial class Item : SPOBaseObject
             {
                 private string code = "";
-                [SpoField(5)] public partial string Name { get; set; } = "";
+                [SpoField(5)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
                 [SpoField(1)] public string Code { get => code; set => SetPropertyValue(nameof(Code), ref code, value); }
                 [SpoField(2)] public int? Count { get => GetPropertyValue<int?>(nameof(Count)); set => SetPropertyValue(nameof(Count), value); }
                 [SpoField(3)] public decimal Price { get; set => SetPropertyValue(ref field, value); }
@@ -49,7 +49,7 @@ public sealed class CopyOwnGenerationTests
         var run = Compiled($$"""
             [SpoEntity("{{Id1}}")] public partial class Owner : SPOLiteObject<System.Guid>
             {
-                [SpoField(1)] public partial string Name { get; set; } = "";
+                [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
                 [SpoAssociation("Pet-Owner")] public partial SpoCollection<Pet> Pets { get; }
             }
             [SpoEntity("{{Id2}}")] public partial class Pet : SPOLiteObject<System.Guid>
@@ -82,8 +82,8 @@ public sealed class CopyOwnGenerationTests
     public void AClassBelowAPersistentParentChainsToTheParentsCopyAndASealedClassCompiles()
     {
         var run = Compiled($$"""
-            [SpoEntity("{{Id1}}")] public partial class Parent : SPOBaseObject { [SpoField(1)] public partial int A { get; set; } }
-            [SpoEntity("{{Id2}}"), SpoMapInheritance(SpoInheritance.ParentTable)] public sealed partial class Child : Parent { [SpoField(2)] public partial int B { get; set; } }
+            [SpoEntity("{{Id1}}")] public partial class Parent : SPOBaseObject { [SpoField(1)] public int A { get => field; set => SetPropertyValue(nameof(A), ref field, value); } }
+            [SpoEntity("{{Id2}}"), SpoMapInheritance(SpoInheritance.ParentTable)] public sealed partial class Child : Parent { [SpoField(2)] public int B { get => field; set => SetPropertyValue(nameof(B), ref field, value); } }
             """);
 
         Assert.Contains("base.CopyOwn(source);", TreeOf(run, "Child"));

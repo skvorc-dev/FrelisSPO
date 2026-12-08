@@ -16,7 +16,7 @@ public sealed class DefaultPropertyTests
 {
     private const string Id1 = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
-    private static string Entity(string attribute, string body = "[SpoField(1)] public partial string Name { get; set; } = \"\"; [SpoField(2)] public partial int Rank { get; set; } public string Shown => Name; [SpoAlias] public bool IsLong => Rank > 5;") => $$"""
+    private static string Entity(string attribute, string body = "[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\"; [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); } public string Shown => Name; [SpoAlias] public bool IsLong => Rank > 5;") => $$"""
         using System.ComponentModel;
         using Frelis.SPO.Abstractions.Entities;
         using Frelis.SPO.Abstractions.Metadata;

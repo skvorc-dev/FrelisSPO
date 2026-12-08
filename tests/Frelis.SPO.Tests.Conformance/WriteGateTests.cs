@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("3e8b2a71-5c4d-4f0e-9a1b-7d6c5e4f3a01")]
 public partial class WgFolder : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A tag with a text key that documents refer to.</summary>
@@ -24,15 +24,15 @@ public partial class WgFolder : SPOObject<int>
 [SpoMaxLength(40)]
 public partial class WgTag : SPOLiteObject<string>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A document with an amount, a folder and a tag; its server hook rewrites a title that starts with "hook".</summary>
 [SpoEntity("3e8b2a71-5c4d-4f0e-9a1b-7d6c5e4f3a03")]
 public partial class WgDoc : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(3), SpoAssociation("WgDoc-Folder")] public partial WgFolder? Folder { get; set; }
     [SpoField(4), SpoAssociation("WgDoc-Tag")] public partial WgTag? Tag { get; set; }
 

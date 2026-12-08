@@ -8,21 +8,21 @@ namespace Frelis.SPO.Abstractions.Files;
 [SpoEntity("01a24a1e-5b10-7c42-8d3a-6f2e9b0c4d11", Table = "spo_file_upload")]
 internal sealed partial class SpoFileUpload : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(64)] public partial string UserHash { get; set; }
+    [SpoField(1), SpoMaxLength(64)] public string UserHash { get => field; set => SetPropertyValue(nameof(UserHash), ref field, value); } = null!;
 
-    [SpoField(2)] public partial Guid CompanyId { get; set; }
+    [SpoField(2)] public Guid CompanyId { get => field; set => SetPropertyValue(nameof(CompanyId), ref field, value); }
 
-    [SpoField(3)] public partial Guid FileClass { get; set; }
+    [SpoField(3)] public Guid FileClass { get => field; set => SetPropertyValue(nameof(FileClass), ref field, value); }
 
-    [SpoField(4), SpoMaxLength(127)] public partial string MimeType { get; set; }
+    [SpoField(4), SpoMaxLength(127)] public string MimeType { get => field; set => SetPropertyValue(nameof(MimeType), ref field, value); } = null!;
 
-    [SpoField(5)] public partial long Size { get; set; }
+    [SpoField(5)] public long Size { get => field; set => SetPropertyValue(nameof(Size), ref field, value); }
 
-    [SpoField(6)] public partial byte[] Sha256 { get; set; }
+    [SpoField(6)] public byte[] Sha256 { get => field; set => SetPropertyValue(nameof(Sha256), ref field, value); } = null!;
 
-    [SpoField(7)] public partial int? Width { get; set; }
+    [SpoField(7)] public int? Width { get => field; set => SetPropertyValue(nameof(Width), ref field, value); }
 
-    [SpoField(8)] public partial int? Height { get; set; }
+    [SpoField(8)] public int? Height { get => field; set => SetPropertyValue(nameof(Height), ref field, value); }
 
-    [SpoField(9)] public partial DateTime ExpiresAt { get; set; }
+    [SpoField(9)] public DateTime ExpiresAt { get => field; set => SetPropertyValue(nameof(ExpiresAt), ref field, value); }
 }

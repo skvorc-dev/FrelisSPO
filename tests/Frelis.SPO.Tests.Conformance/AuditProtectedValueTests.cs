@@ -18,11 +18,11 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoDataSubject]
 public sealed partial class AuditProtectedPerson : SPOBaseObject
 {
-    [SpoField(1), SpoGdpr, SpoMaxLength(200)] public partial string FullName { get; set; } = "";
-    [SpoField(2), SpoPrivacy, SpoMaxLength(200)] public partial string TaxSecret { get; set; } = "";
-    [SpoField(3), SpoPrivacy] public partial byte[]? PrivateScan { get; set; }
-    [SpoField(4), SpoAuditMask, SpoMaxLength(100)] public partial string Phone { get; set; } = "";
-    [SpoField(5), SpoAuditExclude, SpoMaxLength(100)] public partial string Pin { get; set; } = "";
+    [SpoField(1), SpoGdpr, SpoMaxLength(200)] public string FullName { get => field; set => SetPropertyValue(nameof(FullName), ref field, value); } = "";
+    [SpoField(2), SpoPrivacy, SpoMaxLength(200)] public string TaxSecret { get => field; set => SetPropertyValue(nameof(TaxSecret), ref field, value); } = "";
+    [SpoField(3), SpoPrivacy] public byte[]? PrivateScan { get => field; set => SetPropertyValue(nameof(PrivateScan), ref field, value); }
+    [SpoField(4), SpoAuditMask, SpoMaxLength(100)] public string Phone { get => field; set => SetPropertyValue(nameof(Phone), ref field, value); } = "";
+    [SpoField(5), SpoAuditExclude, SpoMaxLength(100)] public string Pin { get => field; set => SetPropertyValue(nameof(Pin), ref field, value); } = "";
 }
 
 public sealed class AuditProtectedModule : ISpoModule

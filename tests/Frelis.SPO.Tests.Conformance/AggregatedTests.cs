@@ -45,7 +45,7 @@ public static class AgScript
 [SpoEntity("9c5b6e34-7fb0-4b92-8da4-af6071829d01")]
 public partial class AgAddress : SPOBaseObject
 {
-    [SpoField(1)] public partial string City { get; set; } = "";
+    [SpoField(1)] public string City { get => field; set => SetPropertyValue(nameof(City), ref field, value); } = "";
 
     [SpoAssociation("AgInvoice-Address")] public partial SpoCollection<AgInvoice> Invoices { get; }
 }
@@ -53,7 +53,7 @@ public partial class AgAddress : SPOBaseObject
 [SpoEntity("9c5b6e34-7fb0-4b92-8da4-af6071829d02")]
 public partial class AgInvoice : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     /// <summary>Owned through a reference: the address belongs to the invoice.</summary>
     [SpoField(2), SpoAssociation("AgInvoice-Address"), SpoAggregated] public partial AgAddress? Address { get; set; }
@@ -77,7 +77,7 @@ public partial class AgInvoice : SPOBaseObject
 [SpoEntity("9c5b6e34-7fb0-4b92-8da4-af6071829d03")]
 public partial class AgLine : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("AgLine-Invoice")] public partial AgInvoice Invoice { get; set; }
 
@@ -96,7 +96,7 @@ public partial class AgLine : SPOBaseObject
 [SpoEntity("9c5b6e34-7fb0-4b92-8da4-af6071829d04")]
 public partial class AgPart : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("AgPart-Line")] public partial AgLine Line { get; set; }
 
@@ -108,7 +108,7 @@ public partial class AgPart : SPOBaseObject
 [SpoEntity("9c5b6e34-7fb0-4b92-8da4-af6071829d05")]
 public partial class AgNote : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("AgNote-Invoice")] public partial AgInvoice Invoice { get; set; }
 }

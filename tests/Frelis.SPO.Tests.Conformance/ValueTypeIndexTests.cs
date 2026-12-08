@@ -21,7 +21,7 @@ public readonly record struct VtPlace(
 [SpoEntity("5b8c9d21-3e4f-4a61-9b72-c3d4e5f6a921")]
 public partial class VtLocated : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoField(2)] public partial VtPlace ShipTo { get; set; }
 }

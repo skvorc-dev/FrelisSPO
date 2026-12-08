@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoIndex(nameof(Code), Unique = true)]
 public partial class TnCustomer : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
     [SpoField(2), SpoAssociation("TnCustomer-Parent")] public partial TnCustomer? Parent { get; set; }
 
     [SpoAssociation("TnCustomer-Tags")] public partial SpoCollection<TnTag> Tags { get; }
@@ -27,7 +27,7 @@ public partial class TnCustomer : SPOLiteObject<int>
 [SpoMaxLength(40)]
 public partial class TnTag : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("TnCustomer-Tags")] public partial SpoCollection<TnCustomer> Customers { get; }
 }
@@ -37,7 +37,7 @@ public partial class TnTag : SPOLiteObject<string>
 public partial class TnOrder : SPOLiteObject<int>
 {
     [SpoField(1), SpoAssociation("TnOrder-Customer")] public partial TnCustomer? Customer { get; set; }
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A one-to-one reference to the customer.</summary>
@@ -68,7 +68,7 @@ public sealed class TenantNodeModule : ISpoModule
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5c06")]
 public partial class TnClash : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial Guid TenantId { get; set; }
+    [SpoField(1)] public Guid TenantId { get => field; set => SetPropertyValue(nameof(TenantId), ref field, value); }
 }
 
 public sealed class TenantClashModule : ISpoModule

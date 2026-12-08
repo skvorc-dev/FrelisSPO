@@ -17,21 +17,21 @@ public sealed partial class RetCustomer : SPOBaseObject
 {
     [SpoField(1)]
     [SpoGdpr(Purpose = "ret.contact", Retention = "P2Y", LegalBasis = SpoLegalBasis.Contract, RetentionFrom = nameof(ClosedOn), Searchable = true)]
-    public partial string? Email { get; set; }
+    public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
 
     [SpoField(2)]
     [SpoGdpr(Purpose = "ret.tax", Retention = "P5Y", LegalBasis = SpoLegalBasis.LegalObligation, RetentionFrom = nameof(ClosedOn), Retain = true)]
-    public partial string? TaxNumber { get; set; }
+    public string? TaxNumber { get => field; set => SetPropertyValue(nameof(TaxNumber), ref field, value); }
 
     [SpoField(3)]
     [SpoGdpr(Purpose = "ret.noperiod", LegalBasis = SpoLegalBasis.Consent, RetentionFrom = nameof(ClosedOn))]
-    public partial string? Notes { get; set; }
+    public string? Notes { get => field; set => SetPropertyValue(nameof(Notes), ref field, value); }
 
     [SpoField(4)]
-    public partial DateOnly? ClosedOn { get; set; }
+    public DateOnly? ClosedOn { get => field; set => SetPropertyValue(nameof(ClosedOn), ref field, value); }
 
     [SpoField(5)]
-    public partial string Label { get; set; } = "";
+    public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class RetentionModule : ISpoModule

@@ -15,10 +15,10 @@ namespace Frelis.SPO.Security;
 internal partial class SpoProtectedField : SPOBaseObject
 {
     /// <summary>The entity ID of the class that declares the field.</summary>
-    [SpoField(1)] public partial Guid EntityId { get; set; }
+    [SpoField(1)] public Guid EntityId { get => field; set => SetPropertyValue(nameof(EntityId), ref field, value); }
 
     /// <summary>The number of the field in its class (D-37), never its name.</summary>
-    [SpoField(2)] public partial int FieldNumber { get; set; }
+    [SpoField(2)] public int FieldNumber { get => field; set => SetPropertyValue(nameof(FieldNumber), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

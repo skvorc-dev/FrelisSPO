@@ -22,9 +22,9 @@ public sealed class ViewGenerationTests
         [SpoEntity("41258a00-0000-4000-8000-000000000001")]
         public partial class Invoice : SPOBaseObject
         {
-            [SpoField(1)] public partial string Code { get; set; }
-            [SpoField(2)] public partial decimal? Amount { get; set; }
-            [SpoField(3)] public partial Status Status { get; set; }
+            [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = null!;
+            [SpoField(2)] public decimal? Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+            [SpoField(3)] public Status Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
         }
         public enum Status { Open, Closed }
 

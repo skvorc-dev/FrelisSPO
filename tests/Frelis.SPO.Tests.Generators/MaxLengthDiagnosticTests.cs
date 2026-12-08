@@ -28,7 +28,7 @@ public sealed class MaxLengthDiagnosticTests
         [SpoEntity("{{Id2}}")]
         public partial class Maker : SPOLiteObject<string>
         {
-            [SpoField(1)] public partial string Name { get; set; } = "";
+            [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
         }
         public static class Probe { public static EntityMetadata Get() => Product.SpoMetadata; }
         """;
@@ -45,11 +45,11 @@ public sealed class MaxLengthDiagnosticTests
     }
 
     private const string Members = """
-        [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-        [SpoField(2), SpoMaxLength(1)] public partial string? Grade { get; set; }
-        [SpoField(3), SpoMaxLength(1073741823)] public partial string Text { get; set; } = "";
-        [SpoField(4)] public partial string Free { get; set; } = "";
-        [SpoField(5)] public partial int Stock { get; set; }
+        [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+        [SpoField(2), SpoMaxLength(1)] public string? Grade { get => field; set => SetPropertyValue(nameof(Grade), ref field, value); }
+        [SpoField(3), SpoMaxLength(1073741823)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+        [SpoField(4)] public string Free { get => field; set => SetPropertyValue(nameof(Free), ref field, value); } = "";
+        [SpoField(5)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }
         [SpoField(6), SpoAssociation("Product-Maker")] public partial Maker? Maker { get; set; }
         """;
 
@@ -94,9 +94,9 @@ public sealed class MaxLengthDiagnosticTests
     }
 
     [Theory]
-    [InlineData("[SpoField(1), SpoMaxLength(5)] public partial int Stock { get; set; }", "Stock")]
-    [InlineData("[SpoField(1), SpoMaxLength(5)] public partial System.Guid Code { get; set; }", "Code")]
-    [InlineData("[SpoField(1), SpoMaxLength(5)] public partial byte[]? Hash { get; set; }", "Hash")]
+    [InlineData("[SpoField(1), SpoMaxLength(5)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }", "Stock")]
+    [InlineData("[SpoField(1), SpoMaxLength(5)] public System.Guid Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }", "Code")]
+    [InlineData("[SpoField(1), SpoMaxLength(5)] public byte[]? Hash { get => field; set => SetPropertyValue(nameof(Hash), ref field, value); }", "Hash")]
     // A reference stores a key; its length is the one its target's class declares.
     [InlineData("[SpoField(1), SpoMaxLength(5), SpoAssociation(\"Product-Maker\")] public partial Maker? Maker { get; set; }", "Maker")]
     public void OnAPropertyThatIsNotAStringItIsSpo0060(string member, string name)
@@ -113,7 +113,7 @@ public sealed class MaxLengthDiagnosticTests
     [InlineData("SPOBaseObject")]
     public void OnAClassWhoseIdIsNotAStringItIsSpo0060(string baseClass)
     {
-        var diagnostic = Only(Source("[SpoField(1)] public partial string Name { get; set; } = \"\";", "[SpoMaxLength(12)]", baseClass));
+        var diagnostic = Only(Source("[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", "[SpoMaxLength(12)]", baseClass));
 
         Assert.Equal("SPO0060", diagnostic.Id);
         Assert.Contains("'Id'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
@@ -128,23 +128,23 @@ public sealed class MaxLengthDiagnosticTests
     [InlineData(int.MaxValue)]
     public void ALengthOutOfRangeIsSpo0061OnAPropertyAndOnAClass(int length)
     {
-        var onProperty = Only(Source($"[SpoField(1), SpoMaxLength({length})] public partial string Name {{ get; set; }} = \"\";"));
+        var onProperty = Only(Source($"[SpoField(1), SpoMaxLength({length})] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\";"));
         Assert.Equal("SPO0061", onProperty.Id);
         Assert.Contains(length.ToString(CultureInfo.InvariantCulture), onProperty.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
-        var onClass = Only(Source("[SpoField(1)] public partial string Name { get; set; } = \"\";", $"[SpoMaxLength({length})]"));
+        var onClass = Only(Source("[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", $"[SpoMaxLength({length})]"));
         Assert.Equal("SPO0061", onClass.Id);
     }
 
     [Theory]
-    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public partial int Stock { get; set; }", "en", "and not a string")]
-    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public partial int Stock { get; set; }", "de", "und kein string ist")]
-    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public partial int Stock { get; set; }", "es", "y no un string")]
-    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public partial int Stock { get; set; }", "hr", "a ne string")]
-    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public partial string Name { get; set; } = \"\";", "en", "a length is from 1 to 1073741823")]
-    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public partial string Name { get; set; } = \"\";", "de", "eine Länge liegt zwischen 1 und 1073741823")]
-    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public partial string Name { get; set; } = \"\";", "es", "una longitud va de 1 a 1073741823")]
-    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public partial string Name { get; set; } = \"\";", "hr", "duljina je od 1 do 1073741823")]
+    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }", "en", "and not a string")]
+    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }", "de", "und kein string ist")]
+    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }", "es", "y no un string")]
+    [InlineData("SPO0060", "[SpoField(1), SpoMaxLength(5)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }", "hr", "a ne string")]
+    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", "en", "a length is from 1 to 1073741823")]
+    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", "de", "eine Länge liegt zwischen 1 und 1073741823")]
+    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", "es", "una longitud va de 1 a 1073741823")]
+    [InlineData("SPO0061", "[SpoField(1), SpoMaxLength(0)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", "hr", "duljina je od 1 do 1073741823")]
     public void EachMessageIsTranslated(string id, string member, string culture, string expected)
     {
         var diagnostic = Only(Source(member));

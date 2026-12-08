@@ -16,35 +16,35 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5c1d2e30-7a4b-4f68-9c0d-1e2f3a4b5c01")]
 public abstract partial class HkParty : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>The middle of the chain, with its own table.</summary>
 [SpoEntity("5c1d2e30-7a4b-4f68-9c0d-1e2f3a4b5c02"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HkOrg : HkParty
 {
-    [SpoField(2), SpoMaxLength(40)] public partial string Region { get; set; } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
 }
 
 /// <summary>The bottom of the chain, with its own table: a keyed write of it touches three tables.</summary>
 [SpoEntity("5c1d2e30-7a4b-4f68-9c0d-1e2f3a4b5c03"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HkFirm : HkOrg
 {
-    [SpoField(3)] public partial int Rating { get; set; }
+    [SpoField(3)] public int Rating { get => field; set => SetPropertyValue(nameof(Rating), ref field, value); }
 }
 
 /// <summary>A lite root (no version, no soft delete): its delete removes the rows at once.</summary>
 [SpoEntity("5c1d2e30-7a4b-4f68-9c0d-1e2f3a4b5c04")]
 public abstract partial class HkNote : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 /// <summary>An own-table class of the lite root.</summary>
 [SpoEntity("5c1d2e30-7a4b-4f68-9c0d-1e2f3a4b5c05"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HkMemo : HkNote
 {
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 }
 
 public sealed class HierarchyKeyedWriteModule : ISpoModule

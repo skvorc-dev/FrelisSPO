@@ -34,8 +34,8 @@ public static class SeScript
 [SpoEntity("e676d881-24ab-4d88-9445-c233e6d55207")]
 public partial class SeDoc : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial int Rank { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
 
     protected override void OnChanged(string propertyName, object? oldValue, object? newValue) => SeScript.Now.Trace.Add($"OnChanged {propertyName}");
 
@@ -55,8 +55,8 @@ public partial class SeDoc : SPOBaseObject
 [SpoEntity("706287b0-a6ac-4a4f-931a-bd81412e206b")]
 public partial class SeCount : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Value { get; set; }
-    [SpoField(2)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
+    [SpoField(2)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
 public sealed class StateEventModule : ISpoModule

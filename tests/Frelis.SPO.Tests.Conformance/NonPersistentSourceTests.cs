@@ -14,15 +14,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoNonPersistent]
 public partial class NsRow : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Score { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Score { get => GetPropertyValue(nameof(Score), ref field); set => SetPropertyValue(nameof(Score), ref field, value); }
 }
 
 /// <summary>A non-persistent class without a source.</summary>
 [SpoNonPersistent]
 public partial class NsPlain : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class NonPersistentSourceModule : ISpoModule
@@ -109,7 +109,7 @@ public sealed class NsAsyncSource : ISpoNonPersistentSource<NsRow, int>
 [SpoNonPersistent]
 public partial class NsFiltered : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial int Score { get; set; }
+    [SpoField(1)] public int Score { get => GetPropertyValue(nameof(Score), ref field); set => SetPropertyValue(nameof(Score), ref field, value); }
 
     [SpoGlobalFilter("positive")]
     public static SpoFilter Positive { get; } = SpoFilter.FromLambda<NsFiltered>(r => r.Score > 0);

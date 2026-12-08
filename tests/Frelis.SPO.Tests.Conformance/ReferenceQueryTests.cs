@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f01")]
 public partial class RqCustomer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("RqOrder-Customer")] public partial SpoCollection<RqOrder> Orders { get; }
 }
@@ -20,7 +20,7 @@ public partial class RqCustomer : SPOBaseObject
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f02")]
 public partial class RqRegion : SPOLiteObject<string>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoAssociation("RqOrder-Region")] public partial SpoCollection<RqOrder> Orders { get; }
 }
@@ -28,7 +28,7 @@ public partial class RqRegion : SPOLiteObject<string>
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f03")]
 public partial class RqRank : SPOLiteObject<int>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoAssociation("RqOrder-Rank")] public partial SpoCollection<RqOrder> Orders { get; }
 }
@@ -36,7 +36,7 @@ public partial class RqRank : SPOLiteObject<int>
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f04")]
 public partial class RqLedger : SPOLiteObject<long>
 {
-    [SpoField(1)] public partial string Label { get; set; } = "";
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoAssociation("RqOrder-Ledger")] public partial SpoCollection<RqOrder> Orders { get; }
 }
@@ -45,7 +45,7 @@ public partial class RqLedger : SPOLiteObject<long>
 [SpoEntity("5e1d2a90-3b7c-4d5e-8f60-6b2c3d4e5f05")]
 public partial class RqOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("RqOrder-Customer")] public partial RqCustomer Customer { get; set; }
 

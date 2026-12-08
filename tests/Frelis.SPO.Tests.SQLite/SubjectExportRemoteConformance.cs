@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.SQLite.Remote;
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000001842"), SpoDataSubject]
 public partial class RemoteExportSubject : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
 }
 
 public sealed class RemoteExportSubjectModule : ISpoModule

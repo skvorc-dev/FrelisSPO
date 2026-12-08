@@ -13,10 +13,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8e3a4b52-3c4d-4e6f-a071-7b8c9d0e1f01")]
 public partial class SqInvoice : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string DeviceCode { get; set; } = "";
-    [SpoField(2)] public partial int Year { get; set; }
-    [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode), nameof(Year) })] public partial long Number { get; set; }
-    [SpoField(5), SpoSequential] public partial int? Ticket { get; set; }
+    [SpoField(1), SpoMaxLength(20)] public string DeviceCode { get => field; set => SetPropertyValue(nameof(DeviceCode), ref field, value); } = "";
+    [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+    [SpoField(4), SpoSequential(SeriesBy = new[] { nameof(DeviceCode), nameof(Year) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(5), SpoSequential] public int? Ticket { get => field; set => SetPropertyValue(nameof(Ticket), ref field, value); }
 }
 
 public sealed class SequenceModule : ISpoModule
@@ -27,7 +27,7 @@ public sealed class SequenceModule : ISpoModule
 [SpoEntity("8e3a4b52-3c4d-4e6f-a071-7b8c9d0e1f02")]
 public partial class SqPlain : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial long Number { get; set; }
+    [SpoField(1)] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 public sealed class NoSequenceModule : ISpoModule

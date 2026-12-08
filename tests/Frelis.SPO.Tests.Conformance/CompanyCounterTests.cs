@@ -13,8 +13,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5f01")]
 public partial class CcOrder : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Device { get; set; } = "";
-    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(Device) })] public partial long Number { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Device { get => field; set => SetPropertyValue(nameof(Device), ref field, value); } = "";
+    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(Device) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoAssociation("CcLine-Order"), SpoAggregated] public partial SpoCollection<CcLine> Lines { get; }
 }
@@ -25,14 +25,14 @@ public partial class CcOrder : SPOLiteObject<int>
 public partial class CcLine : SPOLiteObject<int>
 {
     [SpoField(1), SpoAssociation("CcLine-Order")] public partial CcOrder? Order { get; set; }
-    [SpoField(2), SpoSequential] public partial long Number { get; set; }
+    [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 /// <summary>A class that is not company-owned, with a sequential number: one series for the whole tenant.</summary>
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5f03")]
 public partial class CcTicket : SPOLiteObject<int>
 {
-    [SpoField(1), SpoSequential] public partial long Number { get; set; }
+    [SpoField(1), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
 public sealed class CompanyCounterModule : ISpoModule

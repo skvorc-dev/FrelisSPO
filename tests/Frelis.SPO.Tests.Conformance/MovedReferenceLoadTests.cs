@@ -10,7 +10,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8528b2cc-3d3a-4f3d-bc71-188d9e963bf1")]
 public partial class MvOffer : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("MvLine-Offer")] public partial SpoCollection<MvLine> Lines { get; }
 }
@@ -18,7 +18,7 @@ public partial class MvOffer : SPOBaseObject
 [SpoEntity("9c07d439-9aa0-4652-a508-011b0c2decd9")]
 public partial class MvLine : SPOBaseObject
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("MvLine-Offer")] public partial MvOffer? Offer { get; set; }
 
@@ -28,7 +28,7 @@ public partial class MvLine : SPOBaseObject
 [SpoEntity("71154980-58a5-4dfd-b114-65932fa53139")]
 public partial class MvNote : SPOBaseObject
 {
-    [SpoField(1)] public partial string Text { get; set; } = "";
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("MvNote-Line")] public partial MvLine? Line { get; set; }
 }

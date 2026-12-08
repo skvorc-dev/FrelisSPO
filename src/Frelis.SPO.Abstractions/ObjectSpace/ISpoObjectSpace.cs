@@ -251,7 +251,10 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="source">The object tracked by this ObjectSpace.</param>
     /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
     /// <returns>The new object. A later commit saves it and the new owned objects.</returns>
-    /// <remarks>References and many-to-many links keep their targets. Keys, system values and file or image properties are not copied.</remarks>
+    /// <remarks>
+    /// Ordinary references and many-to-many links keep their targets. File and image properties get independent owned copies.
+    /// Clone assigns new keys and system values through the normal creation and commit pipeline.
+    /// </remarks>
     [UnsupportedOSPlatform("browser")]
     T Clone<T>(T source, SpoCloneOptions? options = null) where T : SPOLiteObject;
 
@@ -259,7 +262,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="source">The object tracked by this ObjectSpace.</param>
     /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
     /// <param name="cancellationToken">Cancels the clone and its source loads.</param>
-    /// <returns>The new object. Keys, system values and file or image properties are not copied.</returns>
+    /// <returns>The new object and its owned graph, with independent copies of its file and image properties.</returns>
     Task<T> CloneAsync<T>(T source, SpoCloneOptions? options = null, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>Marks a tracked object for delete; the next commit soft-deletes an entity with soft delete (sets <c>IsDeleted</c> and <c>DeletedAt</c>) and deletes the row of any other.</summary>

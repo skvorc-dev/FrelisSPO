@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("af1eb958-6a00-4dfc-836d-5463a24cf736")]
 public partial class HaCustomer : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("HaDocument-Customer")] public partial SpoCollection<HaDocument> Documents { get; }
 }
@@ -22,7 +22,7 @@ public partial class HaCustomer : SPOLiteObject<Guid>
 [SpoEntity("1af56563-f0d9-4449-8a24-a3d5133408c7")]
 public partial class HaFolder : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     [SpoAssociation("HaDocument-Folder"), SpoAggregated] public partial SpoCollection<HaDocument> Items { get; }
 }
@@ -31,7 +31,7 @@ public partial class HaFolder : SPOLiteObject<Guid>
 [SpoEntity("49aff22c-9b0a-441a-bb71-da1df9ec5c53")]
 public abstract partial class HaDocument : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 
     [SpoField(2), SpoAssociation("HaDocument-Customer")] public partial HaCustomer? Customer { get; set; }
 
@@ -45,7 +45,7 @@ public abstract partial class HaDocument : SPOLiteObject<Guid>
 [SpoEntity("341c4954-b3a3-49ab-b5c0-1f9fec867b6f")]
 public partial class HaTag : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Label { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 
     [SpoAssociation("HaDocument-Tags")] public partial SpoCollection<HaDocument> Documents { get; }
 }
@@ -54,7 +54,7 @@ public partial class HaTag : SPOLiteObject<Guid>
 [SpoEntity("9fc21f17-ae4e-4a0b-ba7e-51a9d8e1ca69"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HaInvoice : HaDocument
 {
-    [SpoField(4)] public partial int Total { get; set; }
+    [SpoField(4)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 
     [SpoAssociation("HaCreditNote-Original")] public partial SpoCollection<HaCreditNote> Credits { get; }
 }
@@ -63,7 +63,7 @@ public partial class HaInvoice : HaDocument
 [SpoEntity("3af75dba-bdf4-4f6b-85c0-0b7fe30edb53"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class HaCreditNote : HaDocument
 {
-    [SpoField(5), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(5), SpoMaxLength(40)] public string Reason { get => GetPropertyValue(nameof(Reason), ref field); set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 
     [SpoField(6), SpoAssociation("HaCreditNote-Original")] public partial HaInvoice? Original { get; set; }
 }
@@ -71,7 +71,7 @@ public partial class HaCreditNote : HaDocument
 [SpoEntity("4fefc907-dabb-462a-b023-a0cb2a6fa961")]
 public partial class HaLine : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("HaLine-Document")] public partial HaDocument? Document { get; set; }
 }

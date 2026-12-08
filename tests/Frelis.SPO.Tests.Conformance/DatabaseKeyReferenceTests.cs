@@ -17,7 +17,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c31")]
 public partial class DkRing : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(10)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(10)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("DkRing-Next")] public partial DkRing? Next { get; set; }
 }
 
@@ -52,7 +52,7 @@ public partial class DkLead : DkBoss
 [SpoEntity("9b1c4e20-6a7d-4f31-8c52-1d0e9a7b3c38")]
 public partial class DkSubject : SPOObject<int>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A personal-data value whose subject is one reference away.</summary>
@@ -60,7 +60,7 @@ public partial class DkSubject : SPOObject<int>
 public partial class DkRecord : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("DkSubject-Records")] public partial DkSubject? Person { get; set; }
-    [SpoField(2), SpoGdpr] public partial string? Secret { get; set; }
+    [SpoField(2), SpoGdpr] public string? Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); }
 }
 
 /// <summary>A personal-data value whose subject is two references away.</summary>
@@ -68,7 +68,7 @@ public partial class DkRecord : SPOBaseObject
 public partial class DkAnnex : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("DkRecord-Annexes")] public partial DkRecord? Record { get; set; }
-    [SpoField(2), SpoGdpr] public partial string? Secret { get; set; }
+    [SpoField(2), SpoGdpr] public string? Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); }
 }
 
 public sealed class DkSubjectModule : ISpoModule

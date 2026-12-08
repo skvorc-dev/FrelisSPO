@@ -17,24 +17,24 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoCompanyOwned]
 public partial class VsCustomer : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 [SpoEntity("0199e3b0-19a4-7c00-8000-000000000002")]
 [SpoCompanyOwned]
 public partial class VsInvoice : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
-    [SpoField(2)] public partial int Year { get; set; }
-    [SpoField(3)] public partial int Amount { get; set; }
-    [SpoField(4), SpoMaxLength(20)] public partial string SecretCode { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+    [SpoField(3)] public int Amount { get => GetPropertyValue(nameof(Amount), ref field); set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(4), SpoMaxLength(20)] public string SecretCode { get => GetPropertyValue(nameof(SecretCode), ref field); set => SetPropertyValue(nameof(SecretCode), ref field, value); } = "";
 }
 
 [SpoEntity("0199e3b0-19a4-7c00-8000-000000000003")]
 [SpoCompanyOwned]
 public partial class VsTicket : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(2), SpoAssociation("VsTicket-Customer")] public partial VsCustomer? Customer { get; set; }
 }
 
@@ -42,8 +42,8 @@ public partial class VsTicket : SPOObject<int>
 [SpoCompanyOwned]
 public partial class VsRestrictedDoc : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial bool IsPublic { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public bool IsPublic { get => field; set => SetPropertyValue(nameof(IsPublic), ref field, value); }
 
     [SpoGlobalFilter("PublicOnly")]
     public static SpoFilter PublicOnly => SpoFilter.FromLambda<VsRestrictedDoc>(d => d.IsPublic);
@@ -205,7 +205,7 @@ public partial class VsUnrestrictedInvoiceView : SPOBaseView<int>, ISpoView<VsUn
 [SpoEntity("0199e3b0-19a4-7c00-8000-000000000005")]
 public partial class VsFolder : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoAssociation("VsFolder-Items")] public partial SpoCollection<VsRestrictedItem> Items { get; }
 }
 
@@ -213,7 +213,7 @@ public partial class VsFolder : SPOObject<int>
 public partial class VsRestrictedItem : SPOObject<int>
 {
     [SpoField(1), SpoAssociation("VsFolder-Items")] public partial VsFolder? Folder { get; set; }
-    [SpoField(2)] public partial bool Visible { get; set; }
+    [SpoField(2)] public bool Visible { get => field; set => SetPropertyValue(nameof(Visible), ref field, value); }
 
     [SpoGlobalFilter("VisibleOnly")]
     public static SpoFilter VisibleOnly => SpoFilter.FromLambda<VsRestrictedItem>(x => x.Visible);

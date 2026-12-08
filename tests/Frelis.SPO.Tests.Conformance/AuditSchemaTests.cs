@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a1b2c3d-4e5f-4a6b-8c7d-000000001521")]
 public sealed partial class AuditSchemaItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class AuditSchemaModule : ISpoModule

@@ -17,7 +17,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5a2e9c17-4b80-4d36-9f21-8c7d3e6a1b01")]
 public partial class FiFiltered : SPOBaseObject
 {
-    [SpoField(1)] public partial bool Closed { get; set; }
+    [SpoField(1)] public bool Closed { get => field; set => SetPropertyValue(nameof(Closed), ref field, value); }
 
     [SpoField(2), SpoAssociation("FiFiltered-Photo")] public partial SpoImage? Photo { get; set; }
 

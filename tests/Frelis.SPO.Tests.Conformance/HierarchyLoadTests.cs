@@ -15,23 +15,23 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f901")]
 public abstract partial class HlDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class with a required text, and a class derived from it.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f902"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HlInvoice : HlDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 
-    [SpoField(3), SpoMaxLength(40)] public partial string Customer { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = "";
 }
 
 /// <summary>A parent-table class two levels down: a query for invoices returns it too.</summary>
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f903"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HlCorrection : HlInvoice
 {
-    [SpoField(4)] public partial int Delta { get; set; }
+    [SpoField(4)] public int Delta { get => field; set => SetPropertyValue(nameof(Delta), ref field, value); }
 }
 
 /// <summary>A second parent-table class of the root, with load hooks that count their calls.</summary>
@@ -41,7 +41,7 @@ public sealed partial class HlReceipt : HlDocument
     private int loadings;
     private int loadeds;
 
-    [SpoField(5)] public partial int Amount { get; set; }
+    [SpoField(5)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     public (int Loading, int Loaded) HookCalls => (loadings, loadeds);
 

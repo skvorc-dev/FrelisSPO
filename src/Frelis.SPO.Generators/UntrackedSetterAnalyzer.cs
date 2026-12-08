@@ -9,7 +9,7 @@ namespace Frelis.SPO.Generators;
 /// <summary>Reports a persistent property whose changes would not be tracked (SPO0042, D-76): a hand-written setter that does not call
 /// <c>SetPropertyValue</c> for that property, or a non-<c>partial</c> auto-property, whose compiler-written setter tracks nothing.</summary>
 /// <remarks>
-/// Checks only <c>[SpoField]</c> properties of a <c>[SpoEntity]</c> class; <c>partial</c> properties (the generator writes them) and
+/// Checks only <c>[SpoField]</c> properties of a <c>[SpoEntity]</c> class. The generator handles defining partial declarations;
 /// get-only properties are skipped. An untracked property would lose its changes silently, so it is an error (fail closed). A <c>propertyName</c> argument that is not a compile-time constant is accepted, because
 /// its value cannot be known. It does not check that the call is reached on every path.
 /// </remarks>
@@ -43,7 +43,7 @@ public sealed class UntrackedSetterAnalyzer : DiagnosticAnalyzer
 
         if (accessor.Body is null && accessor.ExpressionBody is null)
         {
-            // `set;` on a partial property is the declaration the generator implements; on any other property it is an auto-property.
+            // The generator handles defining partial declarations, including its D-199 diagnostic for a plain value field.
             if (!declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
             {
                 context.ReportDiagnostic(Diagnostic.Create(

@@ -2,10 +2,11 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Frelis.SPO.Generators;
 
-// Tracked setters and typed row code (D-76, D-106, D-107): the generated partial properties, SlotOf, ReadOwn, WriteOwn, ReadKey and their metadata binding.
+// Tracked setters and typed row code (D-76, D-106, D-107, D-199): special property bodies, SlotOf, ReadOwn, WriteOwn, ReadKey and their metadata binding.
 public sealed partial class SpoMetadataGenerator
 {
     private const string DataNamespace = "global::Frelis.SPO.Abstractions.Data";
@@ -43,12 +44,9 @@ public sealed partial class SpoMetadataGenerator
         ["long"] = "GetInt64",
     };
 
-    // D-76: how the row code reaches an own property. A `partial` property without an implementation is written by the generator with the
-    // C# `field` keyword, so its declaration may keep an initializer; a hand-written setter that passes a field of this class by ref to
-    // a SetPropertyValue call for this very property has that field assigned directly, when the field has the property's type. A call
-    // for another property (a setter may set a second property first), a name that is not a constant and a field of another type do
-    // not bind: the wrong field would lose data without an error. Everything else (a generated partial, the `field` keyword, the
-    // no-backing-field style) goes through the property: Core reads rows while the object is loading, so the setter only stores.
+    // D-76 and D-199: if a setter passes a field of this class by ref to SetPropertyValue for this property, the row code assigns that
+    // field directly when its type matches. A call for a different property, an unknown name or a differently typed field cannot bind.
+    // Other row assignments go through the property while the object is loading, when the setter only stores.
     private static PropertyAccess AccessOf(IPropertySymbol property, SemanticModel semanticModel, CancellationToken ct)
     {
         if (property is { IsPartialDefinition: true, PartialImplementationPart: null }
@@ -66,10 +64,11 @@ public sealed partial class SpoMetadataGenerator
         }
 
         var implementation = property.PartialImplementationPart ?? property;
+        var access = new PropertyAccess(GuardsReads: GetterGuardsReads(implementation, semanticModel, ct));
         if (implementation.SetMethod?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not AccessorDeclarationSyntax setter
             || (setter.Body is null && setter.ExpressionBody is null)
             || setter.DescendantNodes().Any(n => n.IsKind(SyntaxKind.FieldExpression)))
-            return new PropertyAccess();
+            return access;
 
         var model = semanticModel.SyntaxTree == setter.SyntaxTree ? semanticModel : semanticModel.Compilation.GetSemanticModel(setter.SyntaxTree);
         foreach (var invocation in setter.DescendantNodes().OfType<InvocationExpressionSyntax>())
@@ -81,9 +80,34 @@ public sealed partial class SpoMetadataGenerator
                     && model.GetSymbolInfo(argument.Expression, ct).Symbol is IFieldSymbol { IsStatic: false, IsReadOnly: false, IsImplicitlyDeclared: false } field
                     && SymbolEqualityComparer.Default.Equals(field.ContainingType, property.ContainingType)
                     && SymbolEqualityComparer.IncludeNullability.Equals(field.Type, property.Type))
-                    return new PropertyAccess(SetterCalls.Identifier(field.Name));
+                    return access with { BackingField = SetterCalls.Identifier(field.Name) };
         }
-        return new PropertyAccess();
+        return access;
+    }
+
+    // Only the base-class field overload on this instance can prove that this property's getter honors its read grant.
+    private static bool GetterGuardsReads(IPropertySymbol property, SemanticModel semanticModel, CancellationToken ct)
+    {
+        if (property.GetMethod?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not AccessorDeclarationSyntax getter)
+            return false;
+
+        var expression = getter.ExpressionBody?.Expression;
+        if (expression is null && getter.Body is { Statements.Count: 1 } body
+            && body.Statements[0] is ReturnStatementSyntax returned)
+            expression = returned.Expression;
+        if (expression is not InvocationExpressionSyntax invocation)
+            return false;
+
+        var model = semanticModel.SyntaxTree == getter.SyntaxTree ? semanticModel : semanticModel.Compilation.GetSemanticModel(getter.SyntaxTree);
+        return model.GetOperation(invocation, ct) is IInvocationOperation
+            {
+                Instance: IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance },
+                TargetMethod: { Name: "GetPropertyValue", Parameters.Length: 2 } method,
+            } call
+            && method.ContainingType.ToDisplayString() == "Frelis.SPO.Abstractions.Entities.SPOLiteObject"
+            && method.Parameters[1].RefKind == RefKind.Ref
+            && call.Arguments.Any(a => a.Parameter?.Ordinal == 0 && a.Value.ConstantValue is { HasValue: true, Value: string name }
+                && name == property.Name);
     }
 
     private static void RenderRows(StringBuilder sb, EntityModel model, bool withKey = true)
@@ -99,8 +123,8 @@ public sealed partial class SpoMetadataGenerator
 
         foreach (var p in own)
         {
-            // A reference's partial property is written with its storage (RenderNavigations).
-            if (p.Reference is not null || p.Access?.PartialHeader is not { } header)
+            // Complex values track each member; delayed values need a generated getter to load the slot.
+            if ((p.ValueType is null && !p.IsDelayed) || p.Access?.PartialHeader is not { } header)
                 continue;
             // The `field` keyword keeps the declaration's initializer working (an auto-property style `= "";`). Without an initializer a
             // non-nullable reference starts as null, as a generated `= default!` field did before; CS9264 would report that in this

@@ -13,7 +13,7 @@ public sealed class NotClonedDiagnosticTests
         [SpoEntity("0195f0a2-0000-7000-8000-000000000311")]
         public partial class Customer : SPOBaseObject
         {
-            [SpoField(1), SpoNotCloned] public partial string DraftLabel { get; set; } = "";
+            [SpoField(1), SpoNotCloned] public string DraftLabel { get => field; set => SetPropertyValue(nameof(DraftLabel), ref field, value); } = "";
             [SpoAssociation("Customer-Order"), SpoNotCloned] public partial SpoCollection<Order> Orders { get; }
             {{extra}}
         }

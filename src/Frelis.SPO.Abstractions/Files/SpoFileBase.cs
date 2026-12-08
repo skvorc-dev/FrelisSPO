@@ -17,28 +17,28 @@ namespace Frelis.SPO.Abstractions.Files;
 public abstract partial class SpoFileBase : SPOBaseObject
 {
     /// <summary>The name the file is shown and downloaded with; never part of SQL text or of a path.</summary>
-    [SpoField(1), SpoMaxLength(255)] public partial string FileName { get; set; }
+    [SpoField(1), SpoMaxLength(255)] public string FileName { get => field; set => SetPropertyValue(nameof(FileName), ref field, value); } = null!;
 
     /// <summary>The media type of the content.</summary>
-    [SpoField(2), SpoMaxLength(127)] public partial string MimeType { get; set; }
+    [SpoField(2), SpoMaxLength(127)] public string MimeType { get => field; set => SetPropertyValue(nameof(MimeType), ref field, value); } = null!;
 
     /// <summary>The length of the content in bytes; set by FrankenSPO.</summary>
-    [SpoField(3)] public partial long Size { get; protected set; }
+    [SpoField(3)] public long Size { get => field; protected set => SetPropertyValue(nameof(Size), ref field, value); }
 
     /// <summary>The SHA-256 of the content, 32 bytes; set by FrankenSPO.</summary>
-    [SpoField(4)] public partial byte[] Sha256 { get; protected set; }
+    [SpoField(4)] public byte[] Sha256 { get => field; protected set => SetPropertyValue(nameof(Sha256), ref field, value); } = null!;
 
     /// <summary>The name of the store that held the content when it was written; set by FrankenSPO.</summary>
-    [SpoField(5), SpoMaxLength(64)] public partial string Store { get; protected set; }
+    [SpoField(5), SpoMaxLength(64)] public string Store { get => field; protected set => SetPropertyValue(nameof(Store), ref field, value); } = null!;
 
     /// <summary>The entity id of the root class of the owner; set by FrankenSPO.</summary>
-    [SpoField(6)] public partial Guid OwnerType { get; protected set; }
+    [SpoField(6)] public Guid OwnerType { get => field; protected set => SetPropertyValue(nameof(OwnerType), ref field, value); }
 
     /// <summary>The owner's key as stored text; set by FrankenSPO.</summary>
-    [SpoField(7), SpoMaxLength(450)] public partial string OwnerId { get; protected set; }
+    [SpoField(7), SpoMaxLength(450)] public string OwnerId { get => field; protected set => SetPropertyValue(nameof(OwnerId), ref field, value); } = null!;
 
     /// <summary>The field number of the owning property; set by FrankenSPO.</summary>
-    [SpoField(8)] public partial int OwnerField { get; protected set; }
+    [SpoField(8)] public int OwnerField { get => field; protected set => SetPropertyValue(nameof(OwnerField), ref field, value); }
 
     // What FrankenSPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
     internal (Guid Type, string Id, int Field)? SpoOwnerStamp { get; private set; }

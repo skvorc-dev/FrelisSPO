@@ -12,9 +12,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("a6f1d3c2-8e47-4b59-9c1d-3b7e5a2f4d80")]
 public partial class PricedLine : SPOBaseObject
 {
-    [SpoField(1)][SpoPrecision(18, 2)] public partial decimal Amount { get; set; }
-    [SpoField(2)][SpoPrecision(10, 4)] public partial decimal? Rate { get; set; }
-    [SpoField(3)] public partial string Note { get; set; } = "";
+    [SpoField(1)][SpoPrecision(18, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(2)][SpoPrecision(10, 4)] public decimal? Rate { get => field; set => SetPropertyValue(nameof(Rate), ref field, value); }
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 public sealed class PricedLineModule : ISpoModule
@@ -27,7 +27,7 @@ public sealed class PricedLineModule : ISpoModule
 [SpoEntity("08796abf-c6e1-43e6-86a5-7dd3609d4fd0")]
 public partial class FreeAmount : SPOBaseObject
 {
-    [SpoField(1)] public partial decimal Amount { get; set; }
+    [SpoField(1)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 public sealed class FreeAmountModule : ISpoModule
@@ -354,7 +354,7 @@ public abstract class ScaledDecimalTests(ProviderFixture fixture) : ConformanceT
 [SpoEntity("5b9e2c71-3a84-4d06-8f1b-7c2d9e4a6b13")]
 public partial class WidePricedLine : SPOBaseObject
 {
-    [SpoField(1)][SpoPrecision(19, 2)] public partial decimal Amount { get; set; }
+    [SpoField(1)][SpoPrecision(19, 2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 public sealed class WidePricedLineModule : ISpoModule

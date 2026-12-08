@@ -13,9 +13,9 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("9d5b1c27-6a0f-4f0e-9b2a-5b3e7c1d4a01")]
 public partial class NvPage : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2), SpoNotVersioned] public partial int Views { get; set; }
-    [SpoField(3), SpoNotVersioned] public partial DateTime? LastViewedAt { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2), SpoNotVersioned] public int Views { get => field; set => SetPropertyValue(nameof(Views), ref field, value); }
+    [SpoField(3), SpoNotVersioned] public DateTime? LastViewedAt { get => field; set => SetPropertyValue(nameof(LastViewedAt), ref field, value); }
 
     // The server rewrites the title when it sees this view count: a versioned write the client did not make.
     protected override void OnSavingServer(SpoSavingContext save)
@@ -29,8 +29,8 @@ public partial class NvPage : SPOBaseObject
 [SpoEntity("9d5b1c27-6a0f-4f0e-9b2a-5b3e7c1d4a02"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public partial class NvArticle : NvPage
 {
-    [SpoField(10)] public partial string Author { get; set; } = "";
-    [SpoField(11), SpoNotVersioned] public partial int Shares { get; set; }
+    [SpoField(10)] public string Author { get => field; set => SetPropertyValue(nameof(Author), ref field, value); } = "";
+    [SpoField(11), SpoNotVersioned] public int Shares { get => field; set => SetPropertyValue(nameof(Shares), ref field, value); }
 }
 
 public sealed class NotVersionedModule : ISpoModule

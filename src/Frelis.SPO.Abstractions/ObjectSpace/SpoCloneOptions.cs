@@ -3,7 +3,7 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// <summary>Controls what an ObjectSpace copies when it clones an object and its owned graph.</summary>
 public sealed class SpoCloneOptions
 {
-    /// <summary>Copies protected fields the caller has read access to. The default is false.</summary>
+    /// <summary>Copies readable protected fields and the content of readable protected file properties. The default is false.</summary>
     public bool IncludeProtected { get; init; }
 
     /// <summary>Receives the source object being copied and returns the new key for its copy.</summary>

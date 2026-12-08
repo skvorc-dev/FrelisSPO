@@ -17,26 +17,26 @@ public partial class LjCustomer : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public bool OwnIsDeleted { get => IsDeleted; set => IsDeleted = value; }
 
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
-    [SpoField(2), SpoMaxLength(40)] public partial string? Region { get; set; }
-    [SpoField(3)] public partial Guid? PreferredShipper { get; set; }
-    [SpoField(4)] public partial int Secret { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(40)] public string? Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); }
+    [SpoField(3)] public Guid? PreferredShipper { get => field; set => SetPropertyValue(nameof(PreferredShipper), ref field, value); }
+    [SpoField(4)] public int Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
 }
 
 [SpoEntity("4653b969-7be8-4431-b510-3855df5efe11")]
 public partial class LjOrder : SPOBaseObject
 {
-    [SpoField(1)] public partial Guid CustomerId { get; set; }
-    [SpoField(2)] public partial int Number { get; set; }
-    [SpoField(3)] public partial Guid? ShipperKey { get; set; }
+    [SpoField(1)] public Guid CustomerId { get => field; set => SetPropertyValue(nameof(CustomerId), ref field, value); }
+    [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(3)] public Guid? ShipperKey { get => field; set => SetPropertyValue(nameof(ShipperKey), ref field, value); }
 }
 
 /// <summary>A shipper; an inactive one is hidden by a rule no query may leave out.</summary>
 [SpoEntity("aa300ee5-58b6-4837-80ff-8c819f5da5cf")]
 public partial class LjShipper : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Carrier { get; set; } = "";
-    [SpoField(2)] public partial bool Active { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Carrier { get => field; set => SetPropertyValue(nameof(Carrier), ref field, value); } = "";
+    [SpoField(2)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
 
     [SpoGlobalFilter("active")]
     public static SpoFilter OnlyActive { get; } = SpoFilter.FromLambda<LjShipper>(s => s.Active);

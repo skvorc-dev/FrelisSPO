@@ -15,11 +15,11 @@ public sealed class ValueTypeGenerationTests
     private const string Entities = @"
 [SpoEntity(""3f2504e0-4f89-11d3-9a0c-0305e82c3801"")] public partial class Customer : SPOLiteObject<System.Guid>
 {
-    [SpoField(1), SpoMaxLength(100)] public partial string Name { get; set; } = """";
+    [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = """";
     [SpoField(7)] public partial Address ShipTo { get; set; }
     [SpoField(8), SpoColumn(""Bill"")] public partial Address? BillTo { get; set; }
     [SpoField(9)] public partial Geo? Place { get; set; }
-    [SpoField(10)] public partial int Last { get; set; }
+    [SpoField(10)] public int Last { get => field; set => SetPropertyValue(nameof(Last), ref field, value); }
 }
 [SpoEntity(""3f2504e0-4f89-11d3-9a0c-0305e82c3802"")] public partial class Supplier : SPOLiteObject<System.Guid>
 {
@@ -61,11 +61,11 @@ public sealed class ValueTypeGenerationTests
         var customer = TreeOf(GeneratorHarness.Run(Usings + Types + Entities), "Customer");
 
         // Lite level: Id is slot 0, Name 1, ShipTo 2 to 4, BillTo 5 to 7, Place 8 to 10, Last 11; the slots after the class's own: 12.
-        Assert.Contains("SetPropertyValue(1, nameof(Name)", customer, StringComparison.Ordinal);
+        Assert.Contains("case nameof(Name): return 1;", customer, StringComparison.Ordinal);
         Assert.Contains("SpoValueChanging(2, nameof(ShipTo)", customer, StringComparison.Ordinal);
         Assert.Contains("SpoValueChanging(5, nameof(BillTo)", customer, StringComparison.Ordinal);
         Assert.Contains("SpoValueChanging(8, nameof(Place)", customer, StringComparison.Ordinal);
-        Assert.Contains("SetPropertyValue(11, nameof(Last)", customer, StringComparison.Ordinal);
+        Assert.Contains("case nameof(Last): return 11;", customer, StringComparison.Ordinal);
         Assert.Contains("const int SpoSlotEnd = 12;", customer, StringComparison.Ordinal);
         // The metadata lists the first slot of each property.
         Assert.Contains("new int[] { 0, 1, 2, 5, 8, 11 }", customer, StringComparison.Ordinal);
@@ -75,11 +75,11 @@ public sealed class ValueTypeGenerationTests
     public void ADerivedClassContinuesAfterTheSlotsOfItsParentsValueType()
     {
         var run = GeneratorHarness.Run(Usings + Types + Entities
-            + "[SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3803\"), SpoMapInheritance(SpoInheritance.ParentTable)] public sealed partial class VipCustomer : Customer { [SpoField(20)] public partial int Rank { get; set; } }");
+            + "[SpoEntity(\"3f2504e0-4f89-11d3-9a0c-0305e82c3803\"), SpoMapInheritance(SpoInheritance.ParentTable)] public sealed partial class VipCustomer : Customer { [SpoField(20)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); } }");
 
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);
-        Assert.Contains("SetPropertyValue(12, nameof(Rank)", TreeOf(run, "VipCustomer"), StringComparison.Ordinal);
+        Assert.Contains("case nameof(Rank): return 12;", TreeOf(run, "VipCustomer"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -216,7 +216,7 @@ finally
 [SpoEntity("4d0c1f8e-2a6b-4c3d-9e7f-5a1b2c3d4e61")]
 public partial class Note : SPOObject<string>
 {
-    [SpoField(2)] public partial string Text { get; set; } = "";
+    [SpoField(2)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 public sealed class SmokeModule : ISpoModule

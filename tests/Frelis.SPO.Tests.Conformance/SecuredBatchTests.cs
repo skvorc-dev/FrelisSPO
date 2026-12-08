@@ -16,17 +16,17 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5b0a7c13-e2d4-4f68-9a31-6c8d1e47b905")]
 public partial class SbDoc : SPOObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Owner { get; set; } = "";
-    [SpoField(2), SpoMaxLength(40)] public partial string Title { get; set; } = "";
-    [SpoField(3), SpoMaxLength(40)] public partial string Secret { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Owner { get => field; set => SetPropertyValue(nameof(Owner), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); } = "";
 }
 
 /// <summary>A document without a version and without soft delete: its deletes are real DELETE statements.</summary>
 [SpoEntity("c7d31f9e-84a2-4b06-b5e8-2f1a96d03c74")]
 public partial class SbLite : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Owner { get; set; } = "";
-    [SpoField(2), SpoMaxLength(40)] public partial string Title { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Owner { get => field; set => SetPropertyValue(nameof(Owner), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
 public sealed class SecuredBatchModule : ISpoModule

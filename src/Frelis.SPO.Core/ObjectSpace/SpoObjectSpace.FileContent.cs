@@ -97,12 +97,12 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         return model.FileStorage is { Stores: not null } storage ? storage : throw FileErrors.Store(SpoFileStoreException.NoStore, string.Empty);
     }
 
-    private SpoFileBase NewStagedFile(Type type, StagedContent staged, string fileName, string mimeType)
+    private SpoFileBase NewStagedFile(Type type, StagedContent staged, string fileName, string mimeType, Action<Tracked>? onCreated = null)
     {
         var kept = false;
         try
         {
-            var file = (SpoFileBase)CreateObject(type);
+            var file = (SpoFileBase)CreateCore(type, key: null, onCreated: onCreated);
             (file.FileName, file.MimeType) = (fileName, mimeType);
             // The store's name is set by the commit, which knows the owner.
             file.SpoSetContent(staged.Size, staged.Sha256, string.Empty);
@@ -218,23 +218,44 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         var into = target as SpoObjectSpace ?? throw new ArgumentException(null, nameof(target));
         var type = file.GetType();
         var storage = into.FileIntake("CopyAsync", type);
-        var (name, mime, size, sha256) = (file.FileName, file.MimeType, file.Size, file.Sha256);
-        StagedContent staged;
-        // Card P1.F5d.11: the copy is staged plain; the commit of the copy encrypts it when its own property says so, under its owner's key.
         var source = await OpenPlainContentAsync(async, file, store, cancellationToken).ConfigureAwait(false);
-        await using (source.ConfigureAwait(false))
+        return await into.NewFileCopyAsync(async, file, storage, source, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The destination keeps a plain staged copy. Its property and owner determine the encryption at commit.
+    private async ValueTask<SpoFileBase> NewFileCopyAsync(bool async, SpoFileBase file, FileStorage storage, Stream source,
+        CancellationToken ct, Action<Tracked>? onCreated = null)
+    {
+        StagedContent? staged = null;
+        string name, mime;
+        try
         {
-            // The name was the application's to change, so it says nothing about the content here; the limits of a store apply at the commit.
-            var description = new FileDescription(string.Empty, Image: file is SpoImage);
-            staged = await FileStaging.StageAsync(source, description, storage.Limits, storage.Staging(into.Model.FileTablePrefix), cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                (name, mime) = (file.FileName, file.MimeType);
+                // FileName can be edited. The bytes determine the content type, and the destination store limits apply at commit.
+                var description = new FileDescription(string.Empty, Image: file is SpoImage);
+                var options = storage.Staging(model.FileTablePrefix);
+                staged = async
+                    ? await FileStaging.StageAsync(source, description, storage.Limits, options, ct).ConfigureAwait(false)
+                    : FileStaging.Stage(source, description, storage.Limits, options, ct);
+            }
+            finally
+            {
+                if (async)
+                    await source.DisposeAsync().ConfigureAwait(false);
+                else
+                    source.Dispose();
+            }
+            if (staged.Size != file.Size || !staged.Sha256.AsSpan().SequenceEqual(file.Sha256))
+                throw FileErrors.Store(SpoFileStoreException.ContentMismatch, file.Store);
         }
-        if (staged.Size != size || !staged.Sha256.AsSpan().SequenceEqual(sha256))
+        catch
         {
-            staged.Dispose();
-            throw FileErrors.Store(SpoFileStoreException.ContentMismatch, store.Name);
+            staged?.Dispose();
+            throw;
         }
-        return into.NewStagedFile(type, staged, name, mime);
+        return NewStagedFile(file.GetType(), staged, name, mime, onCreated);
     }
 
     // The stage-out of a commit (D-90, cards P1.F5d.3 and P1.F5d.5a): behind the saving passes and in front of the transaction. Each new

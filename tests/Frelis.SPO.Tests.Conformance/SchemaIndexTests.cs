@@ -12,7 +12,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("0b6f3a11-7c2d-4e58-9a01-5d2c7e8f9a10")]
 public partial class IxOwner : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>One-to-one on a class with soft delete: an owner has at most one live profile.</summary>

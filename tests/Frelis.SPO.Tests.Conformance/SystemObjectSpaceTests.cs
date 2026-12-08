@@ -16,8 +16,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("6c2d8e3f-9b4a-4f7e-a1d0-3e5f7a9b2d01")]
 public partial class SyDoc : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
-    [SpoField(2)] public partial int Amount { get; set; }
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => GetPropertyValue(nameof(Text), ref field); set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
 /// <summary>A role: its rows decide what users may do, so a commit that changes them tells the security-change sinks.</summary>
@@ -25,7 +25,7 @@ public partial class SyDoc : SPOLiteObject<int>
 [SpoEntity("6c2d8e3f-9b4a-4f7e-a1d0-3e5f7a9b2d02")]
 public partial class SyRole : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Name { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 public sealed class SystemObjectSpaceModule : ISpoModule

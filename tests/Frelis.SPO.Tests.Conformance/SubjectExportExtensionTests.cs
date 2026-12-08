@@ -26,7 +26,7 @@ public partial class ExportFileSubject : SPOBaseObject
 public partial class ExportFileCase : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("ExportFileSubject-Cases")] public partial ExportFileSubject? Subject { get; set; }
-    [SpoField(2), SpoGdpr] public partial string Note { get; set; }
+    [SpoField(2), SpoGdpr] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = null!;
     [SpoField(3), SpoAssociation("ExportFileCase-Scan"), SpoGdpr] public partial SpoFile? Scan { get; set; }
 }
 

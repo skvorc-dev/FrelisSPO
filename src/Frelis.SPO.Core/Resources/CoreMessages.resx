@@ -422,7 +422,7 @@
     <value>The global query filter '{1}' of '{0}' cannot be used (SPO1167): its property returned null or threw an error, it was built for another class, or the class declares the name twice. The model is not activated.</value>
   </data>
   <data name="FieldAccessRequired" xml:space="preserve">
-    <value>A field access denies the field '{1}' of '{0}' (SPO1170): the key, the version and the system fields are always granted, and only a property whose getter the generator implements can be denied for read. Nothing ran.</value>
+    <value>A field access denies the field '{1}' of '{0}' (SPO1170): the key, the version and the system fields are always granted, and only a property with a recognized read guard can be withheld. Nothing ran.</value>
   </data>
   <data name="ModelResolvedTargetMissing" xml:space="preserve">
     <value>The resolver of the data layer '{0}' returned no target (SPO1173).</value>

@@ -16,7 +16,7 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a01")]
 public abstract partial class HfDocument : SPOLiteObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 
     [SpoAssociation("HfLine-Document")] public partial SpoCollection<HfLine> Lines { get; }
 }
@@ -24,20 +24,20 @@ public abstract partial class HfDocument : SPOLiteObject<Guid>
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public partial class HfInvoice : HfDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a03"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HfCorrection : HfInvoice
 {
-    [SpoField(3)] public partial int Delta { get; set; }
+    [SpoField(3)] public int Delta { get => field; set => SetPropertyValue(nameof(Delta), ref field, value); }
 }
 
 /// <summary>A parent-table class with a named global filter of its own.</summary>
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a04"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HfReceipt : HfDocument
 {
-    [SpoField(4)] public partial int Amount { get; set; }
+    [SpoField(4)] public int Amount { get => GetPropertyValue(nameof(Amount), ref field); set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     [SpoGlobalFilter("positive", CanIgnore = true)]
     public static SpoFilter Positive { get; } = SpoFilter.FromLambda<HfReceipt>(x => x.Amount > 0);
@@ -46,13 +46,13 @@ public sealed partial class HfReceipt : HfDocument
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a05"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class HfCredit : HfDocument
 {
-    [SpoField(5), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(5), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5a06")]
 public partial class HfLine : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial int Number { get; set; }
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoField(2), SpoAssociation("HfLine-Document")] public partial HfDocument? Document { get; set; }
 }
@@ -67,13 +67,13 @@ public sealed class HierarchyFilterModule : ISpoModule
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5b01")]
 public abstract partial class HxDocument : SPOObject<Guid>
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("7d3e9a10-5b2c-4e61-9f7a-1c2d3e4f5b02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HxInvoice : HxDocument
 {
-    [SpoField(2)] public partial int Total { get; set; }
+    [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
 public sealed class HierarchyDeletedProbeModule : ISpoModule

@@ -15,16 +15,16 @@ namespace Frelis.SPO.Benchmarks.Comparison.Subjects;
 public partial class SpoCompOrder : SPOLiteObject<int>
 {
     [SpoField(1), SpoColumn("name")]
-    public partial string Name { get; set; } = string.Empty;
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = string.Empty;
 
     [SpoField(2), SpoColumn("category")]
-    public partial string Category { get; set; } = string.Empty;
+    public string Category { get => field; set => SetPropertyValue(nameof(Category), ref field, value); } = string.Empty;
 
     [SpoField(3), SpoColumn("amount")]
-    public partial int Amount { get; set; }
+    public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 
     [SpoField(4), SpoColumn("priority")]
-    public partial int Priority { get; set; }
+    public int Priority { get => field; set => SetPropertyValue(nameof(Priority), ref field, value); }
 
     [SpoAssociation("SpoCompOrder-Lines")]
     public partial SpoCollection<SpoCompOrderLine> Lines { get; }
@@ -37,13 +37,13 @@ public partial class SpoCompOrderLine : SPOLiteObject<int>
     public partial SpoCompOrder Order { get; set; }
 
     [SpoField(2), SpoColumn("sku")]
-    public partial string Sku { get; set; } = string.Empty;
+    public string Sku { get => field; set => SetPropertyValue(nameof(Sku), ref field, value); } = string.Empty;
 
     [SpoField(3), SpoColumn("quantity")]
-    public partial int Quantity { get; set; }
+    public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
 
     [SpoField(4), SpoColumn("unit_price")]
-    public partial int UnitPrice { get; set; }
+    public int UnitPrice { get => field; set => SetPropertyValue(nameof(UnitPrice), ref field, value); }
 }
 
 public sealed class ComparisonSpoModule : ISpoModule

@@ -18,14 +18,14 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("8d3e0b21-5f9c-4a67-b2d4-7c6e1f0a3b01")]
 public partial class LaItem : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(20)] public partial string Code { get; set; } = "";
+    [SpoField(1), SpoMaxLength(20)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
 }
 
 /// <summary>A class without the attribute: its audit times stay required.</summary>
 [SpoEntity("8d3e0b21-5f9c-4a67-b2d4-7c6e1f0a3b02")]
 public partial class LaPlain : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
 /// <summary>A class with a table of its own below a legacy-mapped one.</summary>
@@ -33,7 +33,7 @@ public partial class LaPlain : SPOBaseObject
 [SpoEntity("8d3e0b21-5f9c-4a67-b2d4-7c6e1f0a3b03")]
 public partial class LaSpecial : LaItem
 {
-    [SpoField(2)] public partial string? Note { get; set; }
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
 }
 
 public sealed class LaModule : ISpoModule

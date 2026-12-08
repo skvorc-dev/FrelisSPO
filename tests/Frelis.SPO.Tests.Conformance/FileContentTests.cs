@@ -145,6 +145,65 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CloneCopiesAnImageWithItsOwnKeyAndOwner(bool stored, bool async)
+    {
+        var model = Model();
+        using var seed = Open(model);
+        var original = seed.CreateObject<FoCard>();
+        original.Name = "card";
+        var bytes = Png(3, 2);
+        using var input = new MemoryStream(bytes);
+        var photo = SpoImage.FromStream(seed, input, "photo.png");
+        original.Photo = photo;
+        if (stored)
+            seed.CommitChanges();
+
+        using var reopened = stored ? Open(model) : null;
+        var space = reopened ?? seed;
+        var source = stored ? Assert.IsType<FoCard>(space.GetObjectByKey<FoCard>(original.Id)) : original;
+        var clone = async ? await space.CloneAsync(source) : space.Clone(source);
+        var copy = Assert.IsType<SpoImage>(clone.Photo);
+        Assert.NotEqual(photo.Id, copy.Id);
+        Assert.Equal(("photo.png", "image/png", 3, 2), (copy.FileName, copy.MimeType, copy.Width, copy.Height));
+        Assert.False(main.Content.ContainsKey(copy.Id));
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+
+        Assert.Equal((original.Id.ToString("D"), 2), (source.Photo!.OwnerId, source.Photo.OwnerField));
+        Assert.Equal((clone.Id.ToString("D"), 2), (copy.OwnerId, copy.OwnerField));
+        Assert.Equal(bytes, main.Content[photo.Id]);
+        Assert.Equal(bytes, main.Content[copy.Id]);
+    }
+
+    [ConformanceFact]
+    public async Task CloneDiscardsItsNewObjectsWhenAFileIsCorrupt()
+    {
+        var model = Model();
+        using var space = Open(model);
+        var source = space.CreateObject<FoCard>();
+        source.Name = "card";
+        using var photo = new MemoryStream(Png(3, 2));
+        using var cover = new MemoryStream(Png(4, 2));
+        source.Photo = SpoImage.FromStream(space, photo, "photo.png");
+        source.Cover = SpoImage.FromStream(space, cover, "cover.png");
+        space.CommitChanges();
+        main.Content[source.Cover.Id][^1] ^= 1;
+
+        var error = await Assert.ThrowsAsync<SpoFileStoreException>(() => space.CloneAsync(source));
+
+        Assert.Equal(SpoFileStoreException.ContentMismatch, error.Code);
+        Assert.False(space.IsModified);
+        Assert.Equal(2, main.Content.Count);
+        Assert.Single(await space.Query<FoCard>().ToListAsync());
+    }
+
+    [ConformanceTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task TheCommitStoresTheContentAndTheRowSaysWhere(bool async)

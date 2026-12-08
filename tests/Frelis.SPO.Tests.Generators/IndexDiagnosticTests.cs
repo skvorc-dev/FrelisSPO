@@ -16,10 +16,10 @@ public sealed class IndexDiagnosticTests
     private const string Id2 = "3f2504e0-4f89-11d3-9a0c-0305e82c3302";
 
     private const string Fields = """
-        [SpoField(1)] public partial int Company { get; set; }
-        [SpoField(2), SpoMaxLength(20)] public partial string Series { get; set; } = "";
-        [SpoField(3)] public partial int Year { get; set; }
-        [SpoField(4)] public partial long? Number { get; set; }
+        [SpoField(1)] public int Company { get => field; set => SetPropertyValue(nameof(Company), ref field, value); }
+        [SpoField(2), SpoMaxLength(20)] public string Series { get => field; set => SetPropertyValue(nameof(Series), ref field, value); } = "";
+        [SpoField(3)] public int Year { get => field; set => SetPropertyValue(nameof(Year), ref field, value); }
+        [SpoField(4)] public long? Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
         [SpoField(7), SpoAssociation("Invoice-Customer")] public partial Customer? Customer { get; set; }
         public string Shown => Series;
         """;
@@ -37,7 +37,7 @@ public sealed class IndexDiagnosticTests
         [SpoEntity("{{Id2}}")]
         public partial class Customer : SPOBaseObject
         {
-            [SpoField(1)] public partial string Name { get; set; } = "";
+            [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
         }
         public static class Probe { public static EntityMetadata Get() => Invoice.SpoMetadata; }
         """;

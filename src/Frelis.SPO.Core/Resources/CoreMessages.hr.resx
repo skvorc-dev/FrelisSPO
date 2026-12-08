@@ -422,7 +422,7 @@
     <value>Globalni filtar upita '{1}' klase '{0}' nije upotrebljiv (SPO1167): njegovo svojstvo je vratilo null ili bacilo grešku, izgrađen je za drugu klasu, ili klasa deklarira ime dvaput. Model nije aktiviran.</value>
   </data>
   <data name="FieldAccessRequired" xml:space="preserve">
-    <value>Pristup poljima odbija polje '{1}' od '{0}' (SPO1170): ključ, verzija i sistemska polja uvijek su dodijeljeni, a čitanje se može odbiti samo za svojstvo čiji getter implementira generator. Ništa nije izvršeno.</value>
+    <value>Pristup poljima odbija polje '{1}' od '{0}' (SPO1170): ključ, verzija i sistemska polja uvijek su dodijeljeni, a vrijednost se može uskratiti samo za svojstvo čija metoda čitanja provjerava dozvolu. Ništa nije izvršeno.</value>
   </data>
   <data name="ModelResolvedTargetMissing" xml:space="preserve">
     <value>Razrješivač podatkovnog sloja '{0}' nije vratio cilj (SPO1173).</value>

@@ -21,8 +21,8 @@ public static class RmTrace
 [SpoEntity("6c1e9d2f-8b54-4f30-a627-4d5b6c7d8e01")]
 public partial class RmItem : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int Number { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 
     protected override void AfterConstruction() => RmTrace.Now.Add("AfterConstruction");
 

@@ -30,12 +30,12 @@ public partial class Person : SPOBaseObject
     // D-125: only the entity's own code sets this; the tests use it where an application would have its own method.
     public DateTime OwnCreatedAt { get => CreatedAt; set => CreatedAt = value; }
 
-    [SpoField(1)] public partial string Name { get; set; } = "";
-    [SpoField(2)] public partial int? Age { get; set; }
-    [SpoField(3)][SpoPrecision(18, 4)] public partial decimal Balance { get; set; }
-    [SpoField(4)] public partial Tier Level { get; set; }
-    [SpoField(5)] public partial byte[]? Photo { get; set; }
-    [SpoField(6)] public partial DateTimeOffset Joined { get; set; }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int? Age { get => field; set => SetPropertyValue(nameof(Age), ref field, value); }
+    [SpoField(3)][SpoPrecision(18, 4)] public decimal Balance { get => field; set => SetPropertyValue(nameof(Balance), ref field, value); }
+    [SpoField(4)] public Tier Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
+    [SpoField(5)] public byte[]? Photo { get => field; set => SetPropertyValue(nameof(Photo), ref field, value); }
+    [SpoField(6)] public DateTimeOffset Joined { get => field; set => SetPropertyValue(nameof(Joined), ref field, value); }
 }
 
 [SpoEntity("0a7b9c1d-3e5f-4a6b-8c2d-1f3e5a7b9c22")]

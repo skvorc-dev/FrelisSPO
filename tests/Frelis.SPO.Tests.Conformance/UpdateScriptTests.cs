@@ -13,14 +13,14 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5c1d7a20-91b4-4e3f-8a60-2f4e9d1b7c01")]
 public partial class UpdateNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 [SpoCompanyOwned]
 [SpoEntity("5c1d7a20-91b4-4e3f-8a60-2f4e9d1b7c02")]
 public partial class UpdateCompanyNote : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Text { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 /// <summary>

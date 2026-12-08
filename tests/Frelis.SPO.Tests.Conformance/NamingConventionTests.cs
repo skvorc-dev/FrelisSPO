@@ -12,15 +12,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a2c9e41-0b3d-4f58-9e6a-1d4c8b2f7e90", Table = "media_items")]
 public partial class MediaItem : SPOBaseObject
 {
-    [SpoField(1)] public partial string Title { get; set; } = "";
-    [SpoField(2)] public partial DateTime? LastPlayed { get; set; }
-    [SpoField(3)] public partial int DurationMs { get; set; }
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public DateTime? LastPlayed { get => field; set => SetPropertyValue(nameof(LastPlayed), ref field, value); }
+    [SpoField(3)] public int DurationMs { get => field; set => SetPropertyValue(nameof(DurationMs), ref field, value); }
 }
 
 [SpoEntity("b5d3f118-6e2a-4c7b-8f90-3a1e5d9c2b64")]
 public partial class Album : SPOBaseObject
 {
-    [SpoField(1)] public partial int ReleaseYear { get; set; }
+    [SpoField(1)] public int ReleaseYear { get => field; set => SetPropertyValue(nameof(ReleaseYear), ref field, value); }
 }
 
 [SpoEntity("c1f6a0d7-2b58-4e93-a7c4-9d0e6b3f8a21", Table = "bad name")]
@@ -32,7 +32,7 @@ public partial class BadNamed : SPOBaseObject
 [SpoEntity("d8e4b2a9-5c17-4f06-b3d8-7e2a1c9f5b40", Table = "media_items")]
 public partial class ArchiveEntry : SPOBaseObject
 {
-    [SpoField(1)] public partial string Note { get; set; } = "";
+    [SpoField(1)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 // Two properties that differ only in case: one column under None (SQLite names are case-insensitive) and
@@ -40,8 +40,8 @@ public partial class ArchiveEntry : SPOBaseObject
 [SpoEntity("e9f5c3ba-6d28-4a10-8c4e-0b7f2d1a6e53")]
 public partial class ClashingNames : SPOBaseObject
 {
-    [SpoField(1)] public partial int HTTPServer { get; set; }
-    [SpoField(2)] public partial int HttpServer { get; set; }
+    [SpoField(1)] public int HTTPServer { get => field; set => SetPropertyValue(nameof(HTTPServer), ref field, value); }
+    [SpoField(2)] public int HttpServer { get => field; set => SetPropertyValue(nameof(HttpServer), ref field, value); }
 }
 
 public sealed class MediaModule : ISpoModule
@@ -74,7 +74,7 @@ public partial class CustomColItem : SPOBaseObject
 {
     [SpoField(1)]
     [SpoColumn("CustomColumn")]
-    public partial string Note { get; set; } = "";
+    public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
 }
 
 public sealed class CustomColModule : ISpoModule
@@ -86,8 +86,8 @@ public sealed class CustomColModule : ISpoModule
 [SpoEntity("e1d2c3b4-a5f6-4789-9012-3456789abcde")]
 public partial class ClashingUserNames : SPOBaseObject
 {
-    [SpoField(1)] public partial string UserName { get; set; } = "";
-    [SpoField(2)] public partial string Username { get; set; } = "";
+    [SpoField(1)] public string UserName { get => field; set => SetPropertyValue(nameof(UserName), ref field, value); } = "";
+    [SpoField(2)] public string Username { get => field; set => SetPropertyValue(nameof(Username), ref field, value); } = "";
 }
 
 public sealed class ClashingUserNamesModule : ISpoModule

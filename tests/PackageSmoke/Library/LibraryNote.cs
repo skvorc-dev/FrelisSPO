@@ -9,7 +9,7 @@ namespace SmokeLibrary;
 public partial class LibraryNote : SPOObject<string>
 {
     /// <summary>The text.</summary>
-    [SpoField(2)] public partial string Text { get; set; } = "";
+    [SpoField(2)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
 }
 
 /// <summary>The module of the model library.</summary>

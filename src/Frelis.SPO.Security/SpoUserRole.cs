@@ -26,7 +26,7 @@ internal partial class SpoUserRole : SPOBaseObject
     [SpoKeyOf(nameof(Role))] public partial Guid RoleId { get; }
 
     /// <summary>The company's key, or <see cref="Guid.Empty"/> for every company the user may use.</summary>
-    [SpoField(3)] public partial Guid Company { get; set; }
+    [SpoField(3)] public Guid Company { get => field; set => SetPropertyValue(nameof(Company), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

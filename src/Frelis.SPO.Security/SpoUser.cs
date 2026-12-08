@@ -21,19 +21,19 @@ namespace Frelis.SPO.Security;
 public partial class SpoUser : SPOBaseObject
 {
     /// <summary>The name the user signs in with, as the application wrote it. At most 250 characters.</summary>
-    [SpoField(1), SpoMaxLength(250)] public partial string UserName { get; set; } = "";
+    [SpoField(1), SpoMaxLength(250)] public string UserName { get => field; set => SetPropertyValue(nameof(UserName), ref field, value); } = "";
 
     /// <summary>The name in its comparison form (Unicode form C, upper-cased with the invariant rules); unique per tenant.</summary>
-    [SpoField(2), SpoMaxLength(250)] public partial string NormalizedUserName { get; set; } = "";
+    [SpoField(2), SpoMaxLength(250)] public string NormalizedUserName { get => field; set => SetPropertyValue(nameof(NormalizedUserName), ref field, value); } = "";
 
     /// <summary>The name shown to people, or null. At most 250 characters.</summary>
-    [SpoField(3), SpoMaxLength(250)] public partial string? DisplayName { get; set; }
+    [SpoField(3), SpoMaxLength(250)] public string? DisplayName { get => field; set => SetPropertyValue(nameof(DisplayName), ref field, value); }
 
     /// <summary>Whether the user may be given a context; false ends the user's access.</summary>
-    [SpoField(4)] public partial bool IsActive { get; set; }
+    [SpoField(4)] public bool IsActive { get => field; set => SetPropertyValue(nameof(IsActive), ref field, value); }
 
     /// <summary>A value that changes whenever something about the user's access changes, so a context issued earlier can be told stale.</summary>
-    [SpoField(5)] public partial Guid SecurityStamp { get; set; }
+    [SpoField(5)] public Guid SecurityStamp { get => GetPropertyValue(nameof(SecurityStamp), ref field); set => SetPropertyValue(nameof(SecurityStamp), ref field, value); }
 
     /// <summary>The comparison form of a user name: Unicode form C, then upper case with the invariant rules (D-89).</summary>
     /// <param name="userName">The name as the application wrote it.</param>

@@ -13,7 +13,7 @@ namespace Frelis.SPO.Tests.Unit.Audit;
 [SpoEntity("f15d0001-0000-0000-0000-000000000001")]
 public sealed partial class AuditOffsetSample : SPOBaseObject
 {
-    [SpoField(1)] public partial string Name { get; set; } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
     public void SetAuditTimes(DateTime created, DateTime modified, DateTime? deleted)
     {

@@ -9,19 +9,19 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f601"), SpoTypeName("Business document")]
 public abstract partial class HdDocument : SPOBaseObject
 {
-    [SpoField(1), SpoMaxLength(40)] public partial string Number { get; set; } = "";
+    [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f602"), SpoMapInheritance(SpoInheritance.OwnTable), SpoTypeName("Credit note")]
 public partial class HdCreditNote : HdDocument
 {
-    [SpoField(3), SpoMaxLength(40)] public partial string Reason { get; set; } = "";
+    [SpoField(3), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
 [SpoEntity("4a7b8c10-2d3e-4f50-8a61-b2c3d4e5f603"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class HdPartialCredit : HdCreditNote
 {
-    [SpoField(4)] public partial int Share { get; set; }
+    [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }
 }
 
 public sealed class HierarchyDeclarationModule : ISpoModule

@@ -18,10 +18,10 @@ namespace Frelis.SPO.Security;
 internal partial class SpoSecurityVersion : SPOBaseObject
 {
     /// <summary>The tenant's key, or <see cref="Guid.Empty"/> without tenant mode.</summary>
-    [SpoField(1)] public partial Guid Tenant { get; set; }
+    [SpoField(1)] public Guid Tenant { get => field; set => SetPropertyValue(nameof(Tenant), ref field, value); }
 
     /// <summary>The counter; it only grows.</summary>
-    [SpoField(2)] public partial long Counter { get; set; }
+    [SpoField(2)] public long Counter { get => field; set => SetPropertyValue(nameof(Counter), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

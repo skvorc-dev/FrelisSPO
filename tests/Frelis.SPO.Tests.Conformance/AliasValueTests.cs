@@ -15,15 +15,15 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000001a01")]
 public partial class AvOrder : SPOLiteObject<int>
 {
-    [SpoField(1), SpoPrecision(18, 2)] public partial decimal Total { get; set; }
-    [SpoField(2), SpoPrecision(18, 2)] public partial decimal Tax { get; set; }
-    [SpoField(3), SpoPrecision(18, 2)] public partial decimal? Discount { get; set; }
-    [SpoField(4)] public partial int Units { get; set; }
-    [SpoField(5)] public partial int Bonus { get; set; }
-    [SpoField(6)] public partial int RawQty { get; set; }
-    [SpoField(7)] public partial string Name { get; set; }
-    [SpoField(8)] public partial string? Nickname { get; set; }
-    [SpoField(9)] public partial bool Vip { get; set; }
+    [SpoField(1), SpoPrecision(18, 2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(2), SpoPrecision(18, 2)] public decimal Tax { get => GetPropertyValue(nameof(Tax), ref field); set => SetPropertyValue(nameof(Tax), ref field, value); }
+    [SpoField(3), SpoPrecision(18, 2)] public decimal? Discount { get => field; set => SetPropertyValue(nameof(Discount), ref field, value); }
+    [SpoField(4)] public int Units { get => field; set => SetPropertyValue(nameof(Units), ref field, value); }
+    [SpoField(5)] public int Bonus { get => field; set => SetPropertyValue(nameof(Bonus), ref field, value); }
+    [SpoField(6)] public int RawQty { get => field; set => SetPropertyValue(nameof(RawQty), ref field, value); }
+    [SpoField(7)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
+    [SpoField(8)] public string? Nickname { get => field; set => SetPropertyValue(nameof(Nickname), ref field, value); }
+    [SpoField(9)] public bool Vip { get => field; set => SetPropertyValue(nameof(Vip), ref field, value); }
 
     [SpoAlias] public decimal Net => Total - Tax;
     [SpoAlias] public decimal EffectiveDiscount => Discount ?? 0m;

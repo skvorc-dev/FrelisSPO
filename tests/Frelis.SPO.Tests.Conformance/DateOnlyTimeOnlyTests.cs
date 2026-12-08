@@ -11,10 +11,10 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("5dfa0be0-f528-42b9-8de4-8d9ea445e112")]
 public partial class Visit : SPOBaseObject
 {
-    [SpoField(1)] public partial DateOnly Day { get; set; }
-    [SpoField(2)] public partial TimeOnly Start { get; set; }
-    [SpoField(3)] public partial DateOnly? Planned { get; set; }
-    [SpoField(4)] public partial TimeOnly? Ends { get; set; }
+    [SpoField(1)] public DateOnly Day { get => field; set => SetPropertyValue(nameof(Day), ref field, value); }
+    [SpoField(2)] public TimeOnly Start { get => field; set => SetPropertyValue(nameof(Start), ref field, value); }
+    [SpoField(3)] public DateOnly? Planned { get => field; set => SetPropertyValue(nameof(Planned), ref field, value); }
+    [SpoField(4)] public TimeOnly? Ends { get => field; set => SetPropertyValue(nameof(Ends), ref field, value); }
 }
 
 public sealed class VisitModule : ISpoModule

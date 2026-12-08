@@ -40,7 +40,7 @@ Frelis SPO is not a UI framework, a remote server or a SaaS platform. Those buil
 flowchart TB
     subgraph build["Build time"]
         cls["Entity classes and attributes"] --> gen["Source generator and analyzers"]
-        gen --> meta["Generated metadata, setters, typed readers and writers"]
+        gen --> meta["Generated metadata, special property bodies, typed readers and writers"]
     end
     subgraph start["Startup"]
         meta --> def["Model definition (provider-free)"]
