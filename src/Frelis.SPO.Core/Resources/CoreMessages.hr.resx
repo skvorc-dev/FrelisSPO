@@ -961,4 +961,7 @@
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Za kloniranje objekta klase '{0}' opcija SpoCloneOptions.{1} mora dati valjan ključ koji dodjeljuje aplikacija (SPO1635).</value>
   </data>
+  <data name="InvalidObjectHandle" xml:space="preserve">
+    <value>Ručka objekta nije valjana ili ne označava klasu i ključ u ovom modelu (SPO1633).</value>
+  </data>
 </root>

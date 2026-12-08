@@ -2508,6 +2508,10 @@ Frelis.SPO.Abstractions.Exceptions.SpoKeyTextException.Code.get -> string!
 const Frelis.SPO.Abstractions.Exceptions.SpoKeyTextException.ErrorCode = "SPO1505" -> string!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.IsDisposed.get -> bool
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Query(System.Type! entityType) -> System.Linq.IQueryable!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectHandle(object! entity) -> string!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectHandleAsync(object! entity, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByHandle(string! handle) -> object?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByHandleAsync(string! handle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByKey(System.Type! entityType, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key) -> object?
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByKeyAsync(System.Type! entityType, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.FindObject(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> object?

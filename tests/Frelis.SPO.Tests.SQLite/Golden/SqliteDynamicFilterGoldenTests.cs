@@ -11,6 +11,10 @@ public sealed class SqliteDynamicFilterGoldenTests
     private static readonly Frelis.SPO.Provider.SQLite.SqliteProvider Provider = new();
 
     [Fact]
+    public void ArithmeticAndComputedGroupKeysMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("query-arithmetic", DynamicFilterGolden.RenderArithmetic(Renderer, SqliteDialect.Instance, Provider));
+
+    [Fact]
     public void ScalarFunctionsMatchTheGoldenFile() =>
         GoldenSql.VerifyText("query-functions", DynamicFilterGolden.RenderScalarFunctions(Renderer, SqliteDialect.Instance, Provider));
 

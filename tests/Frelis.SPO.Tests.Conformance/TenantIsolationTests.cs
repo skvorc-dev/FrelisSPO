@@ -85,6 +85,24 @@ public abstract class TenantIsolationTests(ProviderFixture fixture) : Conformanc
     }
 
     [ConformanceFact]
+    public void AHandleCannotResolveTheSameLogicalKeyInAnotherTenant()
+    {
+        var model = Seeded();
+        using var a = Open(model, TenantA);
+        using var b = Open(model, TenantB);
+        var accountA = a.GetObjectByKey<TiAccount>(1)!;
+        var accountB = b.GetObjectByKey<TiAccount>(1)!;
+        var handleA = a.GetObjectHandle(accountA);
+        var handleB = b.GetObjectHandle(accountB);
+        Assert.NotEqual(handleA, handleB);
+        Assert.Equal(handleA, b.GetObjectHandle(accountA));
+        Assert.Null(b.GetObjectByHandle(handleA));
+        Assert.Null(a.GetObjectByHandle(handleB));
+        Assert.Same(accountA, a.GetObjectByHandle(handleA));
+        Assert.Same(accountB, b.GetObjectByHandle(handleB));
+    }
+
+    [ConformanceFact]
     public void QueriesAndFindObjectSeeOnlyTheOwnTenantEvenWithAnOrInTheFilter()
     {
         var model = Seeded();

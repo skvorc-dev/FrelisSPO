@@ -93,6 +93,7 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
             write.CommitChanges();
         }
 
+        string handle;
         using (var space = Open(model))
         {
             var first = space.GetObjectByKey<T>(key);
@@ -104,14 +105,17 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
             Assert.Equal("in memory", space.GetObjectByKey<T>(key)!.Name);
             Assert.Null(space.GetObjectByKey<T>(missing));
 
+            handle = space.GetObjectHandle(first);
             // A soft-deleted row is hidden; an object pending delete is hidden already.
             space.Delete(first);
             Assert.Null(space.GetObjectByKey<T>(key));
+            Assert.Null(space.GetObjectByHandle(handle));
             space.CommitChanges();
         }
 
         using var read = Open(model);
         Assert.Null(read.GetObjectByKey<T>(key));
+        Assert.Null(read.GetObjectByHandle(handle));
     }
 
     private async Task GetByKeyAsync<T>(SpoKeyValue key, SpoKeyValue missing) where T : SPOLiteObject, IApNamed
@@ -165,6 +169,61 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
     public Task GetObjectByKeyAsyncWithALongKey() => GetByKeyAsync<ApLongItem>(5_000_000_000L, 5_000_000_001L);
 
     [ConformanceFact]
+    public async Task ObjectHandlesRoundTripEveryKeyTypeAcrossSpaces()
+    {
+        var model = Model();
+        var handles = new List<string>();
+        await using (var write = Open(model))
+        {
+            SPOLiteObject[] records =
+            [
+                write.CreateObject<ApGuidItem>(GuidKey),
+                write.CreateObject<ApTextItem>("x' OR 1=1 / + | 🚀"),
+                write.CreateObject<ApIntItem>(7),
+                write.CreateObject<ApLongItem>(5_000_000_000L),
+            ];
+            for (var i = 0; i < records.Length; i++)
+            {
+                ((IApNamed)records[i]).Name = "record " + i;
+                handles.Add(await write.GetObjectHandleAsync(records[i]));
+            }
+            Assert.Null(await write.GetObjectByHandleAsync(handles[0]));
+            await write.CommitChangesAsync();
+            for (var i = 0; i < records.Length; i++)
+            {
+                Assert.Matches("^[A-Za-z0-9._-]+$", handles[i]);
+                Assert.Equal(handles[i], write.GetObjectHandle(records[i]));
+                Assert.Same(records[i], await write.GetObjectByHandleAsync(handles[i]));
+            }
+        }
+
+        await using var read = Open(model);
+        for (var i = 0; i < handles.Count; i++)
+        {
+            var found = Assert.IsAssignableFrom<IApNamed>(read.GetObjectByHandle(handles[i]));
+            Assert.Equal("record " + i, found.Name);
+            found.Name = "unsaved";
+            Assert.Same(found, await read.GetObjectByHandleAsync(handles[i]));
+            Assert.Equal("unsaved", found.Name);
+        }
+    }
+
+    [ConformanceFact]
+    public void MalformedTamperedAndForeignObjectHandlesGiveTheSameError()
+    {
+        using var space = Open(Model());
+        var entity = space.CreateObject<ApIntItem>(1);
+        var valid = space.GetObjectHandle(entity);
+        var foreign = SpoObjectHandle.Write(Guid.NewGuid(), null, (SpoKeyValue)"foreign key");
+        foreach (var handle in new[] { "spo9." + valid[5..], valid[..^1], valid + "=", foreign, "untrusted ' OR 1=1" })
+        {
+            var refused = Assert.Throws<SpoObjectSpaceException>(() => space.GetObjectByHandle(handle));
+            Assert.Equal(SpoObjectSpaceException.InvalidObjectHandle, refused.Code);
+            Assert.DoesNotContain(handle, refused.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [ConformanceFact]
     public void GetObjectByKeyRefusesAKeyOfAnotherType()
     {
         using var space = Open(Model());
@@ -182,6 +241,9 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
         await source.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectByKeyAsync<ApIntItem>(2, source.Token));
+        var pending = Assert.Single(space.ModifiedObjects);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectHandleAsync(pending, source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectByHandleAsync(space.GetObjectHandle(pending), source.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.CommitChangesAsync(source.Token));
 
         // Nothing was written, the change is still pending and the next commit saves it.

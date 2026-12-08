@@ -1439,7 +1439,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     // Card P1.F2b.6b: the typed read by key of a hierarchy class, with its type condition; null when there is no row of the class or it is
     // soft-deleted. The row's type column names the class the object is created as.
-    private async ValueTask<SPOLiteObject?> ReadHierarchyByKeyAsync(bool async, EntityInfo info, SpoRowTable rows, SpoKeyValue key, CancellationToken ct)
+    private async ValueTask<SPOLiteObject?> ReadHierarchyByKeyAsync(bool async, EntityInfo info, SpoRowTable rows, SpoKeyValue key, CancellationToken ct, bool exactClass = false)
     {
         SPOLiteObject? entity = null;
         EntityInfo? concrete = null;
@@ -1450,6 +1450,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         await rowConnection!.ReadRowAsync(async, rows, scoped, row =>
         {
             var of = Dispatch(info, row, reader);
+            if (exactClass && !ReferenceEquals(info, of))
+                return;
             var rawKey = of.Metadata.Rows!.ReadKey(reader, out var isDeleted); // Safe: HasHierarchyRows implies generated row code
             if (!(of.HasSoftDelete && isDeleted))
                 (entity, concrete) = (Materialize(of, reader, IdKey.OfBoxed(rawKey), of.SlotCount, deferLoaded: true), of);
@@ -1584,22 +1586,22 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         }
     }
 
-    private ValueTask<T?> GetCoreAsync<T>(bool async, SpoKeyValue key, CancellationToken ct) where T : class =>
-        CanRetryRead ? GetRetryingAsync<T>(async, key, ct) : GetCoreOnceAsync<T>(async, key, ct);
+    private ValueTask<T?> GetCoreAsync<T>(bool async, SpoKeyValue key, CancellationToken ct, EntityInfo? handleInfo = null) where T : class =>
+        CanRetryRead ? GetRetryingAsync<T>(async, key, ct, handleInfo) : GetCoreOnceAsync<T>(async, key, ct, handleInfo);
 
-    private ValueTask<T?> GetRetryingAsync<T>(bool async, SpoKeyValue key, CancellationToken ct) where T : class =>
-        new(RetryReadAsync(async, "get", ct, () => GetCoreOnceAsync<T>(async, key, ct).AsTask()));
+    private ValueTask<T?> GetRetryingAsync<T>(bool async, SpoKeyValue key, CancellationToken ct, EntityInfo? handleInfo) where T : class =>
+        new(RetryReadAsync(async, "get", ct, () => GetCoreOnceAsync<T>(async, key, ct, handleInfo).AsTask()));
 
-    private async ValueTask<T?> GetCoreOnceAsync<T>(bool async, SpoKeyValue key, CancellationToken ct) where T : class
+    private async ValueTask<T?> GetCoreOnceAsync<T>(bool async, SpoKeyValue key, CancellationToken ct, EntityInfo? handleInfo) where T : class
     {
         ArgumentNullException.ThrowIfNull(key);
         var nested = Enter(CallKind.Read, "GetObjectByKey");
         try
         {
-            ct = BeginCall(nested, ct, async, "GetObjectByKeyAsync");
-            if (SourceFor(typeof(T)) is null)
+            ct = BeginCall(nested, ct, async, handleInfo is null ? "GetObjectByKeyAsync" : "GetObjectByHandleAsync");
+            if (handleInfo is not null || SourceFor(typeof(T)) is null)
                 await EnsureOpenAsync(async, ct);
-            var info = InfoFor(typeof(T));
+            var info = handleInfo ?? InfoFor(typeof(T));
             if (!info.Fits(key))
                 throw new ArgumentException(CoreMessages.ObjectSpaceKeyMismatch(info.Metadata.ClrName), nameof(key));
             CheckReadGranted(info); // D-178 (1): before the identity map and any statement
@@ -1610,8 +1612,19 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 return null;
             // D-84, card P1.F2b.5: a tracked object of another class of the hierarchy under this key is "not found" for this class.
             if (map.TryGetValue((info.Identity, key), out var existing))
-                return existing.PendingDelete ? null : existing.Entity as T;
-            var read = await ReadByKeyAsync(async, info, key, ct);
+            {
+                if (existing.PendingDelete || (handleInfo is not null && !ReferenceEquals(info, existing.Info)))
+                    return null;
+                if (handleInfo is null)
+                    return existing.Entity as T;
+                // A tracked row may have been included while deleted or may no longer pass the read filter.
+                if (!await HandleRowIsVisibleAsync(async, info, key, existing, ct))
+                    return null;
+                if (model.AuditReadTable is not null && Audit.AuditEntryBuilder.KeyTextOf(info, existing.Entity) is { } existingKeyText)
+                    await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [existingKeyText], ct);
+                return existing.Entity as T;
+            }
+            var read = await ReadByKeyAsync(async, info, key, ct, storedHandleRead: handleInfo is not null);
             if (read is not null && model.AuditReadTable is not null && Audit.AuditEntryBuilder.KeyTextOf(info, read) is { } readKeyText)
                 await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [readKeyText], ct);
             // D-180: a tracked object was filled when it was loaded; the one read now is filled here.
@@ -1715,7 +1728,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private SchemaTable? KeyedRows(EntityInfo info) => info.CompanySlot >= 0 ? rowScope.KeyedTable(info.Table, null) : null;
 
     // Reads one row by key past the identity map and tracks the new instance; null when there is no row or it is soft-deleted.
-    private async ValueTask<SPOLiteObject?> ReadByKeyAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct)
+    private async ValueTask<SPOLiteObject?> ReadByKeyAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct, bool storedHandleRead = false)
     {
         SPOLiteObject? entity = null;
         CheckLink();
@@ -1727,7 +1740,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         {
             if (ChainHides(info.Identity, key))
                 return null;
-            if (CopyFromChain(info, key, includeNew: true, out var from) is { } copied)
+            if (!storedHandleRead && CopyFromChain(info, key, includeNew: true, out var from) is { } copied)
                 return TrackLoaded(info, copied, key, from);
         }
         // Card P1.F5b.4: nothing of a non-persistent class is stored; only an object some ObjectSpace of the chain holds can be found, or one
@@ -1736,9 +1749,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             return SourceOf(info) is { } source ? await SourceFindAsync(async, info, source, key, ct) : null;
         TraceAs(SpoTraceOperation.Get, info);
         if (remote is not null)
-            return await ReadByKeyRemoteAsync(async, info, key, ct);
+            return await ReadByKeyRemoteAsync(async, info, key, ct, exactClass: storedHandleRead);
         if (info.Levels is not null && HierarchyRowsOf(info) is { } hierarchy)
-            return await ReadHierarchyByKeyAsync(async, info, hierarchy.Keyed, key, ct);
+            return await ReadHierarchyByKeyAsync(async, info, hierarchy.Keyed, key, ct, exactClass: storedHandleRead);
         if (TypedRowsOf(info) is { } rows)
         {
             // D-107: the key and the soft-delete flag are read first; a hidden row creates no instance.
@@ -1765,7 +1778,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             var read = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
             await OpenRowAsync(async, info, read, ct); // D-93, card P1.F16.4
             // D-84, card P1.F2b.5: the row's type column names the class the object is created as.
-            (info, var row) = Concrete(info, read);
+            var (concrete, row) = Concrete(info, read);
+            if (storedHandleRead && !ReferenceEquals(info, concrete))
+                return null;
+            info = concrete;
             // Only an entity that keeps soft delete has the flag; without it a row is found whenever it exists (D-50, D-52).
             if (row is null || (info.HasSoftDelete && row[info.IsDeletedColumn] is true))
                 return null;

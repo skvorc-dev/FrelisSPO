@@ -19,6 +19,7 @@
     <InternalsVisibleTo Include="Frelis.SPO.Provider.SqlServer" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.MiddleTier" />
+    <InternalsVisibleTo Include="Frelis.SPO.MiddleTier" />
     <InternalsVisibleTo Include="Frelis.SPO.MiddleTier.Client" />
   </ItemGroup>
   <ItemGroup>

@@ -44,6 +44,15 @@ internal static class FilterJsonWriter
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    internal static JsonElement WriteComputed(SpoValueExpression expression)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+            new Writer(null, json).ScalarOperand(expression);
+        using var document = JsonDocument.Parse(buffer.ToArray());
+        return document.RootElement.Clone();
+    }
+
     private sealed class Writer(Type? entity, Utf8JsonWriter json)
     {
         public void Node(SpoFilterNode node)
@@ -181,7 +190,7 @@ internal static class FilterJsonWriter
             return items;
         }
 
-        private void ScalarOperand(SpoValueExpression operand)
+        public void ScalarOperand(SpoValueExpression operand)
         {
             json.WriteStartObject();
             switch (operand)
@@ -193,12 +202,24 @@ internal static class FilterJsonWriter
                     json.WriteNull("value");
                     break;
                 case SpoConstantValueExpression literal:
-                    json.WritePropertyName("value");
+                    json.WritePropertyName(literal.StorageType switch
+                    {
+                        Abstractions.Schema.SpoStorageType.Decimal => "decimal",
+                        Abstractions.Schema.SpoStorageType.Double => "double",
+                        Abstractions.Schema.SpoStorageType.Int64 => "long",
+                        _ => "value",
+                    });
                     Value(null, literal.Value!);
                     break;
                 case SpoFunctionValueExpression function:
                     json.WritePropertyName(function.Function.ToString());
                     ScalarOperand(function.Operand);
+                    break;
+                case SpoArithmeticValueExpression arithmetic:
+                    json.WriteStartArray(arithmetic.Operator.ToString());
+                    ScalarOperand(arithmetic.Left);
+                    ScalarOperand(arithmetic.Right);
+                    json.WriteEndArray();
                     break;
                 default:
                     throw SpoQueryNotSupportedException.ForOperator("scalar operand");

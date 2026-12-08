@@ -85,6 +85,22 @@ public abstract class GlobalFilterTests(ProviderFixture fixture) : ConformanceTe
         return builder.Build(NewProvider());
     }
 
+    [ConformanceFact]
+    public void AHandleOfATrackedRowUsesTheReadFilter()
+    {
+        using var space = Open(Model());
+        var visible = space.CreateObject<GfItem>(8);
+        visible.Name = "visible";
+        visible.Active = true;
+        var hidden = space.CreateObject<GfItem>(9);
+        hidden.Name = "hidden";
+        hidden.Active = false;
+        space.CommitChanges();
+
+        Assert.Same(visible, space.GetObjectByHandle(space.GetObjectHandle(visible)));
+        Assert.Null(space.GetObjectByHandle(space.GetObjectHandle(hidden)));
+    }
+
     private ISpoObjectSpace Open(SpoModel model, Guid? tenant = null, string user = "alice") =>
         Db.OpenObjectSpace(model, SpoExecutionContext.Create(b =>
         {

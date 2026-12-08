@@ -200,6 +200,24 @@ internal static class DynamicFilterGolden
         return string.Join("\n", lines);
     }
 
+    public static string RenderArithmetic(SqlRenderer renderer, ISqlDialect dialect, Frelis.SPO.Abstractions.Providers.ISpoProvider provider)
+    {
+        const string hostile = "x' OR 1=1; --";
+        var info = new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<SpoFilterEquivalenceModule>().Build(provider).FindEntity(typeof(EqRow))!;
+        var source = Array.Empty<EqRow>().AsQueryable();
+        string Sql(IQueryable query) => renderer.Select(QueryTranslator.Translate(query.Expression, info, dialect).Query).Text;
+        var filter = SpoFilter.FromLambda<EqRow>(x => (x.Tag - 4) / 3 == -1 && x.Tag % 2 == 0);
+        var predicate = Sql(source.Where(filter).Select(x => x.Tag));
+        Assert.Equal(predicate, Sql(source.Where(SpoFilter.FromJson<EqRow>(filter.ToJson())).Select(x => x.Tag)));
+
+        var projection = Sql(source.Where(x => x.Note!.Trim() == hostile)
+            .Select(x => new { Name = x.Title.ToUpper(), Length = x.Title.Length + 2, Value = x.Tag * 5 }));
+        Assert.DoesNotContain(hostile, projection, StringComparison.Ordinal);
+
+        var groups = Sql(source.GroupBy(x => (int?)x.Moment!.Value.Year).Select(g => new { g.Key, Count = g.Count() }));
+        return string.Join("\n", "arithmetic: " + predicate, "projection: " + projection, "group: " + groups);
+    }
+
     /// <summary>The 10 sorts: the text form and the LINQ form must translate to the same SQL.</summary>
     public static string RenderSorts(SqlRenderer renderer, Frelis.SPO.Abstractions.Providers.ISpoProvider provider)
     {

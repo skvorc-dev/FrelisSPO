@@ -320,7 +320,7 @@ public abstract class SingleResultTests(ProviderFixture fixture) : ConformanceTe
             ("First with default", () => q.FirstOrDefault(new Product())!),
 #pragma warning restore SPO0047
             ("Count after Take with predicate", () => q.Take(2).Count(x => x.Active)),
-            ("First with computed predicate", () => q.First(x => x.Qty + 1 == 3)),
+            ("First with computed predicate", () => q.First(x => checked(x.Qty + 1) == 3)),
         };
         foreach (var (name, run) in cases)
             Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(run).Code);

@@ -55,6 +55,17 @@ var invariantText = key.ToKeyText();
 
 The text conversion supports single-column `Guid`, `string`, `int` and `long` values. It preserves strings exactly and uses invariant numeric and GUID formats. Malformed input, unsupported types and composite keys raise `SpoKeyTextException` (`SPO1505`). `ToString()` remains a diagnostic representation.
 
+### Object handles
+
+Experimental. `GetObjectHandle` formats a registered object's class and canonical key as versioned URL-safe text. In tenant mode the handle includes the tenant component of the stored identity, so repeated IDs in different tenants identify different rows.
+
+```csharp
+var handle = space.GetObjectHandle(invoice);
+var loaded = await anotherSpace.GetObjectByHandleAsync(handle);
+```
+
+Resolving a handle applies the caller's tenant, company, permissions, read filters and soft-delete rules, including when the row is already tracked. A missing or filtered row returns null, including a new object whose key has not been committed. An invalid or foreign-class handle throws `SPO1633` with a message that omits its contents. The same formats work in local and middle-tier ObjectSpaces for the classes each supports.
+
 ### FindObject and pending changes
 
 `FindObject` and `FindObjectAsync` normally match against stored column values. They return the first match by key, skipping objects pending deletion in this ObjectSpace. When a matching row is already tracked, you get that instance with its current in-memory values.

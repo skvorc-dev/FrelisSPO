@@ -40,6 +40,9 @@ internal static class FilterRenderer
         return new Renderer(info, context, dialect, provider, slots, joins, findEntity, hasher).Node(filter.Root);
     }
 
+    internal static SpoValueExpression BindComputed(SpoValueExpression expression, EntityInfo info, ISqlDialect? dialect, string provider) =>
+        new Renderer(info, null, dialect, provider, null, null, null).ScalarOperand(expression);
+
     /// <summary>
     /// The constants of <paramref name="filter"/> in the order the renderer reads them, or null when the filter names a context value: its
     /// predicate depends on the context of each call, so it is never a cached plan.
@@ -284,7 +287,7 @@ internal static class FilterRenderer
             return new SpoExpressionComparisonPredicate(left, op, right);
         }
 
-        private SpoValueExpression ScalarOperand(SpoValueExpression expression)
+        public SpoValueExpression ScalarOperand(SpoValueExpression expression)
         {
             switch (expression)
             {
@@ -297,6 +300,8 @@ internal static class FilterRenderer
                 }
                 case SpoFunctionValueExpression function:
                     return function with { Operand = ScalarOperand(function.Operand) };
+                case SpoArithmeticValueExpression arithmetic:
+                    return arithmetic with { Left = ScalarOperand(arithmetic.Left), Right = ScalarOperand(arithmetic.Right) };
                 case SpoConstantValueExpression:
                     return expression;
                 default:

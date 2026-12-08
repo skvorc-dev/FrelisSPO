@@ -160,6 +160,22 @@ internal sealed class PathCheck
         }
     }
 
+    internal SpoValueExpression ParseComputed(Guid entity, JsonElement expression)
+    {
+        var metadata = RequireRead(entity);
+        ScalarOperand(metadata, expression, 1);
+        if (!exposedTypes.TryGetValue(entity, out var type))
+            throw RemoteError.NotExposed(entity);
+        try
+        {
+            return FilterJsonReader.ReadComputed(type, expression.GetRawText(), filterOptions);
+        }
+        catch (Exception failure) when (failure is SpoFilterSyntaxException or SpoStoredFilterException or ArgumentException)
+        {
+            throw Malformed();
+        }
+    }
+
     // ---- Reads ----
 
     private void Query(SpoRemoteQuery query, bool scalar)
@@ -192,12 +208,26 @@ internal sealed class PathCheck
             foreach (var path in include)
                 IncludePath(metadata, path);
         }
+        var expressions = query.SelectExpressions;
+        if (expressions is not null && (query.Select is null || query.Select.Count != expressions.Count || expressions.All(static e => e is null)))
+            throw Malformed();
         if (query.Select is { } select)
         {
-            if (select.Count is 0)
+            if (select.Count == 0)
                 throw Malformed();
-            foreach (var path in select)
-                MemberPath(metadata, path);
+            for (var i = 0; i < select.Count; i++)
+            {
+                if (expressions?[i] is { } expression)
+                {
+                    if (select[i] is not { Count: 0 })
+                        throw Malformed();
+                    ScalarOperand(metadata, expression, 1);
+                }
+                else
+                {
+                    MemberPath(metadata, select[i]);
+                }
+            }
         }
         if (query.TerminalPath is { } terminalPath)
             AggregatePath(metadata, terminalPath, query.Terminal);
@@ -473,10 +503,18 @@ internal sealed class PathCheck
             case "field":
                 FilterField(entity, Text(member.Value));
                 break;
-            case "value":
+            case "value" or "decimal" or "double" or "long":
                 Scalar(member.Value);
                 break;
             default:
+                if (ScalarFunctions.TryParseArithmetic(member.Name, out _))
+                {
+                    if (member.Value.ValueKind != JsonValueKind.Array || member.Value.GetArrayLength() != 2)
+                        throw Malformed();
+                    foreach (var child in member.Value.EnumerateArray())
+                        ScalarOperand(entity, child, depth + 1);
+                    break;
+                }
                 if (!ScalarFunctions.TryParse(member.Name, out _))
                     throw Malformed();
                 ScalarOperand(entity, member.Value, depth + 1);

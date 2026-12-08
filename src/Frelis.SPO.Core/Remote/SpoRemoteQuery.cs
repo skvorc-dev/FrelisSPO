@@ -32,6 +32,9 @@ internal sealed record SpoRemoteQuery
     /// <summary>Member-path projection: each entry is one path; the answer's <see cref="SpoRemoteRows.Values"/> holds one value per path.</summary>
     public IReadOnlyList<IReadOnlyList<int>>? Select { get; init; }
 
+    /// <summary>Computed values parallel to <see cref="Select"/>; null entries keep the corresponding member path.</summary>
+    public IReadOnlyList<JsonElement?>? SelectExpressions { get; init; }
+
     public bool IncludeDeleted { get; init; }
 
     public bool OnlyDeleted { get; init; }

@@ -203,7 +203,9 @@ internal sealed partial class SpoObjectSpace
             {
                 var column = projection.Columns[i];
                 // A path through a reference reads as null when the reference is missing.
-                values[i] = column.Path.Count > 1 ? row[i].ToClr(SpoWireType.Of(column.Property) with { IsNullable = true }) : row[i].ToClr(column.Property);
+                values[i] = column.ComputedType is { } computed ? row[i].ToClr(computed)
+                    : column.Path.Count > 1 ? row[i].ToClr(SpoWireType.Of(column.Property!) with { IsNullable = true })
+                    : row[i].ToClr(column.Property!);
             }
             results.Add(projection.Build(values));
         }
@@ -479,7 +481,16 @@ internal sealed partial class SpoObjectSpace
     }
 
     // Get by key: null when there is no visible row or it is soft-deleted, as locally.
-    private async Task<SPOLiteObject?> ReadByKeyRemoteAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct)
+    private async Task<SPOLiteObject?> ReadByKeyRemoteAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct, bool exactClass)
+    {
+        var row = await ReadVisibleRowRemoteAsync(async, info, key, ct);
+        if (row is null || (exactClass && !ReferenceEquals(info, row.Info)))
+            return null;
+        var entity = Materialize(row.Info, row, deferLoaded: true);
+        return TrackLoaded(row.Info, entity, key);
+    }
+
+    private async Task<RemoteBoxedRow?> ReadVisibleRowRemoteAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct)
     {
         if (info.KeyColumns.Count != 1)
             throw Refused("a composite key");
@@ -491,10 +502,7 @@ internal sealed partial class SpoObjectSpace
         var boxed = BoxRow(info, answer.Rows[0]);
         if (!info.KeyOf(boxed).Equals(key))
             throw Invalid();
-        if (boxed.Info.HasSoftDelete && boxed[boxed.Info.IsDeletedColumn] is true)
-            return null;
-        var entity = Materialize(boxed.Info, boxed, deferLoaded: true);
-        return TrackLoaded(boxed.Info, entity, key);
+        return boxed.Info.HasSoftDelete && boxed[boxed.Info.IsDeletedColumn] is true ? null : boxed;
     }
 
     // The current row of one stored object, deleted rows included (Reload, the company of a row); null when it is gone or hidden.

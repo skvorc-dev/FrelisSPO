@@ -47,6 +47,23 @@ public abstract class IsolationMatrixTests(ProviderFixture fixture) : Conformanc
             Assert.Null(space.GetObjectByKeyAsync<IxDoc>(s.ForeignCompanyDoc).GetAwaiter().GetResult());
             Assert.Null(space.GetObjectByKey<IxTag>(new SpoKeyValue("tag" + (s.ForeignCompanyDoc))));
         }),
+        new("GetObjectHandle", "formats the object identity held in memory", null, "Formats the class and key without a read."),
+        new("GetObjectByHandle", "a handle resolves within the cell, including for a repeated ID", s =>
+        {
+            using var space = s.User();
+            using var otherCompany = s.Open(s.Tenant, 1 - s.Company);
+            using var otherTenant = s.OtherTenant();
+            var own = space.GetObjectByKey<IxDoc>(s.OwnIds[0])!;
+            var companyDoc = otherCompany.GetObjectByKey<IxDoc>(s.ForeignCompanyDoc)!;
+            var tenantDoc = otherTenant.GetObjectByKey<IxDoc>(s.OwnIds[0])!;
+            var handle = space.GetObjectHandleAsync(own).GetAwaiter().GetResult();
+
+            Assert.Same(own, space.GetObjectByHandle(handle));
+            Assert.Null(space.GetObjectByHandle(otherTenant.GetObjectHandle(tenantDoc)));
+            Assert.Null(space.GetObjectByHandleAsync(otherCompany.GetObjectHandle(companyDoc)).GetAwaiter().GetResult());
+            Assert.Equal(SpoObjectSpaceException.InvalidObjectHandle,
+                Assert.Throws<SpoObjectSpaceException>(() => space.GetObjectByHandle(HostileKeys[1])).Code);
+        }),
         new("GetObjectsByKey", "a list with foreign and hostile keys gives the own rows only", s =>
         {
             using var space = s.User();

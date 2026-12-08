@@ -185,6 +185,20 @@ public abstract class CompanyModeTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public void AHandleFollowsTheReadersActiveCompanySet()
+    {
+        var model = Seeded(tenantMode: true);
+        using var a = Open(model, CompanyA);
+        using var b = Open(model, CompanyB);
+        using var both = Open(model, CompanyA, CompanyB);
+        var invoiceB = b.GetObjectByKey<CmInvoice>(11)!;
+        var handle = b.GetObjectHandle(invoiceB);
+        Assert.Null(a.GetObjectByHandle(handle));
+        Assert.Same(invoiceB, b.GetObjectByHandle(handle));
+        Assert.Equal(11, Assert.IsType<CmInvoice>(both.GetObjectByHandle(handle)).Id);
+    }
+
+    [ConformanceFact]
     public void CountAnySumGroupByAndPagingCoverTheActiveCompaniesOnly()
     {
         var model = Seeded();

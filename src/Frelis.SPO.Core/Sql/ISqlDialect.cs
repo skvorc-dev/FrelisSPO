@@ -91,8 +91,14 @@ internal interface ISqlDialect : ISpoSchemaDialect
         SpoArithmeticOperator.Add => $"({left} + {right})",
         SpoArithmeticOperator.Subtract => $"({left} - {right})",
         SpoArithmeticOperator.Multiply => $"({left} * {right})",
+        SpoArithmeticOperator.Divide => $"({left} / {right})",
+        SpoArithmeticOperator.Remainder => $"({left} % {right})",
         _ => throw new ArgumentOutOfRangeException(nameof(op), op, null),
     };
+
+    /// <summary>Whether the two stored operands have an exact arithmetic representation for this operator.</summary>
+    bool SupportsArithmetic(SpoArithmeticOperator op, SchemaColumn left, SchemaColumn right) =>
+        op != SpoArithmeticOperator.Remainder || (left.StorageType != SpoStorageType.Double && right.StorageType != SpoStorageType.Double);
 
     /// <summary>Unary negation (<c>-</c>) of an already-rendered SQL value expression (card P1.F5e.2b).</summary>
     string Negate(string operand) => $"(-({operand}))";

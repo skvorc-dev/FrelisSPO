@@ -95,8 +95,13 @@ internal sealed class Projection
     /// <summary>Parses a selector, compiling it once per shape of the selector for each entity (S-35).</summary>
     /// <remarks>A field read through references (<c>x.Customer.Name</c>, card P1.F18.2) needs <paramref name="joins"/> and
     /// <paramref name="findEntity"/>; it must be read as a nullable type, since a missing reference reads as null.</remarks>
-    public static Projection Parse(LambdaExpression lambda, EntityInfo info, List<SpoReferenceJoin>? joins = null, Func<Type, EntityInfo?>? findEntity = null, QueryTranslator? translator = null) =>
-        WithJoins(info.Projections.GetOrCreate(ProjectionShape.Of(lambda), () => Compile(lambda, info, findEntity, translator)), joins);
+    public static Projection Parse(LambdaExpression lambda, EntityInfo info, List<SpoReferenceJoin>? joins = null, Func<Type, EntityInfo?>? findEntity = null, QueryTranslator? translator = null)
+    {
+        var shape = ProjectionShape.Of(lambda);
+        var projection = shape.Cacheable ? info.Projections.GetOrCreate(shape, () => Compile(lambda, info, findEntity, translator))
+            : Compile(lambda, info, findEntity, translator);
+        return WithJoins(projection, joins);
+    }
 
     // A projection over reference paths brings the joins it reads; they join the query's, once per path, parents first.
     private static Projection WithJoins(Projection projection, List<SpoReferenceJoin>? joins)
@@ -162,6 +167,9 @@ internal sealed class Projection
 
         Expression Column(Expression e)
         {
+            if (translator is not null && sources.Length == 1 && translator.ComputedExpression(e, sources[0].Parameter) is { } computed)
+                return ReadComputed(e.Type, computed);
+
             // SpoFilterContext.RowTenant (card P1.F10.10): the hidden tenant column of the stored table, read as a Guid.
             if (e is MemberExpression { Expression: null, Member: var marker } && marker.DeclaringType == typeof(Frelis.SPO.Abstractions.Query.SpoFilterContext)
                 && marker.Name == nameof(Frelis.SPO.Abstractions.Query.SpoFilterContext.RowTenant))
@@ -202,6 +210,28 @@ internal sealed class Projection
                 canReadTyped = false; // the typed reader trusts the column's own nullability; the boxed row reads a NULL as null
             }
             return ReadColumn(side, m.Name, e.Type, e);
+        }
+
+        Expression ReadComputed(Type resultType, SpoValueExpression computed)
+        {
+            var schema = Sql.SqlRenderer.SchemaOfExpression(sources[0].Info.Table, computed);
+            if (schema.StorageType != QueryTranslator.StorageTypeOf(resultType)
+                || (schema.IsNullable && resultType.IsValueType && Nullable.GetUnderlyingType(resultType) is null))
+                throw SpoQueryNotSupportedException.ForOperator("Select");
+            var position = exprLists[0].IndexOf(computed);
+            if (position < 0)
+            {
+                position = names[0].Count;
+                var name = "$function:" + position.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                names[0].Add(name);
+                schemas[0].Add(schema with { Name = name });
+                exprLists[0].Add(computed);
+                converters[0].Add(static value => value);
+            }
+            current = names[0][position];
+            hasExpressions = true;
+            canReadTyped = false;
+            return Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(final ? position : 0)), resultType);
         }
 
         Expression WholeValue(int side, string propertyName, Type resultType, Expression e)

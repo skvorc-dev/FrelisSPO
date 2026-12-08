@@ -305,7 +305,7 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
             ("ToUpper", () => q.Where(x => x.Name.ToUpper(System.Globalization.CultureInfo.InvariantCulture) == "ALPHA").ToList()),
             ("culture-insensitive comparison", () => q.Where(x => x.Name.StartsWith("a", StringComparison.OrdinalIgnoreCase)).ToList()),
             ("column comparison of two stored forms", () => q.Where(x => x.Qty < x.Weight).ToList()),
-            ("arithmetic", () => q.Where(x => x.Qty + 1 == 3).ToList()),
+            ("arithmetic", () => q.Where(x => checked(x.Qty + 1) == 3).ToList()),
             ("GroupBy", () => q.GroupBy(x => x.Active).ToList()),
             ("Where after Take", () => q.Take(2).Where(x => x.Active).ToList()),
             ("OrderBy after Skip", () => q.Skip(1).OrderBy(x => x.Qty).ToList()),

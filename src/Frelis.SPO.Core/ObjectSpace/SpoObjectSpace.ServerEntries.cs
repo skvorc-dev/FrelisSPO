@@ -26,8 +26,10 @@ namespace Frelis.SPO.Core.ObjectSpace;
 /// rows and a signed continuation (card P1.F26.17).</param>
 /// <param name="Select">The member paths of a projection (card P1.F26.18): the answer carries one value per path and row, in this order, and no
 /// entities. A path is a field of the class or references and then a field, as in <paramref name="Sort"/>.</param>
+/// <param name="SelectExpressions">Computed values parallel to the selected paths, or null for a projection of paths alone.</param>
 internal sealed record ServerQuery(Guid Entity, SpoFilter? Filter, IReadOnlyList<SpoRemoteSort>? Sort, int? Skip, int? Take, bool IncludeDeleted, bool OnlyDeleted,
-    IReadOnlyList<IReadOnlyList<string>>? Include = null, int? RowBudget = null, ServerCursor? Cursor = null, IReadOnlyList<IReadOnlyList<int>>? Select = null);
+    IReadOnlyList<IReadOnlyList<string>>? Include = null, int? RowBudget = null, ServerCursor? Cursor = null, IReadOnlyList<IReadOnlyList<int>>? Select = null,
+    IReadOnlyList<SpoValueExpression?>? SelectExpressions = null);
 
 /// <summary>The cursor side of a keyset page a server ObjectSpace answers (card P1.F26.17).</summary>
 /// <param name="After">The cursor of the previous page, or null for the first page.</param>
@@ -133,9 +135,35 @@ internal sealed partial class SpoObjectSpace
         // A projection reads the columns of its paths only (card P1.F26.18). Over a class of a hierarchy the columns are those of the class's view,
         // read through its tables as a local Select reads them (card P1.F26.23): the renderer joins only the tables the columns need.
         List<string>? columns = null;
+        List<SpoValueExpression?>? selectExpressions = null;
         if (request.Select is { } select)
-            columns = [.. select.Select(path => SortColumn(info, path, joins))];
-        var query = new SpoQuery(info.Table, where, ordering, ordered ? request.Skip : null, ordered ? request.Take : null, columns);
+        {
+            columns = new List<string>(select.Count);
+            if (request.SelectExpressions is { } computed)
+            {
+                if (computed.Count != select.Count)
+                    throw Invalid();
+                selectExpressions = new List<SpoValueExpression?>(computed.Count);
+            }
+            for (var i = 0; i < select.Count; i++)
+            {
+                if (request.SelectExpressions?[i] is { } expression)
+                {
+                    var bound = FilterRenderer.BindComputed(expression, info, Dialect, model.Provider.Name);
+                    columns.Add("$function:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    selectExpressions!.Add(bound);
+                }
+                else
+                {
+                    columns.Add(SortColumn(info, select[i], joins));
+                    selectExpressions?.Add(null);
+                }
+            }
+        }
+        var query = new SpoQuery(info.Table, where, ordering, ordered ? request.Skip : null, ordered ? request.Take : null, columns)
+        {
+            SelectExpressions = selectExpressions,
+        };
         if (joins.Count > 0)
             query = query with { Alias = QueryTranslator.PathAlias, References = [.. joins] };
         // A sort or a filter over a field the context may not read is the field-access error, before anything runs (card P1.F10.9); for a column

@@ -961,4 +961,7 @@
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Para clonar '{0}', SpoCloneOptions.{1} debe proporcionar una clave válida asignada por la aplicación (SPO1635).</value>
   </data>
+  <data name="InvalidObjectHandle" xml:space="preserve">
+    <value>El identificador del objeto no es válido o no identifica una clase y una clave de este modelo (SPO1633).</value>
+  </data>
 </root>

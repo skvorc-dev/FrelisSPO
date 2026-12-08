@@ -46,6 +46,13 @@ internal sealed record SpoFilterScalarComparison(SpoValueExpression Left, SpoCom
                 Append(function.Operand, text, includeType);
                 text.Append(')');
                 break;
+            case SpoArithmeticValueExpression arithmetic:
+                text.Append(arithmetic.Operator).Append('(');
+                Append(arithmetic.Left, text, includeType);
+                text.Append(", ");
+                Append(arithmetic.Right, text, includeType);
+                text.Append(')');
+                break;
             case SpoConstantValueExpression constant when includeType:
                 text.Append(constant.Value is null ? "@null" : "@value").Append(':').Append(constant.StorageType);
                 break;
@@ -55,12 +62,22 @@ internal sealed record SpoFilterScalarComparison(SpoValueExpression Left, SpoCom
         }
     }
 
-    internal static string? Field(SpoValueExpression expression) => expression switch
+    internal static void CollectFields(SpoValueExpression expression, List<string> fields)
     {
-        SpoColumnValueExpression column => column.Column,
-        SpoFunctionValueExpression function => Field(function.Operand),
-        _ => null,
-    };
+        switch (expression)
+        {
+            case SpoColumnValueExpression column when !fields.Contains(column.Column, StringComparer.Ordinal):
+                fields.Add(column.Column);
+                break;
+            case SpoFunctionValueExpression function:
+                CollectFields(function.Operand, fields);
+                break;
+            case SpoArithmeticValueExpression arithmetic:
+                CollectFields(arithmetic.Left, fields);
+                CollectFields(arithmetic.Right, fields);
+                break;
+        }
+    }
 }
 
 /// <summary>Always true or always false.</summary>

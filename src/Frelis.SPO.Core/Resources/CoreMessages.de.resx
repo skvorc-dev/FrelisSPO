@@ -961,4 +961,7 @@
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Beim Klonen von '{0}' muss SpoCloneOptions.{1} einen gültigen Anwendungsschlüssel liefern (SPO1635).</value>
   </data>
+  <data name="InvalidObjectHandle" xml:space="preserve">
+    <value>Das Objekthandle ist ungültig oder bezeichnet keine Klasse und keinen Schlüssel in diesem Modell (SPO1633).</value>
+  </data>
 </root>

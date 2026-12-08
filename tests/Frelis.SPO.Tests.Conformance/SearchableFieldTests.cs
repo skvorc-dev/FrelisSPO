@@ -234,6 +234,7 @@ public abstract class SearchableFieldTests(ProviderFixture fixture) : Conformanc
             () => space.Query<SrchPerson>().Where(p => p.Email!.Contains("a")).ToList(),
             () => space.Query<SrchPerson>().Where(p => string.Compare(p.Email, "a") > 0).ToList(),
             () => space.Query<SrchPerson>().Where(p => p.Badge > 3).ToList(),
+            () => space.Query<SrchPerson>().Where(p => p.Badge + 1 > 3).ToList(),
             () => space.Query<SrchPerson>().OrderBy(p => p.Email).ToList(),
             () => space.Query<SrchPerson>().GroupBy(p => p.Email).Select(g => g.Key).ToList(),
             () => space.Query<SrchPerson>().Select(p => p.Email).ToList(),

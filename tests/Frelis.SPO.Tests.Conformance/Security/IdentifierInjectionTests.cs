@@ -187,7 +187,7 @@ public abstract class IdentifierInjectionTests(ProviderFixture fixture) : Confor
     public void OrderByOnArithmeticIsRejected()
     {
         using var space = OpenSeeded();
-        AssertOrderingRejected(q => q.OrderBy(x => x.Qty + 1), space);
+        AssertOrderingRejected(q => q.OrderBy(x => checked(x.Qty + 1)), space);
     }
 
     [ConformanceFact]
@@ -201,7 +201,7 @@ public abstract class IdentifierInjectionTests(ProviderFixture fixture) : Confor
     public void ThenByOnComputedValueIsRejected()
     {
         using var space = OpenSeeded();
-        AssertOrderingRejected(q => q.OrderBy(x => x.Qty).ThenBy(x => x.Name.Length + 1), space);
+        AssertOrderingRejected(q => q.OrderBy(x => x.Qty).ThenBy(x => checked(x.Name.Length + 1)), space);
     }
 
     [ConformanceFact]

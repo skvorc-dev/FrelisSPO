@@ -638,6 +638,7 @@ Frelis.SPO.Core.Files.SpoFileStorageBuilder.AddFileSystem(System.Enum! value, st
 const Frelis.SPO.Core.Model.SpoModelException.FileFolderLinksOut = "SPO1624" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.FileFoldersNest = "SPO1623" -> string!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileMaintenanceRefused = "SPO1626" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.InvalidObjectHandle = "SPO1633" -> string!
 Frelis.SPO.Core.Files.SpoFileStorageBuilder.UseScanner(Frelis.SPO.Abstractions.Files.ISpoFileScanner! scanner) -> Frelis.SPO.Core.Files.SpoFileStorageBuilder!
 const Frelis.SPO.Core.Model.SpoModelException.FileOwnerCompanyOwned = "SPO1629" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.FileOwnerFiltered = "SPO1630" -> string!

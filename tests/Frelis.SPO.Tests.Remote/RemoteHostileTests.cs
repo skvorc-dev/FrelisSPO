@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -208,6 +209,18 @@ public abstract class RemoteHostileTests(ProviderFixture fixture) : ConformanceT
             {
                 Entity = DocId, Terminal = SpoRemoteTerminal.Max, TerminalPath = path,
             }), context), s.AssertNoLeak, Malformed, PathRefused, Limit);
+        }
+        foreach (var expression in new[]
+        {
+            """{"Length":{"field":"Name); DROP TABLE IxDoc; --"}}""",
+            """{"Add":[{"field":"Amount"},{"value":"0 OR 1=1"}]}""",
+            """{"unregistered_function":{"field":"Name"}}""",
+            """{"Add":[{"field":"Amount"},{"value":1},{"value":2}]}""",
+        })
+        {
+            using var json = JsonDocument.Parse(expression);
+            var query = new SpoRemoteQuery { Entity = DocId, Select = [[]], SelectExpressions = [json.RootElement] };
+            RemoteWire.Refused(await Send(query), s.AssertNoLeak, Malformed, PathRefused, Limit);
         }
         foreach (var name in HostileNames.Append("Name").Append("Tags.Docs.Tags"))
             RemoteWire.RefusedAt("include " + name, await Send(new SpoRemoteQuery { Entity = DocId, Include = [[name]] }), s.AssertNoLeak, Malformed, PathRefused);

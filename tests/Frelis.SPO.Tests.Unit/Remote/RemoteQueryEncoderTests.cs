@@ -249,7 +249,9 @@ public sealed class RemoteQueryEncoderTests
         var anonymous = Plan(Orders.Select(x => new { x.Rank, Name = x.Customer!.Name, x.Due, Again = x.Rank }));
         Assert.Equal(3, anonymous.Query.Select!.Count);
         Assert.Equal([OrderField("Customer"), Number(RqCustomer.SpoMetadata, "Name")], anonymous.Query.Select[1]);
-        Assert.Equal(typeof(string), anonymous.Projection!.Columns[1].Property.ClrType);
+        var property = anonymous.Projection!.Columns[1].Property;
+        Assert.NotNull(property);
+        Assert.Equal(typeof(string), property.ClrType);
         var row = anonymous.Projection.Build([3, null, null]);
         Assert.Equal(3, row!.GetType().GetProperty("Rank")!.GetValue(row));
         Assert.Equal(3, row.GetType().GetProperty("Again")!.GetValue(row));
@@ -261,9 +263,9 @@ public sealed class RemoteQueryEncoderTests
     }
 
     [Fact]
-    public void AProjectionOfAnythingButFieldsIsRefused()
+    public void UnsupportedProjectionExpressionsAreRefused()
     {
-        Assert.Equal("SPO1013", Code(() => Encode(Orders.Select(x => x.Rank + 1))));
+        Assert.Equal("SPO1013", Code(() => Encode(Orders.Select(x => checked(x.Rank + 1)))));
         Assert.Equal("SPO1013", Code(() => Encode(Orders.Select(x => x.Display))));
         Assert.Equal("SPO1013", Code(() => Encode(Orders.Select(x => x.Customer))));
         Assert.Equal("SPO1013", Code(() => Encode(Orders.Select(x => new { x.Lines }))));

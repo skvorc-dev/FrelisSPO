@@ -34,6 +34,19 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken);
 
+    /// <summary>Formats the class and canonical key of a registered persistent object as a stable URL-safe handle.</summary>
+    string GetObjectHandle(object entity) => throw new NotSupportedException();
+
+    /// <summary>Formats a registered persistent object's handle, observing cancellation before reading its key.</summary>
+    Task<string> GetObjectHandleAsync(object entity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>Gets the visible object identified by a handle, or null when the row is missing or filtered.</summary>
+    [UnsupportedOSPlatform("browser")]
+    object? GetObjectByHandle(string handle) => throw new NotSupportedException();
+
+    /// <summary>Asynchronously gets the visible object identified by a handle, or null when the row is missing or filtered.</summary>
+    Task<object?> GetObjectByHandleAsync(string handle, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>Finds the first match for a filter over a registered runtime CLR type.</summary>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     object? FindObject(Type entityType, Query.SpoFilter filter);

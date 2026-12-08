@@ -208,7 +208,7 @@ public sealed class SpoFilterTests
             "Equals" => F(x => x.Title.Equals("a")),
             "Length" => F(x => (x.Note ?? x.Title).Length == 1),
             "Count" => F(x => new[] { 1 }.Count(r => r == x.Rank) > 0),
-            "GreaterThan" => F(x => x.Customer != null && x.Customer.Id != Key && x.Rank > x.Title.Length + 1),
+            "GreaterThan" => F(x => x.Customer != null && x.Customer.Id != Key && x.Rank > checked(x.Title.Length + 1)),
             "Equal" => F(x => x.Title == (string?)SpoFilterContext.Item<object>("k")),
             _ => F(x => x.Title == SpoFilterContext.UserId + "x"),
         });

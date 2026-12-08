@@ -556,12 +556,13 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             var exprOrdering = new SpoOrdering("$expr:" + aliasName, descending) { Expression = expr };
             return call.Arguments.Count == 3 && CollationOf(call, exprSchema) is { } exprCollation ? exprOrdering with { Collation = exprCollation } : exprOrdering;
         }
-        if (resolver is null && FunctionExpression(lambda.Body, lambda.Parameters[0]) is { } function)
+        if (resolver is null && ComputedExpression(lambda.Body, lambda.Parameters[0]) is { } computed)
         {
-            var schema = SqlRenderer.SchemaOfExpression(info.Table, function);
+            var schema = SqlRenderer.SchemaOfExpression(info.Table, computed);
+            var operation = ComputedOperator(computed);
             if (!Orderable(dialect, schema))
-                throw SpoQueryNotSupportedException.ForColumn(function.Function.ToString(), TypeName(schema));
-            var functionOrdering = new SpoOrdering("$function:" + function.Function, descending) { Expression = function };
+                throw SpoQueryNotSupportedException.ForColumn(operation, TypeName(schema));
+            var functionOrdering = new SpoOrdering("$function:" + operation, descending) { Expression = computed };
             return call.Arguments.Count == 3 && CollationOf(call, schema) is { } functionCollation
                 ? functionOrdering with { Collation = functionCollation }
                 : functionOrdering;
@@ -836,6 +837,50 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     internal SpoValueExpression TranslateValueExpression(Expression e, ParameterExpression x) =>
         TryValueExpression(e, x) ?? throw SpoQueryNotSupportedException.ForOperator(e.NodeType.ToString());
 
+    internal SpoValueExpression? ComputedExpression(Expression expression, ParameterExpression parameter)
+    {
+        if (FunctionExpression(expression, parameter) is { } function)
+            return function;
+        if (expression is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var operand }
+            && Nullable.GetUnderlyingType(expression.Type) == operand.Type)
+            expression = operand;
+        if (expression is not BinaryExpression binary || !ScalarFunctions.IsNumeric(binary.Type)
+            || ScalarFunctions.ArithmeticOperator(binary.NodeType) is not { } op || !Uses(binary, parameter))
+            return null;
+
+        var type = StorageTypeOf(binary.Type);
+        var left = ArithmeticOperand(binary.Left, parameter);
+        var right = ArithmeticOperand(binary.Right, parameter);
+        if (ScalarFunctions.Promote(left.StorageType, right.StorageType) != type)
+            throw SpoQueryNotSupportedException.ForOperator(binary.NodeType.ToString());
+        return new SpoArithmeticValueExpression(op, left, right, type) { CheckStorage = true };
+    }
+
+    private SpoValueExpression ArithmeticOperand(Expression expression, ParameterExpression parameter)
+    {
+        ScalarFunctions.RequireArithmeticConversions(expression);
+        if (ComputedExpression(expression, parameter) is { } computed)
+            return computed;
+        if (Uses(expression, parameter))
+        {
+            if (Column(expression, parameter) is { Index: >= 0, Property.EnumUnderlyingType: null } column
+                && SchemaOf(column) is { } schema && ScalarFunctions.IsNumeric(schema.StorageType))
+                return new SpoColumnValueExpression(schema.Name, schema.StorageType);
+        }
+        else if (ScalarFunctions.IsNumeric(expression.Type))
+        {
+            return new SpoConstantValueExpression(Value(expression), StorageTypeOf(expression.Type));
+        }
+        throw SpoQueryNotSupportedException.ForOperator(expression.NodeType.ToString());
+    }
+
+    private static string ComputedOperator(SpoValueExpression expression) => expression switch
+    {
+        SpoFunctionValueExpression unary => unary.Function.ToString(),
+        SpoArithmeticValueExpression arithmetic => arithmetic.Operator.ToString(),
+        _ => throw SpoQueryNotSupportedException.ForOperator("computed value"),
+    };
+
     private SpoFunctionValueExpression? FunctionExpression(Expression expression, ParameterExpression parameter, int depth = 1)
     {
         while (expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } conversion)
@@ -1038,21 +1083,20 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             return SearchComparison(b, leftSearch, b.Right, x);
         if (SearchableOf(b.Right, x) is { } rightSearch)
             return SearchComparison(b, rightSearch, b.Left, x);
-        // Card P1.F5e.2b: a comparison with a value alias (or arithmetic/conditional/coalesce inside a [SpoAlias] body).
-        // Ad-hoc arithmetic written directly in a user Where clause (not inside a range-proved alias) stays refused with SPO1013.
+        // Keep the range-proved arithmetic and conditional/coalesce rules inside a value alias (card P1.F5e.2b).
         var allowExpr = inAlias
             ? ContainsValueExpression(b.Left, x) || ContainsValueExpression(b.Right, x)
             : IsAliasMember(b.Left, x, out _, out _) || IsAliasMember(b.Right, x, out _, out _);
-        var leftFunction = resolver is null ? FunctionExpression(b.Left, x) : null;
-        var rightFunction = resolver is null ? FunctionExpression(b.Right, x) : null;
+        var leftFunction = resolver is not null ? null : inAlias ? FunctionExpression(b.Left, x) : ComputedExpression(b.Left, x);
+        var rightFunction = resolver is not null ? null : inAlias ? FunctionExpression(b.Right, x) : ComputedExpression(b.Right, x);
         var scalar = leftFunction is not null || rightFunction is not null;
         if (allowExpr || scalar)
         {
             var leftExpr = leftFunction ?? TranslateValueExpression(b.Left, x);
             var rightExpr = rightFunction ?? TranslateValueExpression(b.Right, x);
             if (scalar && (leftExpr.StorageType != rightExpr.StorageType
-                || leftExpr is not (SpoFunctionValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)
-                || rightExpr is not (SpoFunctionValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)))
+                || leftExpr is not (SpoFunctionValueExpression or SpoArithmeticValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)
+                || rightExpr is not (SpoFunctionValueExpression or SpoArithmeticValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)))
                 throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
             var opExpr = Operator(b.NodeType, flip: false);
             var ls = SqlRenderer.SchemaOfExpression(info.Table, leftExpr);

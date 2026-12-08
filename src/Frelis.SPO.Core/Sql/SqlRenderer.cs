@@ -116,7 +116,9 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             {
                 var ls = SchemaOfExpression(table, a.Left);
                 var rs = SchemaOfExpression(table, a.Right);
-                var nullable = ls.IsNullable || rs.IsNullable;
+                var mayDivideByZero = a.Operator is SpoArithmeticOperator.Divide or SpoArithmeticOperator.Remainder
+                    && a.Right is not SpoConstantValueExpression { Value: int and not 0 or long and not 0L or double and not 0d or decimal and not 0m };
+                var nullable = ls.IsNullable || rs.IsNullable || mayDivideByZero;
                 if (a.StorageType == SpoStorageType.Decimal && (ls.DecimalFormat == SpoDecimalFormat.ScaledInteger || rs.DecimalFormat == SpoDecimalFormat.ScaledInteger))
                 {
                     var s1 = ls.StorageType == SpoStorageType.Decimal ? (ls.Scale ?? 0) : 0;
@@ -1212,6 +1214,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 {
                     var ls = SchemaOfExpression(scope.Table, a.Left);
                     var rs = SchemaOfExpression(scope.Table, a.Right);
+                    if (a.CheckStorage && !dialect.SupportsArithmetic(a.Operator, ls, rs))
+                        throw SpoQueryNotSupportedException.ForOperator(a.Operator.ToString());
                     if (a.StorageType == SpoStorageType.Decimal && (ls.DecimalFormat == SpoDecimalFormat.ScaledInteger || rs.DecimalFormat == SpoDecimalFormat.ScaledInteger))
                     {
                         if (a.Operator is SpoArithmeticOperator.Add or SpoArithmeticOperator.Subtract)

@@ -78,9 +78,26 @@ var customers = space.Query<Customer>().Where(filter)
     .OrderBy(c => c.Name.ToUpperInvariant()).ToList();
 ```
 
-The functions also work in `SpoFilter.FromLambda` and survive a `ToJson` / `FromJson` round-trip. Function expressions in `SpoFilter.Parse`, projections, computed grouping keys, and keyset sort keys are outside this subset. Protected fields, including searchable ones, are refused with a query error. A function given SQL `NULL` returns `NULL`; a comparison then uses the query’s usual null rules. `Length` counts UTF-16 code units, including trailing spaces. `Trim` uses the .NET whitespace set.
+The functions also work in `SpoFilter.FromLambda` and survive a `ToJson` / `FromJson` round-trip. Function expressions in `SpoFilter.Parse` and keyset sort keys are outside this subset. Protected fields, including searchable ones, are refused with a query error. A function given SQL `NULL` returns `NULL`; a comparison then uses the query’s usual null rules. `Length` counts UTF-16 code units, including trailing spaces. `Trim` uses the .NET whitespace set.
 
 SQLite and the in-memory evaluator use .NET invariant casing. PostgreSQL uses the database locale’s Unicode casing, and SQL Server uses the Windows Latin collation `Latin1_General_100_CI_AS_SC`. Native casing on those providers can vary with locale and Unicode data, so applications should account for differences on characters whose case mappings vary across those implementations. Computed text is compared using the provider’s ordinal or binary collation.
+
+### Arithmetic, projections, and group keys
+
+Experimental and in no tagged build yet. Use `+`, `-`, `*`, `/` and `%` over numeric fields and constants, including ordinary widening where the provider stores the wider type. Integer division truncates toward zero. `double` supports arithmetic through division. Floating-point remainder is refused with `SPO1013`. Native decimal columns use the provider's decimal operations. SQLite text decimals are refused. SQLite scaled-integer decimals support addition, subtraction and multiplication.
+
+```csharp
+var summaries = space.Query<OrderLine>()
+    .Where(line => line.Quantity * 3 > 100)
+    .Select(line => new { Name = line.Name.Trim(), TripleQuantity = line.Quantity * 3 });
+var byYear = space.Query<Order>()
+    .GroupBy(order => order.OrderedAt.Year)
+    .Select(group => new { Year = group.Key, Count = group.Count() });
+```
+
+Functions and numeric expressions are computed on the database in projections. A potentially null value-type result needs a nullable projection or group key. Saved arithmetic filters and computed projections work over the middle tier. Grouping over the wire is refused with `SPO1216`.
+
+A zero divisor produces SQL `NULL` on SQLite and a database error on PostgreSQL or SQL Server under their normal settings. The in-memory predicate refuses a zero divisor with `SPO1013`. A `NULL` operand propagates through SQL arithmetic.
 
 ## C# null semantics
 
@@ -457,7 +474,7 @@ var cards = space.Query<Product>().Select(x => new ProductCard { Title = x.Name,
 Source: `ProjectionTests.SingleColumnProjection`, `AnonymousTypeProjection`, `ConstructorProjectionIntoARecord` and `ObjectInitializerProjection`.
 
 - `Select` comes last, after `Where`, `OrderBy`, `Skip` and `Take`. The target can be a single column, an anonymous type, a record or class built by constructor, or a class built by object initializer. `First`, `Single`, `Count`, `Any` and the async twins work after it (`ProjectionTests.WorksWithSingleResultOperatorsAndAsync`).
-- Every value must be a column of the entity, used as it is (a nullable column can fill a nullable member). Arithmetic, method calls such as `ToUpper()`, properties such as `Length`, nested objects, the entity itself and constants fail with `SPO1013`, because SPO never evaluates part of a query on the client. Only the selected columns are read.
+- Select stored columns and [supported scalar expressions](#arithmetic-projections-and-group-keys) over fields of the entity. A nullable value needs a nullable result. Selectors that return a nested object, the entity itself or a standalone constant fail with `SPO1013`. The database returns the selected values.
 - Results are new instances. They are never tracked and never come from the identity map, so changing one and calling `CommitChanges` writes nothing (`ProjectionTests.ResultsAreNeverTrackedAndSavingWritesNothing`). Values come back through the same stored formats as entities: `Guid`, `DateTime` as UTC, `decimal` with its scale, `DateTimeOffset` with its offset, enums, `bool` and `byte[]` (`ProjectionTests.ValuesReadBackExactlyThroughTheStoredFormats`).
 - A projection reads the database, like `Count`: unsaved changes in the ObjectSpace are not reflected, and an entity pending deletion still appears until the delete is saved (`ProjectionTests.ProjectionReadsTheDatabaseNotPendingChanges`). Soft-deleted rows are hidden unless `IncludeDeleted()` is used.
 
@@ -605,13 +622,13 @@ var report = space.Query<Order>().Where(o => o.Total > 0)
 Source: `GroupByTests` (run on SQLite and PostgreSQL against LINQ-to-objects over the same rows) and `SqlRendererTests.AGroupedQueryIsOneStatementWithGroupByHavingAndAggregateOrdering`.
 
 - **One statement.** The whole query is one `SELECT … GROUP BY … HAVING … ORDER BY …` with parameters; nothing is grouped in memory. `Where` before `GroupBy` is the `WHERE`; `Where` on the group (`g.Key`, `g.Count()`, `g.Sum(x => x.Col)` …) is the `HAVING`.
-- **Keys.** One column (`GroupBy(x => x.Region)`) or several (`GroupBy(x => new { x.A, x.B })`, also a record or object initializer), each read as it is and comparable in SQL (`decimal` on SQLite only with `SpoDecimalFormat.ScaledInteger`). A NULL key is a group of its own, as in LINQ (`GroupByTests.NullKeysFormOneGroupAsInLinq`).
+- **Keys.** One column (`GroupBy(x => x.Region)`) or several (`GroupBy(x => new { x.A, x.B })`, also a record or object initializer), each comparable in SQL (`decimal` on SQLite only with `SpoDecimalFormat.ScaledInteger`). Local queries also group by [supported scalar expressions](#arithmetic-projections-and-group-keys) over entity fields. A NULL key is a group of its own, as in LINQ (`GroupByTests.NullKeysFormOneGroupAsInLinq`).
 - **Result.** `Select` into an anonymous type, a record or an object initializer of keys and of `Count`, `LongCount`, `Sum`, `Min`, `Max` and `Average` over one column each, used as they are, or into one such value. The result types follow LINQ: `Sum` of nothing is `0`, `Min` and `Average` of a column with only NULLs are `null`, an `int` sum that overflows throws `OverflowException` (`GroupByTests.AnAllNullGroupSumsToZeroAndHasNoMinOrAverage`, `AnIntegerSumThatOverflowsAnInt32ThrowsOverflowExceptionAsLinqDoes`). Results are never tracked (`GroupedResultsAreNeverTrackedAndSavingWritesNothing`).
 - **Decimal.** `Average` of a decimal is the exact `SUM` divided by the `COUNT` as `decimal`, as in [Aggregates](#aggregates); because SQL cannot do that division exactly, `Where` or `OrderBy` on such a mean fails with `SPO1013` (`GroupByTests.TheMeanOfADecimalCannotBeFilteredOrOrderedInSql`, `ScaledDecimalGroupsAreExactAndMatchLinq`).
 - **Order and paging.** `OrderBy`, `ThenBy`, `Where` and `Skip`/`Take` work on the group before the `Select`, or on the members of its result after it (`FiltersAndOrderAfterTheSelectUseTheResultMembers`, `OrderByKeysAndAggregatesWithSkipAndTakeMatchLinq`). Without an order the groups come back by key, NULL first, so paging is deterministic. `Where` and `OrderBy` after `Skip` or `Take` fail with `SPO1013` (SQL would filter before paging, LINQ after).
 - **Terminals.** `ToList`, `First`, `FirstOrDefault`, `Single`, `SingleOrDefault`, `Any`, `Count` and `LongCount` (the number of groups), and their async forms (`FirstSingleAnyAndCountOverGroups`, `AsyncTerminalsAgreeWithSync`). Soft-deleted rows are not grouped unless `IncludeDeleted()` comes before `GroupBy` (`SoftDeletedRowsAreNotGroupedUnlessIncluded`).
 - **Values are parameters.** Hostile text in keys, filters and orders stays data (`GroupByTests.HostileKeyValuesStayDataInKeysFiltersAndOrders`).
-- **Refused with `SPO1013`:** enumerating the group (`ToList()`, `First()`, `Select(…)` or `GroupBy(…)` inside a `Select`), `Count` with a predicate, arithmetic on aggregates, the `GroupBy` overloads with an element or result selector, computed keys, `GroupBy` after `Select`, `OrderBy`, `Skip`, `Take`, `Join` or `Include`, `Min`/`Max` of a string, `Sum` of a string, and keys or `Min`/`Max` on columns SQL cannot compare (`GroupByTests.EveryOtherShapeIsRefusedWithSpo1013`, `AKeyThatSqlCannotCompareExactlyIsRefused`).
+- **Refused with `SPO1013`:** enumerating the group (`ToList()`, `First()`, `Select(…)` or `GroupBy(…)` inside a `Select`), `Count` with a predicate, arithmetic on aggregates, the `GroupBy` overloads with an element or result selector, `GroupBy` after `Select`, `OrderBy`, `Skip`, `Take`, `Join` or `Include`, `Min`/`Max` of a string, `Sum` of a string, and keys or `Min`/`Max` on columns SQL cannot compare (`GroupByTests.EveryOtherShapeIsRefusedWithSpo1013`, `AKeyThatSqlCannotCompareExactlyIsRefused`).
 
 ## Showing the SQL
 
@@ -657,10 +674,10 @@ Each of these fails with `SpoQueryNotSupportedException`, code `SPO1013` (see [e
 
 - Ordering `byte[]` columns, ranges and `Contains` over them (equality with `==` and `!=` is supported), and `decimal` columns on SQLite unless stored as `ScaledInteger`, and `DateTimeOffset` columns unless stored as `TextUtc`. Equality on the `decimal` and `DateTimeOffset` columns is rejected too.
 - `Last`, `LastOrDefault`, `ElementAt` and `ElementAtOrDefault` without an explicit order. `Min` and `Max` require supported column types. See [Additional terminals](#additional-terminals) and [Aggregates](#aggregates).
-- `Select` with anything but plain columns, and any operator after `Select` except the single-result and count operators. Source: `ProjectionTests.RejectedShapesFailWithSpo1013`.
+- `Select` with unsupported value expressions, and operators after `Select` outside the supported result and distinct forms (`ProjectionTests.RejectedShapesFailWithSpo1013`).
 - `Distinct` after `Skip` or `Take`, and every `GroupBy` shape not listed under [GroupBy](#groupby). Source: `ProjectionTests.RejectedShapesFailWithSpo1013`, `GroupByTests.EveryOtherShapeIsRefusedWithSpo1013`.
 - A collection in a predicate other than `Any`, `All` and `Count()` (see [Conditions over children](#conditions-over-children-any-all-and-count)), and the reference paths listed under [Reference paths](#reference-paths); comparing the reference itself works, see [Comparing a reference](#comparing-a-reference). Left joins, more than one `Join`, and every join shape other than the one above. See [Join on keys](#join-on-keys).
-- Column-to-column comparisons of different types or stored forms (`x.Qty == x.Rating` with `int` and `long`), arithmetic in predicates, and methods on columns such as `ToUpper()` (same test).
+- Column-to-column comparisons of different types or stored forms (`x.Qty == x.Rating` with `int` and `long`), and arithmetic and method calls outside the [supported scalar expressions](#arithmetic-projections-and-group-keys).
 
 ## Choosing LINQ, a view or raw SQL
 

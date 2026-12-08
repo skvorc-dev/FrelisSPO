@@ -49,6 +49,9 @@ internal static class FilterBuilder
     /// <summary>A stored field read by the lambda: its name, its type without the nullable wrapper, and whether it is a reference (an entity).</summary>
     private sealed record Field(string Name, Type Type, bool IsReference);
 
+    internal static SpoValueExpression? Computed(Expression expression, ParameterExpression parameter, Func<string, ValueTypeMetadata?>? valueTypes) =>
+        new Walker(parameter, valueTypes).Computed(expression);
+
     private sealed class Walker(ParameterExpression x, Func<string, ValueTypeMetadata?>? valueTypes = null, bool inSubtype = false)
     {
         public SpoFilterNode Node(Expression e)
@@ -233,8 +236,8 @@ internal static class FilterBuilder
                 var match = ValueMatch(value, QueryTranslator.Evaluate(other));
                 return b.NodeType == ExpressionType.Equal ? match : new SpoFilterNot(match);
             }
-            var leftFunction = Function(b.Left);
-            var rightFunction = Function(b.Right);
+            var leftFunction = Computed(b.Left);
+            var rightFunction = Computed(b.Right);
             if ((leftFunction ?? rightFunction) is { } function)
             {
                 var leftOperand = leftFunction ?? ScalarOperand(b.Left, function.StorageType);
@@ -289,6 +292,24 @@ internal static class FilterBuilder
                     _ => SpoFilterConstant.FalseNode, // in C# an ordering comparison with null is false
                 }
                 : new SpoFilterComparison(field.Name, op, new SpoFilterLiteral(raw));
+        }
+
+        public SpoValueExpression? Computed(Expression expression)
+        {
+            if (Function(expression) is { } function)
+                return function;
+            if (Strip(expression) is not BinaryExpression binary || !ScalarFunctions.IsNumeric(binary.Type)
+                || ScalarFunctions.ArithmeticOperator(binary.NodeType) is not { } op || !QueryTranslator.Uses(binary, x))
+                return null;
+            ScalarFunctions.RequireArithmeticConversions(expression);
+            var type = QueryTranslator.StorageTypeOf(binary.Type);
+            ScalarFunctions.RequireArithmeticConversions(binary.Left);
+            ScalarFunctions.RequireArithmeticConversions(binary.Right);
+            var left = Computed(binary.Left) ?? ScalarOperand(binary.Left, QueryTranslator.StorageTypeOf(binary.Left.Type));
+            var right = Computed(binary.Right) ?? ScalarOperand(binary.Right, QueryTranslator.StorageTypeOf(binary.Right.Type));
+            if (ScalarFunctions.Promote(left.StorageType, right.StorageType) != type)
+                throw SpoQueryNotSupportedException.ForOperator(binary.NodeType.ToString());
+            return new SpoArithmeticValueExpression(op, left, right, type) { CheckStorage = true };
         }
 
         private SpoFunctionValueExpression? Function(Expression expression, int depth = 1)
