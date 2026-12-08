@@ -656,7 +656,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         return new SpoQueryable<T>(this, typeof(T));
     }
 
-    private EntityInfo QueryableInfo(Type type)
+    internal EntityInfo QueryableInfo(Type type)
     {
         var info = model.FindEntity(type);
         if (info is { IsNonPersistent: true })

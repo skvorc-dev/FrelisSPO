@@ -88,26 +88,30 @@ public sealed class SqlServerOpenFailureDialectTests
     public void ARefusalTheApplicationHasToCorrectStaysTheDriversError(int number) =>
         Assert.Null(SqlServerErrorMap.MapOpenError(SqlServerTestErrors.Create(number)));
 
-    [Fact]
-    public void ANativeWindowsConnectionRefusalIsTransientOnlyAtOpen()
+    [Theory]
+    [InlineData(1225)] // connection refused
+    [InlineData(258)] // the transport timed out before the connection opened
+    public void ANativeTransportFailureIsTransientOnlyAtOpen(int number)
     {
-        var nativeRefusal = SqlServerTestErrors.Create(1225, severity: 20);
-        AssertTransient(SqlServerErrorMap.MapOpenError(nativeRefusal));
-        Assert.Null(SqlServerErrorMap.MapTransientError(nativeRefusal));
+        var nativeFailure = SqlServerTestErrors.Create(number, severity: 20);
+        AssertTransient(SqlServerErrorMap.MapOpenError(nativeFailure));
+        Assert.Null(SqlServerErrorMap.MapTransientError(nativeFailure));
 
-        var invalidLockMode = SqlServerTestErrors.Create(1225, severity: 16);
-        Assert.Null(SqlServerErrorMap.MapOpenError(invalidLockMode));
-        Assert.Null(SqlServerErrorMap.MapTransientError(invalidLockMode));
+        var engineError = SqlServerTestErrors.Create(number, severity: 16);
+        Assert.Null(SqlServerErrorMap.MapOpenError(engineError));
+        Assert.Null(SqlServerErrorMap.MapTransientError(engineError));
     }
 
-    [Fact]
-    public void AZeroNumberCanCarryTheWindowsConnectionRefusalAsItsCause()
+    [Theory]
+    [InlineData(1225)]
+    [InlineData(258)]
+    public void AZeroNumberCanCarryTheNativeTransportFailureAsItsCause(int number)
     {
-        var nativeRefusal = new Win32Exception(1225);
-        var mapped = SqlServerErrorMap.MapOpenError([0], 20, nativeRefusal, nativeRefusal);
+        var nativeFailure = new Win32Exception(number);
+        var mapped = SqlServerErrorMap.MapOpenError([0], 20, nativeFailure, nativeFailure);
 
         Assert.Equal(SpoTransientPhase.BeforeSend, Assert.IsType<SpoTransientException>(mapped).Phase);
-        Assert.Null(SqlServerErrorMap.MapOpenError([0], 20, new Win32Exception(5), nativeRefusal));
+        Assert.Null(SqlServerErrorMap.MapOpenError([0], 20, new Win32Exception(5), nativeFailure));
     }
 
     [Fact]

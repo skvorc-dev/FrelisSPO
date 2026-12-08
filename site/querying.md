@@ -459,6 +459,18 @@ Source: `AggregateTests`, which compares each result with LINQ-to-objects over t
 - Known differences from LINQ, not covered by a test: an `int` `Sum` is checked against the column's type only at the end, so a sum that goes past `int.MaxValue` on the way and comes back inside it is accepted here and throws in LINQ. `Average` of large `long` values may differ in the last digits, because SQLite accumulates in floating point.
 - Like `Count`, an aggregate reads the database. An entity deleted in the ObjectSpace but not yet saved is still counted. Such rows should be left out; that gap is in `Count` and is not fixed by this change.
 
+### Evaluate a filter
+
+Experimental. Use `Evaluate` when you have a `SpoFilter` and need one aggregate. The database applies the same filters, soft-delete rules, tenant and company scope, and field grants as a query. The same calls work over the middle tier for supported queries.
+
+```csharp
+var north = SpoFilter.FromLambda<Sale>(s => s.Region == "north");
+var total = space.Evaluate<Sale, int>(north, q => q.Sum(s => s.Qty));
+var largest = await space.EvaluateAsync(typeof(Sale), SpoAggregate.Max, nameof(Sale.Qty), north, cancellationToken);
+```
+
+The typed expression is one terminal directly on its query parameter. Use `Count()`, `LongCount()`, `Any()`, or `Sum`, `Min`, `Max` or `Average` with a selector. The runtime overload takes a mapped scalar property name for `Sum`, `Min`, `Max` and `Average`, or null for `Count` and `Exists`. It returns the boxed result and requires dynamic code and the mapped property to be available at run time. Both forms use the aggregate and empty-set rules described above.
+
 ## Select into a read-only shape
 
 A projection is an optional, read-only shape for speed: reading a few columns without building the entity. It is not a layer; the business objects remain what the application works with and changes.

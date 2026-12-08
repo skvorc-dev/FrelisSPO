@@ -244,10 +244,10 @@ internal static class Program
             Console.WriteLine($"Names    {string.Join(", ", byNormalizedName.Select(c => c.Name))}");
             var labels = summary.Query<Customer>().Select(c => new { Name = c.Name.Trim(), LabelWidth = c.Name.Length + 2 }).ToList();
             Console.WriteLine($"Labels   {string.Join(", ", labels.Select(c => $"{c.Name} ({c.LabelWidth})"))}");
-            var count = summary.Query<Customer>().Count();
+            var count = summary.Evaluate<Customer, int>(matching, q => q.Count());
             var lines = summary.Query<Customer>().OrderBy(c => c.Name).Select(c => new CustomerLine(c.Name, c.Credit)).ToList();
             Console.WriteLine($"First    {first.Name}, the first Gold customer by name");
-            Console.WriteLine($"Count    {count} customers, soft-deleted ones left out");
+            Console.WriteLine($"Count    {count} visible customers match the filter");
             Console.WriteLine($"Lines    {string.Join("; ", lines.Select(l => $"{l.Name} {l.Credit}"))}");
         }
 

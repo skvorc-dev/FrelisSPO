@@ -96,6 +96,17 @@ public abstract class IsolationMatrixTests(ProviderFixture fixture) : Conformanc
             Assert.StartsWith(s.Prefix, space.FindObject<IxDoc>(x => x.Id == s.OwnIds[0])!.Name, StringComparison.Ordinal);
             Assert.Null(space.FindObject<IxDoc>(x => x.Name == "x" || x.Id > 1000 || x.Number == -1));
         }),
+        new("Evaluate", "filtered aggregates include only rows visible to the cell", s =>
+        {
+            using var space = s.User();
+            var present = SpoFilter.FromLambda<IxDoc>(d => d.Id > 0);
+            var foreignId = s.ForeignCompanyDoc;
+            var foreign = SpoFilter.FromLambda<IxDoc>(d => d.Id == foreignId);
+            Assert.Equal(s.OwnIds.Length, Assert.IsType<int>(space.Evaluate(typeof(IxDoc), SpoAggregate.Count, null, present)));
+            Assert.False(Assert.IsType<bool>(space.EvaluateAsync(typeof(IxDoc), SpoAggregate.Exists, null, foreign, default).GetAwaiter().GetResult()));
+            Assert.Equal(s.OwnIds.Length, space.Evaluate<IxDoc, int>(present, q => q.Count()));
+            Assert.False(space.EvaluateAsync<IxDoc, bool>(foreign, q => q.Any()).GetAwaiter().GetResult());
+        }),
         new("Query", "reads, count, sum, any, grouping and ordering see the cell only; hostile values stay data", s =>
         {
             using var space = s.User();

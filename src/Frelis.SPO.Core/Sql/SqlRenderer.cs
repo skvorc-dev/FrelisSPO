@@ -397,7 +397,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             SpoAggregate.Sum => "SUM",
             SpoAggregate.Min => "MIN",
             SpoAggregate.Max => "MAX",
-            _ => "AVG",
+            SpoAggregate.Average => "AVG",
+            _ => throw new ArgumentOutOfRangeException(nameof(aggregate)),
         };
         var from = dialect.DerivedTable(statement.Select(innerSelect, query, Paged(query)));
         // A decimal average is SUM and COUNT, divided as decimal by the caller: AVG would go through floating point or a database-chosen scale (D-67).

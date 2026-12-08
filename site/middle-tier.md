@@ -98,6 +98,8 @@ The server's model calls `UseMiddleTierRequestLog()`, which adds the request log
 | `GetObjectAsync` | read |  |
 | `FindObject` | read |  |
 | `FindObjectAsync` | read |  |
+| `Evaluate` | read | Runs one scoped query aggregate over a filter. |
+| `EvaluateAsync` | read | Runs one scoped query aggregate over a filter. |
 | `Load` | read |  |
 | `LoadAsync` | read |  |
 | `Where` | read |  |

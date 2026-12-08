@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Frelis.SPO.Core.Query;
 using System.Runtime.CompilerServices;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Query;
@@ -55,6 +56,7 @@ internal sealed partial class SpoObjectSpace
     private abstract class RuntimeAccess
     {
         public abstract IQueryable Query(SpoObjectSpace space);
+        public abstract IQueryable FilteredQuery(SpoObjectSpace space, SpoFilter filter);
         public abstract object? Get(SpoObjectSpace space, SpoKeyValue key);
         public abstract Task<object?> GetAsync(SpoObjectSpace space, SpoKeyValue key, CancellationToken ct);
         public abstract object? Find(SpoObjectSpace space, SpoFilter filter);
@@ -66,6 +68,7 @@ internal sealed partial class SpoObjectSpace
         public RuntimeAccess() { }
 
         public override IQueryable Query(SpoObjectSpace space) => space.Query<T>();
+        public override IQueryable FilteredQuery(SpoObjectSpace space, SpoFilter filter) => space.Query<T>().Where(filter);
         public override object? Get(SpoObjectSpace space, SpoKeyValue key) => space.GetObjectByKey<T>(key);
         public override async Task<object?> GetAsync(SpoObjectSpace space, SpoKeyValue key, CancellationToken ct) =>
             await space.GetObjectByKeyAsync<T>(key, ct).ConfigureAwait(false);

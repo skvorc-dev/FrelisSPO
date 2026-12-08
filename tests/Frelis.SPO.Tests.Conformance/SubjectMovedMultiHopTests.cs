@@ -48,7 +48,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     [ConformanceFact]
     public async Task TwoHopMiddleReferenceMoveResealsDownstreamAndExportIncludesIt()
     {
-        var factory = BuildFactory();
+        using var factory = BuildFactory();
         Guid aliceId, bobId, orderId, shipmentId;
         long versionBefore;
 
@@ -145,7 +145,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     [ConformanceFact]
     public async Task ThreeHopMiddleReferenceMoveAtBothHopsResealsLeafInSameCommit()
     {
-        var factory = BuildFactory();
+        using var factory = BuildFactory();
         Guid aliceId, bobId, charlieId, orderAId, orderCId, shipmentId, packageId;
 
         await using (var space = factory.CreateSystemObjectSpace("seed"))
@@ -256,7 +256,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     [ConformanceFact]
     public async Task CycleGuardHandlesCyclicReferenceGraphWithoutLooping()
     {
-        var factory = BuildFactory();
+        using var factory = BuildFactory();
         Guid aliceId, bobId, cycleAId, cycleBId;
 
         await using (var space = factory.CreateSystemObjectSpace("seed-cycle"))
@@ -318,7 +318,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     [ConformanceFact]
     public async Task ClearingMiddleReferenceWithSubjectRequiredFailsClosedAndRollsBack()
     {
-        var factory = BuildFactory(subjectRequired: true);
+        using var factory = BuildFactory(subjectRequired: true);
         Guid aliceId, orderId, shipmentId;
 
         await using (var space = factory.CreateSystemObjectSpace("seed"))
@@ -361,7 +361,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     [ConformanceFact]
     public async Task AlreadyErasedDownstreamValueIsNotOverwrittenOnMiddleMove()
     {
-        var factory = BuildFactory();
+        using var factory = BuildFactory();
         Guid aliceId, bobId, orderId, shipmentId;
 
         await using (var space = factory.CreateSystemObjectSpace("seed"))
@@ -414,7 +414,7 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     public async Task BatchedMultiHopResealHandlesMoreThanOneBatch()
     {
         const int count = 210;
-        var factory = BuildFactory();
+        using var factory = BuildFactory();
         Guid aliceId, bobId, orderId;
         var shipmentIds = new List<Guid>(count);
 

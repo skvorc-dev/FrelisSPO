@@ -2593,3 +2593,7 @@ Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions.KeyFactory.init -> void
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Clone<T>(T! source, Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions? options = null) -> T!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.CloneAsync<T>(T! source, Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T!>!
 static Frelis.SPO.Abstractions.Entities.SpoViewKey.Parse(string! text, System.Collections.Generic.IReadOnlyList<System.Type!>! partTypes) -> System.Collections.Generic.IReadOnlyList<object?>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Evaluate(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> object?
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.EvaluateAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+Frelis.SPO.Abstractions.Query.SpoAggregate.Count = 4 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Query.SpoAggregate.Exists = 5 -> Frelis.SPO.Abstractions.Query.SpoAggregate

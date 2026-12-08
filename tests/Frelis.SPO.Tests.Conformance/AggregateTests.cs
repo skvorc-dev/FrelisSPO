@@ -2,6 +2,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
@@ -69,6 +70,74 @@ public abstract class AggregateTests(ProviderFixture fixture) : ConformanceTests
     {
         Assert.NotEmpty(rows);
         space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public async Task EvaluateRunsTheTypedAndRuntimeAggregatesOverVisibleMatches()
+    {
+        await using var space = Open();
+        Seed(space, Rows(space));
+        var deleted = Row(space, 25, 50, 1, 25, 1m, 0, "north", Grade.Low);
+        await space.CommitChangesAsync();
+        space.Delete(deleted);
+        await space.CommitChangesAsync();
+        var north = SpoFilter.FromLambda<Sale>(s => s.Region == "north");
+
+        Assert.Equal(2, space.Evaluate<Sale, int>(north, q => q.Count()));
+        Assert.Equal(2L, space.Evaluate<Sale, long>(north, q => q.LongCount()));
+        Assert.True(await space.EvaluateAsync<Sale, bool>(north, q => q.Any()));
+        Assert.Equal(10, await space.EvaluateAsync<Sale, int>(north, q => q.Sum(s => s.Qty)));
+        Assert.Equal(3, space.Evaluate<Sale, int>(north, q => q.Min(s => s.Qty)));
+        Assert.Equal(7, space.Evaluate<Sale, int>(north, q => q.Max(s => s.Qty)));
+        Assert.Equal(5d, space.Evaluate<Sale, double>(north, q => q.Average(s => s.Qty)));
+
+        var type = typeof(Sale);
+        Assert.Equal(2, Assert.IsType<int>(space.Evaluate(type, SpoAggregate.Count, null, north)));
+        Assert.True(Assert.IsType<bool>(await space.EvaluateAsync(type, SpoAggregate.Exists, null, north, default)));
+        Assert.Equal(10, Assert.IsType<int>(await space.EvaluateAsync(type, SpoAggregate.Sum, nameof(Sale.Qty), north, default)));
+        Assert.Equal(3, Assert.IsType<int>(space.Evaluate(type, SpoAggregate.Min, nameof(Sale.Qty), north)));
+        Assert.Equal(7, Assert.IsType<int>(space.Evaluate(type, SpoAggregate.Max, nameof(Sale.Qty), north)));
+        Assert.Equal(5d, Assert.IsType<double>(space.Evaluate(type, SpoAggregate.Average, nameof(Sale.Qty), north)));
+    }
+
+    [ConformanceFact]
+    public async Task EvaluateUsesLinqEmptySetAndCancellationRules()
+    {
+        await using var space = Open();
+        Seed(space, Rows(space));
+        var none = SpoFilter.FromLambda<Sale>(s => s.Qty > 1000);
+
+        Assert.Equal(0, space.Evaluate<Sale, int>(none, q => q.Sum(s => s.Qty)));
+        Assert.Null(await space.EvaluateAsync<Sale, double?>(none, q => q.Average(s => s.Discount)));
+        Assert.Throws<InvalidOperationException>(() => space.Evaluate<Sale, int>(none, q => q.Min(s => s.Qty)));
+        Assert.Equal(0, Assert.IsType<int>(space.Evaluate(typeof(Sale), SpoAggregate.Sum, nameof(Sale.Discount), none)));
+        Assert.Null(space.Evaluate(typeof(Sale), SpoAggregate.Min, nameof(Sale.Discount), none));
+        Assert.Null(space.Evaluate(typeof(Sale), SpoAggregate.Max, nameof(Sale.Discount), none));
+        Assert.Null(await space.EvaluateAsync(typeof(Sale), SpoAggregate.Average, nameof(Sale.Discount), none, default));
+        Assert.Throws<InvalidOperationException>(() => space.Evaluate(typeof(Sale), SpoAggregate.Max, nameof(Sale.Qty), none));
+
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.EvaluateAsync<Sale, int>(none, q => q.Count(), cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.EvaluateAsync(typeof(Sale), SpoAggregate.Count, null, none, cancelled.Token));
+    }
+
+    [ConformanceFact]
+    public void EvaluateRefusesUnsupportedShapesAndUnmappedFieldNames()
+    {
+        using var space = Open();
+        var filter = SpoFilter.FromLambda<Sale>(s => s.Qty > 0);
+        Assert.Equal("SPO1013",
+            Assert.Throws<SpoQueryNotSupportedException>(() => space.Evaluate<Sale, int>(filter, q => q.Where(s => s.Price > 0).Count())).Code);
+        Assert.Equal("SPO1013",
+            Assert.Throws<SpoQueryNotSupportedException>(() => space.Evaluate<Sale, int>(filter, q => q.Count(s => s.Price > 0))).Code);
+        Assert.Equal("SPO1013",
+            Assert.Throws<SpoQueryNotSupportedException>(() => space.Evaluate<Sale, Sale>(filter, q => q.First())).Code);
+
+        foreach (var field in new string?[] { null, "unknown", "\"Qty\"", "Sale.Qty", "Qty --", "__tenant_id", nameof(Sale.Region) })
+            Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => space.Evaluate(typeof(Sale), SpoAggregate.Sum, field, filter)).Code);
+        foreach (var aggregate in new[] { SpoAggregate.Count, SpoAggregate.Exists })
+            Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => space.Evaluate(typeof(Sale), aggregate, nameof(Sale.Qty), filter)).Code);
     }
 
     [ConformanceFact]

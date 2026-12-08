@@ -128,6 +128,20 @@ public abstract class FieldAccessTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task EvaluateAppliesTheSameFieldGrantsToBothForms()
+    {
+        Seed();
+        await using var space = OpenAs(NoSalaryRead());
+        var filter = SpoFilter.FromLambda<FaEmployee>(x => x.Id > 0);
+        var typed = Assert.Throws<SpoFieldNotGrantedException>(
+            () => space.Evaluate<FaEmployee, int>(filter, source => source.Sum(x => x.Salary)));
+        var runtime = await Assert.ThrowsAsync<SpoFieldNotGrantedException>(
+            () => space.EvaluateAsync(typeof(FaEmployee), SpoAggregate.Sum, nameof(FaEmployee.Salary), filter, default));
+        Assert.Equal(nameof(FaEmployee.Salary), typed.Property);
+        Assert.Equal(nameof(FaEmployee.Salary), runtime.Property);
+    }
+
+    [ConformanceFact]
     public void AQueryOverAReadDeniedFieldIsRefusedBeforeItRuns()
     {
         Seed();

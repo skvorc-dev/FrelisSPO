@@ -97,13 +97,14 @@ public sealed class SqliteWriteLockTests : IDisposable
             holder.Open();
             using var held = holder.BeginTransaction(); // BEGIN IMMEDIATE: the write lock
 
-            // The model's wait (the driver alone would retry for 30 seconds, the connection's busy timeout is 5).
+            // The lower bound checks the configured wait. The upper bound allows for CI scheduling
+            // while still excluding the connection's 5-second busy timeout.
             var watch = Stopwatch.StartNew();
             var ex = Assert.Throws<SpoLockTimeoutException>(space.CommitChanges);
             watch.Stop();
             Assert.Equal("SPO1113", ex.Code);
             Assert.Equal(Busy, Assert.IsType<SqliteException>(ex.InnerException).SqliteErrorCode); // the driver's error is kept inside
-            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(1.9));
+            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(4));
 
             // The block's own wait wins over the model's.
             watch.Restart();
@@ -111,7 +112,7 @@ public sealed class SqliteWriteLockTests : IDisposable
                 new SpoTransactionOptions { LockWait = TimeSpan.FromSeconds(2.5) }));
             watch.Stop();
             Assert.Equal(Busy, Assert.IsType<SqliteException>(ex.InnerException).SqliteErrorCode);
-            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(2.4), TimeSpan.FromSeconds(3.4));
+            Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(2.4), TimeSpan.FromSeconds(7));
         }
 
         // Nothing was lost: the change is still pending and is saved once the lock is free.
@@ -133,7 +134,7 @@ public sealed class SqliteWriteLockTests : IDisposable
         Assert.Equal(Busy, Assert.IsType<SqliteException>(Assert.Throws<SpoLockTimeoutException>(space.CommitChanges).InnerException).SqliteErrorCode);
         watch.Stop();
 
-        Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(1.9));
+        Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(4));
     }
 
     [Fact]

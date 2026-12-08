@@ -55,6 +55,26 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     Task<object?> FindObjectAsync(Type entityType, Query.SpoFilter filter, CancellationToken cancellationToken);
 
+    /// <summary>Evaluates an aggregate over the visible rows that match a filter for a runtime entity type.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="aggregate">The aggregate to run in the database.</param>
+    /// <param name="field">A mapped scalar property name, or null for Count and Exists.</param>
+    /// <param name="filter">The filter applied before aggregation.</param>
+    /// <returns>The boxed LINQ aggregate result, or null for an empty nullable minimum, maximum or average.</returns>
+    /// <remarks>Uses the same access and empty-result rules as a query. Experimental (D-64).</remarks>
+    [UnsupportedOSPlatform("browser")]
+    [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]
+    [RequiresUnreferencedCode("Runtime evaluation reads the mapped CLR property for the aggregate selector.")]
+    object? Evaluate(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter) => throw new NotSupportedException();
+
+    /// <summary>Asynchronously evaluates an aggregate over the visible rows that match a filter for a runtime entity type.</summary>
+    /// <inheritdoc cref="Evaluate(Type, Query.SpoAggregate, string, Query.SpoFilter)" path="/param|/returns|/remarks"/>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]
+    [RequiresUnreferencedCode("Runtime evaluation reads the mapped CLR property for the aggregate selector.")]
+    Task<object?> EvaluateAsync(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     /// <summary>The execution context this ObjectSpace was opened with; <see cref="SpoExecutionContext.Empty"/> (never null) when none was passed (CTX-01).</summary>
     /// <remarks>Read-only for consumers. Hooks and policies read it; FrankenSPO itself does not interpret it. Experimental (D-64).</remarks>
     ISpoExecutionContext Context => SpoExecutionContext.Empty;

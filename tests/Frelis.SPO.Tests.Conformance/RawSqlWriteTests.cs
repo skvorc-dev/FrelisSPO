@@ -76,6 +76,12 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
 
     private static List<string> Names(ISpoObjectSpace space) => [.. space.Query<BkRaw>().OrderBy(x => x.Id).Select(x => x.Name)];
 
+    private static List<string> Names(ISpoObjectSpaceFactory factory)
+    {
+        using var space = factory.CreateObjectSpace();
+        return Names(space);
+    }
+
     private static SpoObjectSpaceException Refused(Action call)
     {
         var error = Assert.Throws<SpoObjectSpaceException>(call);
@@ -116,7 +122,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         int[] ids = [1, 3];
 
         Assert.Equal(2, space.ExecuteSql($"DELETE FROM {SpoSql.Table<BkRaw>()} WHERE {SpoSql.Identifier("Id")} IN ({ids})"));
-        Assert.Equal(["b"], Names(factory.CreateObjectSpace()));
+        Assert.Equal(["b"], Names(factory));
     }
 
     public static TheoryData<string> Payloads() => Security.ValueInjectionTests.MatchingPayloads();
@@ -175,7 +181,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
 
         Refused(() => space.ExecuteSql(sql, new SpoSqlParameters()));
         Assert.Equal(SpoObjectSpaceException.RawSqlRefused, Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.ExecuteSqlAsync(sql, new SpoSqlParameters())).GetAwaiter().GetResult().Code);
-        Assert.Equal(["a", "b", "c"], Names(factory.CreateObjectSpace()));
+        Assert.Equal(["a", "b", "c"], Names(factory));
     }
 
     [ConformanceFact]
@@ -207,7 +213,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
             space.ExecuteSql($"UPDATE {table} SET {name} = {"undone"}");
             throw new InvalidOperationException("stop");
         }));
-        Assert.Equal(["kept", "kept", "kept"], Names(factory.CreateObjectSpace()));
+        Assert.Equal(["kept", "kept", "kept"], Names(factory));
     }
 
     [ConformanceFact]
@@ -225,7 +231,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
             Assert.ThrowsAny<Exception>(() => space.ExecuteSql($"UPDATE {SpoSql.Identifier("spo_no_such_table")} SET a = {1}"));
             space.ExecuteSql($"UPDATE {table} SET {name} = {"second"} WHERE {SpoSql.Identifier("Id")} = {2}");
         });
-        Assert.Equal(["first", "second", "c"], Names(factory.CreateObjectSpace()));
+        Assert.Equal(["first", "second", "c"], Names(factory));
     }
 
     [ConformanceFact]
@@ -374,6 +380,6 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         cancelled.Cancel();
 
         Assert.ThrowsAny<OperationCanceledException>(() => { _ = space.ExecuteSqlAsync($"DELETE FROM {SpoSql.Table<BkRaw>()}", null, cancelled.Token); });
-        Assert.Equal(["a", "b", "c"], Names(factory.CreateObjectSpace()));
+        Assert.Equal(["a", "b", "c"], Names(factory));
     }
 }

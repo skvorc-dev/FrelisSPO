@@ -1,6 +1,6 @@
 namespace Frelis.SPO.Abstractions.Query;
 
-/// <summary>An aggregate over one column of the rows a query selects (D-32).</summary>
+/// <summary>An aggregate over the rows a query selects (D-32, D-186).</summary>
 public enum SpoAggregate
 {
     /// <summary>The sum of the non-null values; null when there are none.</summary>
@@ -14,4 +14,10 @@ public enum SpoAggregate
 
     /// <summary>The mean of the non-null values as a double; null when there are none.</summary>
     Average,
+
+    /// <summary>The number of rows selected by an ObjectSpace Evaluate call.</summary>
+    Count,
+
+    /// <summary>Whether an ObjectSpace Evaluate call selects at least one row.</summary>
+    Exists,
 }

@@ -111,6 +111,14 @@ internal sealed class RemoteServer : IDisposable
             o.Timeout = TimeSpan.FromMinutes(10);
         });
         var app = builder.Build();
+        // TestServer completes the response body before its OnCompleted callbacks dispose the automatic request scope.
+        // Own the scope inside the pipeline so a finished response lets the fixture safely delete its SQLite database.
+        app.Use(async (http, next) =>
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            http.RequestServices = scope.ServiceProvider;
+            await next(http);
+        });
         app.UseAuthentication();
         pipeline?.Invoke(app);
         app.MapSpoMiddleTier("/spo");
