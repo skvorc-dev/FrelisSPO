@@ -82,6 +82,9 @@
   <data name="DatabaseCollation" xml:space="preserve">
     <value>The database's collation is '{0}'; FrankenSPO needs Latin1_General_100_BIN2. An existing database is never changed: create a new database with that collation, or let FrankenSPO create it.</value>
   </data>
+  <data name="SchemaActivationLockTimeout" xml:space="preserve">
+    <value>SQL Server schema activation stopped because a catalog lock exceeded the wait limit. The schema check did not complete.</value>
+  </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>The database does not exist. FrankenSPO creates it in the schema modes CreateOrCheck and Migrate when the provider was given a connection string; otherwise create it first.</value>
   </data>

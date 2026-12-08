@@ -163,7 +163,8 @@ internal sealed class PathCheck
     internal SpoValueExpression ParseComputed(Guid entity, JsonElement expression)
     {
         var metadata = RequireRead(entity);
-        ScalarOperand(metadata, expression, 1);
+        if (ComputedOperand(metadata, expression) is { } total)
+            return total;
         if (!exposedTypes.TryGetValue(entity, out var type))
             throw RemoteError.NotExposed(entity);
         try
@@ -174,6 +175,72 @@ internal sealed class PathCheck
         {
             throw Malformed();
         }
+    }
+
+    internal SpoValueExpression ParseSortExpression(Guid entity, JsonElement expression)
+    {
+        var metadata = RequireRead(entity);
+        if (ChildTotal(metadata, expression, allowCount: false) is { } total)
+            return total;
+        var computed = ParseComputed(entity, expression);
+        return computed is SpoRegisteredFunctionOperand or SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered }
+            ? computed : throw Malformed();
+    }
+
+    private SpoCollectionValueExpression? ComputedOperand(EntityMetadata entity, JsonElement expression)
+    {
+        if (ChildTotal(entity, expression, allowCount: true) is { } total)
+            return total;
+        ScalarOperand(entity, expression, 1);
+        return null;
+    }
+
+    private SpoCollectionValueExpression? ChildTotal(EntityMetadata entity, JsonElement expression, bool allowCount)
+    {
+        if (expression.ValueKind != JsonValueKind.Object || !expression.TryGetProperty("childTotal", out var details))
+            return null;
+        if (expression.EnumerateObject().Count() != 1 || details.ValueKind != JsonValueKind.Object)
+            throw Malformed();
+
+        string? collection = null;
+        string? kind = null;
+        string? field = null;
+        foreach (var property in details.EnumerateObject())
+        {
+            switch (property.Name)
+            {
+                case "collection" when collection is null:
+                    collection = Text(property.Value);
+                    break;
+                case "kind" when kind is null:
+                    kind = Text(property.Value);
+                    break;
+                case "field" when field is null:
+                    field = Text(property.Value);
+                    break;
+                default:
+                    throw Malformed();
+            }
+        }
+
+        if (collection is null)
+            throw Malformed();
+        var child = CollectionTarget(entity, collection);
+        if (kind == "count" && allowCount && field is null)
+            return new SpoCollectionValueExpression(collection, SpoCollectionKind.Count, null, Frelis.SPO.Abstractions.Schema.SpoStorageType.Int32);
+        var aggregate = kind switch
+        {
+            "sum" => SpoCollectionKind.Sum,
+            "min" => SpoCollectionKind.Min,
+            "max" => SpoCollectionKind.Max,
+            _ => throw Malformed(),
+        };
+        if (field is null || field.Contains('.'))
+            throw Malformed();
+        var metadata = NamedProperty(child, field);
+        if (metadata.ReferencedType is not null || metadata.ValueType is not null || metadata.EnumUnderlyingType is not null)
+            throw PathRefused();
+        return new SpoCollectionValueExpression(collection, aggregate, field, QueryTranslator.StorageTypeOf(metadata.ClrType));
     }
 
     // ---- Reads ----
@@ -197,6 +264,13 @@ internal sealed class PathCheck
         {
             foreach (var key in sort)
             {
+                if (key?.Expression is { } expression)
+                {
+                    if (query.Keyset || key.Path is not { Count: 0 } || key.Functions is not null)
+                        throw Malformed();
+                    _ = ParseSortExpression(query.Entity, expression);
+                    continue;
+                }
                 MemberPath(metadata, key?.Path ?? throw Malformed());
                 if (key.Functions is { } functions && (query.Keyset || key.Path.Count != 1
                     || functions.Count is 0 or > ScalarFunctions.MaxChainLength || functions.Any(static f => !ScalarFunctions.TryParse(f, out _))))
@@ -221,7 +295,7 @@ internal sealed class PathCheck
                 {
                     if (select[i] is not { Count: 0 })
                         throw Malformed();
-                    ScalarOperand(metadata, expression, 1);
+                    _ = ComputedOperand(metadata, expression);
                 }
                 else
                 {
@@ -486,7 +560,7 @@ internal sealed class PathCheck
         Node(entity, root, 1, 0, ref terms, ref searches);
     }
 
-    private void ScalarOperand(EntityMetadata entity, JsonElement operand, int depth)
+    private void ScalarOperand(EntityMetadata entity, JsonElement operand, int depth, bool typedArgument = false)
     {
         if (depth > filterOptions.MaxDepth)
             throw RemoteError.Limit(400, nameof(SpoMiddleTierOptions.MaxFilterDepth));
@@ -505,6 +579,43 @@ internal sealed class PathCheck
                 break;
             case "value" or "decimal" or "double" or "long":
                 Scalar(member.Value);
+                break;
+            case "typed" when typedArgument:
+                if (member.Value.ValueKind != JsonValueKind.Array || member.Value.GetArrayLength() != 2)
+                    throw Malformed();
+                _ = Text(member.Value[0]);
+                Scalar(member.Value[1]);
+                break;
+            case "untyped" when typedArgument:
+                if (member.Value.ValueKind != JsonValueKind.Array || member.Value.GetArrayLength() != 2
+                    || member.Value[1].ValueKind != JsonValueKind.String)
+                    throw Malformed();
+                var token = Text(member.Value[0]);
+                Scalar(member.Value[1]);
+                if (!Enum.TryParse<SpoFilterTokenKind>(token, out var kind) || kind.ToString() != token
+                    || member.Value[1].GetString() is not { } raw || !FilterParser.IsValidDeferredOperand(kind, raw))
+                    throw Malformed();
+                // Deferred field operands have single-segment names, so they cannot reach a separate entity.
+                // Their stored type and read grants are checked when the server binds the call against its model.
+                break;
+            case "registeredAggregate":
+                if (member.Value.ValueKind != JsonValueKind.Array || member.Value.GetArrayLength() != 2
+                    || member.Value[1].ValueKind != JsonValueKind.Object || !member.Value[1].TryGetProperty("registered", out _))
+                    throw Malformed();
+                var childEntity = CollectionTarget(entity, Text(member.Value[0]));
+                ScalarOperand(childEntity, member.Value[1], depth + 1);
+                break;
+            case "registered":
+                if (member.Value.ValueKind != JsonValueKind.Array || member.Value.GetArrayLength() != 3
+                    || !SpoQueryFunctionRegistration.IsLogicalName(Text(member.Value[0]))
+                    || member.Value[2].ValueKind != JsonValueKind.Array)
+                    throw Malformed();
+                if (member.Value[1].ValueKind != JsonValueKind.Null)
+                    _ = Text(member.Value[1]);
+                if (member.Value[2].GetArrayLength() > filterOptions.MaxListItems)
+                    throw RemoteError.Limit(400, nameof(SpoMiddleTierOptions.MaxInItems));
+                foreach (var argument in member.Value[2].EnumerateArray())
+                    ScalarOperand(entity, argument, depth + 1, typedArgument: true);
                 break;
             default:
                 if (ScalarFunctions.TryParseArithmetic(member.Name, out _))
@@ -560,8 +671,11 @@ internal sealed class PathCheck
                 throw Malformed();
             if (++terms > filterOptions.MaxTerms)
                 throw RemoteError.Limit(400, nameof(SpoMiddleTierOptions.MaxFilterNodes));
+            var registeredComparison = operands.EnumerateArray().Any(static operand =>
+                operand.ValueKind == JsonValueKind.Object && (operand.TryGetProperty("registered", out _)
+                    || operand.TryGetProperty("registeredAggregate", out _)));
             foreach (var operand in operands.EnumerateArray())
-                ScalarOperand(entity, operand, depth + 1);
+                ScalarOperand(entity, operand, depth + 1, typedArgument: registeredComparison);
             return;
         }
 
@@ -581,27 +695,33 @@ internal sealed class PathCheck
         if (collection is not null)
         {
             // { "collection": "Lines", "quantifier": "any" | "all" | "count", ["op", "value" for count], ["filter"] } over the children's class.
-            if (logic is not null || field is not null || column is not null || constant is not null || filters is not null || quantifier is null)
+            if (logic is not null || column is not null || constant is not null || filters is not null || quantifier is null)
                 throw Malformed();
             if (++terms > filterOptions.MaxTerms)
                 throw RemoteError.Limit(400, nameof(SpoMiddleTierOptions.MaxFilterNodes));
             if (collections + 1 > MaxCollectionDepth)
                 throw RemoteError.Limit(400, nameof(MaxCollectionDepth));
+            var child = CollectionTarget(entity, collection);
             switch (quantifier)
             {
+                case "sum" or "min" or "max":
+                    if (field is null || field.Contains('.') || op is null || FilterNodes.Operator(op) is null || value is not { } limit || inner is not null)
+                        throw Malformed();
+                    FilterField(child, field);
+                    Scalar(limit);
+                    break;
                 case "count":
-                    if (op is null || FilterNodes.Operator(op) is null || value is not { ValueKind: JsonValueKind.Number } count
+                    if (field is not null || op is null || FilterNodes.Operator(op) is null || value is not { ValueKind: JsonValueKind.Number } count
                         || !int.TryParse(count.GetRawText(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
                         throw Malformed();
                     break;
                 case "any" or "all":
-                    if (op is not null || value is not null || (quantifier == "all" && inner is null))
+                    if (field is not null || op is not null || value is not null || (quantifier == "all" && inner is null))
                         throw Malformed();
                     break;
                 default:
                     throw Malformed();
             }
-            var child = CollectionTarget(entity, collection);
             if (inner is { } nested)
                 Node(child, nested, depth + 1, collections + 1, ref terms, ref searches, subtypes);
             return;

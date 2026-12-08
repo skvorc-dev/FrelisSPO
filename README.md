@@ -69,8 +69,7 @@ In the tagged builds since `0.1.0-alpha.3`: transaction blocks, row locks, typed
 [tenant](site/tenant-mode.md) and [company mode](site/company-mode.md), [security seams](site/security-seams.md), and
 [inheritance mapping](site/inheritance.md) and [complex value types](site/value-types.md) (since `0.1.0-alpha.4.1`), all experimental.
 
-On the main branch only, experimental: [files and images](site/files.md) (tested on SQLite; content is not encrypted yet
-and upload through the middle tier is not built), the [nested](site/nested.md) and
+On the main branch only, experimental: [files and images](site/files.md) with protected names and content, the [nested](site/nested.md) and
 [non-persistent](site/non-persistent.md) ObjectSpace, [views](site/views.md), [users, roles and rules](site/security.md),
 the [audit trail](site/audit.md), [encrypted personal-data fields](site/personal-data.md) and
 [privacy requests](site/privacy-requests.md). A [SQL Server](site/sql-server.md) provider is in development.

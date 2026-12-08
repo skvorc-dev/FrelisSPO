@@ -74,7 +74,7 @@ internal sealed partial class SpoObjectSpace
 
     // A file row that goes for good takes its pieces along, in the same transaction.
     private ValueTask DeleteDatabaseContentAsync(bool async, ISpoTransaction transaction, Tracked file, CancellationToken ct) =>
-        DeletePiecesAsync(async, transaction, ContentOf(file.Info), file.Key.ValueAt(0), ct);
+        DeletePiecesAsync(async, transaction, ContentOf(file.Info), ((SpoFileBase)file.Entity).StoredContentId, ct);
 
     private async ValueTask DeletePiecesAsync(bool async, ISpoTransaction transaction, EntityInfo info, object fileId, CancellationToken ct)
     {
@@ -111,7 +111,7 @@ internal sealed partial class SpoObjectSpace
     // The check of a stored file: its pieces are at the places 0 to n-1 and nowhere else, and together have the row's length and hash.
     private async ValueTask VerifyDatabaseContentAsync(bool async, SpoFileBase file, string store, CancellationToken ct)
     {
-        var (type, id, size, sha256) = (file.GetType(), file.Id, file.Size, file.Sha256);
+        var (type, id, size, sha256) = (file.GetType(), file.StoredContentId, file.Size, file.Sha256);
         var places = await PiecePlacesAsync(async, type, id, ct);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long read = 0;
@@ -128,9 +128,9 @@ internal sealed partial class SpoObjectSpace
 
     // Card P1.F5d.11: the pieces of encrypted content are at the places 0 to n-1 and nowhere else, n given by the encrypted length; their bytes are
     // checked by decrypting them.
-    private async ValueTask VerifyPiecePlacesAsync(bool async, SpoFileBase file, string store, long storedLength, CancellationToken ct)
+    private async ValueTask VerifyPiecePlacesAsync(bool async, SpoFileBase file, string store, Guid contentId, long storedLength, CancellationToken ct)
     {
-        var places = await PiecePlacesAsync(async, file.GetType(), file.Id, ct);
+        var places = await PiecePlacesAsync(async, file.GetType(), contentId, ct);
         var count = (storedLength + ContentPieceLength - 1) / ContentPieceLength;
         if (places.Count != count)
             throw FileErrors.Store(SpoFileStoreException.ContentMismatch, store);

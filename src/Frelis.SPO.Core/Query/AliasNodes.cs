@@ -13,6 +13,6 @@ internal static class AliasNodes
     {
         if (info.Alias(name) is not { } tree || tree.ReturnType != typeof(bool))
             throw SpoQueryNotSupportedException.ForOperator(name);
-        return FilterBuilder.Build(tree).Root;
+        return FilterBuilder.BuildAlias(tree);
     }
 }

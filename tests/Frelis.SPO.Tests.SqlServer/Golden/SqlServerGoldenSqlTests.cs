@@ -152,6 +152,22 @@ public sealed class SqlServerGoldenSqlTests
         GoldenSql.VerifyText(GoldenSql.ReferenceSchemaCase, string.Join(";\n", statements.Concat(deferred)));
     }
 
+    [Fact]
+    public void TheTenantFileSchemaMatchesTheGoldenFile()
+    {
+        var provider = new Frelis.SPO.Provider.SqlServer.SqlServerProvider("Server=127.0.0.1,1;Initial Catalog=golden;Integrated Security=true");
+        var dialect = provider.Dialect;
+        var created = new HashSet<string>(dialect.NameComparer);
+        var deferred = new List<string>();
+        var statements = new List<string>();
+        foreach (var table in FileSchemaGolden.TenantTables(provider))
+        {
+            statements.Add(dialect.RenderCreateTable(table, created, deferred));
+            created.Add(table.Name);
+        }
+        GoldenSql.VerifyText(FileSchemaGolden.TenantCase, string.Join(";\n", statements.Concat(deferred)));
+    }
+
     /// <summary>The DDL of the counter table of sequential numbers and of a numbered table with its unique index (P1.F8.2b).</summary>
     [Fact]
     public void TheSequenceSchemaMatchesTheGoldenFile()

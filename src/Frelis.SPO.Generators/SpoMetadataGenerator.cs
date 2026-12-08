@@ -519,7 +519,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                 : collation.ConstructorArguments.Length > 0 && collation.ConstructorArguments[0].Value is string cn ? cn : string.Empty;
             var collationIgnoresCase = collation?.NamedArguments.Any(static a => a.Key == "IgnoreCase" && a.Value.Value is true) == true;
 
-            if (valid && own && reference is null && valueType is null && !IsDelayed(property)
+            if (valid && own && reference is null && !IsDelayed(property)
                 && property is { IsPartialDefinition: true, PartialImplementationPart: null })
             {
                 diagnostics.Add(new(Diagnostics.GeneratedValueProperty, location, Args(displayName, property.Name, SetterCalls.Identifier(property.Name))));

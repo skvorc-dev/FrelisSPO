@@ -10,7 +10,12 @@ public sealed class SpoLockTimeoutException : SpoTransientLockException
     public const string ErrorCode = "SPO1113";
 
     internal SpoLockTimeoutException(Exception? innerException = null)
-        : base(ErrorCode, AbstractionsMessages.LockTimeout, innerException)
+        : this(AbstractionsMessages.LockTimeout, innerException)
+    {
+    }
+
+    internal SpoLockTimeoutException(string message, Exception? innerException)
+        : base(ErrorCode, message, innerException)
     {
     }
 }

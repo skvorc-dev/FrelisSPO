@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Migrations;
@@ -7,6 +8,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Core.Resources;
 
@@ -171,6 +173,11 @@ public sealed partial class SpoModel
 
     /// <summary>The query filters of the data layer (card P1.F10.7), ANDed; empty without any.</summary>
     internal IReadOnlyList<ISpoQueryFilter> QueryFilters { get; init; } = SpoModelDefinition.Settings.NoQueryFilters;
+
+    internal static readonly IReadOnlyDictionary<string, Query.BoundQueryFunction> NoQueryFunctions =
+        new Dictionary<string, Query.BoundQueryFunction>(StringComparer.OrdinalIgnoreCase);
+
+    internal IReadOnlyDictionary<string, Query.BoundQueryFunction> QueryFunctions { get; init; } = NoQueryFunctions;
 
     /// <summary>The sources of non-persistent classes by class name (card P1.F5b.11).</summary>
     internal IReadOnlyDictionary<string, ObjectSpace.NonPersistentSource> NonPersistentSources { get; init; } = SpoModelDefinition.Settings.NoNonPersistentSources;
@@ -339,6 +346,10 @@ public sealed partial class SpoModel
         foreach (var info in byName.Values)
             if (info.BindProtectedFiles(compiled.SubjectPaths))
                 HasProtectedContent = true;
+        if (HasProtectedContent)
+            foreach (var info in byName.Values)
+                if (Files.FileOwnership.IsFile(info.Metadata.Hierarchy?.RootId ?? info.Metadata.Id))
+                    info.ProtectedFileNameColumn = info.FindColumnByNumber(Files.FilesModule.FileNameNumber);
         // Card P1.F5b.4: a non-persistent class has no table in the schema; its EntityInfo reads a private table made only to describe its
         // slots. Entities, byTable, referrers and every statement of the model never see it.
         if (nonPersistent is { Count: > 0 })
@@ -592,14 +603,39 @@ public sealed partial class SpoModel
     // Card P1.F5e.2b (D-83, D-46): a decimal alias needs an exact SQL decimal representation (native numeric/decimal, or SQLite ScaledInteger).
     private void CheckAliasesForProvider(ISpoProvider provider)
     {
-        if (provider is not Sql.ISqlDialectProvider { Dialect: { } dialect })
+        if (provider is Remote.SpoRemoteProvider)
             return;
+        var dialect = (provider as Sql.ISqlDialectProvider)?.Dialect;
         foreach (var info in byName.Values)
         {
             if (info.IsNonPersistent || !info.HasAliases)
                 continue;
             foreach (var alias in info.Metadata.Aliases)
             {
+                var lambda = info.Alias(alias.Name);
+                if (dialect?.SupportsWiderScalarAliases != true && lambda is not null && AliasOperations.Contains(lambda.Body, IsWiderScalarAliasOperation))
+                    throw new SpoModelException(SpoModelException.ProviderSettingInvalid,
+                        CoreMessages.ModelProviderSettingInvalid(provider.Name, info.Metadata.ClrName + "." + alias.Name));
+                if (lambda is not null && AliasOperations.Contains(lambda.Body, CollectionConditions.IsAliasAggregate))
+                {
+                    // A database can visit floating-point sum operands in a different order than the CLR collection.
+                    if (dialect is null || AliasOperations.Contains(lambda.Body, IsFloatingPointChildSum))
+                        throw new SpoModelException(SpoModelException.ProviderSettingInvalid,
+                            CoreMessages.ModelProviderSettingInvalid(provider.Name, info.Metadata.ClrName + "." + alias.Name));
+                    try
+                    {
+                        // Bind against the child's actual storage and association. An unrelated decimal column proves nothing about the total.
+                        QueryTranslator.ExpandValueAliasStatic(info, dialect, alias.Name, lambda, FindEntity);
+                    }
+                    catch (SpoObjectSpaceException failure) when (failure.Code == SpoObjectSpaceException.AliasNotTranslated)
+                    {
+                        throw new SpoModelException(SpoModelException.ProviderSettingInvalid,
+                            CoreMessages.ModelProviderSettingInvalid(provider.Name, info.Metadata.ClrName + "." + alias.Name));
+                    }
+                    continue;
+                }
+                if (dialect is null)
+                    continue;
                 var returnsDecimal = alias.Type == typeof(decimal) || alias.Type == typeof(decimal?);
                 SchemaColumn? decimalCol = null;
                 foreach (var input in alias.Inputs)
@@ -623,6 +659,34 @@ public sealed partial class SpoModel
                             CoreMessages.ModelAliasDecimalNotExact(info.Metadata.ClrName, alias.Name, provider.Name));
                 }
             }
+        }
+    }
+
+    private static bool IsWiderScalarAliasOperation(Expression expression) =>
+        expression.NodeType == ExpressionType.Divide || (expression.NodeType == ExpressionType.Add && expression.Type == typeof(string))
+        || ScalarFunctions.FromExpression(expression) is not null;
+
+    private static bool IsFloatingPointChildSum(Expression expression) =>
+        CollectionConditions.IsAliasAggregate(expression)
+        && QueryTranslator.StorageTypeOf(expression.Type) == SpoStorageType.Double;
+
+    private sealed class AliasOperations(Func<Expression, bool> matches) : ExpressionVisitor
+    {
+        private bool found;
+
+        internal static bool Contains(Expression expression, Func<Expression, bool> matches)
+        {
+            var scan = new AliasOperations(matches);
+            scan.Visit(expression);
+            return scan.found;
+        }
+
+        public override Expression? Visit(Expression? node)
+        {
+            if (found || node is null)
+                return node;
+            found = matches(node);
+            return found ? node : base.Visit(node);
         }
     }
 
@@ -835,11 +899,21 @@ public sealed partial class SpoModel
 
     private readonly Dictionary<SchemaTable, EntityInfo> byTable;
 
+    internal void AttachQueryFunctions()
+    {
+        if (QueryFunctions.Count == 0)
+            return;
+        foreach (var info in byName.Values)
+            info.QueryFunctions = QueryFunctions;
+    }
+
     /// <summary>Registers the compiled read-only views of this model so queries and <c>GetObjectByKey</c> find them (card P1.F19.3).</summary>
     internal void RegisterViews(IReadOnlyList<EntityInfo> views)
     {
         foreach (var info in views)
         {
+            if (QueryFunctions.Count != 0)
+                info.QueryFunctions = QueryFunctions;
             byName.Add(info.Metadata.ClrName, info);
             byTable.TryAdd(info.Table.StoredTable ?? info.Table, info);
             if (info.GlobalFilters.Count > 0)
@@ -1267,33 +1341,41 @@ public sealed partial class SpoModel
     /// <summary>The key table of protected fields (card P1.F16.3a), or null when the model has none.</summary>
     internal SchemaTable? KeyTable { get; init; }
 
-    private void EnsureSchemaAndForget(ISpoConnection connection, SpoSchemaMode mode)
-    {
-        if (UsesUpdates(mode))
-        {
-            // One code path for both forms: with async false nothing awaited is pending, so this never waits on a task.
-            RunUpdatesAsync(false, connection, mode, default).GetAwaiter().GetResult();
-            return;
-        }
-        connection.EnsureSchema(schema, mode);
-        if (TypeTable is { } types)
-            TypeTableSync.Run(connection, types, TypeRows, mode);
-        if (mode == SpoSchemaMode.Migrate)
-            StatementCache?.Clear();
-    }
+    private void EnsureSchemaAndForget(ISpoConnection connection, SpoSchemaMode mode) =>
+        EnsureSchemaAndForgetCoreAsync(false, connection, mode, default).GetAwaiter().GetResult();
 
-    private async Task EnsureSchemaAndForgetAsync(ISpoConnection connection, SpoSchemaMode mode, CancellationToken cancellationToken)
+    private Task EnsureSchemaAndForgetAsync(ISpoConnection connection, SpoSchemaMode mode, CancellationToken cancellationToken) =>
+        EnsureSchemaAndForgetCoreAsync(true, connection, mode, cancellationToken);
+
+    private async Task EnsureSchemaAndForgetCoreAsync(bool async, ISpoConnection connection, SpoSchemaMode mode, CancellationToken ct)
     {
-        if (UsesUpdates(mode))
+        try
         {
-            await RunUpdatesAsync(true, connection, mode, cancellationToken).ConfigureAwait(false);
-            return;
+            if (UsesUpdates(mode))
+            {
+                await RunUpdatesAsync(async, connection, mode, ct).ConfigureAwait(false);
+                return;
+            }
+            if (async)
+            {
+                await connection.EnsureSchemaAsync(schema, mode, ct).ConfigureAwait(false);
+                if (TypeTable is { } types)
+                    await TypeTableSync.RunAsync(connection, types, TypeRows, mode, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                connection.EnsureSchema(schema, mode);
+                if (TypeTable is { } types)
+                    TypeTableSync.Run(connection, types, TypeRows, mode);
+            }
+            if (mode == SpoSchemaMode.Migrate)
+                StatementCache?.Clear();
         }
-        await connection.EnsureSchemaAsync(schema, mode, cancellationToken).ConfigureAwait(false);
-        if (TypeTable is { } types)
-            await TypeTableSync.RunAsync(connection, types, TypeRows, mode, cancellationToken).ConfigureAwait(false);
-        if (mode == SpoSchemaMode.Migrate)
-            StatementCache?.Clear();
+        catch (SpoSchemaMismatchException failure) when (FileStorage is not null && failure.Differences.Any(static item =>
+            item.Kind == SpoSchemaMismatchKind.MissingColumn && item.Column is Files.FilesModule.ProtectedNameColumn or Files.FilesModule.ContentIdColumn))
+        {
+            throw new SpoSchemaMismatchException(failure.Differences, CoreMessages.ModelRecreateFileSchema);
+        }
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(ObjectSpace.EntityInfo Info, int Scope, string Denied), Sql.StatementShapeKey?> getByKeyShapes = new();

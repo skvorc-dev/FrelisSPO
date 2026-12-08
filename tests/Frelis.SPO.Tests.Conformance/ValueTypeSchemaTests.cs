@@ -31,18 +31,20 @@ public partial class VtCustomer : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(2)] public partial VtAddress ShipTo { get; set; }
+    private VtAddress shipTo;
 
-    [SpoField(3), SpoColumn("Bill")] public partial VtAddress? BillTo { get; set; }
+    [SpoField(2)] public VtAddress ShipTo { get => GetPropertyValue(nameof(ShipTo), ref shipTo); set => SetPropertyValue(nameof(ShipTo), ref shipTo, value); }
 
-    [SpoField(4)] public partial VtGeo? Place { get; set; }
+    [SpoField(3), SpoColumn("Bill")] public VtAddress? BillTo { get => field; set => SetPropertyValue(nameof(BillTo), ref field, value); }
+
+    [SpoField(4)] public VtGeo? Place { get => field; set => SetPropertyValue(nameof(Place), ref field, value); }
 }
 
 /// <summary>A second entity that uses the same value type.</summary>
 [SpoEntity("5b8c9d21-3e4f-4a61-9b72-c3d4e5f6a902")]
 public partial class VtSupplier : SPOLiteObject<Guid>
 {
-    [SpoField(1)] public partial VtAddress Office { get; set; }
+    [SpoField(1)] public VtAddress Office { get => field; set => SetPropertyValue(nameof(Office), ref field, value); }
 }
 
 public sealed class ValueTypeModule : ISpoModule

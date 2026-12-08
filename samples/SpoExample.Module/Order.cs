@@ -40,4 +40,6 @@ public partial class Order : SPOBaseObject
         get => total;
         set => SetPropertyValue(nameof(Total), ref total, value);
     }
+
+    [SpoAlias] public int BatchIndex => Number / 3;
 }

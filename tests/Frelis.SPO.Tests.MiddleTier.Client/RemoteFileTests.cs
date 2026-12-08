@@ -10,6 +10,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.MiddleTier;
@@ -31,6 +32,14 @@ public partial class ClCard : SPOBaseObject
 public partial class ClCardPage : SpoFile
 {
     [SpoField(1000), SpoAssociation("ClCardPage-Card")] public partial ClCard? Card { get; set; }
+
+    internal void ChangeFrameworkFileField(int field)
+    {
+        if (field == 12)
+            ProtectedName = [1, 2, 3];
+        else
+            ContentId = Id;
+    }
 }
 
 public sealed class ClFileModule : ISpoModule
@@ -262,10 +271,50 @@ public sealed class RemoteFileTests
         Assert.Equal(SpoFileStoreException.ContentNotStored, gone.Code);
     }
 
+    [Fact]
+    public void AFileSubclassOutsideTheFrameworkAssemblyUsesTheParentsCurrentLayout()
+    {
+        _ = Definition();
+        var parentFields = SpoFile.SpoMetadata.Properties.Select(property => property.Number).Order().ToArray();
+        Assert.Equal(parentFields, ClCardPage.SpoMetadata.Hierarchy!.ParentFieldNumbers);
+        Assert.Contains(12, parentFields);
+        Assert.Contains(13, parentFields);
+    }
+
+    [Theory]
+    [InlineData(12, "ProtectedName", false)]
+    [InlineData(12, "ProtectedName", true)]
+    [InlineData(13, "ContentId", false)]
+    [InlineData(13, "ContentId", true)]
+    public async Task ALocalFileSubclassCannotChangeAFrameworkFileField(int field, string name, bool insert)
+    {
+        await using var rig = await Rig.StartAsync();
+        if (!insert)
+            await rig.SeedAsync("a", null, Text("a page"));
+        await using var space = rig.Host.Services.GetRequiredService<ISpoObjectSpaceFactory>().CreateObjectSpace();
+        ClCardPage page;
+        if (insert)
+        {
+            var card = space.CreateObject<ClCard>();
+            card.Name = "a";
+            page = await SpoFileBase.CreateFromStreamAsync<ClCardPage>(space, new MemoryStream(Text("a page")), "page.bin", CancellationToken.None);
+            card.Pages.Add(page);
+        }
+        else
+            page = (await CardAsync(space, "a")).Pages.Single();
+        page.ChangeFrameworkFileField(field);
+
+        var refusal = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.CommitChangesAsync());
+        Assert.Equal(SpoObjectSpaceException.SystemFieldChanged, refusal.Code);
+        Assert.Contains(name, refusal.Message, StringComparison.Ordinal);
+    }
+
     // No client code runs these checks for a hand-made request: the extra field is put into the body on its way.
     [Theory]
     [InlineData(5)] // Store
     [InlineData(7)] // OwnerId
+    [InlineData(12)] // ProtectedName
+    [InlineData(13)] // ContentId
     public async Task AHandMadeCommitCannotSetWhatTheServerSetsOnAFileRow(int field)
     {
         await using var rig = await Rig.StartAsync(handler: server => new ScriptedHandler(server)

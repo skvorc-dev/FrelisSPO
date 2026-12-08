@@ -109,13 +109,10 @@ internal sealed partial class SpoObjectSpace
                         await RotateBatchAsync(chain, info, rows, state, token);
                         return false;
                     }, ct) == ScanEnd.Finished;
-                // Card P1.F5d.11: files are not re-encrypted by a rotation, so those on a retired key stay, and the rotation is not finished.
-                var left = state.NotMoved;
-                if (model.HasProtectedContent && state.Retired.Count > 0)
-                    await foreach (var keyId in EncryptedFileKeyIdsAsync(ct))
-                        if (state.Retired.ContainsKey(keyId))
-                            left++;
-                return new SpoKeyRotationResult(replaced, state.Moved, state.Erased, state.Contended, left, finished && left == 0);
+                if (model.HasProtectedContent && (state.Retired.Count > 0 || state.Destroyed.Count > 0))
+                    finished &= await RotateFileContentsAsync(chain, state, options, batches, ct);
+                return new SpoKeyRotationResult(replaced, state.Moved, state.Erased, state.Contended, state.NotMoved,
+                    finished && state.NotMoved == 0);
             }
             finally
             {
@@ -236,77 +233,54 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // The key id the header of each encrypted file names. A file whose header is not one, whose store the model does not know or whose content cannot be
-    // read is given as the all-zero key id, which no key has, so it is never taken for unused.
-    private async IAsyncEnumerable<Guid> EncryptedFileKeyIdsAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        if (model.FileStorage?.Stores is not { } stores)
-            yield break;
-        foreach (var info in FileRoots())
-        {
-            int[] columns = [info.KeyColumns[0], info.FindColumnByNumber(FileSizeNumber), info.FindColumnByNumber(FileStoreNumber),
-                info.FindColumnByNumber(FilesModule.OwnerTypeNumber), info.FindColumnByNumber(FilesModule.OwnerFieldNumber)];
-            await foreach (var row in PagedRowsAsync(true, info, null, columns, ct))
-            {
-                if (row[3] is not Guid ownerType || ProtectedFileOf(ownerType, Convert.ToInt32(row[4], System.Globalization.CultureInfo.InvariantCulture)) is null)
-                    continue;
-                var (id, size) = ((Guid)row[0]!, Convert.ToInt64(row[1], System.Globalization.CultureInfo.InvariantCulture));
-                var keyId = Guid.Empty;
-                if (stores.TryNamed((string?)row[2] ?? string.Empty) is { } store)
-                {
-                    try
-                    {
-                        await using var stored = store.IsDatabase
-                            ? new DatabaseContentStream((async, seq, token) => PullPieceAsync(async, info, id, seq, token), ContentFormat.StoredLength(size),
-                                () => FileErrors.Store(SpoFileStoreException.ContentMismatch, store.Name))
-                            : await VerifyingStream.OpenAsync(true, store, id, ct).ConfigureAwait(false);
-                        var header = new byte[ContentFormat.HeaderLength];
-                        if (await stored.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct).ConfigureAwait(false) == header.Length
-                            && ContentFormat.TryReadKeyId(header, out var read))
-                            keyId = read;
-                    }
-                    catch (Exception ex) when (ex is SpoFileStoreException or IOException or UnauthorizedAccessException)
-                    {
-                        // Counted under the key id no key has, as a header that is not one.
-                    }
-                }
-                yield return keyId;
-            }
-        }
-    }
-
     // Card P1.F5d.11: encrypted file content is stored outside the rows, with the key id in its header; each such file is one value of that key.
     private async ValueTask<long> CountFileKeysAsync(Dictionary<Guid, (SpoDataKeyKind? Kind, KeyState State)> known, Dictionary<SpoDataKeyKind, Counts> kinds,
         List<Guid> unknown, HashSet<Guid> unknownSeen, CancellationToken ct, Action markTruncated)
     {
         long counted = 0;
-        await foreach (var keyId in EncryptedFileKeyIdsAsync(ct))
+        await foreach (var file in EncryptedFileRowsAsync(ct))
         {
-            counted++;
-            if (!known.TryGetValue(keyId, out var entry) || entry.Kind is not { } kind)
+            var contentKey = await ReadFileContentKeyAsync(file, ct);
+            Guid nameKey;
+            try
             {
-                if (unknownSeen.Add(keyId))
-                {
-                    if (unknown.Count < SpoKeyCheckReport.MaxUnknownKeyIds)
-                        unknown.Add(keyId);
-                    else
-                        markTruncated();
-                }
-                continue;
+                nameKey = file.Name is { } stored ? ValueCodec.ReadKeyId(NameField(file.Entity), stored) : Guid.Empty;
             }
-            var counts = kinds[kind];
-            switch (entry.State)
+            catch (SpoCiphertextInvalidException)
             {
-                case KeyState.Active:
-                    counts.ValuesOnActiveKeys++;
-                    break;
-                case KeyState.Retired:
-                    counts.ValuesOnRetiredKeys++;
-                    counts.RowsOnRetiredKeys++;
-                    break;
-                default:
-                    counts.ValuesOnDestroyedKeys++;
-                    break;
+                nameKey = Guid.Empty;
+            }
+            SpoDataKeyKind? countedRetiredRow = null;
+            foreach (var keyId in new[] { contentKey, nameKey })
+            {
+                counted++;
+                if (!known.TryGetValue(keyId, out var entry) || entry.Kind is not { } kind)
+                {
+                    if (unknownSeen.Add(keyId))
+                    {
+                        if (unknown.Count < SpoKeyCheckReport.MaxUnknownKeyIds)
+                            unknown.Add(keyId);
+                        else
+                            markTruncated();
+                    }
+                    continue;
+                }
+                var counts = kinds[kind];
+                switch (entry.State)
+                {
+                    case KeyState.Active:
+                        counts.ValuesOnActiveKeys++;
+                        break;
+                    case KeyState.Retired:
+                        counts.ValuesOnRetiredKeys++;
+                        if (countedRetiredRow != kind)
+                            counts.RowsOnRetiredKeys++;
+                        countedRetiredRow = kind;
+                        break;
+                    default:
+                        counts.ValuesOnDestroyedKeys++;
+                        break;
+                }
             }
         }
         return counted;

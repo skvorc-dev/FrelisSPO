@@ -11,7 +11,8 @@ namespace Frelis.SPO.Core.ObjectSpace;
 // beside the entity's own columns.
 internal sealed partial class SpoObjectSpace
 {
-    internal async Task<SpoCursorPage<T>> PageAfterAsync<T>(bool async, Type entityType, Expression expression, string? cursor, int size, bool count, CancellationToken ct)
+    internal async Task<SpoCursorPage<T>> PageAfterAsync<T>(bool async, Type entityType, Expression expression, string? cursor, int size, bool count, CancellationToken ct,
+        bool offsetForComputedSort)
     {
         var nested = Enter(CallKind.Read, "Query");
         try
@@ -48,6 +49,10 @@ internal sealed partial class SpoObjectSpace
                 throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");
             IgnoreFilters(info, ignored);
             CheckReadGranted(info); // D-178 (1): before any statement
+
+            // Server collections can read a computed sort by offset. Direct cursor calls still use the standard key validation below.
+            if (offsetForComputedSort && query.OrderBy.Any(static order => order.Expression is not null))
+                throw SpoCursorException.NotIssuable(info.Metadata.ClrName);
 
             // Everything that can refuse the cursor runs here, before any statement: the signature, then the query it belongs to.
             var keys = Keyset.KeysOf(query, dialect);

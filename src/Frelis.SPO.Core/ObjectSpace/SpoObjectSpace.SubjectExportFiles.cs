@@ -13,7 +13,7 @@ namespace Frelis.SPO.Core.ObjectSpace;
 internal sealed partial class SpoObjectSpace
 {
     private sealed record StoredExportFile(
-        EntityInfo Entity, Guid Id, string Name, string MimeType, long Size, byte[] Hash, string Store, Guid Company, int? Width, int? Height);
+        EntityInfo Entity, Guid Id, Guid ContentId, string Name, string MimeType, long Size, byte[] Hash, string Store, Guid Company, byte[]? ProtectedName, int? Width, int? Height);
 
     // All statements and file-content opens join the export's existing snapshot. Only the stream form attaches content openers.
     private async ValueTask<IReadOnlyList<ExportFile>> ReadSubjectExportFilesAsync(
@@ -40,6 +40,17 @@ internal sealed partial class SpoObjectSpace
                 var withheld = grants?.Of(owner.Entity)?.ReadDenied[column] == true || owner.Entity.PropertyAt(column).ExportExclude
                     || (state.Value == "erased" && protection?.Protection.Retain != true)
                     || (protection is not null && !CanExportProtectedFile(set, owner, protection));
+                var name = protection is not null && withheld ? string.Empty : file.Name;
+                if (protection is not null && !withheld
+                    && grants?.Of(file.Entity)?.ReadDenied[file.Entity.ProtectedFileNameColumn] != true)
+                {
+                    if (file.ProtectedName is not { } encryptedName)
+                        throw InvalidFileName(file.Entity);
+                    var nameKey = ValueCodec.ReadKeyId(NameField(file.Entity), encryptedName);
+                    name = await SubjectFileKeyAllowedAsync(async, set, nameKey, protection.Protection.Retain, ct)
+                        ? await OpenFileNameValueAsync(async, file.Entity, file.Id, file.Company, encryptedName, ct) ?? string.Empty
+                        : string.Empty;
+                }
                 Func<bool, CancellationToken, ValueTask<Stream>>? openContent = null;
                 if (options.IncludeFiles && !withheld)
                 {
@@ -60,7 +71,7 @@ internal sealed partial class SpoObjectSpace
                 }
                 files.Add(new ExportFile(
                     file.Id, file.Entity.Metadata.ClrName, new ExportEntityRef(owner.Entity.Metadata.ClrName, BoundData.RowKeyText(owner.Key.ValueAt(0)!)),
-                    association.Name, file.Name, file.MimeType, file.Size, file.Hash, file.Width, file.Height, withheld, openContent));
+                    association.Name, protection is not null && withheld ? string.Empty : name, file.MimeType, file.Size, file.Hash, file.Width, file.Height, withheld, openContent));
             }
         }
         return files.OrderBy(file => file.Owner.Type, StringComparer.Ordinal).ThenBy(file => file.Owner.Key, StringComparer.Ordinal)
@@ -90,6 +101,8 @@ internal sealed partial class SpoObjectSpace
             ExportFileColumn(file, nameof(SpoFileBase.Size)),
             ExportFileColumn(file, nameof(SpoFileBase.Sha256)),
             ExportFileColumn(file, nameof(SpoFileBase.Store)),
+            ColumnName(file, FilesModule.ContentIdNumber),
+            ColumnName(file, FilesModule.ProtectedNameNumber),
         };
         if (companyColumn is not null)
             columns.Add(companyColumn);
@@ -108,8 +121,8 @@ internal sealed partial class SpoObjectSpace
         if (rows.Count != 1 || rows[0][2] is not long size || size < 0 || rows[0][3] is not byte[] hash || hash.Length != 32)
             throw FileErrors.Store(SpoFileStoreException.ContentMismatch, string.Empty);
         var row = rows[0];
-        var company = companyColumn is null ? Guid.Empty : (Guid)row[5]!;
-        return new StoredExportFile(file, id, (string)row[0]!, (string)row[1]!, size, hash, (string)row[4]!, company,
+        var company = companyColumn is null ? Guid.Empty : (Guid)row[7]!;
+        return new StoredExportFile(file, id, row[5] as Guid? ?? id, (string)row[0]!, (string)row[1]!, size, hash, (string)row[4]!, company, row[6] as byte[],
             image ? (int)row[^2]! : null, image ? (int)row[^1]! : null);
     }
 
@@ -139,13 +152,7 @@ internal sealed partial class SpoObjectSpace
         try
         {
             var (_, keyId) = await ReadExportFileHeaderAsync(async, stream, file, ct).ConfigureAwait(false);
-            var record = await model.TenantKeys!.FindKeyRecordAsync(async, connection, KeyTenant, keyId, ct).ConfigureAwait(false);
-            if (record is null || record.State == KeyState.Destroyed)
-                return null;
-            var subjectOwner = KeyStore.Slot.Person(set.SubjectRoot.Metadata.Id, set.Key.ValueAt(0)!, Guid.Empty).Owner;
-            var matches = (record.Kind == KeyKind.Person && string.Equals(record.Owner, subjectOwner, StringComparison.Ordinal))
-                || (retain && record.Kind == KeyKind.Retention);
-            return matches ? keyId : null;
+            return await SubjectFileKeyAllowedAsync(async, set, keyId, retain, ct).ConfigureAwait(false) ? keyId : null;
         }
         finally
         {
@@ -154,6 +161,16 @@ internal sealed partial class SpoObjectSpace
             else
                 stream.Dispose();
         }
+    }
+
+    private async ValueTask<bool> SubjectFileKeyAllowedAsync(bool async, SubjectSet set, Guid keyId, bool retain, CancellationToken ct)
+    {
+        var record = await model.TenantKeys!.FindKeyRecordAsync(async, connection, KeyTenant, keyId, ct).ConfigureAwait(false);
+        if (record is null || record.State == KeyState.Destroyed)
+            return false;
+        var subjectOwner = KeyStore.Slot.Person(set.SubjectRoot.Metadata.Id, set.Key.ValueAt(0)!, Guid.Empty).Owner;
+        return (record.Kind == KeyKind.Person && string.Equals(record.Owner, subjectOwner, StringComparison.Ordinal))
+            || (retain && record.Kind == KeyKind.Retention);
     }
 
     private async ValueTask<Stream> OpenExportFileAsync(bool async, StoredExportFile file, FileStoreEntry store, Guid? approvedKeyId, CancellationToken ct)
@@ -200,13 +217,13 @@ internal sealed partial class SpoObjectSpace
         bool async, StoredExportFile file, FileStoreEntry store, bool encrypted, CancellationToken ct)
     {
         if (!store.IsDatabase)
-            return await VerifyingStream.OpenAsync(async, store, file.Id, ct).ConfigureAwait(false);
+            return await VerifyingStream.OpenAsync(async, store, file.ContentId, ct).ConfigureAwait(false);
         var info = ContentOf(file.Entity);
         var column = info.FindColumnByNumber(FilesModule.ContentDataNumber);
         var length = encrypted ? ContentFormat.StoredLength(file.Size) : file.Size;
         return new DatabaseContentStream(async (useAsync, sequence, token) =>
         {
-            var rows = await PieceRowsAsync(useAsync, info, file.Id, sequence, column, token).ConfigureAwait(false);
+            var rows = await PieceRowsAsync(useAsync, info, file.ContentId, sequence, column, token).ConfigureAwait(false);
             return rows.Count == 0 ? null : rows[0][0] as byte[];
         }, length, () => FileErrors.Store(SpoFileStoreException.ContentMismatch, file.Store));
     }

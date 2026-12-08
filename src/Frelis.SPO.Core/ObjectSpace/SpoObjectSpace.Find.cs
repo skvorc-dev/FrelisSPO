@@ -60,7 +60,9 @@ internal sealed partial class SpoObjectSpace
         // Card P1.F18.2: a filter over reference paths adds the query's joins, which a cached plan does not keep.
         if (joins is not null && filter.Fields.Any(f => f.Contains('.', StringComparison.Ordinal)))
             return FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null, joins, model.FindEntity);
-        var values = FilterRenderer.Values(filter);
+        // Alias expansion can introduce its own constants and association bindings beyond the saved filter's slots.
+        var values = info.HasAliases && filter.Fields.Any(field => info.Alias(field) is not null)
+            ? null : FilterRenderer.Values(filter);
         if (values is null)
             return FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null, null, model.FindEntity);
         // The \u0001 prefix keeps a filter's shape apart from a lambda's shape in the shared cache; the key is compared in full.

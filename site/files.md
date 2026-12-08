@@ -11,12 +11,11 @@ is kept in.
 
 ## Privacy: read this first
 
-- **File content is stored as it is, not encrypted, unless its property says otherwise.** A file property marked `[SpoGdpr]` or
-  `[SpoPrivacy]` has its file's content encrypted (below); every other file is stored as it is. Protect the database and the folders
-  that hold content all the same.
-- **Export and erasure of a data subject do not include files yet** (see [Personal data](personal-data.md#file-content)). Destroying a
-  person's key makes the encrypted content of their file properties unreadable; nothing else about files follows the person.
-- **The file name, the type, the size, the hash and the pixels of a file row are not encrypted**, also for an encrypted file.
+- A file property marked `[SpoGdpr]` or `[SpoPrivacy]` encrypts the file content and name. The media type, size, hash and
+  image dimensions are stored as ordinary metadata.
+- Subject export includes file metadata. Set `IncludeFiles` on the streamed export to also include authorized content within
+  `MaxFileBytes`. A subject's erasure destroys their key and withholds their protected file names and bytes. A commit that
+  adds a protected file for an erased subject is refused with `SPO1481`.
 
 ### Encrypted content
 
@@ -44,9 +43,16 @@ public partial class Employee : SPOBaseObject
 - Content waits plain in staging (in memory, or in a temp file nobody can name) until the commit, which encrypts it in its
   transaction, where a new person's key is made. A pending upload of the middle tier is plain in its upload rows until a commit
   claims it or it expires.
-- `MoveFilesAsync` moves the encrypted bytes as they are and checks them by decrypting; the content of a destroyed key is moved
-  unchecked. A key rotation leaves content on the retired key, which stays readable (a root rotation re-wraps it): rotation does not
-  re-encrypt files, and `CheckKeysAsync` does not count them.
+- `MoveFilesAsync` preserves the ciphertext and verifies it by decrypting when the key is available. Data-key rotation streams
+  the content under the replacement key and re-encrypts the name. The file row switches to the verified new content in one
+  transaction. An interrupted write leaves the previous content readable. `CheckKeysAsync` counts both the name and the content.
+- External stores receive opaque content ids that can differ from the logical file id after rotation. Superseded content becomes
+  eligible for ordinary orphan cleanup after the store's grace period.
+- Protected names are stored as ciphertext and the public name column is empty on both individual and batched inserts.
+  A granted object read opens the protected name. A destroyed key yields an empty name. In a model with protected file names,
+  SQL filters, sorts, projections and unchunked entity streaming that require those names are refused with `SPO1013`.
+- Databases created by pre-release builds with the earlier file schema must be recreated. The schema check reports `SPO1004`
+  with that instruction.
 - `CopyAsync` decrypts and stages the plain content; the copy's commit encrypts it under the key of the copy's own property, or
   stores it as it is when that property has no attribute.
 - `Searchable`, `Purpose`, `Retention` and `RetentionFrom` on a file property are `SPO0109`; the content is not searchable and has no
@@ -190,6 +196,5 @@ The limits, the switches per family, the staging folder and file-system stores c
 
 ## Not yet
 
-`CopyAsync` into or out of a remote ObjectSpace, files in export and erasure, the file name as a protected field, re-encrypting
-content on a key rotation or when a property is newly marked, encrypted attachments, files of company-owned objects, and removal of
-orphan rows.
+`CopyAsync` into or out of a remote ObjectSpace, encrypting existing files when a property is newly marked,
+encrypted attachments, and removal of orphan rows.

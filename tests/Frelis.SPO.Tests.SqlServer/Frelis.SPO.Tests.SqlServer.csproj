@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/GoldenSql.cs" Link="Golden/GoldenSql.cs" />
+    <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/FileSchemaGolden.cs" Link="Golden/FileSchemaGolden.cs" />
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/DynamicFilterGolden.cs" Link="Golden/DynamicFilterGolden.cs" />
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/NullRuleGolden.cs" Link="Golden/NullRuleGolden.cs" />
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/ReferencePathGolden.cs" Link="Golden/ReferencePathGolden.cs" />

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Modules;
@@ -20,6 +21,8 @@ namespace Frelis.SPO.Core.Model;
 public sealed class SpoModelBuilder
 {
     private readonly List<ISpoModule> modules = [];
+    private ImmutableDictionary<string, Query.SpoQueryFunctionRegistration> queryFunctions =
+        Query.SpoQueryFunctionRegistration.Empty;
     private Frelis.SPO.Core.Files.SpoFileStorageBuilder? fileStorage;
     private readonly HashSet<Type> registered = [];
     private TimeProvider timeProvider = TimeProvider.System;
@@ -54,6 +57,17 @@ public sealed class SpoModelBuilder
     {
         if (registered.Add(typeof(TModule)))
             modules.Add(new TModule());
+        return this;
+    }
+
+    /// <summary>Registers a typed scalar query function for this model.</summary>
+    /// <param name="registration">The immutable function registration.</param>
+    /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentException">The logical name is already registered.</exception>
+    public SpoModelBuilder RegisterQueryFunction(Query.SpoQueryFunctionRegistration registration)
+    {
+        ArgumentNullException.ThrowIfNull(registration);
+        queryFunctions = queryFunctions.Add(registration.Name, registration);
         return this;
     }
 
@@ -726,6 +740,7 @@ public sealed class SpoModelBuilder
         new SpoModelDefinition.Settings(namingConvention, tablePrefix, requireTablePrefix, explicitLoading, schemaMode, checkSchemaOnEveryOpen, lockWait, timeProvider, trace)
         {
             DefaultCollation = defaultCollation,
+            QueryFunctions = queryFunctions,
             NonPersistentSources = CheckedSources(),
             TenantMode = tenantMode,
             CompanyMode = companyMode,

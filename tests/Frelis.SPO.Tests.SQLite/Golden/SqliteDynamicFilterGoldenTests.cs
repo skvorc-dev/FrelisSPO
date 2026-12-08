@@ -11,6 +11,10 @@ public sealed class SqliteDynamicFilterGoldenTests
     private static readonly Frelis.SPO.Provider.SQLite.SqliteProvider Provider = new();
 
     [Fact]
+    public void RegisteredFunctionsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("query-registered-function", DynamicFilterGolden.RenderRegisteredFunction(Renderer, SqliteDialect.Instance, Provider));
+
+    [Fact]
     public void ArithmeticAndComputedGroupKeysMatchTheGoldenFile() =>
         GoldenSql.VerifyText("query-arithmetic", DynamicFilterGolden.RenderArithmetic(Renderer, SqliteDialect.Instance, Provider));
 
@@ -44,6 +48,10 @@ public sealed class SqliteDynamicFilterGoldenTests
     [Fact]
     public void ConditionsOverChildrenMatchTheGoldenFile() =>
         GoldenSql.VerifyText("collection-conditions", CollectionConditionGolden.Render(Renderer, SqliteDialect.Instance, Provider));
+
+    [Fact]
+    public void RegisteredChildAggregatesMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("registered-child-aggregates", CollectionConditionGolden.RenderRegistered(Renderer, SqliteDialect.Instance, Provider));
 
     [Fact]
     public void SubtypeConditionsMatchTheGoldenFile() =>

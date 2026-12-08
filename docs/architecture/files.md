@@ -1,7 +1,7 @@
 # Files and images
 
-**Status: tested** on SQLite, experimental, not in a tagged build (`files_images` in the [feature manifest](../compatibility/features.json)). Content is not
-encrypted yet and upload through the middle tier is not built. The user guide is [site/files.md](../../site/files.md).
+**Status: tested** on SQLite, experimental, and outside tagged builds. See `files_images` in the
+[feature manifest](../compatibility/features.json). The user guide is [Files and images](../../site/files.md).
 
 ## Shape — Experimental
 
@@ -29,7 +29,7 @@ row by name.
 | Store | Content lives | Written |
 |---|---|---|
 | Database | In the database, native to each provider | With the rows, inside the transaction |
-| File system | Under a configured root, named by the file's id | In the "stage out" phase, before the transaction opens |
+| File system | Under a configured root, named by an opaque content id | In the "stage out" phase, before the transaction opens |
 
 The stage-out phase sits between the saving passes and the transaction of the
 [commit pipeline](commit-pipeline.md). Files of deleted rows are removed from an outside store only after the commit.
@@ -42,8 +42,9 @@ No work is scheduled for them, so they are not part of the planned 10.0 work des
 ## With other features
 
 - Tenant and company columns, the seams, transaction blocks and the commit result are wired in.
-- Content of a personal-data or privacy file field is encrypted in chunks (see
-  [audit and personal data](audit-and-personal-data.md)).
+- Personal-data and privacy file properties encrypt the name and stream content in authenticated chunks. Data-key
+  rotation verifies the new ciphertext before committing its locator on the file row. Subject erasure destroys the keys
+  used by non-retained personal-data files. [Audit and personal data](audit-and-personal-data.md)
 - The audit trail records a file value as size and a keyed hash.
 - File tables are system tables in the Frelis SPO-owned migration stream ([migrations](migrations.md)).
 

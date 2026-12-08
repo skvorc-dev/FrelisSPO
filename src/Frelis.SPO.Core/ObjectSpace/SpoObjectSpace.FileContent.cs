@@ -4,7 +4,6 @@ using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Files;
-using Frelis.SPO.Core.Protection;
 using Frelis.SPO.Core.Resources;
 
 namespace Frelis.SPO.Core.ObjectSpace;
@@ -128,7 +127,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         if (!TryTracked(file, out var tracked) || tracked.IsNew)
             throw FileErrors.Store(SpoFileStoreException.ContentNotStored, string.Empty);
         return model.FileStorage is { Stores: { } stores } storage
-            ? (storage, stores.Named(file.Store), file.Id)
+            ? (storage, stores.Named(file.Store), file.StoredContentId)
             : throw FileErrors.Store(SpoFileStoreException.NoStore, string.Empty);
     }
 
@@ -171,10 +170,10 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
     }
 
     // The pieces hold the stored bytes, whose length is the row's size, or the encrypted length of it (card P1.F5d.11).
-    private DatabaseContentStream DatabaseContent(SpoFileBase file, string store, long storedLength)
+    private DatabaseContentStream DatabaseContent(SpoFileBase file, string store, Guid contentId, long storedLength)
     {
-        var (type, id) = (file.GetType(), file.Id);
-        return new DatabaseContentStream((async, seq, ct) => ReadPieceAsync(async, type, id, seq, ct), storedLength,
+        var type = file.GetType();
+        return new DatabaseContentStream((async, seq, ct) => ReadPieceAsync(async, type, contentId, seq, ct), storedLength,
             () => FileErrors.Store(SpoFileStoreException.ContentMismatch, store));
     }
 
@@ -197,9 +196,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         // Card P1.F5d.11: encrypted content is checked by decrypting all of it, every chunk's tag and then the row's length and hash.
         if (ProtectedFileOf(file) is not null)
         {
-            if (store.IsDatabase)
-                await VerifyPiecePlacesAsync(async, file, store.Name, ContentFormat.StoredLength(file.Size), cancellationToken).ConfigureAwait(false);
-            await ReadCheckedAsync(async, await OpenPlainContentAsync(async, file, store, cancellationToken).ConfigureAwait(false), file.Size, file.Sha256,
+            await ReadCheckedAsync(async, await OpenPlainContentAsync(async, file, store, cancellationToken, verifyPiecePlaces: true).ConfigureAwait(false), file.Size, file.Sha256,
                 store.Name, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -361,7 +358,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
                 if (stores.TryNamed(file.Store) is not { } entry)
                     TraceNotDeleted(file.Id, tracked.Info.Metadata.ClrName, file.Store);
                 else if (!entry.IsDatabase)
-                    (removed ??= []).Add((entry, file.Id, tracked.Info.Metadata.ClrName));
+                    (removed ??= []).Add((entry, file.StoredContentId, tracked.Info.Metadata.ClrName));
             }
         return removed;
     }

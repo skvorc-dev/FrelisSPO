@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -108,6 +109,70 @@ public abstract class CollectionConditionTests(ProviderFixture fixture) : Confor
         Assert.Equal([3, 4], Ids(orders.Where(o => o.Lines.Count() == 0)));
         Assert.Equal([2, 3, 4], Ids(orders.Where(o => 1 >= o.Lines.Count())));
         Assert.Equal([1, 2], Ids(orders.Where(o => o.Lines.Count(l => l.Amount >= 5) >= 1)));
+    }
+
+    [ConformanceFact]
+    public void ChildAggregateComparisonsUseVisibleRowsAndRoundTripThroughJson()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var orders = space.Query<CqOrder>();
+
+        Assert.Equal([1], Ids(orders.Where(o => o.Lines.Sum(l => l.Amount) > 25)));
+        Assert.Equal([3, 4], Ids(orders.Where(o => o.Lines.Sum(l => l.Amount) == 0)));
+        Assert.Equal([1], Ids(orders.Where(o => 15 < o.Lines.Max(l => l.Amount))));
+        Assert.Equal([1], Ids(orders.Where(o => o.Lines.Min(l => l.Amount) == 10)));
+        Assert.Equal([3, 4], Ids(orders.Where(o => o.Lines.Max(l => (int?)l.Amount) == null)));
+        Assert.Equal([1], Ids(orders.Where(o => o.Tags.Sum(t => t.Id) > 2)));
+
+        var filter = SpoFilter.FromLambda<CqOrder>(o => o.Lines.Sum(l => l.Amount) > 25);
+        var saved = SpoFilter.FromJson<CqOrder>(filter.ToJson());
+        Assert.Equal(filter, saved);
+        Assert.Contains("Lines.Amount", saved.Fields);
+        Assert.Equal([1], Ids(orders.Where(saved)));
+        Assert.Equal([2, 3, 4], Ids(orders.Where(saved.Not())));
+        Assert.Throws<SpoQueryNotSupportedException>(() => saved.ToPredicate<CqOrder>(model, space.Context));
+    }
+
+    [ConformanceFact]
+    public void ChildTotalsProjectAndSortOnlyVisibleRows()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var orders = space.Query<CqOrder>();
+
+        var totals = orders.OrderByDescending(order => order.Lines.Sum(line => line.Amount)).ThenBy(order => order.Id)
+            .Select(order => new
+            {
+                order.Id,
+                Total = order.Lines.Sum(line => line.Amount),
+                Count = order.Lines.Count(),
+                Min = order.Lines.Min(line => (int?)line.Amount),
+                Max = order.Lines.Max(line => (int?)line.Amount),
+                TagTotal = order.Tags.Sum(tag => tag.Id),
+            }).ToList();
+        Assert.Equal([(1, 30, 2, (int?)10, (int?)20, 3), (2, 5, 1, (int?)5, (int?)5, 1), (3, 0, 0, null, null, 0), (4, 0, 0, null, null, 2)],
+            totals.Select(row => (row.Id, row.Total, row.Count, row.Min, row.Max, row.TagTotal)).ToArray());
+        var firstTwo = orders.OrderBy(order => order.Lines.Max(line => (int?)line.Amount)).ThenBy(order => order.Id)
+            .Take(2).Select(order => order.Id).ToList();
+        Assert.Equal([3, 4], firstTwo);
+        var secondSort = orders.OrderBy(order => order.Lines.Sum(line => line.Amount))
+            .ThenByDescending(order => order.Tags.Sum(tag => tag.Id)).ThenBy(order => order.Id).Select(order => order.Id).ToList();
+        Assert.Equal([4, 3, 2, 1], secondSort);
+        Assert.Throws<SpoQueryNotSupportedException>(() => orders.OrderBy(order => order.Lines.Sum(line => line.Amount)).ToPageAfter(null, 2));
+        Assert.Throws<SpoQueryNotSupportedException>(() => orders.Select(order => order.Lines.Min(line => line.Amount)).ToList());
+        Assert.Throws<SpoQueryNotSupportedException>(() => orders.OrderBy(order => order.Lines.Count()).ToList());
+    }
+
+    [ConformanceFact]
+    public void ChildAggregateJsonRejectsUntrustedIdentifiersAndNonNumericLiterals()
+    {
+        Assert.Throws<SpoFilterSyntaxException>(() => SpoFilter.FromJson<CqOrder>(
+            """{"collection":"Lines","quantifier":"sum","field":"Amount); DROP TABLE CqLine; --","op":"gt","value":2}"""));
+        Assert.Throws<SpoFilterSyntaxException>(() => SpoFilter.FromJson<CqOrder>(
+            """{"collection":"Lines","quantifier":"sum","field":"Amount","op":"gt","value":"1 OR 1=1"}"""));
     }
 
     [ConformanceFact]
@@ -296,6 +361,8 @@ public abstract class CollectionConditionTests(ProviderFixture fixture) : Confor
         using var b = OpenAs(model, TenantB);
 
         Assert.Empty(Ids(a.Query<CqOrder>().Where(o => o.Lines.Any(l => l.Amount > 50))));
+        Assert.Empty(Ids(a.Query<CqOrder>().Where(o => o.Lines.Sum(l => l.Amount) > 50)));
+        Assert.Equal([1], Ids(b.Query<CqOrder>().Where(o => o.Lines.Sum(l => l.Amount) > 50)));
         Assert.Equal([1], Ids(b.Query<CqOrder>().Where(o => o.Lines.Any(l => l.Amount > 50))));
         Assert.Equal([1], Ids(a.Query<CqOrder>().Where(o => o.Lines.Count() == 2)));
         Assert.Equal([2, 3], Ids(b.Query<CqOrder>().Where(o => o.Lines.Count() == 0)));
@@ -327,6 +394,8 @@ public abstract class CollectionConditionTests(ProviderFixture fixture) : Confor
         using var bob = OpenAs(model, TenantA, "bob");
 
         // Alice sees line 1 (10) of order 1; bob's line of 30 is no child for her. Bob sees only his own.
+        Assert.Empty(Ids(alice.Query<CqOrder>().Where(o => o.Lines.Max(l => l.Amount) > 20)));
+        Assert.Equal([1], Ids(bob.Query<CqOrder>().Where(o => o.Lines.Max(l => l.Amount) > 20)));
         Assert.Empty(Ids(alice.Query<CqOrder>().Where(o => o.Lines.Any(l => l.Amount > 20))));
         Assert.Equal([1], Ids(bob.Query<CqOrder>().Where(o => o.Lines.Any(l => l.Amount > 20))));
         Assert.Equal([1], Ids(alice.Query<CqOrder>().Where(o => o.Lines.Count() == 1)));
@@ -343,6 +412,13 @@ public abstract class CollectionConditionTests(ProviderFixture fixture) : Confor
 
         var refused = Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoFieldNotGrantedException>(() => Ids(a.Query<CqOrder>().Where(o => o.Lines.Any(l => l.Secret > 0))));
         Assert.Contains(nameof(CqLine.Secret), refused.Message, StringComparison.Ordinal);
+        var aggregate = Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoFieldNotGrantedException>(() =>
+            Ids(a.Query<CqOrder>().Where(o => o.Lines.Sum(l => l.Secret) > 0)));
+        Assert.Contains(nameof(CqLine.Secret), aggregate.Message, StringComparison.Ordinal);
+        Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoFieldNotGrantedException>(() =>
+            a.Query<CqOrder>().Select(o => o.Lines.Sum(l => l.Secret)).ToList());
+        Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoFieldNotGrantedException>(() =>
+            a.Query<CqOrder>().OrderBy(o => o.Lines.Max(l => (int?)l.Secret)).ToList());
         Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoFieldNotGrantedException>(() =>
             Ids(a.Query<CqOrder>().Where(o => o.Children.Any(c => c.Lines.Any(l => l.Secret == 1)))));
         Assert.Equal([1], Ids(a.Query<CqOrder>().Where(o => o.Lines.Any(l => l.Amount > 5))));

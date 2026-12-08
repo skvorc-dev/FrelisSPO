@@ -41,10 +41,34 @@ internal sealed record SpoFilterScalarComparison(SpoValueExpression Left, SpoCom
             case SpoColumnValueExpression column:
                 text.Append(column.Column);
                 break;
+            case DeferredFilterOperand { Kind: SpoFilterTokenKind.Name } field:
+                text.Append(field.Text);
+                break;
+            case DeferredFilterOperand value:
+                text.Append("@value");
+                if (includeType)
+                    text.Append(':').Append(value.Kind);
+                break;
+            case SpoCollectionValueExpression { RegisteredAggregate: { } aggregate } total:
+                text.Append(total.Collection).Append('.');
+                Append(aggregate, text, includeType);
+                break;
             case SpoFunctionValueExpression function:
                 text.Append(function.Function).Append('(');
                 Append(function.Operand, text, includeType);
                 text.Append(')');
+                break;
+            case SpoRegisteredFunctionOperand registered:
+                text.Append(registered.Name).Append('(');
+                for (var i = 0; i < registered.Operands.Count; i++)
+                {
+                    if (i != 0)
+                        text.Append(',');
+                    Append(registered.Operands[i], text, includeType);
+                }
+                text.Append(')');
+                if (includeType)
+                    text.Append(':').Append(registered.DeclaredType?.ToString() ?? "inferred");
                 break;
             case SpoArithmeticValueExpression arithmetic:
                 text.Append(arithmetic.Operator).Append('(');
@@ -62,20 +86,36 @@ internal sealed record SpoFilterScalarComparison(SpoValueExpression Left, SpoCom
         }
     }
 
-    internal static void CollectFields(SpoValueExpression expression, List<string> fields)
+    internal static void CollectFields(SpoValueExpression expression, List<string> fields, string prefix = "")
     {
         switch (expression)
         {
-            case SpoColumnValueExpression column when !fields.Contains(column.Column, StringComparer.Ordinal):
-                fields.Add(column.Column);
+            case SpoColumnValueExpression column:
+                AddField(prefix + column.Column);
+                break;
+            case DeferredFilterOperand { Kind: SpoFilterTokenKind.Name } field:
+                AddField(prefix + field.Text);
+                break;
+            case SpoCollectionValueExpression { RegisteredAggregate: { } aggregate } total:
+                CollectFields(aggregate, fields, prefix + total.Collection + ".");
                 break;
             case SpoFunctionValueExpression function:
-                CollectFields(function.Operand, fields);
+                CollectFields(function.Operand, fields, prefix);
+                break;
+            case SpoRegisteredFunctionOperand registered:
+                foreach (var operand in registered.Operands)
+                    CollectFields(operand, fields, prefix);
                 break;
             case SpoArithmeticValueExpression arithmetic:
-                CollectFields(arithmetic.Left, fields);
-                CollectFields(arithmetic.Right, fields);
+                CollectFields(arithmetic.Left, fields, prefix);
+                CollectFields(arithmetic.Right, fields, prefix);
                 break;
+        }
+
+        void AddField(string field)
+        {
+            if (!fields.Contains(field, StringComparer.Ordinal))
+                fields.Add(field);
         }
     }
 }
@@ -165,12 +205,21 @@ internal sealed record SpoFilterColumnComparison(string Field, SpoComparisonOper
 internal sealed record SpoFilterCollection(string Collection, SpoCollectionKind Kind, SpoFilterNode? Inner, SpoComparisonOperator CountOperator = SpoComparisonOperator.Equal,
     int CountValue = 0) : SpoFilterNode
 {
+    internal string? AggregateField { get; init; }
+
+    internal object? AggregateLimit { get; init; }
+
     public override void Describe(StringBuilder text)
     {
-        text.Append(Collection).Append('.').Append(Kind switch { SpoCollectionKind.Any => "any", SpoCollectionKind.All => "all", _ => "count" });
+        text.Append(Collection).Append('.').Append(Kind switch { SpoCollectionKind.Any => "any", SpoCollectionKind.All => "all", SpoCollectionKind.Count => "count",
+            SpoCollectionKind.Sum => "sum", SpoCollectionKind.Min => "min", _ => "max" });
         text.Append('(');
         Inner?.Describe(text);
+        if (AggregateField is { } field)
+            text.Append(field);
         text.Append(')');
+        if (AggregateField is not null)
+            text.Append(' ').Append(CountOperator).Append(" @value");
         if (Kind == SpoCollectionKind.Count)
             text.Append(' ').Append(CountOperator).Append(" @count");
     }

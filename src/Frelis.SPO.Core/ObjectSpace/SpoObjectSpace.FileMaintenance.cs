@@ -94,7 +94,7 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         }
     }
 
-    // The row of a file, in either file table: the store it names and when it was last written. Null when there is no row.
+    // A live content locator, in either file table, and when its row last changed. Soft-deleted rows keep their content until purge.
     private async ValueTask<(string Store, DateTime? Changed)?> FileRowAsync(bool async, Guid id, CancellationToken ct)
     {
         foreach (var info in FileRoots())
@@ -102,8 +102,11 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
             var key = info.KeyColumns[0];
             var changed = info.ModifiedColumn;
             int[] columns = changed >= 0 ? [key, info.FindColumnByNumber(FileStoreNumber), changed] : [key, info.FindColumnByNumber(FileStoreNumber)];
-            var rows = await UnfilteredRowsAsync(async, info, new SpoComparisonPredicate(info.Table.PrimaryKey[0], SpoComparisonOperator.Equal, id), columns, null, ct)
-                .ConfigureAwait(false);
+            var content = ColumnName(info, FilesModule.ContentIdNumber);
+            var current = new SpoComparisonPredicate(content, SpoComparisonOperator.Equal, id);
+            var initial = new SpoAndPredicate(new SpoNullCheckPredicate(content, true),
+                new SpoComparisonPredicate(info.Table.PrimaryKey[0], SpoComparisonOperator.Equal, id));
+            var rows = await UnfilteredRowsAsync(async, info, new SpoOrPredicate(current, initial), columns, 1, ct).ConfigureAwait(false);
             if (rows.Count > 0)
                 return ((string)rows[0][1]!, changed >= 0 ? rows[0][2] as DateTime? : null); // Safe: the store column is required
         }
@@ -365,7 +368,8 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
             {
                 var named = new SpoComparisonPredicate(ColumnName(info, FileStoreNumber), SpoComparisonOperator.Equal, source.Name);
                 int[] columns = [info.KeyColumns[0], info.FindColumnByNumber(FileSizeNumber), info.FindColumnByNumber(FileHashNumber), info.FindColumnByNumber(FileMimeNumber),
-                    info.FindColumnByNumber(FilesModule.OwnerTypeNumber), info.FindColumnByNumber(FilesModule.OwnerFieldNumber)];
+                    info.FindColumnByNumber(FilesModule.OwnerTypeNumber), info.FindColumnByNumber(FilesModule.OwnerFieldNumber),
+                    info.FindColumnByNumber(FilesModule.ContentIdNumber)];
                 await foreach (var row in PagedRowsAsync(true, info, named, columns, ct))
                 {
                     var (id, size, sha256, mime) = ((Guid)row[0]!, Convert.ToInt64(row[1], System.Globalization.CultureInfo.InvariantCulture), (byte[])row[2]!, (string)row[3]!);
@@ -373,7 +377,7 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
                     var encrypted = row[4] is Guid ownerType && ProtectedFileOf(ownerType, Convert.ToInt32(row[5], System.Globalization.CultureInfo.InvariantCulture)) is not null;
                     try
                     {
-                        await MoveOneAsync(storage, info, id, size, sha256, mime, encrypted, source, target, ct);
+                        await MoveOneAsync(storage, info, id, (Guid?)row[6] ?? id, size, sha256, mime, encrypted, source, target, ct);
                         moved++;
                     }
                     catch (Exception ex) when (ex is SpoFileStoreException or SpoFileRejectedException or SpoCiphertextInvalidException or IOException or UnauthorizedAccessException)
@@ -396,15 +400,15 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
     private const int FileHashNumber = 4;
 
     // One file: its content copied and checked first, then its row, in one transaction. Nothing of the old store is touched.
-    private async ValueTask MoveOneAsync(FileStorage storage, EntityInfo info, Guid id, long size, byte[] sha256, string mime, bool encrypted,
+    private async ValueTask MoveOneAsync(FileStorage storage, EntityInfo info, Guid id, Guid contentId, long size, byte[] sha256, string mime, bool encrypted,
         FileStoreEntry source, FileStoreEntry target, CancellationToken ct)
     {
         // Card P1.F5d.11: encrypted content is moved byte for byte: the stores check the encrypted bytes, the plain content is checked by decrypting it.
         var storedLength = encrypted ? ContentFormat.StoredLength(size) : size;
         var content = source.IsDatabase
-            ? new DatabaseContentStream((async, seq, token) => PullPieceAsync(async, info, id, seq, token), storedLength,
+            ? new DatabaseContentStream((async, seq, token) => PullPieceAsync(async, info, contentId, seq, token), storedLength,
                 () => FileErrors.Store(SpoFileStoreException.ContentMismatch, source.Name))
-            : await VerifyingStream.OpenAsync(true, source, id, ct).ConfigureAwait(false);
+            : await VerifyingStream.OpenAsync(true, source, contentId, ct).ConfigureAwait(false);
         StagedContent staged;
         // Not the store's limits: those are checked below on what the row says about the plain content.
         var reading = encrypted ? FileLimits.Default with { MaxSize = null } : FileLimits.Default;
@@ -426,9 +430,11 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
                 // The limits of the new store hold; the file keeps the type its row has.
                 CheckStagedLimits(target.Limits, staged);
             }
-            if (!target.IsDatabase && !await HoldsAlreadyAsync(target, id, staged.Size, staged.Sha256, ct))
-                await VerifyingStream.WriteCheckedAsync(true, target, id, staged, ct).ConfigureAwait(false);
+            if (!target.IsDatabase && !await HoldsAlreadyAsync(target, contentId, staged.Size, staged.Sha256, ct))
+                await VerifyingStream.WriteCheckedAsync(true, target, contentId, staged, ct).ConfigureAwait(false);
             await using var transaction = await connection.BeginTransactionAsync(new SpoTransactionStart(model.LockWait), ct);
+            if (await LockCurrentFileContentAsync(info, id, contentId, source.Name, ct) is null)
+                throw FileErrors.Store(SpoFileStoreException.ContentMismatch, source.Name);
             if (target.IsDatabase)
             {
                 var pieces = ContentOf(info);
@@ -437,8 +443,8 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
                 if (pieces.Table.CompanyColumn is not null)
                     company = await ReadCompanyAsync(true, info, new SpoKeyValue(id), null, ct)
                         ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(info.Metadata.ClrName), new SpoKeyValue(id));
-                await DeletePiecesAsync(true, transaction, pieces, id, ct); // what an earlier life of the file left
-                await InsertPiecesAsync(true, transaction, pieces, id, staged, company, ct);
+                await DeletePiecesAsync(true, transaction, pieces, contentId, ct); // what an earlier life of the file left
+                await InsertPiecesAsync(true, transaction, pieces, contentId, staged, company, ct);
             }
             await NameStoreAsync(transaction, info, id, target.Name, ct);
             await transaction.CommitAsync(ct);

@@ -32,6 +32,10 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     private readonly string quotedSchema = "[" + new SqlIdentifier(schema, IdentifierLimit).Value + "]";
 
+    public string ConcatText(string left, string right) => $"CONCAT(CAST({left} AS nvarchar(max)), CAST({right} AS nvarchar(max)))";
+
+    public bool SupportsWiderScalarAliases => true;
+
     public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) => function switch
     {
         SpoScalarFunction.ToUpper => $"(UPPER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",

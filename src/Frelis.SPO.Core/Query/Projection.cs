@@ -167,7 +167,8 @@ internal sealed class Projection
 
         Expression Column(Expression e)
         {
-            if (translator is not null && sources.Length == 1 && translator.ComputedExpression(e, sources[0].Parameter) is { } computed)
+            if (translator is not null && sources.Length == 1
+                && (translator.ChildTotal(e, sources[0].Parameter) as SpoValueExpression ?? translator.ComputedExpression(e, sources[0].Parameter)) is { } computed)
                 return ReadComputed(e.Type, computed);
 
             // SpoFilterContext.RowTenant (card P1.F10.10): the hidden tenant column of the stored table, read as a Guid.
@@ -286,7 +287,7 @@ internal sealed class Projection
             var schemaColumn = info.Table.Columns[index];
             var property = info.PropertyAt(index);
             // D-93, card P1.F16.4: a projection reads columns by ordinal, with no key to open a protected value with.
-            if (property.IsProtected)
+            if (info.IsProtectedColumn(index))
                 throw SpoQueryNotSupportedException.ForProtected(columnProperty);
             // A reference's column holds a key: it is read as that key (x.Reference.Id or the key property), never as the target object,
             // which would have to be loaded (D-83).

@@ -10,6 +10,8 @@ internal static class CoreMessages
     private static readonly ResourceManager Resources =
         new("Frelis.SPO.Core.Resources.CoreMessages", typeof(CoreMessages).Assembly);
 
+    internal static string ModelRecreateFileSchema => Get(nameof(ModelRecreateFileSchema));
+
     internal static string SqlIdentifierInvalid => Get(nameof(SqlIdentifierInvalid));
 
     internal static string DateTimeNotUtc(string table, string column) =>

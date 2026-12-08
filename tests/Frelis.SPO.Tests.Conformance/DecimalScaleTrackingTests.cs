@@ -25,7 +25,7 @@ public partial class DsAmount : SPOBaseObject
 
     [SpoField(3)][SpoPrecision(18, 2)] public decimal ByHand { get => byHand; set => SetPropertyValue(ref byHand, value); }
 
-    [SpoField(4)] public partial DsPrice Price { get; set; }
+    [SpoField(4)] public DsPrice Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
 
     [SpoField(5)] public bool Locked { get => field; set => SetPropertyValue(nameof(Locked), ref field, value); }
 

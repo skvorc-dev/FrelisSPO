@@ -30,8 +30,7 @@ internal static class Program
 
     private static void RunSqlite()
     {
-        var model = new SpoModelBuilder()
-            .AddModule<SampleModule>()
+        var model = SampleModel()
             .Build(new SqliteProvider());
 
         var path = Path.Combine(Path.GetTempPath(), $"spo-example-{Guid.NewGuid():N}.db");
@@ -96,8 +95,7 @@ internal static class Program
 
         try
         {
-            var model = new SpoModelBuilder()
-                .AddModule<SampleModule>()
+            var model = SampleModel()
                 .Build(new PostgreSqlProvider(dataSource));
 
             RunScenario(model, DataSourceConnection);
@@ -148,6 +146,21 @@ internal static class Program
             }
         }
     }
+
+    private static SpoModelBuilder SampleModel() => new SpoModelBuilder()
+        .AddModule<SampleModule>()
+        .RegisterQueryFunction(new SpoQueryFunctionRegistration("StripText", typeof(string), [typeof(string), typeof(string)],
+            new Dictionary<string, string>
+            {
+                ["SQLite"] = "replace({0}, {1}, '')",
+                ["PostgreSQL"] = "replace({0}, {1}, CAST('' AS text))",
+            }))
+        .RegisterQueryFunction(new SpoQueryFunctionRegistration("SumOrderNumbers", typeof(long), [typeof(int)],
+            new Dictionary<string, string>
+            {
+                ["SQLite"] = "COALESCE(SUM(CAST({0} AS bigint)), 0)",
+                ["PostgreSQL"] = "COALESCE(SUM(CAST({0} AS bigint)), 0)",
+            }, SpoQueryFunctionKind.Aggregate));
 
     private static void RunScenario(SpoModel model, string spaceConnectionString)
     {
@@ -243,7 +256,15 @@ internal static class Program
             var byNormalizedName = summary.Query<Customer>().Where(matching).OrderBy(c => c.Name.ToUpperInvariant()).ToList();
             Console.WriteLine($"Names    {string.Join(", ", byNormalizedName.Select(c => c.Name))}");
             var labels = summary.Query<Customer>().Select(c => new { Name = c.Name.Trim(), LabelWidth = c.Name.Length + 2 }).ToList();
+            var display = summary.Query<Customer>().OrderBy(c => c.DisplayLabel).Select(c => c.DisplayLabel).ToList();
+            Console.WriteLine($"Aliases  {string.Join(", ", display)}");
             Console.WriteLine($"Labels   {string.Join(", ", labels.Select(c => $"{c.Name} ({c.LabelWidth})"))}");
+            var compactNames = summary.Query<Customer>().OrderBy(c => c.Name)
+                .Select(c => SpoQueryFunctions.Call<string>("StripText", c.Name, " ")).ToList();
+            Console.WriteLine($"Compact  {string.Join(", ", compactNames)}");
+            var byCompactName = SpoFilter.Parse<Customer>("StripText(Name, ?) eq ?", [" ", "AdaLovelace"]);
+            var savedCompactName = SpoFilter.FromJson<Customer>(byCompactName.ToJson());
+            Console.WriteLine($"Saved    {summary.Query<Customer>().Where(savedCompactName).Single().Name}");
             var count = summary.Evaluate<Customer, int>(matching, q => q.Count());
             var lines = summary.Query<Customer>().OrderBy(c => c.Name).Select(c => new CustomerLine(c.Name, c.Credit)).ToList();
             Console.WriteLine($"First    {first.Name}, the first Gold customer by name");
@@ -269,6 +290,22 @@ internal static class Program
             order4.Total = 99.99m;
             orders.CommitChanges();
             Console.WriteLine("Added    three orders, two for Ada and one for Grace");
+            var batches = orders.Query<Order>().OrderBy(o => o.BatchIndex).Select(o => o.BatchIndex).ToList();
+            Console.WriteLine($"Batches  {string.Join(", ", batches)}");
+            var numbered = orders.Query<Customer>().Where(c => c.Orders.Max(o => (int?)o.Number) >= 2)
+                .OrderBy(c => c.Name).Select(c => c.Name).ToList();
+            Console.WriteLine($"Orders   customers with an order numbered 2 or later: {string.Join(", ", numbered)}");
+            var activity = orders.Query<Customer>().OrderByDescending(c => c.Orders.Max(o => (int?)o.Number))
+                .Select(c => new { c.Name, OrderCount = c.Orders.Count() }).ToList();
+            Console.WriteLine($"Activity {string.Join(", ", activity.Select(c => $"{c.Name}: {c.OrderCount}"))}");
+            var aggregate = SpoFilter.Parse<Customer>("Orders.aggregate(SumOrderNumbers, Number) gt ?", [1L]);
+            var totals = orders.Query<Customer>().Where(aggregate).OrderBy(customer => customer.Name)
+                .Select(customer => new
+                {
+                    customer.Name,
+                    Total = SpoQueryFunctions.Aggregate<long, Order>(customer.Orders, "SumOrderNumbers", order => new object?[] { order.Number }),
+                }).ToList();
+            Console.WriteLine($"Totals   {string.Join(", ", totals.Select(row => $"{row.Name}: {row.Total}"))}");
         }
 
         // A reference loads on first access; Include loads it ahead, in the same statement as the order.

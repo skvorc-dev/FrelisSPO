@@ -124,7 +124,7 @@ internal sealed class FindShape
             return -1;
         var index = info.FindColumn(member);
         // A searchable field is translated cold (its constant is hashed with a key, so no plan may keep it); any other protected field is refused.
-        if (index >= 0 && info.PropertyAt(index).IsProtected)
+        if (index >= 0 && info.IsProtectedColumn(index))
             return info.PropertyAt(index).Protection is { Searchable: true } ? -2 : throw SpoQueryNotSupportedException.ForProtected(member);
         return index >= 0 ? index : -2;
     }

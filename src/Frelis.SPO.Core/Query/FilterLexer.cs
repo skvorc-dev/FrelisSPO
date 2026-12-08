@@ -26,6 +26,8 @@ internal sealed class FilterLexer
         "and", "or", "not", "eq", "ne", "gt", "ge", "lt", "le", "contains", "startswith", "endswith", "in", "null", "true", "false", "asc", "desc",
     ];
 
+    internal static bool IsKeyword(string value) => Keywords.Contains(value.ToLowerInvariant());
+
     private readonly string text;
     private readonly int maxLiteral;
     private readonly List<FilterToken> ahead = [];
@@ -172,7 +174,7 @@ internal sealed class FilterLexer
         }
         var name = text[start..offset];
         // Keywords are ASCII only: a non-ASCII letter whose case mapping lands on ASCII (the Turkish dotless i) is never a keyword.
-        if (!name.Contains('.') && System.Text.Ascii.IsValid(name) && Keywords.Contains(name.ToLowerInvariant()))
+        if (!name.Contains('.') && System.Text.Ascii.IsValid(name) && IsKeyword(name))
             return new(SpoFilterTokenKind.Keyword, start, name, name.ToLowerInvariant());
         return new(SpoFilterTokenKind.Name, start, name);
     }

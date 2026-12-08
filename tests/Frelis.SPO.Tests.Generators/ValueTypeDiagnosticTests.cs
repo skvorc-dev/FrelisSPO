@@ -9,7 +9,7 @@ public sealed class ValueTypeDiagnosticTests
     private const string Usings = "using Frelis.SPO.Abstractions.Metadata;\nusing Frelis.SPO.Abstractions.Entities;\nusing System.Collections.Generic;\n";
     private const string EntityId = "3f2504e0-4f89-11d3-9a0c-0305e82c3701";
 
-    private static string Entity(string property = "public partial V Value { get; set; }") =>
+    private static string Entity(string property = "public V Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }") =>
         $"[SpoEntity(\"{EntityId}\")] public partial class Holder : SPOLiteObject<System.Guid> {{ [SpoField(1)] {property} }}\n";
 
     private static GeneratorRun Run(string valueType, string? entity = null) => GeneratorHarness.Run(Usings + valueType + "\n" + (entity ?? Entity()));
@@ -21,7 +21,7 @@ public sealed class ValueTypeDiagnosticTests
     [InlineData("[SpoValueType] public sealed record V<T>([property: SpoField(1)] string A);")]
     public void AValueTypeThatIsNotAReadonlyRecordStructOrASealedRecordIsRefused(string valueType)
     {
-        var run = Run(valueType, valueType.Contains("<T>", StringComparison.Ordinal) ? Entity("public partial V<int> Value { get; set; }") : null);
+        var run = Run(valueType, valueType.Contains("<T>", StringComparison.Ordinal) ? Entity("public V<int> Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }") : null);
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0087", diagnostic.Id);
@@ -82,7 +82,7 @@ public sealed class ValueTypeDiagnosticTests
     [Fact]
     public void ANullablePropertyOfAValueTypeWhoseMembersAreAllNullableIsRefused()
     {
-        var run = Run("[SpoValueType] public readonly record struct V([property: SpoField(1)] string? A, [property: SpoField(2)] int? B);", Entity("public partial V? Value { get; set; }"));
+        var run = Run("[SpoValueType] public readonly record struct V([property: SpoField(1)] string? A, [property: SpoField(2)] int? B);", Entity("public V? Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }"));
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0089", diagnostic.Id);
@@ -92,7 +92,7 @@ public sealed class ValueTypeDiagnosticTests
     [Fact]
     public void ARecordClassValueTypeUsedThroughANullablePropertyNeedsARequiredMemberToo()
     {
-        var run = Run("[SpoValueType] public sealed record V { [SpoField(1)] public string? A { get; init; } }", Entity("public partial V? Value { get; set; }"));
+        var run = Run("[SpoValueType] public sealed record V { [SpoField(1)] public string? A { get; init; } }", Entity("public V? Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }"));
 
         Assert.Equal("SPO0089", Assert.Single(run.GeneratorDiagnostics).Id);
     }
@@ -139,7 +139,7 @@ public sealed class ValueTypeDiagnosticTests
         try
         {
             CultureInfo.CurrentUICulture = new CultureInfo(culture);
-            var run = Run("[SpoValueType] public readonly record struct V([property: SpoField(1)] string? A);", Entity("public partial V? Value { get; set; }"));
+            var run = Run("[SpoValueType] public readonly record struct V([property: SpoField(1)] string? A);", Entity("public V? Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }"));
             Assert.Contains(expected, Assert.Single(run.GeneratorDiagnostics).Descriptor.Title.ToString(CultureInfo.CurrentUICulture), StringComparison.Ordinal);
         }
         finally

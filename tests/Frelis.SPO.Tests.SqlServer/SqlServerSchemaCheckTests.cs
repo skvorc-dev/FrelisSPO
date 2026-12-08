@@ -315,22 +315,23 @@ public sealed class SqlServerSchemaCheckTests
     {
         var attempts = 0;
         var paused = new List<int>();
+        const int consecutiveVictims = 9; // Startup could exhaust the previous budget before the DDL settled.
         var value = await SqlServerSchemaInitializer.RetryCatalogReadAsync(
             async: true,
             canRetry: true,
             attempt =>
             {
                 attempts = attempt;
-                if (attempt <= SqlServerSchemaInitializer.CatalogReadRetries)
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                if (attempt <= consecutiveVictims)
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
                 return Task.FromResult(42);
             },
             CancellationToken.None,
             (attempt, _) => { paused.Add(attempt); return Task.CompletedTask; });
 
         Assert.Equal(42, value);
-        Assert.Equal(SqlServerSchemaInitializer.CatalogReadRetries + 1, attempts);
-        Assert.Equal(Enumerable.Range(1, SqlServerSchemaInitializer.CatalogReadRetries), paused);
+        Assert.Equal(consecutiveVictims + 1, attempts);
+        Assert.Equal(Enumerable.Range(1, consecutiveVictims), paused);
 
         // Exceeding the retry budget throws SpoDeadlockException (SPO1114) with the deadlock exception inside.
         attempts = 0;
@@ -342,13 +343,13 @@ public sealed class SqlServerSchemaCheckTests
                 attempt =>
                 {
                     attempts = attempt;
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
                 },
                 CancellationToken.None,
                 (attempt, _) => { paused.Add(attempt); return Task.CompletedTask; }));
 
         Assert.Equal("SPO1114", deadlock.Code);
-        Assert.IsType<SqlServerSchemaInitializer.SimulatedCatalogDeadlockException>(deadlock.InnerException);
+        Assert.IsType<SqlServerSchemaInitializer.SimulatedCatalogReadException>(deadlock.InnerException);
         Assert.Equal(SqlServerSchemaInitializer.CatalogReadRetries + 1, attempts);
         Assert.Equal(SqlServerSchemaInitializer.CatalogReadRetries, paused.Count);
 
@@ -362,7 +363,7 @@ public sealed class SqlServerSchemaCheckTests
                 attempt =>
                 {
                     attempts = attempt;
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
                 },
                 CancellationToken.None,
                 (attempt, _) => { paused.Add(attempt); return Task.CompletedTask; }).GetAwaiter().GetResult());
@@ -370,18 +371,64 @@ public sealed class SqlServerSchemaCheckTests
         Assert.Empty(paused);
     }
 
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 1)]
+    public async Task ActivationCatalogLockTimeoutIsRetriedOnlyForAnOwnedTransaction(bool canRetry, int expectedAttempts)
+    {
+        var attempts = 0;
+        var pauses = new List<int>();
+        var wait = new SqlServerSchemaInitializer.SimulatedCatalogReadException(number: 1222);
+        var error = await Assert.ThrowsAsync<Frelis.SPO.Abstractions.Exceptions.SpoLockTimeoutException>(() =>
+            SqlServerSchemaInitializer.RetryCatalogReadAsync<int>(
+                async: true, canRetry,
+                attempt =>
+                {
+                    attempts = attempt;
+                    throw wait;
+                },
+                CancellationToken.None,
+                (attempt, _) => { pauses.Add(attempt); return Task.CompletedTask; },
+                retryActivationLockWait: true));
+
+        Assert.Equal("SPO1113", error.Code);
+        Assert.Same(wait, error.InnerException);
+        Assert.Equal(Frelis.SPO.Provider.SqlServer.Resources.SqlServerMessages.SchemaActivationLockTimeout, error.Message);
+        Assert.Equal(expectedAttempts, attempts);
+        Assert.Equal(Enumerable.Range(1, expectedAttempts - 1), pauses);
+    }
+
+    [Fact]
+    public async Task ActivationCatalogReadRestartsAfterAShortLockWait()
+    {
+        var attempts = 0;
+        var value = await SqlServerSchemaInitializer.RetryCatalogReadAsync(
+            async: false, canRetry: true,
+            attempt =>
+            {
+                attempts = attempt;
+                if (attempt == 1)
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException(number: 1222);
+                return Task.FromResult(42);
+            },
+            CancellationToken.None, (_, _) => Task.CompletedTask, retryActivationLockWait: true);
+
+        Assert.Equal(42, value);
+        Assert.Equal(2, attempts);
+    }
+
     [Fact]
     public async Task CatalogReadRetryDoesNotRetryNonDeadlockErrorsAndHonoursCancellation()
     {
         var attempts = 0;
-        var other = await Assert.ThrowsAsync<SqlServerSchemaInitializer.SimulatedCatalogDeadlockException>(() =>
+        var other = await Assert.ThrowsAsync<SqlServerSchemaInitializer.SimulatedCatalogReadException>(() =>
             SqlServerSchemaInitializer.RetryCatalogReadAsync<int>(
                 async: true,
                 canRetry: true,
                 attempt =>
                 {
                     attempts = attempt;
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException(number: 547);
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException(number: 547);
                 },
                 CancellationToken.None,
                 (_, _) => Task.CompletedTask));
@@ -397,7 +444,7 @@ public sealed class SqlServerSchemaCheckTests
                 attempt =>
                 {
                     attempts = attempt;
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
                 },
                 cts.Token,
                 (_, ct) =>
@@ -419,6 +466,8 @@ public sealed class SqlServerSchemaCheckTests
             Assert.True(mid >= previous);
             previous = mid;
         }
+        Assert.True(Enumerable.Range(1, SqlServerSchemaInitializer.CatalogReadRetries)
+            .Sum(attempt => SqlServerSchemaInitializer.CatalogRetryDelay(attempt, 1.0).TotalSeconds) < 13);
     }
 
     [Fact]
@@ -433,7 +482,7 @@ public sealed class SqlServerSchemaCheckTests
             {
                 attempts = attempt;
                 if (attempt == 1)
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
             },
             paused.Add);
         Assert.Equal(2, attempts);
@@ -448,7 +497,7 @@ public sealed class SqlServerSchemaCheckTests
             {
                 attempts = attempt;
                 if (attempt <= 2)
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
             },
             paused.Add);
         Assert.Equal(3, attempts);
@@ -463,7 +512,7 @@ public sealed class SqlServerSchemaCheckTests
             {
                 attempts = attempt;
                 if (attempt == 1)
-                    throw new Frelis.SPO.Abstractions.Exceptions.SpoDeadlockException(new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException());
+                    throw new Frelis.SPO.Abstractions.Exceptions.SpoDeadlockException(new SqlServerSchemaInitializer.SimulatedCatalogReadException());
             },
             paused.Add);
         Assert.Equal(2, attempts);
@@ -480,7 +529,7 @@ public sealed class SqlServerSchemaCheckTests
                 if (attempt == 1)
                     throw new Frelis.SPO.Abstractions.Migrations.SpoMigrationRunException(
                         Frelis.SPO.Abstractions.Migrations.SpoMigrationRunKind.MigrationFailed, "app", 1, "M1",
-                        new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException());
+                        new SqlServerSchemaInitializer.SimulatedCatalogReadException());
             },
             paused.Add);
         Assert.Equal(2, attempts);
@@ -495,7 +544,7 @@ public sealed class SqlServerSchemaCheckTests
                 attempt =>
                 {
                     attempts = attempt;
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
                 },
                 paused.Add));
         Assert.Equal(1, attempts);
@@ -510,7 +559,7 @@ public sealed class SqlServerSchemaCheckTests
                 attempt =>
                 {
                     attempts = attempt;
-                    throw new SqlServerSchemaInitializer.SimulatedCatalogDeadlockException();
+                    throw new SqlServerSchemaInitializer.SimulatedCatalogReadException();
                 },
                 paused.Add));
         Assert.Equal(SqlServerSchemaInitializer.CatalogReadRetries + 1, attempts);

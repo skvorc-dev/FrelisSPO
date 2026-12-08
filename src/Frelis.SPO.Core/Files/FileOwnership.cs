@@ -43,8 +43,9 @@ internal static class FileOwnership
     /// and the pixels of an image.
     /// </summary>
     public static bool IsSetByServer(Guid root, int field) =>
-        (root == SpoFile.SpoMetadata.Id.Value && field is >= SizeNumber and <= FilesModule.OwnerFieldNumber)
-        || (root == SpoImage.SpoMetadata.Id.Value && field is (>= SizeNumber and <= FilesModule.OwnerFieldNumber) or WidthNumber or HeightNumber);
+        IsFile(new EntityId(root)) && (field is (>= SizeNumber and <= FilesModule.OwnerFieldNumber)
+            or FilesModule.ProtectedNameNumber or FilesModule.ContentIdNumber
+            || root == SpoImage.SpoMetadata.Id.Value && field is WidthNumber or HeightNumber);
 
     public static bool IsFileReference(AssociationMetadata association) =>
         association.Kind == AssociationKind.Reference && IsFile(association.TargetClrType);

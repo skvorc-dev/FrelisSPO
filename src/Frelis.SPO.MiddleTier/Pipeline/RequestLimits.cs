@@ -89,6 +89,9 @@ internal static class RequestLimits
                 throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
         }
         var nodes = 0;
+        foreach (var sortKey in query.Sort ?? [])
+            if (sortKey.Expression is { } expression)
+                Filter(expression, 1, ref nodes, options);
         if (query.SelectExpressions is { } expressions)
         {
             if (expressions.Count > PathCheck.MaxSelectPaths)

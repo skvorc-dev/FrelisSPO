@@ -82,6 +82,9 @@
   <data name="DatabaseCollation" xml:space="preserve">
     <value>La intercalación de la base de datos es '{0}'; FrankenSPO necesita Latin1_General_100_BIN2. Una base de datos existente nunca se modifica: cree una nueva con esa intercalación, o deje que FrankenSPO la cree.</value>
   </data>
+  <data name="SchemaActivationLockTimeout" xml:space="preserve">
+    <value>La activación del esquema de SQL Server se detuvo porque la espera de un bloqueo del catálogo superó el límite. La comprobación del esquema no se completó.</value>
+  </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>La base de datos no existe. FrankenSPO la crea en los modos de esquema CreateOrCheck y Migrate cuando el proveedor recibió una cadena de conexión; en otro caso, créela primero.</value>
   </data>

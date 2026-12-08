@@ -7,7 +7,8 @@ namespace Frelis.SPO.Core.Query;
 /// <summary>The checks of <c>ToPageAfter</c> that need no database (card P1.F18.4); the work is in the ObjectSpace.</summary>
 internal static class CursorPaging
 {
-    public static async Task<SpoCursorPage<T>> RunAsync<T>(bool async, IQueryable<T> source, string? cursor, int size, bool count, CancellationToken ct)
+    public static async Task<SpoCursorPage<T>> RunAsync<T>(bool async, IQueryable<T> source, string? cursor, int size, bool count, CancellationToken ct,
+        bool offsetForComputedSort = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         ct.ThrowIfCancellationRequested();
@@ -19,7 +20,7 @@ internal static class CursorPaging
         // A cursor longer than the cap is no cursor: nothing is decoded, hashed or queried for it.
         if (cursor is not null && cursor.Length > CursorToken.MaxChars)
             throw SpoCursorException.Invalid();
-        return await space.PageAfterAsync<T>(async, root.EntityType, source.Expression, cursor, size, count, ct);
+        return await space.PageAfterAsync<T>(async, root.EntityType, source.Expression, cursor, size, count, ct, offsetForComputedSort);
     }
 
     // A cursor page keeps the query's rows as they are: the page's own limit is the only one, and the entity is what is read.

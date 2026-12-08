@@ -82,6 +82,9 @@
   <data name="DatabaseCollation" xml:space="preserve">
     <value>Kolacija baze podataka je '{0}'; FrankenSPO treba Latin1_General_100_BIN2. Postojeća baza podataka nikad se ne mijenja: stvorite novu bazu s tom kolacijom ili pustite da je FrankenSPO stvori.</value>
   </data>
+  <data name="SchemaActivationLockTimeout" xml:space="preserve">
+    <value>Aktivacija sheme SQL Servera zaustavljena je jer je čekanje na zaključavanje kataloga premašilo dopušteno vrijeme. Provjera sheme nije dovršena.</value>
+  </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>Baza podataka ne postoji. FrankenSPO je stvara u načinima sheme CreateOrCheck i Migrate kad je provider dobio niz veze; inače je prvo stvorite.</value>
   </data>

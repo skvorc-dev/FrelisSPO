@@ -88,11 +88,10 @@ public sealed class AssociationMetadata
 
     /// <summary>
     /// The <see cref="SpoGdprAttribute"/> or <see cref="SpoPrivacyAttribute"/> of a file property, or null (D-93, card P1.F5d.11): the content of the
-    /// file it refers to is stored encrypted under the key of the owner's data subject or the privacy key.
+    /// file it refers to and the file's name are encrypted under the key of the owner's data subject or the privacy key.
     /// </summary>
     /// <remarks>
-    /// Set by the generator on a reference to a file class only; the reference's own key stays a plain column. The file name, the type, the size and
-    /// the hash of the file row are not encrypted. Experimental (D-64).
+    /// Set by the generator on a reference to a file class only. The reference key, media type, size and hash are plain columns. Experimental (D-64).
     /// </remarks>
     public ProtectionMetadata? ContentProtection { get; init; }
 

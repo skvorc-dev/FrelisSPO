@@ -106,32 +106,32 @@ internal static class FileStaging
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plain);
+        using var source = plain.View();
+        return await SealAsync(async, source, plain.Size, transform, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Seals a stream of known length without staging its plaintext, for re-encryption of existing content.</summary>
+    internal static async ValueTask<StagedContent> SealAsync(bool async, Stream source, long size,
+        Protection.ContentCipherTransform transform, FileStagingOptions options, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(transform);
         ArgumentNullException.ThrowIfNull(options);
-        var length = Protection.ContentFormat.StoredLength(plain.Size);
+        var length = Protection.ContentFormat.StoredLength(size);
         Stream held = length > options.MemoryThreshold ? TempFile(options, async) : new MemoryStream();
         var kept = false;
         try
         {
-            using (var source = plain.View())
+            using (var writer = transform.OpenWrite(held, leaveOpen: true))
             {
-                var writer = transform.OpenWrite(held, leaveOpen: true);
-                try
+                if (async)
                 {
-                    if (async)
-                    {
-                        await source.CopyToAsync(writer, BufferSize, cancellationToken).ConfigureAwait(false);
-                        await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        source.CopyTo(writer, BufferSize);
-                        writer.Complete();
-                    }
+                    await source.CopyToAsync(writer, BufferSize, cancellationToken).ConfigureAwait(false);
+                    await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
                 }
-                finally
+                else
                 {
-                    writer.Dispose();
+                    source.CopyTo(writer, BufferSize);
+                    writer.Complete();
                 }
             }
             if (async)

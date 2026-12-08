@@ -11,6 +11,10 @@ public sealed class PostgreSqlDynamicFilterGoldenTests
     private static readonly Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider Provider = new(Npgsql.NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Timeout=1"));
 
     [Fact]
+    public void RegisteredFunctionsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("query-registered-function", DynamicFilterGolden.RenderRegisteredFunction(Renderer, PostgreSqlDialect.Instance, Provider));
+
+    [Fact]
     public void ArithmeticAndComputedGroupKeysMatchTheGoldenFile() =>
         GoldenSql.VerifyText("query-arithmetic", DynamicFilterGolden.RenderArithmetic(Renderer, PostgreSqlDialect.Instance, Provider));
 
@@ -44,6 +48,10 @@ public sealed class PostgreSqlDynamicFilterGoldenTests
     [Fact]
     public void ConditionsOverChildrenMatchTheGoldenFile() =>
         GoldenSql.VerifyText("collection-conditions", CollectionConditionGolden.Render(Renderer, PostgreSqlDialect.Instance, Provider));
+
+    [Fact]
+    public void RegisteredChildAggregatesMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("registered-child-aggregates", CollectionConditionGolden.RenderRegistered(Renderer, PostgreSqlDialect.Instance, Provider));
 
     [Fact]
     public void SubtypeConditionsMatchTheGoldenFile() =>

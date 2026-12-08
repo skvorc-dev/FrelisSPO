@@ -964,4 +964,7 @@
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>El identificador del objeto no es válido o no identifica una clase y una clave de este modelo (SPO1633).</value>
   </data>
+  <data name="ModelRecreateFileSchema" xml:space="preserve">
+    <value>Vuelva a crear esta base de datos de archivos preliminar con el modelo actual.</value>
+  </data>
 </root>

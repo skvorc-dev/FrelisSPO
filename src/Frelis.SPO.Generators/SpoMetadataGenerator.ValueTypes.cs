@@ -14,7 +14,7 @@ public sealed partial class SpoMetadataGenerator
     private const int MaxValueMemberNumber = 999;
 
     // The value type a property holds, or null when its type is no [SpoValueType] type (a Nullable<T> or an annotated class is looked through).
-    private static INamedTypeSymbol? ValueTypeSymbolOf(ITypeSymbol type)
+    internal static INamedTypeSymbol? ValueTypeSymbolOf(ITypeSymbol type)
     {
         var inner = type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable ? nullable.TypeArguments[0] : type;
         return inner is INamedTypeSymbol named && named.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == ValueTypeAttribute) ? named : null;
@@ -204,34 +204,59 @@ public sealed partial class SpoMetadataGenerator
     private static string MemberOf(string source, ValueTypeModel valueType, ValueMemberModel member, bool nullableOwner) =>
         source + (valueType.IsStruct && !nullableOwner ? "." : "?.") + member.Name;
 
-    // Card P1.F2b.12: the accessors of a value type property. The setter compares the value member by member (D-30), so only the members that
-    // differ get their change bit and old value, and an equal value is no change.
-    private static void RenderValueTypeAccessors(StringBuilder sb, PropertyModel p, ValueTypeModel valueType)
+    // D-199: the same field-backed setter dispatches here. The exact type check makes the by-reference cast safe.
+    private static void RenderValueTypeSetters(StringBuilder sb, List<PropertyModel> own)
     {
-        var members = valueType.Members.Items;
-        var name = SetterCalls.Identifier(p.Name);
-        sb.Append("        ").Append(p.Access!.GetKeyword).Append(" { SpoCheckGranted(").Append(p.Slot).Append(", nameof(").Append(name).AppendLine(")); return field; }");
-        sb.Append("        ").Append(p.Access.SetKeyword).AppendLine();
+        if (!own.Any(static p => p.ValueType is not null))
+            return;
+
+        sb.AppendLine();
+        sb.AppendLine("    /// <inheritdoc/>");
+        sb.AppendLine("    " + HiddenAttribute);
+        sb.AppendLine("    protected override bool SpoTrySetValueTypeProperty<T>(int slot, ref T field, T value, out bool changed)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        switch (slot)");
         sb.AppendLine("        {");
-        sb.AppendLine("            if (IsLoading) { field = value; return; }");
-        sb.AppendLine("            var current = field;");
-        for (var i = 0; i < members.Length; i++)
-            sb.Append("            var d").Append(i).Append(" = !SpoValueEquals(").Append(MemberOf("current", valueType, members[i], p.IsNullable)).Append(", ")
-              .Append(MemberOf("value", valueType, members[i], p.IsNullable)).AppendLine(");");
-        sb.Append("            if (!SpoValueChanging(").Append(p.Slot).Append(", nameof(").Append(name).Append("), current, value, ")
-          .Append(string.Join(" || ", members.Select((_, i) => "d" + i))).AppendLine(")) return;");
-        sb.AppendLine("            field = value;");
-        for (var i = 0; i < members.Length; i++)
-            sb.Append("            if (d").Append(i).Append(") SpoValueMemberChanged(").Append(p.Slot + i).Append(", ").Append(MemberOf("current", valueType, members[i], p.IsNullable)).AppendLine(");");
-        sb.Append("            SpoValueChanged(nameof(").Append(name).AppendLine("), current, value);");
+        foreach (var p in own)
+        {
+            if (p.ValueType is not { } valueType)
+                continue;
+            var name = SetterCalls.Identifier(p.Name);
+            var fieldType = valueType.TypeExpression + (p.IsNullable ? "?" : string.Empty);
+            var runtimeType = valueType.IsStruct ? fieldType : valueType.TypeExpression;
+            var members = valueType.Members.Items;
+            sb.Append("            case ").Append(p.Slot).AppendLine(":");
+            sb.AppendLine("            {");
+            sb.Append("                if (typeof(T) != typeof(").Append(runtimeType).AppendLine("))");
+            sb.Append("                    throw new global::System.ArgumentException(nameof(").Append(name).AppendLine("), nameof(value));");
+            sb.Append("                ref var target = ref global::System.Runtime.CompilerServices.Unsafe.As<T, ").Append(fieldType).AppendLine(">(ref field);");
+            sb.Append("                var incoming = global::System.Runtime.CompilerServices.Unsafe.As<T, ").Append(fieldType).AppendLine(">(ref value);");
+            sb.AppendLine("                changed = false;");
+            sb.AppendLine("                if (IsLoading) { target = incoming; return true; }");
+            sb.AppendLine("                var current = target;");
+            for (var i = 0; i < members.Length; i++)
+                sb.Append("                var d").Append(i).Append(" = !SpoValueEquals(").Append(MemberOf("current", valueType, members[i], p.IsNullable)).Append(", ")
+                  .Append(MemberOf("incoming", valueType, members[i], p.IsNullable)).AppendLine(");");
+            sb.Append("                changed = SpoValueChanging(").Append(p.Slot).Append(", nameof(").Append(name).Append("), current, incoming, ")
+              .Append(string.Join(" || ", members.Select((_, i) => "d" + i))).AppendLine(");");
+            sb.AppendLine("                if (!changed) return true;");
+            sb.AppendLine("                target = incoming;");
+            for (var i = 0; i < members.Length; i++)
+                sb.Append("                if (d").Append(i).Append(") SpoValueMemberChanged(").Append(p.Slot + i).Append(", ").Append(MemberOf("current", valueType, members[i], p.IsNullable)).AppendLine(");");
+            sb.Append("                SpoValueChanged(nameof(").Append(name).AppendLine("), current, incoming);");
+            sb.AppendLine("                return true;");
+            sb.AppendLine("            }");
+        }
+        sb.AppendLine("            default: return base.SpoTrySetValueTypeProperty(slot, ref field, value, out changed);");
         sb.AppendLine("        }");
+        sb.AppendLine("    }");
     }
 
     // Reads the member columns into the value; a nullable property is null when every member column is NULL (the required member cannot be).
     private static void RenderValueTypeRead(StringBuilder sb, PropertyModel p, ValueTypeModel valueType)
     {
         var members = valueType.Members.Items;
-        var target = "this." + SetterCalls.Identifier(p.Name);
+        var target = "this." + (p.Access?.BackingField ?? SetterCalls.Identifier(p.Name));
         sb.Append("        if (reader.IsPresent(").Append(p.Slot).Append("))").AppendLine();
         sb.AppendLine("        {");
         for (var i = 0; i < members.Length; i++)
@@ -261,7 +286,7 @@ public sealed partial class SpoMetadataGenerator
     private static void RenderValueTypeWrite(StringBuilder sb, PropertyModel p, ValueTypeModel valueType)
     {
         var members = valueType.Members.Items;
-        var source = "this." + SetterCalls.Identifier(p.Name);
+        var source = "this." + (p.Access?.BackingField ?? SetterCalls.Identifier(p.Name));
         for (var i = 0; i < members.Length; i++)
         {
             var slot = p.Slot + i;

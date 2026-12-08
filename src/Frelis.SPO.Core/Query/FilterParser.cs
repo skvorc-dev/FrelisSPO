@@ -5,7 +5,7 @@ namespace Frelis.SPO.Core.Query;
 
 /// <summary>
 /// The hand-written recursive-descent parser of the text filter grammar (card P1.F18.5, D-91, D-32): a closed grammar fixed at build time,
-/// no functions, no raw SQL, every value a parameter.
+/// no raw SQL, every value a parameter.
 /// </summary>
 /// <remarks>
 /// <code>
@@ -17,7 +17,10 @@ namespace Frelis.SPO.Core.Query;
 ///             | name ( 'contains' | 'startswith' | 'endswith' ) value
 ///             | name 'in' '(' value ( ',' value )* ')'
 ///             | collection '.' ( 'any' | 'all' ) '(' [ or ] ')'
+///             | collection '.aggregate' '(' function ( ',' operand )* ')' [ comparison operand ]
 ///             | 'is' '(' class [ ',' or ] ')'        (card P1.F18.25; class: a name from SpoFilterOptions.Subtypes)
+///             | function '(' [ operand ( ',' operand )* ] ')' [ comparison operand ]
+/// operand    := name | value
 /// value      := text | number | 'true' | 'false' | 'null' | '?'
 /// </code>
 /// Keywords are ASCII and case-insensitive; names are exact. <c>and</c> binds tighter than <c>or</c>, both group to the left, as
@@ -122,7 +125,7 @@ internal sealed class FilterParser
         if (lexer.Peek().Kind == SpoFilterTokenKind.OpenParenthesis)
             return name.Text is { } called && CollectionCall(name, called) is { } collection
                 ? collection
-                : throw new SpoFilterSyntaxException(name.Position, name.Kind, SpoFilterSyntaxError.FunctionCall);
+                : RegisteredCall(name);
         // Card P1.F5e.5: a boolean alias is a condition by itself ("IsOpenUnpaid", "not IsOpenUnpaid"); it takes no operator and no value.
         if (FilterFields.IsAlias(entity, name.Text!))
         {
@@ -156,14 +159,117 @@ internal sealed class FilterParser
         return FilterNodes.Membership(field, List(field));
     }
 
-    // Lines.any(Amount gt 10), Lines.all(Amount gt 10), Lines.any() (card P1.F18.11, D-165): the only calls of the grammar. The inner filter
+    private SpoFilterScalarComparison RegisteredCall(FilterToken name)
+    {
+        var logical = RegisteredName(name);
+        Expect(SpoFilterTokenKind.OpenParenthesis);
+        Enter(name);
+        var operands = RegisteredArguments();
+        Expect(SpoFilterTokenKind.CloseParenthesis);
+        depth--;
+        return RegisteredComparison(new SpoRegisteredFunctionOperand(logical, operands, DeclaredType: null));
+    }
+
+    private SpoFilterScalarComparison RegisteredAggregateCall(FilterToken name, string collectionName)
+    {
+        if (inSubtype)
+            throw new SpoFilterSyntaxException(name.Position, name.Kind, SpoFilterSyntaxError.FunctionCall);
+        var (collection, _) = FilterFields.ResolveCollection(entity, collectionName, name.Position);
+        Expect(SpoFilterTokenKind.OpenParenthesis);
+        Enter(name);
+        var logical = RegisteredName(lexer.Next());
+        IReadOnlyList<SpoValueExpression> operands = [];
+        if (lexer.Peek().Kind == SpoFilterTokenKind.Comma)
+        {
+            lexer.Next();
+            if (lexer.Peek() is { Kind: SpoFilterTokenKind.CloseParenthesis } close)
+                throw new SpoFilterSyntaxException(close.Position, close.Kind, SpoFilterSyntaxError.UnexpectedToken);
+            operands = RegisteredArguments();
+        }
+        Expect(SpoFilterTokenKind.CloseParenthesis);
+        depth--;
+        return RegisteredComparison(new SpoCollectionValueExpression(collection, SpoCollectionKind.Registered, Field: null, StorageType: default)
+        {
+            RegisteredAggregate = new SpoRegisteredFunctionOperand(logical, operands, DeclaredType: null),
+        });
+    }
+
+    private static string RegisteredName(FilterToken token) =>
+        token.Kind == SpoFilterTokenKind.Name && token.Text is { } name && SpoQueryFunctionRegistration.IsAvailableName(name)
+            ? name
+            : throw new SpoFilterSyntaxException(token.Position, token.Kind, SpoFilterSyntaxError.FunctionCall);
+
+    private SpoValueExpression[] RegisteredArguments()
+    {
+        if (lexer.Peek().Kind == SpoFilterTokenKind.CloseParenthesis)
+            return [];
+        var operands = new List<SpoValueExpression>();
+        while (true)
+        {
+            var token = lexer.Peek();
+            if (operands.Count >= options.MaxListItems)
+                throw new SpoFilterSyntaxException(token.Position, token.Kind, SpoFilterSyntaxError.ListTooLong);
+            operands.Add(RegisteredOperand());
+            if (lexer.Peek().Kind != SpoFilterTokenKind.Comma)
+                return operands.ToArray();
+            lexer.Next();
+        }
+    }
+
+    private SpoFilterScalarComparison RegisteredComparison(SpoValueExpression call)
+    {
+        if (FilterNodes.Operator(lexer.Peek().Keyword) is { } comparison)
+        {
+            lexer.Next();
+            return new SpoFilterScalarComparison(call, comparison, RegisteredOperand());
+        }
+        return new SpoFilterScalarComparison(call, SpoComparisonOperator.Equal, new DeferredFilterOperand(SpoFilterTokenKind.Keyword, "true"));
+    }
+
+    internal static bool IsValidDeferredOperand(SpoFilterTokenKind kind, string text) => kind switch
+    {
+        SpoFilterTokenKind.Name => SpoQueryFunctionRegistration.IsLogicalName(text),
+        SpoFilterTokenKind.String => true,
+        SpoFilterTokenKind.Number => LiteralTyping.IsNumber(text),
+        SpoFilterTokenKind.Keyword => text is "true" or "false" or "null",
+        _ => false,
+    };
+
+    private SpoValueExpression RegisteredOperand()
+    {
+        var token = lexer.Next();
+        if (token.Kind == SpoFilterTokenKind.Placeholder)
+        {
+            if (nextArgument >= args.Count)
+                throw new SpoFilterSyntaxException(token.Position, token.Kind, SpoFilterSyntaxError.ArgumentCount);
+            var argument = args[nextArgument++];
+            if (argument is null)
+                return new DeferredFilterOperand(SpoFilterTokenKind.Keyword, "null");
+            var type = argument.GetType();
+            if (!SpoQueryFunctionRegistration.IsScalar(type))
+                throw new SpoFilterSyntaxException(token.Position, token.Kind, SpoFilterSyntaxError.ArgumentType);
+            var typed = LiteralTyping.FromArgument(new FilterField("", type, false, null), argument, token.Position);
+            return new SpoConstantValueExpression(typed, QueryTranslator.StorageTypeOf(type));
+        }
+        var kind = token.Kind == SpoFilterTokenKind.Keyword && token.Keyword is not ("true" or "false" or "null")
+            ? SpoFilterTokenKind.Name : token.Kind;
+        var text = kind == SpoFilterTokenKind.Keyword ? token.Keyword : token.Text;
+        if (text is null || !IsValidDeferredOperand(kind, text))
+            throw new SpoFilterSyntaxException(token.Position, token.Kind, SpoFilterSyntaxError.UnexpectedToken);
+        return new DeferredFilterOperand(kind, text);
+    }
+
+    // Lines.any(Amount gt 10), Lines.all(Amount gt 10), Lines.any() (card P1.F18.11, D-165). The inner filter
     // reads the child's fields and counts toward the same limits.
     private SpoFilterNode? CollectionCall(FilterToken name, string called)
     {
         var dot = called.LastIndexOf('.');
         if (dot <= 0)
             return null;
-        var kind = called[(dot + 1)..].ToLowerInvariant() switch { "any" => SpoCollectionKind.Any, "all" => SpoCollectionKind.All, _ => (SpoCollectionKind?)null };
+        var suffix = called[(dot + 1)..].ToLowerInvariant();
+        if (suffix == "aggregate")
+            return RegisteredAggregateCall(name, called[..dot]);
+        var kind = suffix switch { "any" => SpoCollectionKind.Any, "all" => SpoCollectionKind.All, _ => (SpoCollectionKind?)null };
         if (kind is null)
             return null;
         if (inSubtype)

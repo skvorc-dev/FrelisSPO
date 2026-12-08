@@ -87,7 +87,7 @@ internal static class BulkTranslator
             var x = property.Parameters[0];
             var member = QueryTranslator.MemberOf(property.Body, x) ?? throw SpoQueryNotSupportedException.ForOperator(property.Body.NodeType.ToString());
             var index = info.FindColumn(member);
-            if (index >= 0 && info.PropertyAt(index).IsProtected)
+            if (index >= 0 && info.IsProtectedColumn(index))
                 throw SpoQueryNotSupportedException.ForProtected(member);
             if (index < 0 || IsProtected(info, index))
                 throw SpoQueryNotSupportedException.ForOperator(member);

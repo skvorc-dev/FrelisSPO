@@ -92,6 +92,8 @@ internal sealed partial class QueryTranslator
         if (IsAliasMember(e, x, out var aliasName, out var aliasTree))
         {
             var expr = ExpandValueAlias(aliasName, aliasTree, x);
+            if (CollectionConditions.ContainsValue(expr))
+                throw SpoQueryNotSupportedException.ForOperator(operatorName);
             var exprSchema = SqlRenderer.SchemaOfExpression(info.Table, expr) with { Name = "$expr:" + aliasName };
             if (!IsComparable(exprSchema))
                 throw SpoQueryNotSupportedException.ForColumn(aliasName, TypeName(exprSchema));
@@ -249,6 +251,8 @@ internal sealed partial class QueryTranslator
                 if (IsAliasMember(selector.Body, selector.Parameters[0], out var aggAliasName, out var aggAliasTree))
                 {
                     var expr = ExpandValueAlias(aggAliasName, aggAliasTree, selector.Parameters[0]);
+                    if (CollectionConditions.ContainsValue(expr))
+                        throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
                     var exprSchema = SqlRenderer.SchemaOfExpression(info.Table, expr);
                     var exprClr = Nullable.GetUnderlyingType(aggAliasTree.ReturnType) ?? aggAliasTree.ReturnType;
                     if (exprClr.IsEnum || !(dialect?.IsComparable(exprSchema) ?? DefaultIsComparable(exprSchema)))

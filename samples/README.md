@@ -14,6 +14,8 @@ Projects that show Frelis SPO's main features end to end on SQLite and PostgreSQ
   is written by hand with a backing field and `SetPropertyValue(nameof(X), ref x, value)`; `Product.Price` shows the style
   without a backing field (`GetPropertyValue` and `SetPropertyValue`). `Order.Customer` is a reference with a backing field
   (filled when the order loads) and `Customer.Orders` a collection written with `GetCollection`. The source generator is referenced as an analyzer.
+  A [complex value](../site/value-types.md) such as an address uses the same field-backed call as a scalar. For example,
+  `set => SetPropertyValue(nameof(ShipTo), ref field, value);` tracks each mapped member of `ShipTo`.
 - `SpoExample.Console`: builds the model with `SqliteProvider` (or `PostgreSqlProvider` when a connection string is passed
   as an argument), opens an ObjectSpace, adds a customer and saves, reads it back in a new ObjectSpace, updates it and
   reads it again. It then adds three customers, queries the Gold customers with `Where`, `OrderBy` and `Take`,
@@ -63,6 +65,27 @@ Rollback 3 customers before, 3 after: nothing was written
 Legacy   Margaret Hamilton, tier Gold, in the snake_case table (CheckOnly)
 ```
 
+### Aliases over the orders collection
+
+In a model that registers both `Customer` and `Order`, add these properties to `Customer`:
+
+```csharp
+[SpoAlias] public int OrderCount => Orders.Count;
+[SpoAlias] public int OrderNumberTotal => Orders.Sum(order => order.Number);
+```
+
+With the orders committed, project the aliases and sort by the count on the database:
+
+```csharp
+var activity = space.Query<Customer>()
+    .Where(customer => customer.OrderCount > 0)
+    .OrderByDescending(customer => customer.OrderCount)
+    .Select(customer => new { customer.Name, customer.OrderCount, customer.OrderNumberTotal })
+    .ToList();
+```
+
+Use the full model for this example. The legacy `CheckOnly` example binds a separate model over a single customer table.
+
 ### Clone an owner with a file property
 
 With file storage configured and a tracked object whose `Photo` is a `SpoImage` property, clone it and commit the independent image copy with its new owner.
@@ -75,6 +98,18 @@ using var photo = await copy.Photo!.OpenReadAsync(cancellationToken);
 
 [Clone guide](../site/clone.md)
 
+### Copy a protected file to another owner
+
+Both properties in this example are marked `[SpoGdpr]`. The source ObjectSpace can read the original and the target
+ObjectSpace tracks the new owner.
+
+```csharp
+target.Passport = await source.Passport.CopyAsync(targetSpace, cancellationToken);
+await targetSpace.CommitChangesAsync(cancellationToken);
+```
+
+The target commit protects the copy's name and content with the target subject's key. [Files and images](../site/files.md#encrypted-content)
+
 ### What it does not show yet
 
 - Hard delete of an `SPOBaseObject` entity. `Delete` on this entity is a soft delete. The real `DELETE` of an `SPOLiteObject<TKey>` entity is not shown.
@@ -85,6 +120,9 @@ using var photo = await copy.Photo!.OpenReadAsync(cancellationToken);
 - A schema mismatch with CheckOnly. The second model opens a schema that matches, so the failure case is not shown.
 
 The rollback shown is the one after a value that cannot be stored (a local time). The sample does not show a rollback after a database error.
+
+A SQL Server application using data-layer startup can handle `SpoLockTimeoutException` when a schema check stays blocked.
+See [SQL Server lock errors](../site/sql-server.md#transactions-and-row-locks).
 
 ## MiddleTier
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Core.Diagnostics;
@@ -31,15 +32,24 @@ internal static class SqlServerSchemaInitializer
     }
 
     /// <summary>The most retries after a catalog-read deadlock (SQL Server error 1205) when opening or checking a schema (cards P1.F12.21, P1.F9.8).</summary>
-    internal const int CatalogReadRetries = 8;
+    // An owned startup check can keep becoming the low-priority victim while several DDL transactions overlap.
+    // The full delay budget is under 13 seconds with jitter, apart from the time spent executing the individual reads.
+    internal const int CatalogReadRetries = 12;
+
+    // Leave time for SQL Server's deadlock monitor and return before the driver's default command timeout.
+    internal const int ActivationCatalogLockWaitMilliseconds = 7_000;
+    internal const int ActivationCatalogLockRetries = 2;
 
     private const int DeadlockVictim = 1205;
+    private const int LockWaitExpired = 1222;
 
-    internal static bool IsDeadlockVictim(Exception ex) =>
-        (ex is SqlException sql && sql.Number == DeadlockVictim)
-        || (ex is SimulatedCatalogDeadlockException sim && sim.Number == DeadlockVictim);
+    internal static bool IsDeadlockVictim(Exception ex) => IsCatalogError(ex, DeadlockVictim);
 
-    internal sealed class SimulatedCatalogDeadlockException(int number = DeadlockVictim) : Exception
+    private static bool IsCatalogError(Exception ex, int number) =>
+        ex is SqlException sql && sql.Number == number
+        || ex is SimulatedCatalogReadException simulated && simulated.Number == number;
+
+    internal sealed class SimulatedCatalogReadException(int number = DeadlockVictim) : Exception
     {
         public int Number { get; } = number;
     }
@@ -63,15 +73,19 @@ internal static class SqlServerSchemaInitializer
         await RetryCatalogReadAsync(async, owned, async _ =>
         {
             var creating = false;
-            var priorityLowered = false;
+            int? previousLockTimeout = null;
+            var catalogSettingsApplied = false;
             var transaction = applicationTransaction
                 ?? (async ? (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken) : connection.BeginTransaction());
             try
             {
                 if (owned)
                 {
-                    await SetDeadlockPriorityCore(connection, transaction, low: true, async, cancellationToken);
-                    priorityLowered = true;
+                    var prior = await ReadLockTimeoutCore(connection, transaction, async, cancellationToken);
+                    previousLockTimeout = prior;
+                    var lockTimeout = prior < 0 ? ActivationCatalogLockWaitMilliseconds : Math.Min(prior, ActivationCatalogLockWaitMilliseconds);
+                    catalogSettingsApplied = true;
+                    await SetDeadlockPriorityCore(connection, transaction, low: true, async, cancellationToken, lockTimeout);
                 }
                 var existing = await TableNamesCore(connection, transaction, dialect, async, cancellationToken);
                 // Two applications that open an empty database at the same moment would both create the tables, and one would fail.
@@ -90,10 +104,10 @@ internal static class SqlServerSchemaInitializer
                 }
                 else if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
                 {
-                    if (priorityLowered)
+                    if (catalogSettingsApplied)
                     {
-                        await SetDeadlockPriorityCore(connection, transaction, low: false, async, cancellationToken);
-                        priorityLowered = false;
+                        await SetDeadlockPriorityCore(connection, transaction, low: false, async, cancellationToken, previousLockTimeout);
+                        catalogSettingsApplied = false;
                     }
                     creating = true;
                     // A foreign key to a table that comes later in the model is added after all tables exist.
@@ -127,10 +141,10 @@ internal static class SqlServerSchemaInitializer
 
                 if (owned)
                 {
-                    if (priorityLowered)
+                    if (catalogSettingsApplied)
                     {
-                        await SetDeadlockPriorityCore(connection, transaction, low: false, async, cancellationToken);
-                        priorityLowered = false;
+                        await SetDeadlockPriorityCore(connection, transaction, low: false, async, cancellationToken, previousLockTimeout);
+                        catalogSettingsApplied = false;
                     }
                     if (async)
                         await transaction.CommitAsync(cancellationToken);
@@ -142,7 +156,11 @@ internal static class SqlServerSchemaInitializer
             catch (Exception ex) when (creating && IsDeadlockVictim(ex))
             {
                 // A deadlock after DDL started is not a pure catalog read; report the typed deadlock error without retrying the creation.
-                throw new Frelis.SPO.Abstractions.Exceptions.SpoDeadlockException(ex);
+                throw new SpoDeadlockException(ex);
+            }
+            catch (Exception ex) when (creating && IsCatalogError(ex, LockWaitExpired))
+            {
+                throw new SpoLockTimeoutException(ex);
             }
             finally
             {
@@ -152,11 +170,11 @@ internal static class SqlServerSchemaInitializer
                         await transaction.DisposeAsync();
                     else
                         transaction.Dispose();
-                    if (priorityLowered)
-                        await TryRestoreDeadlockPriorityAsync(connection, async);
+                    if (catalogSettingsApplied)
+                        await TryRestoreDeadlockPriorityAsync(connection, async, previousLockTimeout);
                 }
             }
-        }, cancellationToken);
+        }, cancellationToken, pause: null, retryActivationLockWait: true);
     }
 
     internal static void SetDeadlockPriority(SqlConnection connection, SqlTransaction? transaction, bool low) =>
@@ -165,24 +183,37 @@ internal static class SqlServerSchemaInitializer
     internal static void TryRestoreDeadlockPriority(SqlConnection connection) =>
         TryRestoreDeadlockPriorityAsync(connection, async: false).GetAwaiter().GetResult();
 
-    private static async Task SetDeadlockPriorityCore(SqlConnection connection, SqlTransaction? transaction, bool low, bool async, CancellationToken cancellationToken)
+    private static async Task<int> ReadLockTimeoutCore(SqlConnection connection, SqlTransaction transaction, bool async, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = low ? "SET DEADLOCK_PRIORITY LOW" : "SET DEADLOCK_PRIORITY NORMAL";
+        command.CommandText = "SELECT @@LOCK_TIMEOUT";
+        return Convert.ToInt32(async ? await command.ExecuteScalarAsync(cancellationToken) : command.ExecuteScalar(),
+            System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static async Task SetDeadlockPriorityCore(SqlConnection connection, SqlTransaction? transaction, bool low, bool async,
+        CancellationToken cancellationToken, int? lockTimeout = null)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        var priority = low ? "SET DEADLOCK_PRIORITY LOW" : "SET DEADLOCK_PRIORITY NORMAL";
+        command.CommandText = lockTimeout is { } milliseconds
+            ? priority + "; SET LOCK_TIMEOUT " + milliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : priority;
         if (async)
             await command.ExecuteNonQueryAsync(cancellationToken);
         else
             command.ExecuteNonQuery();
     }
 
-    private static async Task TryRestoreDeadlockPriorityAsync(SqlConnection connection, bool async)
+    private static async Task TryRestoreDeadlockPriorityAsync(SqlConnection connection, bool async, int? lockTimeout = null)
     {
         if (connection.State != System.Data.ConnectionState.Open)
             return;
         try
         {
-            await SetDeadlockPriorityCore(connection, null, low: false, async, CancellationToken.None);
+            await SetDeadlockPriorityCore(connection, null, low: false, async, CancellationToken.None, lockTimeout);
         }
         catch (SqlException)
         {
@@ -198,10 +229,11 @@ internal static class SqlServerSchemaInitializer
         RetryCatalogReadAsync(async, canRetry, read, cancellationToken, pause: null);
 
     internal static async Task<TResult> RetryCatalogReadAsync<TResult>(bool async, bool canRetry, Func<int, Task<TResult>> read,
-        CancellationToken cancellationToken, Func<int, CancellationToken, Task>? pause)
+        CancellationToken cancellationToken, Func<int, CancellationToken, Task>? pause, bool retryActivationLockWait = false)
     {
         for (var attempt = 1; ; attempt++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 return await read(attempt);
@@ -209,7 +241,12 @@ internal static class SqlServerSchemaInitializer
             catch (Exception ex) when (IsDeadlockVictim(ex))
             {
                 if (!canRetry || attempt > CatalogReadRetries)
-                    throw new Frelis.SPO.Abstractions.Exceptions.SpoDeadlockException(ex);
+                    throw new SpoDeadlockException(ex);
+            }
+            catch (Exception ex) when (retryActivationLockWait && IsCatalogError(ex, LockWaitExpired))
+            {
+                if (!canRetry || attempt > ActivationCatalogLockRetries)
+                    throw new SpoLockTimeoutException(SqlServerMessages.SchemaActivationLockTimeout, ex);
             }
             if (pause is not null)
                 await pause(attempt, cancellationToken);
@@ -229,7 +266,11 @@ internal static class SqlServerSchemaInitializer
             5 => 400,
             6 => 600,
             7 => 800,
-            _ => 1000,
+            8 => 1000,
+            9 => 1250,
+            10 => 1500,
+            11 => 1750,
+            _ => 2000,
         };
         return TimeSpan.FromMilliseconds(milliseconds * (0.75 + (jitter * 0.5)));
     }

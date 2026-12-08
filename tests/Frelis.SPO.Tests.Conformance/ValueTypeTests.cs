@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
 using Xunit;
 
@@ -49,24 +50,54 @@ public abstract class ValueTypeTests(ProviderFixture fixture) : ConformanceTests
     public void ANullablePropertyThatWasNeverSetReadsAsNullAndASetOneBackToNullIsStoredAsAllNull()
     {
         var id = Insert(c => c.ShipTo = Home);
+        var place = new VtGeo { Lat = 45.5, Lon = 16.25 };
         using (var space = Open(Model()))
         {
             var loaded = Get(space, id);
             Assert.Null(loaded.BillTo);
             Assert.Null(loaded.Place);
             loaded.BillTo = new VtAddress("x", "y", "z");
+            loaded.Place = place;
             space.CommitChanges();
         }
         Assert.Equal("y", Db.Rows($"SELECT \"Bill_City\" FROM \"VtCustomer\"")[0][0]);
 
         using (var space = Open(Model()))
         {
-            Get(space, id).BillTo = null;
+            var loaded = Get(space, id);
+            Assert.Equal(place, loaded.Place);
+            loaded.Place = place with { };
+            Assert.False(space.IsModified);
+            loaded.BillTo = null;
+            loaded.Place = null;
             space.CommitChanges();
         }
         Assert.Equal([null, null, null], Db.Rows($"SELECT \"Bill_Street\", \"Bill_City\", \"Bill_Note\" FROM \"VtCustomer\"")[0]);
         using var check = Open(Model());
+        Assert.Equal([null, null], Db.Rows("SELECT \"Place_Lat\", \"Place_Longitude\" FROM \"VtCustomer\"")[0]);
         Assert.Null(Get(check, id).BillTo);
+        Assert.Null(Get(check, id).Place);
+    }
+
+    [ConformanceFact]
+    public void AReadGrantCannotMaterializeAPartiallyWithheldValue()
+    {
+        var id = Insert(c => c.ShipTo = Home);
+        var model = new SpoModelBuilder().AddModule<ValueTypeModule>()
+            .UseFieldAccess(new DenyCityRead()).Build(NewProvider());
+        using var space = Db.OpenObjectSpace(model, SpoExecutionContext.Create(b => b.UserId = "reader"));
+
+        var refusal = Assert.Throws<SpoObjectSpaceException>(() => Get(space, id));
+
+        Assert.Equal(SpoObjectSpaceException.FieldAccessRequired, refusal.Code);
+    }
+
+    private sealed class DenyCityRead : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == VtCustomer.SpoMetadata.Id && field.ClrName == "ShipTo.City" && operation == SpoOperation.Read
+                ? SpoFieldGrant.Denied
+                : SpoFieldGrant.Granted;
     }
 
     [ConformanceFact]
@@ -171,14 +202,14 @@ public abstract partial class VtDocument : SPOBaseObject
 [SpoEntity("5b8c9d21-3e4f-4a61-9b72-c3d4e5f6a912"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class VtInvoice : VtDocument
 {
-    [SpoField(2)] public partial VtAddress ShipTo { get; set; }
+    [SpoField(2)] public VtAddress ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
 }
 
 /// <summary>An own-table class with a value type: its member columns are in its own table.</summary>
 [SpoEntity("5b8c9d21-3e4f-4a61-9b72-c3d4e5f6a913"), SpoMapInheritance(SpoInheritance.OwnTable)]
 public sealed partial class VtTransfer : VtDocument
 {
-    [SpoField(3)] public partial VtAddress? Bank { get; set; }
+    [SpoField(3)] public VtAddress? Bank { get => field; set => SetPropertyValue(nameof(Bank), ref field, value); }
 }
 
 public sealed class ValueTypeHierarchyModule : ISpoModule

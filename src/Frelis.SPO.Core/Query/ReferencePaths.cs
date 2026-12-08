@@ -66,7 +66,7 @@ internal static class ReferencePaths
         var at = current.FindColumn(member);
         if (at < 0)
             throw SpoQueryNotSupportedException.ForOperator(member);
-        if (current.PropertyAt(at).IsProtected)
+        if (current.IsProtectedColumn(at))
             throw SpoQueryNotSupportedException.ForProtected(path + "." + member);
         var column = current.Table.Columns[at];
         return (column with { Name = path + "." + column.Name, IsNullable = true }, current.PropertyAt(at));

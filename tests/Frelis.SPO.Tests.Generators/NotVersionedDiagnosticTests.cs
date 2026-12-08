@@ -84,7 +84,7 @@ public sealed class NotVersionedDiagnosticTests
             [SpoEntity("{{Id1}}")]
             public partial class Page : SPOLiteObject<int>
             {
-                [SpoField(1)] public partial Counter Hits { get; set; }
+                [SpoField(1)] public Counter Hits { get => field; set => SetPropertyValue(nameof(Hits), ref field, value); }
             }
             """);
 

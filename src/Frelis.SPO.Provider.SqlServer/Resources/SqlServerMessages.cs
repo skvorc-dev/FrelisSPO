@@ -32,6 +32,7 @@ internal static class SqlServerMessages
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(DatabaseCollation)), collation);
 
     internal static string DatabaseMissing => Get(nameof(DatabaseMissing));
+    internal static string SchemaActivationLockTimeout => Get(nameof(SchemaActivationLockTimeout));
 
     internal static string DatabaseNameMissing => Get(nameof(DatabaseNameMissing));
 

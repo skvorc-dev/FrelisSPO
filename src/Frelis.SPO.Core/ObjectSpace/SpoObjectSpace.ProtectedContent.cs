@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Protection;
@@ -58,8 +59,11 @@ internal sealed partial class SpoObjectSpace
             StagedContent encrypted;
             using (var key = await chain.GetActiveKeyAsync(async, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), scope,
                 KeyTenant, slot, ct))
+            {
+                SealFileName(file.Info, (SpoFileBase)file.Entity, fileCompany, key);
                 encrypted = await FileStaging.SealAsync(async, plain, new ContentCipherTransform(key, KeyTenant, fileCompany, id),
                     storage.Staging(model.FileTablePrefix), ct);
+            }
             (fileWork!.Sealed ??= []).Add(encrypted); // Safe: SealingFiles lives there
             if (store.IsDatabase)
                 (DatabaseContentWrites ??= []).Add((file, encrypted));
@@ -71,30 +75,33 @@ internal sealed partial class SpoObjectSpace
     // At the end of a commit attempt, whatever its outcome: the encrypted copies are released.
     private void ReleaseSealedContent()
     {
-        if (fileWork?.Sealed is not { } all)
+        if (fileWork is not { } work)
+            return;
+        work.SealedNames = null;
+        if (work.Sealed is not { } all)
             return;
         foreach (var one in all)
             one.Dispose();
-        fileWork.Sealed = null;
+        work.Sealed = null;
     }
 
-    /// <summary>The stored content of a file as a store or the database gives it: the encrypted bytes of an encrypted file, whose length the format gives.</summary>
-    private async ValueTask<Stream> OpenStoredBytesAsync(bool async, SpoFileBase file, FileStoreEntry store, bool encrypted, CancellationToken ct) =>
+    /// <summary>The stored bytes of a file, pinned to the content locator read before opening it.</summary>
+    private async ValueTask<Stream> OpenStoredBytesAsync(bool async, SpoFileBase file, FileStoreEntry store, Guid contentId,
+        bool encrypted, CancellationToken ct) =>
         store.IsDatabase
-            ? DatabaseContent(file, store.Name, encrypted ? ContentFormat.StoredLength(file.Size) : file.Size)
-            : await VerifyingStream.OpenAsync(async, store, file.Id, ct).ConfigureAwait(false);
+            ? DatabaseContent(file, store.Name, contentId, encrypted ? ContentFormat.StoredLength(file.Size) : file.Size)
+            : await VerifyingStream.OpenAsync(async, store, contentId, ct).ConfigureAwait(false);
 
-    /// <summary>The plain content of a stored file: decrypted when its property encrypts it, as it is stored otherwise. The row's length and hash are not checked here.</summary>
-    /// <exception cref="SpoContentErasedException">The key the content is encrypted under is destroyed (SPO1422).</exception>
-    /// <exception cref="SpoCiphertextInvalidException">The stored bytes are not encrypted content of this file (SPO1316); a damaged chunk fails when it is read.</exception>
-    private async ValueTask<Stream> OpenPlainContentAsync(bool async, SpoFileBase file, FileStoreEntry store, CancellationToken ct)
+    /// <summary>Opens the plain content, decrypted and authenticated for a protected file.</summary>
+    private async ValueTask<Stream> OpenPlainContentAsync(bool async, SpoFileBase file, FileStoreEntry store, CancellationToken ct,
+        bool verifyPiecePlaces = false)
     {
-        var encrypted = ProtectedFileOf(file) is not null;
-        var stored = await OpenStoredBytesAsync(async, file, store, encrypted, ct).ConfigureAwait(false);
-        if (!encrypted)
-            return stored;
+        if (ProtectedFileOf(file) is null)
+            return await OpenStoredBytesAsync(async, file, store, file.StoredContentId, encrypted: false, ct);
+
         var nested = Enter(CallKind.Read, "OpenRead");
         Guid company;
+        Guid contentId;
         try
         {
             ct = BeginCall(nested, ct, async, "OpenReadAsync");
@@ -102,16 +109,23 @@ internal sealed partial class SpoObjectSpace
             var info = InfoFor(file.GetType());
             company = info.Table.CompanyColumn is null ? Guid.Empty
                 : await CompanyOfAsync(async, info, file, 0, ct) ?? throw new SpoCiphertextInvalidException(info.Metadata.ClrName, "Content");
-        }
-        catch
-        {
-            await DisposeQuietlyAsync(async, stored);
-            throw;
+            // Resolve the locator anew so a tracked file can open content after rotation and cleanup of its older copy.
+            var rows = await UnfilteredRowsAsync(async, info,
+                new SpoComparisonPredicate(info.Table.PrimaryKey[0], SpoComparisonOperator.Equal, file.Id),
+                [info.FindColumnByNumber(FileStoreNumber), info.FindColumnByNumber(FilesModule.ContentIdNumber)], 1, ct);
+            if (rows.Count != 1 || rows[0][0] is not string storeName || model.FileStorage?.Stores?.TryNamed(storeName) is not { } current)
+                throw FileErrors.Store(SpoFileStoreException.ContentMismatch, store.Name);
+            store = current;
+            contentId = rows[0][1] as Guid? ?? file.Id;
         }
         finally
         {
             Leave(nested);
         }
+
+        if (verifyPiecePlaces && store.IsDatabase)
+            await VerifyPiecePlacesAsync(async, file, store.Name, contentId, ContentFormat.StoredLength(file.Size), ct).ConfigureAwait(false);
+        var stored = await OpenStoredBytesAsync(async, file, store, contentId, encrypted: true, ct).ConfigureAwait(false);
         return await DecryptAsync(async, stored, file.GetType().Name, company, file.Id, inCall: false, ct).ConfigureAwait(false);
     }
 
