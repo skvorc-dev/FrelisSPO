@@ -20,7 +20,7 @@ namespace Frelis.SPO.Provider.SQLite.Data;
 /// SQL text comes from <see cref="SqlRenderer"/> through <see cref="SqliteDialect"/>, from identifiers the dialect validates; every value and the key are parameters.
 /// The driver has no truly asynchronous I/O, so each async member checks cancellation and then runs its sync twin.
 /// </remarks>
-internal sealed partial class SqliteSpoConnection(SqliteConnection connection) : ISpoConnection, Frelis.SPO.Core.Data.IRawReadConnection, Frelis.SPO.Core.Data.IBulkConnection, Frelis.SPO.Core.Data.IRawWriteConnection, ISqlDialectProvider, IMigrationRepairConnection, IMigrationStateConnection, IMigrationReplayConnection, IUpdateTableConnection, ISpoSchemaToken, ISpoTracedConnection, IReferrerProbeConnection, IApplicationTransactionConnection, IRowLockConnection
+internal sealed partial class SqliteSpoConnection(SqliteConnection connection) : ISpoConnection, Frelis.SPO.Core.Data.IRawReadConnection, Frelis.SPO.Core.Data.IBulkConnection, Frelis.SPO.Core.Data.IRawWriteConnection, ISqlDialectProvider, IMigrationRepairConnection, IMigrationStateConnection, IMigrationReplayConnection, IUpdateTableConnection, ISpoSchemaToken, ISpoTracedConnection, IReferrerProbeConnection, IApplicationTransactionConnection, IRowLockConnection, IExistingColumnConnection
 {
     /// <summary>The trace of this connection, set by the model (P1.F5.9); null without one, and then a statement pays one null check.</summary>
     public SpoTraceScope? Trace { get; set; }
@@ -181,12 +181,32 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         hash.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(text.AsSpan()));
     }
 
+    public Frelis.SPO.Core.Schema.ExistingColumnMap? ExistingColumns { get; set; }
+    public object? RowBindingIdentity => ExistingColumns is { IsEmpty: false } ? ExistingColumns : null;
+
+    private Frelis.SPO.Core.Sql.SqlRenderer? existingRenderer;
+
+    private Frelis.SPO.Core.Sql.SqlRenderer ActiveRenderer => ExistingColumns is { IsEmpty: false } columns
+        ? existingRenderer ??= Renderer.WithExistingColumns(columns)
+        : Renderer;
+
+    private SchemaColumn BoundColumn(SchemaTable table, SchemaColumn column, int ordinal = -1) =>
+        ExistingColumns?.Bind(table, column, ordinal) ?? column;
+
+
+    private Frelis.SPO.Core.Schema.ExistingColumnMap? BeginColumnCheck(SpoSchemaMode mode)
+    {
+        existingRenderer = null;
+        return ExistingColumns = mode is SpoSchemaMode.CheckOnly or SpoSchemaMode.Migrate or SpoSchemaMode.RequireCurrent
+            ? new Frelis.SPO.Core.Schema.ExistingColumnMap() : null;
+    }
+
     public void EnsureSchema(SchemaModel model, SpoSchemaMode mode)
     {
         ArgumentNullException.ThrowIfNull(model);
         // The model rules first: an index SQLite cannot use creates nothing (SPO1121).
         Frelis.SPO.Core.Schema.SchemaIndexCheck.RequireIndexable(model, SqliteDialect.Instance, "SQLite");
-        SqliteSchemaInitializer.EnsureSchema(connection, model, mode, ApplicationTransaction, Trace);
+        SqliteSchemaInitializer.EnsureSchema(connection, model, mode, ApplicationTransaction, Trace, BeginColumnCheck(mode));
     }
 
     public Task EnsureSchemaAsync(SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken)
@@ -285,7 +305,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public IReadOnlyList<object?>? ReadRow(SchemaTable table, SpoKeyValue key)
     {
         ArgumentNullException.ThrowIfNull(table);
-        using var command = Command(CurrentInner, Renderer.ReadRow(table, StoredKey(table, key)));
+        using var command = Command(CurrentInner, ActiveRenderer.ReadRow(table, StoredKey(table, key)));
         var traced = Trace?.Start(command);
         try
         {
@@ -298,7 +318,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
             traced?.FirstRow();
             var row = new object?[table.Columns.Count];
             for (var i = 0; i < row.Length; i++)
-                row[i] = SqliteValueConverter.FromStored(table.Columns[i], table.Name, reader, i);
+                row[i] = SqliteValueConverter.FromStored(BoundColumn(table, table.Columns[i], i), table.Name, reader, i);
             traced?.Finish(1);
             return row;
         }
@@ -317,8 +337,8 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public IReadOnlyList<IReadOnlyList<object?>> Query(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Select(query));
-        var columns = SqlRenderer.SelectedColumns(query);
+        using var command = Command(CurrentInner, ActiveRenderer.Select(query));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         try
         {
@@ -358,8 +378,8 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public IEnumerable<IReadOnlyList<object?>> Stream(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var command = Command(CurrentInner, Renderer.Select(query));
-        var columns = SqlRenderer.SelectedColumns(query);
+        var command = Command(CurrentInner, ActiveRenderer.Select(query));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         SqliteDataReader reader;
         try
@@ -398,8 +418,8 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(query);
-        var command = Command(CurrentInner, Renderer.Select(query));
-        var columns = SqlRenderer.SelectedColumns(query);
+        var command = Command(CurrentInner, ActiveRenderer.Select(query));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         var count = 0;
         SqliteDataReader? reader = null;
@@ -473,7 +493,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
 
     private IReadOnlyList<object?[]> QueryRawReadOnly(IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts, Func<IReadOnlyList<string>, IReadOnlyList<SchemaColumn>> columns, int? maxRows)
     {
-        using var command = Command(CurrentInner, Renderer.Raw(parts), cache: false);
+        using var command = Command(CurrentInner, ActiveRenderer.Raw(parts), cache: false);
         var traced = Trace?.Start(command);
         try
         {
@@ -505,7 +525,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public long Count(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Count(query));
+        using var command = Command(CurrentInner, ActiveRenderer.Count(query));
         return Convert.ToInt64(ExecuteValue(command), System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -518,7 +538,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public object? Aggregate(SpoQuery query, SpoAggregate aggregate, string column)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Aggregate(query, aggregate, column, out var schema));
+        using var command = Command(CurrentInner, ActiveRenderer.Aggregate(query, aggregate, column, out var schema));
         var traced = Trace?.Start(command);
         try
         {
@@ -570,14 +590,14 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public ValueTask<int> ProbeAsync(bool async, IReadOnlyList<(SchemaTable Table, SpoPredicate Where)> probes, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var command = Command(CurrentInner, Renderer.Probe(probes));
+        using var command = Command(CurrentInner, ActiveRenderer.Probe(probes));
         return ValueTask.FromResult(Convert.ToInt32(ExecuteValue(command), System.Globalization.CultureInfo.InvariantCulture));
     }
 
     public bool Any(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Exists(query));
+        using var command = Command(CurrentInner, ActiveRenderer.Exists(query));
         return Convert.ToInt64(ExecuteValue(command), System.Globalization.CultureInfo.InvariantCulture) != 0;
     }
 
@@ -597,9 +617,9 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         // Convert everything first so a rejected value writes nothing.
         var stored = new object[values.Count];
         for (var i = 0; i < stored.Length; i++)
-            stored[i] = SqliteValueConverter.ToStored(table.Columns[i], values[i], table.Name);
+            stored[i] = SqliteValueConverter.ToStored(BoundColumn(table, table.Columns[i], i), values[i], table.Name);
 
-        using var command = Command(((SqliteSpoTransaction)transaction).Inner, Renderer.Insert(table, stored));
+        using var command = Command(((SqliteSpoTransaction)transaction).Inner, ActiveRenderer.Insert(table, stored));
         if (table.Columns.Any(static c => c.IsGenerated))
             return ExecuteReturning(command, table);
         ExecuteWrite(command);
@@ -616,7 +636,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
             if (!reader.Read())
                 throw new InvalidOperationException($"The insert into '{table.Name}' returned no row.");
             traced?.FirstRow();
-            var generated = table.Columns.Where(static c => c.IsGenerated).Select((column, i) => SqliteValueConverter.FromStored(column, table.Name, reader, i)).ToArray();
+            var generated = table.Columns.Where(static c => c.IsGenerated).Select((column, i) => SqliteValueConverter.FromStored(BoundColumn(table, column), table.Name, reader, i)).ToArray();
             reader.Close(); // completes the statement, so an error it ends with is raised here
             traced?.Finish(1);
             return generated;
@@ -647,11 +667,11 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         {
             var column = FindColumn(table, changes[i].Column)
                 ?? throw new ArgumentException(SqliteMessages.UnknownColumn(table.Name, changes[i].Column), nameof(changes));
-            assignments[i] = (column, SqliteValueConverter.ToStored(column, changes[i].Value, table.Name));
+            assignments[i] = (column, SqliteValueConverter.ToStored(BoundColumn(table, column), changes[i].Value, table.Name));
         }
 
         // Without a version column the row is matched by key alone (an entity without versioning, D-77, D-110).
-        using var command = Command(((SqliteSpoTransaction)transaction).Inner, Renderer.Update(table, assignments, storedKey, version));
+        using var command = Command(((SqliteSpoTransaction)transaction).Inner, ActiveRenderer.Update(table, assignments, storedKey, version));
         return ExecuteWrite(command);
     }
 
@@ -675,7 +695,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     {
         ArgumentNullException.ThrowIfNull(command);
         var affected = 0;
-        foreach (var statement in Renderer.Bulk(command))
+        foreach (var statement in ActiveRenderer.Bulk(command))
         {
             using var sql = Command(((SqliteSpoTransaction)transaction).Inner, statement);
             affected = ExecuteWrite(sql); // the main statement is the last one
@@ -692,7 +712,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public int ExecuteRaw(ISpoTransaction transaction, IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
-        using var command = Command(((SqliteSpoTransaction)transaction).Inner, Renderer.Raw(parts), cache: false);
+        using var command = Command(((SqliteSpoTransaction)transaction).Inner, ActiveRenderer.Raw(parts), cache: false);
         return ExecuteWrite(command);
     }
 
@@ -708,7 +728,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         var storedKey = StoredKey(table, key);
         var version = StoredVersion(table, versionColumn, expectedVersion);
         // Without a version column the row is matched by key alone; with one, a row whose version moved on is not deleted (D-52).
-        using var command = Command(((SqliteSpoTransaction)transaction).Inner, Renderer.Delete(table, storedKey, version));
+        using var command = Command(((SqliteSpoTransaction)transaction).Inner, ActiveRenderer.Delete(table, storedKey, version));
         return ExecuteWrite(command);
     }
 
@@ -740,7 +760,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
                 ?? throw new ArgumentException(SqliteMessages.UnknownColumn(table.Name, request.Series[i].Column), nameof(request));
             series[i] = (column, SqliteValueConverter.ToStored(column, request.Series[i].Value, table.Name));
         }
-        using var command = Command(((SqliteSpoTransaction)transaction).Inner, Renderer.TakeNumbers(counters, key, counters.Columns[at + 3], (long)request.Count, table, number, series,
+        using var command = Command(((SqliteSpoTransaction)transaction).Inner, ActiveRenderer.TakeNumbers(counters, key, counters.Columns[at + 3], (long)request.Count, table, number, series,
             request.Floor > 0 ? request.Floor : null, request.Exact, request.Tenant, request.Company));
         // Setting a counter that is already at or past the number changes no row: 0.
         return ExecuteValue(command) is { } value and not DBNull ? Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) : 0;
@@ -796,7 +816,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     }
 
     // The key columns in key order with their stored values; the key must hold one value per column. Names come from the schema, never from the key.
-    private static (SchemaColumn Column, object Value)[] StoredKey(SchemaTable table, SpoKeyValue key)
+    private (SchemaColumn Column, object Value)[] StoredKey(SchemaTable table, SpoKeyValue key)
     {
         ArgumentNullException.ThrowIfNull(key);
         if (table.PrimaryKey.Count == 0)
@@ -806,7 +826,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         var stored = new (SchemaColumn Column, object Value)[key.Count];
         for (var i = 0; i < stored.Length; i++)
         {
-            var column = FindColumn(table, table.PrimaryKey[i])!;
+            var column = BoundColumn(table, FindColumn(table, table.PrimaryKey[i])!);
             stored[i] = (column, SqliteValueConverter.ToStored(column, key.Values[i], table.Name));
         }
         return stored;

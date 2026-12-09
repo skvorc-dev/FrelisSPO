@@ -88,6 +88,9 @@ internal sealed record PropertyModel(int Number, string Name, string ClrTypeExpr
     /// <summary>Whether a change of the property alone does not move the row version (<c>[SpoNotVersioned]</c>, card P1.F5b.9).</summary>
     public bool IsNotVersioned { get; init; }
 
+    /// <summary>The <c>SpoDatabaseValueOn</c> value of <c>[SpoDatabaseValue]</c> (D-135), or null.</summary>
+    public int? DatabaseValue { get; init; }
+
     /// <summary>The slots the property takes: one per member of a value type, else one.</summary>
     public int SlotWidth => ValueType?.Members.Items.Length ?? 1;
 

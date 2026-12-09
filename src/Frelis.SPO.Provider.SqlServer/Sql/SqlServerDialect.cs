@@ -36,21 +36,26 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     public bool SupportsWiderScalarAliases => true;
 
-    public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) => function switch
+    public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters)
     {
-        SpoScalarFunction.ToUpper => $"(UPPER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",
-        SpoScalarFunction.ToLower => $"(LOWER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",
-        SpoScalarFunction.Length => $"CAST(DATALENGTH(CAST({operand} AS nvarchar(max))) / 2 AS int)",
-        SpoScalarFunction.Trim => $"TRIM({trimCharacters} FROM {operand} COLLATE Latin1_General_100_BIN2)",
-        SpoScalarFunction.Date => $"CAST(CAST({operand} AS date) AS datetime2(6))",
-        SpoScalarFunction.Year => $"DATEPART(year, {operand})",
-        SpoScalarFunction.Month => $"DATEPART(month, {operand})",
-        SpoScalarFunction.Day => $"DATEPART(day, {operand})",
-        SpoScalarFunction.Hour => $"DATEPART(hour, {operand})",
-        SpoScalarFunction.Minute => $"DATEPART(minute, {operand})",
-        SpoScalarFunction.Second => $"DATEPART(second, {operand})",
-        _ => throw Core.Query.SpoQueryNotSupportedException.ForOperator(function.ToString()),
-    };
+        if (column.ExistingStorage?.Kind == ExistingColumnKind.DateTimeOffset)
+            operand = $"SWITCHOFFSET({operand}, '+00:00')";
+        return function switch
+        {
+            SpoScalarFunction.ToUpper => $"(UPPER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",
+            SpoScalarFunction.ToLower => $"(LOWER({operand} COLLATE Latin1_General_100_CI_AS_SC) COLLATE Latin1_General_100_BIN2)",
+            SpoScalarFunction.Length => $"CAST(DATALENGTH(CAST({operand} AS nvarchar(max))) / 2 AS int)",
+            SpoScalarFunction.Trim => $"TRIM({trimCharacters} FROM {operand} COLLATE Latin1_General_100_BIN2)",
+            SpoScalarFunction.Date => $"CAST(CAST({operand} AS date) AS datetime2(6))",
+            SpoScalarFunction.Year => $"DATEPART(year, {operand})",
+            SpoScalarFunction.Month => $"DATEPART(month, {operand})",
+            SpoScalarFunction.Day => $"DATEPART(day, {operand})",
+            SpoScalarFunction.Hour => $"DATEPART(hour, {operand})",
+            SpoScalarFunction.Minute => $"DATEPART(minute, {operand})",
+            SpoScalarFunction.Second => $"DATEPART(second, {operand})",
+            _ => throw Core.Query.SpoQueryNotSupportedException.ForOperator(function.ToString()),
+        };
+    }
 
     public int MaxIdentifierLength => IdentifierLimit;
 
@@ -142,7 +147,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     // = alone calls 'A' and 'A ' equal, and 0x01 and 0x0100 as well: SQL Server ignores trailing spaces in text and trailing 0x00 in binary.
     private static bool IgnoresTrailingPadding(SchemaColumn schema) =>
-        SqlServerIndexSizes.IsText(schema) || schema.StorageType == SpoStorageType.Binary;
+        (SqlServerIndexSizes.IsText(schema) && schema.ExistingStorage?.Kind != ExistingColumnKind.FixedText) || schema.StorageType == SpoStorageType.Binary;
 
     // The parameter is never NULL. For text and binary, = alone would hide the padding, so the byte lengths are compared as well; the
     // equality still lets the server seek an index. The NULL test keeps the predicate two-valued.
@@ -584,7 +589,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     public string ListTables() => $"SELECT t.name FROM sys.tables t WHERE t.schema_id = SCHEMA_ID({SchemaLiteral})";
 
     /// <summary>Describes one table of the provider's schema; the name is a parameter.</summary>
-    public string DescribeTable(string tableMarker) => DescribeTablesCore($"t.name = {tableMarker}");
+    public string DescribeTable(string tableMarker) => DescribeTablesCore($"t.name = {tableMarker}") + " ORDER BY t.name, c.column_id";
 
     /// <summary>
     /// Describes every named table of the provider's schema in one catalog query. <paramref name="namesMarker"/> is one parameter
@@ -594,7 +599,8 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     /// One row per column: table, column, base type name, max length in bytes, precision, scale, collation, nullable, has-default
     /// (a default, an identity or a computed column) and the position in the primary key (0 if none).
     /// </remarks>
-    public string DescribeTables(string namesMarker) => DescribeTablesCore($"t.name IN (SELECT [value] FROM OPENJSON({namesMarker}))");
+    // The reader indexes the rows by table and column name. It needs no catalog sort for the batched check.
+    public string DescribeTables(string namesMarker) => DescribeTablesCore($"t.name IN ({SqlServerCatalogNames.Read(namesMarker)})");
 
     private string DescribeTablesCore(string tableFilter) =>
         "SELECT t.name, c.name, ty.name, CAST(c.max_length AS int), CAST(c.precision AS int), CAST(c.scale AS int), c.collation_name, " +
@@ -602,7 +608,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         "ISNULL((SELECT CAST(ic.key_ordinal AS int) FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id " +
         "WHERE i.object_id = t.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id), 0) " +
         "FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
-        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND {tableFilter} ORDER BY t.name, c.column_id";
+        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND {tableFilter}";
 
     /// <summary>
     /// The indexes of the named tables that are not primary keys: table, index, has-filter, the filter as the catalog stores it, the
@@ -614,7 +620,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         "FROM sys.tables t JOIN sys.indexes i ON i.object_id = t.object_id AND i.is_primary_key = 0 AND i.name IS NOT NULL " +
         "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 0 " +
         "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
-        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN (SELECT [value] FROM OPENJSON({namesMarker})) " +
+        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
         "GROUP BY t.name, i.name, i.has_filter, i.filter_definition, i.is_unique";
 
     /// <summary>
@@ -630,8 +636,14 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         "JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id " +
         "JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id " +
         "JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id " +
-        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN (SELECT [value] FROM OPENJSON({namesMarker})) " +
+        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
         "GROUP BY fk.object_id, t.name, rt.name";
+
+    /// <summary>Describes the named views, with the columns in their declared order.</summary>
+    internal string DescribeViews(string namesMarker) =>
+        "SELECT v.name, c.name, TYPE_NAME(c.system_type_id) FROM sys.views v JOIN sys.columns c ON c.object_id = v.object_id " +
+        $"WHERE v.schema_id = SCHEMA_ID({SchemaLiteral}) AND v.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
+        "ORDER BY v.name, c.column_id";
 
     /// <summary>
     /// SQL Server has no <c>ON CONFLICT</c>: one batch moves the counter on with an <c>UPDATE</c>, or creates it with an

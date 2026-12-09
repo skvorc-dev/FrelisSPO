@@ -147,6 +147,11 @@ internal static class Diagnostics
     // Card P1.F20.3b (D-135).
     public static readonly DiagnosticDescriptor LockCounterWithoutVersioning = Error("SPO0185");
 
+    // Card P1.F20.6 (D-135): [SpoDatabaseValue].
+    public static readonly DiagnosticDescriptor DatabaseValueNotAllowed = Error("SPO0186");
+
+    public static readonly DiagnosticDescriptor DatabaseValueShape = Error("SPO0187");
+
     public static readonly DiagnosticDescriptor StaticEntity = Error("SPO0081");
 
     public static readonly DiagnosticDescriptor InvalidBaseClass = Error("SPO0082");

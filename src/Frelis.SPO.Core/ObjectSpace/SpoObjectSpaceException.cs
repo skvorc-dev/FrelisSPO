@@ -35,8 +35,8 @@ public sealed class SpoObjectSpaceException : Exception
     public const string GeneratedKeyAssigned = "SPO1495";
 
     /// <summary>
-    /// A new object of a class whose key the database generates was asked for in a nested ObjectSpace or in a client of a middle tier,
-    /// neither of which can carry a key that does not exist yet (D-135). Create it in a root ObjectSpace. Experimental (D-64).
+    /// A new object of a class whose key the database generates was asked for in a nested ObjectSpace (D-135).
+    /// Create it in a root ObjectSpace. Experimental (D-64).
     /// </summary>
     public const string KeyPendingNotSupported = "SPO1498";
 

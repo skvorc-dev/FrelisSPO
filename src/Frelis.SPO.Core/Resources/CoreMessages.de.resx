@@ -187,6 +187,9 @@
   <data name="TextContainsNul" xml:space="preserve">
     <value>Die Spalte '{1}' der Tabelle '{0}' hat einen Textwert mit dem NUL-Zeichen erhalten, den der Provider nicht speichern kann; es wurde nichts geschrieben.</value>
   </data>
+  <data name="ValueOutsideColumnRange" xml:space="preserve">
+    <value>Der Wert liegt außerhalb des Bereichs der Spalte '{1}' in Tabelle '{0}'.</value>
+  </data>
   <data name="StoredValueInvalid" xml:space="preserve">
     <value>Die Spalte '{1}' der Tabelle '{0}' enthält einen gespeicherten Wert, der für ihren Typ nicht gültig ist; das Lesen wurde abgebrochen und nichts zurückgegeben.</value>
   </data>
@@ -818,7 +821,7 @@
     <value>Die Datenbank erzeugt die Id von '{0}'; sie kann weder an CreateObject übergeben noch gesetzt werden (SPO1495).</value>
   </data>
   <data name="ObjectSpaceKeyPendingNotSupported" xml:space="preserve">
-    <value>Ein neues '{0}', dessen Schlüssel die Datenbank erzeugt, kann noch nicht in einem verschachtelten ObjectSpace oder über eine Mittelschicht angelegt werden (SPO1498).</value>
+    <value>Ein neues '{0}', dessen Schlüssel die Datenbank erzeugt, kann noch nicht in einem verschachtelten ObjectSpace angelegt werden (SPO1498).</value>
   </data>
   <data name="ObjectSpaceGeneratedKeyAlreadyTracked" xml:space="preserve">
     <value>Die Datenbank hat einem neuen '{0}' einen Schlüssel gegeben, unter dem dieser ObjectSpace bereits ein Objekt verfolgt. Nichts wurde geschrieben (SPO1499).</value>
@@ -963,6 +966,9 @@
   </data>
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>Das Objekthandle ist ungültig oder bezeichnet keine Klasse und keinen Schlüssel in diesem Modell (SPO1633).</value>
+  </data>
+  <data name="ModelDatabaseValueNotSupported" xml:space="preserve">
+    <value>'{0}' hat eine von der Datenbank gefüllte Spalte, die der Anbieter '{1}' nicht aus seinen Einfügungen weglassen kann. Verwenden Sie SQLite oder PostgreSQL oder entfernen Sie [SpoDatabaseValue] (SPO1507).</value>
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Erstellen Sie diese Vorabversion der Dateidatenbank mit dem aktuellen Modell neu.</value>

@@ -232,6 +232,9 @@ internal interface ISqlDialect : ISpoSchemaDialect
     string NullSafeNotEquals(string left, string right, SchemaColumn schema) => NullSafeNotEquals(left, right);
 
     /// <summary>The match of one key or version column with its parameter in the WHERE clause of a statement by key.</summary>
+    // A selected physical type may need a comparable SQL expression; SELECT keeps the original stored value.
+    string ComparableColumn(string column, SchemaColumn schema) => column;
+
     string KeyEquals(string column, string parameter, SchemaColumn schema) => $"{column} = {parameter}";
 
     /// <summary>

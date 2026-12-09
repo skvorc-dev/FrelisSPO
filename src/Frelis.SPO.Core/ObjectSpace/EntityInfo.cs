@@ -19,6 +19,7 @@ internal sealed class EntityInfo
     internal IReadOnlyDictionary<string, BoundQueryFunction>? QueryFunctions { get; set; }
 
     private readonly PropertyMetadata?[] properties;
+    private readonly bool hasAccessors;
     private readonly SpoHookMask clientHooks;
     private readonly SpoHookMask serverHooks;
 
@@ -106,8 +107,9 @@ internal sealed class EntityInfo
             .Select(i => (i, table.Columns[i].MaxLength!.Value))];
         // D-84, card P1.F2b.4: a property that cannot be null in a nullable column (a parent-table class's) is checked on save instead.
         RequiredInNullable = levels is null ? [] : [.. Enumerable.Range(0, table.Columns.Count)
-            // D-135: a legacy delete marker holds NULL for a live row, which its bool property reads as false.
-            .Where(i => table.Columns[i] is { IsNullable: true, IsDeleteMarker: false, IsLockCounter: false, IsLegacyAuditTime: false } && properties[i] is { IsNullable: false, GetValue: not null })];
+            // D-135: system nulls have their own semantics, and database-filled properties are checked after the write.
+            .Where(i => table.Columns[i] is { IsNullable: true, IsDeleteMarker: false, IsLockCounter: false, IsLegacyAuditTime: false, IsDatabaseFilled: false }
+                && properties[i] is { IsNullable: false, GetValue: not null })];
         // D-87: the sequential properties of the entity with their columns, for the assignment inside a commit.
         Sequentials = [.. Enumerable.Range(0, table.Columns.Count)
             .Where(i => properties[i] is { Sequential: not null, GetValue: not null, SetValue: not null })
@@ -115,6 +117,9 @@ internal sealed class EntityInfo
                 [.. properties[i]!.Sequential!.SeriesFieldNumbers.Select(number => System.Array.FindIndex(properties, p => p?.Number == number))]))];
         // The key columns in key order (D-60); a key column without a property leaves the entity unusable.
         KeyColumns = [.. table.PrimaryKey.Select(k => table.Columns.ToList().FindIndex(c => c.Name == k))];
+        // ObjectSpaces share this metadata. Compute the answer before publishing it so the first callers cannot race.
+        hasAccessors = KeyColumns.Count > 0 && KeyColumns.All(c => c >= 0)
+            && properties.All(p => p is { GetValue: not null, SetValue: not null });
         // System columns exist only for an SPOObject<TKey> entity (D-110).
         // Found by field number, never by name (D-52); a switched-off feature has no column, so its index is -1.
         KeepsSuppliedAuditTimes = baseObject.KeepsSuppliedAuditTimes;
@@ -453,7 +458,8 @@ internal sealed class EntityInfo
 
     // The slot behind each column from the generated metadata; null for hand-written metadata.
     private readonly int[]? rowSlots;
-    private (Type Connection, SpoRowTable Rows)? boundRows;
+    private sealed record TypedRowBinding(object Identity, SpoRowTable Rows);
+    private volatile TypedRowBinding? boundRows;
 
     /// <summary>The protected columns of the entity (D-93, card P1.F16.4); empty for a class without protected fields.</summary>
     public ProtectedColumn[] Protected { get; private set; } = [];
@@ -506,17 +512,18 @@ internal sealed class EntityInfo
     /// <summary>The position of the type column in the select list of a read of this hierarchy class.</summary>
     public int TypePosition => Levels![0].TypeColumn; // Safe: only asked for a class with levels; the read lists the root's columns first.
 
-    private (Type Connection, SpoRowTable Query, SpoRowTable Keyed)? boundHierarchyRows;
+    private sealed record TypedHierarchyBinding(object Identity, SpoRowTable Query, SpoRowTable Keyed);
+    private volatile TypedHierarchyBinding? boundHierarchyRows;
 
     /// <summary>
     /// The read of a hierarchy class bound for typed rows on connections of this kind, one slot per select list position (card P1.F2b.6b):
     /// <c>Query</c> for queries (the read table itself), <c>Keyed</c> for the read by key (with the class's type condition, as the boxed read).
     /// </summary>
-    /// <remarks>Only for a class with <see cref="HasHierarchyRows"/>. A race only binds the same tables twice; the bindings are immutable.</remarks>
+    /// <remarks>Only for a class with <see cref="HasHierarchyRows"/>. The physical layout is part of the binding identity. The binding is immutable and published as one reference.</remarks>
     public (SpoRowTable Query, SpoRowTable Keyed) HierarchyRowsFor(ISpoRowConnection connection)
     {
-        var type = connection.GetType();
-        if (boundHierarchyRows is { } bound && bound.Connection == type)
+        var identity = connection.RowBindingIdentity ?? connection.GetType();
+        if (boundHierarchyRows is { } bound && ReferenceEquals(bound.Identity, identity))
             return (bound.Query, bound.Keyed);
         var view = Table.ReadAs!; // Safe: HasHierarchyRows requires it.
         // In tenant mode the statements go to the stored table, whose hidden tenant column is read into no slot (card P1.F2b.10).
@@ -525,7 +532,7 @@ internal sealed class EntityInfo
             : [.. read.Columns.Select(c => view.Columns.ToList().FindIndex(v => string.Equals(v.Name, c.Name, StringComparison.Ordinal)))];
         var query = connection.BindRows(read, positions);
         var keyed = Table.TypeFilter is { } filter ? connection.BindRows(RowScope.WithTypeFilter(read, filter), positions) : query;
-        boundHierarchyRows = (type, query, keyed);
+        boundHierarchyRows = new TypedHierarchyBinding(identity, query, keyed);
         return (query, keyed);
     }
 
@@ -539,14 +546,14 @@ internal sealed class EntityInfo
     public bool HasRowSlots => rowSlots is not null && Metadata.Rows is not null && Array.TrueForAll(rowSlots, static s => s >= 0);
 
     /// <summary>The table bound for typed row access on connections of this kind, bound on first use and then shared (D-107).</summary>
-    /// <remarks>Only for an entity with <see cref="HasRowAccess"/>. A race only binds the same table twice; the binding is immutable.</remarks>
+    /// <remarks>Only for an entity with <see cref="HasRowAccess"/>. The physical layout is part of the binding identity. The binding is immutable and published as one reference.</remarks>
     public SpoRowTable RowsFor(ISpoRowConnection connection)
     {
-        var type = connection.GetType();
-        if (boundRows is { } bound && bound.Connection == type)
+        var identity = connection.RowBindingIdentity ?? connection.GetType();
+        if (boundRows is { } bound && ReferenceEquals(bound.Identity, identity))
             return bound.Rows;
         var rows = connection.BindRows(Table.StoredTable ?? Table, BoundSlots());
-        boundRows = (type, rows);
+        boundRows = new TypedRowBinding(identity, rows);
         return rows;
     }
 
@@ -760,6 +767,14 @@ internal sealed class EntityInfo
     /// <summary>The version an inserted row starts with: 0 for a legacy lock counter, else 1.</summary>
     public long FirstVersion => HasLockCounter ? 0 : 1;
 
+    private int[]? databaseColumns;
+
+    /// <summary>The columns the database fills (D-135), in table order; empty for a class without one.</summary>
+    public int[] DatabaseColumns => databaseColumns ??= [.. Enumerable.Range(0, Table.Columns.Count).Where(i => Table.Columns[i].IsDatabaseFilled)];
+
+    /// <summary>Whether a column of the class is read or written in a form only the boxed path knows: its rows go one by one (D-135).</summary>
+    public bool WritesRowByRow => HasLegacyColumn || DatabaseColumns.Length > 0;
+
     /// <summary>The condition of a framework read for the deleted rows, or for the live ones: a legacy marker is tested for NULL.</summary>
     public Frelis.SPO.Abstractions.Query.SpoPredicate DeletedRows(bool deleted) => HasDeleteMarker
         ? new Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate(Table.Columns[IsDeletedColumn].Name, !deleted)
@@ -808,19 +823,13 @@ internal sealed class EntityInfo
     public IReadOnlyList<(EntityInfo Entity, PropertyMetadata Property)>? ViewFilterDependencies { get; init; }
 
     /// <summary>Whether the ObjectSpace can create, read and write this entity.</summary>
-    public bool IsUsable => !IsView && Metadata.CreateInstance is not null && HasAccessors;
+    public bool IsUsable => !IsView && Metadata.CreateInstance is not null && hasAccessors;
 
     /// <summary>
     /// Whether the ObjectSpace can read and key this entity: a usable one, an abstract class of a hierarchy, whose rows are each
     /// created as the concrete class their stored type names (D-84, card P1.F2b.5), or a read-only view (card P1.F19.3).
     /// </summary>
-    public bool IsReadable => IsView || ((Metadata.CreateInstance is not null || Levels is not null) && HasAccessors);
-
-    // The key columns and the property accessors are fixed once the entity is built, so the two scans run once (hot: IsUsable/IsReadable).
-    private bool? hasAccessors;
-
-    private bool HasAccessors => hasAccessors ??=
-        KeyColumns.Count > 0 && KeyColumns.All(c => c >= 0) && properties.All(p => p is { GetValue: not null, SetValue: not null });
+    public bool IsReadable => IsView || ((Metadata.CreateInstance is not null || Levels is not null) && hasAccessors);
 
     /// <summary>Whether a single <see cref="string"/> key property of <paramref name="entity"/> is null or empty, which never identifies a row (KEY-01).</summary>
     public bool HasEmptyStringKey(object entity) =>

@@ -44,6 +44,7 @@ internal sealed class SqliteDialect : ISqlDialect
         SpoScalarFunction.ToLower => $"{Text.SqliteText.LowerFunction}({operand})",
         SpoScalarFunction.Length => $"{Text.SqliteText.Utf16LengthFunction}({operand})",
         SpoScalarFunction.Trim => $"trim({operand}, {trimCharacters})",
+        SpoScalarFunction.Date when column.ExistingStorage?.Kind == ExistingColumnKind.SqliteUtcText => $"(substr({operand}, 1, 10) || 'T00:00:00.0000000Z')",
         SpoScalarFunction.Date when StoresTicks(column) => $"(({operand} / 864000000000) * 864000000000)",
         SpoScalarFunction.Date => $"(substr({operand}, 1, 10) || 'T00:00:00.000000Z')",
         SpoScalarFunction.Year => DatePart(operand, column, "%Y", 1, 4),
@@ -56,7 +57,7 @@ internal sealed class SqliteDialect : ISqlDialect
     };
 
     private static bool StoresTicks(SchemaColumn column) =>
-        column is { StorageType: SpoStorageType.DateTime, DateTimeFormat: SpoDateTimeFormat.Ticks };
+        column is { StorageType: SpoStorageType.DateTime, DateTimeFormat: SpoDateTimeFormat.Ticks } && column.ExistingStorage?.Kind != ExistingColumnKind.SqliteUtcText;
 
     private static string DatePart(string operand, SchemaColumn column, string format, int position, int length, int timeOnlyPosition = 0)
     {
@@ -222,6 +223,14 @@ internal sealed class SqliteDialect : ISqlDialect
         var sql = " LIMIT " + addParameter(take ?? -1);
         return skip is { } offset ? sql + " OFFSET " + addParameter(offset) : sql;
     }
+
+    public string ComparableColumn(string column, SchemaColumn schema) => schema.ExistingStorage?.Kind switch
+    {
+        ExistingColumnKind.SqliteUtcText =>
+            $"(substr({column}, 1, 10) || 'T' || substr({column}, 12, 8) || '.' || substr(rtrim(substr({column}, 21), 'Z') || '0000000', 1, 7) || 'Z')",
+        ExistingColumnKind.SqliteDecimalText => throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForColumn(schema.Name, "decimal stored as text"),
+        _ => column,
+    };
 
     public string ColumnType(SchemaColumn column) => column.EnumFormat.IsText() ? "TEXT" : column.StorageType switch
     {

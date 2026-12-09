@@ -72,6 +72,9 @@ public sealed class SchemaTable
     /// </summary>
     internal string? TenantColumn { get; init; }
 
+    /// <summary>A generated many-to-many link table, whose database rows represent only pairs of keys.</summary>
+    internal bool IsGeneratedLinkTable { get; init; }
+
     /// <summary>
     /// The hidden company column of a company-owned table (D-88, D-156, card P1.F10.5a-1), or null. It follows the tenant column, and
     /// <see cref="UniqueKeys"/> holds ([tenant,] company, <c>Id</c>), the target of every reference to the table.

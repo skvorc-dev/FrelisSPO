@@ -49,6 +49,10 @@ public sealed record SchemaColumn(
     /// </remarks>
     public bool IsLegacyAuditTime { get; init; }
 
+    /// <summary>Whether the database fills the column (D-135): no insert or update names it.</summary>
+    /// <remarks>A created schema declares it plainly. Experimental (D-64).</remarks>
+    public bool IsDatabaseFilled { get; init; }
+
     /// <summary>How a <see cref="SpoStorageType.Decimal"/> column is stored; ignored for other types (D-67).</summary>
     public SpoDecimalFormat DecimalFormat { get; init; } = SpoDecimalFormat.Text;
 
@@ -78,4 +82,9 @@ public sealed record SchemaColumn(
     /// any other column. The ObjectSpace's view of the table leaves such a column out and writes it by name, as it does the tenant column.
     /// </summary>
     internal string? SearchOf { get; init; }
+
+    // Assigned by Core for modeled application columns; framework columns keep their declared storage.
+    internal bool AcceptsExistingType { get; init; }
+
+    internal ExistingColumnStorage? ExistingStorage { get; init; }
 }

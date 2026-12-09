@@ -1,5 +1,8 @@
 # Samples
 
+When adding a sample entity in a Roslyn IDE, use **Assign a new entity ID** if its `[SpoEntity]` declaration is missing an ID.
+**Use SetPropertyValue in this setter** gives simple `[SpoField]` properties the tracked setter used by the samples.
+
 > **Current alpha API.** The samples follow `main`; the API is still alpha and may change.
 
 ## SpoExample
@@ -37,7 +40,9 @@ dotnet run --project samples/SpoExample.Console
 dotnet run --project samples/SpoExample.Console -- "<PostgreSQL connection string>"
 ```
 
-The PostgreSQL connection string comes from the reader's own environment.
+The PostgreSQL connection string comes from the reader's own environment. The console sample uses its own Npgsql data source.
+For a long-running application, share a pooled data source across requests and configure automatic preparation as shown in the
+[PostgreSQL guide](../site/postgresql.md#automatic-statement-preparation).
 
 Sample output on SQLite (English; the sample's own text, not library messages, except the rollback's error message). The ID
 and times differ on each run:
@@ -121,7 +126,8 @@ The target commit protects the copy's name and content with the target subject's
 
 The rollback shown is the one after a value that cannot be stored (a local time). The sample does not show a rollback after a database error.
 
-A SQL Server application using data-layer startup can handle `SpoLockTimeoutException` when a schema check stays blocked.
+If a SQL Server application starts while another instance is creating the schema, `CheckOnly` rechecks an incomplete
+catalog after the creator releases its lock. A check that stays blocked raises `SpoLockTimeoutException`.
 See [SQL Server lock errors](../site/sql-server.md#transactions-and-row-locks).
 
 ## MiddleTier
@@ -164,3 +170,6 @@ Nothing pending: the database is current.
 ```
 
 To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a connection string from your own environment.
+
+The console sample opens a hand-written schema in `CheckOnly` mode. For an existing schema with different catalog
+types, compare the modeled fields with the [accepted existing column types](../site/existing-databases.md#accepted-types-for-existing-columns).

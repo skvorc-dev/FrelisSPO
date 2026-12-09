@@ -17,13 +17,13 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
 {
     public int LastSaveCommandCount { get; internal set; }
 
-    public SpoRowTable BindRows(SchemaTable table, IReadOnlyList<int> columnSlots) => new SqliteRowTable(table, columnSlots, Renderer);
+    public SpoRowTable BindRows(SchemaTable table, IReadOnlyList<int> columnSlots) => new SqliteRowTable(table, columnSlots, ActiveRenderer, ExistingColumns);
 
     public StatementCacheEntry RenderReadByKey(SpoRowTable rows, SpoKeyValue key, SchemaTable? keyed = null)
     {
         var bound = (SqliteRowTable)rows;
         var stored = StoredKey(bound.Table, key);
-        var statement = Renderer.ReadRow(keyed ?? bound.Table, stored);
+        var statement = ActiveRenderer.ReadRow(keyed ?? bound.Table, stored);
         // The key's parameters, then the company condition's (card P1.F6.3), each with the type of its column.
         var layout = new StatementParameter[statement.Parameters.Count];
         for (var i = 0; i < layout.Length; i++)
@@ -35,7 +35,7 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
     // The values of a cached keyed statement: the key's, then the active companies of a company-owned table (card P1.F6.3).
     private object[] ValuesOf((SchemaColumn Column, object Value)[] stored, SchemaTable? keyed)
     {
-        var companies = keyed is null ? [] : Renderer.CompanyParameters(keyed);
+        var companies = keyed is null ? [] : ActiveRenderer.CompanyParameters(keyed);
         var values = new object[stored.Length + companies.Length];
         for (var i = 0; i < stored.Length; i++)
             values[i] = stored[i].Value;
@@ -50,7 +50,7 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         ArgumentNullException.ThrowIfNull(onRow);
         var bound = (SqliteRowTable)rows;
         var stored = StoredKey(bound.Table, key);
-        using var command = Command(CurrentInner, cached is null ? Renderer.ReadRow(keyed ?? bound.Table, stored) : cached.Bind(ValuesOf(stored, keyed)));
+        using var command = Command(CurrentInner, cached is null ? ActiveRenderer.ReadRow(keyed ?? bound.Table, stored) : cached.Bind(ValuesOf(stored, keyed)));
         var traced = Trace?.Start(command);
         try
         {
@@ -80,7 +80,7 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         var bound = (SqliteRowTable)rows;
         if (query.Columns is not null || query.Grouping is not null || !ReferenceEquals(query.Table, bound.Table))
             throw new ArgumentException(nameof(query), nameof(query));
-        using var command = Command(CurrentInner, Renderer.Select(query));
+        using var command = Command(CurrentInner, ActiveRenderer.Select(query));
         var traced = Trace?.Start(command);
         try
         {
@@ -110,12 +110,12 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(ordinals);
         ArgumentNullException.ThrowIfNull(onRow);
-        using var command = Command(CurrentInner, Renderer.Select(query));
+        using var command = Command(CurrentInner, ActiveRenderer.Select(query));
         var traced = Trace?.Start(command);
         try
         {
             using var reader = command.ExecuteReader();
-            var row = new SqliteRowReader(new SqliteRowBinding(query.Table.Name, columns, ordinals, []));
+            var row = new SqliteRowReader(new SqliteRowBinding(query.Table.Name, ActiveRenderer.BoundProjectionColumns(query, columns, ordinals), ordinals, []));
             row.Attach(reader);
             var count = 0;
             while (reader.Read())
@@ -183,7 +183,7 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
             prepared.KeyParameters[i].Value = SqliteValueConverter.ToStored(keyColumns[i], key.ValueAt(i), table.Name);
         if (prepared.KeyParameters.Length > keyColumns.Length)
         {
-            var companies = Renderer.CompanyParameters(keyed!); // Safe: the plan has company parameters only for a keyed table with companies.
+            var companies = ActiveRenderer.CompanyParameters(keyed!); // Safe: the plan has company parameters only for a keyed table with companies.
             for (var i = 0; i < companies.Length; i++)
                 prepared.KeyParameters[keyColumns.Length + i].Value = companies[i];
         }

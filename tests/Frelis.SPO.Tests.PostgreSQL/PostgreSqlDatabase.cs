@@ -23,7 +23,7 @@ public sealed class PostgreSqlDatabase : ProviderDatabase
     private readonly NpgsqlDataSource _dataSource;
     private readonly string _connectionString;
 
-    public PostgreSqlDatabase()
+    public PostgreSqlDatabase(string? sessionTimeZone = null)
     {
         var admin = PostgreSqlServer.ConnectionString ?? (PostgreSqlServer.Required
             ? throw new InvalidOperationException("FRANKENSPO_PG_REQUIRED is set but there is no server: " + PostgreSqlServer.Problem)
@@ -38,7 +38,10 @@ public sealed class PostgreSqlDatabase : ProviderDatabase
             create.ExecuteNonQuery();
         }
 
-        _connectionString = new NpgsqlConnectionStringBuilder(run) { SearchPath = _schema }.ConnectionString;
+        var schemaConnection = new NpgsqlConnectionStringBuilder(run) { SearchPath = _schema };
+        if (sessionTimeZone is not null)
+            schemaConnection.Timezone = sessionTimeZone;
+        _connectionString = schemaConnection.ConnectionString;
         _dataSource = new NpgsqlDataSourceBuilder(_connectionString).Build();
     }
 
@@ -149,6 +152,8 @@ public sealed class PostgreSqlDatabase : ProviderDatabase
     public override void RepairChecksum(SpoModel model, string stream, long version) => model.RepairMigrationChecksum(stream, version);
 
     public NpgsqlDataSource DataSource => _dataSource;
+
+    internal string SchemaConnectionString => _connectionString;
 
     public override ISpoProvider CreateProvider() => new PostgreSqlProvider(_dataSource);
 

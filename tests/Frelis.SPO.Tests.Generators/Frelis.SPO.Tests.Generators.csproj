@@ -5,6 +5,8 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <ProjectReference Include="../../src/Frelis.SPO.CodeFixes/Frelis.SPO.CodeFixes.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" />

@@ -11,11 +11,15 @@ Frelis SPO supports PostgreSQL (version 17 and newer) through the `Frelis.SPO.Pr
 
 ## Setup with an NpgsqlDataSource
 
-PostgreSQL connections are managed through an application-owned `NpgsqlDataSource`. The application configures connection pooling, authentication, TLS certificates, connection timeouts, and search paths on the data source. Frelis SPO never creates its own connection pool and never disposes the application's data source:
+Use an application-owned `NpgsqlDataSource` to configure connection pooling, authentication, TLS certificates, connection timeouts and search paths. Share one data source across ObjectSpaces and dispose it at application shutdown. Frelis SPO leaves the lifetime of a supplied data source to the application.
 
 ```csharp
-var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
-await using var dataSource = dataSourceBuilder.Build();
+var settings = new NpgsqlConnectionStringBuilder(connectionString)
+{
+    MaxAutoPrepare = 50,
+    AutoPrepareMinUsages = 2,
+};
+await using var dataSource = NpgsqlDataSource.Create(settings.ConnectionString);
 
 var provider = new PostgreSqlProvider(dataSource);
 var model = new SpoModelBuilder()
@@ -38,7 +42,22 @@ Each `OpenObjectSpace` call opens an `NpgsqlConnection` from the data source, an
 
 ### Automatic statement preparation
 
-A data source that Frelis SPO builds from a connection string sets Npgsql's `Max Auto Prepare=50` and `Auto Prepare Min Usages=2`, so a statement used twice is prepared on the server and later runs skip parsing and planning. Change it with `Max Auto Prepare` or `Auto Prepare Min Usages` in the connection string (a value the string sets is never overridden), with `PostgreSqlProviderOptions.MaxAutoPrepare`, or with the `MaxAutoPrepare` provider setting; `0` turns it off. An application-owned `NpgsqlDataSource` is never changed: set `Max Auto Prepare` on it yourself. Npgsql re-prepares a statement after a schema change (including a migration run in the same process) and when a pooled connection is reset. **PgBouncer in transaction mode** cannot keep server-side prepared statements: set `MaxAutoPrepare` to `0` (or `Max Auto Prepare=0`) there. Source: `PostgreSqlAutoPrepareTests`.
+A data source that Frelis SPO builds through `UsePostgreSql(connectionString)` or the `postgresql` provider key defaults to
+`Max Auto Prepare=50` and `Auto Prepare Min Usages=2`. Set `PostgreSqlProviderOptions.MaxAutoPrepare` or the `MaxAutoPrepare`
+provider setting to change the limit. If the connection string specifies either Npgsql preparation setting, Npgsql uses the
+string as supplied. Set both keys there for a custom threshold and a positive limit. A limit of `0` disables automatic preparation.
+
+A supplied `NpgsqlDataSource` keeps its own settings, including Npgsql's default of `Max Auto Prepare=0`. Set a positive limit
+when building the data source, as above, and enable pooling so requests can reuse its physical connections. Npgsql tracks
+prepared statements per physical connection. On reuse it sends the session reset with the first command. It uses
+`DISCARD ALL` when no statements are prepared and a reset that preserves the prepared statements once the pool is warm.
+Keep `No Reset On Close` at its default so session settings do not leak across requests.
+See [Npgsql pooled connection reset](https://www.npgsql.org/doc/performance.html#pooled-connection-reset) and
+[prepared statements](https://www.npgsql.org/doc/prepare.html).
+
+Set `Max Auto Prepare=0` with a proxy that cannot preserve protocol-level prepared statements. For PgBouncer transaction mode,
+check its [prepared statement tracking](https://www.pgbouncer.org/config.html#max_prepared_statements).
+The provider checks are `PostgreSqlAutoPrepareTests` and `PostgreSqlPooledGetByKeyTests`.
 
 ### Batched updates and deletes: one statement
 

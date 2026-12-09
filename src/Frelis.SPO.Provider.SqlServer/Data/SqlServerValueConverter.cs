@@ -19,6 +19,8 @@ internal static class SqlServerValueConverter
     /// <summary>The value to give the driver. <paramref name="textLength"/> is the column's declared text length, or 0.</summary>
     public static object ToStored(SchemaColumn column, object? value, string table, int textLength = 0)
     {
+        if (column.ExistingStorage is { } storage)
+            return value is null ? DBNull.Value : ExistingColumnValues.Write(value, column, storage, table);
         if (value is null)
             return DBNull.Value;
         if (value is string s && s.Contains('\0'))
@@ -52,6 +54,8 @@ internal static class SqlServerValueConverter
     {
         if (reader.IsDBNull(ordinal))
             return null;
+        if (column.ExistingStorage is { } storage)
+            return ExistingColumnValues.Read(reader, ordinal, column, storage, table);
         if (column.EnumFormat.IsText())
             return EnumFromStored(column, table, reader.GetString(ordinal));
         return column.StorageType switch

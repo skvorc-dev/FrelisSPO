@@ -77,6 +77,9 @@ public sealed class SpoValueException : Exception
     /// </summary>
     public const string TextNotUnicodeCode = "SPO1317";
 
+    /// <summary>A value does not fit the physical type of an existing column.</summary>
+    public const string ValueOutsideColumnRangeCode = "SPO1506";
+
     private SpoValueException(string code, string message, string table, string column, Exception? innerException = null) : base(message, innerException)
     {
         Code = code;
@@ -110,6 +113,9 @@ public sealed class SpoValueException : Exception
 
     internal static SpoValueException StoredValueInvalid(string table, string column) =>
         new(StoredValueInvalidCode, CoreMessages.StoredValueInvalid(table, column), table, column);
+
+    internal static SpoValueException ValueOutsideColumnRange(string table, string column) =>
+        new(ValueOutsideColumnRangeCode, CoreMessages.ValueOutsideColumnRange(table, column), table, column);
 
     internal static SpoValueException TimeOnlyNotRepresentable(string table, string column) =>
         new(TimeOnlyNotRepresentableCode, CoreMessages.TimeOnlyNotRepresentable(table, column), table, column);
@@ -148,7 +154,7 @@ public sealed class SpoValueException : Exception
     internal static bool IsCode(string code) => code is DateTimeNotUtcCode or DateTimeOffsetNotRepresentableCode or DateTimeNotRepresentableCode
         or EnumValueUnknownCode or TextContainsNulCode or StoredValueInvalidCode or TimeOnlyNotRepresentableCode or DecimalNotRepresentableCode
         or NullInNotNullCode or TextTooLongCode or TextTrailingSpaceCode or MatchTextTooLongCode or KeyTooLongCode or SeriesKeyTooLongCode
-        or RequiredValueNullCode or ValueTooLongCode or TextNotUnicodeCode;
+        or RequiredValueNullCode or ValueTooLongCode or TextNotUnicodeCode or ValueOutsideColumnRangeCode;
 
     /// <summary>
     /// The exception a middle-tier server sent by its code (card P1.F26.22): the server sends no value, table or column name, so

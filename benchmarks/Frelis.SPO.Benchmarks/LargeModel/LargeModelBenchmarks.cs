@@ -48,8 +48,11 @@ internal static class LargeModelSetup
         return schema;
     }
 
+    public static string ConnectionStringFor(string connectionString, string schema) =>
+        new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString;
+
     public static NpgsqlDataSource DataSourceFor(string connectionString, string schema) =>
-        new NpgsqlDataSourceBuilder(new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString).Build();
+        new NpgsqlDataSourceBuilder(ConnectionStringFor(connectionString, schema)).Build();
 
     public static void DropSchemas(string connectionString, IEnumerable<string> schemas)
     {

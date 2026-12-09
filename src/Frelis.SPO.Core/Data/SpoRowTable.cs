@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Schema;
 
 namespace Frelis.SPO.Core.Data;
 
@@ -6,13 +7,16 @@ namespace Frelis.SPO.Core.Data;
 /// <remarks>Built once per entity and model by <see cref="ISpoRowConnection.BindRows"/>; immutable, so it may be shared by every ObjectSpace of the model.</remarks>
 internal abstract class SpoRowTable
 {
-    protected SpoRowTable(SchemaTable table, IReadOnlyList<int> columnSlots)
+    private readonly ExistingColumnMap? existingColumns;
+
+    protected SpoRowTable(SchemaTable table, IReadOnlyList<int> columnSlots, ExistingColumnMap? existingColumns = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(columnSlots);
         if (columnSlots.Count != table.Columns.Count)
             throw new ArgumentException(nameof(columnSlots), nameof(columnSlots));
         Table = table;
+        this.existingColumns = existingColumns;
         ColumnSlots = [.. columnSlots];
         SlotCount = ColumnSlots.Length == 0 ? 0 : ColumnSlots.Max() + 1;
         var primaryKey = new SchemaColumn[table.PrimaryKey.Count];
@@ -40,7 +44,7 @@ internal abstract class SpoRowTable
         for (var i = 0; i < columns.Count; i++)
         {
             if (string.Equals(columns[i].Name, name, StringComparison.OrdinalIgnoreCase))
-                return columns[i];
+                return existingColumns?.Bind(Table, columns[i], i) ?? columns[i];
         }
         return null;
     }
@@ -53,7 +57,7 @@ internal abstract class SpoRowTable
         for (var i = 0; i < ColumnSlots.Length; i++)
         {
             if (ColumnSlots[i] is var slot and >= 0)
-                (columns[slot], positions[slot]) = (Table.Columns[i], i);
+                (columns[slot], positions[slot]) = (existingColumns?.Bind(Table, Table.Columns[i], i) ?? Table.Columns[i], i);
         }
         return (columns, positions);
     }

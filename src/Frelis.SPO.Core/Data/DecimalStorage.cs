@@ -20,7 +20,7 @@ internal static class DecimalStorage
     /// <summary>Whether <paramref name="value"/> has at most <c>scale</c> fraction digits and at most <c>precision - scale</c> integer digits.</summary>
     public static bool Fits(decimal value, int precision, int scale)
     {
-        if (decimal.Round(value, scale) != value)
+        if (decimal.Round(value, Math.Min(scale, 28)) != value)
             return false;
         var integerDigits = precision - scale;
         return integerDigits >= PowersOfTen.Length || Math.Abs(value) < PowersOfTen[integerDigits];

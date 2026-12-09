@@ -198,7 +198,8 @@ public abstract class SchemaCheckOnlyTests(ProviderFixture fixture) : Conformanc
                 new SpoSchemaDifference(SpoSchemaMismatchKind.ColumnDiffers, "Shipment", "Code"),
                 new SpoSchemaDifference(SpoSchemaMismatchKind.MissingColumn, "Shipment", "Weight"),
             },
-            ex.Differences.ToList());
+            ex.Differences.Select(d => new SpoSchemaDifference(d.Kind, d.Table, d.Column)).ToList());
+        Assert.NotNull(ex.Differences[1].ActualType);
         Assert.Equal((SpoSchemaMismatchKind.MissingTable, "Depot", (string?)null), (ex.Kind, ex.Table, ex.Column));
         Assert.Contains("3 differences", ex.Message);
         Assert.Equal(before, Snapshot());

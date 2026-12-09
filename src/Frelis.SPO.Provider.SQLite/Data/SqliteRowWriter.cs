@@ -100,6 +100,11 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         var column = Column(slot, SpoStorageType.Decimal);
         if (column.DecimalFormat == SpoDecimalFormat.ScaledInteger)
         {
@@ -122,6 +127,11 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         var column = Column(slot, SpoStorageType.DateTime);
         if (value.Kind != DateTimeKind.Utc)
             throw SpoValueException.DateTimeNotUtc(_binding.Table, column.Name);
@@ -251,6 +261,8 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
 
     internal static SqliteType TypeOf(SchemaColumn column)
     {
+        if (column.ExistingStorage is { } storage)
+            return storage.Kind is ExistingColumnKind.SqliteInteger or ExistingColumnKind.SqliteScaledDecimal ? SqliteType.Integer : SqliteType.Text;
         if (column.EnumFormat.IsText())
             return SqliteType.Text;
         return column.StorageType switch

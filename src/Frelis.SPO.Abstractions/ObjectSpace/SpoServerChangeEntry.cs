@@ -36,7 +36,8 @@ public sealed class SpoServerChangeEntry
     /// <summary>The fields the server side changed, by field number.</summary>
     public IReadOnlyList<SpoServerFieldValue> Fields { get; }
 
-    /// <summary>For an inserted entry: its position among the inserted entries of this set, in save order; otherwise -1.</summary>
+    /// <summary>The position of an inserted entry in save order, or -1 when no position is available.</summary>
+    /// <remarks>A generated key received from the middle tier is matched to the insert's position in the client's change set.</remarks>
     public int Position { get; }
 
     /// <summary>

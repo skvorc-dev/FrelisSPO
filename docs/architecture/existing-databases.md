@@ -3,7 +3,7 @@
 **Status: specified** for the 10.0 target. Available today: `CheckOnly`, column and table name mapping, stored-format
 choices, the connection-opened hook, adoption of an existing database by the migration runner, and (experimental) an
 ObjectSpace on the application's connection, database-generated keys, legacy delete marker, lock counter and audit
-columns, tables in other schemas, and raw SQL. Database-filled columns, the other legacy forms and scaffolding are planned.
+columns, database-filled columns, tables in other schemas, and raw SQL. The remaining legacy forms and scaffolding are planned.
 
 How an application puts Frelis SPO onto a database that something else created, possibly while that other data layer
 still writes to it. The user guide is
@@ -45,9 +45,9 @@ key of the failed attempt. Inside a transaction block an inner commit gives the 
 back; `PropertyChanged` for `Id` is raised when the block commits. The target has to be inserted by the commit or before
 it (`SPO1501`), also where a protected value reaches its data subject through it.
 
-Limits: one cannot be created in a nested ObjectSpace or a middle-tier client (`SPO1498`). SQL Server (`SPO1491`) and SQLite
-in tenant mode (`SPO1492`) refuse the model; no migration creates, adds or removes a generated key (the scaffolder
-refuses it as a key change).
+A root middle-tier ObjectSpace receives the key by change-set position when the saved row is readable.
+A nested ObjectSpace refuses creation (`SPO1498`). SQL Server (`SPO1491`) and SQLite tenant mode (`SPO1492`) refuse
+the model. The scaffolder refuses to add or remove a generated key as a key change.
 
 ## Legacy delete marker — Experimental
 
@@ -103,22 +103,39 @@ views stay in the default schema. The scaffolder refuses to move an existing tab
 Tenant and company switches refuse tables in a named schema. A model with schemas is not skipped by the schema
 fingerprint: where the check runs at every open, it runs in full.
 
-## Legacy forms — Planned
+## Database-filled columns — Experimental
+
+`[SpoDatabaseValue]` marks an ordinary scalar column filled by a default, a computed expression or a trigger.
+An explicit get-only property with a guarded backing field exposes the value. The model omits the column from writes
+and reads it back by key within the write transaction, after triggers have run. The read uses the row's tenant and
+company scope. A field without read permission stays unloaded. Rollback restores the object's previous value, and
+a successful remote commit carries permitted read-back values as server changes.
+
+`Insert` reads after inserts. `InsertOrUpdate` also reads after updates. Each written row with values to read back
+costs one extra SELECT. Created schemas declare the column's type and nullability. The application's own DDL
+defines any default, computed expression or trigger. SQLite and PostgreSQL support this mapping. SQL Server
+rejects it during model activation with `SPO1507`.
+
+## Existing link tables — Experimental
+
+A link table containing only the two endpoint keys and any scope columns can use a generated many-to-many association.
+A table that has its own key, marker, counter or application fields is an explicit entity with two references.
+Its rows follow the usual check, adoption and write rules for that entity.
+
+## Additional mapping designs
 
 A fixed set, for the inherited system properties only. There is no general way to remap how a system field is stored.
-A model that uses none of these attributes has byte-identical SQL and schema.
+Mapping a hierarchy onto an existing integer type column remains planned.
 
 | Feature | Design |
 |---|---|
-| Database-filled columns | `[SpoDatabaseValue]`: never written, read back by a follow-up select by key inside the transaction |
 | An existing type column | An existing integer type column can carry inheritance; its type ids are kept per data layer and bound as parameters |
-| Existing column types | A list of accepted column types per CLR type; anything else is a typed error |
+| Existing column types | CheckOnly and migration adoption bind each ordinary field to one fixed catalog type. See the [accepted types](../../site/existing-databases.md#accepted-types-for-existing-columns). |
 | Existing link tables | Mapped as many-to-many associations |
 | An existing view | A view class may map a view that Frelis SPO never changes; in tenant or company mode a view without those columns is refused |
 
 Every name taken from the application (marker and counter columns, schema names, view names) is validated as an
-identifier before any SQL. The step is proven side by side with a second, hand-written SQL client on the same
-database.
+identifier before any SQL. The planned side-by-side suite will compare both applications against one database.
 
 Composite keys stay out; they may come later only as a mapping for existing databases.
 

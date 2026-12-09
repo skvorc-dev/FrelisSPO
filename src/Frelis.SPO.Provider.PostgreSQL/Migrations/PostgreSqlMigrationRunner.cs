@@ -5,6 +5,7 @@ using Npgsql;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
+using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Provider.PostgreSQL.Schema;
 using Frelis.SPO.Provider.PostgreSQL.Sql;
 
@@ -21,7 +22,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Migrations;
 /// </remarks>
 internal static class PostgreSqlMigrationRunner
 {
-    public static void Migrate(NpgsqlConnection connection, SchemaModel model)
+    public static void Migrate(NpgsqlConnection connection, SchemaModel model, ExistingColumnMap? bindings = null)
     {
         var history = model.History ?? throw new InvalidOperationException("The model has no migration history to apply.");
         // Card P1.F9.13: the collations of an empty schema are committed before the long transaction that creates it.
@@ -35,7 +36,6 @@ internal static class PostgreSqlMigrationRunner
         }
         var transaction = Begin(connection, history);
         List<SchemaHistoryMigration> applied = [];
-        var adoptedNow = false;
         try
         {
             var existing = PostgreSqlSchemaInitializer.TableNames(connection, transaction, PostgreSqlSchemaInitializer.SchemasOf(model.Tables));
@@ -54,23 +54,23 @@ internal static class PostgreSqlMigrationRunner
                 {
                     if (!existing.Contains(table.Name))
                         throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, table.Name);
-                    PostgreSqlSchemaInitializer.CheckTables(connection, transaction, [table]);
+                    PostgreSqlSchemaInitializer.CheckTables(connection, transaction, [table], new ExistingColumnMap());
                 });
                 PostgreSqlSchemaInitializer.CreateHistoryTable(connection, transaction, history);
                 foreach (var record in adopted)
                     PostgreSqlSchemaInitializer.InsertHistoryRow(connection, transaction, history, record);
-                adoptedNow = true;
             }
 
             var rows = PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName);
+            var adoptedBindings = rows.Any(static row => row.Kind == "adopted") ? bindings ?? new ExistingColumnMap() : null;
             var pending = history.PlanUpgrade(rows);
             if (pending.Count == 0)
             {
                 history.RequireCurrent(true, true, rows);
                 // An adoption at head applied nothing, so only the baseline check ran: verify the whole model (foreign keys of tenant and
                 // company mode, indexes) before stamping, as after an upgrade. A mismatch throws and the transaction rolls back.
-                if (adoptedNow)
-                    PostgreSqlSchemaInitializer.Verify(connection, transaction, model);
+                if (adoptedBindings is not null)
+                    PostgreSqlSchemaInitializer.Verify(connection, transaction, model, adoptedBindings);
                 transaction.Commit();
                 return;
             }
@@ -92,7 +92,7 @@ internal static class PostgreSqlMigrationRunner
             }
 
             // Verify: the migrations must have produced the model, or nothing commits (migrations.md, Applying an upgrade, step 6).
-            PostgreSqlSchemaInitializer.Verify(connection, transaction, model);
+            PostgreSqlSchemaInitializer.Verify(connection, transaction, model, adoptedBindings);
             foreach (var (stream, version, hash) in history.Restamps(PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName)))
                 Restamp(connection, transaction, history, stream, version, hash);
             history.RequireCurrent(true, true, PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName));

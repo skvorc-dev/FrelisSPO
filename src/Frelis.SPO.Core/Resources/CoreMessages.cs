@@ -52,6 +52,9 @@ internal static class CoreMessages
     internal static string TextContainsNul(string table, string column) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(TextContainsNul)), table, column);
 
+    internal static string ValueOutsideColumnRange(string table, string column) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ValueOutsideColumnRange)), table, column);
+
     internal static string StoredValueInvalid(string table, string column) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(StoredValueInvalid)), table, column);
 
@@ -157,6 +160,9 @@ internal static class CoreMessages
 
     internal static string ModelLockCounterNotSupported(string entity, string provider) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelLockCounterNotSupported)), entity, provider);
+
+    internal static string ModelDatabaseValueNotSupported(string entity, string provider) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelDatabaseValueNotSupported)), entity, provider);
 
     internal static string ModelDeleteMarkerMixedAggregation(string owner, string association, string owned) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelDeleteMarkerMixedAggregation)), owner, association, owned);

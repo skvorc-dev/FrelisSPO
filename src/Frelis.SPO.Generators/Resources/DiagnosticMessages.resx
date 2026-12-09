@@ -1135,4 +1135,16 @@
   <data name="SPO0193_Message" xml:space="preserve">
     <value>Remove 'partial' from '{0}.{1}' if present and write {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
+  <data name="SPO0186_Title" xml:space="preserve">
+    <value>A database value is not allowed here</value>
+  </data>
+  <data name="SPO0186_Message" xml:space="preserve">
+    <value>'{0}' carries [SpoDatabaseValue], which is not allowed with {1}</value>
+  </data>
+  <data name="SPO0187_Title" xml:space="preserve">
+    <value>A database value needs a guarded get-only property</value>
+  </data>
+  <data name="SPO0187_Message" xml:space="preserve">
+    <value>'{0}' carries [SpoDatabaseValue] and needs a get-only property with [SpoField] and a GetPropertyValue getter over its backing field</value>
+  </data>
 </root>

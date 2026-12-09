@@ -25,6 +25,9 @@ internal sealed partial class SpoObjectSpace
 
     private static bool IsUnsetKey(object? id) => id is 0 or 0L;
 
+    private static SpoKeyValue ResultKeyOf(Tracked tracked) =>
+        IsKeyPending(tracked) ? new SpoKeyValue(IdOf(tracked.Info, tracked.Entity)) : tracked.Key;
+
     // The key of the new record of an object: its placeholder, remembered by the object.
     private SpoKeyValue NewPendingKey(SPOLiteObject entity)
     {
@@ -46,6 +49,17 @@ internal sealed partial class SpoObjectSpace
 
     // The object the reference holds, when it holds one; never a load.
     private static SPOLiteObject? HeldTarget(AssociationMetadata association, SPOLiteObject entity) => association.GetValue(entity) as SPOLiteObject;
+
+    private static SPOLiteObject? HeldTarget(EntityInfo info, SPOLiteObject entity, int column)
+    {
+        var property = info.PropertyAt(column);
+        if (property.ReferencedType is null)
+            return null;
+        foreach (var association in info.Metadata.Associations)
+            if (association.Kind == AssociationKind.Reference && association.ForeignKeyFieldNumbers.Contains(property.Number))
+                return HeldTarget(association, entity);
+        return null;
+    }
 
     // What a commit cannot write with a key that does not exist yet, found before the transaction exists and again behind the server
     // hooks. A reference holds its target, and the row writer reads the target's Id when the referrer's statement runs, so what is left

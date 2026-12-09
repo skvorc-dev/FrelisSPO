@@ -76,6 +76,44 @@ public sealed class PerEntityBaseObjectTests(PostgreSqlFixture fixture) : Confor
 
 public sealed class KeyValueTests(PostgreSqlFixture fixture) : Conformance.KeyValueTests(fixture), IClassFixture<PostgreSqlFixture>;
 
+public sealed class ExistingColumnTypeTests(PostgreSqlExistingColumnFixture fixture) : Conformance.ExistingColumnTypeTests(fixture), IClassFixture<PostgreSqlExistingColumnFixture>
+{
+    [ConformanceFact]
+    public void TheRawChecksUseANonUtcSession()
+    {
+        Assert.Equal(PostgreSqlExistingColumnFixture.SessionTimeZone, Db.Scalar("SHOW TimeZone"));
+    }
+
+    [Fact]
+    public void APhysicalCharKeyParameterCanUseThePrimaryKeyIndex()
+    {
+        Db.Execute("""CREATE TABLE "ExistingSeek" ("Id" char(36) NOT NULL PRIMARY KEY)""");
+        using var connection = OpenConnection();
+        var provider = Assert.IsType<Frelis.SPO.Provider.PostgreSQL.Data.PostgreSqlSpoConnection>(connection);
+        using var command = provider.Raw.CreateCommand();
+        command.CommandText = "SET enable_seqscan = off";
+        command.ExecuteNonQuery();
+
+        var column = new Frelis.SPO.Abstractions.Schema.SchemaColumn("Id", Frelis.SPO.Abstractions.Schema.SpoStorageType.Guid, false)
+        {
+            ExistingStorage = new(Frelis.SPO.Abstractions.Schema.ExistingColumnKind.FixedText, 36),
+        };
+        var id = Guid.Parse("010ceabb-abcd-4123-a88a-0123456789ab");
+        var bound = Assert.IsType<Frelis.SPO.Provider.PostgreSQL.Data.PostgreSqlExistingParameter>(
+            Frelis.SPO.Provider.PostgreSQL.Data.PostgreSqlValueConverter.ToStored(column, id, "ExistingSeek"));
+        command.CommandText = """EXPLAIN (COSTS OFF) SELECT "Id" FROM "ExistingSeek" WHERE "Id" = @id""";
+        command.Parameters.Add(new Npgsql.NpgsqlParameter("id", Frelis.SPO.Provider.PostgreSQL.Data.PostgreSqlExistingParameter.TypeOf(bound.Storage))
+        {
+            Value = bound.Value,
+        });
+        using var plan = command.ExecuteReader();
+        var lines = new List<string>();
+        while (plan.Read())
+            lines.Add(plan.GetString(0));
+        Assert.Contains(lines, line => line.Contains("Index Cond:", StringComparison.Ordinal));
+    }
+}
+
 public sealed class SchemaCheckOnlyTests(PostgreSqlFixture fixture) : Conformance.SchemaCheckOnlyTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class SchemaCheckAtFirstOpenTests(PostgreSqlFixture fixture) : Conformance.SchemaCheckAtFirstOpenTests(fixture), IClassFixture<PostgreSqlFixture>;
 

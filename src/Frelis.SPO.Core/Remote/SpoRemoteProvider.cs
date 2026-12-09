@@ -11,7 +11,7 @@ namespace Frelis.SPO.Core.Remote;
 /// command) and carries no dialect. It claims every capability and both migration switches only so that binding the model succeeds: whether
 /// the real database can enforce them is the server's check at its own startup. Opening a connection through it is refused (SPO1216).
 /// </remarks>
-internal sealed class SpoRemoteProvider : ISpoProvider, ITenantSwitchProvider, ICompanySwitchProvider, Frelis.SPO.Core.Data.IDatabaseKeyProvider, Frelis.SPO.Core.Data.ILegacyColumnProvider
+internal sealed class SpoRemoteProvider : ISpoProvider, ITenantSwitchProvider, ICompanySwitchProvider, Frelis.SPO.Core.Data.IDatabaseKeyProvider, Frelis.SPO.Core.Data.ILegacyColumnProvider, Frelis.SPO.Core.Data.IDatabaseValueProvider
 {
     public static SpoRemoteProvider Instance { get; } = new();
 

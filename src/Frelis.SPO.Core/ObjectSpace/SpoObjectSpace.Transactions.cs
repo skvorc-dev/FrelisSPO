@@ -123,6 +123,9 @@ internal sealed partial class SpoObjectSpace
 
         /// <summary>The link changes of many-to-many associations the commits of this layer wrote.</summary>
         public List<LinkChangeSet.Change>? Links { get; set; }
+
+        /// <summary>The values the commits of this layer read back from columns the database fills (D-135).</summary>
+        public List<DatabaseRead>? DatabaseReads { get; set; }
     }
 
     private sealed class TransactionScope(int attempt, SpoIsolationLevel? isolation) : ISpoTransactionScope
@@ -562,7 +565,7 @@ internal sealed partial class SpoObjectSpace
     // is a stored one, the change bits start again, a written delete is settled. What the application is told comes from the record.
     private void NoteWritten(
         TransactionBlock running, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> pending,
-        List<SystemFieldRestore>? stamped, List<LinkChangeSet.Change>? links, List<AssignedNumber>? numbers)
+        List<SystemFieldRestore>? stamped, List<LinkChangeSet.Change>? links, List<AssignedNumber>? numbers, List<DatabaseRead>? databaseReads)
     {
         var layer = running.Top;
         for (var i = 0; i < pending.Count; i++)
@@ -623,6 +626,10 @@ internal sealed partial class SpoObjectSpace
                 if (layer.Records.TryGetValue(numbers[i].Tracked.Entity, out var record))
                     (record.Numbers ??= []).Add(numbers[i]);
 
+        // D-135: what this commit read back from the database, to take off again if the layer fails.
+        if (databaseReads is { Count: > 0 })
+            (layer.DatabaseReads ??= []).AddRange(databaseReads);
+
         // The written link changes are no longer pending for the next commit of the block; the layer keeps them for a rollback.
         if (links is { Count: > 0 })
         {
@@ -640,6 +647,8 @@ internal sealed partial class SpoObjectSpace
     // and the version go back through the system path; the user's values stay, and are changed again in every slot the layer wrote.
     private void UndoWritten(WrittenLayer layer)
     {
+        if (layer.DatabaseReads is { } read)
+            RestoreDatabaseReads(read);
         List<Tracked>? inserted = null;
         for (var i = layer.Order.Count - 1; i >= 0; i--)
         {
@@ -720,6 +729,8 @@ internal sealed partial class SpoObjectSpace
         }
         if (inner.Links is { } links)
             (outer.Links ??= []).AddRange(links);
+        if (inner.DatabaseReads is { } read)
+            (outer.DatabaseReads ??= []).AddRange(read);
     }
 
     // The block committed: its rows stand. An inserted object is a saved one, a deleted object leaves the ObjectSpace, and what a

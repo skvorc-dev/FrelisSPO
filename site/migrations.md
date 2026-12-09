@@ -11,6 +11,30 @@ migrations themselves, the runner and the upgrade rules are in the [design note]
 
 An application that ships on a SQLite file has an update flow of its own, with a backup before the migrate step: see [Shipping an application on SQLite](shipping-sqlite-apps.md).
 
+## Adopt an existing database
+
+Keep `CheckOnly` for day-to-day mapping checks if another application's deployment still owns the schema. To give
+Frelis SPO responsibility for later migrations, register the snapshot of the schema that already exists as a
+baseline. Check it against a representative database first.
+
+For a legacy marker or lock-counter model, use the additive audit migration script to bring an older table to
+the baseline shape if it needs the nullable audit columns. The older writer can omit them. Export the snapshot
+after the model and the installed structure agree, then keep it with the migrations.
+
+```csharp
+var model = new SpoModelBuilder()
+    .AddModule<AppModule>()
+    .UseSchemaMode(SpoSchemaMode.Migrate)
+    .UseBaseline(new SpoBaselineRegistration("app", 1, "ExistingSchema", baselineSnapshot))
+    .Build(provider);
+
+model.Adopt(connectionString);
+```
+
+The version and stream identify the installed baseline. Adoption checks the declared structure and writes the
+history records for matching streams. Retain the committed snapshot for when you scaffold the first change after
+that baseline. [Mapping and running alongside an older client](existing-databases.md#move-an-application-while-the-older-client-keeps-running)
+
 ## Scaffold the next migration
 
 `SpoMigrationScaffolder` compares the model with the snapshot you committed with the last migration and writes the next one: a C#

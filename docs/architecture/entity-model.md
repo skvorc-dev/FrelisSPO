@@ -3,7 +3,7 @@
 **Status: specified** for the 10.0 target. Available today: the three base classes, `[SpoEntity]` and `[SpoField]`,
 persistent properties that call `SetPropertyValue`, the soft delete and versioning switches, names and stored formats,
 indexes and string length, inheritance, value types, delayed and alias properties and non-persistent classes (the last
-five experimental). Id tooling is planned.
+five experimental). IDE fixes for entity IDs and tracking setters are experimental.
 
 How a persistent class is declared and what the generator makes of it. Keys have their own page: [keys](keys.md).
 
@@ -27,6 +27,10 @@ public partial class Customer : SPOBaseObject
 - Only `[SpoField]` properties are stored. Get-only properties never are.
 - The generator reports missing, invalid or duplicate ids and non-partial classes as build errors. Duplicate entity
   ids across referenced assemblies are found at build time (SPO0043, SPO0045).
+
+**Assign a new entity ID** is available in IDEs that load Roslyn code fixes. It writes a version-7 GUID for a missing,
+invalid or duplicate local declaration (`CS7036`, `SPO0002`, `SPO0003`, `SPO0043`). If the project includes `spo-ids.json`,
+the action updates the source and registry together. Keep the ID of an existing entity when renaming it.
 
 ## Three base classes — Available
 

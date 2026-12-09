@@ -1,6 +1,9 @@
 using Xunit;
 using Npgsql;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Provider.PostgreSQL;
+using Frelis.SPO.Tests.Conformance;
 
 namespace Frelis.SPO.Tests.PostgreSQL;
 
@@ -40,5 +43,45 @@ public sealed class PostgreSqlAutoPrepareTests
         var provider = PostgreSqlProvider.Owned(Plain, schemaChangeCounter: false);
         try { Assert.Equal(50, new NpgsqlConnectionStringBuilder(provider.DataSource.ConnectionString).MaxAutoPrepare); }
         finally { provider.DataSource.Dispose(); }
+    }
+
+    [Theory]
+    [InlineData(false, 50)]
+    [InlineData(true, 50)]
+    [InlineData(true, 0)]
+    public void TheDataLayerPreparesThroughBothOwnedEntryPoints(bool byKey, int maximum)
+    {
+        var definition = new SpoModelBuilder().AddModule<ShipmentModule>().Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, options =>
+        {
+            if (byKey)
+            {
+                options.UseProvider("postgresql", new SpoProviderSettings(new Dictionary<string, string?>
+                {
+                    ["ConnectionString"] = Plain,
+                    ["MaxAutoPrepare"] = maximum.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                }));
+            }
+            else
+            {
+                options.UsePostgreSql(Plain);
+            }
+        }));
+        var provider = (PostgreSqlProvider)((SpoObjectSpaceFactory)factory).Layer(null).Provider;
+        Assert.Equal(maximum, new NpgsqlConnectionStringBuilder(provider.DataSource.ConnectionString).MaxAutoPrepare);
+    }
+
+    [Fact]
+    public void AModelRefusesTheConnectionStringOverloadAndKeepsTheSuppliedPool()
+    {
+        using var dataSource = NpgsqlDataSource.Create(Plain);
+        var provider = new PostgreSqlProvider(dataSource, options => options.MaxAutoPrepare = 50);
+        using var model = new SpoModelBuilder().AddModule<ShipmentModule>().Build(provider);
+
+        var error = Assert.Throws<SpoModelException>(() => model.OpenObjectSpace(Plain));
+
+        Assert.Equal(SpoModelException.ConnectionStringMismatch, error.Code);
+        Assert.Same(dataSource, provider.DataSource);
+        Assert.Equal(0, new NpgsqlConnectionStringBuilder(provider.DataSource.ConnectionString).MaxAutoPrepare);
     }
 }

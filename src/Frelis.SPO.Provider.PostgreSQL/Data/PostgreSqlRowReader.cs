@@ -23,6 +23,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (Guid)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetGuid(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -49,6 +51,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (int)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetInt32(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -62,6 +66,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (long)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             // D-135: a legacy lock counter reads as the long Version, NULL as 0.
             return binding.Columns[slot]!.IsLockCounter && _reader!.IsDBNull(o) ? 0 : _reader!.GetInt64(o);
         }
@@ -102,6 +108,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (decimal)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetDecimal(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -115,6 +123,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (bool)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             // D-135: a legacy delete marker reads as the bool IsDeleted, "it has a value".
             return binding.Columns[slot]!.IsDeleteMarker ? !_reader!.IsDBNull(o) : _reader!.GetBoolean(o);
         }
@@ -142,6 +152,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (DateTime)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             // D-135: the unknown audit time of a legacy-mapped class reads as default(DateTime).
             if (binding.Columns[slot]!.IsLegacyAuditTime && _reader!.IsDBNull(o))
                 return DateTime.SpecifyKind(default, DateTimeKind.Utc);
@@ -197,6 +209,8 @@ internal sealed class PostgreSqlRowReader(PostgreSqlRowBinding binding) : ISpoRo
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (string)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetString(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))

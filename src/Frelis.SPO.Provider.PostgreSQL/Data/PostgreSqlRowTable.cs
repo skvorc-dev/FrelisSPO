@@ -26,8 +26,8 @@ internal sealed class PostgreSqlRowTable : SpoRowTable
     /// <summary>The number of cached UPDATE plans; for the tests.</summary>
     internal int UpdatePlanCount => _updates.Count;
 
-    public PostgreSqlRowTable(SchemaTable table, IReadOnlyList<int> columnSlots, SqlRenderer renderer)
-        : base(table, columnSlots)
+    public PostgreSqlRowTable(SchemaTable table, IReadOnlyList<int> columnSlots, SqlRenderer renderer, Frelis.SPO.Core.Schema.ExistingColumnMap? existingColumns = null)
+        : base(table, columnSlots, existingColumns)
     {
         var (columns, positions) = BySlot();
         _columns = columns;

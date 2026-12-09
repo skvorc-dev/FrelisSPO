@@ -128,6 +128,11 @@ The driver's message is never shown, because it can quote a value (including the
 - **Raw SQL, bulk statements and spans:** [raw SQL](raw-sql.md) and [bulk statements](bulk.md) work as on the other providers; a raw read needs `AcceptNotEnforcedReadOnly`, because SQL Server has no read-only transaction. A statement gets no span of its own by default, since the driver emits its own (`UseStatementSpans` changes that).
 - **Transient phase:** `SpoTransientException.Phase` is `BeforeSend` for the errors raised only while a connection is being made (4060, 10061, 11001, 40613, 40615) and `AfterSend` for other transient server errors. At connection open, a fatal Win32 connection refusal (1225) from Windows SqlClient also maps to `BeforeSend`.
 - **Lock and transient errors:** 1222 is `SpoLockTimeoutException`, 1205 is `SpoDeadlockException`, 3960 and 3961 are `SpoSerializationException` (see [Error handling](error-handling.md#lock-errors-and-retry)), and SQL Server / Azure SQL transient cloud and connection errors map to `SpoTransientException` (`SPO1260`). A `SpoTransientException` is retried only under `SpoTransactionOptions.Retries` when it happens before `COMMIT`; a failure during `COMMIT` stays `SPO1014`. Under `RepeatableRead` (`SNAPSHOT`), a `GetForUpdate` with `SpoLockMode.Exclusive` on a row changed since the snapshot began raises `SpoSerializationException` (`SPO1115`). A deadlock victim's transaction is rolled back by the server; the block then ends with that error and cannot commit.
+- The schema check takes catalog names from a bound JSON parameter and projects each name at the width of SQL Server's catalog
+  identifiers. A payload up to 4,000 characters uses `nvarchar(4000)`. A longer payload keeps its full length. The batched
+  table-column check matches rows by name, so it avoids sorting them in the database.
+- When the first catalog read is missing model tables, `CheckOnly` waits on the schema creation lock and reads the names again.
+  `CreateOrCheck` also rechecks an incomplete catalog under that lock. A complete catalog uses the regular read path.
 - During schema activation, the provider retries catalog reads after a deadlock when it owns the schema-check transaction.
   These reads wait up to seven seconds per lock and respect a shorter session setting. A catalog lock timeout rolls back the
   check and allows two retries with jitter before returning `SpoLockTimeoutException` (`SPO1113`). The original session wait
@@ -144,11 +149,17 @@ Azure SQL is not part of the automated tests. Before you rely on it, check on yo
 4. The first `OpenObjectSpace` succeeds: all activation checks pass.
 5. The SQL Server tests pass against it: set `FRANKENSPO_MSSQL` to a connection string whose login may create databases and run `dotnet test tests/Frelis.SPO.Tests.SqlServer -c Release`.
 
+## File content and protected fields
+
+The database store writes a file as ordered rows of up to 1 MiB. The reader uses SQL Server's sequential access for each
+piece and closes the reader between pulls. Protected fields use binary storage. A unique index on a searchable field
+filters out null hashes so erased rows can coexist. [File storage and reads](files.md#reading-copying-and-deleting)
+
 ## Not built yet
 
 - Automatic retry outside transaction blocks.
 - Security seeding and version re-check locks (not built yet).
-- Files, database-generated keys and the other legacy column forms, and the audit guard.
+- Database-generated keys and the other legacy column forms, and the audit guard.
 - A released package. Until the whole suite is green on SQL Server, the provider stays `planned` in `features.json`.
 
 Sources: `SqlServerActivationTests`, `SqlServerActivationRuleTests`, `SqlServerIndexSizeTests`, `SqlServerGuidOrderTests`, `SqlServerRowReaderWriterTests`, `SqlServerDialectTests`, `SqlServerGoldenSqlTests`, `SqlServerSchemaDdlTests`, `SqlServerCheckOnlyTests`, `SqlServerMigrationOperationTests`, `SqlServerConstraintMapTests`, `SqlServerConstraintViolationTests`, `SqlServerInjectionTests`, `SqlServerConnectionHookInjectionTests`, `SqlServerKeyListTests`, `SqlServerStreamingTests`, `SqlServerCounterXactAbortTests`, `SqlServerSequentialRaceTests`, `SqlServerIsolationTests`, `SqlServerRowLockTests`, `SqlServerLockErrorMapTests`, `SqlServerErrorMapTests`, `SqlServerTransientDialectTests`, `SqlServerErrorTests`, `SqlServerInnerCommitTests`.

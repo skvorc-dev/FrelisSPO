@@ -23,7 +23,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Data;
 /// SQL text comes from <see cref="SqlRenderer"/> through <see cref="PostgreSqlDialect"/>, from identifiers the dialect validates; every value and the key are parameters.
 /// </remarks>
 internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.SPO.Core.Data.IRawReadConnection, Frelis.SPO.Core.Data.IBulkConnection, Frelis.SPO.Core.Data.IRawWriteConnection, ISqlDialectProvider, IMigrationRepairConnection, IMigrationStateConnection, IMigrationReplayConnection, Frelis.SPO.Core.Migrations.IUpdateTableConnection,
-    ISpoSchemaToken, ISpoTracedConnection, IReferrerProbeConnection, IApplicationTransactionConnection, IRowLockConnection
+    ISpoSchemaToken, ISpoTracedConnection, IReferrerProbeConnection, IApplicationTransactionConnection, IRowLockConnection, IExistingColumnConnection
 {
     private readonly PostgreSqlProvider? provider;
     private readonly Exception? missingDatabaseError;
@@ -120,13 +120,33 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         };
     }
 
+    public Frelis.SPO.Core.Schema.ExistingColumnMap? ExistingColumns { get; set; }
+    public object? RowBindingIdentity => ExistingColumns is { IsEmpty: false } ? ExistingColumns : null;
+
+    private Frelis.SPO.Core.Sql.SqlRenderer? existingRenderer;
+
+    private Frelis.SPO.Core.Sql.SqlRenderer ActiveRenderer => ExistingColumns is { IsEmpty: false } columns
+        ? existingRenderer ??= Renderer.WithExistingColumns(columns)
+        : Renderer;
+
+    private SchemaColumn BoundColumn(SchemaTable table, SchemaColumn column, int ordinal = -1) =>
+        ExistingColumns?.Bind(table, column, ordinal) ?? column;
+
+
+    private Frelis.SPO.Core.Schema.ExistingColumnMap? BeginColumnCheck(SpoSchemaMode mode)
+    {
+        existingRenderer = null;
+        return ExistingColumns = mode is SpoSchemaMode.CheckOnly or SpoSchemaMode.Migrate or SpoSchemaMode.RequireCurrent
+            ? new Frelis.SPO.Core.Schema.ExistingColumnMap() : null;
+    }
+
     public void EnsureSchema(SchemaModel model, SpoSchemaMode mode)
     {
         ArgumentNullException.ThrowIfNull(model);
         // The model rules first: an index PostgreSQL cannot use creates nothing (SPO1121).
         Frelis.SPO.Core.Schema.SchemaIndexCheck.RequireIndexable(model, PostgreSqlDialect.Instance, "PostgreSQL");
         EnsureDatabaseCore(mode, async: false, default).GetAwaiter().GetResult();
-        PostgreSqlSchemaInitializer.EnsureSchema(Connection, model, mode, ApplicationTransaction, Trace);
+        PostgreSqlSchemaInitializer.EnsureSchema(Connection, model, mode, ApplicationTransaction, Trace, BeginColumnCheck(mode));
     }
 
     public async Task EnsureSchemaAsync(SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken)
@@ -135,7 +155,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         ArgumentNullException.ThrowIfNull(model);
         Frelis.SPO.Core.Schema.SchemaIndexCheck.RequireIndexable(model, PostgreSqlDialect.Instance, "PostgreSQL");
         await EnsureDatabaseCore(mode, async: true, cancellationToken).ConfigureAwait(false);
-        await PostgreSqlSchemaInitializer.EnsureSchemaAsync(Connection, model, mode, cancellationToken, ApplicationTransaction, Trace).ConfigureAwait(false);
+        await PostgreSqlSchemaInitializer.EnsureSchemaAsync(Connection, model, mode, cancellationToken, ApplicationTransaction, Trace, BeginColumnCheck(mode)).ConfigureAwait(false);
     }
 
     private async Task EnsureDatabaseCore(SpoSchemaMode mode, bool async, CancellationToken cancellationToken)
@@ -277,7 +297,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<IReadOnlyList<object?>?> ReadRowLockedCore(SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var statement = Renderer.ReadRow(table, StoredKey(table, key), mode, wait.IsNoWait);
+        var statement = ActiveRenderer.ReadRow(table, StoredKey(table, key), mode, wait.IsNoWait);
         if (mode == SpoLockMode.None)
             return await ReadRowCore(table, statement, async, cancellationToken);
 
@@ -322,7 +342,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private Task<IReadOnlyList<object?>?> ReadRowCore(SchemaTable table, SpoKeyValue key, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
-        return ReadRowCore(table, Renderer.ReadRow(table, StoredKey(table, key)), async, cancellationToken);
+        return ReadRowCore(table, ActiveRenderer.ReadRow(table, StoredKey(table, key)), async, cancellationToken);
     }
 
     private async Task<IReadOnlyList<object?>?> ReadRowCore(SchemaTable table, SqlStatement statement, bool async, CancellationToken cancellationToken)
@@ -343,7 +363,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
                 traced?.FirstRow();
                 var row = new object?[table.Columns.Count];
                 for (var i = 0; i < row.Length; i++)
-                    row[i] = PostgreSqlValueConverter.FromStored(table.Columns[i], table.Name, reader, i);
+                    row[i] = PostgreSqlValueConverter.FromStored(BoundColumn(table, table.Columns[i], i), table.Name, reader, i);
                 traced?.Finish(1);
                 return row;
             }
@@ -374,8 +394,8 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     public IEnumerable<IReadOnlyList<object?>> Stream(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var command = Command(CurrentInner, Renderer.Select(query));
-        var columns = SqlRenderer.SelectedColumns(query);
+        var command = Command(CurrentInner, ActiveRenderer.Select(query));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         NpgsqlDataReader reader;
         try
@@ -414,8 +434,8 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(query);
-        var command = Command(CurrentInner, Renderer.Select(query));
-        var columns = SqlRenderer.SelectedColumns(query);
+        var command = Command(CurrentInner, ActiveRenderer.Select(query));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         var count = 0;
         NpgsqlDataReader? reader = null;
@@ -458,8 +478,8 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<IReadOnlyList<IReadOnlyList<object?>>> QueryCore(SpoQuery query, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Select(query));
-        var columns = SqlRenderer.SelectedColumns(query);
+        using var command = Command(CurrentInner, ActiveRenderer.Select(query));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         NpgsqlDataReader reader;
         try
@@ -567,7 +587,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<IReadOnlyList<object?[]>> QueryRawCore(NpgsqlTransaction? inner, bool async, IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts,
         Func<IReadOnlyList<string>, IReadOnlyList<SchemaColumn>> columns, int? maxRows, CancellationToken cancellationToken)
     {
-        using var command = Command(inner, Renderer.Raw(parts));
+        using var command = Command(inner, ActiveRenderer.Raw(parts));
         var traced = Trace?.Start(command);
         NpgsqlDataReader reader;
         try
@@ -621,7 +641,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<long> CountCore(SpoQuery query, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Count(query));
+        using var command = Command(CurrentInner, ActiveRenderer.Count(query));
         var result = await ExecuteValueAsync(command, async, cancellationToken);
         return Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -638,7 +658,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<object?> AggregateCore(SpoQuery query, SpoAggregate aggregate, string column, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Aggregate(query, aggregate, column, out var schema));
+        using var command = Command(CurrentInner, ActiveRenderer.Aggregate(query, aggregate, column, out var schema));
         var traced = Trace?.Start(command);
         try
         {
@@ -687,7 +707,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
 
     public async ValueTask<int> ProbeAsync(bool async, IReadOnlyList<(SchemaTable Table, SpoPredicate Where)> probes, CancellationToken cancellationToken)
     {
-        using var command = Command(CurrentInner, Renderer.Probe(probes));
+        using var command = Command(CurrentInner, ActiveRenderer.Probe(probes));
         return Convert.ToInt32(await ExecuteValueAsync(command, async, cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -702,7 +722,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<bool> AnyCore(SpoQuery query, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Exists(query));
+        using var command = Command(CurrentInner, ActiveRenderer.Exists(query));
         var result = await ExecuteValueAsync(command, async, cancellationToken);
         return Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture) != 0;
     }
@@ -726,9 +746,9 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         // Convert everything first so a rejected value writes nothing.
         var stored = new object[values.Count];
         for (var i = 0; i < stored.Length; i++)
-            stored[i] = PostgreSqlValueConverter.ToStored(table.Columns[i], values[i], table.Name);
+            stored[i] = PostgreSqlValueConverter.ToStored(BoundColumn(table, table.Columns[i], i), values[i], table.Name);
 
-        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, Renderer.Insert(table, stored));
+        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, ActiveRenderer.Insert(table, stored));
         var traced = Trace?.Start(command);
         try
         {
@@ -741,7 +761,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
                     if (!(async ? await reader.ReadAsync(cancellationToken) : reader.Read()))
                         throw new InvalidOperationException($"The insert into '{table.Name}' returned no row.");
                     traced?.FirstRow();
-                    var generated = table.Columns.Where(static c => c.IsGenerated).Select((column, i) => PostgreSqlValueConverter.FromStored(column, table.Name, reader, i)).ToArray();
+                    var generated = table.Columns.Where(static c => c.IsGenerated).Select((column, i) => PostgreSqlValueConverter.FromStored(BoundColumn(table, column), table.Name, reader, i)).ToArray();
                     traced?.Finish(1);
                     return generated;
                 }
@@ -783,11 +803,11 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         {
             var column = FindColumn(table, changes[i].Column)
                 ?? throw new ArgumentException(PostgreSqlMessages.UnknownColumn(table.Name, changes[i].Column), nameof(changes));
-            assignments[i] = (column, PostgreSqlValueConverter.ToStored(column, changes[i].Value, table.Name));
+            assignments[i] = (column, PostgreSqlValueConverter.ToStored(BoundColumn(table, column), changes[i].Value, table.Name));
         }
 
         // Without a version column the row is matched by key alone (an entity without versioning, D-77, D-110).
-        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, Renderer.Update(table, assignments, storedKey, version));
+        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, ActiveRenderer.Update(table, assignments, storedKey, version));
         var traced = Trace?.Start(command);
         try
         {
@@ -824,7 +844,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     {
         ArgumentNullException.ThrowIfNull(bulk);
         var affected = 0;
-        foreach (var statement in Renderer.Bulk(bulk))
+        foreach (var statement in ActiveRenderer.Bulk(bulk))
         {
             using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, statement);
             var traced = Trace?.Start(command);
@@ -853,7 +873,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     private async Task<int> ExecuteRawCore(ISpoTransaction transaction, IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(parts);
-        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, Renderer.Raw(parts));
+        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, ActiveRenderer.Raw(parts));
         var traced = Trace?.Start(command);
         try
         {
@@ -882,7 +902,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         var storedKey = StoredKey(table, key);
         var version = StoredVersion(table, versionColumn, expectedVersion);
         // Without a version column the row is matched by key alone; with one, a row whose version moved on is not deleted (D-52).
-        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, Renderer.Delete(table, storedKey, version));
+        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, ActiveRenderer.Delete(table, storedKey, version));
         var traced = Trace?.Start(command);
         try
         {
@@ -944,7 +964,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
                 ?? throw new ArgumentException(PostgreSqlMessages.UnknownColumn(table.Name, request.Series[i].Column), nameof(request));
             series[i] = (column, PostgreSqlValueConverter.ToStored(column, request.Series[i].Value, table.Name));
         }
-        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, Renderer.TakeNumbers(counters, key, counters.Columns[at + 3], (long)request.Count, table, number, series,
+        using var command = Command(((PostgreSqlSpoTransaction)transaction).Inner, ActiveRenderer.TakeNumbers(counters, key, counters.Columns[at + 3], (long)request.Count, table, number, series,
             request.Floor > 0 ? request.Floor : null, request.Exact, request.Tenant, request.Company));
         // Setting a counter that is already at or past the number changes no row: 0.
         return await ExecuteValueAsync(command, async, cancellationToken) is { } value and not DBNull ? Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) : 0;
@@ -972,7 +992,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
     }
 
     // The key columns in key order with their stored values; the key must hold one value per column. Names come from the schema, never from the key.
-    private static (SchemaColumn Column, object Value)[] StoredKey(SchemaTable table, SpoKeyValue key)
+    private (SchemaColumn Column, object Value)[] StoredKey(SchemaTable table, SpoKeyValue key)
     {
         ArgumentNullException.ThrowIfNull(key);
         if (table.PrimaryKey.Count == 0)
@@ -982,7 +1002,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         var stored = new (SchemaColumn Column, object Value)[key.Count];
         for (var i = 0; i < stored.Length; i++)
         {
-            var column = FindColumn(table, table.PrimaryKey[i])!;
+            var column = BoundColumn(table, FindColumn(table, table.PrimaryKey[i])!);
             stored[i] = (column, PostgreSqlValueConverter.ToStored(column, key.Values[i], table.Name));
         }
         return stored;
@@ -1005,7 +1025,12 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         command.Transaction = transaction;
         command.CommandText = statement.Text;
         for (var i = 0; i < statement.Parameters.Count; i++)
-            command.Parameters.Add(new NpgsqlParameter(PostgreSqlDialect.Instance.ParameterMarker(i), statement.Parameters[i]));
+        {
+            var name = PostgreSqlDialect.Instance.ParameterMarker(i);
+            command.Parameters.Add(statement.Parameters[i] is PostgreSqlExistingParameter bound
+                ? new NpgsqlParameter(name, PostgreSqlExistingParameter.TypeOf(bound.Storage)) { Value = bound.Value }
+                : new NpgsqlParameter(name, statement.Parameters[i]));
+        }
         return command;
     }
 }

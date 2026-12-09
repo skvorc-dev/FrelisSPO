@@ -45,15 +45,16 @@ internal static class SqlServerSchemaCheck
 
     /// <summary>The differences of one existing table, in model order: columns, then the key and the unique filters, then extra columns by name (CHK-01).</summary>
     public static void Collect(IReadOnlyDictionary<string, SqlServerActualColumn> actual, IReadOnlyList<ActualIndex> indexes, SchemaTable table,
-        SpoSchemaMode mode, List<SpoSchemaDifference> differences, SqlServerDialect dialect, IReadOnlyList<ActualForeignKey>? foreignKeys = null)
+        SpoSchemaMode mode, List<SpoSchemaDifference> differences, SqlServerDialect dialect, IReadOnlyList<ActualForeignKey>? foreignKeys = null, ExistingColumnMap? bindings = null)
     {
         var expected = new HashSet<string>(table.Columns.Select(c => c.Name), StringComparer.Ordinal);
         foreach (var column in table.Columns)
         {
             if (!actual.TryGetValue(column.Name, out var found))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingColumn, table.Name, column.Name));
-            else if (!string.Equals(found.Type, ExpectedType(table, column), StringComparison.Ordinal) || found.NotNull != !column.IsNullable)
-                differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ColumnDiffers, table.Name, column.Name));
+            else
+                AcceptedColumnTypes.Check(ExistingColumnProvider.SqlServer, table, column, ExpectedType(table, column), found.Type,
+                    found.NotNull == !column.IsNullable, differences, bindings);
         }
 
         if (mode == SpoSchemaMode.CheckOnly)
@@ -76,7 +77,9 @@ internal static class SqlServerSchemaCheck
         }
 
         var extras = actual.Values.Where(c => !expected.Contains(c.Name)).OrderBy(c => c.Name, StringComparer.Ordinal);
-        var rejected = mode == SpoSchemaMode.CheckOnly ? extras.Where(c => c.NotNull && !c.HasDefault) : extras;
+        if (mode == SpoSchemaMode.CheckOnly && table.IsGeneratedLinkTable && extras.Any())
+            differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns, table.Name));
+        var rejected = mode == SpoSchemaMode.CheckOnly && !table.IsGeneratedLinkTable ? extras.Where(c => c.NotNull && !c.HasDefault) : extras;
         differences.AddRange(rejected.Select(extra => new SpoSchemaDifference(SpoSchemaMismatchKind.ExtraColumn, table.Name, extra.Name)));
     }
 

@@ -187,6 +187,9 @@
   <data name="TextContainsNul" xml:space="preserve">
     <value>La columna '{1}' de la tabla '{0}' recibió un valor de texto que contiene el carácter NUL, que el proveedor no puede almacenar; no se escribió nada.</value>
   </data>
+  <data name="ValueOutsideColumnRange" xml:space="preserve">
+    <value>El valor está fuera del rango de la columna '{1}' de la tabla '{0}'.</value>
+  </data>
   <data name="StoredValueInvalid" xml:space="preserve">
     <value>La columna '{1}' de la tabla '{0}' contiene un valor almacenado no válido para su tipo; la lectura se detuvo y no se devolvió nada.</value>
   </data>
@@ -818,7 +821,7 @@
     <value>La base de datos genera el Id de '{0}'; no se puede pasar a CreateObject ni asignar (SPO1495).</value>
   </data>
   <data name="ObjectSpaceKeyPendingNotSupported" xml:space="preserve">
-    <value>Un '{0}' nuevo, cuya clave genera la base de datos, todavía no se puede crear en un ObjectSpace anidado ni a través de una capa intermedia (SPO1498).</value>
+    <value>Un '{0}' nuevo, cuya clave genera la base de datos, todavía no se puede crear en un ObjectSpace anidado (SPO1498).</value>
   </data>
   <data name="ObjectSpaceGeneratedKeyAlreadyTracked" xml:space="preserve">
     <value>La base de datos dio a un '{0}' nuevo una clave con la que este ObjectSpace ya sigue un objeto. No se escribió nada (SPO1499).</value>
@@ -963,6 +966,9 @@
   </data>
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>El identificador del objeto no es válido o no identifica una clase y una clave de este modelo (SPO1633).</value>
+  </data>
+  <data name="ModelDatabaseValueNotSupported" xml:space="preserve">
+    <value>'{0}' tiene una columna que rellena la base de datos y que el proveedor '{1}' no puede omitir en sus inserciones. Use SQLite o PostgreSQL, o quite [SpoDatabaseValue] (SPO1507).</value>
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Vuelva a crear esta base de datos de archivos preliminar con el modelo actual.</value>

@@ -1,3 +1,4 @@
+using Frelis.SPO.Core.Schema;
 using System.Text;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Abstractions.Query;
@@ -19,44 +20,67 @@ internal delegate object SqlValueConverter(SchemaColumn column, object? value, s
 /// table, are matched against it and quoted by the dialect; every value is a parameter. Every predicate renders two-valued (D-46): equality
 /// is null-safe, ordering comparisons on nullable columns are wrapped in <c>COALESCE</c>. It never executes anything.
 /// </remarks>
-internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStored)
+internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStored, ExistingColumnMap? existingColumns = null)
 {
     // .NET's current whitespace characters are all in the BMP. Bind them like any other text value.
     private static readonly string TrimCharacters = new(Enumerable.Range(0, char.MaxValue + 1)
         .Select(value => (char)value).Where(char.IsWhiteSpace).ToArray());
 
+    public SqlRenderer WithExistingColumns(ExistingColumnMap columns) => new(dialect, toStored, columns);
+
+    public IReadOnlyList<SchemaColumn> BoundSelectedColumns(SpoQuery query) => SelectedColumns(query, existingColumns);
+
+    public SchemaColumn?[] BoundProjectionColumns(SpoQuery query, SchemaColumn?[] columns, int[] ordinals)
+    {
+        if (existingColumns is null)
+            return columns;
+        var selected = BoundSelectedColumns(query);
+        var bound = (SchemaColumn?[])columns.Clone();
+        for (var i = 0; i < bound.Length; i++)
+            if (bound[i] is { } column && ordinals[i] is var ordinal and >= 0 && selected[ordinal].ExistingStorage is { } storage)
+                bound[i] = column with { ExistingStorage = storage };
+        return bound;
+    }
+
+
     /// <summary>The columns a query returns, in order; names are matched against the table, never trusted.</summary>
     /// <remarks>For a joined query: the outer columns, then the columns of the joined query.</remarks>
-    public static IReadOnlyList<SchemaColumn> SelectedColumns(SpoQuery query)
+    public static IReadOnlyList<SchemaColumn> SelectedColumns(SpoQuery query, ExistingColumnMap? existingColumns = null)
     {
         if (query.Grouping is not null)
             return GroupSchema.Columns(query);
         IReadOnlyList<SchemaColumn> own;
         if (query.Columns is null)
         {
-            own = query.Table.Columns;
+            own = existingColumns is null ? query.Table.Columns
+                : [.. query.Table.Columns.Select((column, ordinal) => existingColumns.Bind(query.Table, column, ordinal))];
         }
         else if (query.SelectExpressions is { } exprs)
         {
             var list = new SchemaColumn[query.Columns.Count];
             for (var i = 0; i < query.Columns.Count; i++)
             {
-                if (i < exprs.Count && exprs[i] is { } expr)
-                    list[i] = SchemaOfExpression(query.Table, expr) with { Name = query.Columns[i] };
+                if (i < exprs.Count && exprs[i] is SpoColumnValueExpression field)
+                    list[i] = SelectColumn(query, field.Column, existingColumns) with { Name = query.Columns[i] };
+                else if (i < exprs.Count && exprs[i] is { } expr)
+                    list[i] = SchemaOfExpression(query.Table, expr, existingColumns) with { Name = query.Columns[i] };
                 else
-                    list[i] = query.Table.Columns.FirstOrDefault(c => string.Equals(c.Name, query.Columns[i], StringComparison.Ordinal))
-                        ?? PathColumnOf(query.References, query.Columns[i])
-                        ?? throw new ArgumentException(query.Columns[i], nameof(query));
+                    list[i] = SelectColumn(query, query.Columns[i], existingColumns);
             }
             own = list;
         }
         else
         {
-            own = [.. query.Columns.Select(name => query.Table.Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal))
-                ?? PathColumnOf(query.References, name)
-                ?? throw new ArgumentException(name, nameof(query)))];
+            own = [.. query.Columns.Select(name => SelectColumn(query, name, existingColumns))];
         }
-        return query.Join is null ? own : [.. own, .. Joins(query).SelectMany(join => SelectedColumns(join.Inner))];
+        return query.Join is null ? own : [.. own, .. Joins(query).SelectMany(join => SelectedColumns(join.Inner, existingColumns))];
+    }
+
+    private static SchemaColumn SelectColumn(SpoQuery query, string name, ExistingColumnMap? existingColumns)
+    {
+        if (query.Table.Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal)) is { } own)
+            return existingColumns?.Bind(query.Table, own) ?? own;
+        return PathColumnOf(query.References, name, existingColumns) ?? throw new ArgumentException(name, nameof(query));
     }
 
     /// <summary>The joins of <paramref name="query"/> in order: <see cref="SpoQuery.Join"/>, then <see cref="SpoQuery.MoreJoins"/> (card P1.F18.29).</summary>
@@ -87,7 +111,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     };
 
     /// <summary>The synthesized schema column describing the result of <paramref name="expr"/> (card P1.F5e.2b), preserving SQLite scaled-integer scale.</summary>
-    internal static SchemaColumn SchemaOfExpression(SchemaTable table, SpoValueExpression expr)
+    internal static SchemaColumn SchemaOfExpression(SchemaTable table, SpoValueExpression expr, ExistingColumnMap? existingColumns = null)
     {
         // D-135: as a value, a legacy delete marker is the 0 or 1 its operand renders.
         if (expr is SpoColumnValueExpression marker && table.Columns.FirstOrDefault(c => string.Equals(c.Name, marker.Column, StringComparison.Ordinal)) is { IsDeleteMarker: true })
@@ -98,8 +122,11 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         switch (expr)
         {
             case SpoColumnValueExpression col:
-                return table.Columns.FirstOrDefault(c => string.Equals(c.Name, col.Column, StringComparison.Ordinal))
+            {
+                var field = table.Columns.FirstOrDefault(c => string.Equals(c.Name, col.Column, StringComparison.Ordinal))
                     ?? throw new ArgumentException(col.Column, nameof(expr));
+                return existingColumns?.Bind(table, field) ?? field;
+            }
             case SpoConstantValueExpression c:
                 if (c.StorageType == SpoStorageType.Decimal && c.Value is decimal d)
                     return new SchemaColumn("__c", SpoStorageType.Decimal, IsNullable: false) { Precision = 18, Scale = d.Scale };
@@ -110,20 +137,23 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     IsNullable: !resultType.IsValueType || Nullable.GetUnderlyingType(resultType) is not null);
             case SpoFunctionValueExpression f:
             {
-                var operand = SchemaOfExpression(table, f.Operand);
-                return new SchemaColumn("__v", f.StorageType, operand.IsNullable,
-                    DateTimeFormat: operand.DateTimeFormat);
+                var operand = SchemaOfExpression(table, f.Operand, existingColumns);
+                return new SchemaColumn("__v", f.StorageType, operand.IsNullable, DateTimeFormat: operand.DateTimeFormat)
+                {
+                    ExistingStorage = f.Function == SpoScalarFunction.Date && operand.ExistingStorage?.Kind == ExistingColumnKind.SqliteUtcText
+                        ? operand.ExistingStorage : null,
+                };
             }
             case SpoCollectionValueExpression total:
                 return total.Result ?? throw SpoQueryNotSupportedException.ForOperator(total.Collection);
             case SpoNegateValueExpression n:
-                return SchemaOfExpression(table, n.Operand) with { Name = "__v" };
+                return SchemaOfExpression(table, n.Operand, existingColumns) with { Name = "__v" };
             case SpoArithmeticValueExpression { Operator: SpoArithmeticOperator.Add, StorageType: SpoStorageType.String }:
                 return new SchemaColumn("__v", SpoStorageType.String, IsNullable: false);
             case SpoArithmeticValueExpression a:
             {
-                var ls = SchemaOfExpression(table, a.Left);
-                var rs = SchemaOfExpression(table, a.Right);
+                var ls = SchemaOfExpression(table, a.Left, existingColumns);
+                var rs = SchemaOfExpression(table, a.Right, existingColumns);
                 var mayDivideByZero = a.Operator is SpoArithmeticOperator.Divide or SpoArithmeticOperator.Remainder
                     && a.Right is not SpoConstantValueExpression { Value: int and not 0 or long and not 0L or double and not 0d or decimal and not 0m };
                 var nullable = ls.IsNullable || rs.IsNullable || mayDivideByZero;
@@ -138,8 +168,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             }
             case SpoConditionalValueExpression cond:
             {
-                var ts = SchemaOfExpression(table, cond.WhenTrue);
-                var fs = SchemaOfExpression(table, cond.WhenFalse);
+                var ts = SchemaOfExpression(table, cond.WhenTrue, existingColumns);
+                var fs = SchemaOfExpression(table, cond.WhenFalse, existingColumns);
                 var nullable = ts.IsNullable || fs.IsNullable;
                 if (cond.StorageType == SpoStorageType.Decimal && (ts.DecimalFormat == SpoDecimalFormat.ScaledInteger || fs.DecimalFormat == SpoDecimalFormat.ScaledInteger))
                 {
@@ -151,8 +181,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             }
             case SpoCoalesceValueExpression coal:
             {
-                var ls = SchemaOfExpression(table, coal.Left);
-                var rs = SchemaOfExpression(table, coal.Right);
+                var ls = SchemaOfExpression(table, coal.Left, existingColumns);
+                var rs = SchemaOfExpression(table, coal.Right, existingColumns);
                 var nullable = ls.IsNullable && rs.IsNullable;
                 if (coal.StorageType == SpoStorageType.Decimal && (ls.DecimalFormat == SpoDecimalFormat.ScaledInteger || rs.DecimalFormat == SpoDecimalFormat.ScaledInteger))
                 {
@@ -167,16 +197,17 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     }
 
     // A column of a reference path (card P1.F18.2): Path.Column, read from the path's joined table, always nullable (a LEFT JOIN).
-    internal static SchemaColumn? PathColumnOf(IReadOnlyList<SpoReferenceJoin>? references, string name)
+    internal static SchemaColumn? PathColumnOf(IReadOnlyList<SpoReferenceJoin>? references, string name, ExistingColumnMap? existingColumns = null)
     {
         var dot = name.LastIndexOf('.');
         if (references is null || dot <= 0)
             return null;
         var join = references.FirstOrDefault(r => string.Equals(r.Path, name[..dot], StringComparison.Ordinal))
             ?? throw new ArgumentException(name, nameof(name));
-        var column = (join.HierarchyTarget ?? join.Table).Columns.FirstOrDefault(c => string.Equals(c.Name, name[(dot + 1)..], StringComparison.Ordinal))
+        var table = join.HierarchyTarget ?? join.Table;
+        var column = table.Columns.FirstOrDefault(c => string.Equals(c.Name, name[(dot + 1)..], StringComparison.Ordinal))
             ?? throw new ArgumentException(name, nameof(name));
-        return column with { IsNullable = true };
+        return (existingColumns?.Bind(table, column) ?? column) with { IsNullable = true };
     }
 
     // A key is a Guid, string, int or long (D-110); an IN list over a local list (card P1.F5e.10) takes any stored scalar. The array is made
@@ -206,7 +237,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     /// </summary>
     public SqlStatement Select(SpoQuery query)
     {
-        if (query.Render is not { } slot)
+        if (existingColumns is { NeedsCustomStatements: true } || query.Render is not { } slot)
             return SelectCold(query);
         foreach (var known in slot.Templates)
         {
@@ -233,7 +264,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
 
     private SqlStatement SelectCold(SpoQuery query) => Fitted(fit =>
     {
-        var statement = new Statement(dialect, toStored, query.Table, query.Alias, query.Grouping, query.References) { PadKeyLists = fit.Pad, JsonLists = fit.Lists };
+        var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias, query.Grouping, query.References) { PadKeyLists = fit.Pad, JsonLists = fit.Lists };
         var columns = string.Join(", ", statement.SelectList(query));
         return statement.Finish(statement.Select(columns, query, true));
     });
@@ -249,7 +280,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     {
         if (query.OrderBy.Count > 0 || query.Skip is not null || query.Take is not null || query.Join is not null)
             throw new ArgumentException(nameof(query), nameof(query));
-        var statement = new Statement(dialect, toStored, query.Table, query.Alias, query.Grouping, query.References) { Literals = true };
+        var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias, query.Grouping, query.References) { Literals = true };
         var list = statement.SelectList(query).ToArray();
         var schemas = SelectedColumns(query);
         var select = string.Join(", ", columns.Select(column => (column.Sources.Count == 1
@@ -358,7 +389,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     {
         return Fitted(fit =>
         {
-            var statement = new Statement(dialect, toStored, query.Table, query.Alias, query.Grouping, query.References) { PadKeyLists = fit.Pad, JsonLists = fit.Lists };
+            var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias, query.Grouping, query.References) { PadKeyLists = fit.Pad, JsonLists = fit.Lists };
             // Distinct rows are counted over the selected columns themselves (card P1.F18.11), not over a constant.
             var counted = query.Distinct && query.Columns is not null ? string.Join(", ", statement.SelectList(query)) : dialect.CountedColumn;
             return statement.Finish($"SELECT COUNT(*) FROM {dialect.DerivedTable(statement.Select(counted, query, Paged(query)))}");
@@ -378,17 +409,23 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     private SqlStatement RenderAggregate(SpoQuery query, SpoAggregate aggregate, string column, Fit fit, out SchemaColumn schema)
     {
         // Aggregates are not padded, as before; only the form of a long list can change.
-        var statement = new Statement(dialect, toStored, query.Table, query.Alias) { JsonLists = fit.Lists };
+        var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias) { JsonLists = fit.Lists };
         string innerSelect;
         if (query.AggregateExpression is { } expr)
         {
-            schema = SchemaOfExpression(query.Table, expr) with { Name = "__v" };
+            schema = SchemaOfExpression(query.Table, expr, existingColumns) with { Name = "__v" };
             innerSelect = $"{statement.RenderValue(expr)} AS {dialect.QuoteIdentifier(schema.Name)}";
         }
         else
         {
             schema = statement.Column(column);
             innerSelect = statement.Reference(schema);
+            if (schema.ExistingStorage is not null)
+            {
+                var comparable = dialect.ComparableColumn(innerSelect, schema);
+                if (comparable != innerSelect)
+                    innerSelect = $"{comparable} AS {dialect.QuoteIdentifier(schema.Name)}";
+            }
             // D-135, card P1.F20.4: a minimum or maximum over no row stays NULL, as over any other column.
             if (schema.IsLegacyAuditTime)
                 schema = schema with { IsLegacyAuditTime = false };
@@ -421,7 +458,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     {
         return Fitted(fit =>
         {
-            var statement = new Statement(dialect, toStored, query.Table, query.Alias, query.Grouping, query.References) { PadKeyLists = fit.Pad, JsonLists = fit.Lists };
+            var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias, query.Grouping, query.References) { PadKeyLists = fit.Pad, JsonLists = fit.Lists };
             return statement.Finish(dialect.ExistsStatement(statement.Select("1", query, Paged(query))));
         });
     }
@@ -434,7 +471,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     {
         if (probes.Count is 0 or > Data.IReferrerProbeConnection.MaxProbes)
             throw new ArgumentOutOfRangeException(nameof(probes));
-        var statement = new Statement(dialect, toStored, probes[0].Table);
+        var statement = new Statement(dialect, toStored, existingColumns, probes[0].Table);
         var parts = new List<string>(probes.Count);
         for (var i = 0; i < probes.Count; i++)
             parts.Add($"(CASE WHEN EXISTS({statement.Matching(probes[i].Table, probes[i].Where)}) THEN {1 << i} ELSE 0 END)");
@@ -450,7 +487,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     {
         if (keyed is not { CompanyScope.Count: > 0 } || (keyed.CompanyColumn is null && keyed.JoinedCompanyColumns is null))
             return [];
-        var statement = new Statement(dialect, toStored, keyed);
+        var statement = new Statement(dialect, toStored, existingColumns, keyed);
         _ = statement.CompanyCondition();
         return statement.Values();
     }
@@ -467,7 +504,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     public SqlStatement ReadRow(SchemaTable table, IReadOnlyList<(SchemaColumn Column, object Value)> key, Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode mode, bool noWait)
     {
         Scoped(table, key);
-        var statement = new Statement(dialect, toStored, table);
+        var statement = new Statement(dialect, toStored, existingColumns, table);
         // A column not granted to the context keeps its place as NULL (card P1.F10.9).
         var columns = string.Join(", ", table.Columns.Select(c => Withheld(table.Withheld, c) ? "NULL" : statement.Reference(c)));
         // A read joined across a hierarchy's tables (card P1.F2b.6) locks the root row: every write of such an object writes it first.
@@ -512,7 +549,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
 
         SqlStatement Render(bool lists)
         {
-            var statement = new Statement(dialect, toStored, table) { JsonLists = lists };
+            var statement = new Statement(dialect, toStored, existingColumns, table) { JsonLists = lists };
             return statement.Finish(text(statement));
         }
     }
@@ -523,7 +560,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     /// </summary>
     public SqlStatement Raw(IReadOnlyList<RawPart> parts)
     {
-        var statement = new Statement(dialect, toStored, RawTable);
+        var statement = new Statement(dialect, toStored, existingColumns, RawTable);
         var text = new StringBuilder();
         foreach (var part in parts)
         {
@@ -563,9 +600,9 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     public SqlStatement Insert(SchemaTable table, IReadOnlyList<object> stored)
     {
         Scoped(table, null);
-        var statement = new Statement(dialect, toStored, table);
-        if (table.Columns.Any(static c => c.IsGenerated))
-            return InsertReturning(statement, table, stored);
+        var statement = new Statement(dialect, toStored, existingColumns, table);
+        if (table.Columns.Any(static c => c.IsGenerated || c.IsDatabaseFilled))
+            return InsertWithDatabaseColumns(statement, table, stored);
         var columns = string.Join(", ", table.Columns.Select(c => dialect.QuoteIdentifier(c.Name)));
         var markers = string.Join(", ", stored.Select(statement.AddParameter));
         return statement.Finish($"INSERT INTO {dialect.QuoteTable(table.Name)} ({columns}) VALUES ({markers})");
@@ -573,20 +610,21 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
 
     // D-135, card P1.F20.2a: a column the database generates is left out of the insert and read back by the same statement, so nothing can
     // change it between. SQLite and PostgreSQL share the form; SQL Server cannot activate a model with such a column (SPO1491).
-    private SqlStatement InsertReturning(Statement statement, SchemaTable table, IReadOnlyList<object> stored)
+    private SqlStatement InsertWithDatabaseColumns(Statement statement, SchemaTable table, IReadOnlyList<object> stored)
     {
         var written = new List<string>(table.Columns.Count);
         var markers = new List<string>(table.Columns.Count);
         for (var i = 0; i < table.Columns.Count; i++)
         {
-            if (table.Columns[i].IsGenerated)
+            if (table.Columns[i].IsGenerated || table.Columns[i].IsDatabaseFilled)
                 continue;
             written.Add(dialect.QuoteIdentifier(table.Columns[i].Name));
             markers.Add(statement.AddParameter(stored[i]));
         }
         var values = written.Count == 0 ? "DEFAULT VALUES" : $"({string.Join(", ", written)}) VALUES ({string.Join(", ", markers)})";
         var returned = string.Join(", ", table.Columns.Where(static c => c.IsGenerated).Select(c => dialect.QuoteIdentifier(c.Name)));
-        return statement.Finish($"INSERT INTO {dialect.QuoteTable(table.Name)} {values} RETURNING {returned}");
+        var returning = returned.Length == 0 ? string.Empty : $" RETURNING {returned}";
+        return statement.Finish($"INSERT INTO {dialect.QuoteTable(table.Name)} {values}{returning}");
     }
 
     /// <summary>
@@ -616,7 +654,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         IReadOnlyList<(SchemaColumn Column, object Value)> key, (SchemaColumn Column, object Value)? version, int parameterBase = 0)
     {
         Scoped(table, key);
-        var statement = new Statement(dialect, toStored, table) { ParameterBase = parameterBase };
+        var statement = new Statement(dialect, toStored, existingColumns, table) { ParameterBase = parameterBase };
         var assignments = string.Join(", ", changes.Select(c => $"{dialect.QuoteIdentifier(c.Column.Name)} = {statement.AddParameter(c.Value)}"));
         var where = statement.KeyCondition(key) + statement.CompanyCondition() + statement.FilterCondition() + statement.VersionCondition(version);
         return statement.Finish($"UPDATE {dialect.QuoteTable(table.Name)} SET {assignments} WHERE {where}");
@@ -652,7 +690,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     public SqlStatement Delete(SchemaTable table, IReadOnlyList<(SchemaColumn Column, object Value)> key, (SchemaColumn Column, object Value)? version, int parameterBase = 0)
     {
         Scoped(table, key);
-        var statement = new Statement(dialect, toStored, table) { ParameterBase = parameterBase };
+        var statement = new Statement(dialect, toStored, existingColumns, table) { ParameterBase = parameterBase };
         var where = statement.KeyCondition(key) + statement.CompanyCondition() + statement.FilterCondition() + statement.VersionCondition(version);
         return statement.Finish($"DELETE FROM {dialect.QuoteTable(table.Name)} WHERE {where}");
     }
@@ -679,7 +717,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         if ((counters.TenantColumn is not null || table.TenantColumn is not null) && (tenant is null || table.StoredTable is not null))
             throw new ObjectSpace.SpoObjectSpaceException(ObjectSpace.SpoObjectSpaceException.UnscopedStatement,
                 Resources.CoreMessages.UnscopedStatement(counters.TenantColumn is not null ? counters.Name : table.Name));
-        var statement = new Statement(dialect, toStored, table, alias);
+        var statement = new Statement(dialect, toStored, existingColumns, table, alias);
         var counterTenant = counters.TenantColumn is { } c ? counters.Columns.First(x => string.Equals(x.Name, c, StringComparison.Ordinal)) : null;
         var tenantMarker = counterTenant is null ? null : statement.AddParameter(toStored(counterTenant, tenant, counters.Name));
         var counterCompany = counters.CompanyColumn is { } cc ? counters.Columns.First(x => string.Equals(x.Name, cc, StringComparison.Ordinal)) : null;
@@ -747,7 +785,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     /// <param name="Used">For a read shape in a sub-select (card P1.F2b.10): the levels its parts named, which its FROM joins.</param>
     private sealed record Scope(SchemaTable Table, string? Alias, SpoGrouping? Grouping = null, bool[]? Used = null);
 
-    private sealed class Statement(ISqlDialect dialect, SqlValueConverter toStored, SchemaTable table, string? alias = null, SpoGrouping? grouping = null,
+    private sealed class Statement(ISqlDialect dialect, SqlValueConverter toStored, ExistingColumnMap? existingColumns, SchemaTable table, string? alias = null, SpoGrouping? grouping = null,
         IReadOnlyList<SpoReferenceJoin>? references = null)
     {
         private readonly List<object> parameters = [];
@@ -829,7 +867,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             ValidateReferences();
             var path = name[..name.LastIndexOf('.')];
             var index = IndexOfPath(path);
-            var column = PathColumnOf(references, name)!; // Safe: a dotted name and references; an unknown path or column throws there.
+            var column = PathColumnOf(references, name, existingColumns)!; // Safe: a dotted name and references; an unknown path or column throws there.
             pathColumns[name] = column;
             pathAliases[column] = PathAlias(index);
             return column;
@@ -1040,7 +1078,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             string reference;
             if (output.Expression is { } expr)
             {
-                source = SchemaOfExpression(scope.Table, expr);
+                source = SchemaOfExpression(scope.Table, expr, existingColumns);
                 reference = derived is not null ? DerivedValue(output) : RenderValue(expr, scope with { Grouping = null });
             }
             else
@@ -1098,7 +1136,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 {
                     if (i < exprs.Count && exprs[i] is { } expr)
                     {
-                        list[i] = RenderValue(expr, primary);
+                        list[i] = expr is SpoColumnValueExpression field && Column(field.Column, primary) is { ExistingStorage: not null } bound
+                            ? Reference(bound, primary) : RenderValue(expr, primary);
                     }
                     else
                     {
@@ -1190,7 +1229,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         {
             { IsDeleteMarker: true } => ($"(CASE WHEN {Reference(column, scope)} IS NULL THEN 0 ELSE 1 END)", MarkerValue(column.Name)),
             { IsLockCounter: true } => ($"COALESCE({Reference(column, scope)}, 0)", CounterValue(column.Name)),
-            _ => (Reference(column, scope), column),
+            _ => (dialect.ComparableColumn(Reference(column, scope), column), column),
         };
 
         public string RenderValue(SpoValueExpression expr) => RenderValue(expr, primary, null);
@@ -1217,7 +1256,9 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 case SpoFunctionValueExpression f:
                 {
                     var operand = RenderValue(f.Operand, scope);
-                    var column = SchemaOfExpression(scope.Table, f.Operand);
+                    var column = SchemaOfExpression(scope.Table, f.Operand, existingColumns);
+                    if (column.ExistingStorage?.Kind == ExistingColumnKind.FixedText && column.StorageType == SpoStorageType.String)
+                        operand = $"RTRIM({operand})";
                     var trimCharacters = f.Function == SpoScalarFunction.Trim ? AddParameter(TrimCharacters) : null;
                     return dialect.ScalarFunction(f.Function, operand, column, trimCharacters);
                 }
@@ -1234,8 +1275,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     return dialect.ConcatText(RenderValue(concat.Left, scope), RenderValue(concat.Right, scope));
                 case SpoArithmeticValueExpression a:
                 {
-                    var ls = SchemaOfExpression(scope.Table, a.Left);
-                    var rs = SchemaOfExpression(scope.Table, a.Right);
+                    var ls = SchemaOfExpression(scope.Table, a.Left, existingColumns);
+                    var rs = SchemaOfExpression(scope.Table, a.Right, existingColumns);
                     if (a.CheckStorage && !dialect.SupportsArithmetic(a.Operator, ls, rs))
                         throw SpoQueryNotSupportedException.ForOperator(a.Operator.ToString());
                     if (a.StorageType == SpoStorageType.Decimal && (ls.DecimalFormat == SpoDecimalFormat.ScaledInteger || rs.DecimalFormat == SpoDecimalFormat.ScaledInteger))
@@ -1262,8 +1303,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 case SpoConditionalValueExpression cond:
                 {
                     var testSql = Predicate(cond.Condition, scope);
-                    var ts = SchemaOfExpression(scope.Table, cond.WhenTrue);
-                    var fs = SchemaOfExpression(scope.Table, cond.WhenFalse);
+                    var ts = SchemaOfExpression(scope.Table, cond.WhenTrue, existingColumns);
+                    var fs = SchemaOfExpression(scope.Table, cond.WhenFalse, existingColumns);
                     var branchHint = hint ?? SharedHint(ts, fs);
                     var tSql = RenderValueScaled(cond.WhenTrue, ts, scope, branchHint);
                     var fSql = RenderValueScaled(cond.WhenFalse, fs, scope, branchHint);
@@ -1271,8 +1312,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 }
                 case SpoCoalesceValueExpression coal:
                 {
-                    var ls = SchemaOfExpression(scope.Table, coal.Left);
-                    var rs = SchemaOfExpression(scope.Table, coal.Right);
+                    var ls = SchemaOfExpression(scope.Table, coal.Left, existingColumns);
+                    var rs = SchemaOfExpression(scope.Table, coal.Right, existingColumns);
                     var shared = hint ?? SharedHint(ls, rs);
                     var lSql = RenderValueScaled(coal.Left, ls, scope, shared);
                     var rSql = RenderValueScaled(coal.Right, rs, scope, shared);
@@ -1466,7 +1507,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     {
                         var exprScope = o.Scope with { Grouping = null };
                         var exprSql = RenderValue(orderExpr, exprScope);
-                        var exprSchema = SchemaOfExpression(o.Scope.Table, orderExpr);
+                        var exprSchema = SchemaOfExpression(o.Scope.Table, orderExpr, existingColumns);
                         return o.Ordering.Collation is { } exprCollation
                             ? dialect.OrderingKey(exprSql, exprSchema, o.Ordering.Descending, exprCollation)
                             : dialect.OrderingKey(exprSql, exprSchema, o.Ordering.Descending);
@@ -1641,7 +1682,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     if (!dialect.SupportsRowValueComparison || r.Columns.Count < 2 || r.Columns.Count != r.Values.Count || r.Operator is not (SpoComparisonOperator.LessThan or SpoComparisonOperator.GreaterThan))
                         throw new ArgumentException(nameof(SpoRowComparisonPredicate), nameof(predicate));
                     var columns = r.Columns.Select(name => Column(name, scope)).ToList();
-                    var names = string.Join(", ", columns.Select(c => Reference(c, scope)));
+                    var names = string.Join(", ", columns.Select(c => Operand(c, scope).Sql));
                     var markers = string.Join(", ", columns.Select((c, i) => AddParameter(toStored(c, r.Values[i], scope.Table.Name))));
                     return $"(({names}) {Sql(r.Operator)} ({markers}))";
                 }
@@ -1678,8 +1719,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                         var rNull = RenderValue(c.Right, scope);
                         return c.Operator == SpoComparisonOperator.Equal ? $"({rNull} IS NULL)" : $"({rNull} IS NOT NULL)";
                     }
-                    var ls = SchemaOfExpression(scope.Table, c.Left);
-                    var rs = SchemaOfExpression(scope.Table, c.Right);
+                    var ls = SchemaOfExpression(scope.Table, c.Left, existingColumns);
+                    var rs = SchemaOfExpression(scope.Table, c.Right, existingColumns);
                     var hint = SharedHint(ls, rs);
                     var l = RenderValueScaled(c.Left, ls, scope, hint);
                     var r = RenderValueScaled(c.Right, rs, scope, hint);
@@ -1745,7 +1786,13 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                         : $"({Reference(column, scope)} IN ({string.Join(", ", literals)}))";
                 }
                 case SpoStringMatchPredicate s:
-                    return dialect.StringMatch(s.Kind, Quote(s.Column, scope), Bind(Column(s.Column, scope), s.Text), Column(s.Column, scope));
+                {
+                    var column = Column(s.Column, scope);
+                    var operand = Reference(column, scope);
+                    if (column.ExistingStorage?.Kind == ExistingColumnKind.FixedText)
+                        operand = $"RTRIM({operand})";
+                    return dialect.StringMatch(s.Kind, operand, Bind(column, s.Text), column);
+                }
                 default:
                     throw new ArgumentException(predicate.GetType().Name, nameof(predicate));
             }
@@ -1920,10 +1967,10 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             var tooLong = parameters.Count + predicate.Keys.Count > dialect.MaxParameters;
             // A literal list has no array parameter: one literal per key.
             // A binary column (a searchable field's hash, P1.F16.5) takes the list form while it fits.
-            if (columns.Count == 1 && dialect.KeyListsAreArrays && !Literals && (tooLong || !IsBinaryKey(predicate, columns[0], scope)))
+            if (columns.Count == 1 && columns[0].ExistingStorage is null && dialect.KeyListsAreArrays && !Literals && (tooLong || !IsBinaryKey(predicate, columns[0], scope)))
                 return "(" + dialect.KeyInArray(operands[0].Sql, AddParameter(KeyArray(predicate, columns[0], scope)), columns[0]) + ")";
             // Card P1.F5e.10b (D-191): a list that does not fit goes as one parameter of JSON text; a short one keeps a parameter per value.
-            if (mayCarry && columns.Count == 1 && !dialect.KeyListsAreArrays && !Literals && predicate.Keys.Count > ShortList)
+            if (mayCarry && columns.Count == 1 && columns[0].ExistingStorage is null && !dialect.KeyListsAreArrays && !Literals && predicate.Keys.Count > ShortList)
             {
                 if ((tooLong || JsonLists == true) && dialect.KeyInJson(columns[0], StoredList(predicate, columns[0], scope)) is { } json)
                     return "(" + json.Predicate(operands[0].Sql, AddParameter(json.Json)) + ")";
@@ -1986,16 +2033,16 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             if (scope.Grouping is not null)
             {
                 if (TryGroupKeyExpression(name, scope) is { } keyExpr)
-                    return SchemaOfExpression(scope.Table, keyExpr) with { Name = name };
+                    return SchemaOfExpression(scope.Table, keyExpr, existingColumns) with { Name = name };
                 // In a grouped query only keys and aggregates exist; a column that is neither cannot be filtered or ordered.
                 if (GroupSchema.IsAggregate(name))
                     return GroupSchema.ColumnOf(scope.Table, GroupSchema.Parse(scope.Table, name));
                 if (!scope.Grouping.Keys.Contains(name, StringComparer.Ordinal))
                     throw new ArgumentException(name, nameof(name));
             }
-            return scope.Table.Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal))
-                ?? PathColumn(name, scope)
-                ?? throw new ArgumentException(name, nameof(name));
+            if (scope.Table.Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal)) is { } own)
+                return existingColumns?.Bind(scope.Table, own) ?? own;
+            return PathColumn(name, scope) ?? throw new ArgumentException(name, nameof(name));
         }
     }
 }

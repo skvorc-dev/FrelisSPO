@@ -13,4 +13,10 @@ public readonly record struct SpoSchemaDifference(SpoSchemaMismatchKind Kind, st
 {
     /// <summary>The index, for <see cref="SpoSchemaMismatchKind.MissingIndex"/> and <see cref="SpoSchemaMismatchKind.IndexDiffers"/>; otherwise null.</summary>
     public string? Index { get; init; }
+
+    /// <summary>The catalog type of an unsupported existing column, or null for other differences.</summary>
+    public string? ActualType { get; init; }
+
+    /// <summary>The type forms accepted for an unsupported existing column, or null for other differences.</summary>
+    public string? AcceptedTypes { get; init; }
 }

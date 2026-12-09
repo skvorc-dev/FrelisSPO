@@ -433,6 +433,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             compiled.RejectMissingTenantKeys(options.TenantKeyProvider is not null);
         CheckDeleteMarkers(compiled, provider);
         CheckLockCounters(compiled, provider);
+        CheckDatabaseValues(compiled, provider);
         var nonPersistent = BuildNonPersistent(provider, namingConvention);
         var built = SchemaBuilder.Build(compiled, out var links, namingConvention, storageFormats, baseObjectOptions, tablePrefix, options.RequireTablePrefix, options.TenantMode,
             options.CompanyMode, options.DefaultCollation, options.Schema);
@@ -918,6 +919,14 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         {
             throw new SpoModelException(SpoModelException.InvalidName, CoreMessages.ModelInvalidName(schema));
         }
+    }
+
+    // D-135, card P1.F20.6: a column the database fills needs a provider whose inserts leave it out (fail closed).
+    private static void CheckDatabaseValues(CompiledModel compiled, ISpoProvider provider)
+    {
+        if (provider is not Frelis.SPO.Core.Data.IDatabaseValueProvider
+            && compiled.Entities.FirstOrDefault(static e => e.Properties.Any(static p => p.DatabaseValue is not null)) is { } filled)
+            throw new SpoModelException(SpoModelException.DatabaseValueNotSupported, CoreMessages.ModelDatabaseValueNotSupported(filled.ClrName, provider.Name));
     }
 
     // D-135, card P1.F20.3a: a marker needs a provider that reads and writes it; and an owner and what it owns by an aggregated association

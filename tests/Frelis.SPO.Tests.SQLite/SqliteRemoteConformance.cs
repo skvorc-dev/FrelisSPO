@@ -177,3 +177,5 @@ public sealed class IdentifierInjectionTests(SqliteRemoteFixture fixture) : Conf
 public sealed class StorageFormatInjectionTests(SqliteRemoteFixture fixture) : Conformance.Security.StorageFormatInjectionTests(fixture), IClassFixture<SqliteRemoteFixture>;
 
 public sealed class CloneTests(SqliteRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqliteRemoteFixture>;
+
+public sealed class RemoteDatabaseKeyTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteDatabaseKeyTests(fixture), IClassFixture<SqliteRemoteFixture>;

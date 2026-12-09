@@ -34,7 +34,7 @@ internal abstract record SpoRemoteChange
     public required SpoWireValue Key { get; init; }
 }
 
-/// <summary>A new row with every field the client set; the key is the application's or a Guid v7 the client filled.</summary>
+/// <summary>A new row with every field the client set. A null key requests the modeled database-generated key.</summary>
 internal sealed record SpoChangeInsert : SpoRemoteChange
 {
     /// <summary>The company of a company-owned row, checked against the active companies.</summary>

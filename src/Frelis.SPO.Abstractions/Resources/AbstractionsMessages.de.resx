@@ -100,6 +100,12 @@
   <data name="SchemaTypeRowDiffers" xml:space="preserve">
     <value>Die Datenbank passt nicht zum Modell: Die Zeile der Klasse '{1}' in der Typtabelle '{0}' hat einen anderen Namen, eine andere Klasse oder eine andere Wurzel. Es wurde nichts geändert.</value>
   </data>
+  <data name="SchemaUnsupportedColumnType" xml:space="preserve">
+    <value>Spalte '{1}' der Tabelle '{0}' hat den nicht unterstützten Typ '{2}'. Zulässige Typen: {3}.</value>
+  </data>
+  <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
+    <value>Die Verknüpfungstabelle '{0}' hat zusätzliche Spalten. Ordnen Sie sie als Verknüpfungsklasse mit zwei Referenzen zu.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>Die Datenbank passt nicht zum Modell: {0} Abweichungen: {1}. Es wurde nichts geändert.</value>
   </data>

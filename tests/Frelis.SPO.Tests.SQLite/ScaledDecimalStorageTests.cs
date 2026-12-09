@@ -54,31 +54,30 @@ public sealed class ScaledDecimalStorageTests(SqliteFixture fixture) : Conforman
         Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => space.Query<PricedLine>().OrderBy(x => x.Amount).ToList()).Code);
     }
 
-    [Fact]
-    public void CheckOnlyExpectsIntegerAndRejectsADatabaseWrittenAsText()
+    [Theory]
+    [InlineData(SpoDecimalFormat.Text, SpoDecimalFormat.ScaledInteger)]
+    [InlineData(SpoDecimalFormat.ScaledInteger, SpoDecimalFormat.Text)]
+    public void CheckOnlyUsesThePhysicalFormatOfAnExistingDecimalColumn(SpoDecimalFormat created, SpoDecimalFormat checkOnly)
     {
-        using (var space = Open(new SpoStorageFormats()))
+        Guid id;
+        using (var space = Open(new SpoStorageFormats { Decimal = created }))
         {
-            space.CreateObject<PricedLine>().Amount = 1m;
+            var line = space.CreateObject<PricedLine>();
+            line.Amount = 1.25m;
+            id = line.Id;
             space.CommitChanges();
         }
 
-        var failure = Assert.Throws<SpoSchemaMismatchException>(() => Open(Scaled, SpoSchemaMode.CheckOnly));
-        Assert.Equal(SpoSchemaMismatchKind.ColumnDiffers, failure.Kind);
-        Assert.Equal("Amount", failure.Column);
-    }
+        using var check = Open(new SpoStorageFormats { Decimal = checkOnly }, SpoSchemaMode.CheckOnly);
+        var loaded = Assert.IsType<PricedLine>(check.GetObjectByKey<PricedLine>(id));
+        Assert.Equal(1.25m, loaded.Amount);
+        loaded.Amount = 2.50m;
+        check.CommitChanges();
 
-    [Fact]
-    public void CheckOnlyRejectsATextColumnForAScaledIntegerAndTheOtherWayRound()
-    {
-        using (var space = Open(Scaled))
-        {
-            space.CreateObject<PricedLine>().Amount = 1m;
-            space.CommitChanges();
-        }
-
-        var failure = Assert.Throws<SpoSchemaMismatchException>(() => Open(new SpoStorageFormats(), SpoSchemaMode.CheckOnly));
-        Assert.Equal(SpoSchemaMismatchKind.ColumnDiffers, failure.Kind);
+        object stored = created == SpoDecimalFormat.ScaledInteger ? 250L : "2.50";
+        Assert.Equal(stored, Db.Scalar("""SELECT "Amount" FROM "PricedLine" """));
+        if (created == SpoDecimalFormat.Text)
+            Assert.Throws<SpoQueryNotSupportedException>(() => check.Query<PricedLine>().Where(x => x.Amount > 1m).ToList());
     }
 
     [Theory]

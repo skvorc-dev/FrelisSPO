@@ -187,6 +187,9 @@
   <data name="TextContainsNul" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a text value containing the NUL character, which the provider cannot store; nothing was written.</value>
   </data>
+  <data name="ValueOutsideColumnRange" xml:space="preserve">
+    <value>The value is outside the range of column '{1}' in table '{0}'.</value>
+  </data>
   <data name="StoredValueInvalid" xml:space="preserve">
     <value>Column '{1}' of table '{0}' holds a stored value that is not valid for its type; the read stopped and nothing was returned.</value>
   </data>
@@ -818,7 +821,7 @@
     <value>The database generates the Id of '{0}'; it cannot be given to CreateObject or set (SPO1495).</value>
   </data>
   <data name="ObjectSpaceKeyPendingNotSupported" xml:space="preserve">
-    <value>A new '{0}', whose key the database generates, cannot be created in a nested ObjectSpace or through a middle tier yet (SPO1498).</value>
+    <value>A new '{0}', whose key the database generates, cannot be created in a nested ObjectSpace (SPO1498).</value>
   </data>
   <data name="ObjectSpaceGeneratedKeyAlreadyTracked" xml:space="preserve">
     <value>The database gave a new '{0}' a key under which this ObjectSpace already tracks an object. Nothing was written (SPO1499).</value>
@@ -963,6 +966,9 @@
   </data>
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>The object handle is invalid or does not identify a class and key in this model (SPO1633).</value>
+  </data>
+  <data name="ModelDatabaseValueNotSupported" xml:space="preserve">
+    <value>'{0}' has a column the database fills, which the provider '{1}' cannot leave out of its inserts. Use SQLite or PostgreSQL, or remove [SpoDatabaseValue] (SPO1507).</value>
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Recreate this pre-release file database with the current model.</value>

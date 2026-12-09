@@ -23,9 +23,10 @@ Source: `SchemaCheckOnlyTests`, the `OpenCheckOnly` helper.
 - every model column exists, with the storage type and nullability the model needs;
 - the primary key columns match the model;
 - an extra column is allowed only when it is nullable or has a default; an extra `NOT NULL` column without a default fails;
+- a generated many-to-many link table accepts only its two endpoint key columns and any isolation columns;
 - extra tables are ignored.
 
-A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes nothing. One check reports every difference it finds, in model order: `Differences` lists them all, and the first one is also exposed as `Kind`, `Table` and `Column`. The message names the first three and counts the rest. Each difference has one of these kinds:
+A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes nothing. One check reports every difference it finds, in model order: `Differences` lists them all, and the first one is also exposed as `Kind`, `Table` and `Column`. The message names the first three and counts the rest. It also names the first extended link table if the first three did not include one. Each difference has one of these kinds:
 
 | Kind (`SpoSchemaMismatchKind`) | Meaning |
 |---|---|
@@ -36,11 +37,41 @@ A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes noth
 | `MissingIndex` | An index of the model does not exist under its name (`CheckOnly` and the migration modes; `SpoSchemaDifference.Index` names it). |
 | `IndexDiffers` | An index has other columns, another column order, another uniqueness or another condition. |
 | `ForeignKeyMissing` | Only in tenant mode (planned): no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
+| `GeneratedLinkTableHasExtraColumns` | A generated many-to-many link table contains more columns. Map the table as a link class. |
 | `ExtraColumn` | A column the model does not have, which is not allowed. |
 | `MissingView` | A model [view](views.md) does not exist in the database. |
 | `ViewDiffers` | A model [view](views.md) exists, but its columns differ in name or order, or in storage type where the provider reports one (see [Views](views.md)). |
 
 The kinds come from the `SchemaCheckOnlyTests` cases: `MissingTableIsReportedAndNothingIsWritten`, `MissingColumnIsReportedAndNothingIsWritten`, `ColumnTypeOrNullabilityDifferenceIsReported`, `DifferentPrimaryKeyIsReported`, and `ExtraNotNullColumnWithoutDefaultIsRejected`.
+
+## Existing link tables with their own columns
+
+A generated many-to-many association expects a table containing just the endpoint keys and any tenant or company
+columns. When an existing table also has a key, counter, delete marker or application column, `CheckOnly` names the
+table and asks you to map it as a link class. This also applies when the extra column allows null or has a default.
+
+For example, consider an existing `ProjectMembers` table on SQLite or PostgreSQL. It has a generated `Id`, references
+named `Project` and `Member`, a nullable integer `DeletedMark`, a nullable integer `LockCount` and the audit columns.
+Map it as an ordinary entity and register its metadata alongside the two endpoint entities in your module.
+
+```csharp
+[SpoEntity("060bae82-4f4b-4287-8fd5-80f92099fd31", Table = "ProjectMembers")]
+[SpoDatabaseKey]
+[SpoLegacyColumns(SoftDeleteMarker = "DeletedMark", LockCounter = "LockCount")]
+public partial class ProjectMembership : SPOObject<long>
+{
+    [SpoField(1), SpoAssociation("ProjectMembership-Project")]
+    public partial Project Project { get; set; }
+
+    [SpoField(2), SpoAssociation("ProjectMembership-Member")]
+    public partial Member Member { get; set; }
+}
+```
+
+Query `ProjectMembership` for a project's members. Create a membership and set both references to add a link. Call
+`Delete` to set the existing marker and `Restore` to clear it. An older client can keep reading the rows whose
+`DeletedMark` is null. For an example that creates the tables with raw SQL, adopts them at a declared baseline and
+verifies the resulting rows through both paths, see `LegacyWiringTests`.
 
 ## When the check runs
 
@@ -100,6 +131,62 @@ CREATE TABLE "media_items" ("id" BLOB NOT NULL, "created_at" INTEGER NOT NULL, "
 ```
 
 `CreateOrCheck` is the default. It creates the schema in an empty database and otherwise needs an exact match. It does not check the primary key, and it rejects any extra column.
+
+## Move an application while the older client keeps running
+
+1. Map the existing table names, keys, references and ordinary field types. Keep the older application's key
+   assignment and concurrency rules when choosing the entity attributes.
+2. Run `CheckOnly` against a copy of the database. Correct the model for genuine differences. If a legacy-mapped
+   class needs audit columns, apply the reviewed additive migration script through the existing deployment process
+   and check again. The older writer can still omit those columns.
+3. Keep using `CheckOnly` if the existing deployment owns the schema. If Frelis SPO will run future migrations,
+   export the compatible model's snapshot, declare its baseline, and adopt the database. The structure check
+   records adoption in migration history. [Adopting a database](migrations.md#adopt-an-existing-database)
+4. Verify reads and writes with both clients using a disposable copy. In particular, verify that each accepts
+   the other's inserts and agrees on which rows are live and on the current lock counter.
+
+### Keys generated by the database
+
+**Experimental on SQLite and PostgreSQL.** Put `[SpoDatabaseKey]` on a class with an `int` or `long` key, on the root
+when the class uses inheritance. SQLite accepts an existing rowid key. PostgreSQL accepts an identity, serial
+column or sequence default. SQLite tenant mode and the SQL Server provider refuse this mapping.
+
+Call `CreateObject<T>()` and let the database assign the key. `Id` is zero until the insert reads the key back.
+The saving hooks see zero, and `OnSaved` sees the assigned key. A rolled-back insert leaves the key pending. A rollback
+of a transaction block clears the generated keys from its undone inserts. Gaps are normal. Use a separate sequential
+property for a business number that needs its own numbering rules. Prefer an application-assigned key when a stable
+identifier is needed before the insert, such as for an offline queue.
+
+### Legacy delete and version columns
+
+Both mappings are experimental on SQLite and PostgreSQL. Declare one or both using `[SpoLegacyColumns]` on an
+`SPOObject<TKey>` class. Model-wide defaults use `UseLegacyColumns`, and an explicit class mapping takes precedence.
+
+| Column | Read and write rules |
+|---|---|
+| `SoftDeleteMarker` | A nullable integer replaces the standard delete fields. Null means live. Any stored value means deleted. A delete stamps a positive marker and a restore clears it. `DeletedAt` and `DeletedBy` stay null. |
+| `LockCounter` | A nullable 32-bit integer replaces `Version`. Null reads as zero. An insert starts at zero. A write matches the expected counter, treating null as zero, and increments it when the row survives the write. A mismatch fails with a concurrency error. |
+
+A unique index declared for live rows uses the marker's `IS NULL` predicate. The index that enforces sequential
+numbers keeps soft-deleted rows in its range, so those numbers remain reserved. Bulk update and bulk soft delete
+are unavailable on a lock-counter class.
+
+The nullable created and modified audit columns describe writes made through Frelis SPO. An older client can
+omit them and leave their existing values alone. An unknown time reads as `default(DateTime)`, and an unknown actor
+reads as null.
+
+### Tables in a named schema
+
+**Experimental on PostgreSQL.** Set `Schema` on `[SpoEntity]` for one class or use `UseSchema` to set the model's
+default. Migrations take a separate `schema:` argument, and SQL quotes the schema and table identifiers independently.
+`CheckOnly` reports a missing schema. SQLite and the SQL Server provider refuse explicit named-schema models.
+Named schemas are unavailable with tenant or company mode.
+
+### Planned mappings
+
+Mapping a hierarchy to an existing integer type column is planned. The proposed type IDs belong to each database,
+and new type rows would use that database's generator. Marker formats other than the nullable integer and
+per-property converters are unavailable.
 
 ## Use the naming convention of the database
 
@@ -356,11 +443,105 @@ name with its columns, uniqueness and condition. On an adopted schema that means
 
 See [Indexes and string lengths](indexes.md).
 
+## Accepted types for existing columns
+
+Under `CheckOnly` and migration adoption, Frelis SPO takes the physical types from the catalog. These forms apply to
+ordinary mapped fields. Inherited audit, version, soft-delete, tenant and company columns still follow their own schema
+contracts. A model-created schema uses the configured storage formats. `CreateOrCheck` still checks those forms exactly.
+
+| Provider | CLR field type | Accepted physical types |
+| --- | --- | --- |
+| SQLite | `int` | `INTEGER` |
+| SQLite | `long` | `INTEGER` |
+| SQLite | `bool` | `INTEGER` |
+| SQLite | `string` | `TEXT` |
+| SQLite | `DateTime` | `TEXT (ISO-8601 UTC)` |
+| SQLite | `decimal` | `TEXT`, `INTEGER (scaled)` |
+| PostgreSQL | `int` | `smallint`, `integer`, `bigint` |
+| PostgreSQL | `long` | `smallint`, `integer`, `bigint` |
+| PostgreSQL | `bool` | `boolean`, `smallint (0/1)`, `integer (0/1)` |
+| PostgreSQL | `string` | `text`, `varchar(n)`, `char(n)` |
+| PostgreSQL | `Guid` | `uuid`, `char(36)`, `text` |
+| PostgreSQL | `DateTime` | `timestamp with time zone`, `timestamp without time zone` |
+| PostgreSQL | `decimal` | `numeric or numeric(p,s)` |
+| SQL Server | `int` | `smallint`, `int`, `bigint` |
+| SQL Server | `long` | `smallint`, `int`, `bigint` |
+| SQL Server | `bool` | `bit`, `tinyint (0/1)`, `smallint (0/1)`, `int (0/1)` |
+| SQL Server | `string` | `nvarchar(n/max)`, `nchar(n)` |
+| SQL Server | `Guid` | `uniqueidentifier`, `nchar(36)`, `nvarchar(36)` |
+| SQL Server | `DateTime` | `datetime2`, `datetime`, `datetimeoffset` |
+| SQL Server | `decimal` | `decimal(p,s) or numeric(p,s)` |
+
+- A fixed-width string loses its trailing spaces on read. Write the unpadded value. The physical width is checked before
+  a write. String columns also obey the model's declared length and collation, where applicable. SQL Server accepts
+  Unicode text. Non-Unicode `varchar` and `char` require a separate request.
+- Integer booleans accept 0 and 1. Reads into `int` and writes into a narrower integer type are range-checked. A stored
+  value the field cannot represent gives `SPO1036`. A write outside the column's range gives `SPO1506`.
+- Text GUIDs use canonical lowercase hyphenated text. Key comparisons send parameters in the physical column type.
+- PostgreSQL `timestamp without time zone` is read and written as UTC. Convert existing local-time data to UTC first.
+  The existing-column conformance suite runs with a non-UTC PostgreSQL session.
+  SQL Server `datetimeoffset` is read as a UTC `DateTime` and written at offset zero. `datetime` uses its native
+  approximately 3.33 ms precision. `smalldatetime` is unsupported.
+- SQLite ISO-8601 UTC text accepts `yyyy-MM-dd HH:mm:ss[.fffffff]` with a space or `T` and an optional final `Z`. The
+  stored class must actually be text. The configured UTC ticks form is also recognized. Unix time and REAL are unsupported.
+- SQLite checks the storage class of each adapted value. A scaled decimal uses the model's declared precision and scale,
+  with at most 18 digits. Text decimals use invariant text and cannot be compared or summed in SQL. On the server providers,
+  a declared decimal type must hold the model's precision and scale. PostgreSQL unconstrained `numeric` is used when
+  the field declares no precision. Floating-point and money types are unsupported.
+
+An unsupported catalog type reports `SpoSchemaMismatchException` (`SPO1004`) before any rows are read or written. Its
+`Differences` entry names the table, the column, the actual type and the accepted forms. Migration adoption reports its
+typed adoption violation and includes the schema mismatch. ObjectSpace uses single-row writes when the checked layout needs
+alternate statements. Live PostgreSQL and SQL Server conformance runs in the provider gate.
+
+## Columns filled by the database
+
+<!-- spo-feature: database_filled_columns -->
+Planned, not released yet
+
+This experimental mapping works with SQLite and PostgreSQL. SQL Server refuses a model using it with `SPO1507`.
+
+Use `[SpoDatabaseValue]` to map a column filled by a database default, computed expression or trigger. For example,
+an application can keep a computed summary next to the value it edits.
+
+```csharp
+[SpoEntity("86522add-19bc-4fa8-b879-3ab5c77c52fb", Table = "meter_readings")]
+public partial class MeterReading : SPOLiteObject<Guid>
+{
+    [SpoField(1)]
+    public int Units { get => field; set => SetPropertyValue(nameof(Units), ref field, value); }
+
+    private int? doubledUnits;
+
+    [SpoField(2), SpoDatabaseValue(SpoDatabaseValueOn.InsertOrUpdate)]
+    public int? DoubledUnits => GetPropertyValue(nameof(DoubledUnits), ref doubledUnits);
+}
+```
+
+For an existing table, the application migration defines the column. This SQLite example adds a generated column
+whose name matches the mapped property under the default naming convention.
+
+```sql
+ALTER TABLE "meter_readings"
+    ADD COLUMN "DoubledUnits" INTEGER GENERATED ALWAYS AS ("Units" * 2) VIRTUAL;
+```
+
+Use `CheckOnly` after applying the application migration. The check compares the column's type and nullability.
+When FrankenSPO creates the schema, it declares a plain column. Supply the expression, default or trigger in the
+application's DDL for that database.
+
+FrankenSPO leaves the column out of inserts and updates. `Insert` reads the value after each insert, and
+`InsertOrUpdate` also reads it after each update. The read takes place after triggers have run, in the same transaction
+and with the row's tenant and company scope. Each written row that needs read-back costs one extra SELECT. A denied
+field stays unloaded. A successful read raises `PropertyChanged`, and the property can be used in queries.
+
+Tests: `DatabaseValueTests`, `DatabaseValueSqliteTests` and `PostgreSqlDatabaseValueGoldenTests`.
+
 ## Not supported yet
 
 These are planned. Planned means unavailable: do not rely on them.
 
-- Storage formats other than the ones listed under [Storage formats](#storage-formats).
+- Storage forms outside [Storage formats](#storage-formats) and the [accepted types](#accepted-types-for-existing-columns).
 - Composite primary keys. Not planned in this version.
 - Mapping a hierarchy onto an existing type column of another product, and an existing database that already stores a hierarchy in another shape. `CheckOnly` of a model with an [inheritance hierarchy](inheritance.md) or a [complex value type](value-types.md) names the missing `spo_type` column, derived column, own table or member column.
 

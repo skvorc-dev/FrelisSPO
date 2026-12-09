@@ -187,6 +187,9 @@
   <data name="TextContainsNul" xml:space="preserve">
     <value>Stupac '{1}' tablice '{0}' dobio je tekstualnu vrijednost koja sadrži NUL znak, a koju pružatelj ne može spremiti; ništa nije zapisano.</value>
   </data>
+  <data name="ValueOutsideColumnRange" xml:space="preserve">
+    <value>Vrijednost je izvan raspona stupca '{1}' u tablici '{0}'.</value>
+  </data>
   <data name="StoredValueInvalid" xml:space="preserve">
     <value>Stupac '{1}' tablice '{0}' sadrži spremljenu vrijednost koja nije valjana za njegov tip; čitanje je prekinuto i ništa nije vraćeno.</value>
   </data>
@@ -818,7 +821,7 @@
     <value>Baza podataka generira Id klase '{0}'; ne može se zadati metodi CreateObject niti postaviti (SPO1495).</value>
   </data>
   <data name="ObjectSpaceKeyPendingNotSupported" xml:space="preserve">
-    <value>Novi '{0}', čiji ključ generira baza podataka, još se ne može stvoriti u ugniježđenom ObjectSpaceu ni preko srednjeg sloja (SPO1498).</value>
+    <value>Novi '{0}', čiji ključ generira baza podataka, još se ne može stvoriti u ugniježđenom ObjectSpaceu (SPO1498).</value>
   </data>
   <data name="ObjectSpaceGeneratedKeyAlreadyTracked" xml:space="preserve">
     <value>Baza podataka dala je novom '{0}' ključ pod kojim ovaj ObjectSpace već prati objekt. Ništa nije zapisano (SPO1499).</value>
@@ -963,6 +966,9 @@
   </data>
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>Ručka objekta nije valjana ili ne označava klasu i ključ u ovom modelu (SPO1633).</value>
+  </data>
+  <data name="ModelDatabaseValueNotSupported" xml:space="preserve">
+    <value>'{0}' ima stupac koji puni baza podataka, a pružatelj '{1}' ga ne može izostaviti iz umetanja. Koristite SQLite ili PostgreSQL ili uklonite [SpoDatabaseValue] (SPO1507).</value>
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Ponovno izradite ovu pretprodukcijsku bazu datoteka s trenutnim modelom.</value>

@@ -62,6 +62,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             members.Add("IsNotCloned = true");
         if (p.IsNotVersioned)
             members.Add("IsNotVersioned = true");
+        if (p.DatabaseValue is { } filled)
+            members.Add("DatabaseValue = " + DatabaseValueExpression(filled));
         return members.Count == 0 ? ")" : ") { " + string.Join(", ", members) + " }";
     }
     private const string ColumnAttribute = "Frelis.SPO.Abstractions.Metadata.SpoColumnAttribute";
@@ -356,6 +358,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             else
                 CollectProperties(type, false, inheritedProperties);
         }
+        ReportDatabaseValues(symbol, displayName, isBaseClass, isNonPersistent, diagnostics, classLocation, ctx.SemanticModel, ct);
         CollectProperties(symbol, true, ownProperties);
 
         void CollectProperties(INamedTypeSymbol type, bool own, List<PropertyModel> into)
@@ -396,8 +399,18 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                 valid = false;
             }
 
+            // A database-filled property has a guarded getter and no application setter.
+            var databaseValue = DatabaseValueOf(property);
+            var databaseBacking = databaseValue is not null && own ? DatabaseValueBackingFieldOf(property, ctx.SemanticModel, ct) : null;
+            if (databaseValue is not null)
+            {
+                // ReportDatabaseValues says why a property that cannot have the attribute is left out.
+                if (property.GetMethod is null || property.SetMethod is not null || property.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() is AssociationAttribute or SequentialAttribute) || ValueTypeSymbolOf(property.Type) is not null || IsDelayed(property) || ProtectionOf(property) is not null || (own && databaseBacking is null)
+                    || (own && (isBaseClass || isNonPersistent)) || property.Name == "Id")
+                    valid = false;
+            }
             // An init-only setter cannot be called from the generated SetValue delegate.
-            if (property.GetMethod is null || property.SetMethod is null || property.SetMethod.IsInitOnly)
+            else if (property.GetMethod is null || property.SetMethod is null || property.SetMethod.IsInitOnly)
             {
                 diagnostics.Add(new(Diagnostics.MissingAccessor, location, Args(property.Name)));
                 valid = false;
@@ -529,7 +542,9 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             if (valid)
                 into.Add(new(number, property.Name, typeExpression, nullable, enumUnderlying, enumMembers, ColumnNameOf(property), precision, scale, enumFormat)
                 {
-                    Access = own ? AccessOf(property, ctx.SemanticModel, ct) : null,
+                    Access = !own ? null : databaseValue is null ? AccessOf(property, ctx.SemanticModel, ct)
+                        : new PropertyAccess(BackingField: databaseBacking, GuardsReads: true),
+                    DatabaseValue = databaseValue,
                     Reference = reference,
                     ValueType = valueType,
                     MaxLength = maxLength,
@@ -544,7 +559,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                     IsNotCloned = IsNotCloned(property),
                     IsNotVersioned = reference is null && valueType is null && IsNotVersioned(property),
                     // Card P1.F2b.10: a parent's numbered field is the parent's metadata entry, so the class below it counts in the same series.
-                    DeclaringType = !own && IsPersistentParent(type) && property.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == SequentialAttribute)
+                    DeclaringType = !own && IsPersistentParent(type) && (databaseValue is not null || property.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == SequentialAttribute))
                         ? type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
                         : null,
                 });
@@ -1228,6 +1243,15 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                 else
                     sb.Append("                static (o, v) => ((").Append(model.Name).Append(")o).SpoStoreReference(").Append(p.Slot).Append(", ")
                       .Append(SymbolDisplay.FormatLiteral(p.Name, quote: true)).Append(", ref ").Append(field).Append(", v, ").Append(p.Reference.AssociationLiteral).Append(')');
+            }
+            else if (p.DatabaseValue is not null)
+            {
+                var self = "((" + model.Name + ")o)";
+                var backing = self + "." + p.Access!.BackingField;
+                sb.Append("                static o => (object?)").Append(backing).AppendLine(",")
+                  .Append("                static (o, v) => ").Append(self).Append(".SpoStoreDatabaseValue(").Append(p.Slot).Append(", ")
+                  .Append(SymbolDisplay.FormatLiteral(p.Name, quote: true)).Append(", ref ").Append(backing).Append(", (")
+                  .Append(storedType).Append(")v").Append(suppress).Append(')');
             }
             else
                 sb.Append("                static o => (object?)((").Append(model.Name).Append(")o).").Append(SetterCalls.Identifier(p.Name)).AppendLine(",")

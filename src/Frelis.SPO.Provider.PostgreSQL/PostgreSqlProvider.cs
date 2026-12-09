@@ -16,7 +16,7 @@ namespace Frelis.SPO.Provider.PostgreSQL;
 /// </remarks>
 public sealed class PostgreSqlProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, ISchemaCheckOnEveryOpen, Frelis.SPO.Core.Data.ISpoOwnedProviderResources,
     Frelis.SPO.Core.Migrations.IMigrationScriptProvider, Frelis.SPO.Core.Migrations.ITenantSwitchProvider, Frelis.SPO.Core.Migrations.ICompanySwitchProvider,
-    Frelis.SPO.Core.Data.IDatabaseKeyProvider, Frelis.SPO.Core.Data.ILegacyColumnProvider, Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider
+    Frelis.SPO.Core.Data.IDatabaseKeyProvider, Frelis.SPO.Core.Data.ILegacyColumnProvider, Frelis.SPO.Core.Data.IDatabaseValueProvider, Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider
 {
     // D-135: an identity column is generated whatever else is in the key.
     bool Frelis.SPO.Core.Data.IDatabaseKeyProvider.GeneratesKeyInTenantMode => true;

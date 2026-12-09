@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
+using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Provider.SqlServer.Schema;
 using Frelis.SPO.Provider.SqlServer.Sql;
 
@@ -22,10 +23,15 @@ namespace Frelis.SPO.Provider.SqlServer.Migrations;
 /// </remarks>
 internal static class SqlServerMigrationRunner
 {
-    public static void Migrate(SqlConnection connection, SchemaModel model, SqlServerDialect dialect, bool canRetry = true)
+    public static void Migrate(SqlConnection connection, SchemaModel model, SqlServerDialect dialect, bool canRetry = true,
+        ExistingColumnMap? bindings = null)
     {
         var history = model.History ?? throw new InvalidOperationException("The model has no migration history to apply.");
-        RunWithDeadlockRetry(canRetry, _ => MigrateOnce(connection, model, history, dialect));
+        RunWithDeadlockRetry(canRetry, _ =>
+        {
+            bindings?.Clear();
+            MigrateOnce(connection, model, history, dialect, bindings);
+        });
     }
 
     internal static void RunWithDeadlockRetry(bool canRetry, Action<int> run, Action<int>? pause = null)
@@ -63,11 +69,10 @@ internal static class SqlServerMigrationRunner
         return false;
     }
 
-    private static void MigrateOnce(SqlConnection connection, SchemaModel model, SchemaHistory history, SqlServerDialect dialect)
+    private static void MigrateOnce(SqlConnection connection, SchemaModel model, SchemaHistory history, SqlServerDialect dialect, ExistingColumnMap? bindings)
     {
         var transaction = Begin(connection, history, dialect);
         List<SchemaHistoryMigration> applied = [];
-        var adoptedNow = false;
         try
         {
             var existing = SqlServerSchemaInitializer.TableNames(dialect, connection, transaction);
@@ -86,23 +91,23 @@ internal static class SqlServerMigrationRunner
                 {
                     if (!existing.Contains(table.Name))
                         throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, table.Name);
-                    SqlServerSchemaInitializer.CheckTables(dialect, connection, transaction, [table]);
+                    SqlServerSchemaInitializer.CheckTables(dialect, connection, transaction, [table], new ExistingColumnMap());
                 });
                 SqlServerSchemaInitializer.CreateHistoryTable(dialect, connection, transaction, history);
                 foreach (var record in adopted)
                     SqlServerSchemaInitializer.InsertHistoryRow(dialect, connection, transaction, history, record);
-                adoptedNow = true;
             }
 
             var rows = SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName);
+            var adoptedBindings = rows.Any(static row => row.Kind == "adopted") ? bindings ?? new ExistingColumnMap() : null;
             var pending = history.PlanUpgrade(rows);
             if (pending.Count == 0)
             {
                 history.RequireCurrent(true, true, rows);
                 // An adoption at head applied nothing, so only the baseline check ran: verify the whole model (foreign keys of tenant and
                 // company mode, indexes) before stamping, as after an upgrade. A mismatch throws and the transaction rolls back.
-                if (adoptedNow)
-                    SqlServerSchemaInitializer.Verify(dialect, connection, transaction, model);
+                if (adoptedBindings is not null)
+                    SqlServerSchemaInitializer.Verify(dialect, connection, transaction, model, adoptedBindings);
                 transaction.Commit();
                 return;
             }
@@ -124,7 +129,7 @@ internal static class SqlServerMigrationRunner
             }
 
             // Verify: the migrations must have produced the model, or nothing commits (migrations.md, Applying an upgrade, step 6).
-            SqlServerSchemaInitializer.Verify(dialect, connection, transaction, model);
+            SqlServerSchemaInitializer.Verify(dialect, connection, transaction, model, adoptedBindings);
             foreach (var (stream, version, hash) in history.Restamps(SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName)))
                 Restamp(connection, transaction, history, stream, version, hash, dialect);
             history.RequireCurrent(true, true, SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName));

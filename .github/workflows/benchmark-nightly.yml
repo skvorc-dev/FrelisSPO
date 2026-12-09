@@ -58,7 +58,7 @@ jobs:
       - name: Run every benchmark class (medium job)
         run: >-
           dotnet run --project "$BENCHMARK_PROJECT" --configuration Release --no-build --
-          --filter '*' --job medium --exporters json --artifacts "$RESULTS/run"
+          --filter '*' --job medium --buildTimeout 900 --exporters json --artifacts "$RESULTS/run"
       - name: Report the standard scenarios against EF Core and Dapper
         run: >-
           python3 benchmarks/tools/gate_compare.py compare --scenarios standard --report-only

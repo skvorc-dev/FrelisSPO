@@ -15,18 +15,18 @@ namespace Frelis.SPO.Provider.PostgreSQL.Schema;
 internal static class PostgreSqlSchemaInitializer
 {
     public static void EnsureSchema(NpgsqlConnection connection, SchemaModel model, SpoSchemaMode mode, NpgsqlTransaction? applicationTransaction = null,
-        Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null) =>
-        EnsureSchemaCore(connection, model, mode, async: false, default, applicationTransaction, trace).GetAwaiter().GetResult();
+        Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null, ExistingColumnMap? bindings = null) =>
+        EnsureSchemaCore(connection, model, mode, async: false, default, applicationTransaction, trace, bindings).GetAwaiter().GetResult();
 
     public static Task EnsureSchemaAsync(NpgsqlConnection connection, SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken,
-        NpgsqlTransaction? applicationTransaction = null, Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null)
+        NpgsqlTransaction? applicationTransaction = null, Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null, ExistingColumnMap? bindings = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return EnsureSchemaCore(connection, model, mode, async: true, cancellationToken, applicationTransaction, trace);
+        return EnsureSchemaCore(connection, model, mode, async: true, cancellationToken, applicationTransaction, trace, bindings);
     }
 
     private static async Task EnsureSchemaCore(NpgsqlConnection connection, SchemaModel model, SpoSchemaMode mode, bool async, CancellationToken cancellationToken,
-        NpgsqlTransaction? applicationTransaction = null, Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null)
+        NpgsqlTransaction? applicationTransaction = null, Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null, ExistingColumnMap? bindings = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(model);
@@ -34,7 +34,7 @@ internal static class PostgreSqlSchemaInitializer
         {
             // The runner owns its transaction: it takes the advisory lock first (MG-07). The executors are synchronous, so the async twin runs the same code.
             cancellationToken.ThrowIfCancellationRequested();
-            Frelis.SPO.Provider.PostgreSQL.Migrations.PostgreSqlMigrationRunner.Migrate(connection, model);
+            Frelis.SPO.Provider.PostgreSQL.Migrations.PostgreSqlMigrationRunner.Migrate(connection, model, bindings);
             return;
         }
         var dialect = PostgreSqlDialect.Instance;
@@ -53,6 +53,8 @@ internal static class PostgreSqlSchemaInitializer
                 var historyExists = existing.Contains(history.TableName);
                 var rows = historyExists ? await ReadHistoryRowsCore(connection, transaction, history.TableName, dialect, async, cancellationToken) : [];
                 history.RequireCurrent(existing.Count > 0, historyExists, rows);
+                if (bindings is not null && rows.Any(static row => row.Kind == "adopted"))
+                    Verify(connection, transaction, model, bindings);
                 if (owned)
                 {
                     if (async)
@@ -132,7 +134,7 @@ internal static class PostgreSqlSchemaInitializer
                 if (!existing.Contains(table.Name))
                     differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
                 else
-                    CollectTable(actual[table.Name], table, mode, dialect, differences, indexes, foreignKeys);
+                    CollectTable(actual[table.Name], table, mode, dialect, differences, indexes, foreignKeys, bindings);
             }
             await CollectViewsCore(connection, transaction, model.Views, dialect, differences, async, cancellationToken);
             if (differences.Count > 0)
@@ -251,7 +253,7 @@ internal static class PostgreSqlSchemaInitializer
 
     private static void CollectTable(IReadOnlyDictionary<string, ActualColumn> actual, SchemaTable table, SpoSchemaMode mode, PostgreSqlDialect dialect,
         List<SpoSchemaDifference> differences, IReadOnlyDictionary<string, List<ActualIndex>>? indexes,
-        IReadOnlyDictionary<string, List<ActualForeignKey>>? foreignKeys = null)
+        IReadOnlyDictionary<string, List<ActualForeignKey>>? foreignKeys = null, ExistingColumnMap? bindings = null)
     {
         var expected = new HashSet<string>(table.Columns.Select(c => dialect.FoldName(c.Name)), dialect.NameComparer);
 
@@ -259,9 +261,9 @@ internal static class PostgreSqlSchemaInitializer
         {
             if (!actual.TryGetValue(column.Name, out var found))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingColumn, table.Name, column.Name));
-            else if (!string.Equals(found.Type, ExpectedType(dialect, column), StringComparison.OrdinalIgnoreCase)
-                || found.NotNull != !column.IsNullable)
-                differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ColumnDiffers, table.Name, column.Name));
+            else
+                AcceptedColumnTypes.Check(ExistingColumnProvider.PostgreSQL, table, column, ExpectedType(dialect, column), found.Type,
+                    found.NotNull == !column.IsNullable, differences, bindings);
             // D-135: a key the model says the database generates, and the database does not.
             if (column.IsGenerated && actual.TryGetValue(column.Name, out var key) && !key.Generated)
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.KeyDiffers, table.Name, column.Name));
@@ -282,7 +284,9 @@ internal static class PostgreSqlSchemaInitializer
         }
 
         var extras = actual.Values.Where(c => !expected.Contains(dialect.FoldName(c.Name))).OrderBy(c => c.Name, StringComparer.Ordinal);
-        var rejected = mode == SpoSchemaMode.CheckOnly ? extras.Where(c => c.NotNull && !c.HasDefault) : extras;
+        if (mode == SpoSchemaMode.CheckOnly && table.IsGeneratedLinkTable && extras.Any())
+            differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns, table.Name));
+        var rejected = mode == SpoSchemaMode.CheckOnly && !table.IsGeneratedLinkTable ? extras.Where(c => c.NotNull && !c.HasDefault) : extras;
         differences.AddRange(rejected.Select(extra => new SpoSchemaDifference(SpoSchemaMismatchKind.ExtraColumn, table.Name, extra.Name)));
     }
 
@@ -628,9 +632,9 @@ internal static class PostgreSqlSchemaInitializer
     }
 
     /// <summary>The verify step: every table and view of the model exists and passes the <c>CheckOnly</c> structure check (migrations.md).</summary>
-    internal static void Verify(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaModel model)
+    internal static void Verify(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null)
     {
-        var differences = TableDifferences(connection, transaction, model.Tables);
+        var differences = TableDifferences(connection, transaction, model.Tables, bindings);
         CollectViewsCore(connection, transaction, model.Views, PostgreSqlDialect.Instance, differences, async: false, default).GetAwaiter().GetResult();
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
@@ -733,15 +737,16 @@ internal static class PostgreSqlSchemaInitializer
     }
 
     /// <summary>The <c>CheckOnly</c> check of the given tables, which must exist (a missing one is reported as such).</summary>
-    internal static void CheckTables(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<SchemaTable> tables)
+    internal static void CheckTables(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<SchemaTable> tables, ExistingColumnMap? bindings = null)
     {
-        var differences = TableDifferences(connection, transaction, tables);
+        var differences = TableDifferences(connection, transaction, tables, bindings);
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
     }
 
     /// <summary>Every difference of the given tables against the <c>CheckOnly</c> rules, in model order (CHK-01, MG-08).</summary>
-    internal static List<SpoSchemaDifference> TableDifferences(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<SchemaTable> tables)
+    internal static List<SpoSchemaDifference> TableDifferences(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<SchemaTable> tables,
+        ExistingColumnMap? bindings = null)
     {
         var dialect = PostgreSqlDialect.Instance;
         var existing = TableNames(connection, transaction, SchemasOf(tables));
@@ -759,7 +764,7 @@ internal static class PostgreSqlSchemaInitializer
             if (!existing.Contains(table.Name))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
             else
-                CollectTable(actual[table.Name], table, SpoSchemaMode.CheckOnly, dialect, differences, indexes, foreignKeys);
+                CollectTable(actual[table.Name], table, SpoSchemaMode.CheckOnly, dialect, differences, indexes, foreignKeys, bindings);
         }
         return differences;
     }

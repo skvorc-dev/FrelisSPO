@@ -415,6 +415,9 @@ Not sent yet, and refused the same way:
 - **A key held by a soft-deleted row** is `SPO1071` only for a caller who may read that row; any other caller gets the plain unique violation
   (`SPO1028`).
 - **An error the server has no code for** is `SPO1225`, with a log entry on the server and no SQL, values or stack trace in the answer.
+- A new row with a database-generated key keeps `Id` at zero on the client until the server confirms the insert. References
+  and links to other generated rows in the same commit use change-set positions until those rows have keys. A readable result
+  assigns the key to the original client object. A saved row the caller cannot read is detached and sends no key.
 - **A commit whose answer was lost** is settled by asking the server for its outcome: a commit the database made returns its result instead of
   `SpoCommitUncertainException`, which is thrown only when the server cannot settle it either. That result is the one a normal commit gets: an
   object the server found unchanged stays in the ObjectSpace, and rows server hooks created arrive. A commit that wrote nothing is reported

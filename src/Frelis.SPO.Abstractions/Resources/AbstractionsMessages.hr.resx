@@ -100,6 +100,12 @@
   <data name="SchemaTypeRowDiffers" xml:space="preserve">
     <value>Baza podataka ne odgovara modelu: redak klase '{1}' u tablici tipova '{0}' ima drugo ime, klasu ili korijen. Ništa nije promijenjeno.</value>
   </data>
+  <data name="SchemaUnsupportedColumnType" xml:space="preserve">
+    <value>Stupac '{1}' tablice '{0}' ima nepodržanu vrstu '{2}'. Dopuštene vrste: {3}.</value>
+  </data>
+  <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
+    <value>Spojna tablica '{0}' ima dodatne stupce. Mapirajte je kao spojnu klasu s dvije reference.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>Baza podataka ne odgovara modelu: {0} razlika: {1}. Ništa nije promijenjeno.</value>
   </data>

@@ -26,6 +26,8 @@ The ObjectSpace is the unit-of-work session: it loads, tracks and saves persiste
 5. **Uncertain commit.** When the outcome of `COMMIT` cannot be known, the error is `SpoCommitUncertainException`
    with a summary of the changes, and that ObjectSpace can no longer be used.
 6. **One thread per ObjectSpace.** Misuse is detected and reported (SPO1010).
+   Parallel operations can each open their own ObjectSpace against a shared model, locally or through the middle tier.
+   The model checks key and property accessors during binding, before its ObjectSpaces can use them.
 7. **No reflection** on the default path; metadata comes from the generator.
 8. Queries issued through an ObjectSpace follow the [query and security contract](query-security.md).
 

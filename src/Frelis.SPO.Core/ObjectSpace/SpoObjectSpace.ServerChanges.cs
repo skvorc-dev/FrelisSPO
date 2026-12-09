@@ -150,7 +150,7 @@ internal sealed partial class SpoObjectSpace
             var hasVersion = info.HasVersion && operation is not (SpoChangeOperation.Purged) && !(operation == SpoChangeOperation.Deleted && !info.HasSoftDelete);
             long? kept = hasVersion ? version ?? entity.SystemVersion : null;
             var gone = operation is SpoChangeOperation.Deleted or SpoChangeOperation.Purged or SpoChangeOperation.Restored;
-            if (fields is null && kept is null && !gone)
+            if (fields is null && kept is null && !gone && !(operation == SpoChangeOperation.Added && info.Metadata.KeyGeneratedByDatabase))
                 continue; // nothing the server side changed
             var kind = operation switch
             {

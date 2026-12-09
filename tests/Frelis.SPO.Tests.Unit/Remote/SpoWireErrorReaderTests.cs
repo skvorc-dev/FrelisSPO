@@ -214,7 +214,7 @@ public sealed class SpoWireErrorReaderTests
     private static readonly string[] AllValueCodes =
     [
         "SPO1007", "SPO1018", "SPO1019", "SPO1022", "SPO1026", "SPO1036", "SPO1037", "SPO1039", "SPO1075", "SPO1077", "SPO1084", "SPO1105", "SPO1123",
-        "SPO1187", "SPO1231", "SPO1261", "SPO1317",
+        "SPO1187", "SPO1231", "SPO1261", "SPO1317", "SPO1506",
     ];
 
     public static TheoryData<string> ValueCodes() => new(AllValueCodes);
