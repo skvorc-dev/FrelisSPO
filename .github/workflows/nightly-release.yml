@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   nightly:
-    if: github.repository == 'skvorc-dev/FrelisSPO'
+    if: github.repository == 'skvorc-dev/FrelisSPO' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -44,7 +44,7 @@ jobs:
           for attempt in $(seq 1 60); do
             pending=0; failed=""
             for wf in ci-linux.yml ci-windows.yml ci-macos.yml; do
-              r=$(gh run list -R "$GITHUB_REPOSITORY" -w "$wf" -c "$GITHUB_SHA" -L 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+              r=$(gh run list -R "$GITHUB_REPOSITORY" -w "$wf" -b main -c "$GITHUB_SHA" -L 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
               case "$r" in
                 "completed success") ;;
                 completed*) failed="$failed $wf" ;;
@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           dotnet pack FrankenSPO.slnx --configuration Release --no-build -p:VersionSuffix=${{ steps.version.outputs.suffix }} -o artifacts/packages
-          cd artifacts/packages && sha256sum *.nupkg *.snupkg 2>/dev/null > SHA256SUMS.txt && ls -la
+          cd artifacts/packages && shopt -s nullglob && sha256sum *.nupkg *.snupkg > SHA256SUMS.txt && ls -la
       - name: Replace the nightly release
         if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
         shell: bash

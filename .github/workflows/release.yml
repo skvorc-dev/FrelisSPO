@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           dotnet pack FrankenSPO.slnx --configuration Release --no-build -o artifacts/packages
-          cd artifacts/packages && sha256sum *.nupkg *.snupkg 2>/dev/null > SHA256SUMS.txt && ls -la
+          cd artifacts/packages && shopt -s nullglob && sha256sum *.nupkg *.snupkg > SHA256SUMS.txt && ls -la
       - name: Publish the GitHub release
         shell: bash
         env:
