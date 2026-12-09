@@ -9,7 +9,6 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Formatting;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Frelis.SPO.CodeFixes;
 
@@ -17,16 +16,19 @@ namespace Frelis.SPO.CodeFixes;
 internal sealed class NewEntityIdCodeFix : CodeFixProvider
 {
     private const string EntityAttributeName = "Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute";
-    private const string RegistryFileName = "spo-ids.json";
 
     public NewEntityIdCodeFix() { }
 
-    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ["SPO0002", "SPO0003", "SPO0043", "CS7036"];
+    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ["SPO0002", "SPO0003", "SPO0043", "CS7036", "SPO0195"];
 
     public override FixAllProvider? GetFixAllProvider() => null;
 
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
+        if (context.Diagnostics.All(static diagnostic => diagnostic.Id == "SPO0195"
+            && (!diagnostic.Properties.TryGetValue("id", out var id) || !Guid.TryParse(id, out _))))
+            return;
+
         var document = context.Document;
         var ct = context.CancellationToken;
         var root = await document.GetSyntaxRootAsync(ct).ConfigureAwait(false);
@@ -42,27 +44,18 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
             && (!attribute.Span.IntersectsWith(context.Span) || IdArgument(attribute) is not null)))
             return;
 
-        var registries = document.Project.AdditionalDocuments.Where(static additional => additional.Name == RegistryFileName).ToArray();
+        var registries = RegistryEdit.Find(document.Project).ToArray();
         if (registries.Length > 1)
             return;
-
-        IdRegistry? registry = null;
-        SourceText? registryText = null;
-        var registryDocument = registries.SingleOrDefault();
-        if (registryDocument is not null)
-        {
-            registryText = await registryDocument.GetTextAsync(ct).ConfigureAwait(false);
-            registry = IdRegistryReader.Read(registryText.ToString()).Registry;
-            if (registry is null)
-                return; // Assign the ID and update its registry as one action.
-        }
+        var registry = registries.Length == 1 ? await RegistryEdit.ReadAsync(registries[0], ct).ConfigureAwait(false) : null;
+        if (registries.Length == 1 && registry is null)
+            return; // Assign the ID and update its registry as one action.
 
         var idArgument = IdArgument(attribute);
         var oldId = idArgument is not null && model.GetConstantValue(idArgument.Expression, ct) is { HasValue: true, Value: string text }
             && Guid.TryParse(text, out var parsed) ? (Guid?)parsed : null;
         var typeName = entity.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
         var assembly = entity.ContainingAssembly.Name;
-        var solution = document.Project.Solution;
         var title = CodeFixMessages.Get("NewEntityId");
         context.RegisterCodeFix(CodeAction.Create(title, _ =>
         {
@@ -72,25 +65,21 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
             {
                 assigned = Guid7.New(now);
             }
-            while (registry?.Records.Items.OfType<EntityIdRecord>().Any(entry => Guid.TryParse(entry.Id, out var known) && known == assigned) == true);
+            while (registry?.Registry.Records.Items.OfType<EntityIdRecord>().Any(entry => Guid.TryParse(entry.Id, out var known) && known == assigned) == true);
 
             var id = assigned.ToString("D");
             var updated = UpdateAttribute(attribute, idArgument, id);
             var changed = document.WithSyntaxRoot(root.ReplaceNode(attribute, updated)).Project.Solution;
-            if (registry is not null && registryDocument is not null && registryText is not null)
+            if (registry is not null)
             {
-                var records = registry.Records.Items.Select(record =>
+                var records = registry.Registry.Records.Items.Select(record =>
                     record is EntityIdRecord entry && entry.Status == IdRecordStatus.Active
                         && entry.Class == typeName && entry.Assembly == assembly
                         && Guid.TryParse(entry.Id, out var existing) && existing == oldId
                         ? entry with { Status = IdRecordStatus.Retired }
                         : record).ToList();
                 records.Add(new EntityIdRecord(id, typeName, assembly, IdRecordStatus.Active, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
-                var replacement = SourceText.From(IdRegistryWriter.Write(records), registryText.Encoding);
-                foreach (var project in solution.Projects)
-                    foreach (var additional in project.AdditionalDocuments)
-                        if (additional.Id == registryDocument.Id || (registryDocument.FilePath is { } path && additional.FilePath == path))
-                            changed = changed.WithAdditionalDocumentText(additional.Id, replacement);
+                changed = registry.Apply(changed, records);
             }
             return Task.FromResult(changed);
         }, nameof(NewEntityIdCodeFix)), context.Diagnostics);

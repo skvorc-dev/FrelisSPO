@@ -1135,6 +1135,24 @@
   <data name="SPO0193_Message" xml:space="preserve">
     <value>Quite 'partial' de '{0}.{1}' si está presente y escriba {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
+  <data name="SPO0194_Title" xml:space="preserve">
+    <value>Falta una entrada en el registro de ID</value>
+  </data>
+  <data name="SPO0194_Message" xml:space="preserve">
+    <value>La declaración '{0}' ({1}) del ensamblado '{2}' falta en el registro de ID</value>
+  </data>
+  <data name="SPO0195_Title" xml:space="preserve">
+    <value>Entrada retirada del registro de ID</value>
+  </data>
+  <data name="SPO0195_Message" xml:space="preserve">
+    <value>La declaración '{0}' del ensamblado '{2}' usa el ID o número de campo retirado '{1}'</value>
+  </data>
+  <data name="SPO0196_Title" xml:space="preserve">
+    <value>Entrada obsoleta en el registro de ID</value>
+  </data>
+  <data name="SPO0196_Message" xml:space="preserve">
+    <value>La entrada activa '{0}' ({1}) no tiene declaración en el ensamblado '{2}'</value>
+  </data>
   <data name="SPO0186_Title" xml:space="preserve">
     <value>Aquí no se permite un valor de la base de datos</value>
   </data>

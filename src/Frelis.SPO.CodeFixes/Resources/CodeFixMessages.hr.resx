@@ -6,4 +6,6 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="NewEntityId" xml:space="preserve"><value>Dodijeli novi ID entiteta</value></data>
   <data name="TrackSetter" xml:space="preserve"><value>Upotrijebi SetPropertyValue u ovom setteru</value></data>
+  <data name="NextFieldNumber" xml:space="preserve"><value>Dodijeli sljedeći slobodan broj polja</value></data>
+  <data name="SynchronizeRegistry" xml:space="preserve"><value>Sinkroniziraj registar</value></data>
 </root>

@@ -2,22 +2,24 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Frelis.SPO.Generators.Registry;
 using Frelis.SPO.Generators.Resources;
 
 namespace Frelis.SPO.Generators;
 
-// The id registry file (card P1.F2c-2.1a, D-97): one additional file named spo-ids.json, its mode from the SpoIdRegistry MSBuild
-// property (build/Frelis.SPO.Core.props wires both for package consumers). This card reads the file and reports a file that is not
-// the fixed shape; the checks against the code come with P1.F2c-2.1b and take the registry model this step already parses.
+// D-97: Compare the parsed additional file with compact, value-equal facts about source declarations. Registry checks need no
+// compilation in the combined step, and run separately from metadata emission.
 
 public sealed partial class SpoMetadataGenerator
 {
-    private const string RegistryFileName = "spo-ids.json";
+    internal const string RegistryFileName = "spo-ids.json";
     private const string RegistryModeProperty = "build_property.SpoIdRegistry";
 
-    private void InitializeIdRegistry(IncrementalGeneratorInitializationContext context)
+    internal const string RegistryChecksTrackingName = "SpoIdRegistryChecks";
+
+    private void InitializeIdRegistry(IncrementalGeneratorInitializationContext context, IncrementalValueProvider<string> assemblyName)
     {
         // One registry per solution, found by walking up from the project folder or named by SpoIdRegistryPath: either way the props
         // adds it as an additional file, so the step knows it by its name. The parsed text is equatable and never combined with the
@@ -30,12 +32,105 @@ public sealed partial class SpoMetadataGenerator
                 var read = IdRegistryReader.Read(source?.ToString() ?? string.Empty);
                 // The line and column of the first violation, in the registry file itself; the reader gives the offset only.
                 var position = source is null || !read.IsMalformed ? new LinePosition(0, 0) : source.Lines.GetLinePosition(read.Offset);
-                return (text.Path, read, position);
+                return (Path: text.Path, Read: read, Position: position);
             })
             .Collect();
         var mode = context.AnalyzerConfigOptionsProvider
             .Select(static (options, _) => options.GlobalOptions.TryGetValue(RegistryModeProperty, out var value) ? value : null);
-        context.RegisterSourceOutput(registry.Combine(mode), static (spc, input) => ReportRegistry(spc, input.Left, input.Right));
+        var input = registry.Combine(mode);
+        context.RegisterSourceOutput(input, static (spc, settings) => ReportRegistry(spc, settings.Left, settings.Right));
+
+        var entities = context.SyntaxProvider.ForAttributeWithMetadataName(EntityAttribute, static (node, _) => node is ClassDeclarationSyntax,
+            static (syntax, ct) => RegistryDeclarationOf(syntax, sharedBase: false, ct)).Collect();
+        var bases = context.SyntaxProvider.ForAttributeWithMetadataName(BaseClassAttribute, static (node, _) => node is ClassDeclarationSyntax,
+            static (syntax, ct) => RegistryDeclarationOf(syntax, sharedBase: true, ct)).Collect();
+        var modules = context.SyntaxProvider.CreateSyntaxProvider(static (node, _) => node is ClassDeclarationSyntax { BaseList: not null } type
+                && type.Identifier.ValueText.EndsWith("Module", StringComparison.Ordinal),
+            static (syntax, ct) => RegistryModuleLocation(syntax, ct)).Where(static location => location is not null).Collect();
+        var declarations = entities.Combine(bases).Select(static (sources, _) => new EquatableArray<RegistryDeclaration>(
+            [.. sources.Left.Concat(sources.Right).OrderBy(static declaration => declaration.Name, StringComparer.Ordinal)]));
+        var checks = input.Combine(declarations).Combine(modules).Combine(assemblyName)
+            .Select(static (parts, ct) =>
+            {
+                var (((files, modeProperty), sources), anchors) = parts.Left;
+                var assembly = parts.Right;
+                var registryMode = IdRegistryModes.Of(modeProperty, files.Length > 0);
+                if (registryMode == IdRegistryMode.Off || files.Length == 0)
+                    return default(EquatableArray<RegistryCheckRun>);
+
+                var fallback = anchors.OrderBy(static anchor => anchor?.FilePath, StringComparer.Ordinal).ThenBy(static anchor => anchor?.Span.Start)
+                    .FirstOrDefault() ?? sources.Items.FirstOrDefault()?.Location;
+                var severity = registryMode == IdRegistryMode.Enforce ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+                var runs = ImmutableArray.CreateBuilder<RegistryCheckRun>();
+                foreach (var file in files)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (file.Read.Registry is { } parsed)
+                        runs.Add(new(file.Path, assembly, severity, IdRegistryChecks.Check(parsed, assembly, sources.Items, fallback)));
+                }
+                return new(runs.ToImmutable());
+            }).WithTrackingName(RegistryChecksTrackingName);
+        context.RegisterSourceOutput(checks, static (spc, runs) =>
+        {
+            foreach (var run in runs.Items)
+                foreach (var finding in run.Findings.Items)
+                    spc.ReportDiagnostic(finding.ToDiagnostic(run.Path, run.Assembly, run.Severity));
+        });
+    }
+
+    private sealed record RegistryCheckRun(string Path, string Assembly, DiagnosticSeverity Severity, EquatableArray<RegistryFinding> Findings);
+
+    private static RegistryDeclaration RegistryDeclarationOf(GeneratorAttributeSyntaxContext context, bool sharedBase, CancellationToken ct)
+    {
+        var symbol = (INamedTypeSymbol)context.TargetSymbol;
+        var declaration = (ClassDeclarationSyntax)context.TargetNode;
+        var attribute = context.Attributes[0];
+        return DescribeRegistryDeclaration(symbol, attribute, sharedBase,
+            attribute.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation() ?? declaration.Identifier.GetLocation(), ct);
+    }
+
+    internal static RegistryDeclaration? DescribeRegistryDeclaration(INamedTypeSymbol symbol, CancellationToken ct)
+    {
+        var attribute = symbol.GetAttributes().FirstOrDefault(static item =>
+            item.AttributeClass?.ToDisplayString() is EntityAttribute or BaseClassAttribute);
+        if (attribute is null || symbol.Locations.FirstOrDefault(static location => location.IsInSource) is not { } location)
+            return null;
+        return DescribeRegistryDeclaration(symbol, attribute, attribute.AttributeClass?.ToDisplayString() == BaseClassAttribute, location, ct);
+    }
+
+    internal static INamedTypeSymbol RegistryRootOf(INamedTypeSymbol symbol, bool sharedBase)
+    {
+        while (symbol.BaseType is { } parent && (sharedBase ? IsBaseClassType(parent) : IsEntityClass(parent)))
+            symbol = parent;
+        return symbol;
+    }
+
+    private static RegistryDeclaration DescribeRegistryDeclaration(INamedTypeSymbol symbol, AttributeData attribute, bool sharedBase,
+        Location location, CancellationToken ct)
+    {
+        var name = symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+        var root = RegistryRootOf(symbol, sharedBase);
+        var id = sharedBase ? "clr:" + name : attribute.ConstructorArguments.FirstOrDefault().Value is string raw
+            && Guid.TryParse(raw, out var parsed) && parsed != Guid.Empty ? parsed.ToString("D") : null;
+        var fields = ImmutableArray.CreateBuilder<RegistryField>();
+        foreach (var member in symbol.GetMembers().OfType<IPropertySymbol>())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (member.IsIndexer || member.IsStatic)
+                continue;
+            var field = member.GetAttributes().FirstOrDefault(static item => item.AttributeClass?.ToDisplayString() == FieldAttribute);
+            if (field is not null)
+                fields.Add(new(member.Name, field.ConstructorArguments.FirstOrDefault().Value is int number && number > 0 ? number : null,
+                    LocationInfo.From(field.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation() ?? member.Locations[0])));
+        }
+        return new(name, root.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), root.ContainingAssembly.Name, id, LocationInfo.From(location), new(fields.ToImmutable()));
+    }
+
+    private static LocationInfo? RegistryModuleLocation(GeneratorSyntaxContext context, CancellationToken ct)
+    {
+        var declaration = (ClassDeclarationSyntax)context.Node;
+        return context.SemanticModel.GetDeclaredSymbol(declaration, ct) is INamedTypeSymbol type && type.AllInterfaces.Any(static contract =>
+            contract.ToDisplayString() == "Frelis.SPO.Abstractions.Modules.ISpoModule") ? LocationInfo.From(declaration.Identifier.GetLocation()) : null;
     }
 
     private static void ReportRegistry(SourceProductionContext spc, ImmutableArray<(string Path, RegistryRead Read, LinePosition Position)> files, string? modeProperty)

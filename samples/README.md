@@ -1,5 +1,9 @@
 # Samples
 
+If you add a `spo-ids.json` registry when adapting a sample, start with `SpoIdRegistry=Warn` while recording the entities
+and fields you keep. **Synchronize registry** records sample declarations. Use **Assign the next free field number**
+for new fields or copied fields that clash, and set `SpoIdRegistry=Enforce` once the registry matches the model.
+
 When adding a sample entity in a Roslyn IDE, use **Assign a new entity ID** if its `[SpoEntity]` declaration is missing an ID.
 **Use SetPropertyValue in this setter** gives simple `[SpoField]` properties the tracked setter used by the samples.
 

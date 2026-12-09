@@ -6,4 +6,6 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="NewEntityId" xml:space="preserve"><value>Asignar un nuevo ID de entidad</value></data>
   <data name="TrackSetter" xml:space="preserve"><value>Usar SetPropertyValue en este setter</value></data>
+  <data name="NextFieldNumber" xml:space="preserve"><value>Asignar el siguiente número de campo libre</value></data>
+  <data name="SynchronizeRegistry" xml:space="preserve"><value>Sincronizar el registro</value></data>
 </root>

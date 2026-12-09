@@ -207,6 +207,12 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor MalformedRegistry = Warning("SPO0097");
 
+    public static readonly DiagnosticDescriptor RegistryMissing = Warning("SPO0194");
+
+    public static readonly DiagnosticDescriptor RegistryRetired = Warning("SPO0195");
+
+    public static readonly DiagnosticDescriptor RegistryStale = Warning("SPO0196");
+
     // Card P1.F16.1: personal and confidential fields (D-93).
     public static readonly DiagnosticDescriptor ProtectedId = Error("SPO0108");
 
