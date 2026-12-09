@@ -114,6 +114,98 @@ public abstract class DatabaseFileStoreTests(ProviderFixture fixture) : Conforma
     }
 
     [ConformanceFact]
+    public void OneHundredMiBRoundTripsUnderTheStreamingAllocationBudget()
+    {
+        const int length = 100 * Piece;
+        const long operationBudget = 8L * Piece;
+        const long downloadBudget = 256L * Piece;
+        var model = Model();
+
+        Guid id;
+        using (var write = Open(model))
+        {
+            var owner = write.CreateObject<FoCard>();
+            owner.Name = "large-file owner";
+            using var source = new RepeatedContent(length);
+            var beforeStage = GC.GetAllocatedBytesForCurrentThread();
+            var file = SpoFileBase.CreateFromStream<FoAttachment>(write, source, "large.bin");
+            var stagingBytes = GC.GetAllocatedBytesForCurrentThread() - beforeStage;
+            file.Card = owner;
+            write.CommitChanges();
+            id = file.Id;
+            Assert.True(stagingBytes < operationBudget, $"Staging allocated {stagingBytes} bytes.");
+        }
+
+        Assert.Equal(100L, Pieces());
+        var bytes = model.Provider.Name switch
+        {
+            "SQLite" => "length(\"Data\")",
+            "SQL Server" => "DATALENGTH(\"Data\")",
+            _ => "octet_length(\"Data\")",
+        };
+        var fullPieces = Db.Scalar($"SELECT COUNT(*) FROM \"spo_file_content\" WHERE {bytes} = {Piece.ToString(CultureInfo.InvariantCulture)}");
+        Assert.Equal(100L, Convert.ToInt64(fullPieces, CultureInfo.InvariantCulture));
+
+        using var space = Open(model);
+        var stored = space.GetObjectByKey<FoAttachment>(id)!;
+        Assert.Equal((long)length, stored.Size);
+        var buffer = new byte[64 * 1024];
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var beforeOpen = GC.GetAllocatedBytesForCurrentThread();
+        using var content = stored.OpenRead();
+        var openBytes = GC.GetAllocatedBytesForCurrentThread() - beforeOpen;
+        long readBytes = 0, largestRead = 0;
+        var received = 0;
+        while (true)
+        {
+            var beforeRead = GC.GetAllocatedBytesForCurrentThread();
+            var count = content.Read(buffer);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - beforeRead;
+            readBytes += allocated;
+            largestRead = Math.Max(largestRead, allocated);
+            if (count == 0)
+                break;
+            var data = buffer.AsSpan(0, count);
+            Assert.False(data.ContainsAnyExcept(RepeatedContent.Value));
+            hash.AppendData(data);
+            received += count;
+        }
+
+        Assert.Equal(length, received);
+        Assert.Equal(hash.GetHashAndReset(), stored.Sha256);
+        Assert.True(openBytes < operationBudget, $"Opening allocated {openBytes} bytes.");
+        Assert.True(largestRead < operationBudget, $"One read allocated {largestRead} bytes.");
+        Assert.True(readBytes < downloadBudget, $"Reading the whole file allocated {readBytes} bytes across its pieces.");
+    }
+
+    private sealed class RepeatedContent(int length) : Stream
+    {
+        public const byte Value = 0xA5;
+        private int remaining = length;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            var take = Math.Min(remaining, buffer.Length);
+            buffer[..take].Fill(Value);
+            remaining -= take;
+            return take;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [ConformanceFact]
     public async Task AFailureBetweenThePiecesLeavesNeitherRowNorPiece()
     {
         var written = 0;

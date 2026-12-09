@@ -26,6 +26,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (Guid)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (column, ordinal) = Locate(slot);
             return column.GuidFormat == SpoGuidFormat.TextLower
                 ? Guid.Parse(_reader!.GetString(ordinal))
@@ -54,6 +56,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (int)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (_, ordinal) = Locate(slot);
             return checked((int)_reader!.GetInt64(ordinal));
         }
@@ -67,6 +71,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (long)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (column, ordinal) = Locate(slot);
             // D-135: a legacy lock counter reads as the long Version, NULL as 0.
             return column.IsLockCounter && _reader!.IsDBNull(ordinal) ? 0 : _reader!.GetInt64(ordinal);
@@ -107,6 +113,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (decimal)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (column, ordinal) = Locate(slot);
             return column.DecimalFormat == SpoDecimalFormat.ScaledInteger
                 ? DecimalStorage.FromScaledInteger(column, _reader!.GetInt64(ordinal))
@@ -122,6 +130,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (bool)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (column, ordinal) = Locate(slot);
             // D-135: a legacy delete marker reads as the bool IsDeleted, "it has a value".
             return column.IsDeleteMarker ? !_reader!.IsDBNull(ordinal) : _reader!.GetInt64(ordinal) != 0;
@@ -149,6 +159,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (DateTime)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (column, ordinal) = Locate(slot);
             // D-135: the unknown audit time of a legacy-mapped class reads as default(DateTime).
             if (column.IsLegacyAuditTime && _reader!.IsDBNull(ordinal))
@@ -217,6 +229,8 @@ internal sealed class SqliteRowReader(SqliteRowBinding binding) : ISpoRowReader
     {
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (string)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             var (_, ordinal) = Locate(slot);
             return _reader!.GetString(ordinal);
         }

@@ -130,6 +130,29 @@ public abstract class DatabaseKeyTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(2L, Count("DkTicket"));
     }
 
+    private sealed class GeneratedKeySink : ISpoServerChangeSink
+    {
+        public SpoServerChanges? Changes { get; private set; }
+
+        public void ServerChanged(SpoServerChanges changes) => Changes = changes;
+    }
+
+    [ConformanceFact]
+    public void TheServerChangeEntryCarriesEachGeneratedKeyEvenForAKeyOnlyRow()
+    {
+        var sink = new GeneratedKeySink();
+        var model = new SpoModelBuilder().AddModule<DkNoteModule>().UseServerChangeSink(sink).Build(NewProvider());
+        using var space = Open(model);
+        var first = space.CreateObject<DkTicket>();
+        var second = space.CreateObject<DkTicket>();
+
+        space.CommitChanges();
+
+        Assert.Equal([(0, first.Id), (1, second.Id)],
+            sink.Changes!.Entries.Select(e => (e.Position, (long)e.Key.ValueAt(0))));
+        Assert.All(sink.Changes.Entries, e => Assert.Empty(e.Fields));
+    }
+
     [ConformanceFact]
     public void AHierarchyWithOwnTablesWritesTheGeneratedKeyIntoEveryTable()
     {

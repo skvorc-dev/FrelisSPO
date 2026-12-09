@@ -55,4 +55,7 @@ public enum SpoSchemaMismatchKind
 
     /// <summary>A schema the model names does not exist in the database (D-135). The difference names the schema. Experimental (D-64).</summary>
     MissingSchema,
+
+    /// <summary>A generated many-to-many link table holds additional columns. Map the table as an entity with two references.</summary>
+    GeneratedLinkTableHasExtraColumns,
 }

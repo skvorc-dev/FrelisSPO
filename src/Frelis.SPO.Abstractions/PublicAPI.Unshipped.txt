@@ -263,6 +263,10 @@ Frelis.SPO.Abstractions.Schema.SchemaIndexTerm.SchemaIndexTerm(string! Column, F
 Frelis.SPO.Abstractions.Schema.SchemaIndexTerm.Value.get -> object?
 Frelis.SPO.Abstractions.Schema.SchemaIndexTerm.Value.init -> void
 Frelis.SPO.Abstractions.Schema.SchemaTable.Indexes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SchemaIndex!>!
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.AcceptedTypes.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.AcceptedTypes.init -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ActualType.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ActualType.init -> void
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Index.get -> string?
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Index.init -> void
 Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Index.get -> string?
@@ -2023,6 +2027,16 @@ Frelis.SPO.Abstractions.Providers.SpoCapability.Schemas = 7 -> Frelis.SPO.Abstra
 Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ReferencedSchema.get -> string?
 Frelis.SPO.Abstractions.Migrations.SpoMigrationForeignKey.ReferencedSchema.init -> void
 Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation.Schema.get -> string?
+Frelis.SPO.Abstractions.Schema.SchemaColumn.IsDatabaseFilled.get -> bool
+Frelis.SPO.Abstractions.Schema.SchemaColumn.IsDatabaseFilled.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn
+Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn.Insert = 0 -> Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn
+Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn.InsertOrUpdate = 1 -> Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn
+Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueAttribute
+Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueAttribute.SpoDatabaseValueAttribute(Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn on) -> void
+Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueAttribute.On.get -> Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.DatabaseValue.get -> Frelis.SPO.Abstractions.Metadata.SpoDatabaseValueOn?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.DatabaseValue.init -> void
 Frelis.SPO.Abstractions.Schema.SchemaColumn.IsDeleteMarker.init -> void
 static Frelis.SPO.Abstractions.Schema.SchemaIndexCondition.IsNull(string! column) -> Frelis.SPO.Abstractions.Schema.SchemaIndexCondition!
 Frelis.SPO.Abstractions.Schema.SchemaIndexOperator.IsNull = 3 -> Frelis.SPO.Abstractions.Schema.SchemaIndexOperator
@@ -2601,4 +2615,5 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Evaluate(System.Type! entity
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.EvaluateAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.Query.SpoAggregate.Count = 4 -> Frelis.SPO.Abstractions.Query.SpoAggregate
 Frelis.SPO.Abstractions.Query.SpoAggregate.Exists = 5 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns = 14 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
 virtual Frelis.SPO.Abstractions.Entities.SPOLiteObject<TKey>.SpoTrySetValueTypeProperty<T>(int slot, ref T field, T value, out bool changed) -> bool

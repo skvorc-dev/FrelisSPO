@@ -73,6 +73,23 @@ public sealed class PerEntityBaseObjectTests(SqliteFixture fixture) : Conformanc
 
 public sealed class KeyValueTests(SqliteFixture fixture) : Conformance.KeyValueTests(fixture), IClassFixture<SqliteFixture>;
 
+public sealed class ExistingColumnTypeTests(SqliteFixture fixture) : Conformance.ExistingColumnTypeTests(fixture), IClassFixture<SqliteFixture>
+{
+    [Fact]
+    public void IsoUtcTextComparesAtTickPrecisionAndNumericDateTextIsRefused() => CheckSqliteDateText();
+
+    [Fact]
+    public void ARealValueInAScaledIntegerColumnIsRefusedBeforeCoercion() => CheckSqliteRealDecimal();
+
+    [Fact]
+    public async Task OneCheckedModelKeepsDifferentPhysicalLayoutsOnConcurrentDatabases()
+    {
+        using var other = fixture.CreateDatabase();
+        await CheckSqliteSharedModel(other);
+    }
+
+}
+
 public sealed class SchemaCheckOnlyTests(SqliteFixture fixture) : Conformance.SchemaCheckOnlyTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class SchemaCheckAtFirstOpenTests(SqliteFixture fixture) : Conformance.SchemaCheckAtFirstOpenTests(fixture), IClassFixture<SqliteFixture>;
 

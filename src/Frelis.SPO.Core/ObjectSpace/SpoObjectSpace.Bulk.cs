@@ -65,6 +65,9 @@ internal sealed partial class SpoObjectSpace
 
             var references = new List<(EntityInfo Target, object Key)>();
             var sets = set is null ? null : BulkTranslator.Sets(set, info, model.FindEntity, references);
+            // D-135: FrankenSPO never writes a column the database fills, in a set statement either.
+            if (sets is not null && sets.Any(a => info.Table.Columns.Any(c => c.IsDatabaseFilled && c.Name == a.Column)))
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "database value"));
             var operation = set is null ? (purge ? SpoWriteOperation.Purge : SpoWriteOperation.Delete) : SpoWriteOperation.Update;
             // The gates answer for the set first, then the field-access checks run over the statement as it will be sent, extra filters included.
             var where = AskBulkGates(info, operation, sets, query.Where);

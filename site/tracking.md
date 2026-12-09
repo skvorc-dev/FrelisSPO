@@ -83,6 +83,11 @@ A `[SpoField]` written as a plain auto-property (`{ get; set; }` or `{ get; init
 
 A scalar or [complex value](value-types.md) `[SpoField]` declared `partial` without a setter body produces `SPO0193`. Remove `partial` and use the `field` example above. Complex values use the same call and track changes per mapped member. Delayed fields, associations, collections and `[SpoKeyOf]` keys still support generated bodies.
 
+In an IDE that loads Roslyn code fixes, choose **Use SetPropertyValue in this setter** on `SPO0042` or `SPO0193`.
+The action gives an auto-property or a plain `partial` property a `get => field` getter and an explicit tracking setter.
+A simple assignment to an existing backing field keeps that field. An `init` accessor becomes `set` and keeps its access
+modifier, since materialization needs to write the property after construction. Edit custom setter logic by hand.
+
 ## What the setter does
 
 - **Equal values are not changes.** Setting a property to a value equal to the current one does nothing. The comparers are exact: `decimal` by value, not scale (`0.00` and `0` are the same value), `DateTime` by ticks and kind, strings ordinally, `byte[]` by content. So assigning `0` to a stored `0.00` changes nothing and a save writes no row, also for a member of a value type and in a nested ObjectSpace. Source: `DecimalScaleTrackingTests`.

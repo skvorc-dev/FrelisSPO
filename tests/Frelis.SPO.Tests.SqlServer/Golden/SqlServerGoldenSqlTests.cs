@@ -12,6 +12,24 @@ namespace Frelis.SPO.Tests.SqlServer.Golden;
 /// </remarks>
 public sealed class SqlServerGoldenSqlTests
 {
+    [Fact]
+    public void APhysicalUnicodeKeyBindsWithoutConvertingTheColumnToUniqueidentifier()
+    {
+        var id = Guid.Parse("010ceabb-abcd-4123-a88a-0123456789ab");
+        var column = new Frelis.SPO.Abstractions.Schema.SchemaColumn("Id", Frelis.SPO.Abstractions.Schema.SpoStorageType.Guid, false)
+        {
+            ExistingStorage = new(Frelis.SPO.Abstractions.Schema.ExistingColumnKind.FixedText, 36),
+        };
+        var stored = Frelis.SPO.Provider.SqlServer.Data.SqlServerValueConverter.ToStored(column, id, "ExistingSeek");
+        var parameter = Frelis.SPO.Provider.SqlServer.Data.SqlServerParameters.FromValue("@p0",
+            new Frelis.SPO.Provider.SqlServer.Data.SqlServerBound(column, stored, 0, Rendered: true));
+
+        Assert.Equal(System.Data.SqlDbType.NChar, parameter.SqlDbType);
+        Assert.Equal(36, parameter.Size);
+        Assert.Equal(id.ToString("D"), parameter.Value);
+        Assert.Equal("[Id] = @p0", new SqlServerDialect("dbo").KeyEquals("[Id]", "@p0", column));
+    }
+
     private static readonly SqlRenderer Renderer = new(new SqlServerDialect("dbo"), (_, value, _) => value ?? DBNull.Value);
 
     public static TheoryData<string> Cases => [.. GoldenSql.CaseNames];

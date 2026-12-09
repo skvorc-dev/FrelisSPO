@@ -50,14 +50,16 @@ internal sealed partial class SpoObjectSpace
     /// <summary>
     /// Puts the objects back into the state of a failed commit before the next attempt (step 3a of the card): the stamps and versions the
     /// attempt set, the keys the database generated (the objects are key-pending again and references hold the object) and the sequential
-    /// numbers (the counter went back with the transaction). The same restore as the failure path of the commit.
+    /// numbers (the counter went back with the transaction). Database-filled fields also return to their prior in-memory values.
     /// </summary>
-    private void UndoCommitAttempt(List<SystemFieldRestore>? restore, List<AssignedNumber>? numbers)
+    private void UndoCommitAttempt(List<SystemFieldRestore>? restore, List<AssignedNumber>? numbers, List<DatabaseRead>? databaseReads)
     {
         if (restore is not null)
             for (var i = restore.Count - 1; i >= 0; i--)
                 restore[i].Restore();
         RestoreGeneratedKeys();
+        if (databaseReads is not null)
+            RestoreDatabaseReads(databaseReads);
         if (numbers is { Count: > 0 })
             RestoreNumbers(numbers);
     }

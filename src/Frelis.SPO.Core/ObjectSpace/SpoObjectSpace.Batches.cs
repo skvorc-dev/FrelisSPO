@@ -1,3 +1,4 @@
+using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Providers;
@@ -37,7 +38,7 @@ internal sealed partial class SpoObjectSpace
     private int BatchCap(SpoRowTable rows) => Math.Max(1, Math.Min(BatchSize, model.MaxParameters / Math.Max(1, rows.Table.Columns.Count)));
 
     // The layer's setting, or the provider's default (card P1.F6.9).
-    private int BatchSize => model.BatchSize ?? Dialect?.DefaultBatchSize ?? 1;
+    private int BatchSize => rowConnection?.RowBindingIdentity is ExistingColumnMap { NeedsCustomStatements: true } ? 1 : model.BatchSize ?? Dialect?.DefaultBatchSize ?? 1;
 
     private static int BatchSizeFor(int rows, int cap)
     {

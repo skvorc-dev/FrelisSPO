@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
+using System.Xml.Linq;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -9,16 +10,31 @@ using Npgsql;
 using Frelis.SPO.Provider.PostgreSQL;
 using Frelis.SPO.Provider.SQLite;
 
-// The generator's translated diagnostic messages ship as satellite resources inside the Core package.
+// The generator and the IDE actions ship together with their translations, without Roslyn workspace runtime dependencies.
 var packages = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
     .First(a => a.Key == "PackagesDirectory").Value!;
 var corePackage = Directory.GetFiles(packages, "Frelis.SPO.Core.*.nupkg").Single();
 using (var archive = ZipFile.OpenRead(corePackage))
 {
-    if (!archive.Entries.Any(e => e.FullName.StartsWith("analyzers/dotnet/cs/", StringComparison.Ordinal)
-        && e.FullName.EndsWith("/Frelis.SPO.Generators.resources.dll", StringComparison.Ordinal)))
+    const string analyzerPath = "analyzers/dotnet/cs";
+    foreach (var name in new[] { "Frelis.SPO.Generators", "Frelis.SPO.CodeFixes" })
     {
-        Console.Error.WriteLine("Package smoke test failed: no generator satellite resources in the Core package.");
+        var paths = new[] { $"{analyzerPath}/{name}.dll", $"{analyzerPath}/de/{name}.resources.dll",
+            $"{analyzerPath}/hr/{name}.resources.dll", $"{analyzerPath}/es/{name}.resources.dll" };
+        foreach (var path in paths)
+            if (archive.GetEntry(path) is null)
+            {
+                Console.Error.WriteLine($"Package smoke test failed: {path} is missing from the Core package.");
+                return 1;
+            }
+    }
+
+    using var nuspec = archive.Entries.Single(entry => entry.Name.EndsWith(".nuspec", StringComparison.Ordinal)).Open();
+    if (XDocument.Load(nuspec).Descendants().Any(element => element.Name.LocalName == "dependency"
+        && element.Attribute("id")?.Value is { } id
+        && (id.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) || id.StartsWith("System.Composition", StringComparison.Ordinal))))
+    {
+        Console.Error.WriteLine("Package smoke test failed: IDE dependencies leaked into the Core package.");
         return 1;
     }
 }

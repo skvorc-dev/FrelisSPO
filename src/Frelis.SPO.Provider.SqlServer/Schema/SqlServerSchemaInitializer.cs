@@ -21,14 +21,14 @@ namespace Frelis.SPO.Provider.SqlServer.Schema;
 internal static class SqlServerSchemaInitializer
 {
     public static void EnsureSchema(SqlConnection connection, SchemaModel model, SpoSchemaMode mode, SqlServerDialect dialect,
-        SqlTransaction? applicationTransaction = null, SpoTraceScope? trace = null) =>
-        EnsureSchemaCore(connection, model, mode, dialect, async: false, default, applicationTransaction, trace).GetAwaiter().GetResult();
+        SqlTransaction? applicationTransaction = null, SpoTraceScope? trace = null, ExistingColumnMap? bindings = null) =>
+        EnsureSchemaCore(connection, model, mode, dialect, async: false, default, applicationTransaction, trace, bindings).GetAwaiter().GetResult();
 
     public static Task EnsureSchemaAsync(SqlConnection connection, SchemaModel model, SpoSchemaMode mode, SqlServerDialect dialect,
-        CancellationToken cancellationToken, SqlTransaction? applicationTransaction = null, SpoTraceScope? trace = null)
+        CancellationToken cancellationToken, SqlTransaction? applicationTransaction = null, SpoTraceScope? trace = null, ExistingColumnMap? bindings = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return EnsureSchemaCore(connection, model, mode, dialect, async: true, cancellationToken, applicationTransaction, trace);
+        return EnsureSchemaCore(connection, model, mode, dialect, async: true, cancellationToken, applicationTransaction, trace, bindings);
     }
 
     /// <summary>The most retries after a catalog-read deadlock (SQL Server error 1205) when opening or checking a schema (cards P1.F12.21, P1.F9.8).</summary>
@@ -55,7 +55,7 @@ internal static class SqlServerSchemaInitializer
     }
 
     private static async Task EnsureSchemaCore(SqlConnection connection, SchemaModel model, SpoSchemaMode mode, SqlServerDialect dialect, bool async,
-        CancellationToken cancellationToken, SqlTransaction? applicationTransaction, SpoTraceScope? trace)
+        CancellationToken cancellationToken, SqlTransaction? applicationTransaction, SpoTraceScope? trace, ExistingColumnMap? bindings)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(model);
@@ -64,7 +64,7 @@ internal static class SqlServerSchemaInitializer
         {
             // The runner owns its transaction: it takes the application lock first (MG-07). It is synchronous, so the async twin runs the same code.
             cancellationToken.ThrowIfCancellationRequested();
-            Migrations.SqlServerMigrationRunner.Migrate(connection, model, dialect, canRetry: applicationTransaction is null);
+            Migrations.SqlServerMigrationRunner.Migrate(connection, model, dialect, canRetry: applicationTransaction is null, bindings: bindings);
             return;
         }
 
@@ -72,6 +72,7 @@ internal static class SqlServerSchemaInitializer
         var owned = applicationTransaction is null;
         await RetryCatalogReadAsync(async, owned, async _ =>
         {
+            bindings?.Clear();
             var creating = false;
             int? previousLockTimeout = null;
             var catalogSettingsApplied = false;
@@ -88,19 +89,21 @@ internal static class SqlServerSchemaInitializer
                     await SetDeadlockPriorityCore(connection, transaction, low: true, async, cancellationToken, lockTimeout);
                 }
                 var existing = await TableNamesCore(connection, transaction, dialect, async, cancellationToken);
-                // Two applications that open an empty database at the same moment would both create the tables, and one would fail.
-                // One of them creates; the other waits here, reads again and finds a schema to check.
-                if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
-                {
-                    await LockCreationCore(connection, transaction, dialect, async, cancellationToken);
-                    existing = await TableNamesCore(connection, transaction, dialect, async, cancellationToken);
-                }
+                // The first catalog read can miss a table while another initializer is creating the schema. Recheck an incomplete
+                // result under the same per-schema application lock that guards creation. A complete schema stays on the fast path.
+                if (mode == SpoSchemaMode.CreateOrCheck && (existing.Count == 0 || model.Tables.Any(table => !existing.Contains(table.Name))))
+                    existing = await RecheckTableNamesCore(connection, transaction, dialect, createIfEmpty: true, owned, async, cancellationToken);
+                else if (mode == SpoSchemaMode.CheckOnly && model.Tables.Any(table => !existing.Contains(table.Name)))
+                    existing = await RecheckTableNamesCore(connection, transaction, dialect, createIfEmpty: false, owned, async, cancellationToken);
                 if (mode == SpoSchemaMode.RequireCurrent)
                 {
                     // MG-03: the history rows only; no model table is read (migrations.md, schema modes).
                     var history = model.History ?? throw new InvalidOperationException("The model has no migration history to check.");
                     var historyExists = existing.Contains(history.TableName);
-                    history.RequireCurrent(existing.Count > 0, historyExists, historyExists ? ReadHistoryRows(dialect, connection, transaction, history.TableName) : []);
+                    var rows = historyExists ? ReadHistoryRows(dialect, connection, transaction, history.TableName) : [];
+                    history.RequireCurrent(existing.Count > 0, historyExists, rows);
+                    if (bindings is not null && rows.Any(static row => row.Kind == "adopted"))
+                        Verify(dialect, connection, transaction, model, bindings);
                 }
                 else if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
                 {
@@ -129,7 +132,7 @@ internal static class SqlServerSchemaInitializer
                 else
                 {
                     var differences = await DifferencesCore(connection, transaction, model.Tables, existing, mode, dialect, async, cancellationToken,
-                        SchemaForeignKeyCheck.Applies(model, mode));
+                        SchemaForeignKeyCheck.Applies(model, mode), bindings);
                     await CollectViewsCore(connection, transaction, model.Views, dialect, differences, async, cancellationToken);
                     if (differences.Count > 0)
                     {
@@ -289,7 +292,7 @@ internal static class SqlServerSchemaInitializer
 
     /// <summary>Every difference between the model's tables and the schema, in model order; one catalog read for the columns and, in <c>CheckOnly</c>, one for the indexes.</summary>
     internal static async Task<List<SpoSchemaDifference>> DifferencesCore(SqlConnection connection, SqlTransaction? transaction, IReadOnlyList<SchemaTable> tables,
-        HashSet<string> existing, SpoSchemaMode mode, SqlServerDialect dialect, bool async, CancellationToken cancellationToken, bool foreignKeys = false)
+        HashSet<string> existing, SpoSchemaMode mode, SqlServerDialect dialect, bool async, CancellationToken cancellationToken, bool foreignKeys = false, ExistingColumnMap? bindings = null)
     {
         var present = tables.Where(t => existing.Contains(t.Name)).Select(t => t.Name).ToList();
         var columns = new Dictionary<string, Dictionary<string, SqlServerActualColumn>>(StringComparer.Ordinal);
@@ -341,7 +344,7 @@ internal static class SqlServerSchemaInitializer
             if (!existing.Contains(table.Name))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
             else
-                SqlServerSchemaCheck.Collect(columns[table.Name], indexes[table.Name], table, mode, differences, dialect, keys?[table.Name]);
+                SqlServerSchemaCheck.Collect(columns[table.Name], indexes[table.Name], table, mode, differences, dialect, keys?[table.Name], bindings);
         }
         return differences;
     }
@@ -400,9 +403,9 @@ internal static class SqlServerSchemaInitializer
     internal static void CreateHistoryTable(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaHistory history) =>
         ExecuteCore(connection, transaction, dialect.RenderHistoryTable(history.Table), async: false, default, null).GetAwaiter().GetResult();
 
-    internal static void Verify(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaModel model)
+    internal static void Verify(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null)
     {
-        var differences = TableDifferences(dialect, connection, transaction, model.Tables);
+        var differences = TableDifferences(dialect, connection, transaction, model.Tables, bindings);
         CollectViewsCore(connection, transaction, model.Views, dialect, differences, async: false, default).GetAwaiter().GetResult();
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
@@ -429,11 +432,8 @@ internal static class SqlServerSchemaInitializer
         {
             await using var cmd = connection.CreateCommand();
             cmd.Transaction = transaction;
-            cmd.CommandText =
-                "SELECT v.name, c.name, TYPE_NAME(c.system_type_id) FROM sys.views v JOIN sys.columns c ON c.object_id = v.object_id " +
-                $"WHERE v.schema_id = SCHEMA_ID({dialect.SchemaLiteral}) AND v.name IN (SELECT [value] FROM OPENJSON(@views)) " +
-                "ORDER BY v.name, c.column_id";
-            cmd.Parameters.Add(new SqlParameter("@views", System.Data.SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(present) });
+            cmd.CommandText = dialect.DescribeViews("@views");
+            cmd.Parameters.Add(SqlServerCatalogNames.Bind("@views", JsonSerializer.Serialize(present)));
             await using var reader = async ? await cmd.ExecuteReaderAsync(ct) : cmd.ExecuteReader();
             while (async ? await reader.ReadAsync(ct) : reader.Read())
             {
@@ -468,18 +468,19 @@ internal static class SqlServerSchemaInitializer
         }
     }
 
-    internal static void CheckTables(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, IReadOnlyList<SchemaTable> tables)
+    internal static void CheckTables(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, IReadOnlyList<SchemaTable> tables, ExistingColumnMap? bindings = null)
     {
-        var differences = TableDifferences(dialect, connection, transaction, tables);
+        var differences = TableDifferences(dialect, connection, transaction, tables, bindings);
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
     }
 
-    internal static List<SpoSchemaDifference> TableDifferences(SqlServerDialect dialect, SqlConnection connection, SqlTransaction? transaction, IReadOnlyList<SchemaTable> tables) =>
+    internal static List<SpoSchemaDifference> TableDifferences(SqlServerDialect dialect, SqlConnection connection, SqlTransaction? transaction, IReadOnlyList<SchemaTable> tables,
+        ExistingColumnMap? bindings = null) =>
         // In tenant or company mode the composite foreign keys keep a reference inside its tenant or company, so the check after a migration compares them too.
         RetryCatalogReadAsync(async: false, canRetry: transaction is null,
             _ => DifferencesCore(connection, transaction, tables, TableNames(dialect, connection, transaction), SpoSchemaMode.CheckOnly, dialect, async: false, default,
-                SchemaForeignKeyCheck.Applies(tables)), default).GetAwaiter().GetResult();
+                SchemaForeignKeyCheck.Applies(tables), bindings), default).GetAwaiter().GetResult();
 
     /// <summary>The history rows as the check needs them: stream, version, model hash, kind and checksum (MG-03).</summary>
     internal static List<SpoHistoryRow> ReadHistoryRows(SqlServerDialect dialect, SqlConnection connection, SqlTransaction? transaction, string table)
@@ -537,7 +538,7 @@ internal static class SqlServerSchemaInitializer
             command.Transaction = transaction;
             command.CommandText = sql;
             if (tables is not null)
-                command.Parameters.Add(new SqlParameter("@tables", System.Data.SqlDbType.NVarChar, -1) { Value = tables });
+                command.Parameters.Add(SqlServerCatalogNames.Bind("@tables", tables));
             var reader = async ? await command.ExecuteReaderAsync(cancellationToken) : command.ExecuteReader();
             try
             {
@@ -565,25 +566,60 @@ internal static class SqlServerSchemaInitializer
     // Creating a schema takes seconds at most; a minute covers a slow server without waiting for ever on a stuck one.
     private const int CreationLockWaitMilliseconds = 60_000;
 
-    // An application lock owned by the transaction: it goes with the commit or the rollback. Application locks are per database, so
-    // the schema is part of the name. Its return value is checked: 0 and 1 mean granted.
-    private static async Task LockCreationCore(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect, bool async, CancellationToken cancellationToken)
+    // The creation lock is per database and schema. The creator keeps it until DDL commits or rolls back.
+    internal static async Task LockCreationCore(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect,
+        bool shared, bool async, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
-            "DECLARE @spo_result int; " +
-            "EXEC @spo_result = sp_getapplock @Resource = @resource, @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = @timeout; " +
+            "DECLARE @spo_result int, @spo_wait int = CASE WHEN @mode = 'Shared' AND @@LOCK_TIMEOUT BETWEEN 0 AND @timeout " +
+            "THEN @@LOCK_TIMEOUT ELSE @timeout END; " +
+            "EXEC @spo_result = sp_getapplock @Resource = @resource, @LockMode = @mode, @LockOwner = N'Transaction', @LockTimeout = @spo_wait; " +
             "SELECT @spo_result";
-        var name = "spo_schema_create_" + Convert.ToHexStringLower(
-            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("Frelis.SPO.schema-create:" + dialect.SchemaName)), 0, 16);
-        command.Parameters.Add(new SqlParameter("@resource", System.Data.SqlDbType.NVarChar, 255) { Value = name });
-        command.Parameters.Add(new SqlParameter("@timeout", System.Data.SqlDbType.Int) { Value = CreationLockWaitMilliseconds });
+        command.Parameters.Add(new SqlParameter("@resource", System.Data.SqlDbType.NVarChar, 255) { Value = CreationLockResource(dialect) });
+        command.Parameters.Add(new SqlParameter("@mode", System.Data.SqlDbType.VarChar, 9) { Value = shared ? "Shared" : "Exclusive" });
+        command.Parameters.Add(new SqlParameter("@timeout", System.Data.SqlDbType.Int)
+        {
+            Value = shared ? ActivationCatalogLockWaitMilliseconds : CreationLockWaitMilliseconds,
+        });
         var result = Convert.ToInt32(async ? await command.ExecuteScalarAsync(cancellationToken) : command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
-        // The other application did not finish creating the schema within the wait: the typed lock error, nothing was created here.
         if (result < 0)
-            throw new Frelis.SPO.Abstractions.Exceptions.SpoLockTimeoutException();
+            throw new SpoLockTimeoutException();
     }
+
+    private static async Task<HashSet<string>> RecheckTableNamesCore(SqlConnection connection, SqlTransaction transaction,
+        SqlServerDialect dialect, bool createIfEmpty, bool owned, bool async, CancellationToken cancellationToken)
+    {
+        await LockCreationCore(connection, transaction, dialect, shared: !createIfEmpty, async, cancellationToken);
+        HashSet<string>? existing = null;
+        try
+        {
+            existing = await TableNamesCore(connection, transaction, dialect, async, cancellationToken);
+            return existing;
+        }
+        finally
+        {
+            // A supplied transaction may outlive the check. Keep its lock only when it will create tables.
+            if (!owned && !(createIfEmpty && existing is { Count: 0 }) && transaction.Connection is not null)
+                await ReleaseCreationLockCore(connection, transaction, dialect, async);
+        }
+    }
+
+    private static async Task ReleaseCreationLockCore(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect, bool async)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "EXEC sp_releaseapplock @Resource = @resource, @LockOwner = N'Transaction'";
+        command.Parameters.Add(new SqlParameter("@resource", System.Data.SqlDbType.NVarChar, 255) { Value = CreationLockResource(dialect) });
+        if (async)
+            await command.ExecuteNonQueryAsync(CancellationToken.None);
+        else
+            command.ExecuteNonQuery();
+    }
+
+    internal static string CreationLockResource(SqlServerDialect dialect) => "spo_schema_create_" + Convert.ToHexStringLower(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("Frelis.SPO.schema-create:" + dialect.SchemaName)), 0, 16);
 
     private static async Task ExecuteCore(SqlConnection connection, SqlTransaction transaction, string sql, bool async, CancellationToken cancellationToken,
         SpoTraceScope? trace)

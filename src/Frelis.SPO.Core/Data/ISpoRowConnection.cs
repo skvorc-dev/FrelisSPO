@@ -24,6 +24,9 @@ internal interface ISpoRowConnection
     /// <summary>The number of row commands prepared during the last save transaction on this connection (P1.F6a.2).</summary>
     int LastSaveCommandCount { get; }
 
+    /// <summary>The checked physical column layout, or null when the default bindings apply.</summary>
+    object? RowBindingIdentity => null;
+
     /// <summary>Binds a table for typed row access; called once per entity and model.</summary>
     /// <param name="table">The table.</param>
     /// <param name="columnSlots">The slot of each column, in schema column order; -1 for a column without one.</param>

@@ -35,6 +35,7 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         // Supplementary code points count once in char_length and twice in UTF-16.
         SpoScalarFunction.Length => $"""(char_length({operand}) + char_length(regexp_replace({operand} COLLATE "C", U&'[^\+010000-\+10FFFF]', '', 'g')))""",
         SpoScalarFunction.Trim => $"""(btrim({operand}, {trimCharacters}) COLLATE "C")""",
+        SpoScalarFunction.Date when column.ExistingStorage?.Kind == ExistingColumnKind.Timestamp => $"(date_trunc('day', {operand}) AT TIME ZONE 'UTC')",
         SpoScalarFunction.Date => $"(date_trunc('day', {operand} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')",
         SpoScalarFunction.Year => DatePart("YEAR", operand, column),
         SpoScalarFunction.Month => DatePart("MONTH", operand, column),
@@ -47,7 +48,8 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     private static string DatePart(string part, string operand, SchemaColumn column)
     {
-        var value = column.StorageType == SpoStorageType.DateTime ? $"({operand} AT TIME ZONE 'UTC')" : operand;
+        var value = column.StorageType == SpoStorageType.DateTime && column.ExistingStorage?.Kind != ExistingColumnKind.Timestamp
+            ? $"({operand} AT TIME ZONE 'UTC')" : operand;
         // EXTRACT(SECOND) contains the fractional seconds; a cast alone would round it.
         return $"CAST(trunc(EXTRACT({part} FROM {value})) AS integer)";
     }
@@ -408,6 +410,8 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         "CASE WHEN bt.typname = 'numeric' AND a.atttypmod > 4 " +
         "THEN 'numeric(' || ((a.atttypmod - 4) >> 16) || ',' || ((a.atttypmod - 4) & 65535) || ')' " +
         "WHEN bt.typname = 'varchar' AND a.atttypmod > 4 THEN 'character varying(' || (a.atttypmod - 4) || ')' " +
+        "WHEN bt.typname = 'bpchar' AND a.atttypmod > 4 THEN 'character(' || (a.atttypmod - 4) || ')' " +
+        "WHEN bt.typname = 'timestamp' AND a.atttypmod >= 0 THEN format_type(bt.oid, a.atttypmod) " +
         "ELSE format_type(bt.oid, NULL) END " +
         // D-154 (card P1.F18.20): a FrankenSPO collation is part of the type text, as the model's expected type writes it.
         "|| COALESCE((SELECT ' COLLATE \"' || co.collname || '\"' FROM pg_collation co WHERE co.oid = a.attcollation AND co.collname LIKE 'spo\\_%'), ''), " +

@@ -220,7 +220,11 @@ gated run above it). The existing `GetByKeyBenchmarks` has the same method, for 
 PostgreSQL (the `Provider` parameter): each case creates its own schema, seeds it through Frelis SPO and drops it afterwards. Only the
 `Frelis SPO` method runs there (EF Core and Dapper on PostgreSQL are measured by the comparison suite), and the script reports the
 table without failing: `gate_compare.py compare --scenarios lob --report-only`. No connection string is committed, printed or put in a report.
-This path was written without a PostgreSQL server at hand and has not run yet; the first run on the test server is its test.
+The PostgreSQL cases use a layer-owned pool through `UsePostgreSql(connectionString)`. Warm-up and the measured calls share
+one factory, so the keyed statement can be prepared on a physical connection and reused across ObjectSpaces.
+The [December 5 baseline](../benchmarks/baseline/main-3399edc.md) used a supplied Npgsql data source with no preparation
+defaults in the harness. A same-runner comparison is needed to measure how much this configuration contributed to the
+recorded latency.
 
 **SQL Server (report only).** With `FRANKENSPO_MSSQL` set to a connection string whose login may create databases, the same
 classes also run on SQL Server: each case creates a database of its own, seeds it through Frelis SPO and drops it afterwards. As on
@@ -244,6 +248,12 @@ dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- -
 FRANKENSPO_PG="<connection string>" dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
   --filter '*Lob*Benchmarks*' --job short --exporters json --artifacts out/lob-pg
 python3 benchmarks/tools/gate_compare.py compare --first out/lob-pg --scenarios lob --report-only --title "Line of business, PostgreSQL"
+# PostgreSQL get by key only. Set FRANKENSPO_PG to the direct connection string, with no preparation overrides.
+dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
+  --filter '*LobGetByKeyBenchmarks.FrankenSPO*PostgreSql*' --job short --exporters json --artifacts out/lob-pg-key
+# Run the same case on the same runner and server with preparation disabled.
+FRANKENSPO_PG="${FRANKENSPO_PG};Max Auto Prepare=0" dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
+  --filter '*LobGetByKeyBenchmarks.FrankenSPO*PostgreSql*' --job short --exporters json --artifacts out/lob-pg-key-unprepared
 # SQL Server, report only:
 FRANKENSPO_MSSQL="<connection string>" dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
   --filter '*Lob*Benchmarks*' --job short --exporters json --artifacts out/lob-mssql

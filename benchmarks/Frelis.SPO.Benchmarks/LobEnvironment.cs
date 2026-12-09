@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Npgsql;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
@@ -69,7 +68,6 @@ public sealed class LobEnvironment : IDisposable
     private readonly string? sqlitePath;
     private readonly string? postgreSqlSchema;
     private readonly string? postgreSqlConnection;
-    private readonly NpgsqlDataSource? dataSource;
     private readonly LobSqlServerDatabase? sqlServer;
 
     public LobEnvironment(LobMode mode, LobProvider provider)
@@ -90,6 +88,7 @@ public sealed class LobEnvironment : IDisposable
                 break;
         }
 
+        string? postgreSqlLayerConnection = null;
         if (provider == LobProvider.Sqlite)
         {
             // The same storage as the other benchmarks: a Guid as lowercase text.
@@ -105,7 +104,7 @@ public sealed class LobEnvironment : IDisposable
         {
             postgreSqlConnection = LargeModelSetup.PostgreSqlConnectionString();
             postgreSqlSchema = LargeModelSetup.NewSchema(postgreSqlConnection);
-            dataSource = LargeModelSetup.DataSourceFor(postgreSqlConnection, postgreSqlSchema);
+            postgreSqlLayerConnection = LargeModelSetup.ConnectionStringFor(postgreSqlConnection, postgreSqlSchema);
         }
 
         var definition = builder.Define();
@@ -116,7 +115,7 @@ public sealed class LobEnvironment : IDisposable
             else if (provider == LobProvider.SqlServer)
                 options.UseSqlServer(sqlServer!.ConnectionString);
             else
-                options.UsePostgreSql(dataSource!);
+                options.UsePostgreSql(postgreSqlLayerConnection!);
         };
 
         var context = mode switch
@@ -247,8 +246,6 @@ public sealed class LobEnvironment : IDisposable
         }
         else
         {
-            dataSource?.Dispose();
-            NpgsqlConnection.ClearAllPools();
             LargeModelSetup.DropSchemas(postgreSqlConnection!, [postgreSqlSchema!]);
         }
     }

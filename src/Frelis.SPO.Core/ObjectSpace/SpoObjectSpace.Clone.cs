@@ -152,7 +152,7 @@ internal sealed partial class SpoObjectSpace
         var associations = info.Metadata.Associations;
         foreach (var property in info.Metadata.Properties)
         {
-            if (property.Number >= 1_000_000 || property.IsNotCloned || property.Sequential is not null
+            if (property.Number >= 1_000_000 || property.IsNotCloned || property.Sequential is not null || property.DatabaseValue is not null
                 || property.GetValue is null || property.SetValue is null)
                 continue;
             var column = info.FindColumnByNumber(property.Number);

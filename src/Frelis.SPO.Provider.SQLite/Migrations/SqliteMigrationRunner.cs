@@ -25,7 +25,7 @@ internal static class SqliteMigrationRunner
     /// </summary>
     internal static readonly AsyncLocal<Action<SqliteConnection, string>?> Interrupt = new();
 
-    public static void Migrate(SqliteConnection connection, SchemaModel model)
+    public static void Migrate(SqliteConnection connection, SchemaModel model, ExistingColumnMap? bindings = null)
     {
         var history = model.History ?? throw new InvalidOperationException("The model has no migration history to apply.");
         var dialect = SqliteDialect.Instance;
@@ -34,7 +34,6 @@ internal static class SqliteMigrationRunner
         using var keys = SqliteMigrationExecutor.ForeignKeysOff(connection, SqliteMigrationExecutor.NeedsForeignKeysOff(history.Migrations.SelectMany(static m => m.Operations)));
         var transaction = Begin(connection);
         List<SchemaHistoryMigration> applied = [];
-        var adoptedNow = false;
         try
         {
             var existing = SqliteSchemaInitializer.TableNames(connection, transaction, dialect);
@@ -70,23 +69,23 @@ internal static class SqliteMigrationRunner
                 {
                     if (!existing.Contains(table.Name))
                         throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, table.Name);
-                    SqliteSchemaInitializer.Check(connection, transaction, table, SpoSchemaMode.CheckOnly, dialect);
+                    SqliteSchemaInitializer.Check(connection, transaction, table, SpoSchemaMode.CheckOnly, dialect, new ExistingColumnMap());
                 });
                 SqliteSchemaInitializer.Execute(connection, transaction, dialect.RenderCreateTable(history.Table));
                 foreach (var record in adopted)
                     SqliteSchemaInitializer.InsertHistoryRow(connection, transaction, history, record, dialect);
-                adoptedNow = true;
             }
 
             var rows = SqliteSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName, dialect);
+            var adoptedBindings = rows.Any(static row => row.Kind == "adopted") ? bindings ?? new ExistingColumnMap() : null;
             var pending = history.PlanUpgrade(rows);
             if (pending.Count == 0)
             {
                 history.RequireCurrent(true, true, rows);
                 // An adoption at head applied nothing, so the baseline check above is all that ran: verify the whole model (foreign keys of
                 // tenant and company mode, indexes) before stamping, as after an upgrade. A mismatch throws and the transaction rolls back.
-                if (adoptedNow)
-                    VerifyModel(connection, transaction, model, dialect);
+                if (adoptedBindings is not null)
+                    VerifyModel(connection, transaction, model, dialect, adoptedBindings);
                 CheckCollationVersions(connection, transaction, model);
                 transaction.Commit();
                 return;
@@ -112,7 +111,7 @@ internal static class SqliteMigrationRunner
             }
 
             // Verify: the migrations must have produced the model, or nothing commits (migrations.md, Applying an upgrade, step 6).
-            VerifyModel(connection, transaction, model, dialect);
+            VerifyModel(connection, transaction, model, dialect, adoptedBindings);
             foreach (var (stream, version, hash) in history.Restamps(SqliteSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName, dialect)))
             {
                 Restamp(connection, transaction, history, stream, version, hash);
@@ -130,7 +129,8 @@ internal static class SqliteMigrationRunner
         }
     }
 
-    private static void VerifyModel(SqliteConnection connection, SqliteTransaction transaction, SchemaModel model, SqliteDialect dialect)
+    internal static void VerifyModel(SqliteConnection connection, SqliteTransaction transaction, SchemaModel model, SqliteDialect dialect,
+        ExistingColumnMap? bindings)
     {
         var tables = SqliteSchemaInitializer.TableNames(connection, transaction, dialect);
         var differences = new List<SpoSchemaDifference>();
@@ -140,7 +140,7 @@ internal static class SqliteMigrationRunner
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
             else
                 // In tenant mode the composite foreign keys are what keeps a reference inside its tenant, so they are compared too.
-                differences.AddRange(SqliteSchemaInitializer.Differences(connection, transaction, table, SpoSchemaMode.CheckOnly, dialect, SchemaForeignKeyCheck.Applies(model.Tables)));
+                differences.AddRange(SqliteSchemaInitializer.Differences(connection, transaction, table, SpoSchemaMode.CheckOnly, dialect, SchemaForeignKeyCheck.Applies(model.Tables), bindings));
         }
         SqliteSchemaInitializer.CollectViewDifferences(connection, transaction, model, dialect, differences);
         if (differences.Count > 0)

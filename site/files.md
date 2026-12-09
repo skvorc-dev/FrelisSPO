@@ -107,9 +107,9 @@ Space that removed content leaves inside a database file is given back by the da
 ## Reading, copying and deleting
 
 `OpenReadAsync` gives the content as a stream; a new file reads from what is waiting to be committed. `VerifyAsync` checks stored
-content against the row's length and SHA-256, and `VerifyOnRead()` checks while reading. Content kept in the database is read
-one piece at a time through the file's ObjectSpace, so such a stream is used on that ObjectSpace's thread and before it is
-disposed. A commit that removes a file row for good deletes its content after the commit (inside a transaction block, after the
+content against the row's length and SHA-256, and `VerifyOnRead()` checks while reading. The database store writes content in
+1 MiB rows, with a shorter final row when needed. It reads one piece at a time through the file's ObjectSpace. SQL Server uses
+a sequential reader for each piece. Use the stream on that ObjectSpace's thread and before disposing the ObjectSpace. A commit that removes a file row for good deletes its content after the commit (inside a transaction block, after the
 block's commit); a failure there is traced (`FileContentNotDeleted`) and leaves the content for the cleanup. A soft-deleted file
 keeps its content.
 

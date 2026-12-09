@@ -30,7 +30,7 @@ internal sealed partial class SpoObjectSpace
     // The columns a save stamps or the server owns: never sent, and a client value for one would be refused by the server.
     private static bool ServerOwned(EntityInfo info, int column)
     {
-        if (info.IsKeyColumn(column) || column == info.VersionColumn || column == info.CreatedColumn || column == info.ModifiedColumn
+        if (info.IsKeyColumn(column) || info.Table.Columns[column].IsDatabaseFilled || column == info.VersionColumn || column == info.CreatedColumn || column == info.ModifiedColumn
             || column == info.IsDeletedColumn || column == info.DeletedAtColumn || column == info.CreatedByColumn || column == info.ModifiedByColumn
             || column == info.DeletedByColumn || column == info.CreatedByIdColumn || column == info.ModifiedByIdColumn || column == info.DeletedByIdColumn)
             return true;
@@ -91,7 +91,7 @@ internal sealed partial class SpoObjectSpace
 
     // The fields the code set on the new object, AfterConstruction included; every other field has on the server the value the new object has
     // there too. A field the caller may not write is then refused only when the code set it, as locally (card P1.F26.20).
-    private List<SpoWireField> InsertFields(Tracked tracked)
+    private List<SpoWireField> InsertFields(Tracked tracked, Dictionary<SPOLiteObject, int>? pending)
     {
         var (info, entity) = (tracked.Info, tracked.Entity);
         var fields = new List<SpoWireField>(info.ColumnProperties.Count);
@@ -99,17 +99,17 @@ internal sealed partial class SpoObjectSpace
         for (var column = 0; column < info.ColumnProperties.Count; column++)
             if (info.ColumnProperties[column] is { } property && !ServerOwned(info, column) && info.IsChanged(entity, column)
                 && !(uploaded && FileOwnership.IsSetByServer(RootIdOf(info), property.Number)))
-                fields.Add(new SpoWireField(property.Number, WireValueOf(info, entity, column)));
+                fields.Add(new SpoWireField(property.Number, ChangeFieldValue(tracked, column, pending)));
         return fields;
     }
 
-    private List<SpoWireField> UpdateFields(Tracked tracked)
+    private List<SpoWireField> UpdateFields(Tracked tracked, Dictionary<SPOLiteObject, int>? pending)
     {
         var (info, entity) = (tracked.Info, tracked.Entity);
         var fields = new List<SpoWireField>();
         for (var column = 0; column < info.ColumnProperties.Count; column++)
             if (info.ColumnProperties[column] is { } property && !ServerOwned(info, column) && info.IsChanged(entity, column))
-                fields.Add(new SpoWireField(property.Number, WireValueOf(info, entity, column)));
+                fields.Add(new SpoWireField(property.Number, ChangeFieldValue(tracked, column, pending)));
         return fields;
     }
 
@@ -125,7 +125,7 @@ internal sealed partial class SpoObjectSpace
     private void RemoteDeletingAfter(Tracked tracked, Dictionary<int, (object? Stored, SpoWireValue Wire)> before) =>
         (remoteDeleting ??= [])[tracked] = (before, ChangedValues(tracked));
 
-    private static Dictionary<int, (object? Stored, SpoWireValue Wire)> ChangedValues(Tracked tracked)
+    private Dictionary<int, (object? Stored, SpoWireValue Wire)> ChangedValues(Tracked tracked)
     {
         var (info, entity) = (tracked.Info, tracked.Entity);
         var values = new Dictionary<int, (object? Stored, SpoWireValue Wire)>();
@@ -135,19 +135,22 @@ internal sealed partial class SpoObjectSpace
         return values;
     }
 
-    // A value to compare: a reference as its target's key.
-    private static object? Comparable(EntityInfo info, SPOLiteObject entity, int column) =>
-        info.ValueOf(entity, column) is var value && value is SPOLiteObject target ? target.SpoKeyObject : info.ToStored(column, value);
+    // A stored reference supplies its key. A pending one is identified by its attached object, since its key is still zero.
+    private object? Comparable(EntityInfo info, SPOLiteObject entity, int column) =>
+        PendingTarget(info, entity, column) ?? info.ToStored(column, info.ValueOf(entity, column));
+
+    private SPOLiteObject? PendingTarget(EntityInfo info, SPOLiteObject entity, int column) =>
+        pendingKeys is { Count: > 0 } && HeldTarget(info, entity, column) is { } target && IsKeyPending(target) ? target : null;
 
     private static bool Same(EntityInfo info, int column, object? a, object? b) =>
         info.ColumnProperties[column]!.ReferencedType is not null ? Equals(a, b) : info.SameValue(column, a, b);
 
     // The fields of a soft-delete entry: the changed ones, each that the client's run of a server-side deleting hook set (and nothing changed since)
     // as it was before the hook, or left out when the hook changed a field the code had not.
-    private List<SpoWireField> DeleteFields(Tracked tracked)
+    private List<SpoWireField> DeleteFields(Tracked tracked, Dictionary<SPOLiteObject, int>? pending)
     {
         if (remoteDeleting is null || !remoteDeleting.TryGetValue(tracked, out var around))
-            return UpdateFields(tracked);
+            return UpdateFields(tracked, pending);
         var (info, entity) = (tracked.Info, tracked.Entity);
         var fields = new List<SpoWireField>();
         for (var column = 0; column < info.ColumnProperties.Count; column++)
@@ -158,12 +161,26 @@ internal sealed partial class SpoObjectSpace
             var bySide = around.After.TryGetValue(column, out var after) && !(hadBefore && Same(info, column, before.Stored, after.Stored))
                 && Same(info, column, Comparable(info, entity, column), after.Stored);
             if (!bySide)
-                fields.Add(new SpoWireField(property.Number, WireValueOf(info, entity, column)));
+                fields.Add(new SpoWireField(property.Number, ChangeFieldValue(tracked, column, pending)));
             else if (hadBefore)
-                fields.Add(new SpoWireField(property.Number, before.Wire));
+                fields.Add(new SpoWireField(property.Number, before.Stored is SPOLiteObject target
+                    ? PendingReference(tracked, target, pending) : before.Wire));
         }
         return fields;
     }
+
+    private SpoWireValue ChangeFieldValue(Tracked tracked, int column, Dictionary<SPOLiteObject, int>? pending) =>
+        PendingTarget(tracked.Info, tracked.Entity, column) is { } target
+            ? PendingReference(tracked, target, pending)
+            : WireValueOf(tracked.Info, tracked.Entity, column);
+
+    private SpoWireValue PendingReference(Tracked owner, SPOLiteObject target, Dictionary<SPOLiteObject, int>? pending) =>
+        pending is not null && pending.TryGetValue(target, out var index)
+            ? SpoWireValue.FromPendingKey(index)
+            : throw KeyPendingNotSaved(owner.Entity, target);
+
+    private SpoWireValue ChangeKey(Tracked row, Dictionary<SPOLiteObject, int>? pending) =>
+        IsKeyPending(row) ? PendingReference(row, row.Entity, pending) : SpoWireValue.From(row.Key.ValueAt(0));
 
     // The version the row must still have: the one this object was loaded or last saved with (D-31); none without versioning.
     private static long? ExpectedVersion(Tracked tracked) =>
@@ -179,17 +196,22 @@ internal sealed partial class SpoObjectSpace
         var sent = new List<RemoteSent>();
 
         var orderedAdded = OrderedInserts(excluded is null && model.NonPersistentEntities.Count == 0 ? added : added.FindAll(static t => !t.SkipsDatabase), out _);
+        Dictionary<SPOLiteObject, int>? pendingKeysByIndex = null;
+        if (model.HasGeneratedKeys)
+            for (var index = 0; index < orderedAdded.Count; index++)
+                if (IsKeyPending(orderedAdded[index]))
+                    (pendingKeysByIndex ??= new(ReferenceEqualityComparer.Instance)).Add(orderedAdded[index].Entity, index);
         foreach (var tracked in orderedAdded)
         {
             RefuseSuppliedAudit(entries.Count, tracked, insert: true, softDelete: false);
             entries.Add(new SpoChangeInsert
             {
                 Entity = tracked.Info.Metadata.Id.Value,
-                Key = SpoWireValue.From(tracked.Key.ValueAt(0)),
+                Key = IsKeyPending(tracked) ? SpoWireValue.Null : ChangeKey(tracked, pendingKeysByIndex),
                 // Only a company the application chose (SetCompanyOf) travels; else the server takes the owner's or the current one.
                 Company = TryGetCompany(tracked.Entity, out var company) ? (Guid)company : null,
                 Upload = UploadOf(tracked.Entity),
-                Fields = InsertFields(tracked),
+                Fields = InsertFields(tracked, pendingKeysByIndex),
             });
             sent.Add(new RemoteSent(SpoChangeOperation.Added, tracked, null));
         }
@@ -216,17 +238,17 @@ internal sealed partial class SpoObjectSpace
                 if (tracked.PendingDelete)
                 {
                     // A soft delete: the changes the code made first travel with it, as a local soft delete writes them (card P1.F26.28).
-                    entries.Add(new SpoChangeDelete { Entity = id, Key = key, Version = version, Fields = DeleteFields(tracked) is { Count: > 0 } changed ? changed : null });
+                    entries.Add(new SpoChangeDelete { Entity = id, Key = key, Version = version, Fields = DeleteFields(tracked, pendingKeysByIndex) is { Count: > 0 } changed ? changed : null });
                     sent.Add(new RemoteSent(SpoChangeOperation.Deleted, tracked, null));
                 }
                 else if (tracked.PendingRestore)
                 {
-                    entries.Add(new SpoChangeRestore { Entity = id, Key = key, Version = version, Fields = UpdateFields(tracked) is { Count: > 0 } changed ? changed : null });
+                    entries.Add(new SpoChangeRestore { Entity = id, Key = key, Version = version, Fields = UpdateFields(tracked, pendingKeysByIndex) is { Count: > 0 } changed ? changed : null });
                     sent.Add(new RemoteSent(SpoChangeOperation.Restored, tracked, null));
                 }
                 else
                 {
-                    entries.Add(new SpoChangeUpdate { Entity = id, Key = key, Version = version, Fields = UpdateFields(tracked) });
+                    entries.Add(new SpoChangeUpdate { Entity = id, Key = key, Version = version, Fields = UpdateFields(tracked, pendingKeysByIndex) });
                     sent.Add(new RemoteSent(SpoChangeOperation.Updated, tracked, null));
                 }
             }
@@ -237,8 +259,8 @@ internal sealed partial class SpoObjectSpace
                 {
                     if (change.Added != pass || !TryTracked(change.First, out var first) || !TryTracked(change.Second, out var second) || first.SkipsDatabase || second.SkipsDatabase)
                         continue;
-                    var (id, key, association, target) = (first.Info.Metadata.Id.Value, SpoWireValue.From(first.Key.ValueAt(0)), change.Link.AssociationName,
-                        SpoWireValue.From(second.Key.ValueAt(0)));
+                    var (id, key, association, target) = (first.Info.Metadata.Id.Value, ChangeKey(first, pendingKeysByIndex), change.Link.AssociationName,
+                        ChangeKey(second, pendingKeysByIndex));
                     entries.Add(change.Added
                         ? new SpoChangeLink { Entity = id, Key = key, Association = association, Target = target }
                         : new SpoChangeUnlink { Entity = id, Key = key, Association = association, Target = target });
@@ -282,7 +304,7 @@ internal sealed partial class SpoObjectSpace
                 if (tracked is not null)
                 {
                     written.Add((tracked, null, operation));
-                    summary.Add(SpoChangeSummary.Of(tracked.Info.Metadata.ClrName, tracked.Key, operation));
+                    summary.Add(SpoChangeSummary.Of(tracked.Info.Metadata.ClrName, ResultKeyOf(tracked), operation));
                 }
             throw new SpoCommitUncertainException(summary, BuildResult(written, null, false), lost.InnerException ?? lost, set.RequestId);
         }
@@ -321,6 +343,8 @@ internal sealed partial class SpoObjectSpace
 
         var decoded = new List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)>(sent.Count);
         var changes = new List<SpoServerChangeEntry>();
+        List<(Tracked Tracked, object Key)>? generated = null;
+        HashSet<(string Identity, SpoKeyValue Key)>? generatedIdentities = null;
         List<(Tracked Tracked, SpoServerChangeEntry Values)>? softDeleted = null;
         List<(SPOLiteObject Entity, Guid Company)>? companies = null;
         List<LinkChangeSet.Change>? links = null;
@@ -338,6 +362,35 @@ internal sealed partial class SpoObjectSpace
                 continue;
             }
             var info = tracked.Info;
+            var key = tracked.Key;
+            var keyPending = IsKeyPending(tracked);
+            if (keyPending)
+            {
+                if (operation != SpoChangeOperation.Added)
+                    throw Invalid();
+                if (entry.Status == SpoRemoteEntryStatus.Unchanged)
+                {
+                    if (entry.Row is not null)
+                        throw Invalid();
+                    continue;
+                }
+                if (entry.Status == SpoRemoteEntryStatus.SavedHidden)
+                {
+                    if (entry.Row is not null)
+                        throw Invalid();
+                }
+                else
+                {
+                    var assigned = entry.Row is { } inserted ? RowKey(info, inserted) : throw Invalid();
+                    if (IsUnsetKey(assigned))
+                        throw Invalid();
+                    key = new SpoKeyValue(assigned);
+                    if (map.ContainsKey((info.Identity, key))
+                        || !(generatedIdentities ??= []).Add((info.Identity, key)))
+                        throw Invalid();
+                    (generated ??= []).Add((tracked, assigned));
+                }
+            }
             // Only a soft delete keeps its row, and so its version; a hard delete has none.
             var hasVersion = info.HasVersion && !(operation == SpoChangeOperation.Deleted && !info.HasSoftDelete);
             long? version = null;
@@ -348,7 +401,7 @@ internal sealed partial class SpoObjectSpace
             }
             else if (entry.Row is { } row)
             {
-                var (fields, withheld) = DecodeServerFields(info, row, tracked.Key);
+                var (fields, withheld) = DecodeServerFields(info, row, key);
                 // The company the server stamped on a saved insert (card P1.F26.35): kept, so GetCompanyOf needs no round trip afterwards.
                 if (operation == SpoChangeOperation.Added && entry.Status == SpoRemoteEntryStatus.Saved && row.Company is { } stamped)
                     (companies ??= []).Add((tracked.Entity, stamped));
@@ -356,13 +409,14 @@ internal sealed partial class SpoObjectSpace
                     version = row.Version ?? throw Invalid();
                 else if (row.Version is not null)
                     throw Invalid();
-                if (entry.Status == SpoRemoteEntryStatus.Saved && operation != SpoChangeOperation.Deleted && (fields.Count > 0 || version is not null || withheld is not null))
+                if (entry.Status == SpoRemoteEntryStatus.Saved && operation != SpoChangeOperation.Deleted
+                    && (keyPending || fields.Count > 0 || version is not null || withheld is not null))
                     changes.Add(new SpoServerChangeEntry(operation switch
                     {
                         SpoChangeOperation.Added => SpoServerChangeOperation.Inserted,
                         SpoChangeOperation.Restored => SpoServerChangeOperation.Restored,
                         _ => SpoServerChangeOperation.Updated,
-                    }, info.Metadata.Id.Value, tracked.Key, version, fields, -1) { Withheld = withheld });
+                    }, info.Metadata.Id.Value, key, version, fields, keyPending ? i : -1) { Withheld = withheld });
                 // A soft delete keeps its row: the flag, time, user and version the server stamped go onto the object before it leaves this
                 // ObjectSpace, as a local commit stamps them on it (card P1.F26.24).
                 else if (entry.Status == SpoRemoteEntryStatus.Saved && operation == SpoChangeOperation.Deleted && info.HasSoftDelete)
@@ -384,7 +438,7 @@ internal sealed partial class SpoObjectSpace
             var info = (row.Entity is { } id && id != Guid.Empty ? model.FindEntity(id) : null) ?? throw Invalid();
             var boxed = BoxRow(info, row, rejectDeleted: true, exactClass: true);
             var key = info.KeyOf(boxed);
-            if (map.ContainsKey((info.Identity, key)) || !createdKeys.Add((info.Identity, key)))
+            if (map.ContainsKey((info.Identity, key)) || generatedIdentities?.Contains((info.Identity, key)) == true || !createdKeys.Add((info.Identity, key)))
                 throw Invalid();
             var fields = new List<SpoServerFieldValue>(boxed.Count);
             List<int>? withheld = null;
@@ -406,6 +460,8 @@ internal sealed partial class SpoObjectSpace
         }
 
         // The whole answer is decoded and checked: only now is an object touched.
+        foreach (var (tracked, key) in generated ?? [])
+            AcceptGeneratedKey(tracked.Info, tracked.Entity, [key]);
         foreach (var (entity, company) in companies ?? [])
             CompaniesW.AddOrUpdate(entity, company);
         foreach (var (tracked, values) in softDeleted ?? [])

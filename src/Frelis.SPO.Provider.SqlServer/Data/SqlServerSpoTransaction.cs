@@ -136,7 +136,9 @@ internal sealed partial class SqlServerSpoTransaction(SqlTransaction inner, SqlS
             var keyParameters = new SqlParameter[table.PrimaryKeyColumns.Length + plan.CompanyParameters.Length];
             for (var i = 0; i < table.PrimaryKeyColumns.Length; i++)
             {
-                var parameter = new SqlParameter { ParameterName = plan.KeyParameters[i] };
+                var keyColumn = table.PrimaryKeyColumns[i];
+                var parameter = keyColumn.ExistingStorage is not null ? SqlServerParameters.Create(plan.KeyParameters[i], keyColumn, 0)
+                    : new SqlParameter { ParameterName = plan.KeyParameters[i] };
                 command.Parameters.Add(parameter);
                 keyParameters[i] = parameter;
             }

@@ -50,6 +50,8 @@ internal sealed record ServerAccepted(IReadOnlyList<ServerAcceptedEntry> Entries
 internal sealed partial class SpoObjectSpace
 {
     // One entry of the change set, checked and decoded: the class, the key, the field values as CLR values and, once read or created, its object.
+    private readonly record struct PendingRequestKey(int Index);
+
     private sealed class ApplyEntry(int index, SpoRemoteChange change, EntityInfo info, object key)
     {
         /// <summary>The content of the upload the entry names, until the new file takes it.</summary>
@@ -60,6 +62,8 @@ internal sealed partial class SpoObjectSpace
         public EntityInfo Info { get; } = info;
         public object KeyValue { get; } = key;
         public SpoKeyValue Key { get; } = new(key);
+        public bool IsPendingInsert => Change is SpoChangeInsert && KeyValue is PendingRequestKey;
+
         public List<(int Column, object? Value)>? Fields { get; set; }
         public Tracked? Tracked { get; set; }
 
@@ -143,6 +147,7 @@ internal sealed partial class SpoObjectSpace
                     BeginApplyCapture(capture, tracked.Entity);
 
             var run = new ServerApplyRun(entries, preCommit);
+            PreparePendingInserts(entries);
             foreach (var entry in entries)
                 await ApplyEntryAsync(async, entry, capture, run, ct);
 
@@ -183,7 +188,13 @@ internal sealed partial class SpoObjectSpace
             var info = model.FindEntity(change.Entity);
             if (info is null || info.KeyColumns.Count != 1 || !(change is SpoChangeInsert ? info.IsUsable : info.IsReadable))
                 throw EntryInvalid(index);
-            var key = change.Key.ToClr(info.PropertyAt(info.KeyColumns[0])) ?? throw EntryInvalid(index);
+            var key = change switch
+            {
+                SpoChangeInsert when info.Metadata.KeyGeneratedByDatabase => change.Key.IsNull
+                    ? new PendingRequestKey(index) : throw EntryInvalid(index),
+                SpoChangeLink or SpoChangeUnlink => DecodeLinkKey(change.Key, info, index),
+                _ => change.Key.ToClr(info.PropertyAt(info.KeyColumns[0])) ?? throw EntryInvalid(index),
+            };
             var entry = new ApplyEntry(index, change, info, key);
             switch (change)
             {
@@ -230,7 +241,7 @@ internal sealed partial class SpoObjectSpace
                         throw EntryInvalid(index);
                     entry.Link = schema;
                     entry.TargetInfo = second;
-                    entry.TargetKey = target.ToClr(second.PropertyAt(second.KeyColumns[0])) ?? throw EntryInvalid(index);
+                    entry.TargetKey = DecodeLinkKey(target, second, index);
                     if (!links.Add((association, entry.Key, entry.TargetKey)))
                         throw EntryInvalid(index);
                     break;
@@ -241,7 +252,64 @@ internal sealed partial class SpoObjectSpace
                 throw EntryInvalid(index); // one entry per row, as the client sends them
             entries.Add(entry);
         }
+        CheckPendingTargets(entries);
         return entries;
+    }
+
+    private static object DecodeLinkKey(SpoWireValue key, EntityInfo info, int index) =>
+        info.Metadata.KeyGeneratedByDatabase && key.PendingKeyIndex() is { } pending ? new PendingRequestKey(pending)
+            : key.ToClr(info.PropertyAt(info.KeyColumns[0])) ?? throw EntryInvalid(index);
+
+    private void CheckPendingTargets(List<ApplyEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            if (entry.Link is not null)
+            {
+                if (entry.KeyValue is PendingRequestKey owner)
+                    Check(owner, entry.Info, entry.Index);
+                if (entry.TargetKey is PendingRequestKey target)
+                    Check(target, entry.TargetInfo, entry.Index);
+            }
+            if (entry.Fields is not { } fields)
+                continue;
+            foreach (var (column, value) in fields)
+                if (value is PendingRequestKey field)
+                    {
+                    var type = entry.Info.PropertyAt(column).ReferencedType;
+                    Check(field, type is null ? null : model.FindEntity(type), entry.Index);
+                }
+        }
+
+        void Check(PendingRequestKey key, EntityInfo? expected, int index)
+        {
+            if ((uint)key.Index >= (uint)entries.Count || !entries[key.Index].IsPendingInsert
+                || expected is null || !model.ClassesOf(expected).Contains(entries[key.Index].Info))
+                throw EntryInvalid(index);
+        }
+    }
+
+    // Create the generated-key instances before assigning any pending references. Indices never take part in the identity map or reach SQL.
+    private void PreparePendingInserts(List<ApplyEntry> entries)
+    {
+        foreach (var entry in entries)
+            if (entry.IsPendingInsert)
+                entry.Tracked = TrackedOf(CreateCore(null, null, entry.Info));
+        foreach (var entry in entries)
+        {
+            if (entry.Link is not null)
+            {
+                if (entry.KeyValue is PendingRequestKey owner)
+                    entry.Owner = entries[owner.Index].Tracked!.Entity;
+                if (entry.TargetKey is PendingRequestKey target)
+                    entry.Target = entries[target.Index].Tracked!.Entity;
+            }
+            if (entry.Fields is not { } fields)
+                continue;
+            for (var i = 0; i < fields.Count; i++)
+                if (fields[i].Value is PendingRequestKey reference)
+                    fields[i] = (fields[i].Column, entries[reference.Index].Tracked!.Entity);
+        }
     }
 
     private static bool SetsOnlyNotVersioned(EntityInfo info, List<(int Column, object? Value)>? fields) =>
@@ -280,7 +348,10 @@ internal sealed partial class SpoObjectSpace
             // As locally (card P1.F26.28): the write gate's denial with the field-access reason, naming neither the field nor its value.
             if (grants is not null && grants.WriteDenied[column])
                 throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, SpoAccessDeniedException.FieldNotGranted);
-            decoded.Add((column, field.Value.ToClr(property)));
+            var value = model.HasGeneratedKeys && property.ReferencedType is { } target
+                && model.FindEntity(target) is { Metadata.KeyGeneratedByDatabase: true } && field.Value.PendingKeyIndex() is { } pending
+                ? new PendingRequestKey(pending) : field.Value.ToClr(property);
+            decoded.Add((column, value));
         }
         return decoded;
     }
@@ -297,7 +368,7 @@ internal sealed partial class SpoObjectSpace
         var wanted = new Dictionary<(EntityInfo Info, bool HideDeleted), List<object>>();
         void Want(EntityInfo info, object key, bool hideDeleted)
         {
-            if (inserted.Contains((info.Identity, new SpoKeyValue(key))))
+            if (key is PendingRequestKey || inserted.Contains((info.Identity, new SpoKeyValue(key))))
                 return;
             if (!wanted.TryGetValue((info, hideDeleted), out var keys))
                 wanted[(info, hideDeleted)] = keys = [];
@@ -380,7 +451,7 @@ internal sealed partial class SpoObjectSpace
         // A link end the set inserts is created later; null here, found again when the entry is applied.
         SPOLiteObject? FindLinkEnd(EntityInfo info, SpoKeyValue key)
         {
-            if (inserted.Contains((info.Identity, key)))
+            if (key.ValueAt(0) is PendingRequestKey || inserted.Contains((info.Identity, key)))
                 return null;
             return found.TryGetValue((info, true, key), out var end)
                 ? end
@@ -425,7 +496,7 @@ internal sealed partial class SpoObjectSpace
         {
             case SpoChangeInsert insert:
             {
-                var entity = CreateCore(null, entry.Key, entry.Info);
+                var entity = entry.Tracked?.Entity ?? CreateCore(null, entry.Key, entry.Info);
                 var tracked = TrackedOf(entity);
                 entry.Tracked = tracked;
                 run.Inserted.Add(tracked);
@@ -486,7 +557,7 @@ internal sealed partial class SpoObjectSpace
             }
             var stored = value;
             // A reference to an object this ObjectSpace tracks (one the set inserts) takes the object, so the insert order and the collections know it.
-            if (value is not null && property.ReferencedType is { } targetType && model.FindEntity(targetType) is { } target
+            if (value is not null and not SPOLiteObject && property.ReferencedType is { } targetType && model.FindEntity(targetType) is { } target
                 && map.TryGetValue((target.Identity, new SpoKeyValue(value)), out var known) && !known.Forgotten && targetType.IsInstanceOfType(known.Entity))
                 stored = known.Entity;
             property.SetValue!(entity, stored); // Safe: CheckFields refused a property without a setter.
@@ -563,7 +634,7 @@ internal sealed partial class SpoObjectSpace
         var slots = info.Slots(entity);
         var sent = new Dictionary<int, object?>(entry.Fields!.Count);
         foreach (var (column, value) in entry.Fields!)
-            sent[column] = info.ToStored(column, value);
+            sent[column] = value is SPOLiteObject ? value : info.ToStored(column, value);
         List<int>? kept = null;
         for (var column = 0; column < slots.Length; column++)
         {
@@ -571,7 +642,8 @@ internal sealed partial class SpoObjectSpace
             if (slot < 0 || !entity.SpoIsServerChanged(slot))
                 continue;
             if (sent.TryGetValue(column, out var client) && !entity.SpoIsNotGranted(slot) && !entity.SpoIsDelayedUnloaded(slot)
-                && info.SameValue(column, info.ToStored(column, info.ValueOf(entity, column)), client))
+                && (client is SPOLiteObject ? ReferenceEquals(HeldTarget(info, entity, column), client)
+                    : info.SameValue(column, info.ToStored(column, info.ValueOf(entity, column)), client)))
                 continue;
             (kept ??= []).Add(slot);
         }
@@ -600,17 +672,19 @@ internal sealed partial class SpoObjectSpace
             if (!entry.IsRow)
             {
                 answers.Add(new SpoRemoteEntryAnswer { Index = entry.Index, Status = entry.LinkChanged ? SpoRemoteEntryStatus.Saved : SpoRemoteEntryStatus.Unchanged });
-                accepted.Add(new ServerAcceptedEntry(entry.Index, id, entry.Key, entry.Operation, entry.LinkChanged));
+                var ownerKey = entry.KeyValue is PendingRequestKey && entry.Owner is { } owner ? ResultKeyOf(TrackedOf(owner)) : entry.Key;
+                accepted.Add(new ServerAcceptedEntry(entry.Index, id, ownerKey, entry.Operation, entry.LinkChanged));
                 continue;
             }
             var tracked = entry.Tracked!;
             if (!written.TryGetValue(tracked, out var row))
             {
                 answers.Add(new SpoRemoteEntryAnswer { Index = entry.Index, Status = SpoRemoteEntryStatus.Unchanged });
-                accepted.Add(new ServerAcceptedEntry(entry.Index, id, entry.Key, entry.Operation, false));
+                var unwrittenKey = ResultKeyOf(tracked);
+                accepted.Add(new ServerAcceptedEntry(entry.Index, id, unwrittenKey, entry.Operation, false));
                 continue;
             }
-            accepted.Add(new ServerAcceptedEntry(entry.Index, id, entry.Key, entry.Operation, true));
+            accepted.Add(new ServerAcceptedEntry(entry.Index, id, tracked.Key, entry.Operation, true));
             var info = tracked.Info;
             // A server hook changed a versioned property of an object the client read at an older version: the client did not see that row.
             if (entry.StaleVersion is not null && row.Version is not null)

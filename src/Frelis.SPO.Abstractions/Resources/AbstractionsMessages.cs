@@ -74,12 +74,31 @@ internal static class AbstractionsMessages
     internal static string SchemaMismatch(IReadOnlyList<SpoSchemaDifference> differences)
     {
         if (differences.Count == 1)
-            return SchemaMismatch(differences[0].Kind, differences[0].Table, differences[0].Index ?? differences[0].Column);
-        var named = differences.Take(NamedDifferences).Select(d => (d.Index ?? d.Column) is { } part ? $"{d.Kind} {d.Table}.{part}" : $"{d.Kind} {d.Table}").ToList();
+        {
+            var only = differences[0];
+            return only.ActualType is not null ? UnsupportedColumnType(only) : SchemaMismatch(only.Kind, only.Table, only.Index ?? only.Column);
+        }
+        var named = differences.Take(NamedDifferences).Select(d => d.ActualType is not null ? UnsupportedColumnType(d)
+            : d.Kind == SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns ? SchemaMismatch(d.Kind, d.Table, null)
+            : (d.Index ?? d.Column) is { } part ? $"{d.Kind} {d.Table}.{part}" : $"{d.Kind} {d.Table}").ToList();
         if (differences.Count > NamedDifferences)
-            named.Add(string.Format(CultureInfo.CurrentUICulture, Get("SchemaMismatchMore"), differences.Count - NamedDifferences));
+        {
+            var remaining = differences.Count - NamedDifferences;
+            var link = differences.FirstOrDefault(d => d.Kind == SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns);
+            if (link.Kind == SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns && !differences.Take(NamedDifferences).Contains(link))
+            {
+                named.Add(SchemaMismatch(link.Kind, link.Table, null));
+                remaining--;
+            }
+            if (remaining > 0)
+                named.Add(string.Format(CultureInfo.CurrentUICulture, Get("SchemaMismatchMore"), remaining));
+        }
         return string.Format(CultureInfo.CurrentUICulture, Get("SchemaMismatchMany"), differences.Count, string.Join("; ", named));
     }
+
+    private static string UnsupportedColumnType(SpoSchemaDifference difference) =>
+        string.Format(CultureInfo.CurrentUICulture, Get("SchemaUnsupportedColumnType"), difference.Table, difference.Column,
+            difference.ActualType, difference.AcceptedTypes);
 
     internal static string MigrationBelowOldestSupported(string stream, long version, long oldestSupported) =>
         string.Format(CultureInfo.CurrentUICulture, Get("MigrationStateBelowOldest"), stream, version, oldestSupported);

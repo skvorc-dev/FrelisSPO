@@ -25,7 +25,7 @@ internal static class SqlServerSchemaFingerprint
         "c.precision, '|', c.scale, '|', c.collation_name, '|', c.is_nullable, '|', c.default_object_id, '|', c.is_identity, '|', c.is_computed)), ';') " +
         "WITHIN GROUP (ORDER BY t.name, c.column_id)), 2) " +
         "FROM sys.objects t JOIN sys.columns c ON c.object_id = t.object_id " +
-        $"WHERE t.type IN ('U', 'V') AND t.schema_id = SCHEMA_ID({dialect.SchemaLiteral}) AND t.name IN (SELECT [value] FROM OPENJSON(@tables))";
+        $"WHERE t.type IN ('U', 'V') AND t.schema_id = SCHEMA_ID({dialect.SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read("@tables")})";
 
     /// <summary>Reads the fingerprint of the model's tables and views, or <see langword="null"/> when it cannot stand for the check.</summary>
     public static string? Read(SqlConnection connection, SqlTransaction? transaction, SchemaModel model, SpoSchemaMode mode, SqlServerDialect dialect)
@@ -38,7 +38,7 @@ internal static class SqlServerSchemaFingerprint
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = Sql(dialect);
-        command.Parameters.Add(new SqlParameter("@tables", System.Data.SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(tables) });
+        command.Parameters.Add(SqlServerCatalogNames.Bind("@tables", JsonSerializer.Serialize(tables)));
         using var reader = command.ExecuteReader();
         // A missing model table means the check fails or creates the schema; that state is never one to skip.
         if (!reader.Read() || reader.IsDBNull(0) || reader.IsDBNull(2) || reader.GetInt32(1) != tables.Length)

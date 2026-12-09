@@ -469,6 +469,32 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
         return true;
     }
 
+    /// <summary>Stores the value of a column the database fills (D-135), for generated code: a system write, with no change bit.</summary>
+    /// <typeparam name="T">The property type.</typeparam>
+    /// <param name="slot">The property's slot.</param>
+    /// <param name="propertyName">The property name, for the event.</param>
+    /// <param name="field">The backing field.</param>
+    /// <param name="value">What the database gave.</param>
+    /// <remarks><c>PropertyChanged</c> is raised for a real change, except while the object is loading.</remarks>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    protected void SpoStoreDatabaseValue<T>(int slot, string propertyName, ref T field, T value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        if (IsLoading)
+        {
+            field = value;
+            return;
+        }
+        if (SpoValueComparer<T>.Default.Equals(field, value))
+            return;
+        field = value;
+        SpoNoteSystemWrite(slot);
+        PropertyChanged?.Invoke(this, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)));
+    }
+
+    /// <summary>The not-granted marks of the object, to put back with <see cref="SpoSetNotGranted"/>; null for none.</summary>
+    internal ulong[]? SpoNotGrantedBits() => (state & State.NotGranted) != 0 && NotGrantedSlots.TryGetValue(this, out var bits) ? bits : null;
+
     // ---- Complex value types (D-131, card P1.F2b.12): one slot per member, so only the members that differ are tracked and written ----
 
     internal virtual bool TrySetGeneratedValueTypeProperty<T>(int slot, ref T field, T value, out bool changed)

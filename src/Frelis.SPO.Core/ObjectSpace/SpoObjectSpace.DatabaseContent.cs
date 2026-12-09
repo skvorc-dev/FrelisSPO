@@ -69,7 +69,15 @@ internal sealed partial class SpoObjectSpace
             where = new SpoAndPredicate(where, new SpoComparisonPredicate(columns[info.FindColumnByNumber(FilesModule.ContentSeqNumber)].Name, SpoComparisonOperator.Equal, at));
         var query = rowScope.Query(new SpoQuery(info.Table, where, [], null, null, [columns[column].Name]));
         TraceAs(Diagnostics.SpoTraceOperation.Query, info);
-        return async ? await connection.QueryAsync(query, ct).ConfigureAwait(false) : connection.Query(query);
+        if (seq is null)
+            return async ? await connection.QueryAsync(query, ct).ConfigureAwait(false) : connection.Query(query);
+
+        // A specified place has one row. Use the provider's streaming reader, which uses SequentialAccess on SQL Server.
+        if (!async)
+            return connection.Stream(query).FirstOrDefault() is { } first ? [first] : [];
+        await foreach (var piece in connection.StreamAsync(query, ct).ConfigureAwait(false))
+            return [piece];
+        return [];
     }
 
     // A file row that goes for good takes its pieces along, in the same transaction.

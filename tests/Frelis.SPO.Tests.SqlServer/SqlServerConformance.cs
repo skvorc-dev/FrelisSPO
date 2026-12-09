@@ -249,6 +249,8 @@ public sealed class MigrationRunnerTests(SqlServerFixture fixture) : Conformance
 [Collection(SchemaChangeCollection.Name)]
 public sealed class SchemaCheckAtFirstOpenTests(SqlServerFixture fixture) : Conformance.SchemaCheckAtFirstOpenTests(fixture), IClassFixture<SqlServerFixture>;
 [Collection(SchemaChangeCollection.Name)]
+public sealed class ExistingColumnTypeTests(SqlServerFixture fixture) : Conformance.ExistingColumnTypeTests(fixture), IClassFixture<SqlServerFixture>;
+
 public sealed class SchemaCheckOnlyTests(SqlServerFixture fixture) : Conformance.SchemaCheckOnlyTests(fixture), IClassFixture<SqlServerFixture>;
 
 // It listens to a meter in one test, so it runs beside no other class (see ProcessListenerCollection).

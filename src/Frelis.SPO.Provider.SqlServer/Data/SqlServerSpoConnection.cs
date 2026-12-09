@@ -23,7 +23,7 @@ namespace Frelis.SPO.Provider.SqlServer.Data;
 /// </remarks>
 internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider, SqlConnection? connection) : ISpoConnection, Frelis.SPO.Core.Data.IRawReadConnection, Frelis.SPO.Core.Data.IBulkConnection, Frelis.SPO.Core.Data.IRawWriteConnection, ISpoTracedConnection, Frelis.SPO.Core.Sql.ISqlDialectProvider,
     Frelis.SPO.Core.Data.ISpoSchemaToken, Frelis.SPO.Core.Migrations.IMigrationRepairConnection, Frelis.SPO.Core.Migrations.IMigrationStateConnection,
-    Frelis.SPO.Core.Migrations.IMigrationReplayConnection, Frelis.SPO.Core.Migrations.IUpdateTableConnection, Frelis.SPO.Core.Data.IReferrerProbeConnection, Frelis.SPO.Core.Data.IApplicationTransactionConnection, Frelis.SPO.Core.Data.IRowLockConnection
+    Frelis.SPO.Core.Migrations.IMigrationReplayConnection, Frelis.SPO.Core.Migrations.IUpdateTableConnection, Frelis.SPO.Core.Data.IReferrerProbeConnection, Frelis.SPO.Core.Data.IApplicationTransactionConnection, Frelis.SPO.Core.Data.IRowLockConnection, Frelis.SPO.Core.Data.IExistingColumnConnection
 {
     public Frelis.SPO.Core.Migrations.MigrationDatabaseState ReadMigrationState(SchemaModel model) =>
         Migrations.SqlServerMigrationRunner.ReadState(Connection, model, provider.Dialect);
@@ -95,6 +95,26 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         connection = provider.CreateDatabaseAndOpen();
     }
 
+    public Frelis.SPO.Core.Schema.ExistingColumnMap? ExistingColumns { get; set; }
+    public object? RowBindingIdentity => ExistingColumns is { IsEmpty: false } ? ExistingColumns : null;
+
+    private Frelis.SPO.Core.Sql.SqlRenderer? existingRenderer;
+
+    private Frelis.SPO.Core.Sql.SqlRenderer ActiveRenderer => ExistingColumns is { IsEmpty: false } columns
+        ? existingRenderer ??= Renderer.WithExistingColumns(columns)
+        : Renderer;
+
+    private SchemaColumn BoundColumn(SchemaTable table, SchemaColumn column, int ordinal = -1) =>
+        ExistingColumns?.Bind(table, column, ordinal) ?? column;
+
+
+    private Frelis.SPO.Core.Schema.ExistingColumnMap? BeginColumnCheck(SpoSchemaMode mode)
+    {
+        existingRenderer = null;
+        return ExistingColumns = mode is SpoSchemaMode.CheckOnly or SpoSchemaMode.Migrate or SpoSchemaMode.RequireCurrent
+            ? new Frelis.SPO.Core.Schema.ExistingColumnMap() : null;
+    }
+
     public void EnsureSchema(SchemaModel model, SpoSchemaMode mode)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -103,7 +123,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         Frelis.SPO.Core.Schema.SchemaIndexCheck.RequireIndexable(model, provider.Dialect, "SQL Server");
         SqlServerActivationChecks.CheckModel(model);
         EnsureDatabase(mode);
-        SqlServerSchemaInitializer.EnsureSchema(Connection, model, mode, provider.Dialect, ApplicationTransaction, Trace);
+        SqlServerSchemaInitializer.EnsureSchema(Connection, model, mode, provider.Dialect, ApplicationTransaction, Trace, BeginColumnCheck(mode));
     }
 
     public Task EnsureSchemaAsync(SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken)
@@ -115,7 +135,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         SqlServerActivationChecks.CheckModel(model);
         // Creating a missing database happens once in the life of a database; it runs on the caller's thread.
         EnsureDatabase(mode);
-        return SqlServerSchemaInitializer.EnsureSchemaAsync(Connection, model, mode, provider.Dialect, cancellationToken, ApplicationTransaction, Trace);
+        return SqlServerSchemaInitializer.EnsureSchemaAsync(Connection, model, mode, provider.Dialect, cancellationToken, ApplicationTransaction, Trace, BeginColumnCheck(mode));
     }
 
     // The server, the database and the schema, without a statement: the identity of what was checked (D-122). No identity while the
@@ -258,7 +278,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private async Task<IReadOnlyList<object?>?> ReadRowLockedCore(SchemaTable table, SpoKeyValue key, Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode mode, Frelis.SPO.Abstractions.ObjectSpace.SpoLockWait wait, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var statement = Renderer.ReadRow(SqlServerMatchLimit.Checked(table), StoredKey(table, key), mode, wait.IsNoWait);
+        var statement = ActiveRenderer.ReadRow(SqlServerMatchLimit.Checked(table), StoredKey(table, key), mode, wait.IsNoWait);
         long? own = mode == Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode.None || wait.IsNoWait || wait.Milliseconds == transactionLockWait ? null : wait.Milliseconds;
         if (own is not { } bound)
             return await ReadRowCore(table, statement, async, cancellationToken);
@@ -294,7 +314,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private Task<IReadOnlyList<object?>?> ReadRowCore(SchemaTable table, SpoKeyValue key, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
-        return ReadRowCore(table, Renderer.ReadRow(SqlServerMatchLimit.Checked(table), StoredKey(table, key)), async, cancellationToken);
+        return ReadRowCore(table, ActiveRenderer.ReadRow(SqlServerMatchLimit.Checked(table), StoredKey(table, key)), async, cancellationToken);
     }
 
     private async Task<IReadOnlyList<object?>?> ReadRowCore(SchemaTable table, Frelis.SPO.Core.Sql.SqlStatement statement, bool async, CancellationToken cancellationToken)
@@ -315,7 +335,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
                 traced?.FirstRow();
                 var row = new object?[table.Columns.Count];
                 for (var i = 0; i < row.Length; i++)
-                    row[i] = SqlServerValueConverter.FromStored(table.Columns[i], table.Name, reader, i);
+                    row[i] = SqlServerValueConverter.FromStored(BoundColumn(table, table.Columns[i], i), table.Name, reader, i);
                 traced?.Finish(1);
                 return row;
             }
@@ -347,8 +367,8 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     public IEnumerable<IReadOnlyList<object?>> Stream(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var command = Command(CurrentInner, Renderer.Select(SqlServerMatchLimit.Checked(query)));
-        var columns = SqlRenderer.SelectedColumns(query);
+        var command = Command(CurrentInner, ActiveRenderer.Select(SqlServerMatchLimit.Checked(query)));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         SqlDataReader reader;
         try
@@ -420,8 +440,8 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(query);
-        var command = Command(CurrentInner, Renderer.Select(SqlServerMatchLimit.Checked(query)));
-        var columns = SqlRenderer.SelectedColumns(query);
+        var command = Command(CurrentInner, ActiveRenderer.Select(SqlServerMatchLimit.Checked(query)));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         var count = 0;
         SqlDataReader? reader = null;
@@ -485,8 +505,8 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private async Task<IReadOnlyList<IReadOnlyList<object?>>> QueryCore(SpoQuery query, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Select(SqlServerMatchLimit.Checked(query)));
-        var columns = SqlRenderer.SelectedColumns(query);
+        using var command = Command(CurrentInner, ActiveRenderer.Select(SqlServerMatchLimit.Checked(query)));
+        var columns = ActiveRenderer.BoundSelectedColumns(query);
         var traced = Trace?.Start(command);
         SqlDataReader reader;
         try
@@ -540,7 +560,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         Func<IReadOnlyList<string>, IReadOnlyList<SchemaColumn>> columns, int? maxRows, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var command = Command(CurrentInner, Renderer.Raw(parts));
+        using var command = Command(CurrentInner, ActiveRenderer.Raw(parts));
         var traced = Trace?.Start(command);
         SqlDataReader reader;
         try
@@ -594,7 +614,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private async Task<long> CountCore(SpoQuery query, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Count(SqlServerMatchLimit.Checked(query)));
+        using var command = Command(CurrentInner, ActiveRenderer.Count(SqlServerMatchLimit.Checked(query)));
         var result = await ExecuteValueAsync(command, async, cancellationToken);
         return Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -611,7 +631,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private async Task<object?> AggregateCore(SpoQuery query, SpoAggregate aggregate, string column, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Aggregate(SqlServerMatchLimit.Checked(query), aggregate, column, out var schema));
+        using var command = Command(CurrentInner, ActiveRenderer.Aggregate(SqlServerMatchLimit.Checked(query), aggregate, column, out var schema));
         var traced = Trace?.Start(command);
         try
         {
@@ -660,7 +680,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
 
     public async ValueTask<int> ProbeAsync(bool async, IReadOnlyList<(SchemaTable Table, SpoPredicate Where)> probes, CancellationToken cancellationToken)
     {
-        using var command = Command(CurrentInner, Renderer.Probe(SqlServerMatchLimit.Checked(probes)));
+        using var command = Command(CurrentInner, ActiveRenderer.Probe(SqlServerMatchLimit.Checked(probes)));
         return Convert.ToInt32(await ExecuteValueAsync(command, async, cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -675,7 +695,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private async Task<bool> AnyCore(SpoQuery query, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var command = Command(CurrentInner, Renderer.Exists(SqlServerMatchLimit.Checked(query)));
+        using var command = Command(CurrentInner, ActiveRenderer.Exists(SqlServerMatchLimit.Checked(query)));
         var result = await ExecuteValueAsync(command, async, cancellationToken);
         return Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture) != 0;
     }
@@ -701,7 +721,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         for (var i = 0; i < stored.Length; i++)
             stored[i] = Bound(table, table.Columns[i], values[i], checkText: true);
 
-        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, Renderer.Insert(table, stored));
+        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, ActiveRenderer.Insert(table, stored));
         var traced = Trace?.Start(command);
         try
         {
@@ -747,7 +767,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         }
 
         // Without a version column the row is matched by key alone (an entity without versioning, D-77, D-110).
-        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, Renderer.Update(SqlServerMatchLimit.Checked(table), assignments, storedKey, version));
+        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, ActiveRenderer.Update(SqlServerMatchLimit.Checked(table), assignments, storedKey, version));
         var traced = Trace?.Start(command);
         try
         {
@@ -770,7 +790,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     }
 
     // The version column must be one of this table's columns; its name comes from the entity metadata.
-    private static (SchemaColumn Column, object Value)? StoredVersion(SchemaTable table, string? versionColumn, long? expectedVersion)
+    private (SchemaColumn Column, object Value)? StoredVersion(SchemaTable table, string? versionColumn, long? expectedVersion)
     {
         if (versionColumn is null)
             return null;
@@ -792,7 +812,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     {
         ArgumentNullException.ThrowIfNull(bulk);
         var affected = 0;
-        foreach (var statement in Renderer.Bulk(SqlServerMatchLimit.Checked(bulk)))
+        foreach (var statement in ActiveRenderer.Bulk(SqlServerMatchLimit.Checked(bulk)))
         {
             using var command = Command(((SqlServerSpoTransaction)transaction).Inner, statement);
             var traced = Trace?.Start(command);
@@ -825,7 +845,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private async Task<int> ExecuteRawCore(ISpoTransaction transaction, IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(parts);
-        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, Renderer.Raw(parts));
+        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, ActiveRenderer.Raw(parts));
         var traced = Trace?.Start(command);
         try
         {
@@ -862,7 +882,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         var storedKey = StoredKey(table, key);
         var version = StoredVersion(table, versionColumn, expectedVersion);
         // Without a version column the row is matched by key alone; with one, a row whose version moved on is not deleted (D-52).
-        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, Renderer.Delete(SqlServerMatchLimit.Checked(table), storedKey, version));
+        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, ActiveRenderer.Delete(SqlServerMatchLimit.Checked(table), storedKey, version));
         var traced = Trace?.Start(command);
         try
         {
@@ -928,7 +948,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
                 ?? throw new ArgumentException(SqlServerMessages.UnknownColumn(table.Name, request.Series[i].Column), nameof(request));
             series[i] = (column, Bound(table, column, request.Series[i].Value, checkText: false));
         }
-        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, Renderer.TakeNumbers(counters, key, counters.Columns[at + 3], (long)request.Count, table, number, series,
+        using var command = Command(((SqlServerSpoTransaction)transaction).Inner, ActiveRenderer.TakeNumbers(counters, key, counters.Columns[at + 3], (long)request.Count, table, number, series,
             request.Floor > 0 ? request.Floor : null, request.Exact, request.Tenant, request.Company));
         // Setting a counter that is already at or past the number changes no row: 0.
         return await ExecuteValueAsync(command, async, cancellationToken) is { } value and not DBNull ? Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) : 0;
@@ -956,7 +976,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     }
 
     // The key columns in key order with their stored values; the key must hold one value per column. Names come from the schema, never from the key.
-    private static (SchemaColumn Column, object Value)[] StoredKey(SchemaTable table, SpoKeyValue key)
+    private (SchemaColumn Column, object Value)[] StoredKey(SchemaTable table, SpoKeyValue key)
     {
         ArgumentNullException.ThrowIfNull(key);
         if (table.PrimaryKey.Count == 0)
@@ -966,7 +986,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         var stored = new (SchemaColumn Column, object Value)[key.Count];
         for (var i = 0; i < stored.Length; i++)
         {
-            var column = FindColumn(table, table.PrimaryKey[i])!;
+            var column = BoundColumn(table, FindColumn(table, table.PrimaryKey[i])!);
             stored[i] = (column, Bound(table, column, key.Values[i], checkText: false));
         }
         return stored;
@@ -995,8 +1015,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
 
     // A stored value with its column, so that the command gives the parameter the column's type and size (card P1.F12.3). A value
     // that is saved is checked against a bounded text column; a value that only looks a row up is not.
-    private static SqlServerBound Bound(SchemaTable table, SchemaColumn column, object? value, bool checkText)
+    private SqlServerBound Bound(SchemaTable table, SchemaColumn column, object? value, bool checkText)
     {
+        column = BoundColumn(table, column);
         var length = SqlServerParameters.TextLength(table, column);
         return new SqlServerBound(column, SqlServerValueConverter.ToStored(column, value, table.Name, checkText ? length : 0), length);
     }

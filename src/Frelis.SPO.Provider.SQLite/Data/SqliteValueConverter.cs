@@ -25,6 +25,8 @@ internal static class SqliteValueConverter
 
     public static object ToStored(SchemaColumn column, object? value, string table)
     {
+        if (column.ExistingStorage is { } storage)
+            return value is null ? DBNull.Value : ExistingColumnValues.Write(value, column, storage, table);
         if (value is null)
             return DBNull.Value;
         // D-135: the unknown time of a legacy-mapped class goes back as the NULL it was read from.
@@ -86,6 +88,8 @@ internal static class SqliteValueConverter
             return reader.IsDBNull(ordinal) ? 0L : (object)reader.GetInt64(ordinal);
         if (reader.IsDBNull(ordinal))
             return null;
+        if (column.ExistingStorage is { } storage)
+            return ExistingColumnValues.Read(reader, ordinal, column, storage, table);
         if (column.EnumFormat.IsText())
             return EnumFromStored(column, table, reader.GetString(ordinal));
         return column.StorageType switch

@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
+    <Project Path="src/Frelis.SPO.CodeFixes/Frelis.SPO.CodeFixes.csproj" />
     <Project Path="src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
     <Project Path="src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" />
     <Project Path="src/Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />

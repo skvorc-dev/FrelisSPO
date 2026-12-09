@@ -329,6 +329,10 @@ internal static class SchemaBuilder
             Collation = declaredCollation ?? effectiveDefault?.Name,
             CollationIgnoresCase = declaredCollation is not null ? property.CollationIgnoresCase : effectiveDefault?.IgnoreCase ?? false,
             IsLegacyAuditTime = legacyAuditTime,
+            IsDatabaseFilled = property.DatabaseValue is not null,
+            AcceptsExistingType = (!BaseFieldNumbers.IsSystem(number) || number == BaseFieldNumbers.Id)
+                && property.EnumUnderlyingType is null
+                && (property.ReferencedType is not null || property.ClrType != typeof(short) && property.ClrType != typeof(byte)),
         });
     }
 
@@ -400,6 +404,7 @@ internal static class SchemaBuilder
                     TenantColumn = tenant,
                     CompanyColumn = company,
                     CompanyMode = tables[i].CompanyMode,
+                    IsGeneratedLinkTable = true,
                     ForeignKeys =
                     [
                         new SchemaForeignKey([.. lead, firstColumn], tables[i].Name, ReferenceTarget(tables[i])) { Name = SchemaNames.ForeignKey(name, [.. lead, firstColumn], model.MaxIdentifierLength) },

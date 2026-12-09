@@ -10,6 +10,7 @@ using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Provider.SQLite;
+using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
 namespace Frelis.SPO.Tests.SQLite;
@@ -162,6 +163,28 @@ public sealed class ServerApplyTests : IDisposable
             ? await server.ApplyChangeSetAsync(true, sent, preCommit, default)
             : server.ApplyChangeSetAsync(false, sent, preCommit, default).AsTask().GetAwaiter().GetResult();
         return SpoWireJson.Read(SpoWireJson.Write(answer, SpoWireJsonContext.Default.SpoRemoteCommitAnswer), SpoWireJsonContext.Default.SpoRemoteCommitAnswer);
+    }
+
+    [Theory]
+    [InlineData(0)] // the referring row has the wrong type
+    [InlineData(2)] // no such entry
+    public async Task AnInvalidPendingReferenceIsRejectedBeforeRowsAreStaged(int index)
+    {
+        var trace = new RecordingTrace();
+        var model = new SpoModelBuilder().AddModule<DkReferenceModule>().UseTrace(trace).Build(new SqliteProvider());
+        using var server = Server(model);
+        trace.Clear();
+        var line = new SpoChangeInsert
+        {
+            Entity = Id(DkLine.SpoMetadata), Key = SpoWireValue.Null,
+            Fields = [new SpoWireField(Num(DkLine.SpoMetadata, nameof(DkLine.Order)), SpoWireValue.FromPendingKey(index))],
+        };
+        var order = new SpoChangeInsert { Entity = Id(DkOrder.SpoMetadata), Key = SpoWireValue.Null, Fields = [] };
+
+        await Assert.ThrowsAsync<SpoWireException>(() => Apply(server, Set(line, order)));
+
+        Assert.Empty(trace.Entries);
+        Assert.Empty(server.ModifiedObjects);
     }
 
     private static int[] Numbers(SpoRemoteRow row) => [.. row.Fields.Select(f => f.Number).Order()];
@@ -777,6 +800,53 @@ public sealed class ServerApplyTests : IDisposable
         Assert.Equal(("second!", "stamped second", 2L), (item.Echo, item.Stamp, item.Version));
         var stored = Read(item.Id)!;
         Assert.Equal(("second", "second!", "stamped second", 2L), (stored.Name, stored.Echo, stored.Stamp, stored.Version));
+    }
+
+    private sealed class DenyDatabaseEcho : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == DvNote.SpoMetadata.Id && field.ClrName == nameof(DvNote.Echo) && operation == SpoOperation.Read
+                ? SpoFieldGrant.Denied
+                : SpoFieldGrant.Granted;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemoteCommitReturnsTheFinalDatabaseValueOnlyWhenReadable(bool denied)
+    {
+        var builder = new SpoModelBuilder().AddModule<DvNoteModule>();
+        if (denied)
+            builder.UseFieldAccess(new DenyDatabaseEcho());
+        var serverModel = builder.Build(new SqliteProvider());
+        using (var setup = Server(serverModel))
+            db.Execute("""
+                CREATE TRIGGER "dv_note_echo" AFTER INSERT ON "DvNote" BEGIN
+                    UPDATE "DvNote" SET "Echo" = 'from trigger' WHERE "Id" = new."Id";
+                END
+                """);
+        var clientModel = new SpoModelBuilder().AddModule<DvNoteModule>().Define().BindRemote();
+        SpoRemoteCommitAnswer? result = null;
+        var remote = new ApplyingRemote(() => Server(serverModel), answer => result = answer);
+        await using var client = await SpoObjectSpace.OpenRemoteAsync(true, clientModel, remote, [], null, false, default);
+        var note = client.CreateObject<DvNote>();
+        note.Number = 4;
+        await client.CommitChangesAsync();
+
+        var row = Assert.Single(result!.Entries).Row!;
+        var number = Num(DvNote.SpoMetadata, nameof(DvNote.Echo));
+        if (denied)
+        {
+            Assert.DoesNotContain(number, Numbers(row));
+            Assert.Equal([number], row.Withheld);
+            Assert.Throws<SpoFieldNotGrantedException>(() => _ = note.Echo);
+        }
+        else
+        {
+            Assert.Equal("from trigger", Value(row, DvNote.SpoMetadata, nameof(DvNote.Echo)));
+            Assert.Equal("from trigger", note.Echo);
+        }
+        Assert.False(client.IsModified);
     }
 
     // ---- Card P1.F26.21: withheld fields in the answer and on the client ----

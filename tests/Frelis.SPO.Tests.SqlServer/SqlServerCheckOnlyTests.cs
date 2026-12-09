@@ -1,7 +1,9 @@
+using System.Data;
 using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Provider.SqlServer.Data;
+using Frelis.SPO.Provider.SqlServer.Schema;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
@@ -162,6 +164,71 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
 
         // DDL is transactional: the table created before the failing statement is gone again.
         Assert.Equal(0, db.Scalar($"SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'{db.Schema}')"));
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoSchemaMode.CheckOnly, false)]
+    [InlineData(SpoSchemaMode.CheckOnly, true)]
+    [InlineData(SpoSchemaMode.CreateOrCheck, false)]
+    [InlineData(SpoSchemaMode.CreateOrCheck, true)]
+    public async Task AnIncompleteCatalogIsRecheckedAfterTheCreatorCommits(SpoSchemaMode mode, bool useApplicationTransaction)
+    {
+        using var db = fixture.CreateDatabase();
+        var dialect = db.CreateProvider().Dialect;
+        SchemaColumn[] columns = [new("Id", SpoStorageType.Int32, false)];
+        var first = new SchemaTable("First", columns, ["Id"]);
+        var second = new SchemaTable("Second", columns, ["Id"]);
+        var model = new SchemaModel([first, second]);
+        db.Execute(dialect.RenderCreateTable(first));
+
+        // The visible prefix is stable until the test observes that the reader is waiting for the creator.
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        await using var writer = new SqlConnection(db.ConnectionString);
+        await using var check = new SqlConnection(db.ConnectionString);
+        await using var observer = new SqlConnection(db.ConnectionString);
+        await writer.OpenAsync(ct);
+        await check.OpenAsync(ct);
+        await observer.OpenAsync(ct);
+        await using var writing = (SqlTransaction)await writer.BeginTransactionAsync(ct);
+        await using var applicationTransaction = useApplicationTransaction ? (SqlTransaction)await check.BeginTransactionAsync(ct) : null;
+        await SqlServerSchemaInitializer.LockCreationCore(writer, writing, dialect, shared: false, async: true, ct);
+
+        await using var waiting = new SqlCommand("""
+            SELECT COUNT(*) FROM sys.dm_tran_locks
+            WHERE request_session_id = @reader AND resource_type = N'APPLICATION' AND request_status = N'WAIT'
+            """, observer);
+        waiting.Parameters.Add("@reader", SqlDbType.Int).Value = check.ServerProcessId;
+        var pending = SqlServerSchemaInitializer.EnsureSchemaAsync(check, model, mode, dialect, ct, applicationTransaction);
+        var observed = false;
+        try
+        {
+            while (!pending.IsCompleted && !observed)
+            {
+                observed = await waiting.ExecuteScalarAsync(ct) is int count && count != 0;
+                if (!observed)
+                    await Task.Delay(20, ct);
+            }
+            if (observed)
+            {
+                await using var finish = new SqlCommand(dialect.RenderCreateTable(second), writer, writing);
+                await finish.ExecuteNonQueryAsync(ct);
+                await writing.CommitAsync(ct);
+            }
+        }
+        finally
+        {
+            if (writing.Connection is not null)
+                await writing.RollbackAsync(CancellationToken.None);
+            await pending.WaitAsync(ct);
+        }
+        Assert.True(observed, "The incomplete catalog should wait for the in-flight schema creator.");
+        if (applicationTransaction is not null)
+        {
+            await using var lockMode = new SqlCommand("SELECT APPLOCK_MODE(N'public', @resource, N'Transaction')", check, applicationTransaction);
+            lockMode.Parameters.Add("@resource", SqlDbType.NVarChar, 255).Value = SqlServerSchemaInitializer.CreationLockResource(dialect);
+            Assert.Equal("NoLock", await lockMode.ExecuteScalarAsync(ct));
+        }
     }
 
     [ConformanceFact]

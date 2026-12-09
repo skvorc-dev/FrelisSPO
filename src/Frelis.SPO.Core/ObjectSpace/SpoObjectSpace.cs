@@ -1,3 +1,4 @@
+using Frelis.SPO.Core.Schema;
 using System.Diagnostics;
 using System.Globalization;
 using Frelis.SPO.Abstractions.Data;
@@ -339,10 +340,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, CoreMessages.ObjectSpaceEntityNotInModel(type?.Name ?? info.Metadata.ClrName));
             if (info.Metadata.KeyGeneratedByDatabase)
             {
-                // D-135, card P1.F20.2a: the database gives the key; and a nested ObjectSpace or a middle tier cannot carry a pending one yet.
+                // D-135: the database gives the key. A pending object may belong to a local or a remote root ObjectSpace.
                 if (key is not null)
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.GeneratedKeyAssigned, CoreMessages.ObjectSpaceGeneratedKeyAssigned(info.Metadata.ClrName));
-                if (parent is not null || remote is not null)
+                if (parent is not null)
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.KeyPendingNotSupported, CoreMessages.ObjectSpaceKeyPendingNotSupported(info.Metadata.ClrName));
             }
             if (key is not null)
@@ -1205,7 +1206,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     /// </remarks>
     private SpoRowTable? WriteRowsOf(EntityInfo info) =>
         // D-135: the values of a legacy marker are the commit's to give, which the boxed way does.
-        rowConnection is not null && info.HasRowAccess && info.ProtectedFileNameColumn < 0 && !info.HasLegacyColumn && !rowScope.RestrictsWrites(info) ? info.RowsFor(rowConnection) : null;
+        rowConnection is not null && info.HasRowAccess && info.ProtectedFileNameColumn < 0 && !info.WritesRowByRow && !rowScope.RestrictsWrites(info) ? info.RowsFor(rowConnection) : null;
 
     /// <summary>The table bound for typed row access of a read or an insert (cards P1.F6.3b, P1.F6.3c), or null when the connection or the entity has none and boxed rows are used.</summary>
     /// <remarks>
@@ -1702,7 +1703,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // scope only, never on a value, so a hit renders no SQL. In verify mode a hit is also rendered cold and compared.
     private StatementCacheEntry? CachedReadByKey(EntityInfo info, SpoRowTable rows, SpoKeyValue scoped, SchemaTable? keyed = null)
     {
-        if (model.StatementCache is not { } cache)
+        if (model.StatementCache is not { } cache || rowConnection?.RowBindingIdentity is ExistingColumnMap { NeedsCustomStatements: true })
             return null;
         // Card P1.F6.3b: a keyed read behind a query filter renders it cold each time. The shape key lifts the filter's constants, but the cached
         // entry binds only the key's values, so another scope's constants would be missing; the read is typed all the same.
@@ -1887,6 +1888,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             throw SpoObjectSpaceException.AllTenantsReadOnlyError();
         }
         List<SystemFieldRestore>? restore = null;
+        List<DatabaseRead>? databaseReads = null;
         List<AssignedNumber>? numbers = null; // the sequential numbers this commit set, to take them off again when it fails (D-87)
         var committed = false;
         var uncertain = false;
@@ -2082,7 +2084,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
                         CheckByLengths(info, entity);
                         // D-135: a generated key is read back row by row, and a legacy column is written the boxed way: neither is batched.
-                        if (batching && !info.Metadata.KeyGeneratedByDatabase && !info.HasLegacyColumn && (ReferenceEquals(runInfo, info) || TypedRowsOf(info) is not null || LevelsBatchable(info)))
+                        if (batching && !info.Metadata.KeyGeneratedByDatabase && !info.WritesRowByRow && (ReferenceEquals(runInfo, info) || TypedRowsOf(info) is not null || LevelsBatchable(info)))
                         {
                             if (run is not null && !ReferenceEquals(runInfo, info))
                             {
@@ -2110,6 +2112,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                                 await InsertRowAsync(async, transaction, info, entity, ct);
                             else
                                 await InsertRowBoxedAsync(async, transaction, info, entity, ct, emptied);
+                            if (info.DatabaseColumns.Length > 0)
+                                await ReadDatabaseValuesAsync(async, info, tracked, inserted: true, databaseReads ??= [], ct);
                         }
                         catch (Exception ex) when (MapViolation(ex, info) is { } violation)
                         {
@@ -2153,6 +2157,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                             if (affected == 0)
                                 throw new SpoObjectSpaceException(
                                     SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(info.Metadata.ClrName), tracked.Key);
+                            if (info.DatabaseColumns.Length > 0)
+                                await ReadDatabaseValuesAsync(async, info, tracked, inserted: false, databaseReads ??= [], ct);
                         }
                     }
 
@@ -2253,7 +2259,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                                 columns.Clear();
                             for (var i = 0; i < columnCount; i++)
                             {
-                                if (info.IsKeyColumn(i))
+                                if (info.IsKeyColumn(i) || info.Table.Columns[i].IsDatabaseFilled)
                                     continue;
                                 if (i == info.VersionColumn || info.IsChanged(entity, i) || IsStamped(info, moved, i) || IsSealed(entity, i))
                                     columns.Add(i);
@@ -2299,6 +2305,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                             {
                                 throw violation;
                             }
+                            if (affected != 0 && info.DatabaseColumns.Length > 0)
+                                await ReadDatabaseValuesAsync(async, info, tracked, inserted: false, databaseReads ??= [], ct);
                             if (affected == 0)
                                 throw info.HasVersion
                                     ? new SpoConcurrencyException(info.Metadata.ClrName, tracked.Key, entity)
@@ -2481,8 +2489,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 if (!model.TransientRetry.CanRetry(retries, delay, RetryTimeLeft(retryStarted)))
                     throw;
                 retries++;
-                UndoCommitAttempt(restore, numbers);
-                (restore, numbers, writtenLinks, result, phase) = (null, null, null, SpoCommitResult.Empty, SpoCommitPhase.Server);
+                UndoCommitAttempt(restore, numbers, databaseReads);
+                (restore, numbers, databaseReads, writtenLinks, result, phase) = (null, null, null, null, SpoCommitResult.Empty, SpoCommitPhase.Server);
                 pending.Clear();
                 await BeginNextCommitAttemptAsync(async, transient, retries, delay, traceSink, ct);
             }
@@ -2501,7 +2509,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             }
             if (block is { } writing)
             {
-                NoteWritten(writing, pending, restore, writtenLinks, numbers);
+                NoteWritten(writing, pending, restore, writtenLinks, numbers, databaseReads);
                 NoteServerCreated(pending);
             }
             else
@@ -2520,6 +2528,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         (left ??= []).Add(tracked);
                     LeaveCollections(tracked); // a committed delete takes the child out of its owner's loaded collection (D-83)
                     Ungroup(tracked);
+                    pendingKeys?.Remove(tracked.Entity); // a read-denied generated key was never sent to this client
                     map.Remove((tracked.Info.Identity, tracked.Key)); // a later GetObjectByKey reads the row and finds it hidden or gone
                     tracked.Entity.SpoDetach();
                 }
@@ -2571,6 +2580,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // D-135: so did the generated keys. After an uncertain commit nothing in memory is used again, and they stay.
             if (!uncertain)
                 RestoreGeneratedKeys();
+            if (!uncertain && databaseReads is not null)
+                RestoreDatabaseReads(databaseReads);
             // D-87: the counter went back with the transaction, so the numbers leave the objects as well.
             if (numbers is { Count: > 0 })
                 RestoreNumbers(numbers);
@@ -2697,7 +2708,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private ValueTask InsertRowAsync(bool async, ISpoTransaction transaction, EntityInfo info, SPOLiteObject entity, CancellationToken ct)
     {
         // D-135: a generated key comes back from the insert, and a legacy column is written, the boxed way.
-        if (!info.Metadata.KeyGeneratedByDatabase && !info.HasLegacyColumn && TypedRowsOf(info) is { } rows)
+        if (!info.Metadata.KeyGeneratedByDatabase && !info.WritesRowByRow && TypedRowsOf(info) is { } rows)
         {
             if (info.CompanySlot >= 0)
                 return InsertCompanyRowAsync(async, transaction, info, entity, rows, ct);
@@ -2784,6 +2795,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             values[info.VersionColumn] = info.FirstVersion;
         if (info.HasDeleteMarker)
             values[info.IsDeletedColumn] = MarkerValue(values[info.IsDeletedColumn]);
+        // D-135: no statement names these; what the object holds for them is not even converted.
+        foreach (var column in info.DatabaseColumns)
+            values[column] = null;
         return values;
     }
 

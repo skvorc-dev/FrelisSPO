@@ -10,5 +10,6 @@
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Generators" />
+    <InternalsVisibleTo Include="Frelis.SPO.CodeFixes" />
   </ItemGroup>
 </Project>

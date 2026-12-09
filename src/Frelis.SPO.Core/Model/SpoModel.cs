@@ -31,7 +31,7 @@ public sealed partial class SpoModel
     // the full check and later opens run no schema statement. With CheckSchemaOnEveryOpen the key is the provider's schema token and the
     // mode (ISpoSchemaToken, D-117), read at every open. Bounded so that a host with very many databases cannot grow it without limit;
     // clearing it only means the next opens check again.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Database, SpoSchemaMode Mode), byte> checkedSchemas = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Database, SpoSchemaMode Mode), ExistingColumnMap?> checkedSchemas = new();
     private const int MaxCheckedSchemas = 4096;
 
     /// <summary>The number of databases (or, with the per-open check, schema tokens) this model has checked; for the tests.</summary>
@@ -1252,11 +1252,11 @@ public sealed partial class SpoModel
         }
 
         var database = tokens?.DatabaseIdentity(mode);
-        if (database is not null && checkedSchemas.ContainsKey((database, mode)))
+        if (database is not null && UseCheckedSchema(connection, database, mode))
             return;
         EnsureSchemaAndForget(connection, mode);
         if (database is not null)
-            Remember(database, mode);
+            Remember(connection, database, mode);
     }
 
     // The per-open check (D-117, opt-in since D-122): a provider token that was seen around a successful check with the same mode skips
@@ -1265,12 +1265,12 @@ public sealed partial class SpoModel
     private void EnsureSchemaByToken(ISpoConnection connection, ISpoSchemaToken? tokens, SpoSchemaMode mode)
     {
         var before = tokens?.ReadSchemaToken(schema, mode);
-        if (before is not null && checkedSchemas.ContainsKey((before, mode)))
+        if (before is not null && UseCheckedSchema(connection, before, mode))
             return;
         EnsureSchemaAndForget(connection, mode);
         if (before is null || tokens?.ReadSchemaToken(schema, mode) is not { } after || !string.Equals(before, after, StringComparison.Ordinal))
             return;
-        Remember(after, mode);
+        Remember(connection, after, mode);
     }
 
     // The async twin of EnsureSchemaOnce for a data layer (P1.F9.1b): the full check runs with EnsureSchemaAsync. The per-open schema
@@ -1281,21 +1281,21 @@ public sealed partial class SpoModel
         if (ChecksAtEveryOpen)
         {
             var before = tokens?.ReadSchemaToken(schema, mode);
-            if (before is not null && checkedSchemas.ContainsKey((before, mode)))
+            if (before is not null && UseCheckedSchema(connection, before, mode))
                 return;
             await EnsureSchemaAndForgetAsync(connection, mode, cancellationToken).ConfigureAwait(false);
             if (before is null || tokens?.ReadSchemaToken(schema, mode) is not { } after || !string.Equals(before, after, StringComparison.Ordinal))
                 return;
-            Remember(after, mode);
+            Remember(connection, after, mode);
             return;
         }
 
         var database = tokens?.DatabaseIdentity(mode);
-        if (database is not null && checkedSchemas.ContainsKey((database, mode)))
+        if (database is not null && UseCheckedSchema(connection, database, mode))
             return;
         await EnsureSchemaAndForgetAsync(connection, mode, cancellationToken).ConfigureAwait(false);
         if (database is not null)
-            Remember(database, mode);
+            Remember(connection, database, mode);
     }
 
     /// <summary>Prepares a connection a data layer opened: attaches the trace and checks the schema in the model's mode, once per database (D-122).</summary>
@@ -1470,11 +1470,20 @@ public sealed partial class SpoModel
         }
     }
 
-    private void Remember(string key, SpoSchemaMode mode)
+    private bool UseCheckedSchema(ISpoConnection connection, string key, SpoSchemaMode mode)
+    {
+        if (!checkedSchemas.TryGetValue((key, mode), out var columns))
+            return false;
+        if (connection is IExistingColumnConnection typed)
+            typed.ExistingColumns = columns;
+        return true;
+    }
+
+    private void Remember(ISpoConnection connection, string key, SpoSchemaMode mode)
     {
         if (checkedSchemas.Count >= MaxCheckedSchemas)
             checkedSchemas.Clear();
-        checkedSchemas.TryAdd((key, mode), 0);
+        checkedSchemas.TryAdd((key, mode), (connection as IExistingColumnConnection)?.ExistingColumns);
     }
 
     private ISpoConnection Open(string? connectionString)

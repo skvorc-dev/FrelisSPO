@@ -38,6 +38,9 @@ code; a real application uses its own user store.
 
 ## What the client shows
 
+The client opens a remote ObjectSpace from its scoped factory. If you run several operations in parallel, open and
+dispose a separate ObjectSpace for each operation. Each one uses the same bound client model.
+
 Output of one run (the ids, the numbers and the token length differ):
 
 ```text

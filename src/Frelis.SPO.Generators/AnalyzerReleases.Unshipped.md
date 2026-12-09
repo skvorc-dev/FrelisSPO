@@ -157,6 +157,8 @@ SPO0182 | Frelis.SPO | Error | [SpoDatabaseKey] on a class whose key is not an i
 SPO0183 | Frelis.SPO | Error | A legacy column name of [SpoLegacyColumns] is not an identifier
 SPO0184 | Frelis.SPO | Error | A legacy delete marker on a class that switches soft delete off
 SPO0185 | Frelis.SPO | Error | A legacy lock counter on a class that switches versioning off
+SPO0186 | Frelis.SPO | Error | [SpoDatabaseValue] on Id, a reference, a sequential, delayed or protected property, a value type, or a class that stores nothing of its own
+SPO0187 | Frelis.SPO | Error | [SpoDatabaseValue] on a property that is not a guarded get-only property with [SpoField]
 SPO0188 | Frelis.SPO | Error | [SpoNotVersioned] on a system property
 SPO0189 | Frelis.SPO | Error | [SpoNotVersioned] on a property that is not a stored field
 SPO0190 | Frelis.SPO | Error | A [SpoDelayed] group with one member

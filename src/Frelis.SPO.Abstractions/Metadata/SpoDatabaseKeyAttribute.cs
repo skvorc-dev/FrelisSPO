@@ -15,7 +15,8 @@ namespace Frelis.SPO.Abstractions.Metadata;
 /// <c>GetObjectByKey</c> with 0 finds nothing. A reference to a new object holds the object, and its row is written after the object's; an
 /// optional reference of a cycle is set behind the inserts, and a cycle of required references is refused (SPO1500). Inside a transaction
 /// block an inner commit gives the key and a rollback takes it back. The target has to be inserted by the same commit or earlier (SPO1501).
-/// Not supported yet: creating one in a nested ObjectSpace or a middle-tier client (SPO1498). SQL Server cannot
+/// A nested ObjectSpace refuses creation (SPO1498). A middle-tier client receives the key after a readable
+/// insert commits. SQL Server cannot
 /// activate a model with such a class, and SQLite cannot in tenant mode. A migration cannot yet create, add or remove a generated key.
 /// The value is read at compile time, never by reflection at runtime.
 /// </para>

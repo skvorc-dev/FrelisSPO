@@ -31,6 +31,7 @@
     <ProjectReference Include="../Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
     <!-- Built with the package, but not referenced: the generator ships inside this package as an analyzer (D-54). -->
     <ProjectReference Include="../Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Frelis.SPO.CodeFixes/Frelis.SPO.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
@@ -43,6 +44,14 @@
     <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/hr/Frelis.SPO.Generators.resources.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs/hr" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/es/Frelis.SPO.Generators.resources.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/es" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.CodeFixes/bin/$(Configuration)/netstandard2.0/Frelis.SPO.CodeFixes.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.CodeFixes/bin/$(Configuration)/netstandard2.0/de/Frelis.SPO.CodeFixes.resources.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/de" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.CodeFixes/bin/$(Configuration)/netstandard2.0/hr/Frelis.SPO.CodeFixes.resources.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/hr" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.CodeFixes/bin/$(Configuration)/netstandard2.0/es/Frelis.SPO.CodeFixes.resources.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs/es" Visible="false" />
     <!-- The id registry's build wiring (card P1.F2c-2.1a): imported by every project that references this package. -->
     <None Include="$(MSBuildThisFileDirectory)../../build/Frelis.SPO.Core.props" Pack="true" PackagePath="build" Visible="false" />

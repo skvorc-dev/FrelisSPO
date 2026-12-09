@@ -23,6 +23,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (Guid)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return SqlServerGuids.FromStored(_reader!.GetGuid(o));
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -49,6 +51,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (int)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetInt32(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -62,6 +66,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (long)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetInt64(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -101,6 +107,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (decimal)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetDecimal(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -114,6 +122,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (bool)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetBoolean(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -140,6 +150,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (DateTime)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return DateTime.SpecifyKind(_reader!.GetDateTime(o), DateTimeKind.Utc);
         }
         catch (Exception ex) when (IsNullRead(ex, o))
@@ -192,6 +204,8 @@ internal sealed class SqlServerRowReader(SqlServerRowBinding binding) : ISpoRowR
         var o = binding.Ordinals[slot];
         try
         {
+            if (binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+                return (string)ExistingColumnValues.Read(_reader!, binding.Ordinals[slot], existing, storage, binding.Table);
             return _reader!.GetString(o);
         }
         catch (Exception ex) when (IsNullRead(ex, o))

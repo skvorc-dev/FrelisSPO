@@ -144,4 +144,7 @@ public sealed class PropertyMetadata
     /// <summary>Whether a change of this property alone moves no row version (<see cref="SpoNotVersionedAttribute"/>, D-183).</summary>
     /// <remarks>Set by the generator. Experimental (D-64).</remarks>
     public bool IsNotVersioned { get; init; }
+
+    /// <summary>Set when the database fills the column (<c>[SpoDatabaseValue]</c>, D-135): when it is read back. Experimental (D-64).</summary>
+    public SpoDatabaseValueOn? DatabaseValue { get; init; }
 }

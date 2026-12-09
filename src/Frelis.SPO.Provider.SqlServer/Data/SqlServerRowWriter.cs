@@ -77,6 +77,11 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         Column(slot, SpoStorageType.Guid);
         parameter.Value = SqlServerGuids.ToStored(value);
     }
@@ -97,6 +102,11 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         var column = Column(slot, SpoStorageType.Decimal);
         // D-67: decimal(p, s) would round a value with too many fraction digits, so the declared size is checked and a value that does not fit is rejected.
         DecimalStorage.Validate(column, value, _binding.Table);
@@ -107,6 +117,11 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         Column(slot, SpoStorageType.Boolean);
         parameter.Value = value;
     }
@@ -115,6 +130,11 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         var column = Column(slot, SpoStorageType.DateTime);
         if (value.Kind != DateTimeKind.Utc)
             throw SpoValueException.DateTimeNotUtc(_binding.Table, column.Name);
@@ -158,6 +178,11 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         var column = Column(slot, SpoStorageType.String);
         if (value.Contains('\0'))
             throw SpoValueException.TextContainsNul(_binding.Table, column.Name);
@@ -205,6 +230,11 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        {
+            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            return;
+        }
         if (Column(slot, null).StorageType == SpoStorageType.Int64)
             parameter.Value = value;
         else

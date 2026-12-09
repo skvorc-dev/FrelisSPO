@@ -22,6 +22,8 @@ internal readonly struct SpoWireValue
     internal const string DateOnlyFormat = "yyyy-MM-dd";
     internal const string TimeOnlyFormat = "HH:mm:ss.FFFFFFF";
 
+    private const string PendingKeyPrefix = "pending:";
+
     private readonly object? raw;
 
     private SpoWireValue(object? raw) => this.raw = raw;
@@ -34,6 +36,17 @@ internal readonly struct SpoWireValue
 
     /// <summary>A value made from a CLR value; its form is checked when it is written.</summary>
     public static SpoWireValue From(object? value) => new(value is JsonElement { ValueKind: JsonValueKind.Null } ? null : value);
+
+    internal static SpoWireValue FromPendingKey(int index) => From(PendingKeyPrefix + index.ToString(CultureInfo.InvariantCulture));
+
+    // Only numeric generated-key slots in a change set interpret this prefix. Normal decoding still reads a scalar of the slot type.
+    internal int? PendingKeyIndex()
+    {
+        var value = raw is JsonElement { ValueKind: JsonValueKind.String } element ? element.GetString() : raw as string;
+        return value is not null && value.StartsWith(PendingKeyPrefix, StringComparison.Ordinal)
+            && int.TryParse(value.AsSpan(PendingKeyPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var index)
+            ? index : null;
+    }
 
     internal static SpoWireValue FromJson(JsonElement element) => new(element.ValueKind == JsonValueKind.Null ? null : element);
 

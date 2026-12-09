@@ -586,6 +586,7 @@ const Frelis.SPO.Core.Model.SpoModelException.DeleteMarkerNotSupported = "SPO150
 Frelis.SPO.Core.Model.SpoModelBuilder.UseSchema(string! schema) -> Frelis.SPO.Core.Model.SpoModelBuilder!
 Frelis.SPO.Core.Model.SpoModelBuilder.UseLegacyColumns(string? softDeleteMarker = null, string? lockCounter = null) -> Frelis.SPO.Core.Model.SpoModelBuilder!
 const Frelis.SPO.Core.Model.SpoModelException.LockCounterNotSupported = "SPO1504" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.DatabaseValueNotSupported = "SPO1507" -> string!
 Frelis.SPO.Core.Diagnostics.SpoActivities
 const Frelis.SPO.Core.Diagnostics.SpoActivities.SourceName = "Frelis.SPO" -> string!
 Frelis.SPO.Core.Diagnostics.SpoStatementSpans
@@ -693,3 +694,4 @@ Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.SpoQueryFunctionRegistration(
 Frelis.SPO.Core.Query.SpoQueryFunctions
 static Frelis.SPO.Core.Query.SpoQueryFunctions.Aggregate<TResult, TChild>(System.Collections.Generic.IEnumerable<TChild>! children, string! name, System.Func<TChild, object?[]!>! operands) -> TResult
 static Frelis.SPO.Core.Query.SpoQueryFunctions.Call<TResult>(string! name, params object?[]! operands) -> TResult
+const Frelis.SPO.Core.Data.SpoValueException.ValueOutsideColumnRangeCode = "SPO1506" -> string!

@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Schema;
 
 namespace Frelis.SPO.Core.Migrations;
 
@@ -67,7 +68,7 @@ internal static class BaselineSchema
             var lead = Lead(linkCompany);
             tables.Add(new SchemaTable(QualifiedName.Prefixed(tablePrefix, link.Table), [.. lead, .. columns], [.. lead.Select(static c => c.Name), link.FirstColumn, link.SecondColumn])
             {
-                TenantColumn = tenantName, CompanyColumn = linkCompany ? companyName : null, CompanyMode = snapshot.CompanyMode,
+                TenantColumn = tenantName, CompanyColumn = linkCompany ? companyName : null, CompanyMode = snapshot.CompanyMode, IsGeneratedLinkTable = true,
             });
         }
         return (tables, StreamSnapshotCodec.Hash(snapshot));
@@ -78,7 +79,9 @@ internal static class BaselineSchema
         if (!Enum.TryParse(field.StorageType, out SpoStorageType type) || !Enum.IsDefined(type))
             throw new FormatException("The baseline snapshot names an unknown storage type.");
         var column = new SchemaColumn(field.Column, type, field.Nullable) { Precision = field.Precision, Scale = field.Scale, MaxLength = field.MaxLength,
-            Collation = field.Collation, CollationIgnoresCase = field.Collation is not null && field.CollationIgnoresCase };
+            Collation = field.Collation, CollationIgnoresCase = field.Collation is not null && field.CollationIgnoresCase,
+            AcceptsExistingType = (!BaseFieldNumbers.IsSystem(field.Number) || field.Number == BaseFieldNumbers.Id)
+                && field.Format is not (nameof(SpoEnumFormat.TextCamelCase) or nameof(SpoEnumFormat.TextPascalCase)) };
         var format = field.Format;
         if (format is null)
             return column;

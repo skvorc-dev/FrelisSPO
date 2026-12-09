@@ -80,7 +80,9 @@ internal sealed partial class PostgreSqlSpoTransaction(NpgsqlTransaction inner, 
             var keyParameters = new NpgsqlParameter[table.PrimaryKeyColumns.Length + plan.CompanyParameters.Length];
             for (var i = 0; i < table.PrimaryKeyColumns.Length; i++)
             {
-                var parameter = new NpgsqlParameter { ParameterName = plan.KeyParameters[i] };
+                var parameter = table.PrimaryKeyColumns[i].ExistingStorage is { } storage
+                    ? new NpgsqlParameter(plan.KeyParameters[i], PostgreSqlExistingParameter.TypeOf(storage))
+                    : new NpgsqlParameter { ParameterName = plan.KeyParameters[i] };
                 command.Parameters.Add(parameter);
                 keyParameters[i] = parameter;
             }

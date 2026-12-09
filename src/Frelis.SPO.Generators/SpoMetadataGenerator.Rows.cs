@@ -86,28 +86,32 @@ public sealed partial class SpoMetadataGenerator
     }
 
     // Only the base-class field overload on this instance can prove that this property's getter honors its read grant.
-    private static bool GetterGuardsReads(IPropertySymbol property, SemanticModel semanticModel, CancellationToken ct)
-    {
-        if (property.GetMethod?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not AccessorDeclarationSyntax getter)
-            return false;
+    private static bool GetterGuardsReads(IPropertySymbol property, SemanticModel semanticModel, CancellationToken ct) =>
+        GuardedGetter(property, semanticModel, ct) is not null;
 
-        var expression = getter.ExpressionBody?.Expression;
-        if (expression is null && getter.Body is { Statements.Count: 1 } body
+    private static IInvocationOperation? GuardedGetter(IPropertySymbol property, SemanticModel semanticModel, CancellationToken ct)
+    {
+        if (property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not PropertyDeclarationSyntax declaration)
+            return null;
+
+        var getter = declaration.AccessorList?.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration));
+        var expression = declaration.ExpressionBody?.Expression ?? getter?.ExpressionBody?.Expression;
+        if (expression is null && getter?.Body is { Statements.Count: 1 } body
             && body.Statements[0] is ReturnStatementSyntax returned)
             expression = returned.Expression;
         if (expression is not InvocationExpressionSyntax invocation)
-            return false;
+            return null;
 
-        var model = semanticModel.SyntaxTree == getter.SyntaxTree ? semanticModel : semanticModel.Compilation.GetSemanticModel(getter.SyntaxTree);
+        var model = semanticModel.SyntaxTree == invocation.SyntaxTree ? semanticModel : semanticModel.Compilation.GetSemanticModel(invocation.SyntaxTree);
         return model.GetOperation(invocation, ct) is IInvocationOperation
             {
                 Instance: IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance },
                 TargetMethod: { Name: "GetPropertyValue", Parameters.Length: 2 } method,
             } call
-            && method.ContainingType.ToDisplayString() == "Frelis.SPO.Abstractions.Entities.SPOLiteObject"
+            && method.ContainingType.ToDisplayString() == LiteObjectType
             && method.Parameters[1].RefKind == RefKind.Ref
             && call.Arguments.Any(a => a.Parameter?.Ordinal == 0 && a.Value.ConstantValue is { HasValue: true, Value: string name }
-                && name == property.Name);
+                && name == property.Name) ? call : null;
     }
 
     private static void RenderRows(StringBuilder sb, EntityModel model, bool withKey = true)

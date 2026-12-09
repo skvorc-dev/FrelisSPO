@@ -430,6 +430,12 @@ public sealed class SpoModelException : Exception
     /// <summary>A class with a key the database generates has a file property or attachments: the owner of a file is its key, which does not exist yet (D-90, card P1.F5d.1b).</summary>
     public const string FileOwnerDatabaseKey = "SPO1632";
 
+    /// <summary>
+    /// A class has a column the database fills (<c>[SpoDatabaseValue]</c>, D-135) and the provider cannot leave it out of its inserts: SQL
+    /// Server does not yet. The message names the class and the provider. Experimental (D-64).
+    /// </summary>
+    public const string DatabaseValueNotSupported = "SPO1507";
+
     internal SpoModelException(string code, string message) : base(message) => Code = code;
 
     internal SpoModelException(string code, string message, Exception innerException) : base(message, innerException) => Code = code;

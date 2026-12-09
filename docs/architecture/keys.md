@@ -1,9 +1,8 @@
 # Keys
 
 **Status: tested** on SQLite and PostgreSQL for single-column keys of type `Guid`, `string`, `int` and `long` that the
-application assigns (or Frelis SPO fills, for an empty `Guid`). Database-generated keys are experimental
-: new objects of such a class are saved
-and referred to; nested ObjectSpaces and the middle tier cannot create them yet.
+application assigns (or Frelis SPO fills, for an empty `Guid`). Database-generated keys are experimental.
+Root ObjectSpaces can create and refer to new rows locally and through the middle tier. A nested ObjectSpace refuses creation.
 Composite keys are not part of 10.0.
 
 ## Target design at a glance
@@ -27,8 +26,8 @@ The rest of this page describes what is built today.
 
 ## Purpose
 
-States how a row's key travels between the ObjectSpace and a provider, and how composite and database-generated keys plug
-in later without a public API break.
+States how assigned and generated row keys travel between the ObjectSpace and a provider. The same contract leaves room
+for composite keys in a later version.
 
 ## Shape
 
@@ -38,8 +37,8 @@ in later without a public API break.
 - `ISpoConnection.ReadRow`, `Update` and `Delete` take a `SpoKeyValue`. The provider matches it against the table's
   primary-key columns in order; a key with another number of values is an `ArgumentException` before any SQL is built.
   Key values are always parameters; column names come from the schema, never from the key.
-- `ISpoConnection.Insert` returns one value per column the database generated, in schema column order. No column is
-  generated today, so it always returns an empty list.
+- `ISpoConnection.Insert` returns one value per generated column in schema order. The list includes the key of a row
+  modeled with `[SpoDatabaseKey]`. An insert whose columns are all supplied returns an empty list.
 - The identity map is keyed by entity type and `SpoKeyValue`. `EntityInfo` knows the key columns in key order.
 - Every entity has exactly one key, `Id`, field 1000001, which is the table's primary key. Its type is the `TKey` of its base class: a non-nullable `Guid`, `string`, `int` or `long`. The generator checks it (SPO0017).
 - The public ObjectSpace API has `GetObjectByKey<T>(SpoKeyValue)` and `GetObjectByKeyAsync<T>(SpoKeyValue, ...)`, which check
@@ -54,7 +53,7 @@ A provider for PostgreSQL, or an existing schema, may key rows by an integer, a 
 the database produce the value. If `Guid` stayed in the provider contract, each of these would change public signatures.
 With an ordered key value in the contract, they are additive.
 
-## How later key forms plug in
+## Generated and planned key forms
 
 - **Composite keys:** the generator would accept several key properties (with an order); nothing in `ISpoConnection`, the
   identity map or `GetObjectByKey<T>(SpoKeyValue)` changes. `CreateObject<T>()` only fills the key when it is a single `Guid`; a composite
@@ -69,7 +68,7 @@ With an ordered key value in the contract, they are additive.
 
 Existing settings-style tables key rows by a text code or an integer. Every base class takes its key type as `TKey`: `Guid`, `string`, `int` or `long`. Decisions:
 
-- **Who assigns the key: the application, always.** `CreateObject<T>()` fills the key only for a `Guid` (UUIDv7); for the other types it never
+- **Application-assigned keys are the default.** `CreateObject<T>()` fills the key only for a `Guid` (UUIDv7); for the other types it never
   invents a value. Database-generated integer keys are opt-in (`[SpoDatabaseKey]`): an identity column changes the insert path (the value comes back from the
   database) and the save order (a referrer needs the target's key before its own insert), so they are a separate option on the "generated" flag described above.
 - **`string` rules:** not null and not empty (a null or empty key identifies nothing): `CreateObject<T>(key)` throws `SpoObjectSpaceException` SPO1065 before
@@ -100,6 +99,16 @@ Existing settings-style tables key rows by a text code or an integer. Every base
 - **Base classes:** every base class (`SPOLiteObject<TKey>`, `SPOObject<TKey>`, `SPOBaseObject`) has `Id` as its key, field 1000001, typed by `TKey`. There is no `[SpoKey]`. SPO1067 and SPO1068 are retired; SPO0018 is retired too.
 - **Schema:** the primary-key column has the key's storage type (`TEXT`/`text`, `INTEGER`/`bigint`); `CheckOnly` compares it like any column; the
   migration snapshot records it as the field's storage type, and the primary key by field number, so nothing in the snapshot format changed.
+
+## Lifecycle of a generated key
+
+A new generated-key object is tracked under its own placeholder and exposes `Id == 0`. References keep the
+target object until the insert can use its actual key. The commit re-keys the tracked instance from the provider's
+result. A readable remote insert matches the returned key with the position of the original change-set entry.
+
+When an insert rolls back, the pending object and its references remain available for retry. A rollback can also
+leave a gap in the database's generator. An application that needs an identifier when it constructs the object can
+use a key assigned at creation. [Existing-database guide](../../site/existing-databases.md#keys-generated-by-the-database)
 
 ## Not in scope
 

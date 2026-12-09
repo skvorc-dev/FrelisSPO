@@ -1,0 +1,275 @@
+using System.Globalization;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Xunit;
+
+namespace Frelis.SPO.Tests.Conformance;
+
+/// <summary>A class with a column of each kind the database fills: a default, a computed column and one a trigger writes.</summary>
+[SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e01")]
+public partial class DvItem : SPOLiteObject<Guid>
+{
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(3), SpoMaxLength(20), SpoDatabaseValue(SpoDatabaseValueOn.Insert)] public string? Stamp => GetPropertyValue(nameof(Stamp), ref stamp);
+    private string? stamp;
+    [SpoField(4), SpoDatabaseValue(SpoDatabaseValueOn.InsertOrUpdate)] public int? Doubled => GetPropertyValue(nameof(Doubled), ref doubled);
+    private int? doubled;
+    [SpoField(5), SpoDatabaseValue(SpoDatabaseValueOn.InsertOrUpdate)] public int Touched => GetPropertyValue(nameof(Touched), ref touched);
+    private int touched;
+}
+
+/// <summary>A class whose database-filled column may stay empty, for a schema FrankenSPO creates.</summary>
+[SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e02")]
+public partial class DvNote : SPOBaseObject
+{
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(2), SpoMaxLength(20), SpoDatabaseValue(SpoDatabaseValueOn.InsertOrUpdate)] public string? Echo => GetPropertyValue(nameof(Echo), ref echo);
+    private string? echo;
+}
+
+public sealed class DvModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [DvItem.SpoMetadata];
+}
+
+[SpoDatabaseKey]
+[SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e03")]
+public partial class DvGenerated : SPOLiteObject<int>
+{
+    private int? stamp;
+
+    [SpoField(1), SpoDatabaseValue(SpoDatabaseValueOn.Insert)]
+    public int? Stamp => GetPropertyValue(nameof(Stamp), ref stamp);
+}
+
+public sealed class DvGeneratedModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [DvGenerated.SpoMetadata];
+}
+
+public sealed class DvNoteModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [DvNote.SpoMetadata];
+}
+
+/// <summary>Columns the database fills (<c>[SpoDatabaseValue]</c>, card P1.F20.6, D-135).</summary>
+public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceTests(fixture)
+{
+    private readonly RecordingTrace _trace = new();
+
+    /// <summary>The table of <see cref="DvItem"/> as the application's own DDL makes it, with its default, computed column and triggers.</summary>
+    protected abstract IReadOnlyList<string> ItemDdl { get; }
+
+    protected abstract string GeneratedKeyColumn { get; }
+
+    private SpoModel Items(ISpoFieldAccess? access = null)
+    {
+        var builder = new SpoModelBuilder().AddModule<DvModule>().UseTrace(_trace).UseSchemaMode(SpoSchemaMode.CheckOnly);
+        if (access is not null)
+            builder.UseFieldAccess(access);
+        var model = builder.Build(NewProvider());
+        foreach (var statement in ItemDdl)
+            Db.Execute(statement);
+        return model;
+    }
+
+    private static async Task Commit(ISpoObjectSpace space, bool async)
+    {
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+    }
+
+    private static DvItem Item(ISpoObjectSpace space, string name, int number)
+    {
+        var item = space.CreateObject<DvItem>(Guid.CreateVersion7());
+        (item.Name, item.Number) = (name, number);
+        return item;
+    }
+
+    private string[] Sql(string verb) => [.. _trace.Entries.Where(static e => e.Id == SpoTraceEvent.CommandStart).Select(static e => e.Command!.Sql).Where(s => s.StartsWith(verb, StringComparison.Ordinal))];
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheValuesOfTheFinalRowAreReadBackAndNoStatementWritesThem(bool async)
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 3);
+        var raised = new List<string?>();
+        item.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        _trace.Clear();
+
+        await Commit(space, async);
+
+        // The trigger's value, not the column's default of 1.
+        Assert.Equal(("fresh", 6, 103), (item.Stamp, item.Doubled, item.Touched));
+        Assert.Contains(nameof(DvItem.Touched), raised);
+        Assert.False(space.IsModified);
+        var insert = Assert.Single(Sql("INSERT"));
+        Assert.DoesNotContain("Stamp", insert, StringComparison.Ordinal);
+        Assert.DoesNotContain("Doubled", insert, StringComparison.Ordinal);
+        Assert.DoesNotContain("Touched", insert, StringComparison.Ordinal);
+
+        Db.Execute("UPDATE \"DvItem\" SET \"Stamp\" = 'moved'");
+        item.Number = 10;
+        _trace.Clear();
+        await Commit(space, async);
+
+        // Insert only: not read again. InsertOrUpdate: read again, after the trigger.
+        Assert.Equal(("fresh", 20, 104), (item.Stamp, item.Doubled, item.Touched));
+        var update = Assert.Single(Sql("UPDATE"));
+        Assert.DoesNotContain("Touched", update, StringComparison.Ordinal);
+        Assert.DoesNotContain("Stamp", Assert.Single(Sql("SELECT")), StringComparison.Ordinal);
+
+        using var read = Open(model);
+        Assert.Equal("a", read.Query<DvItem>().Single(i => i.Doubled == 20 && i.Stamp == "moved").Name);
+    }
+
+    [ConformanceFact]
+    public void ReadBackUsesTheKeyFromTheInsert()
+    {
+        Db.Execute($"""CREATE TABLE "DvGenerated" ("Id" {GeneratedKeyColumn}, "Stamp" integer DEFAULT 47)""");
+        var model = new SpoModelBuilder().AddModule<DvGeneratedModule>().UseTrace(_trace).UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        using var space = Open(model);
+        var item = space.CreateObject<DvGenerated>();
+        _trace.Clear();
+
+        space.CommitChanges();
+
+        Assert.True(item.Id > 0);
+        Assert.Equal(47, item.Stamp);
+        Assert.DoesNotContain("Stamp", Assert.Single(Sql("INSERT")), StringComparison.Ordinal);
+        Assert.Contains("Stamp", Assert.Single(Sql("SELECT")), StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void AFailedCommitAndARolledBackBlockLeaveTheEarlierValues()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var first = Item(space, "a", 1);
+        space.CommitChanges();
+        first.Number = 50;
+        var broken = Item(space, "b", 2);
+        broken.Name = null!;
+
+        Assert.ThrowsAny<Exception>(space.CommitChanges);
+
+        Assert.Equal((2, 101), (first.Doubled, first.Touched));
+        Assert.Equal((null, null, 0), (broken.Stamp, broken.Doubled, broken.Touched));
+
+        broken.Name = "b";
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.CommitChanges();
+            Assert.Equal(100, first.Doubled);
+            throw new InvalidOperationException();
+        }));
+        Assert.Equal((2, 101), (first.Doubled, first.Touched));
+        Assert.Null(broken.Stamp);
+        space.CommitChanges();
+        Assert.Equal((100, 102, "fresh"), (first.Doubled, first.Touched, broken.Stamp));
+    }
+
+    private sealed class Sink : ISpoServerChangeSink
+    {
+        public SpoServerChanges? Last { get; private set; }
+
+        public void ServerChanged(SpoServerChanges changes) => Last = changes;
+    }
+
+    [ConformanceFact]
+    public void TheServerChangesCarryWhatWasReadBack()
+    {
+        var sink = new Sink();
+        var model = new SpoModelBuilder().AddModule<DvNoteModule>().UseServerChangeSink(sink).Build(NewProvider());
+        using var space = Open(model);
+        var note = space.CreateObject<DvNote>();
+        space.CommitChanges();
+        Db.Execute("UPDATE \"DvNote\" SET \"Echo\" = 'set'");
+        note.Number = 2;
+
+        space.CommitChanges();
+
+        var number = DvNote.SpoMetadata.Properties.Single(static p => p.ClrName == nameof(DvNote.Echo)).Number;
+        Assert.Equal("set", Assert.Single(sink.Last!.Entries).Fields.Single(f => f.Field == number).Value);
+    }
+
+    private sealed class NoRead(string property) : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Read && field.ClrName == property ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
+    }
+
+    [ConformanceFact]
+    public void ADeniedColumnIsNotReadBackAndStaysUnread()
+    {
+        var model = Items(new NoRead(nameof(DvItem.Doubled)));
+        using var space = Db.OpenObjectSpace(model, SpoExecutionContext.Create(static b => b.UserId = "alice"));
+        var item = Item(space, "a", 3);
+        _trace.Clear();
+
+        space.CommitChanges();
+
+        Assert.DoesNotContain("Doubled", Assert.Single(Sql("SELECT")), StringComparison.Ordinal);
+        Assert.Equal(103, item.Touched);
+        Assert.ThrowsAny<Exception>(() => item.Doubled);
+    }
+
+    [ConformanceFact]
+    public void ABulkUpdateOfADatabaseFilledColumnIsNotPossibleAndOthersAre()
+    {
+        var model = Items();
+        using var space = Open(model);
+        Item(space, "a", 1);
+        space.CommitChanges();
+
+        Assert.Equal(1, space.Query<DvItem>().ExecuteUpdate(s => s.Set(i => i.Number, 4)));
+        using var read = Open(model);
+        Assert.Equal(8, read.Query<DvItem>().Single().Doubled);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheReadBackCarriesTheTenantInTenantMode(bool tenants)
+    {
+        var builder = new SpoModelBuilder().AddModule<DvNoteModule>().UseTrace(_trace);
+        if (tenants)
+            builder.UseTenantMode();
+        var model = builder.Build(NewProvider());
+        var tenant = Guid.CreateVersion7();
+        using var space = Db.OpenObjectSpace(model, SpoExecutionContext.Create(b => b.TenantId = tenants ? tenant : null));
+        var note = space.CreateObject<DvNote>();
+        _trace.Clear();
+
+        space.CommitChanges();
+
+        Assert.Null(note.Echo);
+        var read = Assert.Single(Sql("SELECT"));
+        Assert.Contains("\"Echo\"", read, StringComparison.Ordinal);
+        Assert.Equal(tenants, read.Contains("\"TenantId\"", StringComparison.Ordinal));
+        Db.Execute("UPDATE \"DvNote\" SET \"Echo\" = 'set'");
+        note.Number = 2;
+        space.CommitChanges();
+        Assert.Equal("set", note.Echo);
+        var check = new SpoModelBuilder().AddModule<DvNoteModule>().UseSchemaMode(SpoSchemaMode.CheckOnly);
+        if (tenants)
+            check.UseTenantMode();
+        Db.OpenObjectSpace(check.Build(NewProvider()), SpoExecutionContext.Create(b => b.TenantId = tenants ? tenant : null)).Dispose();
+    }
+}

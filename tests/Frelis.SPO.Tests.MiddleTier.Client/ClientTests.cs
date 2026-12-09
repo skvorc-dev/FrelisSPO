@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -89,6 +90,44 @@ public sealed class ClientSetupTests
 
 public sealed class ClientRoundTripTests
 {
+    [Fact]
+    public async Task ParallelObjectSpacesCanCreateObjectsOnTheirFirstUseOfTheSharedModel()
+    {
+        await using var host = await ClientHost.StartAsync();
+        await using var provider = ClientHost.Client(host.Server);
+        var factory = provider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
+        var timeout = TimeSpan.FromSeconds(30);
+        var spaces = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => factory.CreateObjectSpaceAsync().AsTask())).WaitAsync(timeout);
+        try
+        {
+            var model = Assert.IsType<SpoObjectSpace>(spaces[0]).Model;
+            Assert.All(spaces, space => Assert.Same(model, Assert.IsType<SpoObjectSpace>(space).Model));
+            var info = Assert.IsType<EntityInfo>(model.FindEntity(typeof(ClOrder)));
+            // A lazy nullable bool can read its value before another thread writes it and HasValue after.
+            // Require the answer before the first caller can use it, even when the threads happen not to race.
+            var accessors = typeof(EntityInfo).GetField("hasAccessors", BindingFlags.Instance | BindingFlags.NonPublic);
+            var initializedBeforeFirstUse = accessors?.GetValue(info) is true;
+
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var creates = spaces.Select(async space =>
+            {
+                await start.Task.WaitAsync(timeout);
+                return space.CreateObject<ClOrder>().Id;
+            }).ToArray();
+            start.SetResult();
+            var keys = await Task.WhenAll(creates).WaitAsync(timeout);
+            Assert.All(keys, key => Assert.NotEqual(Guid.Empty, key));
+            Assert.Equal(spaces.Length, keys.Distinct().Count());
+            Assert.True(initializedBeforeFirstUse, "The shared model must publish entity accessors before any ObjectSpace uses them.");
+        }
+        finally
+        {
+            foreach (var space in spaces)
+                await space.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task TheQuerySpaceIsDisposedBeforeResponseCompletionCallbacks()
     {

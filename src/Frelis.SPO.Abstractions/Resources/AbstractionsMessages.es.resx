@@ -100,6 +100,12 @@
   <data name="SchemaTypeRowDiffers" xml:space="preserve">
     <value>La base de datos no coincide con el modelo: la fila de la clase '{1}' en la tabla de tipos '{0}' tiene otro nombre, clase o raíz. No se cambió nada.</value>
   </data>
+  <data name="SchemaUnsupportedColumnType" xml:space="preserve">
+    <value>La columna '{1}' de la tabla '{0}' tiene el tipo no admitido '{2}'. Tipos admitidos: {3}.</value>
+  </data>
+  <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
+    <value>La tabla de enlace '{0}' tiene columnas adicionales. Asígnela a una clase de enlace con dos referencias.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>La base de datos no coincide con el modelo: {0} diferencias: {1}. No se cambió nada.</value>
   </data>

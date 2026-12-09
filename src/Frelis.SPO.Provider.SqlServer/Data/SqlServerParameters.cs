@@ -88,6 +88,8 @@ internal static class SqlServerParameters
     /// <summary>A parameter for a value of <paramref name="column"/>; <paramref name="textLength"/> is the column's declared text length, or 0.</summary>
     public static SqlParameter Create(string name, SchemaColumn column, int textLength)
     {
+        if (column.ExistingStorage is { } storage)
+            return ForExistingColumn(name, storage);
         if (column.EnumFormat.IsText() || column.StorageType == SpoStorageType.String)
             return new SqlParameter(name, SqlDbType.NVarChar, textLength != 0 ? Math.Abs(textLength) : Unbounded);
         return column.StorageType switch
@@ -110,6 +112,25 @@ internal static class SqlServerParameters
             _ => throw new ArgumentOutOfRangeException(nameof(column)),
         };
     }
+
+    private static SqlParameter ForExistingColumn(string name, ExistingColumnStorage storage) => storage.Kind switch
+    {
+        ExistingColumnKind.Int16 => new SqlParameter(name, SqlDbType.SmallInt),
+        ExistingColumnKind.Int32 => new SqlParameter(name, SqlDbType.Int),
+        ExistingColumnKind.Int64 => new SqlParameter(name, SqlDbType.BigInt),
+        ExistingColumnKind.Byte => new SqlParameter(name, SqlDbType.TinyInt),
+        ExistingColumnKind.BoundedText => new SqlParameter(name, SqlDbType.NVarChar, storage.Size.GetValueOrDefault(-1)),
+        ExistingColumnKind.FixedText => new SqlParameter(name, SqlDbType.NChar, storage.Size.GetValueOrDefault()),
+        ExistingColumnKind.Decimal => new SqlParameter(name, SqlDbType.Decimal)
+        {
+            Precision = (byte)storage.Size.GetValueOrDefault(),
+            Scale = (byte)storage.Scale.GetValueOrDefault(),
+        },
+        ExistingColumnKind.Timestamp => new SqlParameter(name, SqlDbType.DateTime2) { Scale = (byte)storage.Size.GetValueOrDefault(FractionDigits) },
+        ExistingColumnKind.DateTime => new SqlParameter(name, SqlDbType.DateTime),
+        ExistingColumnKind.DateTimeOffset => new SqlParameter(name, SqlDbType.DateTimeOffset) { Scale = (byte)storage.Size.GetValueOrDefault(FractionDigits) },
+        _ => throw new InvalidOperationException("The existing SQL Server column has no parameter type."),
+    };
 
     /// <summary>
     /// Checks a text that is saved into a bounded column: a column of a key, a unique key, a reference or an index, or one with a

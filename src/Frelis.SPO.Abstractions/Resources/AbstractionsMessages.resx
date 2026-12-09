@@ -100,6 +100,12 @@
   <data name="SchemaTypeRowDiffers" xml:space="preserve">
     <value>The database does not match the model: the row of the class '{1}' in the type table '{0}' has another name, class or root. Nothing was changed.</value>
   </data>
+  <data name="SchemaUnsupportedColumnType" xml:space="preserve">
+    <value>Column '{1}' of table '{0}' has unsupported type '{2}'. Accepted types: {3}.</value>
+  </data>
+  <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
+    <value>Link table '{0}' has additional columns. Map it as a link class with two references.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>The database does not match the model: {0} differences: {1}. Nothing was changed.</value>
   </data>
