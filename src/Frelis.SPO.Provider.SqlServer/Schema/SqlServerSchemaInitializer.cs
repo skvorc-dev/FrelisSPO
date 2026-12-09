@@ -319,21 +319,39 @@ internal static class SqlServerSchemaInitializer
             });
             if (mode == SpoSchemaMode.CheckOnly)
             {
+                // One row per key column, in no order (P1.CI.FLAKE4b): grouped by index here, columns ordered by their key position.
+                var found = new Dictionary<(string Table, string Index), CatalogIndex>();
                 await ReadCore(connection, transaction, dialect.DescribeIndexes("@tables"), names, async, cancellationToken, reader =>
                 {
-                    if (indexes.TryGetValue(reader.GetString(0), out var ofTable))
-                        ofTable.Add(new ActualIndex(reader.GetString(1), reader.GetString(4).Split(','), reader.GetInt32(5) != 0,
-                            reader.GetInt32(2) == 0 || reader.IsDBNull(3) ? null : reader.GetString(3)));
+                    var key = (reader.GetString(0), reader.GetString(1));
+                    if (!found.TryGetValue(key, out var index))
+                        found[key] = index = new CatalogIndex(reader.GetInt32(6) != 0, reader.GetInt32(2) == 0 || reader.IsDBNull(3) ? null : reader.GetString(3));
+                    index.Columns.Add((reader.GetInt32(5), reader.GetString(4)));
                 });
+                foreach (var ((table, name), index) in found)
+                {
+                    if (indexes.TryGetValue(table, out var ofTable))
+                        ofTable.Add(new ActualIndex(name, index.Columns.OrderBy(c => c.Position).Select(c => c.Name).ToArray(), index.IsUnique, index.Condition));
+                }
             }
             // In tenant mode CheckOnly compares the foreign keys by shape too (card P1.F10.3a).
             if (keys is not null)
             {
+                var found = new Dictionary<int, CatalogForeignKey>();
                 await ReadCore(connection, transaction, dialect.DescribeForeignKeys("@tables"), names, async, cancellationToken, reader =>
                 {
-                    if (keys.TryGetValue(reader.GetString(0), out var ofTable))
-                        ofTable.Add(new ActualForeignKey(reader.GetString(2).Split(','), reader.GetString(1), reader.GetString(3).Split(',')));
+                    var id = reader.GetInt32(0);
+                    if (!found.TryGetValue(id, out var key))
+                        found[id] = key = new CatalogForeignKey(reader.GetString(1), reader.GetString(2));
+                    key.Columns.Add((reader.GetInt32(5), reader.GetString(3), reader.GetString(4)));
                 });
+                foreach (var key in found.Values)
+                {
+                    if (!keys.TryGetValue(key.Table, out var ofTable))
+                        continue;
+                    var ordered = key.Columns.OrderBy(c => c.Position).ToArray();
+                    ofTable.Add(new ActualForeignKey(ordered.Select(c => c.Name).ToArray(), key.ReferencedTable, ordered.Select(c => c.Referenced).ToArray()));
+                }
             }
         }
 
@@ -347,6 +365,16 @@ internal static class SqlServerSchemaInitializer
                 SqlServerSchemaCheck.Collect(columns[table.Name], indexes[table.Name], table, mode, differences, dialect, keys?[table.Name], bindings);
         }
         return differences;
+    }
+
+    private sealed record CatalogIndex(bool IsUnique, string? Condition)
+    {
+        public List<(int Position, string Name)> Columns { get; } = [];
+    }
+
+    private sealed record CatalogForeignKey(string Table, string ReferencedTable)
+    {
+        public List<(int Position, string Name, string Referenced)> Columns { get; } = [];
     }
 
     // The run-record table of update scripts (D-187): created if missing, in a transaction of its own.

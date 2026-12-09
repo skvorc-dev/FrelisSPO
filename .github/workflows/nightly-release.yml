@@ -1,0 +1,104 @@
+name: Nightly release
+# One rolling pre-release named "nightly" (owner, 2026-12-09): when main changed since the last nightly and the Linux, Windows
+# and macOS CI runs of that commit are green, the solution is built, tested and packed with the version suffix "<suffix>.nightly.<yyyyMMdd>" and the "nightly" release is replaced. The tagged
+# releases of release.yml are unchanged. Nothing is pushed to NuGet.org.
+on:
+  schedule:
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+jobs:
+  nightly:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Skip when main has not changed since the last nightly
+        id: changed
+        shell: bash
+        run: |
+          last=$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)
+          if [ "$last" = "$GITHUB_SHA" ] && [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            echo "main is still at the last nightly ($last); nothing to do."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Wait for green CI on Linux, Windows and macOS
+        if: steps.changed.outputs.build == 'true'
+        id: systems
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The packages are built once (they are the same on every system); they are published only when the commit passed
+          # the CI of all three systems. Waits up to 60 minutes for runs still in progress.
+          for attempt in $(seq 1 60); do
+            pending=0; failed=""
+            for wf in ci-linux.yml ci-windows.yml ci-macos.yml; do
+              r=$(gh run list -R "$GITHUB_REPOSITORY" -w "$wf" -c "$GITHUB_SHA" -L 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+              case "$r" in
+                "completed success") ;;
+                completed*) failed="$failed $wf" ;;
+                *) pending=1 ;;
+              esac
+            done
+            if [ -n "$failed" ]; then
+              echo "::warning::No nightly: CI is not green on${failed} for ${GITHUB_SHA::8}; the last nightly stays."
+              echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            if [ "$pending" = 0 ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 60
+          done
+          echo "::warning::No nightly: CI did not finish within 60 minutes for ${GITHUB_SHA::8}."
+          echo "build=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        with:
+          dotnet-version: '10.0.1xx'
+      - name: Choose the nightly version
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        id: version
+        shell: bash
+        run: |
+          prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
+          suffix=$(sed -n 's:.*<VersionSuffix>\(.*\)</VersionSuffix>.*:\1:p' Directory.Build.props)
+          nightly=${suffix:+$suffix.}nightly.$(date -u +%Y%m%d)
+          echo "suffix=$nightly" >> "$GITHUB_OUTPUT"
+          echo "version=$prefix-$nightly" >> "$GITHUB_OUTPUT"
+      - name: Restore
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        run: dotnet restore FrankenSPO.slnx
+      - name: Build
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        run: dotnet build FrankenSPO.slnx --configuration Release --no-restore -p:VersionSuffix=${{ steps.version.outputs.suffix }}
+      - name: Test
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        run: dotnet test FrankenSPO.slnx --configuration Release --no-build
+      - name: Pack
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        shell: bash
+        run: |
+          dotnet pack FrankenSPO.slnx --configuration Release --no-build -p:VersionSuffix=${{ steps.version.outputs.suffix }} -o artifacts/packages
+          cd artifacts/packages && sha256sum *.nupkg *.snupkg 2>/dev/null > SHA256SUMS.txt && ls -la
+      - name: Replace the nightly release
+        if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          git push origin ":refs/tags/nightly" 2>/dev/null || true
+          printf 'Automatic nightly build of main at %s (%s). Not a supported release: it may change or break at any time.\nPackages are versioned %s. For a stable pre-release, use the tagged alpha releases.\n' \
+            "${GITHUB_SHA::8}" "$(date -u +%Y-%m-%d)" "$VERSION" > nightly-notes.md
+          gh release create nightly artifacts/packages/* --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Nightly $VERSION" --notes-file nightly-notes.md

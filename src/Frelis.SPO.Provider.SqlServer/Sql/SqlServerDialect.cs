@@ -611,33 +611,37 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND {tableFilter}";
 
     /// <summary>
-    /// The indexes of the named tables that are not primary keys: table, index, has-filter, the filter as the catalog stores it, the
-    /// key columns in order, separated by commas, and unique.
+    /// The key columns of the indexes of the named tables that are not primary keys, one row per column: table, index, has-filter,
+    /// the filter as the catalog stores it, column, position in the key, and unique.
     /// </summary>
+    /// <remarks>
+    /// The rows come in no order; the reader groups them by table and index and orders the columns by position. A <c>STRING_AGG</c>
+    /// over the names made SQL Server request a large and unstable memory grant (nvarchar(max)), and a bounded nvarchar(4000) result
+    /// cannot hold the 32 key columns of 128 characters SQL Server allows. Without a group or a sort the plan needs no workspace.
+    /// </remarks>
     public string DescribeIndexes(string namesMarker) =>
-        "SELECT t.name, i.name, CAST(i.has_filter AS int), i.filter_definition, " +
-        "STRING_AGG(CONVERT(nvarchar(max), c.name), ',') WITHIN GROUP (ORDER BY ic.key_ordinal), CAST(i.is_unique AS int) " +
+        "SELECT t.name, i.name, CAST(i.has_filter AS int), i.filter_definition, c.name, CAST(ic.key_ordinal AS int), CAST(i.is_unique AS int) " +
         "FROM sys.tables t JOIN sys.indexes i ON i.object_id = t.object_id AND i.is_primary_key = 0 AND i.name IS NOT NULL " +
         "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 0 " +
         "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
-        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
-        "GROUP BY t.name, i.name, i.has_filter, i.filter_definition, i.is_unique";
+        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)})";
 
     /// <summary>
-    /// The foreign keys of every named table of the schema in one catalog statement (card P1.F10.3a): table, referred table, and the
-    /// columns and referred columns in key order, each joined by commas (an identifier holds no comma). The names are one JSON
-    /// array parameter.
+    /// The foreign keys of every named table of the schema in one catalog statement (card P1.F10.3a), one row per key column:
+    /// foreign key id, table, referred table, column, referred column, and position in the key. The names are one JSON array
+    /// parameter.
     /// </summary>
+    /// <remarks>
+    /// The rows come in no order; the reader groups them by foreign key and orders the columns by position, for the same reason as
+    /// <see cref="DescribeIndexes"/>.
+    /// </remarks>
     public string DescribeForeignKeys(string namesMarker) =>
-        "SELECT t.name, rt.name, " +
-        "STRING_AGG(CONVERT(nvarchar(max), pc.name), ',') WITHIN GROUP (ORDER BY fkc.constraint_column_id), " +
-        "STRING_AGG(CONVERT(nvarchar(max), rc.name), ',') WITHIN GROUP (ORDER BY fkc.constraint_column_id) " +
+        "SELECT fk.object_id, t.name, rt.name, pc.name, rc.name, CAST(fkc.constraint_column_id AS int) " +
         "FROM sys.foreign_keys fk JOIN sys.tables t ON t.object_id = fk.parent_object_id JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id " +
         "JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id " +
         "JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id " +
         "JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id " +
-        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
-        "GROUP BY fk.object_id, t.name, rt.name";
+        $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)})";
 
     /// <summary>Describes the named views, with the columns in their declared order.</summary>
     internal string DescribeViews(string namesMarker) =>

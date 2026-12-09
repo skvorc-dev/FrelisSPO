@@ -84,7 +84,7 @@ public sealed class ExistingColumnTypeTests(PostgreSqlExistingColumnFixture fixt
         Assert.Equal(PostgreSqlExistingColumnFixture.SessionTimeZone, Db.Scalar("SHOW TimeZone"));
     }
 
-    [Fact]
+    [ConformanceFact]
     public void APhysicalCharKeyParameterCanUseThePrimaryKeyIndex()
     {
         Db.Execute("""CREATE TABLE "ExistingSeek" ("Id" char(36) NOT NULL PRIMARY KEY)""");
