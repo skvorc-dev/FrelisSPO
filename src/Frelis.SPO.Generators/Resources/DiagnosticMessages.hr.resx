@@ -1135,6 +1135,24 @@
   <data name="SPO0193_Message" xml:space="preserve">
     <value>Uklonite 'partial' sa svojstva '{0}.{1}' ako je prisutan i napišite {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
+  <data name="SPO0194_Title" xml:space="preserve">
+    <value>Nedostaje unos u registru ID-jeva</value>
+  </data>
+  <data name="SPO0194_Message" xml:space="preserve">
+    <value>Deklaracija '{0}' ({1}) u sklopu '{2}' nedostaje u registru ID-jeva</value>
+  </data>
+  <data name="SPO0195_Title" xml:space="preserve">
+    <value>Povučeni unos u registru ID-jeva</value>
+  </data>
+  <data name="SPO0195_Message" xml:space="preserve">
+    <value>Deklaracija '{0}' u sklopu '{2}' koristi povučeni ID ili broj polja '{1}'</value>
+  </data>
+  <data name="SPO0196_Title" xml:space="preserve">
+    <value>Zastarjeli unos u registru ID-jeva</value>
+  </data>
+  <data name="SPO0196_Message" xml:space="preserve">
+    <value>Aktivni unos '{0}' ({1}) nema deklaraciju u sklopu '{2}'</value>
+  </data>
   <data name="SPO0186_Title" xml:space="preserve">
     <value>Vrijednost baze podataka ovdje nije dopuštena</value>
   </data>

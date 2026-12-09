@@ -1135,6 +1135,24 @@
   <data name="SPO0193_Message" xml:space="preserve">
     <value>Entfernen Sie bei '{0}.{1}' gegebenenfalls 'partial' und schreiben Sie {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
+  <data name="SPO0194_Title" xml:space="preserve">
+    <value>Fehlender Eintrag in der ID-Registrierung</value>
+  </data>
+  <data name="SPO0194_Message" xml:space="preserve">
+    <value>Die Deklaration '{0}' ({1}) in Assembly '{2}' fehlt in der ID-Registrierung</value>
+  </data>
+  <data name="SPO0195_Title" xml:space="preserve">
+    <value>Stillgelegter Eintrag in der ID-Registrierung</value>
+  </data>
+  <data name="SPO0195_Message" xml:space="preserve">
+    <value>Die Deklaration '{0}' in Assembly '{2}' verwendet die stillgelegte ID oder Feldnummer '{1}'</value>
+  </data>
+  <data name="SPO0196_Title" xml:space="preserve">
+    <value>Veralteter Eintrag in der ID-Registrierung</value>
+  </data>
+  <data name="SPO0196_Message" xml:space="preserve">
+    <value>Für den aktiven Registrierungseintrag '{0}' ({1}) fehlt eine Deklaration in Assembly '{2}'</value>
+  </data>
   <data name="SPO0186_Title" xml:space="preserve">
     <value>Ein Datenbankwert ist hier nicht erlaubt</value>
   </data>

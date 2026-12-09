@@ -3,7 +3,8 @@
 **Status: specified** for the 10.0 target. Available today: the three base classes, `[SpoEntity]` and `[SpoField]`,
 persistent properties that call `SetPropertyValue`, the soft delete and versioning switches, names and stored formats,
 indexes and string length, inheritance, value types, delayed and alias properties and non-persistent classes (the last
-five experimental). IDE fixes for entity IDs and tracking setters are experimental.
+five experimental). The ID registry checks entity IDs and field numbers at build time. IDE fixes for entity IDs
+and tracking setters are experimental.
 
 How a persistent class is declared and what the generator makes of it. Keys have their own page: [keys](keys.md).
 
@@ -22,15 +23,38 @@ public partial class Customer : SPOBaseObject
 ```
 
 - `[SpoEntity("<guid>")]` gives the stable entity id. It never changes on a rename.
-- `[SpoField(n)]` gives a positive field number, unique within the class and never reused. Entity field numbers are
+- `[SpoField(n)]` gives a positive field number, unique across the persistent hierarchy and never reused. Entity field numbers are
   below 1000000; base-class fields start at 1000001.
 - Only `[SpoField]` properties are stored. Get-only properties never are.
 - The generator reports missing, invalid or duplicate ids and non-partial classes as build errors. Duplicate entity
   ids across referenced assemblies are found at build time (SPO0043, SPO0045).
 
 **Assign a new entity ID** is available in IDEs that load Roslyn code fixes. It writes a version-7 GUID for a missing,
-invalid or duplicate local declaration (`CS7036`, `SPO0002`, `SPO0003`, `SPO0043`). If the project includes `spo-ids.json`,
-the action updates the source and registry together. Keep the ID of an existing entity when renaming it.
+invalid, duplicate or retired local declaration (`CS7036`, `SPO0002`, `SPO0003`, `SPO0043`, `SPO0195`). If the project
+includes `spo-ids.json`, the action updates the source and registry together. Keep the ID of an existing entity when renaming it.
+
+## ID registry checks
+
+A solution can commit `spo-ids.json` to record entity IDs and field numbers, including retired values. The Core package
+adds the registry as an additional compiler file. `SpoIdRegistryPath` can select its location. A build checks the file
+without editing it. Set `SpoIdRegistry` to `Off` to skip the checks, `Warn` to report warnings, or `Enforce` to make them
+errors. A registry present with no explicit mode uses `Warn`.
+
+The generator reports missing entries (`SPO0194`), reused retired values (`SPO0195`), and active entries whose declarations
+have disappeared from the assembly being compiled (`SPO0196`). Retired field numbers are reserved across the entire
+persistent hierarchy, including derived classes built in another project. Renaming an entity or a field keeps its recorded
+identity when its ID or field number stays the same.
+
+Use **Assign the next free field number** on a `[SpoField]` with a missing number, a clash, or a retired number.
+The IDE accounts for fields in the whole hierarchy and skips the registry's recorded numbers. Under a FrankenSPO-owned
+parent, application fields start at 1000. **Fix all** can allocate across the solution in one operation. When the registry
+is present, the IDE saves the declaration and its registry entry together.
+
+Use **Synchronize registry** from a missing, retired, or stale registry diagnostic to record declarations and retire stale entries in the
+projects that include that registry. The IDE writes field retirement dates in UTC and keeps each historical record in the
+sorted file. A retired number or ID requires a fresh value from **Assign the next free field number** or **Assign a new
+entity ID**. Rename a shared base whose `clr:` identity is retired. Registry edits require a Roslyn IDE that applies
+additional-document changes. Command-line formatting tools may apply the source edit alone.
 
 ## Three base classes — Available
 

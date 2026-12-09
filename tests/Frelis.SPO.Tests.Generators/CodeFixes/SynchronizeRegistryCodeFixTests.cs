@@ -1,0 +1,84 @@
+using Frelis.SPO.CodeFixes;
+using Frelis.SPO.Generators.Registry;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
+using Xunit;
+using static Frelis.SPO.Tests.Generators.CodeFixes.CodeFixHarness;
+
+namespace Frelis.SPO.Tests.Generators.CodeFixes;
+
+public sealed class SynchronizeRegistryCodeFixTests
+{
+    private const string RegistryPath = "/consumer/spo-ids.json";
+    private const string NewId = "01a2e628-c609-77c1-bc13-70194e212620";
+    private const string GoneId = "01a2e628-c609-77c1-bc13-70194e212621";
+    private const string RetiredId = "01a2e628-c609-77c1-bc13-70194e212622";
+    private const string Date = "2031-02-03";
+    private static readonly DateTimeOffset Today = new(2031, 2, 3, 10, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("SPO0194")]
+    [InlineData("SPO0195")]
+    [InlineData("SPO0196")]
+    public async Task EachRegistryDiagnosticCanSynchronizeMissingAndStaleDeclarations(string diagnosticId)
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            namespace Demo;
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Kept : SPOBaseObject
+            {
+                [SpoField(1)] public int Stays { get => field; set => SetPropertyValue(nameof(Stays), ref field, value); }
+                [SpoField(3)] public int Reused { get => field; set => SetPropertyValue(nameof(Reused), ref field, value); }
+            }
+            [SpoEntity("{{NewId}}")]
+            public partial class TemplateEntity : SPOBaseObject
+            {
+                [SpoField(1)] public int Added { get => field; set => SetPropertyValue(nameof(Added), ref field, value); }
+            }
+            """);
+        var retired = new FieldIdRecord("Demo.Kept", "Demo.Kept", 3, "Retired", IdRecordStatus.Retired, "2026-01-02");
+        var item = new EntityIdRecord(ExistingId, "Demo.Kept", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var existing = new FieldIdRecord("Demo.Kept", "Demo.Kept", 1, "Stays", IdRecordStatus.Active, null);
+        var removedField = new FieldIdRecord("Demo.Kept", "Demo.Kept", 2, "RemovedField", IdRecordStatus.Active, null);
+        var removedEntity = new EntityIdRecord(GoneId, "Demo.RemovedEntity", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var outside = new EntityIdRecord(RetiredId, "Demo.External", "Unloaded", IdRecordStatus.Active, "2026-01-01");
+        var canonical = IdRegistryWriter.Write([retired, item, existing, removedField, removedEntity, outside]);
+        var lines = canonical.TrimEnd().Split('\n');
+        var unsorted = string.Join('\n', lines.Take(1).Concat(lines.Skip(1).SkipLast(1).Select(static line => line.TrimEnd(',')).Reverse()
+            .Select((line, index) => index < lines.Length - 3 ? line + "," : line)).Concat(lines.TakeLast(1))) + "\n";
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(unsorted), filePath: RegistryPath);
+        var original = registry.Project.GetDocument(document.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(diagnostic => diagnostic.Id == diagnosticId);
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        var result = (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString();
+        Assert.Equal(IdRegistryWriter.Write([
+            retired, item, existing, outside,
+            removedField with { Status = IdRecordStatus.Retired, RetiredOn = Date },
+            removedEntity with { Status = IdRecordStatus.Retired },
+            new EntityIdRecord(NewId, "Demo.TemplateEntity", AssemblyName, IdRecordStatus.Active, Date),
+            new FieldIdRecord("Demo.TemplateEntity", "Demo.TemplateEntity", 1, "Added", IdRecordStatus.Active, null),
+        ]), result);
+        Assert.Equal(8, result.Split('\n').Count(static line => line.StartsWith("{\"kind\"", StringComparison.Ordinal)));
+        Assert.False(IdRegistryReader.Read(result).IsMalformed);
+        Assert.Equal((await original.GetTextAsync()).ToString(), (await changed.GetDocument(original.Id)!.GetTextAsync()).ToString());
+    }
+
+    [Fact]
+    public async Task CanRetireTheLastEntityDirectlyFromTheAdditionalDocument()
+    {
+        using var workspace = new AdhocWorkspace();
+        var source = AddDocument(workspace, "");
+        var entity = new EntityIdRecord(GoneId, "Demo.RemovedEntity", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var field = new FieldIdRecord("Demo.RemovedEntity", "Demo.RemovedEntity", 1, "Code", IdRecordStatus.Active, null);
+        var registry = source.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(IdRegistryWriter.Write([entity, field])), filePath: RegistryPath);
+        var diagnostic = (await DiagnosticsAsync(registry.Project.GetDocument(source.Id)!)).First(static d => d.Id == "SPO0196");
+        Assert.Equal(RegistryPath, diagnostic.Location.GetLineSpan().Path);
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), registry, diagnostic));
+        var changed = await ApplyAsync(action);
+        Assert.Equal(IdRegistryWriter.Write([entity with { Status = IdRecordStatus.Retired }, field with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
+            (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+    }
+}

@@ -14,7 +14,7 @@ namespace Frelis.SPO.Generators;
 public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
 {
     private const string EntityAttribute = "Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute";
-    private const string FieldAttribute = "Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute";
+    internal const string FieldAttribute = "Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute";
     private const string PrecisionAttribute = "Frelis.SPO.Abstractions.Metadata.SpoPrecisionAttribute";
     private const string EnumFormatAttribute = "Frelis.SPO.Abstractions.Metadata.SpoEnumFormatAttribute";
 
@@ -80,7 +80,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
     internal const string NonPersistentTrackingName = "SpoNonPersistent";
     private const string NonPersistentAttribute = "Frelis.SPO.Abstractions.Metadata.SpoNonPersistentAttribute";
     private const string EntitiesNamespace = "Frelis.SPO.Abstractions.Entities";
-    private const int ReservedFieldNumbers = 1000000;
+    internal const int ReservedFieldNumbers = 1000000;
+    internal const int FirstExtensionFieldNumber = 1000;
     private const string MetadataNamespace = "global::Frelis.SPO.Abstractions.Metadata";
 
     // D-106, D-110: slot 0 is Id on every level, slots 1–11 belong to SPOObject<TKey> (8 and, since card P1.F14.2, the three Guid actor ids).
@@ -159,7 +160,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
 
         InitializeProviderRegistry(context);
         InitializeSqlResults(context);
-        InitializeIdRegistry(context);
+        InitializeIdRegistry(context, assemblyName);
 
         // D-93, card P1.F16.1: [SpoDataSubject] belongs on an entity class.
         var strayDataSubjects = context.SyntaxProvider
@@ -687,7 +688,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
 
         // D-84: the field numbers 1 to 999 belong to a FrankenSPO-owned class that applications may extend; an application class under one starts at 1000.
         if (ancestors.FirstOrDefault(a => IsFrankenSpoOwned(a.Type, symbol)).Type is { } owned)
-            foreach (var low in ownProperties.Where(p => p.Number < 1000))
+            foreach (var low in ownProperties.Where(p => p.Number < FirstExtensionFieldNumber))
                 warnings.Add(new(Diagnostics.LowFieldNumberUnderOwnedParent, classLocation, Args(low.Name, low.Number.ToString(), owned.ToDisplayString())));
 
         var containers = new List<ContainerInfo>();
@@ -744,7 +745,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
 
     // A class of FrankenSPO's own packages (an assembly named Frelis.SPO.*, never the one being compiled and never a test assembly) that
     // applications may extend; it reserves the field numbers 1 to 999 (D-84).
-    private static bool IsFrankenSpoOwned(INamedTypeSymbol parent, INamedTypeSymbol symbol) =>
+    internal static bool IsFrankenSpoOwned(INamedTypeSymbol parent, INamedTypeSymbol symbol) =>
         parent.ContainingAssembly is { Name: var name } assembly && !SymbolEqualityComparer.Default.Equals(assembly, symbol.ContainingAssembly)
         && name.StartsWith("Frelis.SPO.", StringComparison.Ordinal) && !name.StartsWith("Frelis.SPO.Tests", StringComparison.Ordinal);
 

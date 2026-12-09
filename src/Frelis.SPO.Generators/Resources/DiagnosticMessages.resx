@@ -1135,6 +1135,24 @@
   <data name="SPO0193_Message" xml:space="preserve">
     <value>Remove 'partial' from '{0}.{1}' if present and write {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
+  <data name="SPO0194_Title" xml:space="preserve">
+    <value>Missing ID registry entry</value>
+  </data>
+  <data name="SPO0194_Message" xml:space="preserve">
+    <value>Declaration '{0}' ({1}) in assembly '{2}' is missing from the ID registry</value>
+  </data>
+  <data name="SPO0195_Title" xml:space="preserve">
+    <value>Retired ID registry entry</value>
+  </data>
+  <data name="SPO0195_Message" xml:space="preserve">
+    <value>Declaration '{0}' in assembly '{2}' uses retired ID or field number '{1}'</value>
+  </data>
+  <data name="SPO0196_Title" xml:space="preserve">
+    <value>Stale ID registry entry</value>
+  </data>
+  <data name="SPO0196_Message" xml:space="preserve">
+    <value>Active registry entry '{0}' ({1}) has no declaration in assembly '{2}'</value>
+  </data>
   <data name="SPO0186_Title" xml:space="preserve">
     <value>A database value is not allowed here</value>
   </data>

@@ -1,0 +1,107 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+
+namespace Frelis.SPO.Generators.Registry;
+
+internal sealed record RegistryDeclaration(string Name, string Root, string RootAssembly, string? Id, LocationInfo Location, EquatableArray<RegistryField> Fields);
+
+internal sealed record RegistryField(string Name, int? Number, LocationInfo Location);
+
+internal sealed record RegistryFinding(DiagnosticDescriptor Descriptor, IdRecord Record, LocationInfo? Location, LocationInfo? FieldLocation = null)
+{
+    public Diagnostic ToDiagnostic(string path, string assembly, DiagnosticSeverity severity)
+    {
+        var properties = ImmutableDictionary<string, string?>.Empty.Add("registryPath", path).Add("assembly", assembly);
+        string subject, value;
+        if (Record is EntityIdRecord entity)
+        {
+            (subject, value) = (entity.Class, entity.Id);
+            properties = properties.Add("kind", "entity").Add("class", entity.Class).Add("id", entity.Id);
+        }
+        else if (Record is FieldIdRecord field)
+        {
+            (subject, value) = ($"{field.Owner}.{field.Name}", field.Number.ToString(CultureInfo.InvariantCulture));
+            properties = properties.Add("kind", "field").Add("owner", field.Owner).Add("root", field.Root)
+                .Add("name", field.Name).Add("number", value);
+        }
+        else
+        {
+            throw new InvalidOperationException("Unknown registry record.");
+        }
+        return Diagnostic.Create(Descriptor, Location?.ToLocation() ?? Microsoft.CodeAnalysis.Location.Create(path, default, default),
+            severity, FieldLocation is { } fieldLocation ? [fieldLocation.ToLocation()] : null, properties, subject, value, assembly);
+    }
+}
+
+/// <summary>Compares local declaration identities with one parsed registry without changing the source or the registry.</summary>
+internal static class IdRegistryChecks
+{
+    public static EquatableArray<RegistryFinding> Check(IdRegistry registry, string assembly, IReadOnlyList<RegistryDeclaration> declarations, LocationInfo? fallback)
+    {
+        var findings = ImmutableArray.CreateBuilder<RegistryFinding>();
+        var entities = registry.Records.Items.OfType<EntityIdRecord>().ToArray();
+        var fields = registry.Records.Items.OfType<FieldIdRecord>().ToArray();
+        var entitiesById = entities.ToLookup(entity => CanonicalId(entity.Id), StringComparer.Ordinal);
+        var currentById = declarations.Where(static declaration => declaration.Id is not null).ToLookup(static declaration => declaration.Id, StringComparer.Ordinal);
+        var currentByName = declarations.ToLookup(static declaration => declaration.Name, StringComparer.Ordinal);
+        var historicalNames = entities.Where(entity => entity.Assembly == assembly && entity.Status == IdRecordStatus.Active)
+            .SelectMany(entity => currentById[CanonicalId(entity.Id)].Select(declaration => (Historical: entity.Class, Current: declaration.Name)))
+            .Distinct().GroupBy(static entry => entry.Historical, StringComparer.Ordinal)
+            .Where(static group => group.Count() == 1).ToDictionary(static group => group.Key, static group => group.Single().Current, StringComparer.Ordinal);
+        string CurrentName(string name) => historicalNames.TryGetValue(name, out var current) ? current : name;
+
+        var fieldsByRootAndNumber = fields.ToLookup(field => (CurrentName(field.Root), field.Number));
+        var assembliesByRoot = entities.ToLookup(entity => CurrentName(entity.Class), static entity => entity.Assembly, StringComparer.Ordinal);
+        foreach (var declaration in declarations)
+        {
+            if (declaration.Id is { } id)
+            {
+                var saved = entitiesById[id];
+                // A former duplicate can be retired in one assembly without invalidating the active declaration in another.
+                if (!saved.Any(entity => entity.Assembly == assembly && entity.Status == IdRecordStatus.Active))
+                {
+                    var descriptor = saved.Any(static entity => entity.Status == IdRecordStatus.Retired) ? Diagnostics.RegistryRetired : Diagnostics.RegistryMissing;
+                    findings.Add(new(descriptor, new EntityIdRecord(id, declaration.Name, assembly, IdRecordStatus.Active, null), declaration.Location));
+                }
+            }
+            var registeredRootAssemblies = assembliesByRoot[declaration.Root];
+            // A same-named root in an unrelated assembly does not reserve the numbers of this hierarchy.
+            var hasMatchingRoot = !registeredRootAssemblies.Any() || registeredRootAssemblies.Contains(declaration.RootAssembly, StringComparer.Ordinal);
+            foreach (var field in declaration.Fields.Items)
+            {
+                if (field.Number is not { } number)
+                    continue;
+                var saved = hasMatchingRoot ? fieldsByRootAndNumber[(declaration.Root, number)] : Enumerable.Empty<FieldIdRecord>();
+                var descriptor = saved.Any(static entry => entry.Status == IdRecordStatus.Retired) ? Diagnostics.RegistryRetired
+                    : !saved.Any(entry => CurrentName(entry.Owner) == declaration.Name) ? Diagnostics.RegistryMissing : null;
+                if (descriptor is not null)
+                    findings.Add(new(descriptor, new FieldIdRecord(declaration.Name, declaration.Root, number, field.Name, IdRecordStatus.Active, null),
+                        declaration.Location, field.Location));
+            }
+        }
+
+        foreach (var entity in entities)
+            if (entity.Status == IdRecordStatus.Active && entity.Assembly == assembly && !currentById[CanonicalId(entity.Id)].Any()
+                && !currentByName[entity.Class].Any(static declaration => declaration.Id is null))
+                findings.Add(new(Diagnostics.RegistryStale, entity, fallback));
+
+        // The entity records own the assembly information for fields. Leave a field with ambiguous ownership to those assemblies.
+        var assembliesByOwner = entities.ToLookup(static entity => entity.Class, static entity => entity.Assembly, StringComparer.Ordinal);
+        foreach (var field in fields)
+        {
+            if (field.Status != IdRecordStatus.Active)
+                continue;
+            var owners = assembliesByOwner[field.Owner].Distinct(StringComparer.Ordinal).Take(2).ToArray();
+            if (owners.Length != 1 || owners[0] != assembly)
+                continue;
+            var declaration = currentByName[CurrentName(field.Owner)].FirstOrDefault();
+            if (declaration is null || !declaration.Fields.Items.Any(current => current.Number == field.Number
+                || current.Number is null && current.Name == field.Name))
+                findings.Add(new(Diagnostics.RegistryStale, field, declaration?.Location ?? fallback));
+        }
+        return new(findings.ToImmutable());
+    }
+
+    private static string CanonicalId(string id) => Guid.TryParse(id, out var guid) ? guid.ToString("D") : id;
+}

@@ -165,3 +165,6 @@ SPO0190 | Frelis.SPO | Error | A [SpoDelayed] group with one member
 SPO0191 | Frelis.SPO | Error | A [SpoDelayed] group with an empty name
 SPO0192 | Frelis.SPO | Error | [SpoNotCloned] on a key
 SPO0193 | Frelis.SPO | Error | A value property needs an explicit backing-field setter
+SPO0194 | Frelis.SPO | Warning | Declaration missing from the ID registry
+SPO0195 | Frelis.SPO | Warning | Declaration reuses a retired ID or field number
+SPO0196 | Frelis.SPO | Warning | Active ID registry entry no longer exists in code
