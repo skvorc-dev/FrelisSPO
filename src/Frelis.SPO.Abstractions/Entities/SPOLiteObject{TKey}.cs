@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Exceptions;
@@ -46,6 +47,23 @@ public abstract class SPOLiteObject<TKey> : SPOLiteObject, ISpoObject<TKey>
 
     /// <inheritdoc/>
     protected override int SlotOf(string propertyName) => propertyName == nameof(Id) ? IdSlot : base.SlotOf(propertyName);
+
+    internal sealed override bool TrySetGeneratedValueTypeProperty<T>(int slot, ref T field, T value, out bool changed) =>
+        SpoTrySetValueTypeProperty(slot, ref field, value, out changed);
+
+    /// <summary>Sets a complex value property and tracks its members. For generated code only.</summary>
+    /// <typeparam name="T">The type of the property.</typeparam>
+    /// <param name="slot">The slot of the property's first member.</param>
+    /// <param name="field">The backing field of the property.</param>
+    /// <param name="value">The new value.</param>
+    /// <param name="changed">True when a member changed. False for an equal value or a load.</param>
+    /// <returns>True when the generated setter handled the slot. False lets the ordinary setter handle the entire value.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    protected virtual bool SpoTrySetValueTypeProperty<T>(int slot, ref T field, T value, out bool changed)
+    {
+        changed = false;
+        return false;
+    }
 
     /// <summary>The system path for a key Core generates (D-106): no change bit, no event, no <c>Id</c> check.</summary>
     internal void SystemSetId(TKey value)

@@ -187,7 +187,9 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
             field = value;
             return changed != 0;
         }
-        return SetPropertyValue(slot, propertyName, ref field, value);
+        return TrySetGeneratedValueTypeProperty(slot, ref field, value, out var valueChanged)
+            ? valueChanged
+            : SetPropertyValue(slot, propertyName, ref field, value);
     }
 
     /// <summary>Reads a persistent property that has no backing field; its default until set.</summary>
@@ -468,6 +470,12 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     }
 
     // ---- Complex value types (D-131, card P1.F2b.12): one slot per member, so only the members that differ are tracked and written ----
+
+    internal virtual bool TrySetGeneratedValueTypeProperty<T>(int slot, ref T field, T value, out bool changed)
+    {
+        changed = false;
+        return false;
+    }
 
     /// <summary>Starts the assignment of a complex value type property for generated code; false when nothing is to be stored by the caller's tracking.</summary>
     /// <typeparam name="T">The value type.</typeparam>

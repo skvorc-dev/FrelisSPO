@@ -28,8 +28,8 @@ internal sealed partial class SpoObjectSpace
         if (includes.Count > 0)
             throw SpoQueryNotSupportedException.ForOperator(nameof(SpoQueryableExtensions.Include));
         // D-93, card P1.F16.4: a protected value needs its key while the rows are still coming, on the connection the stream holds open.
-        if (info.HasProtected && project is null && projection is null)
-            throw SpoQueryNotSupportedException.ForProtected(info.Protected[0].Property.ClrName);
+        if ((info.HasProtected || info.ProtectedFileNameColumn >= 0) && project is null && projection is null)
+            throw SpoQueryNotSupportedException.ForProtected(info.HasProtected ? info.Protected[0].Property.ClrName : "FileName");
         IgnoreFilters(info, ignored);
         CheckReadGranted(info); // D-178 (1): before any statement
         CheckJoinedReadGranted(projection);

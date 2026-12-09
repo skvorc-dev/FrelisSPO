@@ -27,9 +27,10 @@ namespace Frelis.SPO.Core.ObjectSpace;
 /// <param name="Select">The member paths of a projection (card P1.F26.18): the answer carries one value per path and row, in this order, and no
 /// entities. A path is a field of the class or references and then a field, as in <paramref name="Sort"/>.</param>
 /// <param name="SelectExpressions">Computed values parallel to the selected paths, or null for a projection of paths alone.</param>
+/// <param name="SortExpressions">Computed expressions parallel to the sort entries, or null for plain field and built-in function sorts.</param>
 internal sealed record ServerQuery(Guid Entity, SpoFilter? Filter, IReadOnlyList<SpoRemoteSort>? Sort, int? Skip, int? Take, bool IncludeDeleted, bool OnlyDeleted,
     IReadOnlyList<IReadOnlyList<string>>? Include = null, int? RowBudget = null, ServerCursor? Cursor = null, IReadOnlyList<IReadOnlyList<int>>? Select = null,
-    IReadOnlyList<SpoValueExpression?>? SelectExpressions = null);
+    IReadOnlyList<SpoValueExpression?>? SelectExpressions = null, IReadOnlyList<SpoValueExpression?>? SortExpressions = null);
 
 /// <summary>The cursor side of a keyset page a server ObjectSpace answers (card P1.F26.17).</summary>
 /// <param name="After">The cursor of the previous page, or null for the first page.</param>
@@ -94,8 +95,26 @@ internal sealed partial class SpoObjectSpace
         // Card P1.F26.24: a sort the local translator refuses is refused by the same rule with this provider's dialect, whatever the terminal (the
         // local translator refuses it at OrderBy), before anything is read; the refusal names the class and field of the column.
         var ordering = new List<SpoOrdering>();
-        foreach (var sort in request.Sort ?? [])
+        var sorts = request.Sort ?? [];
+        if (request.SortExpressions is { } sortExpressions && sortExpressions.Count != sorts.Count)
+            throw Invalid();
+        for (var i = 0; i < sorts.Count; i++)
         {
+            var sort = sorts[i];
+            if (request.SortExpressions?[i] is { } computedSort)
+            {
+                if (request.Cursor is not null || sort.Path.Count != 0 || sort.Functions is not null
+                    || computedSort is SpoCollectionValueExpression { Kind: SpoCollectionKind.Count })
+                    throw Invalid();
+                var bound = FilterRenderer.BindComputed(computedSort, info, Dialect, model.Provider.Name, model.FindEntity);
+                if (bound is (RegisteredQueryFunctionExpression or SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered })
+                    && !QueryTranslator.Orderable(Dialect, SqlRenderer.SchemaOfExpression(info.Table, bound)))
+                    throw SpoQueryNotSupportedException.ForOperator(bound is RegisteredQueryFunctionExpression
+                        ? "registered scalar function ordering" : "registered child aggregate ordering");
+                if (ordered)
+                    ordering.Add(new SpoOrdering("$expression:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), sort.Descending) { Expression = bound });
+                continue;
+            }
             var (owner, at) = SortTarget(info, sort.Path);
             var schema = owner.Table.Columns[at];
             var output = schema;
@@ -149,7 +168,7 @@ internal sealed partial class SpoObjectSpace
             {
                 if (request.SelectExpressions?[i] is { } expression)
                 {
-                    var bound = FilterRenderer.BindComputed(expression, info, Dialect, model.Provider.Name);
+                    var bound = FilterRenderer.BindComputed(expression, info, Dialect, model.Provider.Name, model.FindEntity);
                     columns.Add("$function:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     selectExpressions!.Add(bound);
                 }

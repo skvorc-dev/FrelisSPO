@@ -609,7 +609,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     /// <see cref="ProtectedValue"/>. A column the context may not read is never opened. Run behind the statement, before the rows become objects.
     /// </summary>
     private ValueTask OpenRowsAsync(bool async, EntityInfo info, IReadOnlyList<IReadOnlyList<object?>> rows, CancellationToken ct) =>
-        info.HasProtected && remote is null ? OpenRowsCoreAsync(async, info, rows, ct) : ValueTask.CompletedTask;
+        (info.HasProtected || info.ProtectedFileNameColumn >= 0) && remote is null ? OpenRowsCoreAsync(async, info, rows, ct) : ValueTask.CompletedTask;
 
     private async ValueTask OpenRowsCoreAsync(bool async, EntityInfo info, IReadOnlyList<IReadOnlyList<object?>> rows, CancellationToken ct)
     {
@@ -619,7 +619,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
 
     /// <summary>Opens the protected values of one row.</summary>
     private ValueTask OpenRowAsync(bool async, EntityInfo info, IReadOnlyList<object?>? row, CancellationToken ct) =>
-        row is not null && info.HasProtected && remote is null ? OpenRowCoreAsync(async, info, row, ct) : ValueTask.CompletedTask;
+        row is not null && (info.HasProtected || info.ProtectedFileNameColumn >= 0) && remote is null ? OpenRowCoreAsync(async, info, row, ct) : ValueTask.CompletedTask;
 
     private async ValueTask OpenRowCoreAsync(bool async, EntityInfo info, IReadOnlyList<object?> row, CancellationToken ct)
     {
@@ -627,6 +627,8 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             throw new InvalidOperationException("A row with protected values must be a mutable row.");
         var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
         var denied = rowScope.Grants?.Of(info) is { WithholdsReads: true } answer ? answer.ReadDenied : null;
+        if (info.ProtectedFileNameColumn >= 0)
+            await OpenFileNameAsync(async, info, cells, ct);
         object? rowKey = null;
         Guid? company = null;
         foreach (var column in info.Protected)
@@ -653,6 +655,8 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     private void NoteProtectedRow(EntityInfo info, SPOLiteObject entity, IReadOnlyList<object?> row)
     {
         HashSet<int>? erased = null;
+        if (info.ProtectedFileNameColumn is var name and >= 0 && row[name] is ProtectedValue { Erased: true })
+            (erased ??= []).Add(name);
         foreach (var column in info.Protected)
         {
             if (row[column.Column] is ProtectedValue { Erased: true })
@@ -707,8 +711,9 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
         try
         {
             var tracked = TrackedOf(obj);
-            if (!tracked.Info.HasProtected)
-                return false;
+            if (tracked.Info.ProtectedFileNameColumn is var name and >= 0 && IsErasedColumn(tracked.Entity, name)
+                && !tracked.Info.IsChanged(tracked.Entity, name))
+                return true;
             foreach (var column in tracked.Info.Protected)
                 if (IsErasedColumn(tracked.Entity, column.Column) && !tracked.Info.IsChanged(tracked.Entity, column.Column))
                     return true;

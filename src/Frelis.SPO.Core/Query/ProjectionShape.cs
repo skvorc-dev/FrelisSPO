@@ -37,6 +37,18 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
     {
         var unwrapped = e is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var lifted }
             && Nullable.GetUnderlyingType(e.Type) == lifted.Type ? lifted : e;
+        if (unwrapped is MethodCallExpression registered && registered.Method.DeclaringType == typeof(SpoQueryFunctions))
+        {
+            // Names and operands can be captured independently even when the selectors have the same shape.
+            cacheable = false;
+            return;
+        }
+        if (unwrapped is MethodCallExpression call && call.Method.DeclaringType == typeof(Enumerable)
+            && (call.Method.Name == nameof(Enumerable.Count) || CollectionConditions.AggregateKind(call) is not null))
+        {
+            cacheable = false;
+            return;
+        }
         if (unwrapped is BinaryExpression binary && ScalarFunctions.ArithmeticOperator(binary.NodeType) is not null)
         {
             // Arithmetic may contain captured values. Compiling it per query prevents a cached selector from keeping an old value.

@@ -200,6 +200,39 @@ internal static class DynamicFilterGolden
         return string.Join("\n", lines);
     }
 
+    public static string RenderRegisteredFunction(SqlRenderer renderer, ISqlDialect dialect, Frelis.SPO.Abstractions.Providers.ISpoProvider provider)
+    {
+        const string literal = "x' OR 1=1; --";
+        var model = new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<SpoFilterEquivalenceModule>()
+            .RegisterQueryFunction(new SpoQueryFunctionRegistration("StripText", typeof(string), [typeof(string), typeof(string)],
+                new Dictionary<string, string>
+                {
+                    ["SQLite"] = "replace({0}, {1}, '')",
+                    ["PostgreSQL"] = "replace({0}, {1}, CAST('' AS text))",
+                    ["SQL Server"] = "REPLACE({0}, {1}, N'')",
+                })).Build(provider);
+        var info = model.FindEntity(typeof(EqRow)) ?? throw new InvalidOperationException();
+        var source = Array.Empty<EqRow>().AsQueryable();
+        Expression<Func<EqRow, bool>> predicate = row => SpoQueryFunctions.Call<string>("StripText", row.Title, literal) == "A12";
+        var saved = SpoFilter.FromJson<EqRow>(SpoFilter.FromLambda(predicate).ToJson());
+        SqlStatement Sql(IQueryable query) => renderer.Select(QueryTranslator.Translate(query.Expression, info, dialect).Query);
+
+        var direct = Sql(source.Where(predicate).Select(x => x.Tag));
+        var parsed = SpoFilter.Parse<EqRow>("StripText(Title, ?) eq 'A12'", [literal]);
+        foreach (var filter in new[] { saved, parsed, SpoFilter.FromJson<EqRow>(parsed.ToJson()) })
+        {
+            var statement = Sql(source.Where(filter).Select(x => x.Tag));
+            Assert.Equal(direct.Text, statement.Text);
+            Assert.Equal(direct.Parameters, statement.Parameters);
+        }
+        Assert.DoesNotContain(literal, direct.Text, StringComparison.Ordinal);
+        Assert.Contains(literal, direct.Parameters);
+        var projection = Sql(source.OrderBy(row => SpoQueryFunctions.Call<string>("StripText", row.Title, literal))
+            .Select(row => SpoQueryFunctions.Call<string>("StripText", row.Title, literal)));
+        Assert.DoesNotContain(literal, projection.Text, StringComparison.Ordinal);
+        return "filter: " + direct.Text + "\nprojection and sort: " + projection.Text;
+    }
+
     public static string RenderArithmetic(SqlRenderer renderer, ISqlDialect dialect, Frelis.SPO.Abstractions.Providers.ISpoProvider provider)
     {
         const string hostile = "x' OR 1=1; --";

@@ -161,7 +161,8 @@ internal sealed class CompiledModel
                 if (tree is null || tree.Parameters.Count != 1 || tree.ReturnType != alias.Type)
                     throw new SpoModelException(SpoModelException.AliasInvalid, CoreMessages.ModelAliasInvalid(entity.ClrName, alias.Name));
                 foreach (var input in alias.Inputs)
-                    if (entity.Properties.FirstOrDefault(p => p.ClrName == input) is not { IsDelayed: false, IsProtected: false, ReferencedType: null, ValueType: null })
+                    if (entity.Properties.FirstOrDefault(p => p.ClrName == input) is not { IsDelayed: false, IsProtected: false, ReferencedType: null, ValueType: null }
+                        && !entity.Associations.Any(a => a.Kind == AssociationKind.Collection && a.Name == input))
                         throw new SpoModelException(SpoModelException.AliasInputNotStored, CoreMessages.ModelAliasInputNotStored(entity.ClrName, alias.Name, input));
             }
             // Card P1.F5e.5: a query over a derived class sees the aliases of the classes above it, so a name is one alias or one property along the chain.

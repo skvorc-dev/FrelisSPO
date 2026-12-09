@@ -1130,9 +1130,9 @@
     <value>Die Eigenschaft '{1}' von '{0}' ist ein Schlüssel und darf [SpoNotCloned] nicht deklarieren.</value>
   </data>
   <data name="SPO0193_Title" xml:space="preserve">
-    <value>Der Setter einer einfachen Werteigenschaft muss explizit geschrieben werden</value>
+    <value>Eine Werteigenschaft benötigt einen expliziten Setter mit Hintergrundfeld</value>
   </data>
   <data name="SPO0193_Message" xml:space="preserve">
-    <value>Entfernen Sie 'partial' von '{0}.{1}' und schreiben Sie {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
+    <value>Entfernen Sie bei '{0}.{1}' gegebenenfalls 'partial' und schreiben Sie {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

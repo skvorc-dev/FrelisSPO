@@ -6,6 +6,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Resources;
 using Frelis.SPO.Core.Schema;
 
@@ -15,6 +16,8 @@ namespace Frelis.SPO.Core.ObjectSpace;
 /// <remarks>Built once at activation. Values move through the generated delegates; enums are converted to and from their integer.</remarks>
 internal sealed class EntityInfo
 {
+    internal IReadOnlyDictionary<string, BoundQueryFunction>? QueryFunctions { get; set; }
+
     private readonly PropertyMetadata?[] properties;
     private readonly SpoHookMask clientHooks;
     private readonly SpoHookMask serverHooks;
@@ -457,6 +460,11 @@ internal sealed class EntityInfo
 
     /// <summary>Whether the entity has a protected column.</summary>
     public bool HasProtected => Protected.Length > 0;
+
+    internal int ProtectedFileNameColumn { get; set; } = -1;
+
+    internal bool IsProtectedColumn(int column) =>
+        column >= 0 && (column == ProtectedFileNameColumn || PropertyAt(column).IsProtected);
 
     /// <summary>The file properties whose file's content is encrypted (card P1.F5d.11), by the field number of the reference; null when there are none.</summary>
     public IReadOnlyDictionary<int, ProtectedFileProperty>? ProtectedFiles { get; private set; }

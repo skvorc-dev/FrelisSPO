@@ -13,6 +13,10 @@ internal enum SpoCollectionKind
 
     /// <summary>The number of visible children that satisfy the condition, compared with a constant.</summary>
     Count,
+    Sum,
+    Min,
+    Max,
+    Registered,
 }
 
 /// <summary>
@@ -40,6 +44,15 @@ internal sealed record SpoCollectionPredicate(SpoCollectionKind Kind, string Nam
 
     /// <summary>For <see cref="SpoCollectionKind.Count"/>: the constant.</summary>
     public int CountValue { get; init; }
+
+    /// <summary>The bound expression of a registered aggregate over this node's child rows.</summary>
+    internal SpoValueExpression? RegisteredAggregate { get; init; }
+
+    /// <summary>The stored child column read by a scalar aggregate.</summary>
+    internal string? AggregateColumn { get; init; }
+
+    /// <summary>The value compared with the scalar result. A null value is an explicit null test.</summary>
+    internal object? AggregateLimit { get; init; }
 
     /// <summary>The link table of a many-to-many collection, with its owner and item columns; set by the row scope.</summary>
     public SchemaTable? Link { get; init; }

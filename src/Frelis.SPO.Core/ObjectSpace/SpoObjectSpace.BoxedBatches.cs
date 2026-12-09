@@ -70,10 +70,7 @@ internal sealed partial class SpoObjectSpace
         for (var i = 0; i < size; i++)
         {
             var entity = run[first + i].Entity;
-            var read = info.ReadValues(entity);
-            if (info.HasVersion)
-                read[info.VersionColumn] = FirstVersion;
-            values[i] = read;
+            values[i] = BoxedInsertValues(info, entity);
             companies[i] = await StampedCompanyAsync(async, info, entity, ct);
         }
         for (var l = 0; l < levels.Count; l++)

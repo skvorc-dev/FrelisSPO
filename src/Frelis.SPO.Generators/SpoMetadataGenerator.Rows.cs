@@ -16,7 +16,7 @@ public sealed partial class SpoMetadataGenerator
     private const int FirstBaseFieldNumber = 1000001;
 
     // The members the generator writes into every entity; an own member with one of these names is SPO0013.
-    private static readonly HashSet<string> GeneratedMemberNames = ["SpoSlotEnd", "SlotOf", "ReadOwn", "WriteOwn", "ReadKey", "CopyOwn", "SpoAliasesOf"];
+    private static readonly HashSet<string> GeneratedMemberNames = ["SpoSlotEnd", "SlotOf", "ReadOwn", "WriteOwn", "ReadKey", "CopyOwn", "SpoAliasesOf", "SpoTrySetValueTypeProperty"];
 
     // The reader and writer method suffix per mapped type (TryMapType); an enum uses GetEnum<T>/WriteEnum<T>.
     private static readonly Dictionary<string, string> RowMethods = new()
@@ -123,8 +123,8 @@ public sealed partial class SpoMetadataGenerator
 
         foreach (var p in own)
         {
-            // Complex values track each member; delayed values need a generated getter to load the slot.
-            if ((p.ValueType is null && !p.IsDelayed) || p.Access?.PartialHeader is not { } header)
+            // Delayed values need a generated getter to load the slot.
+            if (!p.IsDelayed || p.Access?.PartialHeader is not { } header)
                 continue;
             // The `field` keyword keeps the declaration's initializer working (an auto-property style `= "";`). Without an initializer a
             // non-nullable reference starts as null, as a generated `= default!` field did before; CS9264 would report that in this
@@ -133,13 +133,6 @@ public sealed partial class SpoMetadataGenerator
             sb.AppendLine("#pragma warning disable CS9264");
             sb.Append("    ").AppendLine(header);
             sb.AppendLine("    {");
-            if (p.ValueType is { } valueType)
-            {
-                RenderValueTypeAccessors(sb, p, valueType);
-                sb.AppendLine("    }");
-                sb.AppendLine("#pragma warning restore CS9264");
-                continue;
-            }
             // The guard of field access (card P1.F10.9): one flag test while nothing is withheld.
             sb.Append("        ").Append(p.Access.GetKeyword).Append(" { SpoCheckGranted(").Append(p.Slot).Append(", nameof(").Append(SetterCalls.Identifier(p.Name))
               .AppendLine(")); return field; }");
@@ -165,6 +158,8 @@ public sealed partial class SpoMetadataGenerator
         sb.AppendLine("            default: return base.SlotOf(propertyName);");
         sb.AppendLine("        }");
         sb.AppendLine("    }");
+
+        RenderValueTypeSetters(sb, own);
 
         if (model.SetterHooks is { } setterHooks)
         {
@@ -277,7 +272,7 @@ public sealed partial class SpoMetadataGenerator
                     sb.Append("        this.").Append(backing).Append(" = this.").Append(field).AppendLine(".Target!;");
                 continue;
             }
-            var name = p.ValueType is not null ? SetterCalls.Identifier(p.Name) : p.Access?.BackingField ?? SetterCalls.Identifier(p.Name);
+            var name = p.Access?.BackingField ?? SetterCalls.Identifier(p.Name);
             sb.Append("this.").Append(name).Append(" = copyOf.").Append(name).AppendLine(";");
         }
         sb.AppendLine("    }");

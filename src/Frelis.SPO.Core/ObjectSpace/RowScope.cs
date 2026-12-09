@@ -448,7 +448,9 @@ internal sealed class RowScope
         var withheld = query.Columns is null && query.Grouping is null ? WithheldOf(view) : grants?.Withheld(view);
         query = ReadAs(query);
         var stored = Stored(query.Table);
-        var collections = CollectionConditions.Contains(query.Where);
+        var childTotals = query.OrderBy.Any(static order => CollectionConditions.ContainsValue(order.Expression))
+            || query.SelectExpressions?.Any(CollectionConditions.ContainsValue) == true;
+        var collections = CollectionConditions.Contains(query.Where) || childTotals;
         // Card P1.F18.11: a condition over children runs through the whole pipeline, so the delete guard and the series queries, which are not filtered, never carry one.
         if (collections && !filtered)
             throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(CollectionName(query.Where) ?? "collection");
@@ -464,8 +466,13 @@ internal sealed class RowScope
             Table = stored,
             Withheld = withheld,
             // The children's conditions correlate to the owner's alias: the owner's own read filter may bring one in as well.
-            Alias = query.Alias ?? (CollectionConditions.Contains(scopedWhere) ? "t" : null),
+            Alias = query.Alias ?? (CollectionConditions.Contains(scopedWhere) || childTotals ? "t" : null),
             Where = scopedWhere,
+            OrderBy = childTotals
+                ? [.. query.OrderBy.Select(order => order with { Expression = ScopeOptionalCollectionValue(order.Expression) })]
+                : query.OrderBy,
+            SelectExpressions = childTotals && query.SelectExpressions is { } expressions
+                ? [.. expressions.Select(ScopeOptionalCollectionValue)] : query.SelectExpressions,
             // A view selects its own columns, so a row keeps the view's column order.
             Columns = query.Columns ?? (viewColumns && query.Grouping is null && query.Table.StoredTable is not null ? [.. query.Table.Columns.Select(c => c.Name)] : null),
             // Card P1.F18.29: every joined side is scoped exactly as a query of its class: tenant, companies, read filters and field access.
@@ -592,6 +599,12 @@ internal sealed class RowScope
             SpoNotPredicate n => new SpoNotPredicate(ScopeCollections(n.Operand, depth)!),
             SpoCollectionPredicate c => ScopeCollection(c, depth),
             SpoSubtypePredicate t => ScopeSubtype(t, depth),
+            SpoExpressionComparisonPredicate comparison => comparison with
+            {
+                Left = ScopeCollectionValue(comparison.Left, depth),
+                Right = ScopeCollectionValue(comparison.Right, depth),
+            },
+            SpoExpressionNullCheckPredicate check => check with { Expression = ScopeCollectionValue(check.Expression, depth) },
             _ => predicate,
         };
     }
@@ -619,6 +632,42 @@ internal sealed class RowScope
         if (target.TypeFilter is { } type)
             where = where is null ? type : new SpoAndPredicate(type, where);
         return new SpoSubqueryPredicate(node.Column, stored, read.PrimaryKey.Single(), WhereAt(target, where, null, filtered: true, depth + 1));
+    }
+
+    private SpoValueExpression? ScopeOptionalCollectionValue(SpoValueExpression? expression) =>
+        expression is null ? null : ScopeCollectionValue(expression, depth: 0);
+
+    private SpoValueExpression ScopeCollectionValue(SpoValueExpression expression, int depth)
+    {
+        if (!CollectionConditions.ContainsValue(expression))
+            return expression;
+        return expression switch
+        {
+            SpoCollectionValueExpression total => total with
+            {
+                Binding = ScopeCollection(total.Binding
+                    ?? throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(total.Collection), depth),
+            },
+            SpoArithmeticValueExpression arithmetic => arithmetic with
+            {
+                Left = ScopeCollectionValue(arithmetic.Left, depth),
+                Right = ScopeCollectionValue(arithmetic.Right, depth),
+            },
+            SpoCoalesceValueExpression coalesce => coalesce with
+            {
+                Left = ScopeCollectionValue(coalesce.Left, depth),
+                Right = ScopeCollectionValue(coalesce.Right, depth),
+            },
+            SpoNegateValueExpression negate => negate with { Operand = ScopeCollectionValue(negate.Operand, depth) },
+            SpoFunctionValueExpression function => function with { Operand = ScopeCollectionValue(function.Operand, depth) },
+            SpoConditionalValueExpression choice => choice with
+            {
+                Condition = ScopeCollections(choice.Condition, depth)!,
+                WhenTrue = ScopeCollectionValue(choice.WhenTrue, depth),
+                WhenFalse = ScopeCollectionValue(choice.WhenFalse, depth),
+            },
+            _ => throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator("child alias"),
+        };
     }
 
     private SpoCollectionPredicate ScopeCollection(SpoCollectionPredicate node, int depth)

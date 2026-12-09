@@ -45,8 +45,8 @@ public readonly record struct ClAddress(
 public partial class ClShipment : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
-    [SpoField(2)] public partial ClAddress ShipTo { get; set; }
-    [SpoField(3)] public partial ClAddress? BillTo { get; set; }
+    [SpoField(2)] public ClAddress ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
+    [SpoField(3)] public ClAddress? BillTo { get => field; set => SetPropertyValue(nameof(BillTo), ref field, value); }
 
     [SpoHook(SpoHookSide.Server)]
     protected override void OnSaving(SpoSavingContext save)

@@ -16,14 +16,14 @@ public sealed class ValueTypeGenerationTests
 [SpoEntity(""3f2504e0-4f89-11d3-9a0c-0305e82c3801"")] public partial class Customer : SPOLiteObject<System.Guid>
 {
     [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = """";
-    [SpoField(7)] public partial Address ShipTo { get; set; }
-    [SpoField(8), SpoColumn(""Bill"")] public partial Address? BillTo { get; set; }
-    [SpoField(9)] public partial Geo? Place { get; set; }
+    [SpoField(7)] public Address ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
+    [SpoField(8), SpoColumn(""Bill"")] public Address? BillTo { get => field; set => SetPropertyValue(nameof(BillTo), ref field, value); }
+    [SpoField(9)] public Geo? Place { get => field; set => SetPropertyValue(nameof(Place), ref field, value); }
     [SpoField(10)] public int Last { get => field; set => SetPropertyValue(nameof(Last), ref field, value); }
 }
 [SpoEntity(""3f2504e0-4f89-11d3-9a0c-0305e82c3802"")] public partial class Supplier : SPOLiteObject<System.Guid>
 {
-    [SpoField(1)] public partial Address Office { get; set; }
+    [SpoField(1)] public Address Office { get => field; set => SetPropertyValue(nameof(Office), ref field, value); }
 }";
 
     private static string TreeOf(GeneratorRun run, string name) =>
@@ -37,6 +37,18 @@ public sealed class ValueTypeGenerationTests
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Empty(run.CompilationErrors);
         Assert.Equal(2, run.GeneratedTrees.Length);
+    }
+
+    [Fact]
+    public void ADefiningPartialValuePropertyUsesTheMigrationDiagnostic()
+    {
+        var run = GeneratorHarness.Run(Usings + Types + Entities.Replace(
+            "public Address ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }",
+            "public partial Address ShipTo { get; set; }", StringComparison.Ordinal));
+
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("SPO0193", diagnostic.Id);
+        Assert.Contains("SetPropertyValue(nameof(ShipTo), ref field, value)", diagnostic.GetMessage());
     }
 
     [Fact]

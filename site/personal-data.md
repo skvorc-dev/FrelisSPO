@@ -122,13 +122,10 @@ Limits: rotating the root while another instance of the application saves for th
 
 ## File content
 
-- **File and image content is stored as it is**, in whichever [store](files.md) holds it, **unless its file property carries
-  `[SpoGdpr]` or `[SpoPrivacy]`**: then the content is encrypted under the key a protected field of the owning class
-  would use (the person's, the retention, privacy or unattributed key), and destroying the person's key makes it unreadable
-  (`SPO1422`). See [Encrypted content](files.md#encrypted-content).
-- **Export and erasure of a data subject do not include files yet.** The files an object owns, their names included, are neither
-  exported nor erased with the person; the encrypted content of a destroyed key stays stored, unreadable.
-- The file name, type, size and hash of a file row are not encrypted.
+- A file property carrying `[SpoGdpr]` or `[SpoPrivacy]` encrypts the file's name and content under the key of the
+  owning class's data subject or protection purpose. The media type, size and hash remain plain.
+- Subject export can include authorized names and content. Subject erasure makes the affected names and content
+  unreadable and refuses new protected writes for that subject. See [Encrypted content](files.md#encrypted-content).
 
 The cipher is AES-256-GCM in chunks of 1 MiB, each bound to its file, its position and a last-chunk flag, so a chunk moved,
 repeated, dropped or taken from another file, a changed header and a cut-off file fail with `SPO1316`. The format is in
@@ -148,8 +145,9 @@ These are known and deliberate. Plan around them.
 - **No queries on encrypted values** except the exact match of a searchable field; streaming (`AsEnumerable`) of a class with a protected field and a projection of a protected member are refused.
 - **A class of an inheritance hierarchy cannot have a protected field** (`SPO1336`).
 - **Backups and logs** you keep outside the database are yours: erasure does not reach them.
-- **Request workflows and audit trail:** see [Personal-data requests](privacy-requests.md) for retention policies, subject export, final erasure, processing restriction, and retention search/erase, and [Audit trail](audit.md) for the tamper-evident audit log. File stores are planned.
-- **File content** uses these keys only for file properties marked `[SpoGdpr]` or `[SpoPrivacy]`; a data-key rotation leaves that content on the retired key and `CheckKeysAsync` does not count it (see [File content](#file-content)).
+- **Request workflows and audit trail:** see [Personal-data requests](privacy-requests.md) for retention policies, subject export, final erasure, processing restriction, and retention search/erase, and [Audit trail](audit.md) for the tamper-evident audit log.
+- **Files** use these keys for the names and content of file properties marked `[SpoGdpr]` or `[SpoPrivacy]`. Data-key rotation
+  re-encrypts both, and `CheckKeysAsync` reports both. See [Files and images](files.md#encrypted-content).
 
 ## Error codes
 

@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Resources;
 
 namespace Frelis.SPO.Core.ObjectSpace;
@@ -268,6 +269,11 @@ internal sealed class FieldGrants
             if (Withheld(query.Table) is { } withheld && FirstNamed(query, withheld) is { } column)
                 throw NotGranted(info, column);
         }
+        foreach (var order in query.OrderBy)
+            RefuseCollectionValue(order.Expression);
+        foreach (var expression in query.SelectExpressions ?? [])
+            RefuseCollectionValue(expression);
+
         // Card P1.F18.29: a join probes the value of both its columns (a row matches or not), each under its own side's grants.
         foreach (var join in Sql.SqlRenderer.Joins(query))
         {
@@ -309,7 +315,9 @@ internal sealed class FieldGrants
                 {
                     if (c.ChildColumn is { } link && withheld.Contains(link))
                         throw NotGranted(child, link);
-                    if (Names(c.Condition, withheld) is { } column)
+                    if (c.AggregateColumn is { } aggregate && withheld.Contains(aggregate))
+                        throw NotGranted(child, aggregate);
+                    if ((NamesExpr(c.RegisteredAggregate, withheld) ?? Names(c.Condition, withheld)) is { } column)
                         throw NotGranted(child, column);
                 }
                 RefuseCollections(c.Condition);
@@ -331,6 +339,42 @@ internal sealed class FieldGrants
                 break;
             case SpoNotPredicate n:
                 RefuseCollections(n.Operand);
+                break;
+            case SpoExpressionComparisonPredicate comparison:
+                RefuseCollectionValue(comparison.Left);
+                RefuseCollectionValue(comparison.Right);
+                break;
+            case SpoExpressionNullCheckPredicate check:
+                RefuseCollectionValue(check.Expression);
+                break;
+        }
+    }
+
+    private void RefuseCollectionValue(SpoValueExpression? expression)
+    {
+        switch (expression)
+        {
+            case SpoCollectionValueExpression total:
+                RefuseCollections(total.Binding);
+                break;
+            case SpoArithmeticValueExpression arithmetic:
+                RefuseCollectionValue(arithmetic.Left);
+                RefuseCollectionValue(arithmetic.Right);
+                break;
+            case SpoCoalesceValueExpression coalesce:
+                RefuseCollectionValue(coalesce.Left);
+                RefuseCollectionValue(coalesce.Right);
+                break;
+            case SpoNegateValueExpression negate:
+                RefuseCollectionValue(negate.Operand);
+                break;
+            case SpoFunctionValueExpression function:
+                RefuseCollectionValue(function.Operand);
+                break;
+            case SpoConditionalValueExpression choice:
+                RefuseCollections(choice.Condition);
+                RefuseCollectionValue(choice.WhenTrue);
+                RefuseCollectionValue(choice.WhenFalse);
                 break;
         }
     }
@@ -389,6 +433,7 @@ internal sealed class FieldGrants
         SpoConstantValueExpression => null,
         SpoNegateValueExpression n => NamesExpr(n.Operand, withheld),
         SpoFunctionValueExpression f => NamesExpr(f.Operand, withheld),
+        RegisteredQueryFunctionExpression f => f.Operands.Select(operand => NamesExpr(operand, withheld)).FirstOrDefault(static name => name is not null),
         SpoArithmeticValueExpression a => NamesExpr(a.Left, withheld) ?? NamesExpr(a.Right, withheld),
         SpoConditionalValueExpression cond => Names(cond.Condition, withheld) ?? NamesExpr(cond.WhenTrue, withheld) ?? NamesExpr(cond.WhenFalse, withheld),
         SpoCoalesceValueExpression coal => NamesExpr(coal.Left, withheld) ?? NamesExpr(coal.Right, withheld),

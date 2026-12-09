@@ -36,6 +36,8 @@ internal sealed class SqliteDialect : ISqlDialect
             && (left.DecimalFormat == SpoDecimalFormat.ScaledInteger || right.DecimalFormat == SpoDecimalFormat.ScaledInteger);
     }
 
+    public bool SupportsWiderScalarAliases => true;
+
     public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) => function switch
     {
         SpoScalarFunction.ToUpper => $"{Text.SqliteText.UpperFunction}({operand})",

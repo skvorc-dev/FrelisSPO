@@ -43,6 +43,14 @@ not Tags.any(Label eq 'late')
 
 The inner filter reads the child's fields and counts toward the same limits as the rest (`MaxDepth`, `MaxTerms`); `all` needs a condition. The count form has no text spelling. In JSON a condition is `{ "collection": "Lines", "quantifier": "any" | "all" | "count", "filter": { … } }`; a count adds `"op"` and `"value"`. The three forms are equal filters and render the same SQL. `Fields` lists the child's fields with the collection as prefix (`Lines.Amount`), so an application can check a saved filter against what a user may read. Evaluated in memory, a filter follows the **loaded** collection; an unloaded collection is a typed error (it is never loaded), and so is the original value of one. How the SQL treats hidden children is described under [Conditions over children](querying.md#conditions-over-children-any-all-and-count).
 
+Experimental child totals accept `Sum`, `Min` or `Max` over one stored child field in a lambda, for example `SpoFilter.FromLambda<Order>(o => o.Lines.Sum(l => l.Amount) > 100)`. A saved filter writes the field, operator and constant in the collection node.
+
+```json
+{"collection":"Lines","quantifier":"sum","field":"Amount","op":"gt","value":100}
+```
+
+The field appears in `Fields` as `Lines.Amount`. The middle tier validates the field as a child read. The text grammar and the in-memory predicate refuse child totals with a typed error.
+
 ## Subtype conditions
 
 > Not in any build yet: on `main` only. Experimental.

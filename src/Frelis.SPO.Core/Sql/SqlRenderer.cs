@@ -104,14 +104,22 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 if (c.StorageType == SpoStorageType.Decimal && c.Value is decimal d)
                     return new SchemaColumn("__c", SpoStorageType.Decimal, IsNullable: false) { Precision = 18, Scale = d.Scale };
                 return new SchemaColumn("__c", c.StorageType, IsNullable: c.Value is null);
+            case RegisteredQueryFunctionExpression registered:
+                var resultType = registered.Function.Registration.ResultType;
+                return new SchemaColumn("__v", registered.StorageType,
+                    IsNullable: !resultType.IsValueType || Nullable.GetUnderlyingType(resultType) is not null);
             case SpoFunctionValueExpression f:
             {
                 var operand = SchemaOfExpression(table, f.Operand);
                 return new SchemaColumn("__v", f.StorageType, operand.IsNullable,
                     DateTimeFormat: operand.DateTimeFormat);
             }
+            case SpoCollectionValueExpression total:
+                return total.Result ?? throw SpoQueryNotSupportedException.ForOperator(total.Collection);
             case SpoNegateValueExpression n:
                 return SchemaOfExpression(table, n.Operand) with { Name = "__v" };
+            case SpoArithmeticValueExpression { Operator: SpoArithmeticOperator.Add, StorageType: SpoStorageType.String }:
+                return new SchemaColumn("__v", SpoStorageType.String, IsNullable: false);
             case SpoArithmeticValueExpression a:
             {
                 var ls = SchemaOfExpression(table, a.Left);
@@ -1202,6 +1210,10 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                         : new SchemaColumn("__c", c.StorageType, IsNullable: false);
                     return AddParameter(toStored(target, c.Value, scope.Table.Name));
                 }
+                case RegisteredQueryFunctionExpression registered:
+                    if (Literals)
+                        throw SpoQueryNotSupportedException.ForOperator("registered scalar function in a view definition");
+                    return "(" + registered.Function.Template.Render(slot => RenderRegisteredOperand(registered.Operands[slot], scope)) + ")";
                 case SpoFunctionValueExpression f:
                 {
                     var operand = RenderValue(f.Operand, scope);
@@ -1209,8 +1221,17 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     var trimCharacters = f.Function == SpoScalarFunction.Trim ? AddParameter(TrimCharacters) : null;
                     return dialect.ScalarFunction(f.Function, operand, column, trimCharacters);
                 }
+                case SpoCollectionValueExpression total:
+                {
+                    var binding = total.Binding ?? throw SpoQueryNotSupportedException.ForOperator(total.Collection);
+                    var result = Collection(binding, scope, asValue: true);
+                    return total.StorageType == SpoStorageType.Int32 && total.Kind is SpoCollectionKind.Count or SpoCollectionKind.Sum
+                        ? $"CAST({result} AS int)" : result;
+                }
                 case SpoNegateValueExpression n:
                     return dialect.Negate(RenderValue(n.Operand, scope, hint));
+                case SpoArithmeticValueExpression { Operator: SpoArithmeticOperator.Add, StorageType: SpoStorageType.String } concat:
+                    return dialect.ConcatText(RenderValue(concat.Left, scope), RenderValue(concat.Right, scope));
                 case SpoArithmeticValueExpression a:
                 {
                     var ls = SchemaOfExpression(scope.Table, a.Left);
@@ -1294,6 +1315,14 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             for (var i = 0; i < n; i++)
                 result *= 10;
             return result;
+        }
+
+        private string RenderRegisteredOperand(SpoValueExpression operand, Scope scope)
+        {
+            if (operand is not SpoConstantValueExpression { Value: null } constant)
+                return RenderValue(operand, scope);
+            var column = new SchemaColumn("__c", constant.StorageType, IsNullable: true);
+            return AddParameter(toStored(column, null, scope.Table.Name));
         }
 
         public string AddParameter(object value)
@@ -1727,7 +1756,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         // Card P1.F18.11: Any, All and Count over the children of the row, correlated to the row's own alias, never a join. The child's scope
         // (tenant, company, soft delete, read filters) and the link row's scope are conjuncts in front of the condition, and the negation of
         // All wraps the condition alone, so a hidden child is no child for any quantifier.
-        private string Collection(SpoCollectionPredicate node, Scope scope)
+        private string Collection(SpoCollectionPredicate node, Scope scope, bool asValue = false)
         {
             // A node the row scope did not build carries no scope of the child: never rendered.
             if (!node.Scoped)
@@ -1769,7 +1798,18 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             conditions.AddRange(Filter(node.Where, childScope));
             if (node.Condition is { } condition)
                 conditions.Add(Predicate(node.Kind == SpoCollectionKind.All ? new SpoNotPredicate(condition) : condition, childScope));
+            if (node.RegisteredAggregate is { } registered)
+            {
+                var result = $"(SELECT {RenderValue(registered, childScope)} FROM {from} WHERE {string.Join(" AND ", conditions)})";
+                return asValue ? result : CollectionComparison(node, result, SchemaOfExpression(childScope.Table, registered), childScope);
+            }
+            if (node.Kind == SpoCollectionKind.Registered)
+                throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
+            if (node.AggregateColumn is { } aggregateColumn)
+                return CollectionAggregate(node, childScope, aggregateColumn, from, conditions, asValue);
             var body = $"SELECT {(node.Kind == SpoCollectionKind.Count ? dialect.CountExpression("*") : "1")} FROM {from} WHERE {string.Join(" AND ", conditions)}";
+            if (asValue)
+                return $"({body})";
             return node.Kind switch
             {
                 SpoCollectionKind.Any => $"EXISTS ({body})",
@@ -1780,6 +1820,52 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     SpoComparisonOperator.NotEqual => $"(({body}) <> {AddParameter(node.CountValue)})",
                     var other => $"(({body}) {Sql(other)} {AddParameter(node.CountValue)})",
                 },
+            };
+        }
+
+        private string CollectionAggregate(SpoCollectionPredicate node, Scope child, string name, string from, List<string> conditions, bool asValue)
+        {
+            var column = Column(name, child);
+            var (reference, operand) = Operand(column, child);
+            var aggregate = node.Kind switch
+            {
+                SpoCollectionKind.Sum => dialect.SumExpression(reference, operand),
+                SpoCollectionKind.Min => $"MIN({reference})",
+                SpoCollectionKind.Max => $"MAX({reference})",
+                _ => throw SpoQueryNotSupportedException.ForOperator(node.Name),
+            };
+            var result = $"(SELECT {aggregate} FROM {from} WHERE {string.Join(" AND ", conditions)})";
+            if (node.Kind == SpoCollectionKind.Sum)
+                result = $"COALESCE({result}, 0)";
+            return asValue ? result : CollectionComparison(node, result, operand, child);
+        }
+
+        private string CollectionComparison(SpoCollectionPredicate node, string result, SchemaColumn operand, Scope child)
+        {
+            var op = node.CountOperator;
+            if (node.AggregateLimit is null)
+                return op switch
+                {
+                    SpoComparisonOperator.Equal => $"({result} IS NULL)",
+                    SpoComparisonOperator.NotEqual => $"({result} IS NOT NULL)",
+                    _ => dialect.BooleanLiteral(false),
+                };
+            var marker = AddParameter(toStored(operand, node.AggregateLimit, child.Table.Name));
+            if (node.Kind == SpoCollectionKind.Sum)
+            {
+                var comparison = op switch
+                {
+                    SpoComparisonOperator.Equal => "=",
+                    SpoComparisonOperator.NotEqual => "<>",
+                    _ => Sql(op),
+                };
+                return $"({result} {comparison} {marker})";
+            }
+            return op switch
+            {
+                SpoComparisonOperator.Equal => $"({dialect.NullSafeEquals(result, marker, operand)})",
+                SpoComparisonOperator.NotEqual => $"({dialect.NullSafeNotEquals(result, marker, operand)})",
+                _ => dialect.TwoValuedComparison(result, Sql(op), marker),
             };
         }
 

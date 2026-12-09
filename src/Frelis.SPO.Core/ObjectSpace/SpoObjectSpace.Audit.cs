@@ -205,7 +205,9 @@ internal sealed partial class SpoObjectSpace
                 newVal = property.GetValue(entity);
             }
 
-            var treatment = AuditResolution.ResolveTreatment(property);
+            var treatment = c == info.ProtectedFileNameColumn && NeedsSealedFileName(entity, out _)
+                ? SpoAuditTreatment.Exclude
+                : AuditResolution.ResolveTreatment(property);
             var record = await BuildOneAuditValueAsync(
                 async, transaction, tracked, info, c, property, treatment, oldVal, newVal, tenantId, companyId, rowKey, ct).ConfigureAwait(false);
             (records ??= []).Add(record);

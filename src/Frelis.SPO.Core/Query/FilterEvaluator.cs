@@ -529,6 +529,8 @@ internal sealed class FilterEvaluator
 
     private static Value EvaluateArithmetic(SpoArithmeticOperator op, SpoStorageType type, in Value left, in Value right)
     {
+        if (op == SpoArithmeticOperator.Add && type == SpoStorageType.String)
+            return Value.Of(left.Text + right.Text);
         if (op == SpoArithmeticOperator.Remainder && type == SpoStorageType.Double)
             throw SpoQueryNotSupportedException.ForOperator(op.ToString());
         if (left.IsNull || right.IsNull)
@@ -843,6 +845,8 @@ internal sealed class FilterEvaluator
     {
         private Node Collection(SpoFilterCollection node)
         {
+            if (node.AggregateField is not null)
+                throw SpoQueryNotSupportedException.ForOperator(node.Collection);
             ReadsCollection = true;
             var collection = CollectionConditions.CollectionOf(info, node.Collection) ?? throw SpoQueryNotSupportedException.ForOperator(node.Collection);
             var child = CollectionConditions.ChildOf(collection, findEntity);
@@ -918,7 +922,7 @@ internal sealed class FilterEvaluator
                 case SpoColumnValueExpression field when info.FindColumn(field.Column) >= 0:
                 {
                     var (index, column, isEnum) = Column(field.Column);
-                    if (info.PropertyAt(index).IsProtected)
+                    if (info.IsProtectedColumn(index))
                         throw SpoQueryNotSupportedException.ForProtected(field.Column);
                     if (isEnum || field.StorageType != column.StorageType)
                         throw SpoQueryNotSupportedException.ForColumn(field.Column, QueryTranslator.TypeName(column));
@@ -929,6 +933,16 @@ internal sealed class FilterEvaluator
                     var value = Value.From(constant.Value);
                     return _ => value;
                 }
+                case SpoCoalesceValueExpression coalesce:
+                {
+                    var first = ScalarOperand(coalesce.Left);
+                    var fallback = ScalarOperand(coalesce.Right);
+                    return row => first(row) is { IsNull: false } value ? value : fallback(row);
+                }
+                case SpoRegisteredFunctionOperand:
+                    throw SpoQueryNotSupportedException.ForOperator("registered scalar function");
+                case SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered }:
+                    throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
                 case SpoArithmeticValueExpression arithmetic:
                 {
                     var left = ScalarOperand(arithmetic.Left);

@@ -964,4 +964,7 @@
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>Ručka objekta nije valjana ili ne označava klasu i ključ u ovom modelu (SPO1633).</value>
   </data>
+  <data name="ModelRecreateFileSchema" xml:space="preserve">
+    <value>Ponovno izradite ovu pretprodukcijsku bazu datoteka s trenutnim modelom.</value>
+  </data>
 </root>

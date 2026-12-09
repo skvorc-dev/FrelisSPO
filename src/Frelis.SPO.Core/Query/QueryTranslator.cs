@@ -238,6 +238,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         if (IsAliasMember(lambda.Body, lambda.Parameters[0], out var aliasName, out var aliasTree))
         {
             var expr = ExpandValueAlias(aliasName, aliasTree, lambda.Parameters[0]);
+            if (CollectionConditions.ContainsValue(expr))
+                throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
             var exprSchema = SqlRenderer.SchemaOfExpression(info.Table, expr);
             var exprClr = Nullable.GetUnderlyingType(aliasTree.ReturnType) ?? aliasTree.ReturnType;
             if (exprClr.IsEnum || !(dialect?.IsComparable(exprSchema) ?? DefaultIsComparable(exprSchema)))
@@ -556,6 +558,13 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             var exprOrdering = new SpoOrdering("$expr:" + aliasName, descending) { Expression = expr };
             return call.Arguments.Count == 3 && CollationOf(call, exprSchema) is { } exprCollation ? exprOrdering with { Collation = exprCollation } : exprOrdering;
         }
+        if (resolver is null && ChildTotal(lambda.Body, lambda.Parameters[0]) is { } total)
+        {
+            if (total.Kind == SpoCollectionKind.Count || call.Arguments.Count == 3
+                || total.Kind == SpoCollectionKind.Registered && !Orderable(dialect, SqlRenderer.SchemaOfExpression(info.Table, total)))
+                throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
+            return new SpoOrdering("$collection:" + total.Collection + ":" + total.Kind + ":" + total.Field, descending) { Expression = total };
+        }
         if (resolver is null && ComputedExpression(lambda.Body, lambda.Parameters[0]) is { } computed)
         {
             var schema = SqlRenderer.SchemaOfExpression(info.Table, computed);
@@ -726,6 +735,16 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             case BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual or ExpressionType.LessThan
                 or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual } b:
                 return Comparison(b, x);
+            case MethodCallExpression { Type: var aggregateResult, Method.Name: nameof(SpoQueryFunctions.Aggregate), Method.DeclaringType: var aggregateOwner } call
+                when aggregateResult == typeof(bool) && aggregateOwner == typeof(SpoQueryFunctions) && resolver is null
+                    && ChildTotal(call, x) is { } aggregate:
+                if (slots is not null)
+                    throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
+                return CollectionConditions.CompareRegistered(aggregate, SpoComparisonOperator.Equal, true, dialect);
+            case MethodCallExpression { Type: var result, Method.DeclaringType: var owner } call
+                when result == typeof(bool) && owner == typeof(SpoQueryFunctions) && resolver is null
+                    && RegisteredFunctionExpression(call, x) is { } registered:
+                return new SpoExpressionComparisonPredicate(registered, SpoComparisonOperator.Equal, new SpoConstantValueExpression(true, SpoStorageType.Boolean));
             case MethodCallExpression { Method.DeclaringType: var type } call when type == typeof(string):
                 return StringMatch(call, x);
             case MethodCallExpression { Method.Name: nameof(Enumerable.Contains) } call when call.Method.DeclaringType != typeof(string):
@@ -827,19 +846,83 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         }
     }
 
-    internal static SpoValueExpression ExpandValueAliasStatic(EntityInfo info, ISqlDialect? dialect, string name, LambdaExpression tree)
+    internal static SpoValueExpression ExpandValueAliasStatic(EntityInfo info, ISqlDialect? dialect, string name, LambdaExpression tree,
+        Func<Type, EntityInfo?>? findEntity = null)
     {
         var x = tree.Parameters[0];
-        var translator = new QueryTranslator(info, dialect);
+        var translator = new QueryTranslator(info, dialect, findEntity: findEntity);
         return translator.ExpandValueAlias(name, tree, x);
     }
 
     internal SpoValueExpression TranslateValueExpression(Expression e, ParameterExpression x) =>
         TryValueExpression(e, x) ?? throw SpoQueryNotSupportedException.ForOperator(e.NodeType.ToString());
 
+    private RegisteredQueryFunctionExpression? RegisteredFunctionExpression(Expression expression, ParameterExpression parameter)
+    {
+        while (expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } conversion)
+            expression = conversion.Operand;
+        if (expression is not MethodCallExpression call || call.Method.DeclaringType != typeof(SpoQueryFunctions)
+            || call.Method.Name != nameof(SpoQueryFunctions.Call))
+            return null;
+
+        const string operation = "registered scalar function";
+        // An operand becomes a renderer parameter. The find-plan cache does not yet track registered function operands.
+        if (slots is not null || Uses(call.Arguments[0], parameter) || Value(call.Arguments[0]) is not string name
+            || !SpoQueryFunctionRegistration.IsLogicalName(name)
+            || info.QueryFunctions is not { } functions || !functions.TryGetValue(name, out var function)
+            || function.Registration.Kind != SpoQueryFunctionKind.Scalar || call.Type != function.Registration.ResultType
+            || call.Arguments[1] is not NewArrayExpression { NodeType: ExpressionType.NewArrayInit } arguments
+            || arguments.Expressions.Count != function.Registration.OperandTypes.Count)
+            throw SpoQueryNotSupportedException.ForOperator(operation);
+
+        var operands = new SpoValueExpression[arguments.Expressions.Count];
+        for (var i = 0; i < operands.Length; i++)
+        {
+            var operand = arguments.Expressions[i];
+            if (operand is UnaryExpression { NodeType: ExpressionType.Convert } boxed && boxed.Type == typeof(object))
+                operand = boxed.Operand;
+            var expected = function.Registration.OperandTypes[i];
+            if (operand is ConstantExpression { Value: null } && (!expected.IsValueType || Nullable.GetUnderlyingType(expected) is not null))
+            {
+                operands[i] = new SpoConstantValueExpression(null, StorageTypeOf(expected));
+                continue;
+            }
+
+            // Require a direct mapped field or a typed value. This follows the normal column and parameter paths.
+            if (operand.Type != expected)
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+            if (!Uses(operand, parameter))
+                operands[i] = new SpoConstantValueExpression(Value(operand), StorageTypeOf(expected));
+            else if (Column(operand, parameter) is { Index: >= 0, Output: null } column)
+            {
+                var schema = SchemaOf(column);
+                var mapped = info.PropertyAt(column.Index);
+                if (mapped.IsProtected)
+                    throw SpoQueryNotSupportedException.ForProtected(mapped.ClrName);
+                if (mapped.ClrType != (Nullable.GetUnderlyingType(expected) ?? expected) || mapped.ReferencedType is not null
+                    || schema.StorageType != StorageTypeOf(expected))
+                    throw SpoQueryNotSupportedException.ForOperator(operation);
+                operands[i] = new SpoColumnValueExpression(schema.Name, schema.StorageType);
+            }
+            else
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+        }
+        return new RegisteredQueryFunctionExpression(function, operands, StorageTypeOf(call.Type));
+    }
+
+    internal SpoCollectionValueExpression? ChildTotal(Expression expression, ParameterExpression parameter)
+    {
+        var value = FilterBuilder.RegisteredAggregate(expression, parameter)
+            ?? CollectionConditions.ValueOf(expression, call => CollectionOfCall(call, parameter)?.Name);
+        if (value is null)
+            return null;
+        Func<Type, EntityInfo?>? find = findEntity ?? (infoFor is null ? null : type => infoFor(type));
+        return CollectionConditions.BindValue(info, value, find, dialect);
+    }
+
     internal SpoValueExpression? ComputedExpression(Expression expression, ParameterExpression parameter)
     {
-        if (FunctionExpression(expression, parameter) is { } function)
+        if (((SpoValueExpression?)RegisteredFunctionExpression(expression, parameter) ?? FunctionExpression(expression, parameter)) is { } function)
             return function;
         if (expression is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var operand }
             && Nullable.GetUnderlyingType(expression.Type) == operand.Type)
@@ -876,6 +959,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
 
     private static string ComputedOperator(SpoValueExpression expression) => expression switch
     {
+        RegisteredQueryFunctionExpression registered => registered.Function.Registration.Name,
         SpoFunctionValueExpression unary => unary.Function.ToString(),
         SpoArithmeticValueExpression arithmetic => arithmetic.Operator.ToString(),
         _ => throw SpoQueryNotSupportedException.ForOperator("computed value"),
@@ -897,6 +981,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             var schema = SchemaOf(column);
             operand = new SpoColumnValueExpression(schema.Name, schema.StorageType);
         }
+        if (operand is null && inAlias)
+            operand = TryValueExpression(function.Operand, parameter);
         if (operand is null || ScalarFunctions.ResultType(function.Function, operand.StorageType) is not { } resultType)
             throw SpoQueryNotSupportedException.ForOperator(function.Function.ToString());
         return new SpoFunctionValueExpression(function.Function, operand, resultType);
@@ -910,6 +996,10 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
 
         if (IsAliasMember(e, x, out var aliasName, out var aliasTree))
             return ExpandValueAlias(aliasName, aliasTree, x);
+        if (inAlias && CollectionConditions.IsAliasAggregate(e) && ChildTotal(e, x) is { } total)
+            return total;
+        if (inAlias && FunctionExpression(e, x) is { } function)
+            return function;
 
         if (!Uses(e, x))
         {
@@ -926,6 +1016,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         {
             case UnaryExpression { NodeType: ExpressionType.Negate or ExpressionType.NegateChecked } neg:
                 return new SpoNegateValueExpression(TranslateValueExpression(neg.Operand, x), StorageTypeOf(targetType));
+            case BinaryExpression { NodeType: ExpressionType.Divide, Left: var left, Right: var right } when inAlias:
+                return new SpoArithmeticValueExpression(SpoArithmeticOperator.Divide, TranslateValueExpression(left, x), TranslateValueExpression(right, x), StorageTypeOf(targetType)) { CheckStorage = true };
             case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.AddChecked or ExpressionType.Subtract or ExpressionType.SubtractChecked or ExpressionType.Multiply or ExpressionType.MultiplyChecked } arith:
             {
                 var op = arith.NodeType switch
@@ -960,7 +1052,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             e = conv.Operand;
         if (IsAliasMember(e, x, out _, out _))
             return true;
-        return e is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.AddChecked or ExpressionType.Subtract or ExpressionType.SubtractChecked or ExpressionType.Multiply or ExpressionType.MultiplyChecked or ExpressionType.Coalesce }
+        return e is BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.AddChecked or ExpressionType.Subtract or ExpressionType.SubtractChecked or ExpressionType.Multiply or ExpressionType.MultiplyChecked or ExpressionType.Divide or ExpressionType.Coalesce }
             or UnaryExpression { NodeType: ExpressionType.Negate or ExpressionType.NegateChecked }
             or ConditionalExpression;
     }
@@ -1002,6 +1094,30 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             e = u.Operand;
         return e is MethodCallExpression { Method.Name: nameof(Enumerable.Count) } call && call.Method.DeclaringType == typeof(Enumerable)
             && call.Arguments.Count is 1 or 2 && CollectionOfCall(call, x) is not null ? call : null;
+    }
+
+    private (MethodCallExpression Call, AssociationMetadata Collection, SpoCollectionKind Kind)? ChildAggregate(Expression expression, ParameterExpression parameter)
+    {
+        if (expression is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var operand }
+            && Nullable.GetUnderlyingType(expression.Type) == operand.Type)
+            expression = operand;
+        return expression is MethodCallExpression call && CollectionConditions.AggregateKind(call) is { } kind
+            && CollectionOfCall(call, parameter) is { } collection ? (call, collection, kind) : null;
+    }
+
+    private SpoPredicate ChildAggregateComparison(BinaryExpression binary, ParameterExpression parameter)
+    {
+        var left = ChildAggregate(binary.Left, parameter);
+        var found = left ?? ChildAggregate(binary.Right, parameter);
+        if (found is not { } aggregate)
+            throw SpoQueryNotSupportedException.ForOperator(binary.NodeType.ToString());
+        var operand = left is not null ? binary.Right : binary.Left;
+        if (slots is not null || Uses(operand, parameter))
+            throw SpoQueryNotSupportedException.ForOperator(aggregate.Collection.Name);
+        Func<Type, EntityInfo?>? find = findEntity ?? (infoFor is null ? null : type => infoFor(type));
+        var child = CollectionConditions.ChildOf(aggregate.Collection, find);
+        return CollectionConditions.Aggregate(info, aggregate.Collection, child, aggregate.Kind, CollectionConditions.AggregateField(aggregate.Call),
+            Operator(binary.NodeType, flip: left is null), Value(operand), dialect);
     }
 
     // x.Lines.Any(), x.Lines.Any(l => …), x.Lines.All(l => …): never a join, so rows are never multiplied.
@@ -1065,6 +1181,19 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
 
     private SpoPredicate Comparison(BinaryExpression b, ParameterExpression x)
     {
+        var leftRegistered = FilterBuilder.RegisteredAggregate(b.Left, x);
+        var rightRegistered = FilterBuilder.RegisteredAggregate(b.Right, x);
+        if ((leftRegistered ?? rightRegistered) is { } registeredAggregate)
+        {
+            var limit = leftRegistered is null ? b.Left : b.Right;
+            if (slots is not null || resolver is not null || Uses(limit, x))
+                throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
+            Func<Type, EntityInfo?>? find = findEntity ?? (infoFor is null ? null : type => infoFor(type));
+            var bound = CollectionConditions.BindValue(info, registeredAggregate, find, dialect);
+            return CollectionConditions.CompareRegistered(bound, Operator(b.NodeType, flip: leftRegistered is null), Value(limit), dialect);
+        }
+        if (ChildAggregate(b.Left, x) is not null || ChildAggregate(b.Right, x) is not null)
+            return ChildAggregateComparison(b, x);
         // x.Lines.Count() > 3 (card P1.F18.11): a correlated count compared with a constant.
         if (CountCall(b.Left, x) is { } leftCount)
             return CountComparison(b, leftCount, b.Right, x, flip: false);
@@ -1095,8 +1224,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             var leftExpr = leftFunction ?? TranslateValueExpression(b.Left, x);
             var rightExpr = rightFunction ?? TranslateValueExpression(b.Right, x);
             if (scalar && (leftExpr.StorageType != rightExpr.StorageType
-                || leftExpr is not (SpoFunctionValueExpression or SpoArithmeticValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)
-                || rightExpr is not (SpoFunctionValueExpression or SpoArithmeticValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)))
+                || leftExpr is not (SpoFunctionValueExpression or RegisteredQueryFunctionExpression or SpoArithmeticValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)
+                || rightExpr is not (SpoFunctionValueExpression or RegisteredQueryFunctionExpression or SpoArithmeticValueExpression or SpoColumnValueExpression or SpoConstantValueExpression)))
                 throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
             var opExpr = Operator(b.NodeType, flip: false);
             var ls = SqlRenderer.SchemaOfExpression(info.Table, leftExpr);
@@ -1484,7 +1613,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         var index = info.FindColumn(member);
         if (index < 0 && info.ValueTypeColumns(member) is not null)
             throw SpoQueryNotSupportedException.ForValueType(member);
-        if (index >= 0 && info.PropertyAt(index).IsProtected)
+        if (index >= 0 && info.IsProtectedColumn(index))
             throw SpoQueryNotSupportedException.ForProtected(member);
         if (index < 0 && info.Alias(member) is not null)
             throw new ObjectSpace.SpoObjectSpaceException(ObjectSpace.SpoObjectSpaceException.AliasNotSupportedHere,

@@ -28,6 +28,7 @@ internal sealed partial class SpoObjectSpace
         // Card P1.F5d.11: the new files of the running commit attempt whose content is encrypted in its transaction, and the encrypted copies.
         public List<(Tracked File, StagedContent Plain, FileStoreEntry Store, Tracked Owner, Protection.ProtectedFileProperty Property)>? Sealing;
         public List<StagedContent>? Sealed;
+        public Dictionary<SpoFileBase, byte[]>? SealedNames;
         public Dictionary<SpoFileBase, Guid>? Uploads;
         public List<Guid>? Claims;
     }

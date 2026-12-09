@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 
@@ -39,6 +40,19 @@ public abstract partial class SpoFileBase : SPOBaseObject
 
     /// <summary>The field number of the owning property; set by FrankenSPO.</summary>
     [SpoField(8)] public int OwnerField { get => field; protected set => SetPropertyValue(nameof(OwnerField), ref field, value); }
+
+    /// <summary>The authenticated name stored by the framework. This property is reserved for generated persistence code.</summary>
+    [SpoField(12), SpoColumn("spo_protected_name"), SpoAuditExclude, SpoExportExclude, EditorBrowsable(EditorBrowsableState.Never)]
+    protected byte[]? ProtectedName { get => field; set => SetPropertyValue(nameof(ProtectedName), ref field, value); }
+
+    /// <summary>The opaque content locator stored by the framework. This property is reserved for generated persistence code.</summary>
+    [SpoField(13), SpoColumn("spo_content_id"), SpoAuditExclude, SpoExportExclude, EditorBrowsable(EditorBrowsableState.Never)]
+    protected Guid? ContentId { get => field; set => SetPropertyValue(nameof(ContentId), ref field, value); }
+
+    internal Guid StoredContentId => ContentId ?? Id;
+
+    internal string? SuppliedFileProtectionField =>
+        ContentId is not null ? nameof(ContentId) : ProtectedName is not null ? nameof(ProtectedName) : null;
 
     // What FrankenSPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
     internal (Guid Type, string Id, int Field)? SpoOwnerStamp { get; private set; }

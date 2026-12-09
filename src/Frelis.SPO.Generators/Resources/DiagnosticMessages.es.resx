@@ -1130,9 +1130,9 @@
     <value>La propiedad '{1}' de '{0}' es una clave y no puede declarar [SpoNotCloned].</value>
   </data>
   <data name="SPO0193_Title" xml:space="preserve">
-    <value>El descriptor set de una propiedad de valor simple debe escribirse de forma explícita</value>
+    <value>Una propiedad de valor necesita un descriptor set explícito con un campo de respaldo</value>
   </data>
   <data name="SPO0193_Message" xml:space="preserve">
-    <value>Quite 'partial' de '{0}.{1}' y escriba {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
+    <value>Quite 'partial' de '{0}.{1}' si está presente y escriba {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

@@ -65,10 +65,17 @@ internal sealed class FilesModule : ISpoModule
         var live = softDelete ?? modelSoftDelete;
         var owner = new IndexMetadata([OwnerTypeNumber, OwnerIdNumber, OwnerFieldNumber], isUnique: true,
             condition: live ? SpoIndexCondition.NotDeleted : SpoIndexCondition.None);
-        return root.Configured(new SpoBaseObjectSettings(softDelete, versioning), [.. root.Indexes, owner], typeColumn: true, companyOwned);
+        var locator = new IndexMetadata([ContentIdNumber]);
+        return root.Configured(new SpoBaseObjectSettings(softDelete, versioning), [.. root.Indexes, owner, locator], typeColumn: true, companyOwned);
     }
 
+    internal const string ProtectedNameColumn = "spo_protected_name";
+    internal const string ContentIdColumn = "spo_content_id";
+
+    internal const int FileNameNumber = 1;
     internal const int OwnerTypeNumber = 6;
     internal const int OwnerIdNumber = 7;
     internal const int OwnerFieldNumber = 8;
+    internal const int ProtectedNameNumber = 12;
+    internal const int ContentIdNumber = 13;
 }

@@ -1,0 +1,79 @@
+name: benchmark-nightly
+# Nightly speed report of Frelis SPO's own benchmark suite (owner, 2026-12-08). Longer runs than the per-push benchmark-gate:
+# BenchmarkDotNet's medium job on SQLite, plus the PostgreSQL and SQL Server cases against throwaway containers. Report only, never
+# a gate: shared GitHub runners vary by about 15 %, so the numbers show trends, not headline figures. The comparison suite of other
+# libraries (benchmarks/comparison) is not run here until its fairness review before preview.1.
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: benchmark-nightly-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark-nightly:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres # throwaway password of a container that lives for this job only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      BENCHMARK_PROJECT: benchmarks/Frelis.SPO.Benchmarks
+      FRANKENSPO_PG: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.1xx'
+      - name: Choose the results folder
+        run: echo "RESULTS=$RUNNER_TEMP/benchmark-results" >> "$GITHUB_ENV"
+      - name: Start SQL Server with a password generated for this run
+        env:
+          ACCEPT_EULA: ${{ vars.MSSQL_ACCEPT_EULA }}
+        run: |
+          password="Spo-$(openssl rand -hex 16)-A1"
+          echo "::add-mask::$password"
+          docker run -d --name spo-mssql -e ACCEPT_EULA -e "MSSQL_SA_PASSWORD=$password" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          echo "FRANKENSPO_MSSQL=Server=127.0.0.1,1433;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          for attempt in $(seq 1 60); do
+            if docker logs spo-mssql 2>&1 | grep -q "SQL Server is now ready for client connections"; then exit 0; fi
+            sleep 2
+          done
+          echo "SQL Server did not start in time" >&2
+          exit 1
+      - name: Build the benchmarks
+        run: dotnet build "$BENCHMARK_PROJECT" --configuration Release
+      - name: Run every benchmark class (medium job)
+        run: >-
+          dotnet run --project "$BENCHMARK_PROJECT" --configuration Release --no-build --
+          --filter '*' --job medium --exporters json --artifacts "$RESULTS/run"
+      - name: Report the standard scenarios against EF Core and Dapper
+        run: >-
+          python3 benchmarks/tools/gate_compare.py compare --scenarios standard --report-only
+          --title "Nightly: standard scenarios (report only)"
+          --first "$RESULTS/run" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Report the line-of-business scenarios
+        run: >-
+          python3 benchmarks/tools/gate_compare.py compare --scenarios lob --report-only
+          --title "Nightly: line-of-business scenarios (report only)"
+          --first "$RESULTS/run" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Keep the reports for trends
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-nightly-${{ github.run_id }}
+          path: ${{ env.RESULTS }}
+          retention-days: 90
+          if-no-files-found: warn

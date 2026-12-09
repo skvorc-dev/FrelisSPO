@@ -28,6 +28,8 @@ internal static class Keyset
         var primary = table.PrimaryKey[0];
         foreach (var order in query.OrderBy)
         {
+            if (order.Expression is not null)
+                throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");
             if (!seen.Add((order.Column, order.Collation)))
                 continue;
             var index = IndexOf(table, order.Column);

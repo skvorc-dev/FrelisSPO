@@ -14,13 +14,13 @@ namespace Frelis.SPO.Core.Query;
 /// <param name="Type">The type a value must have, without the nullable wrapper; for a reference, the key type of its target.</param>
 /// <param name="IsReference">Whether the name is a reference itself (only equality and null checks), not its <c>Id</c>.</param>
 /// <param name="Property">The property that declares the stored field (the reference for <c>Customer.Id</c>).</param>
-internal sealed record FilterField(string Name, Type Type, bool IsReference, PropertyInfo Property)
+internal sealed record FilterField(string Name, Type Type, bool IsReference, PropertyInfo? Property)
 {
     /// <summary>The declared precision and scale of a <see cref="decimal"/> field, or null.</summary>
-    public SpoPrecisionAttribute? Precision { get; } = Property.GetCustomAttribute<SpoPrecisionAttribute>(true);
+    public SpoPrecisionAttribute? Precision { get; } = Property?.GetCustomAttribute<SpoPrecisionAttribute>(true);
 
     /// <summary>Whether the field is an enum stored as text by its own attribute (order comparisons are refused; a model default is checked at render).</summary>
-    public bool IsTextEnum { get; } = Property.GetCustomAttribute<SpoEnumFormatAttribute>(true) is { } format && format.Format.IsText();
+    public bool IsTextEnum { get; } = Property?.GetCustomAttribute<SpoEnumFormatAttribute>(true) is { } format && format.Format.IsText();
 }
 
 /// <summary>

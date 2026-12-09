@@ -49,7 +49,7 @@ public sealed class AliasDiagnosticTests
     // One case per code: the source, the alias it names and, where the message carries it, the construct.
     public static TheoryData<string, string, string, string?> Cases => new()
     {
-        { "SPO0150", Source("[SpoField(9)] public partial Geo? Place { get; set; }\n[SpoAlias] public Geo? Copy => Place;"), "Copy", "'Shop.Model.Geo?'" },
+        { "SPO0150", Source("[SpoField(9)] public Geo? Place { get => field; set => SetPropertyValue(nameof(Place), ref field, value); }\n[SpoAlias] public Geo? Copy => Place;"), "Copy", "'Shop.Model.Geo?'" },
         { "SPO0151", Source("[SpoAlias] public bool IsBig { get { return Quantity > 1; } }"), "IsBig", null },
         { "SPO0151", Source("[SpoAlias] public static bool Always => Limit > 1;"), "Always", null },
         { "SPO0151", Source("[SpoAlias] public bool Flag { get; set; }"), "Flag", null },
@@ -77,7 +77,7 @@ public sealed class AliasDiagnosticTests
                 [SpoAlias] public bool IsBig => Quantity > 1;
             }
             """, "IsBig", null },
-        { "SPO0154", Source("[SpoAlias] public bool IsBig => Quantity / 2 > 1;"), "IsBig", "'/'" },
+        { "SPO0154", Source("[SpoAlias] public bool IsBig => Quantity / Quantity > 1;"), "IsBig", "'/'" },
         { "SPO0154", Source("[SpoAlias] public bool HasNote => Note?.Length > 0;"), "HasNote", "'?.'" },
         { "SPO0154", Source("[SpoAlias] public bool HasNote => Note is null;"), "HasNote", "'is'" },
         { "SPO0154", Source("[SpoAlias] public bool IsBig => (long)Quantity > 1;"), "IsBig", "'(T)'" },
@@ -92,7 +92,7 @@ public sealed class AliasDiagnosticTests
         { "SPO0159", Source("[SpoField(9), SpoAssociation(\"Order-Maker\")] public partial Maker? Maker { get; set; }\n[SpoAlias] public bool HasMaker => Maker != null;"), "HasMaker", "'Maker'" },
         { "SPO0160", Source("[SpoField(9), SpoDelayed] public partial string? Text { get; set; }\n[SpoAlias] public bool HasText => Text != null;"), "HasText", "'Text'" },
         { "SPO0161", Source("[SpoField(9), SpoPrivacy] public string? Secret { get => field; set => SetPropertyValue(nameof(Secret), ref field, value); }\n[SpoAlias] public bool HasSecret => Secret != null;"), "HasSecret", "'Secret'" },
-        { "SPO0162", Source("[SpoField(9)] public partial Geo? Place { get; set; }\n[SpoAlias] public bool HasPlace => Place != null;"), "HasPlace", "'Place'" },
+        { "SPO0162", Source("[SpoField(9)] public Geo? Place { get => field; set => SetPropertyValue(nameof(Place), ref field, value); }\n[SpoAlias] public bool HasPlace => Place != null;"), "HasPlace", "'Place'" },
         { "SPO0163", Source("[SpoAlias] public bool Always => Limit > 0;"), "Always", "'>'" },
         { "SPO0163", Source("[SpoAlias] public bool Same => (Quantity > 1) == IsActive;"), "Same", "'=='" },
         { "SPO0164", Source("[SpoAlias] public bool IsLate => Status > OrderStatus.Open;"), "IsLate", "'Shop.Model.OrderStatus'" },
@@ -104,6 +104,9 @@ public sealed class AliasDiagnosticTests
         { "SPO0167", Source("[SpoField(9)] public byte[]? Data { get => field; set => SetPropertyValue(nameof(Data), ref field, value); }\n[SpoField(10)] public byte[]? Copy { get => field; set => SetPropertyValue(nameof(Copy), ref field, value); }\n[SpoAlias] public bool Same => Data == Copy;"), "Same", "'Data'" },
         { "SPO0168", Source("[SpoAlias] public int Next => Quantity + 1;"), "Next", "'+'" },
         { "SPO0168", Source("[SpoAlias] public int Neg => -Quantity;"), "Neg", "'-'" },
+        { "SPO0168", Source("[SpoAlias] public int Quotient => Quantity / -1;"), "Quotient", "'/'" },
+        { "SPO0168", Source("[SpoAlias] public int Quotient => Quantity / 0;"), "Quotient", "'/'" },
+        { "SPO0154", Source("[SpoAlias] public decimal Quotient => Quantity / 3m;"), "Quotient", "'/'" },
         { "SPO0169", Source("[SpoField(9)] public long Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }\n[SpoAlias] public long NextBig => Big + 1L;"), "NextBig", "'+'" },
     };
 
@@ -151,14 +154,39 @@ public sealed class AliasDiagnosticTests
         Assert.Equal(Enumerable.Range(150, 20).Select(n => "SPO0" + n), tested.Order());
     }
 
+    [Theory]
+    [InlineData("Items.Count(child => child.Quantity > 0)")]
+    [InlineData("Items.Sum(child => child.Quantity + 1)")]
+    public void AChildAliasRequiresAnUnfilteredCountOrADirectStoredSumSelector(string body)
+    {
+        var source = "using System.Linq;\n" + Header + $$"""
+            [SpoEntity("{{Id1}}")]
+            public partial class Order : SPOLiteObject<int>
+            {
+                [SpoAssociation("Order-Items")] public partial SpoCollection<Item> Items { get; }
+                [SpoAlias] public int Total => {{body}};
+            }
+            [SpoEntity("{{Id2}}")]
+            public partial class Item : SPOLiteObject<int>
+            {
+                [SpoField(1), SpoAssociation("Order-Items")] public partial Order? Order { get; set; }
+                [SpoField(2)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+            }
+            """;
+
+        var error = Only(source, "SPO0155");
+
+        Assert.Equal(body, source.Substring(error.Location.SourceSpan.Start, error.Location.SourceSpan.Length));
+    }
+
     [Fact]
     public void TheErrorStandsAtTheConstruct()
     {
-        var source = Source("[SpoAlias] public bool IsBig => Quantity > 1 && Quantity / 2 > 3;");
+        var source = Source("[SpoAlias] public bool IsBig => Quantity > 1 && Quantity / Quantity > 3;");
         var diagnostic = Only(source, "SPO0154");
 
         var span = diagnostic.Location.SourceSpan;
-        Assert.Equal("Quantity / 2", source.Substring(span.Start, span.Length));
+        Assert.Equal("Quantity / Quantity", source.Substring(span.Start, span.Length));
     }
 
     [Theory]
@@ -168,7 +196,7 @@ public sealed class AliasDiagnosticTests
     [InlineData("en", "uses '/', which an alias cannot translate in this version")]
     public void TheMessageIsTranslated(string culture, string expected)
     {
-        var diagnostic = Only(Source("[SpoAlias] public bool IsBig => Quantity / 2 > 2;"), "SPO0154");
+        var diagnostic = Only(Source("[SpoAlias] public bool IsBig => Quantity / Quantity > 2;"), "SPO0154");
 
         var message = diagnostic.GetMessage(new CultureInfo(culture));
         Assert.Contains(expected, message, StringComparison.Ordinal);

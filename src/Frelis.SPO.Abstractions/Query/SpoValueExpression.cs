@@ -74,6 +74,70 @@ internal sealed record SpoFunctionValueExpression(
     SpoValueExpression Operand,
     SpoStorageType StorageType) : SpoValueExpression(StorageType);
 
+// A saved text call keeps the lexical value until the model supplies its type.
+internal sealed record DeferredFilterOperand(SpoFilterTokenKind Kind, string Text) : SpoValueExpression(StorageType: default);
+
+// A saved filter carries a logical name, never the trusted provider template.
+internal sealed record SpoRegisteredFunctionOperand(
+    string Name,
+    IReadOnlyList<SpoValueExpression> Operands,
+    SpoStorageType? DeclaredType) : SpoValueExpression(DeclaredType.GetValueOrDefault())
+{
+    public bool Equals(SpoRegisteredFunctionOperand? other)
+    {
+        if (other is null || DeclaredType != other.DeclaredType || !string.Equals(Name, other.Name, StringComparison.Ordinal)
+            || Operands.Count != other.Operands.Count)
+            return false;
+        for (var i = 0; i < Operands.Count; i++)
+        {
+            var left = Operands[i];
+            var right = other.Operands[i];
+            if (left is SpoConstantValueExpression { Value: byte[] first } && right is SpoConstantValueExpression { Value: byte[] second })
+            {
+                if (left.StorageType != right.StorageType || !first.AsSpan().SequenceEqual(second))
+                    return false;
+            }
+            else if (!Equals(left, right))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Name, StringComparer.Ordinal);
+        hash.Add(DeclaredType);
+        foreach (var operand in Operands)
+        {
+            if (operand is SpoConstantValueExpression { Value: byte[] bytes })
+            {
+                hash.Add(operand.StorageType);
+                hash.AddBytes(bytes);
+            }
+            else
+            {
+                hash.Add(operand);
+            }
+        }
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>A correlated total of the visible rows of a child collection (card P1.F18.24b).</summary>
+internal sealed record SpoCollectionValueExpression(
+    string Collection,
+    SpoCollectionKind Kind,
+    string? Field,
+    SpoStorageType StorageType) : SpoValueExpression(StorageType)
+{
+    internal SpoRegisteredFunctionOperand? RegisteredAggregate { get; init; }
+    internal SpoCollectionPredicate? Binding { get; init; }
+    internal SchemaColumn? Result { get; init; }
+}
+
 /// <summary>Compares two value expressions with C# null semantics (card P1.F5e.2b, D-46).</summary>
 internal sealed record SpoExpressionComparisonPredicate(
     SpoValueExpression Left,

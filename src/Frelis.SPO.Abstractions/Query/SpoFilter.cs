@@ -172,6 +172,8 @@ public sealed class SpoFilter : IEquatable<SpoFilter>
             case SpoFilterCollection collection:
                 // The count's constant decides the text only through its type; the quantifier and the inner shape are the structure.
                 text.Append("(coll ").Append(collection.Collection).Append(' ').Append((int)collection.Kind).Append(' ').Append((int)collection.CountOperator).Append(' ');
+                if (collection.AggregateField is { } field)
+                    text.Append(field).Append(':').Append(collection.AggregateLimit?.GetType().FullName ?? "@null");
                 if (collection.Inner is { } inner)
                     Shape(inner, text);
                 else
@@ -245,6 +247,12 @@ public sealed class SpoFilter : IEquatable<SpoFilter>
 
     private static string CollectionFields(SpoFilterCollection collection, List<string> found)
     {
+        if (collection.AggregateField is { } aggregate)
+        {
+            var name = collection.Collection + "." + aggregate;
+            if (!found.Contains(name, StringComparer.Ordinal))
+                found.Add(name);
+        }
         if (collection.Inner is not null)
         {
             var inner = new List<string>();

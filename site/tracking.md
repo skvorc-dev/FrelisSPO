@@ -81,7 +81,7 @@ A reference may keep its target in a backing field (`SetPropertyValue(nameof(Cus
 
 A `[SpoField]` written as a plain auto-property (`{ get; set; }` or `{ get; init; }`) has no setter that can notice a change, so the build refuses it with `SPO0042`. Give it a setter that calls `SetPropertyValue`. A hand-written setter that never calls `SetPropertyValue` for its own property is reported with the same id. Only `[SpoField]` properties are stored, and get-only properties never are. Source: `UntrackedSetterAnalyzerTests` (`AutoPropertyIsReported`, `InitOnlyAutoPropertyIsReported`).
 
-A plain single-column `[SpoField]` declared `partial` without a setter body produces `SPO0193`. Remove `partial` and use the `field` example above. Delayed fields, complex value types, associations, collections and `[SpoKeyOf]` keys still support generated bodies.
+A scalar or [complex value](value-types.md) `[SpoField]` declared `partial` without a setter body produces `SPO0193`. Remove `partial` and use the `field` example above. Complex values use the same call and track changes per mapped member. Delayed fields, associations, collections and `[SpoKeyOf]` keys still support generated bodies.
 
 ## What the setter does
 

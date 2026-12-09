@@ -1130,9 +1130,9 @@
     <value>Property '{1}' of '{0}' is a key and cannot declare [SpoNotCloned].</value>
   </data>
   <data name="SPO0193_Title" xml:space="preserve">
-    <value>A plain value property's setter must be written explicitly</value>
+    <value>A value property needs an explicit backing-field setter</value>
   </data>
   <data name="SPO0193_Message" xml:space="preserve">
-    <value>Remove 'partial' from '{0}.{1}' and write {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
+    <value>Remove 'partial' from '{0}.{1}' if present and write {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

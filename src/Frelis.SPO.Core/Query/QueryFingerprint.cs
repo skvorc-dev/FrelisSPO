@@ -185,6 +185,8 @@ internal static class QueryFingerprint
                 foreach (var company in companies.Companies)
                     Value(writer, company);
                 break;
+            case SpoCollectionPredicate { RegisteredAggregate: not null }:
+                throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");
             case SpoCollectionPredicate collection:
                 // Card P1.F18.11: the children's table, their correlation, the quantifier, the inner condition and the scope the row scope built.
                 writer.Byte(14);
@@ -197,6 +199,11 @@ internal static class QueryFingerprint
                 Text(writer, collection.LinkItemColumn);
                 writer.Byte((byte)collection.CountOperator);
                 writer.Raw(BigEndian(collection.CountValue));
+                if (collection.AggregateColumn is { } aggregate)
+                {
+                    Text(writer, aggregate);
+                    Value(writer, collection.AggregateLimit);
+                }
                 Optional(writer, collection.Condition);
                 Optional(writer, collection.Where);
                 Optional(writer, collection.LinkWhere);
@@ -251,6 +258,11 @@ internal static class QueryFingerprint
                 writer.Byte((byte)f.Function);
                 writer.Byte((byte)f.StorageType);
                 ValueExpr(writer, f.Operand);
+                break;
+            case SpoCollectionValueExpression { Kind: not SpoCollectionKind.Registered, Binding: { } binding } total:
+                writer.Byte(8);
+                writer.Byte((byte)total.StorageType);
+                Write(writer, binding);
                 break;
             default:
                 throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");

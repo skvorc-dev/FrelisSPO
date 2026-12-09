@@ -1,0 +1,2 @@
+filter: SELECT [Tag] FROM [dbo].[EqRow] WHERE ((((REPLACE([Title], @p0, N'')) IS NULL AND @p1 IS NULL) OR ((REPLACE([Title], @p0, N'')) IS NOT NULL AND @p1 IS NOT NULL AND (REPLACE([Title], @p0, N'')) = @p1 AND DATALENGTH((REPLACE([Title], @p0, N''))) = DATALENGTH(@p1))))
+projection and sort: SELECT (REPLACE([Title], @p0, N'')) FROM [dbo].[EqRow] ORDER BY (REPLACE([Title], @p1, N'')) ASC, [Id] ASC

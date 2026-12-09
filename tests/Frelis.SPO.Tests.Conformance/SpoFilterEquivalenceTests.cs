@@ -33,7 +33,7 @@ public partial class EqCustomer : SPOLiteObject<Guid>
 public partial class EqRow : SPOLiteObject<Guid>
 {
     [SpoField(1)] public int Tag { get => field; set => SetPropertyValue(nameof(Tag), ref field, value); }
-    [SpoField(2)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public string Title { get => GetPropertyValue(nameof(Title), ref field); set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(3)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
     [SpoField(4)] public int Small { get => field; set => SetPropertyValue(nameof(Small), ref field, value); }
     [SpoField(5)] public long? Big { get => field; set => SetPropertyValue(nameof(Big), ref field, value); }

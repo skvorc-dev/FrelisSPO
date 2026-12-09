@@ -9,7 +9,7 @@
     <NeutralLanguage>en</NeutralLanguage>
     <!-- D-69: P2 development builds 0.1.0-alpha.N (GitHub pre-releases only); bumped by the maintainer once per build. -->
     <VersionPrefix>0.1.0</VersionPrefix>
-    <VersionSuffix>alpha.4.2</VersionSuffix>
+    <VersionSuffix>alpha.4.3</VersionSuffix>
     <!-- Only the library packages set IsPackable to true; tests, samples and the generator project stay out of the packages. -->
     <IsPackable>false</IsPackable>
     <Authors>Skvorc Dev</Authors>

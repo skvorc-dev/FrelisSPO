@@ -128,6 +128,11 @@ The driver's message is never shown, because it can quote a value (including the
 - **Raw SQL, bulk statements and spans:** [raw SQL](raw-sql.md) and [bulk statements](bulk.md) work as on the other providers; a raw read needs `AcceptNotEnforcedReadOnly`, because SQL Server has no read-only transaction. A statement gets no span of its own by default, since the driver emits its own (`UseStatementSpans` changes that).
 - **Transient phase:** `SpoTransientException.Phase` is `BeforeSend` for the errors raised only while a connection is being made (4060, 10061, 11001, 40613, 40615) and `AfterSend` for other transient server errors. At connection open, a fatal Win32 connection refusal (1225) from Windows SqlClient also maps to `BeforeSend`.
 - **Lock and transient errors:** 1222 is `SpoLockTimeoutException`, 1205 is `SpoDeadlockException`, 3960 and 3961 are `SpoSerializationException` (see [Error handling](error-handling.md#lock-errors-and-retry)), and SQL Server / Azure SQL transient cloud and connection errors map to `SpoTransientException` (`SPO1260`). A `SpoTransientException` is retried only under `SpoTransactionOptions.Retries` when it happens before `COMMIT`; a failure during `COMMIT` stays `SPO1014`. Under `RepeatableRead` (`SNAPSHOT`), a `GetForUpdate` with `SpoLockMode.Exclusive` on a row changed since the snapshot began raises `SpoSerializationException` (`SPO1115`). A deadlock victim's transaction is rolled back by the server; the block then ends with that error and cannot commit.
+- During schema activation, the provider retries catalog reads after a deadlock when it owns the schema-check transaction.
+  These reads wait up to seven seconds per lock and respect a shorter session setting. A catalog lock timeout rolls back the
+  check and allows two retries with jitter before returning `SpoLockTimeoutException` (`SPO1113`). The original session wait
+  is restored when the check ends. A supplied transaction keeps its settings and receives the typed error so its owner can
+  decide what to do. Source: `SqlServerSchemaCheckTests` and `SqlServerCatalogLockWaitTests`.
 
 ## Azure SQL: a manual check list
 

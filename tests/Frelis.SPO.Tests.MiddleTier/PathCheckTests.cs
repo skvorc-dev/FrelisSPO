@@ -98,7 +98,7 @@ public readonly record struct PcAddress([property: SpoField(1)] string Street, [
 public partial class PcShipment : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
-    [SpoField(2)] public partial PcAddress ShipTo { get; set; }
+    [SpoField(2)] public PcAddress ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
 }
 
 public sealed class PathCheckModule : ISpoModule

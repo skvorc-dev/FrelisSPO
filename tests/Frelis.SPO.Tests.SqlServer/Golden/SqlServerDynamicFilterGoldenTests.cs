@@ -12,6 +12,10 @@ public sealed class SqlServerDynamicFilterGoldenTests
     private static readonly Frelis.SPO.Provider.SqlServer.SqlServerProvider Provider = new("Server=127.0.0.1,1;Connect Timeout=1");
 
     [Fact]
+    public void RegisteredFunctionsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("query-registered-function", DynamicFilterGolden.RenderRegisteredFunction(Renderer, Dialect, Provider));
+
+    [Fact]
     public void ArithmeticAndComputedGroupKeysMatchTheGoldenFile() =>
         GoldenSql.VerifyText("query-arithmetic", DynamicFilterGolden.RenderArithmetic(Renderer, Dialect, Provider));
 
@@ -43,6 +47,10 @@ public sealed class SqlServerDynamicFilterGoldenTests
     [Fact]
     public void ConditionsOverChildrenMatchTheGoldenFile() =>
         GoldenSql.VerifyText("collection-conditions", CollectionConditionGolden.Render(Renderer, Dialect, Provider));
+
+    [Fact]
+    public void RegisteredChildAggregatesMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("registered-child-aggregates", CollectionConditionGolden.RenderRegistered(Renderer, Dialect, Provider));
 
     [Fact]
     public void SubtypeConditionsMatchTheGoldenFile() =>

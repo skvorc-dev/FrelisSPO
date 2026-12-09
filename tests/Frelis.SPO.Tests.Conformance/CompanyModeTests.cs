@@ -91,6 +91,7 @@ public abstract class CompanyModeTests(ProviderFixture fixture) : ConformanceTes
     private static readonly Guid CompanyC = new("0195f3a0-0000-7000-8000-0000000001cc");
 
     private readonly RecordingTrace _trace = new();
+    private readonly bool remote = fixture.IsRemote;
 
     private SpoModel Model(bool tenantMode = false)
     {
@@ -196,6 +197,38 @@ public abstract class CompanyModeTests(ProviderFixture fixture) : ConformanceTes
         Assert.Null(a.GetObjectByHandle(handle));
         Assert.Same(invoiceB, b.GetObjectByHandle(handle));
         Assert.Equal(11, Assert.IsType<CmInvoice>(both.GetObjectByHandle(handle)).Id);
+    }
+
+    [ConformanceFact]
+    public void ChildTotalsUseTheSameCompanyScopeAsTheInvoiceQuery()
+    {
+        var model = Seeded(tenantMode: true);
+        using var a = Open(model, CompanyA);
+        using var b = Open(model, CompanyB);
+        using var both = Open(model, CompanyA, CompanyB);
+        a.GetObjectByKey<CmLine>(1)!.Amount = 10;
+        a.CommitChanges();
+        b.GetObjectByKey<CmLine>(11)!.Amount = 100;
+        b.CommitChanges();
+
+        var filter = SpoFilter.FromLambda<CmInvoice>(invoice => invoice.Lines.Sum(line => line.Amount) >= 100);
+        Assert.Empty(a.Query<CmInvoice>().Where(filter).Select(invoice => invoice.Id).ToList());
+        Assert.Equal([11], b.Query<CmInvoice>().Where(filter).Select(invoice => invoice.Id).ToList());
+        Assert.Equal([11], both.Query<CmInvoice>().Where(filter).Select(invoice => invoice.Id).ToList());
+
+        var sorted = both.Query<CmInvoice>().OrderByDescending(invoice => invoice.Lines.Sum(line => line.Amount))
+            .ThenBy(invoice => invoice.Id).Take(2)
+            .Select(invoice => new { invoice.Id, Total = invoice.Lines.Sum(line => line.Amount) }).ToList();
+        Assert.Equal([(11, 100), (1, 10)], sorted.Select(row => (row.Id, row.Total)).ToArray());
+
+        if (!remote)
+        {
+            var sql = both.Query<CmInvoice>().Where(filter).Select(invoice => new { invoice.Id }).ToSqlString().Text;
+            var identifiers = sql.Replace("\"", "", StringComparison.Ordinal)
+                .Replace("[", "", StringComparison.Ordinal).Replace("]", "", StringComparison.Ordinal);
+            Assert.Contains("_c1.CompanyId", identifiers, StringComparison.Ordinal);
+            Assert.Contains("_c1.TenantId", identifiers, StringComparison.Ordinal);
+        }
     }
 
     [ConformanceFact]

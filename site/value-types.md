@@ -29,13 +29,18 @@ public sealed record VtGeo
 public partial class VtCustomer : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
-    [SpoField(2)] public partial VtAddress ShipTo { get; set; }
-    [SpoField(3), SpoColumn("Bill")] public partial VtAddress? BillTo { get; set; }
-    [SpoField(4)] public partial VtGeo? Place { get; set; }
+    [SpoField(2)]
+    public VtAddress ShipTo
+    {
+        get => field;
+        set => SetPropertyValue(nameof(ShipTo), ref field, value);
+    }
+    [SpoField(3), SpoColumn("Bill")] public VtAddress? BillTo { get => field; set => SetPropertyValue(ref field, value); }
+    [SpoField(4)] public VtGeo? Place { get => field; set => SetPropertyValue(ref field, value); }
 }
 ```
 
-The generator implements the `partial` properties that store complex values. Their setters track each member column independently.
+Use the same field-backed `SetPropertyValue` call as for a scalar property. The setter tracks each mapped member independently. You can also pass an explicit backing field by reference. If you have an older generated `partial` property, remove `partial` and add the accessors shown above. A plain auto-property also produces `SPO0193`.
 
 Source: `ValueTypeSchemaTests`.
 

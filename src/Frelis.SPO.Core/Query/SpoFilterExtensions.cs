@@ -57,7 +57,8 @@ public static class SpoFilterExtensions
         /// <remarks>
         /// Literals are for a filter that comes from a user as a whole; values the code holds in variables go in as arguments
         /// (<see cref="Parse{T}(string, IReadOnlyList{object?})"/>). Rules that depend on the model and the provider fail with SPO1013 when
-        /// the filter is rendered, as for a lambda. Experimental (D-64).
+        /// the filter is rendered, as for a lambda. A registered call such as <c>StripText(Name, '-') eq 'A12'</c> keeps its logical name
+        /// and operands until the model binds the filter. Experimental (D-64).
         /// </remarks>
         public static SpoFilter Parse<T>(string text)
             where T : class => Parse(typeof(T), text, null, null);
@@ -71,7 +72,7 @@ public static class SpoFilterExtensions
         /// <param name="args">
         /// The values of the placeholders: each is checked and typed by the field it is compared with, exactly like a literal, and is always a
         /// parameter. A value of another type than the field's (an enum of the field's enum type; for a reference, its key or a target
-        /// object) is refused.
+        /// object) is refused. Registered-call operands are checked when the filter binds to a query model.
         /// </param>
         /// <returns>The filter.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="args"/> is null.</exception>

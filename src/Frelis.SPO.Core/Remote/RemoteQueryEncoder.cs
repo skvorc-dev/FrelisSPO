@@ -68,7 +68,7 @@ internal static class RemoteQueryEncoder
         var plan = new Walk(expression, findEntity).Run();
         var query = plan.Query;
         if (query.Terminal != SpoRemoteTerminal.List || plan.Projection is not null || query.Skip is not null || query.Take is not null
-            || query.Sort?.Any(static sort => sort.Functions is not null) == true)
+            || query.Sort?.Any(static sort => sort.Functions is not null || sort.Expression is not null) == true)
             throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");
         // A text no server issues is the invalid cursor here, as a local ObjectSpace refuses it before any SQL; it is never sent (card P1.F26.24).
         if (cursor is not null && !SpoWireProtocol.IsCursorText(cursor))
@@ -264,7 +264,8 @@ internal static class RemoteQueryEncoder
                     var then = SortOf(call, name.EndsWith("Descending", StringComparison.Ordinal));
                     // A later key on the same operand cannot change the order; the first stays (a repeated column is refused by SQL Server).
                     if (!sorts.Exists(s => s.Path.SequenceEqual(then.Path)
-                        && (s.Functions ?? []).SequenceEqual(then.Functions ?? [], StringComparer.Ordinal)))
+                        && (s.Functions ?? []).SequenceEqual(then.Functions ?? [], StringComparer.Ordinal)
+                        && (s.Expression is { } first ? then.Expression is { } second && JsonElement.DeepEquals(first, second) : then.Expression is null)))
                         sorts.Add(then);
                     return;
                 case nameof(Queryable.Skip) when call.Arguments.Count == 2 && take is null && projection is null:
@@ -473,6 +474,14 @@ internal static class RemoteQueryEncoder
         {
             var lambda = Lambda(call, 1);
             var body = lambda.Body;
+            if (FilterBuilder.RegisteredFunction(body, lambda.Parameters[0]) is { } registered)
+                return new SpoRemoteSort { Path = [], Descending = descending, Expression = FilterJsonWriter.WriteComputed(registered) };
+            if (FilterBuilder.ChildTotal(body, lambda.Parameters[0]) is { } total)
+            {
+                if (total.Kind == SpoCollectionKind.Count)
+                    throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
+                return new SpoRemoteSort { Path = [], Descending = descending, Expression = FilterJsonWriter.WriteComputed(total) };
+            }
             var functions = new List<SpoScalarFunction>();
             while (ScalarFunctions.FromExpression(body) is { } function)
             {
@@ -669,13 +678,22 @@ internal static class RemoteQueryEncoder
                     throw Refused("RowTenant");
                 if (WholeValue(e) is { } whole)
                     return whole;
-                if (FilterBuilder.Computed(e, x, ValueTypeOf) is { } computed)
+                if ((FilterBuilder.ChildTotal(e, x) as SpoValueExpression ?? FilterBuilder.Computed(e, x, ValueTypeOf)) is { } computed)
                 {
-                    var bound = FilterRenderer.BindComputed(computed, info, null, "Remote");
-                    var schema = Frelis.SPO.Core.Sql.SqlRenderer.SchemaOfExpression(info.Table, bound);
                     var wireType = SpoWireType.Of(e.Type);
-                    if (schema.StorageType != QueryTranslator.StorageTypeOf(e.Type) || (schema.IsNullable && !wireType.IsNullable))
-                        throw SpoQueryNotSupportedException.ForOperator("Select");
+                    if (computed is SpoRegisteredFunctionOperand or SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered })
+                    {
+                        // The client has the marker's type. The server alone can bind the registered name to its template.
+                        if (computed.StorageType != QueryTranslator.StorageTypeOf(e.Type))
+                            throw SpoQueryNotSupportedException.ForOperator("Select");
+                    }
+                    else
+                    {
+                        var bound = FilterRenderer.BindComputed(computed, info, null, "Remote", findEntity);
+                        var schema = Frelis.SPO.Core.Sql.SqlRenderer.SchemaOfExpression(info.Table, bound);
+                        if (schema.StorageType != QueryTranslator.StorageTypeOf(e.Type) || (schema.IsNullable && !wireType.IsNullable))
+                            throw SpoQueryNotSupportedException.ForOperator("Select");
+                    }
                     var slot = columns.FindIndex(c => Equals(c.Expression, computed) && c.ComputedType == wireType);
                     if (slot < 0)
                     {

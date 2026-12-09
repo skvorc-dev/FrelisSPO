@@ -49,4 +49,6 @@ public partial class Customer : SPOBaseObject
     /// <c>LoadAsync</c> load it ahead (one statement for many customers, or where a host cannot block, such as a browser).
     /// </summary>
     [SpoAssociation("Order-Customer")] public SpoCollection<Order> Orders => GetCollection<Order>(nameof(Orders));
+
+    [SpoAlias] public string DisplayLabel => Name.Trim() + " (customer)";
 }

@@ -26,6 +26,8 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     public static PostgreSqlDialect Instance { get; } = new();
 
+    public bool SupportsWiderScalarAliases => true;
+
     public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) => function switch
     {
         SpoScalarFunction.ToUpper => $"""(upper({operand} COLLATE "default") COLLATE "C")""",

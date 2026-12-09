@@ -96,7 +96,7 @@ public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : Con
         Assert.Equal(3, metadataFiles.Count);
         Assert.All(metadataFiles.Values, file => Assert.False(file.TryGetProperty("content", out _)));
         Assert.True(metadataFiles[nameof(ExportFileSubject.Passport)].GetProperty("withheld").GetBoolean());
-        Assert.Equal("passport.txt", metadataFiles[nameof(ExportFileSubject.Passport)].GetProperty("name").GetString());
+        Assert.Equal(string.Empty, metadataFiles[nameof(ExportFileSubject.Passport)].GetProperty("name").GetString());
         Assert.Equal(1, metadataFiles[nameof(ExportFileSubject.Photo)].GetProperty("width").GetInt32());
 
         using var data = new MemoryStream();
@@ -104,6 +104,7 @@ public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : Con
         using var json = JsonDocument.Parse(data.ToArray());
         var files = FilesByMember(json);
         Assert.True(files[nameof(ExportFileSubject.Passport)].GetProperty("withheld").GetBoolean());
+        Assert.Equal(string.Empty, files[nameof(ExportFileSubject.Passport)].GetProperty("name").GetString());
         Assert.False(files[nameof(ExportFileSubject.Passport)].TryGetProperty("content", out _));
         Assert.Equal("Readable file", Encoding.UTF8.GetString(Content(files[nameof(ExportFileSubject.File)])));
         Assert.Equal(png, Content(files[nameof(ExportFileSubject.Photo)]));
@@ -136,7 +137,17 @@ public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : Con
         using var result = JsonDocument.Parse(output.ToArray());
         var file = FilesByMember(result)[nameof(ExportFileSubject.Passport)];
         Assert.False(file.GetProperty("withheld").GetBoolean());
+        Assert.Equal("passport.txt", file.GetProperty("name").GetString());
         Assert.Equal("Passport bytes", Encoding.UTF8.GetString(Content(file)));
+
+        await system.PersonalData.EraseSubjectAsync<ExportFileSubject>(key, "erasure test");
+        using var erased = new MemoryStream();
+        await system.PersonalData.ExportSubjectAsync<ExportFileSubject>(key, new() { IncludeFiles = true }, erased, CancellationToken.None);
+        using var erasedJson = JsonDocument.Parse(erased.ToArray());
+        var withheld = FilesByMember(erasedJson)[nameof(ExportFileSubject.Passport)];
+        Assert.True(withheld.GetProperty("withheld").GetBoolean());
+        Assert.Equal(string.Empty, withheld.GetProperty("name").GetString());
+        Assert.False(withheld.TryGetProperty("content", out _));
     }
 
     [ConformanceFact]

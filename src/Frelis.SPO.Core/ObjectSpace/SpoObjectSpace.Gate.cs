@@ -44,7 +44,7 @@ internal sealed partial class SpoObjectSpace
         // Cards P1.F17.4a & P1.F17.4b: erased and restricted built-in rules run for every ObjectSpace including system ObjectSpaces, before any statement.
         if (model.SubjectStateTable is not null)
         {
-            if (model.HasProtectedFields)
+            if (model.HasProtectedFields || SealingFiles is { Count: > 0 })
                 await CheckErasedSubjectsAsync(async, ct);
             linked = LinkedEnds();
             await CheckRestrictedSubjectsAsync(async, transaction, linked, ct);
@@ -543,7 +543,7 @@ internal sealed partial class SpoObjectSpace
     // fails with SpoSubjectErasedException (SPO1481) before SealProtectedAsync and before any write statement.
     private async ValueTask CheckErasedSubjectsAsync(bool async, CancellationToken ct)
     {
-        List<(Tracked Tracked, ProtectedColumn Column)>? candidates = null;
+        List<(Tracked Owner, string Member, IReadOnlyList<int>? SubjectPath)>? candidates = null;
         foreach (var tracked in ProtectedWrites())
         {
             var (info, entity) = (tracked.Info, tracked.Entity);
@@ -562,9 +562,13 @@ internal sealed partial class SpoObjectSpace
                       || earlier?.IsChanged(slot) == true
                       || (SubjectMoved(tracked, column) && !IsErasedColumn(entity, column.Column) && column.Property.GetValue!(entity) is not null);
                 if (writesPersonal)
-                    (candidates ??= []).Add((tracked, column));
+                    (candidates ??= []).Add((tracked, column.Property.ClrName, column.SubjectPath));
             }
         }
+        if (SealingFiles is { } files)
+            foreach (var (_, _, _, owner, property) in files)
+                if (property.Protection.IsPersonalData && !property.Protection.Retain)
+                    (candidates ??= []).Add((owner, property.Association.Name, property.SubjectPath));
         if (candidates is null)
             return;
 
@@ -576,9 +580,9 @@ internal sealed partial class SpoObjectSpace
         foreach (var row in snapshot.Erased)
             erasedSet.Add((row.EntityId, row.SubjectKey));
 
-        foreach (var (tracked, column) in candidates)
+        foreach (var (owner, member, path) in candidates)
         {
-            var subject = await SubjectOfAsync(async, tracked, column.SubjectPath, ct);
+            var subject = await SubjectOfAsync(async, owner, path, ct);
             if (subject is null)
                 continue;
             var rootId = subject.Value.Class.Value;
@@ -586,7 +590,7 @@ internal sealed partial class SpoObjectSpace
             if (erasedSet.Contains((rootId, keyText)))
             {
                 var subjectName = model.FindEntity(rootId)?.Metadata.ClrName ?? rootId.ToString("D");
-                throw new SpoSubjectErasedException(tracked.Info.Metadata.ClrName, column.Property.ClrName, subjectName);
+                throw new SpoSubjectErasedException(owner.Info.Metadata.ClrName, member, subjectName);
             }
         }
     }

@@ -205,6 +205,17 @@ public sealed partial class SpoMetadataGenerator
             catch (OverflowException) { return null; }
         }
 
+        public static IntRange? Divide(IntRange numerator, IntRange divisor)
+        {
+            if (divisor.Min <= 0 && divisor.Max >= 0)
+                return null;
+            var first = decimal.Truncate(numerator.Min / divisor.Min);
+            var second = decimal.Truncate(numerator.Min / divisor.Max);
+            var third = decimal.Truncate(numerator.Max / divisor.Min);
+            var fourth = decimal.Truncate(numerator.Max / divisor.Max);
+            return new(Math.Min(Math.Min(first, second), Math.Min(third, fourth)), Math.Max(Math.Max(first, second), Math.Max(third, fourth)));
+        }
+
         public static IntRange Negate(IntRange a) => new(-a.Max, -a.Min);
 
         public static IntRange Union(IntRange a, IntRange b) => new(Math.Min(a.Min, b.Min), Math.Max(a.Max, b.Max));
@@ -304,7 +315,8 @@ public sealed partial class SpoMetadataGenerator
                         IsIntegerType(type) ? IntRange.Point(0) : null);
                 case PrefixUnaryExpressionSyntax sign when sign.IsKind(SyntaxKind.UnaryMinusExpression) || sign.IsKind(SyntaxKind.UnaryPlusExpression):
                     return UnaryArithmetic(sign, bounds);
-                case BinaryExpressionSyntax arith when arith.IsKind(SyntaxKind.AddExpression) || arith.IsKind(SyntaxKind.SubtractExpression) || arith.IsKind(SyntaxKind.MultiplyExpression):
+                case BinaryExpressionSyntax arith when arith.Kind() is SyntaxKind.AddExpression or SyntaxKind.SubtractExpression
+                    or SyntaxKind.MultiplyExpression or SyntaxKind.DivideExpression:
                     return BinaryArithmetic(arith, bounds);
                 case ConditionalExpressionSyntax conditional:
                     return Conditional(conditional, bounds);
@@ -315,8 +327,7 @@ public sealed partial class SpoMetadataGenerator
                 case IdentifierNameSyntax or MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression }:
                     return Member(expression, bounds);
                 case InvocationExpressionSyntax invocation:
-                    Fail(Diagnostics.AliasCall, invocation.GetLocation(), CallName(invocation));
-                    return null;
+                    return ScalarCall(invocation, bounds);
                 case ThisExpressionSyntax or BaseExpressionSyntax:
                     Fail(Diagnostics.AliasForeignMember, expression.GetLocation(), expression.ToString());
                     return null;
@@ -373,9 +384,8 @@ public sealed partial class SpoMetadataGenerator
             if (resultType is null)
                 return FailOperand(Diagnostics.AliasConstruct, arith.OperatorToken.GetLocation(), op);
             var underlying = Underlying(resultType);
-            // String concatenation is out of scope (P1.F5e.7).
-            if (underlying.SpecialType == SpecialType.System_String)
-                return FailOperand(Diagnostics.AliasConstruct, arith.OperatorToken.GetLocation(), op);
+            if (underlying.SpecialType == SpecialType.System_String && arith.IsKind(SyntaxKind.AddExpression))
+                return StringConcat(arith, resultType, bounds);
             // No arithmetic on 64-bit long (card P1.F5e.2b).
             if (underlying.SpecialType == SpecialType.System_Int64)
                 return FailOperand(Diagnostics.AliasLongArithmetic, arith.OperatorToken.GetLocation(), op);
@@ -390,10 +400,16 @@ public sealed partial class SpoMetadataGenerator
                 return FailOperand(Diagnostics.AliasLongArithmetic, arith.OperatorToken.GetLocation(), op);
 
             if (underlying.SpecialType == SpecialType.System_Decimal)
-                return new AliasOperand(left.HasInput || right.HasInput, "(" + left.Text + " " + op + " " + right.Text + ")", resultType, false, op, null);
+                return arith.IsKind(SyntaxKind.DivideExpression)
+                    ? FailOperand(Diagnostics.AliasConstruct, arith.OperatorToken.GetLocation(), op)
+                    : new AliasOperand(left.HasInput || right.HasInput, "(" + left.Text + " " + op + " " + right.Text + ")", resultType, false, op, null);
 
             // 32-bit int arithmetic: prove the result cannot leave [int.MinValue, int.MaxValue].
-            var leftRange = left.Range ?? IntRange.FromType(left.Type);
+            var divides = arith.IsKind(SyntaxKind.DivideExpression);
+            // SQL can reorder conditions, so a safe division cannot depend on the guard of a surrounding branch.
+            if (divides && right.HasInput)
+                return FailOperand(Diagnostics.AliasConstruct, arith.GetLocation(), op);
+            var leftRange = divides && left.HasInput ? IntRange.FromType(left.Type) : left.Range ?? IntRange.FromType(left.Type);
             var rightRange = right.Range ?? IntRange.FromType(right.Type);
             if (leftRange is null || rightRange is null)
                 return FailOperand(Diagnostics.AliasIntOverflow, arith.OperatorToken.GetLocation(), op);
@@ -403,6 +419,7 @@ public sealed partial class SpoMetadataGenerator
                 SyntaxKind.AddExpression => IntRange.Add(leftRange.Value, rightRange.Value),
                 SyntaxKind.SubtractExpression => IntRange.Subtract(leftRange.Value, rightRange.Value),
                 SyntaxKind.MultiplyExpression => IntRange.Multiply(leftRange.Value, rightRange.Value),
+                SyntaxKind.DivideExpression => IntRange.Divide(leftRange.Value, rightRange.Value),
                 _ => null,
             };
             if (resultRange is not { FitsInt32: true })
@@ -410,6 +427,108 @@ public sealed partial class SpoMetadataGenerator
 
             return new AliasOperand(left.HasInput || right.HasInput, "(" + left.Text + " " + op + " " + right.Text + ")", resultType, false, op, resultRange);
         }
+
+        private AliasOperand? StringConcat(BinaryExpressionSyntax expression, ITypeSymbol resultType, Dictionary<string, IntRange> bounds)
+        {
+            if (Value(expression.Left, bounds) is not { } left || Value(expression.Right, bounds) is not { } right)
+                return null;
+            if ((!left.IsNull && left.Type?.SpecialType != SpecialType.System_String)
+                || (!right.IsNull && right.Type?.SpecialType != SpecialType.System_String))
+                return FailOperand(Diagnostics.AliasConstruct, expression.OperatorToken.GetLocation(), expression.OperatorToken.Text);
+            var first = left.IsNull ? "(string?)null" : left.Text;
+            var second = right.IsNull ? "(string?)null" : right.Text;
+            return new AliasOperand(left.HasInput || right.HasInput, "(" + first + " + " + second + ")", resultType, false, "+", null);
+        }
+
+        private AliasOperand? ScalarCall(InvocationExpressionSyntax invocation, Dictionary<string, IntRange> bounds)
+        {
+            if (invocation is { Expression: MemberAccessExpressionSyntax receiver, ArgumentList.Arguments.Count: 0 }
+                && model.GetSymbolInfo(invocation, ct).Symbol is IMethodSymbol { Name: "Trim", ContainingType.SpecialType: SpecialType.System_String, IsStatic: false }
+                && IsNonNullReceiver(receiver.Expression))
+            {
+                var value = Value(receiver.Expression, bounds);
+                return value is { } input ? input with { Text = "(" + input.Text + ").Trim()" } : null;
+            }
+            if (model.GetSymbolInfo(invocation, ct).Symbol is IMethodSymbol method
+                && (method.ReducedFrom ?? method).ContainingType.ToDisplayString() == "System.Linq.Enumerable"
+                && method.Name is "Sum" or "Count")
+                return CollectionCall(invocation, method);
+            return FailOperand(Diagnostics.AliasCall, invocation.GetLocation(), CallName(invocation));
+        }
+
+        private AliasOperand? CollectionCall(InvocationExpressionSyntax invocation, IMethodSymbol method)
+        {
+            var args = invocation.ArgumentList.Arguments;
+            var reduced = method.ReducedFrom is not null;
+            var source = reduced ? (invocation.Expression as MemberAccessExpressionSyntax)?.Expression
+                : args.Count > 0 ? args[0].Expression : null;
+            var firstOperand = reduced ? 0 : 1;
+            if (source is null || CollectionInput(source) is not { } collection)
+                return FailOperand(Diagnostics.AliasCall, invocation.GetLocation(), method.Name);
+            if (method.Name == "Count" && args.Count == firstOperand)
+                return CollectionOperand(collection, method.ReturnType, "Count", null);
+            if (method.Name != "Sum" || args.Count != firstOperand + 1
+                || args[firstOperand].Expression is not LambdaExpressionSyntax lambda)
+                return FailOperand(Diagnostics.AliasCall, invocation.GetLocation(), method.Name);
+            var parameter = lambda switch
+            {
+                SimpleLambdaExpressionSyntax simple => simple.Parameter,
+                ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: 1 } parenthesized => parenthesized.ParameterList.Parameters[0],
+                _ => null,
+            };
+            if (parameter is null || lambda.Body is not MemberAccessExpressionSyntax field
+                || !SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(field.Expression, ct).Symbol, model.GetDeclaredSymbol(parameter, ct))
+                || model.GetSymbolInfo(field, ct).Symbol is not IPropertySymbol { IsStatic: false } property)
+                return FailOperand(Diagnostics.AliasCall, invocation.GetLocation(), method.Name);
+
+            var declared = property.PartialDefinitionPart ?? property;
+            var location = field.GetLocation();
+            var key = declared.Name == "Id" && declared.ContainingType.OriginalDefinition.Name == "SPOLiteObject"
+                && declared.ContainingType.ContainingNamespace.ToDisplayString() == "Frelis.SPO.Abstractions.Entities";
+            if ((!key && NavigationAttribute(declared, FieldAttribute) is null)
+                || NavigationAttribute(declared, AssociationAttribute) is not null || NavigationAttribute(declared, KeyOfAttribute) is not null)
+                return FailOperand(Diagnostics.AliasInputNotStored, location, declared.Name);
+            if (IsDelayed(declared))
+                return FailOperand(Diagnostics.AliasInputDelayed, location, declared.Name);
+            if (ProtectionOf(declared) is not null)
+                return FailOperand(Diagnostics.AliasInputProtected, location, declared.Name);
+            return CollectionOperand(collection, method.ReturnType, "Sum", declared.Name);
+        }
+
+        private IPropertySymbol? CollectionInput(ExpressionSyntax expression)
+        {
+            while (expression is ParenthesizedExpressionSyntax parenthesized)
+                expression = parenthesized.Expression;
+            if (expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax })
+                || model.GetSymbolInfo(expression, ct).Symbol is not IPropertySymbol { IsStatic: false } property)
+                return null;
+            var declared = property.PartialDefinitionPart ?? property;
+            return CollectionElement(declared.Type) is not null && NavigationAttribute(declared, AssociationAttribute) is not null
+                && (SymbolEqualityComparer.Default.Equals(declared.ContainingType, owner) || IsPersistentAncestor(owner, declared.ContainingType))
+                ? declared : null;
+        }
+
+        private AliasOperand CollectionOperand(IPropertySymbol collection, ITypeSymbol type, string method, string? field)
+        {
+            if (!Inputs.Contains(collection.Name))
+                Inputs.Add(collection.Name);
+            var source = AliasParameter + "." + SetterCalls.Identifier(collection.Name);
+            var selector = field is null ? string.Empty : ", __child => __child." + SetterCalls.Identifier(field);
+            return new AliasOperand(true, "global::System.Linq.Enumerable." + method + "(" + source + selector + ")", type, false, method,
+                method == "Count" ? new IntRange(0, int.MaxValue) : IntRange.FromType(type));
+        }
+
+        private bool IsNonNullReceiver(ExpressionSyntax receiver) =>
+            !receiver.IsKind(SyntaxKind.SuppressNullableWarningExpression)
+            && model.GetTypeInfo(receiver, ct).Nullability.FlowState == NullableFlowState.NotNull;
+
+        private static bool IsDatePart(IPropertySymbol property) => property.ContainingType.ToDisplayString() switch
+        {
+            "System.DateTime" => property.Name is "Date" or "Year" or "Month" or "Day" or "Hour" or "Minute" or "Second",
+            "System.DateOnly" => property.Name is "Year" or "Month" or "Day",
+            "System.TimeOnly" => property.Name is "Hour" or "Minute" or "Second",
+            _ => false,
+        };
 
         private AliasOperand? Conditional(ConditionalExpressionSyntax conditional, Dictionary<string, IntRange> bounds)
         {
@@ -517,6 +636,18 @@ public sealed partial class SpoMetadataGenerator
                 var range = constant.HasConstantValue && constant.ConstantValue is { } val ? TryNumericConstant(val) : null;
                 return new AliasOperand(false, constant.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + "." + SetterCalls.Identifier(constant.Name),
                     constant.Type, false, name, range);
+            }
+            if (expression is MemberAccessExpressionSyntax count && symbol is IPropertySymbol { Name: "Count", IsStatic: false } countMember
+                && CollectionElement(countMember.ContainingType) is not null && CollectionInput(count.Expression) is { } collection)
+                return CollectionOperand(collection, countMember.Type, "Count", null);
+            if (expression is MemberAccessExpressionSyntax receiver && symbol is IPropertySymbol { IsStatic: false } member
+                && (IsDatePart(member) || member is { Name: "Length", ContainingType.SpecialType: SpecialType.System_String }
+                    && IsNonNullReceiver(receiver.Expression)))
+            {
+                if (Value(receiver.Expression, bounds) is not { } operand)
+                    return null;
+                return new AliasOperand(operand.HasInput, "(" + operand.Text + ")." + member.Name, member.Type, false, member.Name,
+                    member.Type.SpecialType == SpecialType.System_Int32 ? new IntRange(0, int.MaxValue) : null);
             }
             var throughThis = expression is IdentifierNameSyntax || expression is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax };
             if (symbol is IPropertySymbol { IsStatic: false } property && throughThis)

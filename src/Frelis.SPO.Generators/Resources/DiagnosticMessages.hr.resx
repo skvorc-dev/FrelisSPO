@@ -1130,9 +1130,9 @@
     <value>Svojstvo '{1}' klase '{0}' je ključ i ne može deklarirati [SpoNotCloned].</value>
   </data>
   <data name="SPO0193_Title" xml:space="preserve">
-    <value>Setter svojstva obične vrijednosti mora biti napisan izričito</value>
+    <value>Svojstvo vrijednosti zahtijeva izričit setter s pozadinskim poljem</value>
   </data>
   <data name="SPO0193_Message" xml:space="preserve">
-    <value>Uklonite 'partial' sa svojstva '{0}.{1}' i napišite {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
+    <value>Uklonite 'partial' sa svojstva '{0}.{1}' ako je prisutan i napišite {{ get =&gt; field; set =&gt; SetPropertyValue(nameof({2}), ref field, value); }}</value>
   </data>
 </root>

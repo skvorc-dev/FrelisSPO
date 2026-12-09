@@ -1070,7 +1070,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (info.HasProtected)
                 RequireOpened(info, row, null);
             info.WriteValues(entity, row, info.Delayed.Length == 0 ? null : info.SkippedColumns(null));
-            if (info.HasProtected)
+            if (info.HasProtected || info.ProtectedFileNameColumn >= 0)
                 NoteProtectedRow(info, entity, row);
             entity.SpoSetNotGranted(null);
             entity.SpoSetDelayedUnloaded(info.DelayedBitsOf(entity));
@@ -1079,7 +1079,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         if (info.HasProtected)
             RequireOpened(info, row, answer.ReadDenied);
         info.WriteValues(entity, row, info.Delayed.Length == 0 ? answer.ReadDenied : info.SkippedColumns(answer.ReadDenied));
-        if (info.HasProtected)
+        if (info.HasProtected || info.ProtectedFileNameColumn >= 0)
             NoteProtectedRow(info, entity, row);
         entity.SpoSetNotGranted(answer.Mask(info, entity));
         entity.SpoSetDelayedUnloaded(info.DelayedBitsOf(entity));
@@ -1205,7 +1205,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     /// </remarks>
     private SpoRowTable? WriteRowsOf(EntityInfo info) =>
         // D-135: the values of a legacy marker are the commit's to give, which the boxed way does.
-        rowConnection is not null && info.HasRowAccess && !info.HasLegacyColumn && !rowScope.RestrictsWrites(info) ? info.RowsFor(rowConnection) : null;
+        rowConnection is not null && info.HasRowAccess && info.ProtectedFileNameColumn < 0 && !info.HasLegacyColumn && !rowScope.RestrictsWrites(info) ? info.RowsFor(rowConnection) : null;
 
     /// <summary>The table bound for typed row access of a read or an insert (cards P1.F6.3b, P1.F6.3c), or null when the connection or the entity has none and boxed rows are used.</summary>
     /// <remarks>
@@ -1214,7 +1214,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     /// An insert is never filtered by the database (the write gate asked the filters in memory before it), so it is typed for every such class, in batches too.
     /// </remarks>
     private SpoRowTable? TypedRowsOf(EntityInfo info) =>
-        rowConnection is not null && info.HasRowAccess ? info.RowsFor(rowConnection) : null;
+        rowConnection is not null && info.HasRowAccess && info.ProtectedFileNameColumn < 0 ? info.RowsFor(rowConnection) : null;
 
     private Task<List<object?>> LoadEntitiesAsync(bool async, EntityInfo info, SpoQuery query, CancellationToken ct, LoadGroup? group = null) =>
         LoadEntitiesAsync<object?>(async, info, query, ct, group);
@@ -1334,7 +1334,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     /// a class of a hierarchy the generated row code does not cover (hand-written metadata).
     /// </remarks>
     private (SpoRowTable Query, SpoRowTable Keyed)? HierarchyRowsOf(EntityInfo info) =>
-        rowConnection is not null && info.HasHierarchyRows && model.HasHierarchyRows && !rowScope.Filters(info)
+        rowConnection is not null && info.HasHierarchyRows && info.ProtectedFileNameColumn < 0 && model.HasHierarchyRows && !rowScope.Filters(info)
         && (rowScope.Grants is not { } grants || !model.ClassesOf(info).Any(grants.Withholds))
             ? info.HierarchyRowsFor(rowConnection) : null;
 
@@ -2034,6 +2034,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     await SealProtectedAsync(async, transaction, ct);
                     // Card P1.F5d.11: so is the content of new files of encrypted file properties, written to a store outside the database here.
                     await SealFileContentAsync(async, transaction, ct);
+                    await SealRenamedFilesAsync(async, ct);
                     phase = SpoCommitPhase.Writing;
 
                     // Targets before the rows that refer to them; a row without a relation keeps its place (D-63).
@@ -2774,18 +2775,25 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         return later;
     }
 
-    private async ValueTask InsertRowBoxedAsync(bool async, ISpoTransaction transaction, EntityInfo info, SPOLiteObject entity, CancellationToken ct,
-        List<(int Column, object Value)>? emptied = null)
+    // Both boxed insert paths use the same stored values for every row, including encrypted fields and file names.
+    private object?[] BoxedInsertValues(EntityInfo info, SPOLiteObject entity)
     {
-        var values = info.ReadValues(entity);
-        values = ApplySealed(info, entity, values);
-        if (emptied is not null)
-            foreach (var (column, _) in emptied)
-                values[column] = null;
+        var values = ApplySealed(info, entity, info.ReadValues(entity));
+        ApplySealedFileName(info, entity, values);
         if (info.HasVersion)
             values[info.VersionColumn] = info.FirstVersion;
         if (info.HasDeleteMarker)
             values[info.IsDeletedColumn] = MarkerValue(values[info.IsDeletedColumn]);
+        return values;
+    }
+
+    private async ValueTask InsertRowBoxedAsync(bool async, ISpoTransaction transaction, EntityInfo info, SPOLiteObject entity, CancellationToken ct,
+        List<(int Column, object Value)>? emptied = null)
+    {
+        var values = BoxedInsertValues(info, entity);
+        if (emptied is not null)
+            foreach (var (column, _) in emptied)
+                values[column] = null;
         var company = await StampedCompanyAsync(async, info, entity, ct);
         if (info.Levels is { } levels)
         {
@@ -2971,6 +2979,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 : SealedOr(info, entity, column, info.ToStored(column, info.PropertyAt(column).GetValue!(entity)))));
         if (info.HasProtected)
             AddHashChanges(info, entity, changes);
+        AddSealedFileNameChanges(info, entity, changes, columns);
         // A pending delete on this path is a soft delete: the query filter of a delete applies (card P1.F10.7).
         var operation = tracked.PendingDelete ? SpoOperation.Delete : SpoOperation.Update;
         if (info.Levels is { } levels)
@@ -3118,6 +3127,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 return nameof(file.Sha256);
             if ((file.Store ?? string.Empty) != (store ?? string.Empty))
                 return nameof(file.Store);
+            if (file.SuppliedFileProtectionField is { } protectionField)
+                return protectionField;
             if (file.OwnerType != type)
                 return nameof(file.OwnerType);
             if ((file.OwnerId ?? string.Empty) != (id ?? string.Empty))
@@ -3142,7 +3153,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     // The field numbers of SpoFileBase and SpoImage that FrankenSPO sets; 1 and 2 belong to the application.
     private static readonly (int Number, string Name)[] FileSystemFields =
-        [(3, "Size"), (4, "Sha256"), (5, "Store"), (6, "OwnerType"), (7, "OwnerId"), (8, "OwnerField")];
+        [(3, "Size"), (4, "Sha256"), (5, "Store"), (6, "OwnerType"), (7, "OwnerId"), (8, "OwnerField"),
+            (Files.FilesModule.ProtectedNameNumber, "ProtectedName"), (Files.FilesModule.ContentIdNumber, "ContentId")];
 
     private static readonly (int Number, string Name)[] ImageSystemFields = [(10, "Width"), (11, "Height")];
 

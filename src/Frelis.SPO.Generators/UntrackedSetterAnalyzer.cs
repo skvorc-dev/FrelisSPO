@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Frelis.SPO.Generators;
 
 /// <summary>Reports a persistent property whose changes would not be tracked (SPO0042, D-76): a hand-written setter that does not call
-/// <c>SetPropertyValue</c> for that property, or a non-<c>partial</c> auto-property, whose compiler-written setter tracks nothing.</summary>
+/// <c>SetPropertyValue</c> for that property, or a non-<c>partial</c> auto-property, whose compiler-written setter tracks nothing. Complex values require the backing-field form (SPO0193).</summary>
 /// <remarks>
 /// Checks only <c>[SpoField]</c> properties of a <c>[SpoEntity]</c> class. The generator handles defining partial declarations;
 /// get-only properties are skipped. An untracked property would lose its changes silently, so it is an error (fail closed). A <c>propertyName</c> argument that is not a compile-time constant is accepted, because
@@ -21,7 +21,7 @@ public sealed class UntrackedSetterAnalyzer : DiagnosticAnalyzer
     private const string FieldAttribute = "Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        [Diagnostics.SetterDoesNotTrackChange];
+        [Diagnostics.SetterDoesNotTrackChange, Diagnostics.GeneratedValueProperty];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -41,28 +41,28 @@ public sealed class UntrackedSetterAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        var complex = SpoMetadataGenerator.ValueTypeSymbolOf(property.Type) is not null;
         if (accessor.Body is null && accessor.ExpressionBody is null)
         {
-            // The generator handles defining partial declarations, including its D-199 diagnostic for a plain value field.
+            // The generator diagnoses defining partial value properties.
             if (!declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
-            {
-                context.ReportDiagnostic(Diagnostic.Create(
-                    Diagnostics.SetterDoesNotTrackChange, accessor.Keyword.GetLocation(), property.ContainingType.Name, property.Name));
-            }
-
+                Report();
             return;
         }
 
         foreach (var invocation in accessor.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
-            if (CallsWithName(context, invocation, property.Name))
-            {
+            if (CallsWithName(context, invocation, property.Name)
+                && (!complex || invocation.ArgumentList.Arguments.Any(static arg => arg.RefKindKeyword.IsKind(SyntaxKind.RefKeyword))))
                 return;
-            }
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(
-            Diagnostics.SetterDoesNotTrackChange, accessor.Keyword.GetLocation(), property.ContainingType.Name, property.Name));
+        Report();
+
+        void Report() => context.ReportDiagnostic(complex
+            ? Diagnostic.Create(Diagnostics.GeneratedValueProperty, accessor.Keyword.GetLocation(),
+                property.ContainingType.Name, property.Name, SetterCalls.Identifier(property.Name))
+            : Diagnostic.Create(Diagnostics.SetterDoesNotTrackChange, accessor.Keyword.GetLocation(), property.ContainingType.Name, property.Name));
     }
 
     // A name that is not a compile-time constant is accepted, because its value cannot be known.

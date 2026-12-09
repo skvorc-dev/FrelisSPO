@@ -98,7 +98,7 @@ internal static class LiteralTyping
     {
         if (argument is null)
             return null;
-        if (field.IsReference && argument is SPOLiteObject target && field.Property.PropertyType.IsInstanceOfType(target))
+        if (field.IsReference && argument is SPOLiteObject target && field.Property?.PropertyType.IsInstanceOfType(target) == true)
             argument = target.SpoKeyObject;
         if (argument is null || argument.GetType() != field.Type)
             throw new SpoFilterSyntaxException(position, SpoFilterTokenKind.Placeholder, SpoFilterSyntaxError.ArgumentType);
@@ -129,7 +129,7 @@ internal static class LiteralTyping
     }
 
     // The invariant number form the lexer accepts: -?digits(.digits)?([eE][+-]?digits)?
-    private static bool IsNumber(string text)
+    internal static bool IsNumber(string text)
     {
         var i = 0;
         if (i < text.Length && text[i] == '-')

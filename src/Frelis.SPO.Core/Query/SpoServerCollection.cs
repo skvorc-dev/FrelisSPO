@@ -173,7 +173,7 @@ internal sealed class SpoServerCollection<T> : ISpoServerCollection<T> where T :
         {
             try
             {
-                var next = async ? await definition.ToPageAfterAsync(cursor, PageSize, false, ct) : definition.ToPageAfter(cursor, PageSize);
+                var next = await CursorPaging.RunAsync(async, definition, cursor, PageSize, count: false, ct, offsetForComputedSort: true);
                 return new CachedPage<T>([.. next.Items], next.NextCursor);
             }
             catch (SpoCursorException)

@@ -93,6 +93,10 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
     {
         internal (string Name, bool IgnoreCase)? DefaultCollation { get; init; }
 
+        internal IReadOnlyDictionary<string, Query.SpoQueryFunctionRegistration> QueryFunctions { get; init; } =
+            Query.SpoQueryFunctionRegistration.Empty;
+
+
         /// <summary>Whether a raw statement built from a <c>string</c> shows its text to the trace (card P1.F23.1, <c>LogRuntimeSqlText</c>); off, only its hash and length.</summary>
         internal bool LogRuntimeSqlText { get; init; }
 
@@ -376,6 +380,10 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(options);
+        // The middle-tier client has logical registrations only. Each real provider binds its own trusted templates.
+        var queryFunctions = options.QueryFunctions.Count == 0 || provider is Remote.SpoRemoteProvider
+            ? SpoModel.NoQueryFunctions
+            : options.QueryFunctions.ToDictionary(pair => pair.Key, pair => pair.Value.Bind(provider.Name), StringComparer.OrdinalIgnoreCase);
         var tablePrefix = options.TablePrefix;
         var namingConvention = options.NamingConvention;
         // D-86: a class whose server saving hook asks for a row lock needs a provider that can give one; a declared lock the
@@ -712,6 +720,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             ContextAdmission = options.ContextAdmission,
             DataLayerName = options.DataLayerName,
             QueryFilters = options.QueryFilters,
+            QueryFunctions = queryFunctions,
             WriteGates = options.WriteGates,
             NonPersistentSources = options.NonPersistentSources,
             FieldAccess = options.FieldAccess,
@@ -730,6 +739,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             LogsParameterValues = options.LogParameterValues,
             Trace = options.Trace is null ? null : new SpoTraceSink(options.Trace, options.LogRuntimeSqlText, options.RepeatedStatementThreshold, options.SlowStatementThreshold, options.Clock),
         };
+        model.AttachQueryFunctions();
         // Card P1.F19.2: each view's definition becomes its one SELECT now, so a definition the model cannot render fails here, naming the view.
         schema.Views = Frelis.SPO.Core.Query.ViewDefinitionCompiler.Compile(model, Views, namingConvention, baseObjectOptions, tablePrefix, compiled.MaxIdentifierLength);
         // Card P1.F19.5a/5b: validate cross-stream view dependencies and record compiled views in the stream snapshot.

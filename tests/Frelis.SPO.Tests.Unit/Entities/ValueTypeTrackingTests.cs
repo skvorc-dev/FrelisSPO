@@ -20,15 +20,33 @@ public partial class TrackedOrder : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = null!;
 
-    [SpoField(2)] public partial TrackedShip ShipTo { get; set; }
+    private TrackedShip shipTo;
 
-    [SpoField(3)] public partial TrackedShip? Alt { get; set; }
+    [SpoField(2)] public TrackedShip ShipTo { get => shipTo; set => SetPropertyValue(nameof(ShipTo), ref shipTo, value); }
+
+    [SpoField(3)] public TrackedShip? Alt { get => field; set => SetPropertyValue(ref field, value); }
 }
 
 /// <summary>Reaches the generated protected members of <see cref="TrackedOrder"/>.</summary>
 internal sealed class TrackedOrderProbe : TrackedOrder
 {
-    public int Slot(string name) => SlotOf(name);
+    public List<(string Source, string? Property, TrackedShip Value)> Notifications { get; } = [];
+
+    protected override void OnChanging(string propertyName, object? oldValue, object? newValue) =>
+        Notifications.Add(("OnChanging", propertyName, ShipTo));
+
+    protected override void OnChanged(string propertyName, object? oldValue, object? newValue) =>
+        Notifications.Add(("OnChanged", propertyName, ShipTo));
+}
+
+/// <summary>Exercises the fallback when the slot has no generated complex setter.</summary>
+internal sealed class WholeValueOrder : SPOLiteObject<Guid>
+{
+    private TrackedShip? shipTo;
+
+    public TrackedShip? ShipTo => shipTo;
+    public bool Assign(TrackedShip? value) => SetPropertyValue(nameof(ShipTo), ref shipTo, value);
+    protected override int SlotOf(string propertyName) => propertyName == nameof(ShipTo) ? 1 : base.SlotOf(propertyName);
 }
 
 /// <summary>Member by member tracking of a complex value type (card P1.F2b.12, D-118 (7), D-106).</summary>
@@ -40,7 +58,7 @@ public sealed class ValueTypeTrackingTests
 
     private static readonly TrackedShip Home = new("1 Main St", "Zagreb");
 
-    private static TrackedOrder Loaded()
+    private static TrackedOrderProbe Loaded()
     {
         var order = new TrackedOrderProbe();
         order.SpoBeginLoading();
@@ -48,6 +66,76 @@ public sealed class ValueTypeTrackingTests
         order.ShipTo = Home;
         order.SpoEndLoading();
         return order;
+    }
+
+    [Fact]
+    public void TheHooksAndEventsSeeTheWholeValueInOrder()
+    {
+        var order = Loaded();
+        var updated = Home with { City = "Rijeka" };
+        order.PropertyChanging += (_, args) => order.Notifications.Add(("PropertyChanging", args.PropertyName, order.ShipTo));
+        order.PropertyChanged += (_, args) => order.Notifications.Add(("PropertyChanged", args.PropertyName, order.ShipTo));
+
+        order.ShipTo = updated;
+        order.ShipTo = updated;
+
+        Assert.Equal(
+            [
+                ("OnChanging", "ShipTo", Home),
+                ("PropertyChanging", "ShipTo", Home),
+                ("OnChanged", "ShipTo", updated),
+                ("PropertyChanged", "ShipTo", updated),
+            ],
+            order.Notifications);
+    }
+
+    [Fact]
+    public void ADefaultStructAndANullNullableValueAreInitiallyEqual()
+    {
+        var order = new TrackedOrder();
+
+        order.ShipTo = default;
+        order.Alt = null;
+
+        Assert.False(order.SpoHasChanges);
+        Assert.Equal(default, order.ShipTo);
+        Assert.Null(order.Alt);
+    }
+
+    [Fact]
+    public void TheCallerMemberNameSetterTracksANullableValueByMember()
+    {
+        var order = Loaded();
+        order.SpoBeginLoading();
+        order.Alt = Home;
+        order.SpoEndLoading();
+
+        order.Alt = null;
+
+        Assert.Null(order.Alt);
+        Assert.True(order.SpoIsChanged(4));
+        Assert.True(order.SpoIsChanged(5));
+        Assert.Equal(Home.Street, order.SpoOldValue(4));
+        Assert.Equal(Home.City, order.SpoOldValue(5));
+    }
+
+    [Fact]
+    public void ASlotWithoutGeneratedDispatchUsesWholeValueEqualityAndTracking()
+    {
+        var order = new WholeValueOrder();
+        order.SpoBeginLoading();
+        Assert.False(order.Assign(Home));
+        order.SpoEndLoading();
+
+        Assert.False(order.Assign(new TrackedShip(Home.Street, Home.City)));
+        Assert.False(order.SpoHasChanges);
+
+        var updated = Home with { City = "Rijeka" };
+        Assert.True(order.Assign(updated));
+        Assert.Equal(updated, order.ShipTo);
+        Assert.True(order.SpoIsChanged(1));
+        Assert.Equal(Home, order.SpoOldValue(1));
+        Assert.False(order.SpoIsChanged(2));
     }
 
     [Fact]

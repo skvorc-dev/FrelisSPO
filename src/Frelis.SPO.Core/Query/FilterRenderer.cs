@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
@@ -40,8 +41,14 @@ internal static class FilterRenderer
         return new Renderer(info, context, dialect, provider, slots, joins, findEntity, hasher).Node(filter.Root);
     }
 
-    internal static SpoValueExpression BindComputed(SpoValueExpression expression, EntityInfo info, ISqlDialect? dialect, string provider) =>
-        new Renderer(info, null, dialect, provider, null, null, null).ScalarOperand(expression);
+    internal static SpoValueExpression BindComputed(SpoValueExpression expression, EntityInfo info, ISqlDialect? dialect, string provider,
+        Func<Type, EntityInfo?>? findEntity = null) =>
+        expression is SpoCollectionValueExpression total
+            ? CollectionConditions.BindValue(info, total, findEntity, dialect)
+            : new Renderer(info, null, dialect, provider, null, null, null).ScalarOperand(expression);
+
+    internal static RegisteredQueryFunctionExpression BindChildAggregate(SpoRegisteredFunctionOperand aggregate, EntityInfo child) =>
+        new Renderer(child, null, null, "", null, null, null).BindRegistered(aggregate, SpoQueryFunctionKind.Aggregate);
 
     /// <summary>
     /// The constants of <paramref name="filter"/> in the order the renderer reads them, or null when the filter names a context value: its
@@ -133,6 +140,8 @@ internal static class FilterRenderer
                 throw SpoQueryNotSupportedException.ForOperator(node.Collection); // a FindObject plan has no form for children
             var collection = CollectionConditions.CollectionOf(info, node.Collection) ?? throw SpoQueryNotSupportedException.ForOperator(node.Collection);
             var child = CollectionConditions.ChildOf(collection, findEntity);
+            if (node.AggregateField is { } field)
+                return CollectionConditions.Aggregate(info, collection, child, node.Kind, field, node.CountOperator, node.AggregateLimit, dialect);
             var condition = node.Inner is null ? null : new Renderer(child, context, dialect, provider, null, null, findEntity, hasher).Node(node.Inner);
             if (node.Kind == SpoCollectionKind.All && condition is null)
                 return new SpoConstantPredicate(true);
@@ -204,7 +213,7 @@ internal static class FilterRenderer
         private SpoPredicate NullCheck(SpoFilterNullCheck node)
         {
             if (info.FindColumn(node.Field) < 0 && info.Alias(node.Field) is { } aliasTree)
-                return new SpoExpressionNullCheckPredicate(QueryTranslator.ExpandValueAliasStatic(info, dialect, node.Field, aliasTree), node.IsNull);
+                return new SpoExpressionNullCheckPredicate(QueryTranslator.ExpandValueAliasStatic(info, dialect, node.Field, aliasTree, findEntity), node.IsNull);
             return new SpoNullCheckPredicate(Searchable(node.Field) is { } nullable ? info.Table.Columns[nullable.Column].Name : Column(node.Field).Column.Name, node.IsNull);
         }
 
@@ -214,7 +223,7 @@ internal static class FilterRenderer
                 return SearchComparison(searchable, comparison);
             if (info.FindColumn(comparison.Field) < 0 && info.Alias(comparison.Field) is { } aliasTree)
             {
-                var expr = QueryTranslator.ExpandValueAliasStatic(info, dialect, comparison.Field, aliasTree);
+                var expr = QueryTranslator.ExpandValueAliasStatic(info, dialect, comparison.Field, aliasTree, findEntity);
                 var exprSchema = SqlRenderer.SchemaOfExpression(info.Table, expr);
                 var opExpr = comparison.Operator;
                 if (!QueryTranslator.CanCompare(dialect, exprSchema, opExpr))
@@ -267,8 +276,17 @@ internal static class FilterRenderer
         {
             if (slots is not null)
                 throw SpoQueryNotSupportedException.ForOperator("scalar comparison");
-            var left = ScalarOperand(comparison.Left);
-            var right = ScalarOperand(comparison.Right);
+            if (comparison.Left is SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered } leftAggregate)
+                return RegisteredAggregateComparison(leftAggregate, comparison.Operator, comparison.Right);
+            if (comparison.Right is SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered } rightAggregate)
+                return RegisteredAggregateComparison(rightAggregate, FilterNodes.Reverse(comparison.Operator), comparison.Left);
+            var left = comparison.Left is DeferredFilterOperand ? null : ScalarOperand(comparison.Left);
+            var right = comparison.Right is DeferredFilterOperand ? null : ScalarOperand(comparison.Right);
+            left ??= BindComparisonOperand(comparison.Left, right);
+            right ??= BindComparisonOperand(comparison.Right, left);
+            if ((left is RegisteredQueryFunctionExpression || right is RegisteredQueryFunctionExpression)
+                && left.StorageType != right.StorageType)
+                throw SpoQueryNotSupportedException.ForOperator(RegisteredScalar);
             var op = comparison.Operator;
             var equality = op is SpoComparisonOperator.Equal or SpoComparisonOperator.NotEqual;
             if (right is SpoConstantValueExpression { Value: null })
@@ -300,13 +318,100 @@ internal static class FilterRenderer
                 }
                 case SpoFunctionValueExpression function:
                     return function with { Operand = ScalarOperand(function.Operand) };
+                case SpoRegisteredFunctionOperand registered:
+                    return BindRegistered(registered);
+
                 case SpoArithmeticValueExpression arithmetic:
                     return arithmetic with { Left = ScalarOperand(arithmetic.Left), Right = ScalarOperand(arithmetic.Right) };
+                case SpoCoalesceValueExpression coalesce:
+                    return coalesce with { Left = ScalarOperand(coalesce.Left), Right = ScalarOperand(coalesce.Right) };
                 case SpoConstantValueExpression:
                     return expression;
                 default:
                     throw SpoQueryNotSupportedException.ForOperator("scalar operand");
             }
+        }
+
+        private SpoPredicate RegisteredAggregateComparison(SpoCollectionValueExpression aggregate, SpoComparisonOperator op, SpoValueExpression limit)
+        {
+            var bound = CollectionConditions.BindValue(info, aggregate, findEntity, dialect);
+            var binding = bound.Binding!; // Safe: a successfully bound child total has a child scope to apply.
+            var registered = (RegisteredQueryFunctionExpression)binding.RegisteredAggregate!;
+            var result = BindRegisteredOperand(limit, registered.Function.Registration.ResultType, allowNull: true, operation: RegisteredAggregate);
+            if (result is not SpoConstantValueExpression constant)
+                throw SpoQueryNotSupportedException.ForOperator(RegisteredAggregate);
+            return CollectionConditions.CompareRegistered(bound, op, constant.Value, dialect);
+        }
+
+        private const string RegisteredScalar = "registered scalar function";
+        private const string RegisteredAggregate = "registered child aggregate";
+
+        public RegisteredQueryFunctionExpression BindRegistered(SpoRegisteredFunctionOperand registered, SpoQueryFunctionKind kind = SpoQueryFunctionKind.Scalar)
+        {
+            var operation = kind == SpoQueryFunctionKind.Scalar ? RegisteredScalar : RegisteredAggregate;
+            if (!SpoQueryFunctionRegistration.IsLogicalName(registered.Name) || info.QueryFunctions is not { } functions
+                || !functions.TryGetValue(registered.Name, out var function) || function.Registration.Kind != kind
+                || function.Registration.OperandTypes.Count != registered.Operands.Count)
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+            var result = QueryTranslator.StorageTypeOf(function.Registration.ResultType);
+            if (registered.DeclaredType is { } declared && declared != result)
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+
+            var operands = new SpoValueExpression[registered.Operands.Count];
+            for (var i = 0; i < operands.Length; i++)
+                operands[i] = BindRegisteredOperand(registered.Operands[i], function.Registration.OperandTypes[i], operation: operation);
+            return new RegisteredQueryFunctionExpression(function, operands, result);
+        }
+
+        private SpoValueExpression BindComparisonOperand(SpoValueExpression operand, SpoValueExpression? other)
+        {
+            if (other is not RegisteredQueryFunctionExpression function)
+                throw SpoQueryNotSupportedException.ForOperator(RegisteredScalar);
+            return BindRegisteredOperand(operand, function.Function.Registration.ResultType, allowNull: true);
+        }
+
+        private SpoValueExpression BindRegisteredOperand(SpoValueExpression operand, Type expected, bool allowNull = false, string operation = RegisteredScalar)
+        {
+            var underlying = Nullable.GetUnderlyingType(expected);
+            var scalarType = underlying ?? expected;
+            var storage = QueryTranslator.StorageTypeOf(expected);
+            if (operand is DeferredFilterOperand deferred)
+            {
+                if (deferred.Kind == SpoFilterTokenKind.Name)
+                {
+                    operand = new SpoColumnValueExpression(deferred.Text, storage);
+                }
+                else
+                {
+                    try
+                    {
+                        var token = new FilterToken(deferred.Kind, 0, deferred.Text,
+                            deferred.Kind == SpoFilterTokenKind.Keyword ? deferred.Text : null);
+                        var value = LiteralTyping.FromToken(new FilterField("", scalarType, false, null), token);
+                        operand = new SpoConstantValueExpression(value, storage);
+                    }
+                    catch (SpoFilterSyntaxException)
+                    {
+                        throw SpoQueryNotSupportedException.ForOperator(operation);
+                    }
+                }
+            }
+            if (operand.StorageType != storage)
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+            switch (operand)
+            {
+                case SpoColumnValueExpression field when info.FindColumn(field.Column) is var index && index >= 0:
+                    var mapped = info.PropertyAt(index);
+                    if (mapped.IsProtected)
+                        throw SpoQueryNotSupportedException.ForProtected(mapped.ClrName);
+                    if (mapped.ClrType != scalarType || mapped.ReferencedType is not null)
+                        break;
+                    return ScalarOperand(field);
+                case SpoConstantValueExpression { Value: null } when allowNull || !expected.IsValueType || underlying is not null:
+                case SpoConstantValueExpression { Value: { } value } when value.GetType() == scalarType:
+                    return operand;
+            }
+            throw SpoQueryNotSupportedException.ForOperator(operation);
         }
 
         private SpoPredicate ColumnComparison(SpoFilterColumnComparison comparison)
@@ -316,10 +421,10 @@ internal static class FilterRenderer
             if (leftAlias is not null || rightAlias is not null)
             {
                 var leftExpr = leftAlias is not null
-                    ? QueryTranslator.ExpandValueAliasStatic(info, dialect, comparison.Field, leftAlias)
+                    ? QueryTranslator.ExpandValueAliasStatic(info, dialect, comparison.Field, leftAlias, findEntity)
                     : new SpoColumnValueExpression(Column(comparison.Field).Column.Name, Column(comparison.Field).Column.StorageType);
                 var rightExpr = rightAlias is not null
-                    ? QueryTranslator.ExpandValueAliasStatic(info, dialect, comparison.Other, rightAlias)
+                    ? QueryTranslator.ExpandValueAliasStatic(info, dialect, comparison.Other, rightAlias, findEntity)
                     : new SpoColumnValueExpression(Column(comparison.Other).Column.Name, Column(comparison.Other).Column.StorageType);
                 var ls = SqlRenderer.SchemaOfExpression(info.Table, leftExpr);
                 var rs = SqlRenderer.SchemaOfExpression(info.Table, rightExpr);
@@ -386,7 +491,7 @@ internal static class FilterRenderer
             if (index < 0)
                 throw SpoQueryNotSupportedException.ForOperator(field);
             // Only the null check, the equality and the membership of a searchable field are rendered, and they never come here (card P1.F16.5).
-            if (info.PropertyAt(index).IsProtected)
+            if (info.IsProtectedColumn(index))
                 throw SpoQueryNotSupportedException.ForProtected(field);
             return (info.Table.Columns[index], info.PropertyAt(index).EnumUnderlyingType is not null);
         }

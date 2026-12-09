@@ -103,6 +103,12 @@ internal interface ISqlDialect : ISpoSchemaDialect
     /// <summary>Unary negation (<c>-</c>) of an already-rendered SQL value expression (card P1.F5e.2b).</summary>
     string Negate(string operand) => $"(-({operand}))";
 
+    /// <summary>Whether the provider implements the portable scalar alias operations.</summary>
+    bool SupportsWiderScalarAliases => false;
+
+    /// <summary>Concatenates text and treats null as empty, as C# does.</summary>
+    string ConcatText(string left, string right) => $"(COALESCE({left}, '') || COALESCE({right}, ''))";
+
     /// <summary>Renders a built-in scalar function over an already-rendered operand and optional trim-set parameter.</summary>
     string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) =>
         throw Query.SpoQueryNotSupportedException.ForOperator(function.ToString());

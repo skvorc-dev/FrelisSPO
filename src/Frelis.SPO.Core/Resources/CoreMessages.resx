@@ -964,4 +964,7 @@
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>The object handle is invalid or does not identify a class and key in this model (SPO1633).</value>
   </data>
+  <data name="ModelRecreateFileSchema" xml:space="preserve">
+    <value>Recreate this pre-release file database with the current model.</value>
+  </data>
 </root>

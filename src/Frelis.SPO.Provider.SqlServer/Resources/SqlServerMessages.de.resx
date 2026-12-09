@@ -82,6 +82,9 @@
   <data name="DatabaseCollation" xml:space="preserve">
     <value>Die Sortierung der Datenbank ist '{0}'; FrankenSPO benötigt Latin1_General_100_BIN2. Eine vorhandene Datenbank wird nie geändert: Erstellen Sie eine neue Datenbank mit dieser Sortierung, oder lassen Sie FrankenSPO sie erstellen.</value>
   </data>
+  <data name="SchemaActivationLockTimeout" xml:space="preserve">
+    <value>Die SQL Server-Schemaaktivierung wurde abgebrochen, weil das Warten auf eine Katalogsperre das Zeitlimit überschritten hat. Die Schemaprüfung wurde nicht abgeschlossen.</value>
+  </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>Die Datenbank existiert nicht. FrankenSPO erstellt sie in den Schemamodi CreateOrCheck und Migrate, wenn der Provider eine Verbindungszeichenfolge erhalten hat; andernfalls erstellen Sie sie zuerst.</value>
   </data>

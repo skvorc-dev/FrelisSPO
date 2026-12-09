@@ -92,8 +92,8 @@ internal static class FilterJsonWriter
                     json.WriteStartObject();
                     json.WriteString("op", Operator(scalar.Operator));
                     json.WriteStartArray("scalar");
-                    ScalarOperand(scalar.Left);
-                    ScalarOperand(scalar.Right);
+                    ScalarOperand(scalar.Left, preserveType: HasInferredResult(scalar.Right));
+                    ScalarOperand(scalar.Right, preserveType: HasInferredResult(scalar.Left));
                     json.WriteEndArray();
                     json.WriteEndObject();
                     break;
@@ -125,11 +125,36 @@ internal static class FilterJsonWriter
                 case SpoFilterCollection collection:
                     json.WriteStartObject();
                     json.WriteString("collection", collection.Collection);
-                    json.WriteString("quantifier", collection.Kind switch { SpoCollectionKind.Any => "any", SpoCollectionKind.All => "all", _ => "count" });
+                    json.WriteString("quantifier", collection.Kind switch
+                    {
+                        SpoCollectionKind.Any => "any",
+                        SpoCollectionKind.All => "all",
+                        SpoCollectionKind.Count => "count",
+                        SpoCollectionKind.Sum => "sum",
+                        SpoCollectionKind.Min => "min",
+                        SpoCollectionKind.Max => "max",
+                        _ => throw SpoQueryNotSupportedException.ForOperator(collection.Collection),
+                    });
                     if (collection.Kind == SpoCollectionKind.Count)
                     {
                         json.WriteString("op", Operator(collection.CountOperator));
                         json.WriteNumber("value", collection.CountValue);
+                    }
+                    if (collection.AggregateField is { } field)
+                    {
+                        json.WriteString("field", field);
+                        json.WriteString("op", Operator(collection.CountOperator));
+                        if (collection.AggregateLimit is { } limit)
+                        {
+                            var child = entity is null ? throw SpoQueryNotSupportedException.ForOperator(collection.Collection)
+                                : FilterFields.ResolveCollection(entity, collection.Collection, 0).ChildType;
+                            json.WritePropertyName("value");
+                            new Writer(child, json).Value(field, limit);
+                        }
+                        else
+                        {
+                            json.WriteNull("value");
+                        }
                     }
                     if (collection.Inner is { } inner)
                     {
@@ -190,13 +215,31 @@ internal static class FilterJsonWriter
             return items;
         }
 
-        public void ScalarOperand(SpoValueExpression operand)
+        private static bool HasInferredResult(SpoValueExpression operand) => operand is SpoRegisteredFunctionOperand { DeclaredType: null }
+            or SpoCollectionValueExpression { RegisteredAggregate: { DeclaredType: null } };
+
+        public void ScalarOperand(SpoValueExpression operand, bool preserveType = false)
         {
             json.WriteStartObject();
             switch (operand)
             {
                 case SpoColumnValueExpression field:
                     json.WriteString("field", field.Column);
+                    break;
+                case DeferredFilterOperand deferred:
+                    json.WriteStartArray("untyped");
+                    json.WriteStringValue(deferred.Kind.ToString());
+                    json.WriteStringValue(deferred.Text);
+                    json.WriteEndArray();
+                    break;
+                case SpoConstantValueExpression typed when preserveType:
+                    json.WriteStartArray("typed");
+                    json.WriteStringValue(typed.StorageType.ToString());
+                    if (typed.Value is null)
+                        json.WriteNullValue();
+                    else
+                        Value(null, typed.Value);
+                    json.WriteEndArray();
                     break;
                 case SpoConstantValueExpression { Value: null }:
                     json.WriteNull("value");
@@ -211,9 +254,47 @@ internal static class FilterJsonWriter
                     });
                     Value(null, literal.Value!);
                     break;
+                case SpoRegisteredFunctionOperand registered:
+                    json.WriteStartArray("registered");
+                    json.WriteStringValue(registered.Name);
+                    if (registered.DeclaredType is { } declared)
+                        json.WriteStringValue(declared.ToString());
+                    else
+                        json.WriteNullValue();
+                    json.WriteStartArray();
+                    foreach (var argument in registered.Operands)
+                    {
+                        if (argument is not (SpoConstantValueExpression or SpoColumnValueExpression or DeferredFilterOperand))
+                            throw SpoQueryNotSupportedException.ForOperator("registered scalar operand");
+                        ScalarOperand(argument, preserveType: true);
+                    }
+                    json.WriteEndArray();
+                    json.WriteEndArray();
+                    break;
                 case SpoFunctionValueExpression function:
                     json.WritePropertyName(function.Function.ToString());
                     ScalarOperand(function.Operand);
+                    break;
+                case SpoCollectionValueExpression { RegisteredAggregate: { } aggregate } total:
+                    json.WriteStartArray("registeredAggregate");
+                    json.WriteStringValue(total.Collection);
+                    ScalarOperand(aggregate);
+                    json.WriteEndArray();
+                    break;
+                case SpoCollectionValueExpression total:
+                    json.WriteStartObject("childTotal");
+                    json.WriteString("collection", total.Collection);
+                    json.WriteString("kind", total.Kind switch
+                    {
+                        SpoCollectionKind.Count => "count",
+                        SpoCollectionKind.Sum => "sum",
+                        SpoCollectionKind.Min => "min",
+                        SpoCollectionKind.Max => "max",
+                        _ => throw SpoQueryNotSupportedException.ForOperator(total.Collection),
+                    });
+                    if (total.Field is { } childField)
+                        json.WriteString("field", childField);
+                    json.WriteEndObject();
                     break;
                 case SpoArithmeticValueExpression arithmetic:
                     json.WriteStartArray(arithmetic.Operator.ToString());

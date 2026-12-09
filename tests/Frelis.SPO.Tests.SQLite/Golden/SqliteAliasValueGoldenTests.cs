@@ -13,4 +13,14 @@ public sealed class SqliteAliasValueGoldenTests
     public void ValueAliasStatementsMatchTheGoldenFile() =>
         GoldenSql.VerifyText("alias-values", AliasValueGolden.Render(Renderer, SqliteDialect.Instance,
             new Frelis.SPO.Provider.SQLite.SqliteProvider()));
+
+    [Fact]
+    public void WiderScalarAliasStatementsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("alias-wider-scalars", AliasValueGolden.RenderWider(Renderer, SqliteDialect.Instance,
+            new Frelis.SPO.Provider.SQLite.SqliteProvider()));
+
+    [Fact]
+    public void ChildAliasStatementsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("alias-child-collections", AliasValueGolden.RenderChildren(Renderer, SqliteDialect.Instance,
+            new Frelis.SPO.Provider.SQLite.SqliteProvider()));
 }

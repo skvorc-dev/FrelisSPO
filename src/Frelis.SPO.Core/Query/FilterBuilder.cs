@@ -46,13 +46,24 @@ internal static class FilterBuilder
     internal static SpoFilter Build(Expression body, ParameterExpression parameter, Func<string, ValueTypeMetadata?>? valueTypes) =>
         new(parameter.Type, new Walker(parameter, valueTypes).Node(body));
 
+    internal static SpoFilterNode BuildAlias(LambdaExpression lambda) => new Walker(lambda.Parameters[0], inAlias: true).Node(lambda.Body);
+
     /// <summary>A stored field read by the lambda: its name, its type without the nullable wrapper, and whether it is a reference (an entity).</summary>
     private sealed record Field(string Name, Type Type, bool IsReference);
+
+    internal static SpoCollectionValueExpression? ChildTotal(Expression expression, ParameterExpression parameter) =>
+        new Walker(parameter).ChildTotal(expression);
+
+    internal static SpoCollectionValueExpression? RegisteredAggregate(Expression expression, ParameterExpression parameter) =>
+        new Walker(parameter).RegisteredAggregate(expression);
+
+    internal static SpoRegisteredFunctionOperand? RegisteredFunction(Expression expression, ParameterExpression parameter) =>
+        new Walker(parameter).RegisteredFunction(expression);
 
     internal static SpoValueExpression? Computed(Expression expression, ParameterExpression parameter, Func<string, ValueTypeMetadata?>? valueTypes) =>
         new Walker(parameter, valueTypes).Computed(expression);
 
-    private sealed class Walker(ParameterExpression x, Func<string, ValueTypeMetadata?>? valueTypes = null, bool inSubtype = false)
+    private sealed class Walker(ParameterExpression x, Func<string, ValueTypeMetadata?>? valueTypes = null, bool inSubtype = false, bool inAlias = false)
     {
         public SpoFilterNode Node(Expression e)
         {
@@ -79,6 +90,12 @@ internal static class FilterBuilder
                     when call.Method.DeclaringType == typeof(Enumerable) && CollectionNameOf(call) is { } collection:
                     return Collection(call, collection, call.Method.Name == nameof(Enumerable.All) ? SpoCollectionKind.All : SpoCollectionKind.Any,
                         SpoComparisonOperator.Equal, 0);
+                case MethodCallExpression { Type: var aggregateResult, Method.DeclaringType: var aggregateOwner } call
+                    when aggregateResult == typeof(bool) && aggregateOwner == typeof(SpoQueryFunctions) && RegisteredAggregate(call) is { } aggregate:
+                    return new SpoFilterScalarComparison(aggregate, SpoComparisonOperator.Equal, new SpoConstantValueExpression(true, SpoStorageType.Boolean));
+                case MethodCallExpression { Type: var result, Method.DeclaringType: var owner } call
+                    when result == typeof(bool) && owner == typeof(SpoQueryFunctions) && RegisteredFunction(call) is { } registered:
+                    return new SpoFilterScalarComparison(registered, SpoComparisonOperator.Equal, new SpoConstantValueExpression(true, SpoStorageType.Boolean));
                 case MethodCallExpression { Method.Name: "Contains" } call when call.Method.DeclaringType != typeof(string):
                     return Membership(call);
                 case MethodCallExpression call when call.Method.DeclaringType == typeof(string):
@@ -209,11 +226,54 @@ internal static class FilterBuilder
                 && call.Arguments.Count is 1 or 2 && CollectionNameOf(call) is not null ? call : null;
         }
 
+        public SpoCollectionValueExpression? ChildTotal(Expression expression) =>
+            RegisteredAggregate(expression) ?? CollectionConditions.ValueOf(expression, CollectionNameOf);
+
+        public SpoCollectionValueExpression? RegisteredAggregate(Expression expression)
+        {
+            if (Strip(expression) is not MethodCallExpression call || call.Method.DeclaringType != typeof(SpoQueryFunctions)
+                || call.Method.Name != nameof(SpoQueryFunctions.Aggregate))
+                return null;
+            const string operation = "registered child aggregate";
+            if (inSubtype || CollectionNameOf(call) is not { } collection || HasMarker(call.Arguments[1]) || QueryTranslator.Uses(call.Arguments[1], x)
+                || QueryTranslator.Evaluate(call.Arguments[1]) is not string name || !SpoQueryFunctionRegistration.IsAvailableName(name)
+                || !SpoQueryFunctionRegistration.IsScalar(call.Type) || call.Arguments[2] is not LambdaExpression { Parameters.Count: 1 } selector
+                || selector.Body is not NewArrayExpression { NodeType: ExpressionType.NewArrayInit } list || QueryTranslator.Uses(list, x))
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+            var child = new Walker(selector.Parameters[0]);
+            var storage = QueryTranslator.StorageTypeOf(call.Type);
+            return new SpoCollectionValueExpression(collection, SpoCollectionKind.Registered, null, storage)
+            {
+                RegisteredAggregate = new SpoRegisteredFunctionOperand(name, child.RegisteredOperands(list, operation), storage),
+            };
+        }
+
+        private (MethodCallExpression Call, string Collection, SpoCollectionKind Kind)? ChildAggregate(Expression expression)
+        {
+            expression = Strip(expression);
+            return expression is MethodCallExpression call && CollectionConditions.AggregateKind(call) is { } kind
+                && CollectionNameOf(call) is { } collection ? (call, collection, kind) : null;
+        }
+
         private SpoFilterNode Comparison(BinaryExpression b)
         {
             // x == entity / x != entity: the element itself compared with an entity (or null) is the key comparison (card P1.F5c.11, D-179 (3)).
             if (ElementEntity(b) is { } element)
                 return element;
+            var leftAggregate = ChildAggregate(b.Left);
+            if ((leftAggregate ?? ChildAggregate(b.Right)) is { } aggregate)
+            {
+                var limitExpression = leftAggregate is not null ? b.Right : b.Left;
+                if (inSubtype || QueryTranslator.Uses(limitExpression, x) || HasMarker(limitExpression))
+                    throw SpoQueryNotSupportedException.ForOperator(aggregate.Collection);
+                var childField = CollectionConditions.AggregateField(aggregate.Call);
+                var limit = FilterValues.Time(childField, QueryTranslator.Evaluate(limitExpression));
+                return new SpoFilterCollection(aggregate.Collection, aggregate.Kind, null, QueryTranslator.Operator(b.NodeType, leftAggregate is null))
+                {
+                    AggregateField = childField,
+                    AggregateLimit = limit,
+                };
+            }
             // x.Lines.Count() > 3 (card P1.F18.11)
             var counted = CountCall(b.Left) ?? CountCall(b.Right);
             if (counted is not null)
@@ -235,6 +295,15 @@ internal static class FilterBuilder
                     throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
                 var match = ValueMatch(value, QueryTranslator.Evaluate(other));
                 return b.NodeType == ExpressionType.Equal ? match : new SpoFilterNot(match);
+            }
+            var leftRegistered = RegisteredAggregate(b.Left);
+            var rightRegistered = RegisteredAggregate(b.Right);
+            if ((leftRegistered ?? rightRegistered) is { } registeredAggregate)
+            {
+                var limit = ScalarOperand(leftRegistered is null ? b.Left : b.Right, registeredAggregate.StorageType);
+                if (limit is not SpoConstantValueExpression)
+                    throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
+                return new SpoFilterScalarComparison(registeredAggregate, QueryTranslator.Operator(b.NodeType, flip: leftRegistered is null), limit);
             }
             var leftFunction = Computed(b.Left);
             var rightFunction = Computed(b.Right);
@@ -294,12 +363,56 @@ internal static class FilterBuilder
                 : new SpoFilterComparison(field.Name, op, new SpoFilterLiteral(raw));
         }
 
+        public SpoRegisteredFunctionOperand? RegisteredFunction(Expression expression)
+        {
+            if (Strip(expression) is not MethodCallExpression call || call.Method.DeclaringType != typeof(SpoQueryFunctions)
+                || call.Method.Name != nameof(SpoQueryFunctions.Call))
+                return null;
+
+            const string operation = "registered scalar function";
+            if (QueryTranslator.Uses(call.Arguments[0], x) || HasMarker(call.Arguments[0])
+                || QueryTranslator.Evaluate(call.Arguments[0]) is not string name || !SpoQueryFunctionRegistration.IsLogicalName(name)
+                || !SpoQueryFunctionRegistration.IsScalar(call.Type)
+                || call.Arguments[1] is not NewArrayExpression { NodeType: ExpressionType.NewArrayInit } list)
+                throw SpoQueryNotSupportedException.ForOperator(operation);
+
+            return new SpoRegisteredFunctionOperand(name, RegisteredOperands(list, operation), QueryTranslator.StorageTypeOf(call.Type));
+        }
+
+        private SpoValueExpression[] RegisteredOperands(NewArrayExpression list, string operation)
+        {
+            var operands = new SpoValueExpression[list.Expressions.Count];
+            for (var i = 0; i < operands.Length; i++)
+            {
+                var operand = list.Expressions[i];
+                if (operand is UnaryExpression { NodeType: ExpressionType.Convert } boxed && boxed.Type == typeof(object))
+                    operand = boxed.Operand;
+                if (!SpoQueryFunctionRegistration.IsScalar(operand.Type))
+                    throw SpoQueryNotSupportedException.ForOperator(operation);
+                var scalar = ScalarOperand(operand, QueryTranslator.StorageTypeOf(operand.Type));
+                operands[i] = scalar is SpoConstantValueExpression { Value: byte[] bytes } constant
+                    ? constant with { Value = bytes.Clone() }
+                    : scalar;
+            }
+            return operands;
+        }
+
         public SpoValueExpression? Computed(Expression expression)
         {
-            if (Function(expression) is { } function)
+            if (((SpoValueExpression?)RegisteredFunction(expression) ?? Function(expression)) is { } function)
                 return function;
-            if (Strip(expression) is not BinaryExpression binary || !ScalarFunctions.IsNumeric(binary.Type)
-                || ScalarFunctions.ArithmeticOperator(binary.NodeType) is not { } op || !QueryTranslator.Uses(binary, x))
+            if (Strip(expression) is not BinaryExpression binary || !QueryTranslator.Uses(binary, x))
+                return null;
+            if (inAlias && (binary.NodeType == ExpressionType.Coalesce || binary is { NodeType: ExpressionType.Add, Type: var text } && text == typeof(string)))
+            {
+                var storage = QueryTranslator.StorageTypeOf(binary.Type);
+                var a = Computed(binary.Left) ?? ScalarOperand(binary.Left, storage);
+                var b = Computed(binary.Right) ?? ScalarOperand(binary.Right, storage);
+                return binary.NodeType == ExpressionType.Coalesce
+                    ? new SpoCoalesceValueExpression(a, b, storage)
+                    : new SpoArithmeticValueExpression(SpoArithmeticOperator.Add, a, b, storage);
+            }
+            if (!ScalarFunctions.IsNumeric(binary.Type) || ScalarFunctions.ArithmeticOperator(binary.NodeType) is not { } op)
                 return null;
             ScalarFunctions.RequireArithmeticConversions(expression);
             var type = QueryTranslator.StorageTypeOf(binary.Type);
@@ -320,6 +433,8 @@ internal static class FilterBuilder
             if (depth > ScalarFunctions.MaxChainLength)
                 throw SpoQueryNotSupportedException.ForOperator(function.Function.ToString());
             var operand = Function(function.Operand, depth + 1) ?? (SpoValueExpression?)ScalarField(function.Operand);
+            if (operand is null && inAlias)
+                operand = Computed(function.Operand);
             if (operand is null || ScalarFunctions.ResultType(function.Function, operand.StorageType) is not { } resultType)
                 throw SpoQueryNotSupportedException.ForOperator(function.Function.ToString());
             return new SpoFunctionValueExpression(function.Function, operand, resultType);

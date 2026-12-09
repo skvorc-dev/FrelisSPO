@@ -31,8 +31,13 @@ public sealed class SpoSchemaMismatchException : Exception
     {
     }
 
-    private SpoSchemaMismatchException(SpoSchemaDifference[] differences)
-        : base(AbstractionsMessages.SchemaMismatch(differences))
+    internal SpoSchemaMismatchException(IReadOnlyList<SpoSchemaDifference> differences, string guidance)
+        : this(Copy(differences), guidance)
+    {
+    }
+
+    private SpoSchemaMismatchException(SpoSchemaDifference[] differences, string? guidance = null)
+        : base(AbstractionsMessages.SchemaMismatch(differences) + (guidance is null ? string.Empty : " " + guidance))
     {
         Differences = differences;
         Kind = differences[0].Kind;

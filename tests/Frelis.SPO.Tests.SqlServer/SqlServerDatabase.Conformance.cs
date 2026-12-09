@@ -95,13 +95,18 @@ public sealed partial class SqlServerDatabase
         return rows;
     }
 
+    // Catalog reads can be the deadlock victim while another test changes its schema. Each attempt starts with a fresh reader and row buffer.
+    private IReadOnlyList<IReadOnlyList<object?>> CatalogRows(string sql) =>
+        SqlServerSchemaInitializer.RetryCatalogReadAsync(async: false, canRetry: true, _ => Task.FromResult(Rows(sql)), default)
+            .GetAwaiter().GetResult();
+
     /// <summary>Makes the portable SQL of a shared suite run here (<see cref="SqlServerPortableSql"/>).</summary>
     public string Qualify(string sql) => SqlServerPortableSql.Qualify(sql, Schema, DeclaredType);
 
     // The column's type as its definition wrote it: ALTER COLUMN needs the whole type again.
     private string DeclaredType(string table, string column)
     {
-        var row = Rows("SELECT ty.name, c.max_length, c.precision, c.scale, c.collation_name FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
+        var row = CatalogRows("SELECT ty.name, c.max_length, c.precision, c.scale, c.collation_name FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
                        $"WHERE c.object_id = OBJECT_ID(N'[{Schema}].[{Quote(table)}]') AND c.name = N'{Quote(column)}'").Single();
         var (name, length, collation) = ((string)row[0]!, Convert.ToInt32(row[1], CultureInfo.InvariantCulture), (string?)row[4]);
         var type = name switch
@@ -135,10 +140,10 @@ public sealed partial class SqlServerDatabase
     public override string Ddl(string neutralSql) => SqlServerPortableSql.Ddl(neutralSql);
 
     public override string SchemaFingerprint() => string.Join("\n",
-        Rows("SELECT CONCAT('column|', t.name, '|', c.name, '|', ty.name, '|', c.max_length, '|', c.is_nullable) FROM sys.tables t " +
+        CatalogRows("SELECT CONCAT('column|', t.name, '|', c.name, '|', ty.name, '|', c.max_length, '|', c.is_nullable) FROM sys.tables t " +
              "JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
              $"WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY t.name, c.column_id").Select(r => (string)r[0]!)
-        .Concat(Rows("SELECT CONCAT('index|', t.name, '|', i.name, '|', i.is_unique, '|', i.filter_definition) FROM sys.tables t " +
+        .Concat(CatalogRows("SELECT CONCAT('index|', t.name, '|', i.name, '|', i.is_unique, '|', i.filter_definition) FROM sys.tables t " +
                      $"JOIN sys.indexes i ON i.object_id = t.object_id AND i.name IS NOT NULL WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY i.name").Select(r => (string)r[0]!)));
 
     protected override void ApplyOperationsCore(IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation> operations, string? tablePrefix)
@@ -156,10 +161,10 @@ public sealed partial class SqlServerDatabase
     }
 
     public override IReadOnlyList<string> TableNames() =>
-        [.. Rows($"SELECT t.name FROM sys.tables t WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY t.name").Select(r => (string)r[0]!)];
+        [.. CatalogRows($"SELECT t.name FROM sys.tables t WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY t.name").Select(r => (string)r[0]!)];
 
     public override IReadOnlyList<string> ColumnNames(string table) =>
-        [.. Rows("SELECT c.name FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id " +
+        [.. CatalogRows("SELECT c.name FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id " +
                  $"WHERE t.schema_id = SCHEMA_ID(N'{Schema}') AND LOWER(t.name) = LOWER(N'{Quote(table)}') ORDER BY c.column_id").Select(r => (string)r[0]!)];
 
     public override void RenameForeignKey(string table, string name, string newName) =>
@@ -167,7 +172,7 @@ public sealed partial class SqlServerDatabase
 
     public override void DropForeignKeys(string table)
     {
-        var keys = Rows($"SELECT f.name FROM sys.foreign_keys f WHERE f.parent_object_id = OBJECT_ID(N'[{Schema}].[{Quote(table)}]')");
+        var keys = CatalogRows($"SELECT f.name FROM sys.foreign_keys f WHERE f.parent_object_id = OBJECT_ID(N'[{Schema}].[{Quote(table)}]')");
         foreach (var key in keys)
             Execute($"ALTER TABLE [{Schema}].[{Quote(table)}] DROP CONSTRAINT [{Quote((string)key[0]!)}]");
     }
@@ -179,10 +184,10 @@ public sealed partial class SqlServerDatabase
     public override IndexShape? IndexDescription(string table, string name)
     {
         var id = $"OBJECT_ID(N'[{Schema}].[{Quote(table)}]')";
-        var rows = Rows($"SELECT i.index_id, i.filter_definition FROM sys.indexes i WHERE i.object_id = {id} AND i.name = N'{Quote(name)}'");
+        var rows = CatalogRows($"SELECT i.index_id, i.filter_definition FROM sys.indexes i WHERE i.object_id = {id} AND i.name = N'{Quote(name)}'");
         if (rows.Count == 0)
             return null;
-        var columns = Rows("SELECT c.name FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
+        var columns = CatalogRows("SELECT c.name FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
                            $"WHERE ic.object_id = {id} AND ic.index_id = {rows[0][0]} AND ic.key_ordinal > 0 ORDER BY ic.key_ordinal").Select(r => (string)r[0]!).ToArray();
         return new IndexShape(columns, rows[0][1] as string);
     }

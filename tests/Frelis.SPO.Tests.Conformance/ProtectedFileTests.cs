@@ -8,6 +8,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -103,11 +104,15 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         return model;
     }
 
-    private ISpoObjectSpaceFactory Factory(PfcStores into = PfcStores.Base)
+    private ISpoObjectSpaceFactory Factory(PfcStores into = PfcStores.Base, int? batchSize = null, RecordingTrace? trace = null)
     {
-        var factory = Db.CreateFactory(Builder(into).Define(), o =>
+        var builder = Builder(into);
+        if (trace is not null)
+            builder.UseTrace(trace);
+        var factory = Db.CreateFactory(builder.Define(), o =>
         {
             o.UseTenantKeys(roots);
+            o.BatchSize = batchSize;
             o.AllowSystemObjectSpace = true;
         });
         opened.Add((IDisposable)factory);
@@ -357,6 +362,64 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         Assert.Equal(content, ReadAll(read.GetObjectByKey<SpoFile>(ids.Open)!.OpenRead()));
     }
 
+    [ConformanceTheory]
+    [InlineData(PfcStores.Base)]
+    [InlineData(PfcStores.Disk)]
+    [InlineData(PfcStores.App)]
+    public async Task ErasureWithholdsExistingSubjectFilesAndRefusesNewOnes(PfcStores store)
+    {
+        var content = Content(3000);
+        var model = Model(store);
+        (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
+        using (var seed = Space(model))
+            ids = await SeedAsync(seed, content);
+
+        using (var system = System(Factory(store)))
+        {
+            var result = await system.PersonalData.EraseSubjectAsync<PfcPerson>(new SpoKeyValue(ids.Person), Reason);
+            Assert.True(result.KeysDestroyed > 0);
+        }
+
+        using (var read = Space(Model(store)))
+        {
+            foreach (var id in new[] { ids.Passport, ids.Scan })
+            {
+                var file = read.GetObjectByKey<SpoFile>(id)!;
+                Assert.Equal(string.Empty, file.FileName);
+                Assert.True(read.IsErased(file, nameof(file.FileName)));
+                await Assert.ThrowsAsync<SpoContentErasedException>(() => file.OpenReadAsync());
+            }
+            Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(ids.Contract)!.OpenReadAsync()));
+            Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(ids.Open)!.OpenReadAsync()));
+        }
+
+        Guid copyId;
+        using (var write = Space(Model(store)))
+        {
+            var holder = write.GetObjectByKey<PfcCase>(ids.Case)!;
+            var copy = await holder.Contract!.CopyAsync(write);
+            copyId = copy.Id;
+            holder.Scan = copy;
+            var refused = await Assert.ThrowsAsync<SpoSubjectErasedException>(() => write.CommitChangesAsync());
+            Assert.Equal(nameof(PfcCase.Scan), refused.Field);
+        }
+
+        using var check = Space(Model(store));
+        Assert.Null(check.GetObjectByKey<SpoFile>(copyId));
+        Assert.Equal(ids.Scan, check.GetObjectByKey<PfcCase>(ids.Case)!.Scan!.Id);
+    }
+
+    [ConformanceFact]
+    public async Task APreReleaseFileSchemaNamesTheMissingColumnAndAsksForRecreate()
+    {
+        Model();
+        Db.Execute("ALTER TABLE \"spo_file\" DROP COLUMN \"spo_protected_name\"");
+        var factory = Factory();
+        var error = await Assert.ThrowsAsync<SpoSchemaMismatchException>(() => factory.ActivateAsync());
+        Assert.Contains("recreate", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(error.Differences, entry => entry is { Kind: SpoSchemaMismatchKind.MissingColumn, Column: "spo_protected_name" });
+    }
+
     [ConformanceFact]
     public async Task AnUnavailableRootKeyIsTheTypedRefusalAndNothingPlainIsGiven()
     {
@@ -367,10 +430,9 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
 
         roots.Current = null;
         using var read = Space(Model(PfcStores.App));
-        var file = read.GetObjectByKey<SpoFile>(scan)!;
-        var refused = await Assert.ThrowsAsync<SpoTenantKeyUnavailableException>(() => file.OpenReadAsync());
+        var refused = await Assert.ThrowsAsync<SpoTenantKeyUnavailableException>(() => read.GetObjectByKeyAsync<SpoFile>(scan));
         Assert.Equal(TenantA, refused.TenantId);
-        Assert.Throws<SpoTenantKeyUnavailableException>(() => file.OpenRead());
+        Assert.Throws<SpoTenantKeyUnavailableException>(() => read.GetObjectByKey<SpoFile>(scan));
 
         // A new file of an encrypted property cannot be written either: the commit fails, nothing is stored.
         var before = app.Content.Count;
@@ -401,18 +463,21 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         await factory.Keys.RotateTenantRootAsync(TenantA, RootTwo, Reason);
         roots.Current = RootTwo;
         var rotated = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason);
-        // A rotation does not re-encrypt files: the ones on the retired key are left, so it is not complete, and the key check counts them.
-        Assert.False(rotated.IsComplete);
-        Assert.True(rotated.ValuesNotMoved >= 2);
+        Assert.True(rotated.IsComplete);
+        Assert.True(rotated.ValuesMoved >= 2);
         var check = await factory.Keys.CheckKeysAsync(TenantA, Reason);
-        Assert.True(check.Kinds.Single(k => k.Kind == SpoDataKeyKind.Person).ValuesOnRetiredKeys >= 2);
+        Assert.Equal(0, check.Kinds.Single(k => k.Kind == SpoDataKeyKind.Person).ValuesOnRetiredKeys);
         await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Privacy, Reason);
 
-        // Content written before both rotations reads under the retired key, which the root rotation re-wrapped.
+        // Content written before both rotations is readable under the replacement data keys.
         using (var read = Space(Model(PfcStores.Base)))
         {
             foreach (var id in new[] { before.Passport, before.Scan, before.Contract })
-                Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(id)!.OpenReadAsync()));
+            {
+                var file = read.GetObjectByKey<SpoFile>(id)!;
+                Assert.NotEqual(id, file.StoredContentId);
+                Assert.Equal(content, await ReadAllAsync(file.OpenReadAsync()));
+            }
             // A file written afterwards for the same person uses the person's new key.
             var @case = read.GetObjectByKey<PfcCase>(before.Case)!;
             @case.Scan = await SpoFile.FromStreamAsync(read, new MemoryStream(content), "new.txt");
@@ -442,7 +507,7 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
     [InlineData(PfcStores.Base)]
     [InlineData(PfcStores.Disk)]
     [InlineData(PfcStores.App)]
-    public async Task TheKeyCheckCountsEncryptedFilesOnEachKeyAndARetiredKeyWithFilesIsNeverUnused(PfcStores store)
+    public async Task KeyCheckCountsEncryptedFilesAndResumeRewritesTheirContentAndNames(PfcStores store)
     {
         var content = Content(2000);
         (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) seeded;
@@ -458,17 +523,130 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         Assert.True(person.ValuesOnActiveKeys >= 2 && person.ValuesOnRetiredKeys == 0);
         Assert.True(privacy.ValuesOnActiveKeys >= 1);
 
-        var rotated = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason);
+        var paused = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason, new() { MaxBatches = 0 });
 
-        Assert.False(rotated.IsComplete); // the retired key still has files
+        Assert.False(paused.IsComplete);
         var after = await factory.Keys.CheckKeysAsync(TenantA, Reason);
         var retired = after.Kinds.Single(k => k.Kind == SpoDataKeyKind.Person);
         Assert.True(retired.RetiredKeys >= 1);
         Assert.True(retired.ValuesOnRetiredKeys >= 2);
         Assert.True(retired.RowsOnRetiredKeys >= 2);
-        using (var read = Space(Model(store)))
-            foreach (var id in new[] { seeded.Passport, seeded.Scan })
-                Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(id)!.OpenReadAsync()));
+        var resumed = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason, new() { ResumeOnly = true });
+        Assert.True(resumed.IsComplete);
+        var checkedAgain = await factory.Keys.CheckKeysAsync(TenantA, Reason);
+        Assert.Equal(0, checkedAgain.Kinds.Single(k => k.Kind == SpoDataKeyKind.Person).ValuesOnRetiredKeys);
+
+        using var read = Space(Model(store));
+        foreach (var (id, name) in new[] { (seeded.Passport, "passport.txt"), (seeded.Scan, "scan.txt") })
+        {
+            var file = read.GetObjectByKey<SpoFile>(id)!;
+            Assert.NotEqual(id, file.StoredContentId);
+            Assert.NotEqual(Stored(store, id)[1..17], Stored(store, file.StoredContentId)[1..17]);
+            Assert.Equal(name, file.FileName);
+            Assert.Equal(content, await ReadAllAsync(file.OpenReadAsync()));
+        }
+    }
+
+    [ConformanceFact]
+    public async Task InterruptedExternalRotationKeepsTheOldLocatorAndContentReadable()
+    {
+        var content = Content(3000);
+        var clock = new FakeTime(DateTimeOffset.UtcNow - TimeSpan.FromHours(2));
+        app.Clock = clock;
+        (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
+        using (var seed = Space(Model(PfcStores.App)))
+            ids = await SeedAsync(seed, content);
+        var oldBytes = app.Content[ids.Passport].ToArray();
+        var factory = Factory(PfcStores.App);
+
+        app.InterruptsWrites = true;
+        var result = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason);
+        Assert.False(result.IsComplete);
+        Assert.Equal(2, result.ValuesNotMoved);
+        Assert.Equal(oldBytes, app.Content[ids.Passport]);
+        Assert.Equal(4, app.Content.Count);
+        using (var read = Space(Model(PfcStores.App)))
+        {
+            var file = read.GetObjectByKey<SpoFile>(ids.Passport)!;
+            Assert.Equal(ids.Passport, file.StoredContentId);
+            Assert.Equal("passport.txt", file.FileName);
+            Assert.Equal(content, await ReadAllAsync(file.OpenReadAsync()));
+        }
+
+        using var holder = Space(Model(PfcStores.App));
+        var previouslyLoaded = holder.GetObjectByKey<SpoFile>(ids.Passport)!;
+        app.InterruptsWrites = false;
+        clock.Now += TimeSpan.FromHours(2);
+        var resumed = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason, new() { ResumeOnly = true });
+        Assert.True(resumed.IsComplete);
+        using var reloaded = Space(Model(PfcStores.App));
+        var rotated = reloaded.GetObjectByKey<SpoFile>(ids.Passport)!;
+        Assert.NotEqual(ids.Passport, rotated.StoredContentId);
+        Assert.Equal(content, await ReadAllAsync(rotated.OpenReadAsync()));
+
+        using (var system = factory.CreateSystemObjectSpace(Reason, SpoTenantScope.AllTenants))
+            await system.Files.CleanupOrphanFilesAsync(TimeSpan.FromHours(1));
+        Assert.False(app.Content.ContainsKey(ids.Passport));
+        Assert.True(app.Content.ContainsKey(rotated.StoredContentId));
+        Assert.Equal(content, await ReadAllAsync(previouslyLoaded.OpenReadAsync()));
+    }
+
+    [ConformanceTheory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task AProtectedFileNameRoundTripsWithTheSameStorageRulesInSingleAndBatchedInserts(int batchSize)
+    {
+        var trace = new RecordingTrace();
+        var factory = Factory(batchSize: batchSize, trace: trace);
+        (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
+        using (var write = System(factory))
+            ids = await SeedAsync(write, Content(128));
+
+        var inserts = trace.Entries.Where(entry => entry.Id == SpoTraceEvent.CommandFinish
+            && entry.Command is { Operation: SpoTraceOperation.Insert, Entity: var entity }
+            && entity == typeof(SpoFile).FullName).ToArray();
+        Assert.NotEmpty(inserts);
+        Assert.Equal(batchSize > 1, inserts.Any(static entry => entry.Rows is > 1));
+
+        Assert.Equal("BLOB", Db.ColumnType("spo_file", "spo_protected_name"));
+        using var read = System(factory);
+        foreach (var (id, name) in new[] { (ids.Passport, "passport.txt"), (ids.Scan, "scan.txt"), (ids.Contract, "contract.txt") })
+        {
+            var stored = Db.Rows($"SELECT \"FileName\", \"spo_protected_name\" FROM \"spo_file\" WHERE \"Id\" = {Db.GuidLiteral(id)}").Single();
+            Assert.Equal(string.Empty, stored[0]);
+            var ciphertext = Assert.IsType<byte[]>(stored[1]);
+            Assert.NotEmpty(ciphertext);
+            Assert.DoesNotContain(name, Encoding.UTF8.GetString(ciphertext), StringComparison.Ordinal);
+            Assert.Equal(name, (await read.GetObjectByKeyAsync<SpoFile>(id))!.FileName);
+        }
+
+        Assert.Equal("open.txt", (await read.GetObjectByKeyAsync<SpoFile>(ids.Open))!.FileName);
+    }
+
+    [ConformanceFact]
+    public async Task ProtectedNamesAreStoredOnlyAsCiphertextAndCanBeRenamed()
+    {
+        var content = Content(3000);
+        var model = Model(PfcStores.Base);
+        (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
+        using (var space = Space(model))
+            ids = await SeedAsync(space, content);
+        using (var space = Space(model))
+        {
+            var protectedFile = space.GetObjectByKey<SpoFile>(ids.Passport)!;
+            Assert.Equal("passport.txt", protectedFile.FileName);
+            Assert.Equal("open.txt", space.GetObjectByKey<SpoFile>(ids.Open)!.FileName);
+            protectedFile.FileName = Marker + ".txt";
+            await space.CommitChangesAsync();
+        }
+
+        var name = Db.Rows($"SELECT \"FileName\", \"spo_protected_name\" FROM \"spo_file\" WHERE \"Id\" = {Db.GuidLiteral(ids.Passport)}").Single();
+        Assert.Equal(string.Empty, name[0]);
+        Assert.False(HoldsMarker(Assert.IsType<byte[]>(name[1])));
+        using var read = Space(Model(PfcStores.Base));
+        Assert.Equal(Marker + ".txt", read.GetObjectByKey<SpoFile>(ids.Passport)!.FileName);
+        await Assert.ThrowsAsync<SpoQueryNotSupportedException>(() =>
+            read.Query<SpoFile>().Where(file => file.FileName == Marker + ".txt").ToListAsync());
     }
 
     [ConformanceTheory]
@@ -543,27 +721,37 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
             await Assert.ThrowsAnyAsync<Exception>(() => ReadAllAsync(read.GetObjectByKey<SpoFile>(b)!.OpenReadAsync()));
     }
 
-    [ConformanceFact]
-    public async Task ACopyToAnotherOwnerIsEncryptedUnderThatOwnersKey()
+    [ConformanceTheory]
+    [InlineData(PfcStores.Base)]
+    [InlineData(PfcStores.Disk)]
+    [InlineData(PfcStores.App)]
+    public async Task ACopyToAnotherOwnerUsesThatOwnersKeyAndSurvivesErasureOfTheSource(PfcStores store)
     {
         var content = Content(3000);
         (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
-        using (var space = Space(Model(PfcStores.App)))
-            ids = await SeedAsync(space, content);
+        using (var seed = Space(Model(store)))
+            ids = await SeedAsync(seed, content);
 
         Guid copied;
-        using (var space = Space(Model(PfcStores.App)))
+        using (var source = Space(Model(store)))
+        using (var target = Space(Model(store)))
         {
-            var other = space.CreateObject<PfcPerson>();
+            var other = target.CreateObject<PfcPerson>();
             other.Name = "Bea";
-            other.Passport = await space.GetObjectByKey<SpoFile>(ids.Passport)!.CopyAsync(space);
-            await space.CommitChangesAsync();
+            other.Passport = await source.GetObjectByKey<SpoFile>(ids.Passport)!.CopyAsync(target);
+            await target.CommitChangesAsync();
             copied = other.Passport.Id;
         }
-        Assert.False(HoldsMarker(app.Content[copied]));
-        Assert.NotEqual(app.Content[ids.Passport][1..17], app.Content[copied][1..17]);
-        using var read = Space(Model(PfcStores.App));
-        Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(copied)!.OpenReadAsync()));
+        Assert.False(HoldsMarker(Stored(store, copied)));
+        Assert.NotEqual(Stored(store, ids.Passport)[1..17], Stored(store, copied)[1..17]);
+        using (var system = System(Factory(store)))
+            await system.PersonalData.EraseSubjectAsync<PfcPerson>(new SpoKeyValue(ids.Person), Reason);
+
+        using var read = Space(Model(store));
+        var file = read.GetObjectByKey<SpoFile>(copied)!;
+        Assert.Equal("passport.txt", file.FileName);
+        Assert.Equal(content, await ReadAllAsync(file.OpenReadAsync()));
+        await Assert.ThrowsAsync<SpoContentErasedException>(() => read.GetObjectByKey<SpoFile>(ids.Passport)!.OpenReadAsync());
     }
 
     [ConformanceFact]

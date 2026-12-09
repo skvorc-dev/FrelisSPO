@@ -139,6 +139,11 @@ public abstract class RemoteHostileTests(ProviderFixture fixture) : ConformanceT
         RemoteWire.Refused(await Query(FilterJson("""{"field":"Amount","op":"eq","value":"1 OR 1=1"}""")), s.AssertNoLeak, Malformed);
         RemoteWire.Refused(await Query(FilterJson("""{"field":"Amount","op":"gt","value":{"$ne":null}}""")), s.AssertNoLeak, Malformed);
 
+        RemoteWire.Refused(await Query(FilterJson("""{"collection":"Children","quantifier":"sum","field":"Amount); DROP TABLE IxDoc; --","op":"gt","value":2}""")),
+            s.AssertNoLeak, Malformed, PathRefused);
+        RemoteWire.Refused(await Query(FilterJson("""{"collection":"Children","quantifier":"sum","field":"Amount","op":"gt","value":"1 OR 1=1"}""")),
+            s.AssertNoLeak, Malformed);
+
         Assert.Equal(before, Everything(factory));
     }
 
@@ -221,6 +226,23 @@ public abstract class RemoteHostileTests(ProviderFixture fixture) : ConformanceT
             using var json = JsonDocument.Parse(expression);
             var query = new SpoRemoteQuery { Entity = DocId, Select = [[]], SelectExpressions = [json.RootElement] };
             RemoteWire.Refused(await Send(query), s.AssertNoLeak, Malformed, PathRefused, Limit);
+        }
+        foreach (var expression in new[]
+        {
+            """{"childTotal":{"collection":"Children); DROP TABLE IxDoc; --","kind":"sum","field":"Amount"}}""",
+            """{"childTotal":{"collection":"Children","kind":"sum","field":"Amount OR 1=1"}}""",
+            """{"childTotal":{"collection":"Children","kind":"COUNT(*)","field":"Amount"}}""",
+        })
+        {
+            using var json = JsonDocument.Parse(expression);
+            var projection = new SpoRemoteQuery { Entity = DocId, Select = [[]], SelectExpressions = [json.RootElement] };
+            var ordering = new SpoRemoteQuery
+            {
+                Entity = DocId,
+                Sort = [new SpoRemoteSort { Path = [], Expression = json.RootElement }],
+            };
+            RemoteWire.Refused(await Send(projection), s.AssertNoLeak, Malformed, PathRefused, Limit);
+            RemoteWire.Refused(await Send(ordering), s.AssertNoLeak, Malformed, PathRefused, Limit);
         }
         foreach (var name in HostileNames.Append("Name").Append("Tags.Docs.Tags"))
             RemoteWire.RefusedAt("include " + name, await Send(new SpoRemoteQuery { Entity = DocId, Include = [[name]] }), s.AssertNoLeak, Malformed, PathRefused);

@@ -144,8 +144,8 @@ public sealed class ProtectionDiagnosticTests
         const string values = "[SpoValueType] public readonly partial record struct Address([property: SpoField(1)] string City);\n"
             + "[SpoValueType] public readonly partial record struct Contact([property: SpoField(1), SpoPrivacy] string Phone);";
 
-        var whole = Single(Source("[SpoField(1), SpoPrivacy] public partial Address Home { get; set; }", others: values), "SPO0111");
-        var member = Single(Source("[SpoField(1)] public partial Contact Reach { get; set; }", others: values), "SPO0111");
+        var whole = Single(Source("[SpoField(1), SpoPrivacy] public Address Home { get => field; set => SetPropertyValue(nameof(Home), ref field, value); }", others: values), "SPO0111");
+        var member = Single(Source("[SpoField(1)] public Contact Reach { get => field; set => SetPropertyValue(nameof(Reach), ref field, value); }", others: values), "SPO0111");
 
         Assert.Contains("Invoice.Home", whole.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.Contains("Invoice.Reach.Phone", member.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);

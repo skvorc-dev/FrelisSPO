@@ -23,7 +23,7 @@ public partial class VtLocated : SPOLiteObject<Guid>
 {
     [SpoField(1), SpoMaxLength(100)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 
-    [SpoField(2)] public partial VtPlace ShipTo { get; set; }
+    [SpoField(2)] public VtPlace ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
 }
 
 public sealed class ValueTypeIndexModule : ISpoModule

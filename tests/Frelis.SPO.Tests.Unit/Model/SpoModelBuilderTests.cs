@@ -2,6 +2,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Unit.Model;
@@ -41,6 +42,50 @@ public sealed class SpoModelBuilderTests
     }
 
     private static readonly StubProvider Atomic = new(SpoCapability.AtomicSaveChanges);
+
+    [Theory]
+    [InlineData("name.with.dot")]
+    [InlineData("name'with_quote")]
+    [InlineData("Is")]
+    [InlineData("not")]
+    [InlineData("Length")]
+    public void QueryRegistrationRefusesInvalidLogicalNames(string name) =>
+        Assert.Throws<ArgumentException>(() => new SpoQueryFunctionRegistration(name, typeof(int), [typeof(string)],
+            new Dictionary<string, string> { ["Stub"] = "CHAR_LENGTH({0})" }));
+
+    [Theory]
+    [InlineData("SECRET({0})", "OtherProvider")]
+    [InlineData("SECRET({0})", "Stub")]
+    [InlineData("SECRET({0}, {1}, {2})", "Stub")]
+    [InlineData("SECRET({0}, {error})", "Stub")]
+    public void ModelActivationRefusesMissingOrInvalidProviderSlots(string template, string provider)
+    {
+        foreach (var kind in Enum.GetValues<SpoQueryFunctionKind>())
+        {
+            var registration = new SpoQueryFunctionRegistration("MyFunction", typeof(int), [typeof(string), typeof(string)],
+                new Dictionary<string, string> { [provider] = template }, kind);
+            var builder = new SpoModelBuilder().AddModule<CustomerModule>().RegisterQueryFunction(registration);
+            var error = Assert.Throws<SpoModelException>(() => builder.Build(Atomic));
+            Assert.Equal(SpoModelException.ProviderSettingInvalid, error.Code);
+            Assert.DoesNotContain("SECRET", error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ModelBindsItsProviderTemplateAndPreservesTheRegistrationSnapshot()
+    {
+        var templates = new Dictionary<string, string> { ["Stub"] = "MYFUNC({1}, {0}, {1})", ["Other"] = "BAD({0})" };
+        var registration = new SpoQueryFunctionRegistration("MyFunction", typeof(string), [typeof(string), typeof(int)], templates);
+        var builder = new SpoModelBuilder().AddModule<CustomerModule>().RegisterQueryFunction(registration);
+        var definition = builder.Define();
+        templates["Stub"] = "NO_LONGER_VALID";
+        builder.RegisterQueryFunction(new SpoQueryFunctionRegistration("AnotherFunction", typeof(int), [typeof(int)], templates));
+        var function = definition.Bind(Atomic).QueryFunctions["myfunction"];
+        Assert.Same(registration, function.Registration);
+        Assert.Equal("MYFUNC(@p1, @p0, @p1)", function.Template.Render(i => $"@p{i}"));
+        Assert.Single(definition.Options.QueryFunctions);
+        Assert.Throws<SpoQueryNotSupportedException>(() => SpoQueryFunctions.Call<int>("MyFunction", "value", 1));
+    }
 
     [Fact]
     public void ProviderIdentifierLimitAppliesToConvertedNames()

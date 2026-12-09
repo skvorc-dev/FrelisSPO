@@ -163,7 +163,8 @@ internal sealed partial class SpoObjectSpace
                 cells[info.KeyColumns[0]] = row[0];
                 for (var i = 0; i < read.Length; i++)
                     cells[read[i]] = row[i + 1];
-                await OpenRowAsync(async, info, cells, ct); // D-93, card P1.F16.4
+                if (info.HasProtected)
+                    await OpenRowAsync(async, info, cells, ct); // A delayed projection has no file-name or hierarchy columns.
                 var key = info.KeyOf(cells);
                 if (!pending.TryGetValue(key, out var target))
                     continue;

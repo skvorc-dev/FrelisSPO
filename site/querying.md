@@ -99,6 +99,45 @@ Functions and numeric expressions are computed on the database in projections. A
 
 A zero divisor produces SQL `NULL` on SQLite and a database error on PostgreSQL or SQL Server under their normal settings. The in-memory predicate refuses a zero divisor with `SPO1013`. A `NULL` operand propagates through SQL arithmetic.
 
+## Registered scalar functions
+
+Experimental. A model can register a scalar function by logical name with ordered operand types, a result type and a SQL expression template for its provider. Each numbered placeholder inserts a typed query operand. Fields resolve through the model, and literal operands are bound as parameters.
+
+```csharp
+builder.RegisterQueryFunction(new SpoQueryFunctionRegistration(
+    "StripText", typeof(string), [typeof(string), typeof(string)],
+    new Dictionary<string, string>
+    {
+        ["SQLite"] = "replace({0}, {1}, '')",
+        ["PostgreSQL"] = "replace({0}, {1}, CAST('' AS text))",
+        ["SQL Server"] = "REPLACE({0}, {1}, N'')",
+    }));
+
+var filter = SpoFilter.FromLambda<Customer>(
+    c => SpoQueryFunctions.Call<string>("StripText", c.Name, "-") == "A12");
+var saved = SpoFilter.Parse<Customer>("StripText(Name, ?) eq 'A12'", ["-"]);
+var restored = SpoFilter.FromJson<Customer>(saved.ToJson());
+```
+
+Use the marker in `Where`, `OrderBy` or `Select`. Each operand is a direct stored field or a typed value. The function's declared result type must match the value the database returns, including nullability for value types. Use offset paging for queries that use a registered function.
+
+The application owns the SQL templates. Each provider the model activates must have a template that references every declared operand. Saved text carries a logical name, direct field names and values. The model resolves the name and checks operand count and types when it binds the filter to a query. JSON round trips preserve the same call. For a remote query the server resolves the logical name against its own registry and applies field read grants to the operands. A missing registration, invalid operand shape or in-memory evaluation produces a typed query error.
+
+### Registered aggregates over child collections
+
+Declare an aggregate's result type, operand types and per-provider SQL template using `SpoQueryFunctionKind.Aggregate`. The registration belongs to the model. The template runs over the visible rows of the named child collection, including its tenant, company, link, soft-delete, and read-filter rules. The result on an empty collection follows the template and its declared result type.
+
+```csharp
+var saved = SpoFilter.Parse<Customer>("Orders.aggregate(SumOrderNumbers, Number) gt 1");
+var byOrderNumbers = space.Query<Customer>().Where(saved)
+    .OrderByDescending(customer => SpoQueryFunctions.Aggregate<long, Order>(
+        customer.Orders, "SumOrderNumbers", order => new object?[] { order.Number }));
+```
+
+Use the aggregate in a filter, projection or offset sort. Filters compare the aggregate with a value, including `null` for a null check. The argument list takes direct child fields and constants, checked in slot order against the active model. The middle-tier server applies its registration and the child's field grants. Trying to evaluate a registered aggregate in memory produces `SPO1013`.
+
+Source `RegisteredChildAggregateTests` and the `registered-child-aggregates` SQL snapshots (experimental).
+
 ## C# null semantics
 
 Comparisons follow C#, so the results equal LINQ-to-objects:
@@ -569,6 +608,28 @@ Each one is a correlated `EXISTS`, `NOT EXISTS` or count in the `WHERE` of the q
 
 Refused with `SPO1013`: a child class in a class hierarchy, a reference path inside the inner condition, a collection condition beside an explicit `Join`, in a `FindObject`, a bulk statement or the filter of a keyed write, and `LongCount`. The in-memory evaluator of a filter follows a **loaded** collection only and fails with a typed error on an unloaded one: it never loads.
 
+### Child totals in filters
+
+Experimental. A filter can compare `Sum`, `Min` or `Max` over one stored child field with a constant. `Sum` accepts numeric fields supported by the provider. `Min` and `Max` also accept supported date and time fields. These totals use the same child scopes and field grants as `Any` and `Count`.
+
+```csharp
+var ordersWithLargeTotal = orders.Where(o => o.Lines.Sum(line => line.Amount) > 100);
+var ordersWithoutLines = orders.Where(o => o.Lines.Max(line => (int?)line.Amount) == null);
+```
+
+`Sum` returns zero for an empty visible collection. `Min` and `Max` return NULL when no visible child has a value. Use a nullable selector to compare an empty result with null. These forms work in LINQ `Where` and in a [saved filter](filters.md#conditions-over-children) locally or through the middle tier.
+
+### Child totals in projections and sorts
+
+Experimental. Project a collection's `Sum`, `Min`, `Max` or `Count()`. Order by its `Sum`, `Min` or `Max`. The database computes these values under the same child scopes and field grants as the filter form. A projected `Min` or `Max` of an empty visible collection requires a nullable result.
+
+```csharp
+var largestOrders = orders.OrderByDescending(o => o.Lines.Sum(line => line.Amount))
+    .Select(o => new { o.Id, Total = o.Lines.Sum(line => line.Amount), LineCount = o.Lines.Count() });
+```
+
+These forms work locally and through the middle tier. Offset paging uses the requested child total and the key tiebreaker. A child total is refused as a keyset sort.
+
 ## Subtype conditions in a filter
 
 A `SpoFilter` for a class of a hierarchy may hold a subtype condition: `is(CreditNote, Reason eq 'damaged')` in text, `{ "is": "CreditNote", "filter": { … } }` in JSON, `x is CreditNote && ((CreditNote)x).Reason == "damaged"` in a filter lambda. `documents.Where(filter)` then returns the documents that are credit notes with that reason. With `not`, it returns every other document, also a credit note whose reason is null.
@@ -688,7 +749,7 @@ Each of these fails with `SpoQueryNotSupportedException`, code `SPO1013` (see [e
 - `Last`, `LastOrDefault`, `ElementAt` and `ElementAtOrDefault` without an explicit order. `Min` and `Max` require supported column types. See [Additional terminals](#additional-terminals) and [Aggregates](#aggregates).
 - `Select` with unsupported value expressions, and operators after `Select` outside the supported result and distinct forms (`ProjectionTests.RejectedShapesFailWithSpo1013`).
 - `Distinct` after `Skip` or `Take`, and every `GroupBy` shape not listed under [GroupBy](#groupby). Source: `ProjectionTests.RejectedShapesFailWithSpo1013`, `GroupByTests.EveryOtherShapeIsRefusedWithSpo1013`.
-- A collection in a predicate other than `Any`, `All` and `Count()` (see [Conditions over children](#conditions-over-children-any-all-and-count)), and the reference paths listed under [Reference paths](#reference-paths); comparing the reference itself works, see [Comparing a reference](#comparing-a-reference). Left joins, more than one `Join`, and every join shape other than the one above. See [Join on keys](#join-on-keys).
+- Collection predicates outside the [supported child conditions and totals](#conditions-over-children-any-all-and-count), and the reference paths listed under [Reference paths](#reference-paths); comparing the reference itself works, see [Comparing a reference](#comparing-a-reference). Left joins, more than one `Join`, and every join shape other than the one above. See [Join on keys](#join-on-keys).
 - Column-to-column comparisons of different types or stored forms (`x.Qty == x.Rating` with `int` and `long`), and arithmetic and method calls outside the [supported scalar expressions](#arithmetic-projections-and-group-keys).
 
 ## Choosing LINQ, a view or raw SQL

@@ -71,7 +71,7 @@ public sealed class CopyOwnGenerationTests
             [SpoValueType] public readonly record struct Address([property: SpoField(1), SpoMaxLength(60)] string Street, [property: SpoField(2), SpoMaxLength(40)] string City);
             [SpoEntity("{{Id1}}")] public partial class Customer : SPOLiteObject<System.Guid>
             {
-                [SpoField(1)] public partial Address ShipTo { get; set; }
+                [SpoField(1)] public Address ShipTo { get => field; set => SetPropertyValue(nameof(ShipTo), ref field, value); }
             }
             """), "Customer");
 

@@ -59,4 +59,46 @@ internal static class AliasValueGolden
         };
         return string.Join("\n", lines);
     }
+
+    public static string RenderWider(SqlRenderer renderer, ISqlDialect dialect, Frelis.SPO.Abstractions.Providers.ISpoProvider provider)
+    {
+        var model = new SpoModelBuilder().AddModule<WiderScalarAliasModule>().Build(provider);
+        var scope = RowScope.For(model, null);
+        var info = model.FindEntity(typeof(WiderAliasEntry))!;
+
+        string SelectOf(Func<IQueryable<WiderAliasEntry>, IQueryable> query)
+        {
+            var translated = QueryTranslator.Translate(query(Array.Empty<WiderAliasEntry>().AsQueryable()).Expression, info, dialect, findEntity: model.FindEntity);
+            return renderer.Select(scope.Query(translated.Query)).Text;
+        }
+
+        return string.Join("\n", new[]
+        {
+            "where: " + SelectOf(q => q.Where(x => x.Wide && x.Caption != "x' OR 1=1; --" && x.Third < 100)),
+            "projection: " + SelectOf(q => q.Select(x => new { x.Caption, x.Width, x.Third, x.Day, x.Year, x.DatePart, x.TimePart })),
+            "paged-order: " + SelectOf(q => q.OrderBy(x => x.Third).ThenByDescending(x => x.Day).Skip(2).Take(2)),
+        });
+    }
+
+    public static string RenderChildren(SqlRenderer renderer, ISqlDialect dialect, Frelis.SPO.Abstractions.Providers.ISpoProvider provider)
+    {
+        var model = new SpoModelBuilder().AddModule<ChildAliasModule>()
+            .UseStorageFormats(new SpoStorageFormats { Decimal = SpoDecimalFormat.ScaledInteger })
+            .Build(provider);
+        var scope = RowScope.For(model, null);
+        var info = model.FindEntity(typeof(ChildAliasParent))!;
+
+        string SelectOf(Func<IQueryable<ChildAliasParent>, IQueryable> query)
+        {
+            var translated = QueryTranslator.Translate(query(Array.Empty<ChildAliasParent>().AsQueryable()).Expression, info, dialect, findEntity: model.FindEntity);
+            return renderer.Select(scope.Query(translated.Query)).Text;
+        }
+
+        return string.Join("\n", new[]
+        {
+            "where: " + SelectOf(q => q.Where(row => row.VisibleCount > 0 && row.Adjusted > 12.34m)),
+            "projection: " + SelectOf(q => q.Select(row => new { row.VisibleCount, row.Total, row.Adjusted })),
+            "paged-order: " + SelectOf(q => q.OrderByDescending(row => row.Total).ThenBy(row => row.Id).Skip(1).Take(2)),
+        });
+    }
 }

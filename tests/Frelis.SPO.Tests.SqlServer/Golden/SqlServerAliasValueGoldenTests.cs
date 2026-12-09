@@ -13,4 +13,14 @@ public sealed class SqlServerAliasValueGoldenTests
     public void ValueAliasStatementsMatchTheGoldenFile() =>
         GoldenSql.VerifyText("alias-values", AliasValueGolden.Render(Renderer, Dialect,
             new Frelis.SPO.Provider.SqlServer.SqlServerProvider("Server=127.0.0.1,1;Connect Timeout=1")));
+
+    [Fact]
+    public void WiderScalarAliasStatementsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("alias-wider-scalars", AliasValueGolden.RenderWider(Renderer, Dialect,
+            new Frelis.SPO.Provider.SqlServer.SqlServerProvider("Server=127.0.0.1,1;Connect Timeout=1")));
+
+    [Fact]
+    public void ChildAliasStatementsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("alias-child-collections", AliasValueGolden.RenderChildren(Renderer, Dialect,
+            new Frelis.SPO.Provider.SqlServer.SqlServerProvider("Server=127.0.0.1,1;Connect Timeout=1")));
 }

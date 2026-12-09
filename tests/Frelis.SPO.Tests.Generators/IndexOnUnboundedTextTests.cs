@@ -12,7 +12,7 @@ public sealed class IndexOnUnboundedTextTests
     private static GeneratorRun Run(string indexes, string members, string valueType = "") =>
         GeneratorHarness.Run(Usings + valueType + $"\n{indexes}[SpoEntity(\"{EntityId}\")] public partial class Holder : SPOLiteObject<System.Guid> {{ {members} }}\n");
 
-    private const string ValueMember = "[SpoField(1)] public partial V Place { get; set; }";
+    private const string ValueMember = "[SpoField(1)] public V Place { get => field; set => SetPropertyValue(nameof(Place), ref field, value); }";
 
     [Theory]
     [InlineData("[SpoIndex(\"Code\")]")]

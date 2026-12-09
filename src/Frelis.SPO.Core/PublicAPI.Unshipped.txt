@@ -679,3 +679,17 @@ const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CloneSourceRefused = "
 Frelis.SPO.Core.Query.SpoEvaluationExtensions
 static Frelis.SPO.Core.Query.SpoEvaluationExtensions.Evaluate<T, TResult>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TResult>!>! aggregate) -> TResult
 static Frelis.SPO.Core.Query.SpoEvaluationExtensions.EvaluateAsync<T, TResult>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TResult>!>! aggregate, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+Frelis.SPO.Core.Model.SpoModelBuilder.RegisterQueryFunction(Frelis.SPO.Core.Query.SpoQueryFunctionRegistration! registration) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Core.Query.SpoQueryFunctionKind
+Frelis.SPO.Core.Query.SpoQueryFunctionKind.Aggregate = 1 -> Frelis.SPO.Core.Query.SpoQueryFunctionKind
+Frelis.SPO.Core.Query.SpoQueryFunctionKind.Scalar = 0 -> Frelis.SPO.Core.Query.SpoQueryFunctionKind
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.Kind.get -> Frelis.SPO.Core.Query.SpoQueryFunctionKind
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.Name.get -> string!
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.OperandTypes.get -> System.Collections.Generic.IReadOnlyList<System.Type!>!
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.ResultType.get -> System.Type!
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.SpoQueryFunctionRegistration(string! name, System.Type! resultType, System.Collections.Generic.IReadOnlyList<System.Type!>! operandTypes, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! providerTemplates) -> void
+Frelis.SPO.Core.Query.SpoQueryFunctionRegistration.SpoQueryFunctionRegistration(string! name, System.Type! resultType, System.Collections.Generic.IReadOnlyList<System.Type!>! operandTypes, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! providerTemplates, Frelis.SPO.Core.Query.SpoQueryFunctionKind kind) -> void
+Frelis.SPO.Core.Query.SpoQueryFunctions
+static Frelis.SPO.Core.Query.SpoQueryFunctions.Aggregate<TResult, TChild>(System.Collections.Generic.IEnumerable<TChild>! children, string! name, System.Func<TChild, object?[]!>! operands) -> TResult
+static Frelis.SPO.Core.Query.SpoQueryFunctions.Call<TResult>(string! name, params object?[]! operands) -> TResult

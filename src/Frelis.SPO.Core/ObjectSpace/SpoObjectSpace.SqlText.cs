@@ -30,7 +30,7 @@ internal sealed partial class SpoObjectSpace
 
             // The statement a load sends: typed row access reads every stored column, the boxed way a view's own columns. A projection and a
             // grouping always take the second.
-            var typed = projection is null && project is null && query.Columns is null && query.Grouping is null
+            var typed = info.ProtectedFileNameColumn < 0 && projection is null && project is null && query.Columns is null && query.Grouping is null
                 && ((info.Levels is not null && info.HasHierarchyRows && model.HasHierarchyRows && !rowScope.Filters(info)
                         && (rowScope.Grants is not { } hierarchyGrants || !model.ClassesOf(info).Any(hierarchyGrants.Withholds)))
                     || info.HasRowAccess);

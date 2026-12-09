@@ -28,6 +28,8 @@ public sealed class FcStore : ISpoSyncFileStore
 
     public bool RefusesDeletes { get; set; }
 
+    public bool InterruptsWrites { get; set; }
+
     public int Writes { get; private set; }
 
     /// <summary>When set, the listing gives only what was written before the moment asked for, by this clock.</summary>
@@ -37,6 +39,13 @@ public sealed class FcStore : ISpoSyncFileStore
 
     public void Write(Guid id, Stream content, long expectedSize, ReadOnlyMemory<byte> expectedSha256)
     {
+        if (InterruptsWrites)
+        {
+            var partial = new byte[8];
+            content.ReadExactly(partial);
+            Content[id] = partial;
+            throw new IOException("test store interrupted the new copy");
+        }
         var copy = new MemoryStream();
         content.CopyTo(copy);
         var bytes = copy.ToArray();

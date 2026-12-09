@@ -13,4 +13,14 @@ public sealed class PostgreSqlAliasValueGoldenTests
     public void ValueAliasStatementsMatchTheGoldenFile() =>
         GoldenSql.VerifyText("alias-values", AliasValueGolden.Render(Renderer, Dialect,
             new Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider(Npgsql.NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Timeout=1"))));
+
+    [Fact]
+    public void WiderScalarAliasStatementsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("alias-wider-scalars", AliasValueGolden.RenderWider(Renderer, Dialect,
+            new Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider(Npgsql.NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Timeout=1"))));
+
+    [Fact]
+    public void ChildAliasStatementsMatchTheGoldenFile() =>
+        GoldenSql.VerifyText("alias-child-collections", AliasValueGolden.RenderChildren(Renderer, Dialect,
+            new Frelis.SPO.Provider.PostgreSQL.PostgreSqlProvider(Npgsql.NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Timeout=1"))));
 }

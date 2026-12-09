@@ -55,6 +55,9 @@ internal sealed record SpoRemoteSort
     /// <summary>A bounded list of built-in scalar function names, from the innermost application out.</summary>
     public IReadOnlyList<string>? Functions { get; init; }
 
+    /// <summary>A child-total sort uses an empty path and its checked expression instead of a field number.</summary>
+    public JsonElement? Expression { get; init; }
+
     public bool Descending { get; init; }
 }
 

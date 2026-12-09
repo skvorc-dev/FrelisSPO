@@ -10,6 +10,15 @@ namespace Frelis.SPO.Core.Query;
 /// </summary>
 internal static class FilterNodes
 {
+    internal static SpoComparisonOperator Reverse(SpoComparisonOperator op) => op switch
+    {
+        SpoComparisonOperator.LessThan => SpoComparisonOperator.GreaterThan,
+        SpoComparisonOperator.LessThanOrEqual => SpoComparisonOperator.GreaterThanOrEqual,
+        SpoComparisonOperator.GreaterThan => SpoComparisonOperator.LessThan,
+        SpoComparisonOperator.GreaterThanOrEqual => SpoComparisonOperator.LessThanOrEqual,
+        _ => op,
+    };
+
     /// <summary>The comparison operator of a keyword, or null when the keyword is not one.</summary>
     public static SpoComparisonOperator? Operator(string? keyword) => keyword switch
     {

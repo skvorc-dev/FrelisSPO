@@ -220,11 +220,16 @@ internal sealed class FilterJsonReader
                 throw Missing(start);
             if (++terms > options.MaxTerms)
                 throw new SpoFilterSyntaxException(start, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.TooManyTerms);
-            if (operands.Left.Expression is not (SpoFunctionValueExpression or SpoArithmeticValueExpression)
-                && operands.Right.Expression is not (SpoFunctionValueExpression or SpoArithmeticValueExpression))
+            if (!ComputedOperand(operands.Left.Expression) && !ComputedOperand(operands.Right.Expression))
                 throw Missing(start);
             var comparison = FilterNodes.Operator(scalarOperator.Text) ?? throw new SpoFilterSyntaxException(
                 scalarOperator.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.UnknownOperator);
+            if (HasInferredResult(operands.Left.Expression) || HasInferredResult(operands.Right.Expression))
+            {
+                if (!RegisteredOperand(operands.Left.Expression) && !RegisteredOperand(operands.Right.Expression))
+                    throw Missing(start);
+                return new SpoFilterScalarComparison(DeferredScalar(operands.Left), comparison, DeferredScalar(operands.Right));
+            }
             var type = (operands.Left.Expression ?? operands.Right.Expression)!.StorageType;
             var left = operands.Left.Expression ?? ScalarLiteral(operands.Left.Literal!.Value, type);
             var right = operands.Right.Expression ?? ScalarLiteral(operands.Right.Literal!.Value, type);
@@ -246,12 +251,12 @@ internal sealed class FilterJsonReader
         if (collection is { } children)
         {
             // A condition over children (card P1.F18.11): { "collection": "Lines", "quantifier": "any" | "all" | "count", "filter": { … } }
-            if (logic is not null || field is not null || context is not null || key is not null || column is not null || constant is not null || filters is not null
+            if (logic is not null || context is not null || key is not null || column is not null || constant is not null || filters is not null
                 || quantifier is null)
                 throw Missing(start);
             if (++terms > options.MaxTerms)
                 throw new SpoFilterSyntaxException(start, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.TooManyTerms);
-            return CollectionNode(children, quantifier.Value, op, value, hasInner, ref inner, depth, start);
+            return CollectionNode(children, quantifier.Value, field, op, value, hasInner, ref inner, depth, start);
         }
         if (hasInner || quantifier is not null)
             throw Missing(start);
@@ -297,10 +302,19 @@ internal sealed class FilterJsonReader
             throw new SpoFilterSyntaxException(options.MaxInputLength, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.InputTooLong);
         var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), new JsonReaderOptions { MaxDepth = options.MaxDepth * 2 + 1 });
         var parsed = new FilterJsonReader(entity, options, stored: false).ReadScalarOperand(ref reader, 1).Expression;
-        if (parsed is not (SpoFunctionValueExpression or SpoArithmeticValueExpression) || Advance(ref reader))
+        if (!ComputedOperand(parsed) || Advance(ref reader))
             throw Unexpected(ref reader);
-        return parsed;
+        return parsed!;
     }
+
+    private static bool ComputedOperand(SpoValueExpression? value) =>
+        value is SpoFunctionValueExpression or SpoArithmeticValueExpression || RegisteredOperand(value);
+
+    private static bool RegisteredOperand(SpoValueExpression? value) => value is SpoRegisteredFunctionOperand
+        or SpoCollectionValueExpression { Kind: SpoCollectionKind.Registered };
+
+    private static bool HasInferredResult(SpoValueExpression? value) => value is SpoRegisteredFunctionOperand { DeclaredType: null }
+        or SpoCollectionValueExpression { RegisteredAggregate: { DeclaredType: null } } or DeferredFilterOperand;
 
     private readonly record struct ScalarOperand(SpoValueExpression? Expression, Scalar? Literal = null);
 
@@ -327,6 +341,55 @@ internal sealed class FilterJsonReader
         {
             Advance(ref reader);
             operand = new ScalarOperand(null, ReadScalar(ref reader));
+        }
+        else if (reader.ValueTextEquals("registered"u8))
+        {
+            operand = new ScalarOperand(ReadRegisteredFunction(ref reader, depth, functionDepth));
+        }
+        else if (reader.ValueTextEquals("registeredAggregate"u8))
+        {
+            Advance(ref reader);
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw Unexpected(ref reader);
+            var name = Text(ref reader);
+            var (collection, child) = FilterFields.ResolveCollection(entity, name.Text!, name.Position);
+            var childReader = new FilterJsonReader(child, options, stored);
+            var function = childReader.ReadScalarOperand(ref reader, depth + 1, functionDepth + 1).Expression as SpoRegisteredFunctionOperand
+                ?? throw Unexpected(ref reader);
+            Advance(ref reader);
+            if (reader.TokenType != JsonTokenType.EndArray)
+                throw Unexpected(ref reader);
+            operand = new ScalarOperand(new SpoCollectionValueExpression(collection, SpoCollectionKind.Registered, null, function.StorageType)
+            {
+                RegisteredAggregate = function,
+            });
+        }
+        else if (reader.ValueTextEquals("untyped"u8))
+        {
+            Advance(ref reader);
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw Unexpected(ref reader);
+            var kind = Text(ref reader);
+            var value = Text(ref reader);
+            if (!Enum.TryParse<SpoFilterTokenKind>(kind.Text, out var token) || token.ToString() != kind.Text
+                || value.Text is not { } raw || !FilterParser.IsValidDeferredOperand(token, raw))
+                throw new SpoFilterSyntaxException(position, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.InvalidLiteral);
+            Advance(ref reader);
+            if (reader.TokenType != JsonTokenType.EndArray)
+                throw Unexpected(ref reader);
+            operand = new ScalarOperand(new DeferredFilterOperand(token, raw));
+        }
+        else if (reader.ValueTextEquals("typed"u8))
+        {
+            Advance(ref reader);
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw Unexpected(ref reader);
+            var type = ReadStorageType(ref reader);
+            Advance(ref reader);
+            operand = new ScalarOperand(ScalarLiteral(ReadScalar(ref reader), type));
+            Advance(ref reader);
+            if (reader.TokenType != JsonTokenType.EndArray)
+                throw Unexpected(ref reader);
         }
         else if (reader.ValueTextEquals("decimal"u8) || reader.ValueTextEquals("double"u8) || reader.ValueTextEquals("long"u8))
         {
@@ -372,25 +435,119 @@ internal sealed class FilterJsonReader
         return operand;
     }
 
+    private SpoRegisteredFunctionOperand ReadRegisteredFunction(ref Utf8JsonReader reader, int depth, int functionDepth)
+    {
+        if (functionDepth >= ScalarFunctions.MaxChainLength)
+            throw new SpoFilterSyntaxException((int)reader.TokenStartIndex, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.TooDeep);
+        Advance(ref reader);
+        if (reader.TokenType != JsonTokenType.StartArray)
+            throw Unexpected(ref reader);
+
+        var name = Text(ref reader);
+        if (name.Text is not { } logical || !SpoQueryFunctionRegistration.IsLogicalName(logical))
+            throw new SpoFilterSyntaxException(name.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.InvalidLiteral);
+        var typeToken = reader;
+        Advance(ref typeToken);
+        SpoStorageType? result;
+        if (typeToken.TokenType == JsonTokenType.Null)
+        {
+            result = null;
+            reader = typeToken;
+        }
+        else
+        {
+            result = ReadStorageType(ref reader);
+        }
+        Advance(ref reader);
+        if (reader.TokenType != JsonTokenType.StartArray)
+            throw Unexpected(ref reader);
+
+        var arguments = new List<SpoValueExpression>();
+        while (true)
+        {
+            var next = reader;
+            Advance(ref next);
+            if (next.TokenType == JsonTokenType.EndArray)
+            {
+                reader = next;
+                break;
+            }
+            if (arguments.Count >= options.MaxListItems)
+                throw new SpoFilterSyntaxException((int)next.TokenStartIndex, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.ListTooLong);
+            var argument = ReadScalarOperand(ref reader, depth + 1, functionDepth + 1).Expression;
+            if (argument is not (SpoColumnValueExpression or SpoConstantValueExpression or DeferredFilterOperand))
+                throw Unexpected(ref reader);
+            arguments.Add(argument);
+        }
+        Advance(ref reader);
+        if (reader.TokenType != JsonTokenType.EndArray)
+            throw Unexpected(ref reader);
+        return new SpoRegisteredFunctionOperand(logical, arguments.ToArray(), result);
+    }
+
+    private static SpoValueExpression DeferredScalar(ScalarOperand operand)
+    {
+        if (operand.Expression is { } expression)
+            return expression;
+        var literal = operand.Literal!.Value;
+        return literal.Type switch
+        {
+            JsonTokenType.String => new DeferredFilterOperand(SpoFilterTokenKind.String, literal.Text!),
+            JsonTokenType.Number => new DeferredFilterOperand(SpoFilterTokenKind.Number, literal.Text!),
+            JsonTokenType.True => new DeferredFilterOperand(SpoFilterTokenKind.Keyword, "true"),
+            JsonTokenType.False => new DeferredFilterOperand(SpoFilterTokenKind.Keyword, "false"),
+            _ => new DeferredFilterOperand(SpoFilterTokenKind.Keyword, "null"),
+        };
+    }
+
+    private SpoStorageType ReadStorageType(ref Utf8JsonReader reader)
+    {
+        var name = Text(ref reader);
+        if (!Enum.TryParse<SpoStorageType>(name.Text, out var type) || !Enum.IsDefined(type) || type.ToString() != name.Text)
+            throw new SpoFilterSyntaxException(name.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.InvalidLiteral);
+        return type;
+    }
+
     private static SpoConstantValueExpression ScalarLiteral(Scalar literal, SpoStorageType type)
     {
         object? value = (type, literal.Type) switch
         {
             (_, JsonTokenType.Null) => null,
             (SpoStorageType.String, JsonTokenType.String) => literal.Text,
+            (SpoStorageType.Boolean, JsonTokenType.True or JsonTokenType.False) => literal.Type == JsonTokenType.True,
             (SpoStorageType.Int32, JsonTokenType.Number) when int.TryParse(literal.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) => number,
             (SpoStorageType.Int64, JsonTokenType.Number or JsonTokenType.String) when long.TryParse(literal.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var whole) => whole,
             (SpoStorageType.Double, JsonTokenType.Number) when double.TryParse(literal.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real)
                 && double.IsFinite(real) => real,
             (SpoStorageType.Decimal, JsonTokenType.String or JsonTokenType.Number) when decimal.TryParse(literal.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var money) => money,
+            (SpoStorageType.Guid, JsonTokenType.String) when Guid.TryParseExact(literal.Text, "D", out var guid) => guid,
             (SpoStorageType.DateTime, JsonTokenType.String) when DateTime.TryParseExact(literal.Text, "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'",
                 CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time) => time,
+            (SpoStorageType.DateTimeOffset, JsonTokenType.String) when DateTimeOffset.TryParseExact(literal.Text, "yyyy-MM-dd'T'HH:mm:ss.fffffffzzz",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var offset) => offset,
+            (SpoStorageType.DateOnly, JsonTokenType.String) when DateOnly.TryParseExact(literal.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var day) => day,
+            (SpoStorageType.TimeOnly, JsonTokenType.String) when TimeOnly.TryParseExact(literal.Text, "HH:mm:ss.fffffff", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var clock) => clock,
+            (SpoStorageType.Binary, JsonTokenType.String) => ScalarBytes(literal),
             _ => throw new SpoFilterSyntaxException(literal.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.InvalidLiteral),
         };
         return new SpoConstantValueExpression(value, type);
     }
 
-    private SpoFilterNode CollectionNode(Scalar collection, Scalar quantifier, Scalar? op, Value? value, bool hasInner, ref Utf8JsonReader inner, int depth, int start)
+    private static byte[] ScalarBytes(Scalar literal)
+    {
+        try
+        {
+            return Convert.FromBase64String(literal.Text!);
+        }
+        catch (FormatException)
+        {
+            throw new SpoFilterSyntaxException(literal.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.InvalidLiteral);
+        }
+    }
+
+    private SpoFilterNode CollectionNode(Scalar collection, Scalar quantifier, Scalar? field, Scalar? op, Value? value, bool hasInner, ref Utf8JsonReader inner, int depth, int start)
     {
         if (inSubtype)
             throw new SpoFilterSyntaxException(collection.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.FunctionCall);
@@ -400,8 +557,28 @@ internal sealed class FilterJsonReader
             "any" => SpoCollectionKind.Any,
             "all" => SpoCollectionKind.All,
             "count" => SpoCollectionKind.Count,
+            "sum" => SpoCollectionKind.Sum,
+            "min" => SpoCollectionKind.Min,
+            "max" => SpoCollectionKind.Max,
             _ => throw new SpoFilterSyntaxException(quantifier.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.UnknownOperator),
         };
+        if (kind is SpoCollectionKind.Sum or SpoCollectionKind.Min or SpoCollectionKind.Max)
+        {
+            if (field is not { Text: { } path } target || path.Contains('.') || op is not { } aggregateOp || value is null || hasInner)
+                throw Missing(start);
+            var childField = new FilterJsonReader(childType, options, stored).Resolve(target);
+            if (childField.IsReference || childField.Type.IsEnum)
+                throw new SpoFilterSyntaxException(target.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.NotFilterable);
+            var comparison = FilterNodes.Operator(aggregateOp.Text) ?? throw new SpoFilterSyntaxException(
+                aggregateOp.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.UnknownOperator);
+            return new SpoFilterCollection(name, kind, null, comparison)
+            {
+                AggregateField = childField.Name,
+                AggregateLimit = Typed(childField, One(value)),
+            };
+        }
+        if (field is not null)
+            throw Missing(start);
         var countOperator = SpoComparisonOperator.Equal;
         var count = 0;
         if (kind == SpoCollectionKind.Count)

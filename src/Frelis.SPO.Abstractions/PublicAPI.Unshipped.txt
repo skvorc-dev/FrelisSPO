@@ -2184,7 +2184,7 @@ Frelis.SPO.Abstractions.Exceptions.SpoTransientPhase.AfterSend = 1 -> Frelis.SPO
 Frelis.SPO.Abstractions.Exceptions.SpoTransientPhase.BeforeSend = 0 -> Frelis.SPO.Abstractions.Exceptions.SpoTransientPhase
 Frelis.SPO.Abstractions.Files.SpoFile
 Frelis.SPO.Abstractions.Files.SpoFile.SpoFile() -> void
-const Frelis.SPO.Abstractions.Files.SpoFile.SpoSlotEnd = 20 -> int
+const Frelis.SPO.Abstractions.Files.SpoFile.SpoSlotEnd = 22 -> int
 Frelis.SPO.Abstractions.Files.SpoFileBase
 Frelis.SPO.Abstractions.Files.SpoFileBase.FileName.set -> void
 Frelis.SPO.Abstractions.Files.SpoFileBase.Size.get -> long
@@ -2200,15 +2200,19 @@ Frelis.SPO.Abstractions.Files.SpoFileBase.OwnerId.set -> void
 Frelis.SPO.Abstractions.Files.SpoFileBase.Store.set -> void
 Frelis.SPO.Abstractions.Files.SpoFileBase.Sha256.set -> void
 Frelis.SPO.Abstractions.Files.SpoFileBase.OwnerField.set -> void
-const Frelis.SPO.Abstractions.Files.SpoFileBase.SpoSlotEnd = 20 -> int
+const Frelis.SPO.Abstractions.Files.SpoFileBase.SpoSlotEnd = 22 -> int
 Frelis.SPO.Abstractions.Files.SpoFileBase.OwnerId.get -> string!
 Frelis.SPO.Abstractions.Files.SpoFileBase.OwnerField.get -> int
+Frelis.SPO.Abstractions.Files.SpoFileBase.ProtectedName.get -> byte[]?
+Frelis.SPO.Abstractions.Files.SpoFileBase.ProtectedName.set -> void
+Frelis.SPO.Abstractions.Files.SpoFileBase.ContentId.get -> System.Guid?
+Frelis.SPO.Abstractions.Files.SpoFileBase.ContentId.set -> void
 Frelis.SPO.Abstractions.Files.SpoImage
 Frelis.SPO.Abstractions.Files.SpoImage.Height.get -> int?
 Frelis.SPO.Abstractions.Files.SpoImage.SpoImage() -> void
 Frelis.SPO.Abstractions.Files.SpoImage.Height.set -> void
 Frelis.SPO.Abstractions.Files.SpoImage.Width.set -> void
-const Frelis.SPO.Abstractions.Files.SpoImage.SpoSlotEnd = 22 -> int
+const Frelis.SPO.Abstractions.Files.SpoImage.SpoSlotEnd = 24 -> int
 Frelis.SPO.Abstractions.Files.SpoImage.Width.get -> int?
 static Frelis.SPO.Abstractions.Files.SpoImage.SpoMetadata.get -> Frelis.SPO.Abstractions.Metadata.EntityMetadata!
 override Frelis.SPO.Abstractions.Files.SpoImage.SlotOf(string! propertyName) -> int
@@ -2597,3 +2601,4 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Evaluate(System.Type! entity
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.EvaluateAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.Query.SpoAggregate.Count = 4 -> Frelis.SPO.Abstractions.Query.SpoAggregate
 Frelis.SPO.Abstractions.Query.SpoAggregate.Exists = 5 -> Frelis.SPO.Abstractions.Query.SpoAggregate
+virtual Frelis.SPO.Abstractions.Entities.SPOLiteObject<TKey>.SpoTrySetValueTypeProperty<T>(int slot, ref T field, T value, out bool changed) -> bool
