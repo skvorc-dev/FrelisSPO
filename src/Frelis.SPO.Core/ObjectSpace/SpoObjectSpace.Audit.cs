@@ -590,6 +590,9 @@ internal sealed partial class SpoObjectSpace
         AuditReader.EnsureAuditEnabled(model);
         await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "Query.Count", ct).ConfigureAwait(false);
         var pred = BuildAuditQueryPredicate(actor, kind, entityType, entityKey, transactionId, fromUtc, toUtc, customCode);
+        // The count leaves out what the read leaves out: the entries of a class whose read a query filter restricts.
+        if (AuditReader.HiddenEntitiesExcluded(model, context, IsSystem) is { } visible)
+            pred = pred is null ? visible : new Frelis.SPO.Abstractions.Query.SpoAndPredicate(pred, visible);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         var query = new Frelis.SPO.Abstractions.Query.SpoQuery(model.AuditTable!, pred, [], null, null);
         return async

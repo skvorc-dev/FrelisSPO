@@ -117,6 +117,24 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             ? WriteErrorAsync(http, StatusCodes.Status401Unauthorized, new SpoWireError { Code = RemoteErrorCodes.AuthenticationRequired })
             : WriteErrorAsync(http, StatusCodes.Status404NotFound, new SpoWireError { Code = RemoteErrorCodes.RouteUnknown });
 
+    // The request log keeps a marker for RequestLogRetention only (the age is read on the system clock, which made the id), so an id is answered from a marker or applied once, and it must not
+    // outlive its marker: a commit or action id whose own time (UUIDv7) is older than the retention, and any id far ahead of the clock, is
+    // refused (SPO1239) before anything runs. A marker already there for an old id is not consulted: the refusal is the same on every day.
+    private void RefuseUnfreshRequestId(RemoteRoute route, Guid requestId)
+    {
+        if (route is not (RemoteRoute.Commit or RemoteRoute.Action or RemoteRoute.Outcome))
+            return; // only these routes are keyed by the request log
+        var now = TimeProvider.System.GetUtcNow(); // the clock that made the id, not a model clock a test or an application may have set
+        var bytes = requestId.ToByteArray(bigEndian: true);
+        var milliseconds = ((long)bytes[0] << 40) | ((long)bytes[1] << 32) | ((long)bytes[2] << 24) | ((long)bytes[3] << 16) | ((long)bytes[4] << 8) | bytes[5];
+        var made = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
+        if (made > now + RequestIdFutureSkew || (route != RemoteRoute.Outcome && made < now - options.RequestLogRetention))
+            throw RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.RequestIdNotFresh);
+    }
+
+    // Clients on a phone or offline may run a clock ahead; an hour is more than any honest one and far less than the retention.
+    private static readonly TimeSpan RequestIdFutureSkew = TimeSpan.FromHours(1);
+
     private bool Authenticated(HttpContext http) => http.User.Identity?.IsAuthenticated == true || options.AnonymousInDevelopment;
 
     private async Task<RemoteRequest> AcceptAsync(HttpContext http, RemoteRoute route, CancellationToken cancellationToken)
@@ -129,6 +147,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             throw RemoteError.Of(StatusCodes.Status409Conflict, RemoteErrorCodes.ModelMismatch);
         if (!SpoWireProtocol.TryParseRequestId(headers[SpoWireProtocol.RequestHeader].ToString(), out var requestId))
             throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
+        RefuseUnfreshRequestId(route, requestId);
 
         // Card P1.F26.27: the caller is mapped and vetted before any body byte is parsed, so a rejected caller with a malformed body gets 403, not 400.
         var identity = Identity(http);
@@ -162,6 +181,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         // The id an outcome asks about keys a marker as a commit's does, so it passes the same check (card P1.F26.20): a UUIDv7, never Guid.Empty.
         if (body is SpoRemoteOutcomeRequest outcome && !SpoWireProtocol.TryParseRequestId(outcome.RequestId.ToString("D", System.Globalization.CultureInfo.InvariantCulture), out _))
             throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
+        if (body is SpoRemoteOutcomeRequest asked)
+            RefuseUnfreshRequestId(route, asked.RequestId);
         RequestLimits.Check(body, options);
 
         string? action = null;

@@ -181,12 +181,13 @@ Raw SQL is a documented trust boundary: the SQL text is the application's and is
 - They go through the same filter pipeline as every query. There is no switch that turns tenant, company or row
   filters off. Version and modified stamps are written; every field the statement reads passes the read check; a
   soft-delete class gets an `UPDATE` of its delete columns.
-- Above audit level Basic they are audited per affected row (new values only) and refused above a row limit (10 000
-  by default).
+- They write no audit entries, so a class at audit level `Changes` or higher (or a class below it in a hierarchy) refuses
+  them (`SPO1383`); change its rows through `CommitChanges`. Every call is refused above a row limit (10 000 by default).
 - They are refused for classes whose hooks, per-row write gate, aggregated associations or conditional numbers cannot
   be honoured for a set, unless the call opts out of hooks and the gate answers for a set.
-- `ExecuteSql` runs one raw, parameterized write statement under the same refusal rules as raw reads, recorded as one
-  audit entry.
+- `ExecuteSql` runs one raw, parameterized write statement under the same refusal rules as raw reads. It writes no audit
+  entry: when a class it names in `Tables` is audited, or when it names none and the model has an audited class, it is
+  refused (`SPO1383`).
 - A bulk call and a raw write are never retried automatically.
 
 ## Not offered

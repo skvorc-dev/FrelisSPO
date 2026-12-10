@@ -95,6 +95,37 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
     }
 
     [ConformanceFact]
+    public async Task ACleanupThatSeesOneCompanyLeavesTheContentOfTheOthers()
+    {
+        var companyA = Guid.CreateVersion7();
+        var companyB = Guid.CreateVersion7();
+        var builder = new SpoModelBuilder().AddModule<FiCompanyModule>().UseCompanyMode().UseTimeProvider(time)
+            .UseFileStorage<FcMoveStores>(f => f.Add(FcMoveStores.Main, main).Default(FcMoveStores.Main));
+        var provider = NewProvider();
+        using (var connection = OpenConnection())
+            connection.EnsureSchema(builder.Build(NewProvider()).Schema, SpoSchemaMode.CreateOrCheck);
+        var factory = SpoDataLayers.Create(d => d.Default(builder.Define(), provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+        opened.Add((IDisposable)factory);
+        Guid photo;
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(b => { b.CurrentCompanyId = companyB; }) }))
+        {
+            var owner = space.CreateObject<FiCompany>();
+            owner.Photo = await SpoImage.FromStreamAsync(space, new MemoryStream(Png()), "b.png");
+            await space.CommitChangesAsync();
+            photo = owner.Photo.Id;
+        }
+        time.Now += TimeSpan.FromHours(25);
+
+        // The row of the content is in company B, which this ObjectSpace does not see: the content is not "without a row".
+        using var system = factory.CreateSystemObjectSpace("cleanup", SpoTenantScope.ForCompanies([companyA]));
+        var report = await system.Files.CleanupOrphanFilesAsync();
+
+        Assert.True(report.StoresSkipped);
+        Assert.Equal(0, report.StoredContentRemoved);
+        Assert.True(main.Content.ContainsKey(photo));
+    }
+
+    [ConformanceFact]
     public async Task ContentOfASoftDeletedFileAndOfARowThatNamesAnUnknownStoreStays()
     {
         var factory = Factory();

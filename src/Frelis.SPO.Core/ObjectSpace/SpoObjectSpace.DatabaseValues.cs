@@ -12,7 +12,11 @@ namespace Frelis.SPO.Core.ObjectSpace;
 // SELECT by key in the same transaction reads them back, so a value an AFTER trigger set is the one the object gets.
 internal sealed partial class SpoObjectSpace
 {
-    private readonly record struct DatabaseRead(SPOLiteObject Entity, EntityInfo Info, int[] Columns, object?[] Before, ulong[]? Marks);
+    private readonly record struct DatabaseRead(SPOLiteObject Entity, EntityInfo Info, int[] Columns, object?[] Before, ulong[]? Marks)
+    {
+        // What this read changed, to announce once the commit stands (card P1.CR.2).
+        public List<(SPOLiteObject Entity, string Property)> Changed { get; } = [];
+    }
 
     private async Task ReadDatabaseValuesAsync(bool async, EntityInfo info, Tracked tracked, bool inserted, List<DatabaseRead> reads, CancellationToken ct)
     {
@@ -28,7 +32,8 @@ internal sealed partial class SpoObjectSpace
         if (inserted && denied is not null)
             MarkNotGranted(entity, marks, filled.Where(c => denied[c]).Select(c => slots[c]));
         var before = columns.Select(c => info.ValueOf(entity, c)).ToArray();
-        reads.Add(new DatabaseRead(entity, info, columns, before, marks));
+        var read = new DatabaseRead(entity, info, columns, before, marks);
+        reads.Add(read);
         if (columns.Length == 0)
             return;
 
@@ -54,19 +59,29 @@ internal sealed partial class SpoObjectSpace
                 if (row[i] is null && !property.IsNullable)
                     throw SpoValueException.RequiredValueNull(table.Name, parts[i].Stored.Column, info.Metadata.ClrName, property.ClrName);
             }
-            StoreDatabaseValues(entity, info, [.. parts.Select(c => c.Index)], row);
+            StoreDatabaseValues(entity, info, [.. parts.Select(c => c.Index)], row, read.Changed);
         }
     }
 
-    // The values go through the metadata setters, which store a system write: no change bit, PropertyChanged raised.
-    private static void StoreDatabaseValues(SPOLiteObject entity, EntityInfo info, int[] columns, IReadOnlyList<object?> values)
+    // The values go through the metadata setters, which store a system write: no change bit. PropertyChanged is not raised here but listed
+    // in changed: a handler that sets another property during the commit would lose that change to the commit's own accept (card P1.CR.2).
+    private static void StoreDatabaseValues(SPOLiteObject entity, EntityInfo info, int[] columns, IReadOnlyList<object?> values,
+        List<(SPOLiteObject Entity, string Property)> changed)
     {
         var stored = new object?[info.Table.Columns.Count];
         var skipped = new bool[stored.Length];
         Array.Fill(skipped, true);
         for (var j = 0; j < columns.Length; j++)
             (stored[columns[j]], skipped[columns[j]]) = (values[j], false);
-        info.WriteValues(entity, stored, skipped);
+        var previous = SPOLiteObject.SpoSwapReadBackSink(changed);
+        try
+        {
+            info.WriteValues(entity, stored, skipped);
+        }
+        finally
+        {
+            SPOLiteObject.SpoSwapReadBackSink(previous);
+        }
     }
 
     private static void MarkNotGranted(SPOLiteObject entity, ulong[]? current, IEnumerable<int> slots)
@@ -85,13 +100,42 @@ internal sealed partial class SpoObjectSpace
         entity.SpoSetNotGranted(bits);
     }
 
-    private static void RestoreDatabaseReads(List<DatabaseRead> reads)
+    // Restores silently: the events wait in the caller's list until the call state is reset (RaiseRestoredReadBackEvents), so a handler that
+    // throws can neither stop the restore half way nor leave the ObjectSpace marked as in a call.
+    private static void RestoreDatabaseReads(List<DatabaseRead> reads, ref List<(SPOLiteObject Entity, string Property)>? restored)
     {
         for (var i = reads.Count - 1; i >= 0; i--)
         {
             var read = reads[i];
-            StoreDatabaseValues(read.Entity, read.Info, read.Columns, read.Before);
+            StoreDatabaseValues(read.Entity, read.Info, read.Columns, read.Before, restored ??= []);
             read.Entity.SpoSetNotGranted(read.Marks);
+        }
+    }
+
+    // The commit stands: tell about the values it read back. A change a handler makes now is a normal pending change.
+    private static void RaiseReadBackEvents(List<DatabaseRead>? reads)
+    {
+        if (reads is null)
+            return;
+        foreach (var read in reads)
+            foreach (var (entity, property) in read.Changed)
+                entity.SpoRaiseReadBack(property);
+    }
+
+    // After a failure the original exception is the one that matters, so a handler's exception does not replace it.
+    private static void RaiseRestoredReadBackEvents(List<(SPOLiteObject Entity, string Property)>? restored)
+    {
+        if (restored is null)
+            return;
+        try
+        {
+            foreach (var (entity, property) in restored)
+                entity.SpoRaiseReadBack(property);
+        }
+#pragma warning disable CA1031 // see above
+        catch (Exception)
+#pragma warning restore CA1031
+        {
         }
     }
 }

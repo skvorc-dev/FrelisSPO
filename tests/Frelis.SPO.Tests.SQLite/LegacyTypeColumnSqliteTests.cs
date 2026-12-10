@@ -104,6 +104,42 @@ public sealed class LegacyTypeColumnSqliteTests
         Path.Combine(Path.GetDirectoryName(file)!, "Golden", "x.cs");
 
     [Fact]
+    public void AViewFindsTheTypeIdsByNameAndMatchesTheGoldenFile()
+    {
+        using var database = new SqliteFixture().CreateDatabase();
+        var model = new SpoModelBuilder().AddModule<LtViewModule>().Build(database.CreateProvider());
+
+        GoldenSql.VerifyText("legacy-type-views", string.Join(";\n", model.Schema.Views.OrderBy(static v => v.Name, StringComparer.Ordinal).Select(static v => v.Select)),
+            testFile: GoldenFolder());
+    }
+
+    // Card P1.CR.6: a type name is metadata, written into the view as the dialect's escaped literal; a quote in it stays text.
+    [Fact]
+    public void AQuoteInATypeNameStaysTextInTheView()
+    {
+        using var database = new SqliteFixture().CreateDatabase();
+        var model = new SpoModelBuilder().AddModule<LtQuotedModule>().UseSchemaMode(SpoSchemaMode.CreateOrCheck).Build(database.CreateProvider());
+        database.CreateStamped(model);
+        database.Execute("""CREATE TABLE "AppTypes" ("Id" INTEGER PRIMARY KEY AUTOINCREMENT, "Name" TEXT NOT NULL)""");
+        var view = Assert.Single(model.Schema.Views);
+        database.Execute($"CREATE VIEW \"{view.Name}\" AS {view.Select}");
+        Assert.Contains("'O''Brien'') OR 1=1; DROP TABLE \"LtQuoted\"; --'", Assert.Single(model.Schema.Views).Select, StringComparison.Ordinal);
+
+        using (var space = database.OpenObjectSpace(model))
+        {
+            space.CreateObject<LtQuoted>().Code = "root";
+            space.CreateObject<LtQuotedChild>().Code = "child";
+            space.CommitChanges();
+        }
+
+        using var reader = database.OpenObjectSpace(model);
+        Assert.Equal("child", Assert.Single(reader.Query<LtQuotedView>().ToList()).Code);
+        Assert.Equal(2L, Convert.ToInt64(database.Scalar("SELECT count(*) FROM \"LtQuoted\""), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(1L, Convert.ToInt64(database.Scalar("SELECT count(*) FROM \"AppTypes\" WHERE \"Name\" = 'O''Brien'') OR 1=1; DROP TABLE \"LtQuoted\"; --'"),
+            System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void HostileAndMissingNamesAreRefusedWhenTheModelIsBuilt()
     {
         Refused(new SpoModelBuilder().AddModule<LtHostileColumnModule>());
@@ -122,4 +158,31 @@ public partial class LtOther : SPOLiteObject<Guid>;
 public sealed class LtOtherModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [LtOther.SpoMetadata];
+}
+
+[SpoLegacyTypeColumn("Kind", TypeTable = "AppTypes", IdColumn = "Id", NameColumn = "Name")]
+[SpoEntity("7c2d9a40-1e5b-4f86-9a13-6b0d4e8f2c12")]
+public partial class LtQuoted : SPOLiteObject<Guid>
+{
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+}
+
+[SpoTypeName("O'Brien') OR 1=1; DROP TABLE \"LtQuoted\"; --")]
+[SpoMapInheritance(SpoInheritance.ParentTable)]
+[SpoEntity("7c2d9a40-1e5b-4f86-9a13-6b0d4e8f2c13")]
+public partial class LtQuotedChild : LtQuoted;
+
+[SpoView("7c2d9a40-1e5b-4f86-9a13-6b0d4e8f2c14")]
+public partial class LtQuotedView : SPOBaseView<Guid>, ISpoView<LtQuotedView>
+{
+    public partial string Code { get; init; }
+
+    public static IQueryable<LtQuotedView> Define(ISpoViewSource s) => s.Query<LtQuotedChild>().Select(c => new LtQuotedView { Id = c.Id, Code = c.Code });
+}
+
+public sealed class LtQuotedModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [LtQuoted.SpoMetadata, LtQuotedChild.SpoMetadata];
+
+    public IEnumerable<ViewMetadata> Views => [LtQuotedView.SpoMetadata];
 }

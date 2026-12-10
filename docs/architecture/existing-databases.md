@@ -128,7 +128,10 @@ Its rows follow the usual check, adoption and write rules for that entity.
 column is created for it. The root table's 32-bit integer column holds the id that the application's own type table
 gives the class's type name (`[SpoTypeName]`, else the full class name). The ids are read when a database is activated
 and belong to the data layer; they are bound as parameters. NULL means the root class; an id of no class of the model is
-`SpoObjectSpaceException` (`SPO1188`).
+`SpoObjectSpaceException` (`SPO1188`). A view over a class of the hierarchy is stored, so it holds no ids: it selects them
+from the type table by type name (escaped literals from the model), the same text on every database (card P1.CR.6). Rows a
+`CreateOrCheck` adds inside the application's transaction count as provisional: the next activation reads the ids again
+instead of comparing, since a rollback may have taken those rows away.
 
 A class without a row is a schema difference under `CheckOnly` and `RequireCurrent`; `Migrate` and `CreateOrCheck` add
 it, with the id from the table's own generator. A table without one is `SPO1508`. FrankenSPO never creates or alters the

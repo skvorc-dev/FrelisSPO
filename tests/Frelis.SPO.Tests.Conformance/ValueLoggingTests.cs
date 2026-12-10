@@ -90,12 +90,21 @@ public partial class VlExcludedView : SPOBaseView, ISpoView<VlExcludedView>
         .Select(row => new VlExcludedView { Id = row.Id, Title = row.Title, Pin = row.Pin });
 }
 
+[SpoView("019ab5e2-7c00-7d1e-9f00-0000000a2308")]
+public partial class VlNoteView : SPOBaseView, ISpoView<VlNoteView>
+{
+    public partial string PersonTitle { get; init; }
+
+    public static IQueryable<VlNoteView> Define(ISpoViewSource source) => source.Query<VlNote>()
+        .Select(row => new VlNoteView { Id = row.Id, PersonTitle = row.Person!.Title });
+}
+
 public sealed class ValueLoggingModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
         [VlPlain.SpoMetadata, VlPerson.SpoMetadata, VlMasked.SpoMetadata, VlExcluded.SpoMetadata, VlSecret.SpoMetadata, VlNote.SpoMetadata];
 
-    public IEnumerable<ViewMetadata> Views => [VlExcludedView.SpoMetadata];
+    public IEnumerable<ViewMetadata> Views => [VlExcludedView.SpoMetadata, VlNoteView.SpoMetadata];
 }
 
 /// <summary>
@@ -206,6 +215,18 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         (item.Amount, item.Kind, item.Blob) = (12.50m, VlKind.Large, [0xDE, 0xAD, 0xBE, 0xEF]);
         space.CommitChanges();
         return item.Id;
+    }
+
+    [ConformanceFact]
+    public void AViewColumnKeepsTheFieldOfItsReferencePathWhenTheFirstLayerCompilesIt()
+    {
+        // The first layer of the process compiles its views before any layer asks for values; the link of a column must not depend on that order.
+        using var layer = Open();
+        using var space = layer.Space();
+
+        var text = space.Query<VlNoteView>().Where(view => view.PersonTitle == Visible).ToSqlString(includeValues: true);
+
+        Assert.Contains(text.Parameters, p => p.Value == "'" + Visible + "'");
     }
 
     [ConformanceFact]

@@ -5,7 +5,7 @@ Since `0.1.0-alpha.3`
 
 > **Alpha API.** This page shows `main`: `ExecuteUpdate` and `ExecuteDelete` are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
-`ExecuteUpdate` and `ExecuteDelete` run a single set-based SQL statement immediately on the database. A bulk call **never** loads objects into memory, **never** refreshes tracked objects already in the ObjectSpace, **never** invokes lifecycle hooks (`OnSaving`, `OnDeleting`, `OnSavingServer`, `OnSaved`, `OnDeleted`) or `Committing`, and **never** records per-object old values. It **always** enforces tenant mode, company mode, soft delete, named global filters, registered query filters, field access, set-based write gates, version/modified/deleted stamps (no version for an update that sets only [`[SpoNotVersioned]`](transactions.md#fields-that-do-not-move-the-row-version) properties), the row limit (`BulkAuditRowLimit`) and the `BulkExecuted` event. *(Built-in per-row audit entries belong to planned step F15; today, bulk statements stamp `ModifiedAt`/`ModifiedBy` and `DeletedAt`/`DeletedBy`.)*
+`ExecuteUpdate` and `ExecuteDelete` run a single set-based SQL statement immediately on the database. A bulk call **never** loads objects into memory, **never** refreshes tracked objects already in the ObjectSpace, **never** invokes lifecycle hooks (`OnSaving`, `OnDeleting`, `OnSavingServer`, `OnSaved`, `OnDeleted`) or `Committing`, and **never** records per-object old values. It **always** enforces tenant mode, company mode, soft delete, named global filters, registered query filters, field access, set-based write gates, version/modified/deleted stamps (no version for an update that sets only [`[SpoNotVersioned]`](transactions.md#fields-that-do-not-move-the-row-version) properties), the row limit (`BulkAuditRowLimit`) and the `BulkExecuted` event. Bulk calls write no audit entries, so a class at audit level `Changes` or higher, or one with such a class below it in a hierarchy, refuses them with `SPO1383` before any SQL; change its rows through `CommitChanges`. *(Per-row bulk audit entries are planned; today, bulk statements stamp `ModifiedAt`/`ModifiedBy` and `DeletedAt`/`DeletedBy`.)*
 
 ## Usage
 
@@ -37,6 +37,8 @@ Before any SQL runs, Frelis SPO refuses bulk calls that cannot safely honor a cl
 | Entity has a conditional sequential number (`[SpoSequential(AssignWhen = ...)]`) | `ExecuteUpdate` | None — conditional numbering runs in `CommitChanges` |
 | Set target is denied by `ISpoFieldAccess` (write), or any read column in the filter / set expression / gate filter is denied (read) | `ExecuteUpdate` / `ExecuteDelete` | Throws `SpoAccessDeniedException` (`SPO1168`) or `SpoFieldNotGrantedException` (`SPO1169`) |
 | Set reference (`Set(x => x.Ref, target)`) points to a row the context cannot read | `ExecuteUpdate` | Checked by a count query before the update; throws `SpoAccessDeniedException` (`SPO1168`) |
+| The update restriction of a registered query filter (a row rule) names a set field | `ExecuteUpdate` from a non-system ObjectSpace | None — a commit checks the rule on the new values, a set statement cannot; change these rows through `CommitChanges`, or set only fields the rule does not name |
+| Entity is at audit level `Changes` or higher, or one below it in a hierarchy is | `ExecuteUpdate` / `ExecuteDelete` | None — throws `SPO1383`; change audited rows through `CommitChanges` |
 
 ## Set-based write gate (`ISpoBulkWriteGate`)
 

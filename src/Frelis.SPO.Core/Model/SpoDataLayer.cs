@@ -73,10 +73,20 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
             ServerChangeSinks = options.ServerChangeSinks.Count == 0 ? definition.Options.ServerChangeSinks : [.. definition.Options.ServerChangeSinks, .. options.ServerChangeSinks],
             SecurityChangeSinks = options.SecurityChangeSinks.Count == 0 ? definition.Options.SecurityChangeSinks : [.. definition.Options.SecurityChangeSinks, .. options.SecurityChangeSinks],
         };
-        Model = definition.Bind(provider, settings);
-        // Card P1.F23.4: while the layer lives, a value on its way to the driver is told what it is.
-        if (settings.LogParameterValues)
-            owned.Add(Diagnostics.ValueMarks.Lease());
+        // Card P1.F23.4: while the layer lives, a value on its way to the driver is told what it is. Held before the model is bound, so the
+        // views compiled by it keep the link of each column to its field.
+        var marks = settings.LogParameterValues ? Diagnostics.ValueMarks.Lease() : null;
+        try
+        {
+            Model = definition.Bind(provider, settings);
+        }
+        catch
+        {
+            marks?.Dispose();
+            throw;
+        }
+        if (marks is not null)
+            owned.Add(marks);
         // The layer's cached keys are zeroed when the layer goes (card P1.F16.3c).
         if (Model.TenantKeys is { } keyChain)
             owned.Add(keyChain);

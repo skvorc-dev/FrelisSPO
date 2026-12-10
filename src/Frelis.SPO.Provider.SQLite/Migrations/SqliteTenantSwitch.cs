@@ -93,8 +93,19 @@ internal static partial class SqliteTenantSwitch
         }
         foreach (var table in tables)
             Execute(connection, transaction, $"DROP TABLE {Q(table)}");
-        for (var i = 0; i < targets.Count; i++)
-            Execute(connection, transaction, $"ALTER TABLE {Q(Temporary(i))} RENAME TO {Q(targets[i].Name)}");
+        // A view that reads a rebuilt table (an application's own, which no migration drops) names a table that does not exist between
+        // the drop and the rename; the rename would refuse it. The legacy mode skips that check, and the view reads the new table by name.
+        var legacy = Convert.ToInt64(Scalar(connection, transaction, "PRAGMA legacy_alter_table", null), CultureInfo.InvariantCulture);
+        Execute(connection, transaction, "PRAGMA legacy_alter_table = ON");
+        try
+        {
+            for (var i = 0; i < targets.Count; i++)
+                Execute(connection, transaction, $"ALTER TABLE {Q(Temporary(i))} RENAME TO {Q(targets[i].Name)}");
+        }
+        finally
+        {
+            Execute(connection, transaction, $"PRAGMA legacy_alter_table = {(legacy != 0 ? "ON" : "OFF")}");
+        }
         foreach (var target in targets)
             foreach (var (name, sql) in target.Indexes)
             {
@@ -270,7 +281,13 @@ internal static partial class SqliteTenantSwitch
         foreach (var (name, unique, origin) in found)
         {
             if (origin == "pk")
+            {
+                // The rebuild writes a plain PRIMARY KEY; a descending key is another key (an INTEGER one stops being a rowid alias).
+                using var keyCommand = Command(connection, transaction, "SELECT 1 FROM pragma_index_xinfo($t) WHERE key = 1 AND \"desc\" <> 0 LIMIT 1", name);
+                if (keyCommand.ExecuteScalar() is not null)
+                    throw NotConvertible(kind, table, table);
                 continue;
+            }
             var indexColumns = new List<string>();
             using (var command = Command(connection, transaction, "SELECT cid, name, \"desc\", coll FROM pragma_index_xinfo($t) WHERE key = 1 ORDER BY seqno", name))
             using (var reader = command.ExecuteReader())
@@ -296,8 +313,11 @@ internal static partial class SqliteTenantSwitch
             // The condition is the text behind the WHERE of this database's own statement (as the schema check reads it); identifiers
             // hold neither ")" nor a space, so the column list ends at the first ") WHERE ".
             var statement = Scalar(connection, transaction, "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = $t", name) as string ?? string.Empty;
-            var where = statement.IndexOf(") WHERE ", StringComparison.OrdinalIgnoreCase);
-            indexes.Add(new CatalogIndex(name, indexColumns, unique, where < 0 ? null : statement[(where + 8)..]));
+            // Whitespace around WHERE is free (a newline, a tab); a WHERE that is there but not read would drop a condition, so it fails closed.
+            var where = IndexCondition().Match(statement);
+            if (!where.Success && Unquoted(statement).Contains("WHERE", StringComparison.OrdinalIgnoreCase))
+                throw NotConvertible(kind, table, name);
+            indexes.Add(new CatalogIndex(name, indexColumns, unique, where.Success ? statement[where.Length..].Trim() : null));
         }
 
         return new CatalogTable(table, [.. columns.OrderBy(static c => c.Position).Select(static c => c.Column)],
@@ -378,11 +398,15 @@ internal static partial class SqliteTenantSwitch
         command.ExecuteNonQuery();
     }
 
+    // The column list ends at the first ")" (identifiers hold none); the condition is everything after the WHERE behind it.
+    [GeneratedRegex(@"^[^)]*\)\s*WHERE\s+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex IndexCondition();
+
     // A declared type FrankenSPO can write again as it is: words, and a size such as NUMERIC(18, 2).
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_ ]*(\([0-9]+(\s*,\s*[0-9]+)?\))?$|^$", RegexOptions.CultureInvariant)]
     private static partial Regex PlainType();
 
-    [GeneratedRegex(@"\b(CHECK|COLLATE|AUTOINCREMENT|GENERATED|WITHOUT|STRICT|ON\s+DELETE|ON\s+UPDATE|DEFERRABLE)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(CHECK|COLLATE|AUTOINCREMENT|GENERATED|WITHOUT|STRICT|ON\s+DELETE|ON\s+UPDATE|ON\s+CONFLICT|DEFERRABLE)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Unsupported();
 
     // A FrankenSPO collation as RenderCreateTable writes it (D-154); TextCollation.SqlNameOf gives lower-case letters, digits and "_".

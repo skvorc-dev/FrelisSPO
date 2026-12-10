@@ -713,7 +713,7 @@
     <value>No se permite actuar en nombre de otro actor (SPO1382): no hay ISpoAuditAccess registrado o se denegó el permiso Impersonate. No se guardó nada.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Escritura no auditada rechazada para las tablas auditadas ({0}) (SPO1383). Acepte explícitamente una escritura no auditada para continuar. No se escribió nada.</value>
+    <value>Escritura no auditada rechazada para las tablas auditadas ({0}) (SPO1383): una sentencia masiva o una escritura SQL directa no escribe entradas de auditoría. Cambie estas filas mediante CommitChanges; para una escritura SQL directa de otras clases, nombre las clases cambiadas en SpoSqlWriteOptions.Tables. No se escribió nada.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Una lectura SQL sin procesar en un modelo con auditoría de nivel Reads debe declarar sus tablas de destino en SpoSqlOptions.Tables (SPO1384). No se ejecutó ninguna instrucción.</value>
@@ -966,6 +966,9 @@
   </data>
   <data name="ObjectSpaceCloneSourceRefused" xml:space="preserve">
     <value>No se puede clonar un objeto eliminado de '{0}'.</value>
+  </data>
+  <data name="ObjectSpaceFileIdTaken" xml:space="preserve">
+    <value>Un archivo nuevo '{0}' tiene el id de un archivo almacenado; su contenido no se escribe (SPO1645).</value>
   </data>
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Para clonar '{0}', SpoCloneOptions.{1} debe proporcionar una clave válida asignada por la aplicación (SPO1635).</value>

@@ -56,6 +56,15 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
             return SpoFilter.False;
         if (grant != SpoOperations.Read && IsSecurityClass(type))
             return null;
+        return RowsGranted(realm, type, grant, context, space);
+    }
+
+    /// <summary>
+    /// The rows of <paramref name="type"/> the context's sets grant <paramref name="grant"/> on (one operation): null for every row, <see cref="SpoFilter.False"/>
+    /// for none or when the ObjectSpace has no knowledge of its context's permissions.
+    /// </summary>
+    internal static SpoFilter? RowsGranted(SecurityRealm realm, EntityMetadata type, SpoOperations grant, ISpoExecutionContext context, ISpoObjectSpace space)
+    {
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
             return SpoFilter.False;
         var id = type.Id.Value;

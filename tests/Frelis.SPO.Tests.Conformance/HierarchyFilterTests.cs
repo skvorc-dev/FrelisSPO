@@ -390,4 +390,25 @@ public abstract class HierarchyFilterTests(ProviderFixture fixture) : Conformanc
         // The select lists name no Amount (it is selected as NULL); the receipt's global filter still reads it in the WHERE.
         Assert.All(selects, sql => Assert.DoesNotContain("Amount", sql[..sql.IndexOf(" FROM ", StringComparison.Ordinal)], StringComparison.Ordinal));
     }
+
+    /// <summary>Only the invoices are filtered (from 1000 up hidden); the root class has no filter of its own.</summary>
+    private sealed class InvoiceRuleOnly : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Read && type.ClrName == HfInvoice.SpoMetadata.ClrName ? SpoFilter.FromLambda<HfInvoice>(x => x.Total < 1000) : null;
+    }
+
+    // A reference declared to the root reaches the rows of every class below it, so a filter of a derived class alone makes the reference checked.
+    [ConformanceFact]
+    public void AReferenceToTheRootIsCheckedWhenOnlyADerivedClassHasAReadFilter()
+    {
+        var seed = Write();
+        using var space = Open(new SpoModelBuilder().AddModule<HierarchyFilterModule>().UseQueryFilter(new InvoiceRuleOnly()).Build(NewProvider()));
+        var invoice = space.GetObjectByKey<HfInvoice>(seed.Invoice)!;
+        Db.Execute($"UPDATE \"HfDocument\" SET \"Total\" = 5000 WHERE \"Id\" = {Db.GuidLiteral(seed.Invoice)}");
+        var line = space.CreateObject<HfLine>();
+        (line.Number, line.Document) = (9, invoice);
+        var denied = Assert.Throws<SpoAccessDeniedException>(space.CommitChanges);
+        Assert.Equal(SpoAccessDeniedException.ReferenceNotReadable, denied.ReasonCode);
+    }
 }

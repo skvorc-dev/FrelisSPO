@@ -135,9 +135,11 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         MarkChanged(companyOff);
         MarkChanged(companyOn);
 
+        // An application's view carries its physical name, a snapshot name has none of the prefix (D-56): both are compared as the database knows them.
+        var tablePrefix = definition.Options.TablePrefix ?? string.Empty;
         var externalIds = schema.ExistingViews.Select(static view => view.Id.Value).ToHashSet();
         var externalNames = schema.ExistingViews.Select(static view => view.UnprefixedName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var previouslyOwned = previous.Views.Where(view => !externalIds.Contains(view.Id) && !externalNames.Contains(view.Name)).ToArray();
+        var previouslyOwned = previous.Views.Where(view => !externalIds.Contains(view.Id) && !externalNames.Contains(tablePrefix + view.Name)).ToArray();
         var beforeById = previouslyOwned.ToDictionary(static v => v.Id);
         var afterById = next.Views.ToDictionary(static v => v.Id);
 

@@ -147,6 +147,8 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
 - **Writes (`SecurityWriteGate`)**: every insert, update, soft delete, hard delete, restore, and purge is checked per row company against
   the compiled permission set. Soft deletes that also modify fields are checked as updates; restores check every non-null reference. Denials
   throw `SpoAccessDeniedException` (`SPO1168`) with a structured `SpoDenialExplanation` carrying stable reason codes and never field values.
+  A bulk purge (`OnlyDeleted().ExecuteDelete(purge: true)`) is decided by the `Purge` grant: it removes only the rows the purge rules of
+  the active companies grant and is refused when none grants it.
 - **Pre-flight checks (`CanAsync`)**: call `await security.CanAsync(context, SpoOperations.Delete, typeof(Invoice), ct)` (or pass a loaded
   instance / field name) to ask the same compiled permission set whether an operation is allowed before offering a command.
 

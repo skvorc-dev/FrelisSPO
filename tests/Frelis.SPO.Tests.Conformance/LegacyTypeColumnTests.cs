@@ -74,6 +74,32 @@ public sealed class LtSubjectModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [LtSubject.SpoMetadata];
 }
 
+/// <summary>A view over a derived class of a hierarchy with an existing type column (card P1.CR.6).</summary>
+[SpoView("7c2d9a40-1e5b-4f86-9a13-6b0d4e8f2c10")]
+public partial class LtVehicleView : SPOBaseView<Guid>, ISpoView<LtVehicleView>
+{
+    public partial string Code { get; init; }
+
+    public static IQueryable<LtVehicleView> Define(ISpoViewSource s) => s.Query<LtVehicle>().Select(v => new LtVehicleView { Id = v.Id, Code = v.Code });
+}
+
+/// <summary>A view that keeps the root class's rows, a NULL type included, and drops one derived class.</summary>
+[SpoView("7c2d9a40-1e5b-4f86-9a13-6b0d4e8f2c11")]
+public partial class LtNotVehicleView : SPOBaseView<Guid>, ISpoView<LtNotVehicleView>
+{
+    public partial string Code { get; init; }
+
+    public static IQueryable<LtNotVehicleView> Define(ISpoViewSource s) =>
+        s.Query<LtAsset>().Where(a => !(a is LtVehicle)).Select(a => new LtNotVehicleView { Id = a.Id, Code = a.Code });
+}
+
+public sealed class LtViewModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => new LtModule().Entities;
+
+    public IEnumerable<ViewMetadata> Views => [LtVehicleView.SpoMetadata, LtNotVehicleView.SpoMetadata];
+}
+
 /// <summary>The existing type column of a hierarchy (<c>[SpoLegacyTypeColumn]</c>, card P1.F20.7, D-118 (1)).</summary>
 public abstract class LegacyTypeColumnTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
@@ -355,5 +381,58 @@ public abstract class LegacyTypeColumnTests(ProviderFixture fixture) : Conforman
         var error = Assert.Throws<SpoModelException>(() => new SpoModelBuilder().AddModule<LtTwiceModule>().Build(NewProvider()));
 
         Assert.Equal("SPO1509", error.Code);
+    }
+
+    // Card P1.CR.6: the view's SELECT is rendered when the model is built, before any database's ids are read; it names the classes instead.
+    [ConformanceFact]
+    public void AViewOverAClassOfTheHierarchyIsBuiltAndReadsItsRowsByTypeName()
+    {
+        var database = Db;
+        var model = new SpoModelBuilder().AddModule<LtViewModule>().UseSchemaMode(SpoSchemaMode.CreateOrCheck).Build(database.CreateProvider());
+        // The type table first, then the views as the model renders them: a database may refuse a view over a table that is not there.
+        Rows(database, (40, Building));
+        foreach (var view in model.Schema.Views)
+            database.Execute($"CREATE VIEW \"{view.Name}\" AS {view.Select}");
+        using (var space = database.OpenObjectSpace(model))
+            Seed(space);
+        database.Execute("UPDATE \"LtAsset\" SET \"Kind\" = NULL WHERE \"Code\" = 'a'");
+
+        using var reader = database.OpenObjectSpace(model);
+        Assert.Equal("v", Assert.Single(reader.Query<LtVehicleView>().ToList()).Code);
+        Assert.Equal(["a", "b"], reader.Query<LtNotVehicleView>().ToList().Select(static v => v.Code).Order(StringComparer.Ordinal));
+    }
+
+    // Card P1.CR.6: rows a CreateOrCheck added inside the application's transaction are gone after its rollback; the ids the model kept from
+    // them are not compared with the next read, which would refuse the rows the next activation adds.
+    [ConformanceFact]
+    public void TypeIdsAddedInARolledBackApplicationTransactionAreReadAgain()
+    {
+        var database = Db;
+        Rows(database);
+        var model = Model(database);
+        using (var app = database.OpenApplicationConnection())
+        {
+            app.Begin();
+            using (var space = app.OpenObjectSpace(model, inTransaction: true, schemaMode: SpoSchemaMode.CreateOrCheck))
+                Assert.Empty(space.Query<LtVehicle>().ToList());
+            // A second activation in the same transaction sees the added rows and adds none: their ids stay provisional.
+            using (var space = app.OpenObjectSpace(model, inTransaction: true, schemaMode: SpoSchemaMode.CreateOrCheck))
+                Assert.Empty(space.Query<LtVehicle>().ToList());
+            app.Rollback();
+        }
+        Assert.Equal(0L, Number(database, "SELECT count(*) FROM \"AppTypes\""));
+        // The older application takes the ids the rolled-back rows had.
+        foreach (var name in new[] { "Older.One", "Older.Two", "Older.Three" })
+            database.Execute($"INSERT INTO \"AppTypes\" (\"Name\") VALUES ('{name}')");
+
+        using (var space = database.OpenObjectSpace(model))
+            Seed(space);
+
+        Assert.Equal(6L, Number(database, "SELECT count(*) FROM \"AppTypes\""));
+        Assert.Equal(IdOf(database, Root), KindOf(database, "a"));
+        Assert.Equal(IdOf(database, "Machine.Vehicle"), KindOf(database, "v"));
+        Assert.Equal(IdOf(database, Building), KindOf(database, "b"));
+        using var reader = database.OpenObjectSpace(model);
+        Assert.Equal("v", Assert.Single(reader.Query<LtVehicle>().ToList()).Code);
     }
 }

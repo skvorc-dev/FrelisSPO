@@ -678,6 +678,7 @@ Frelis.SPO.Core.Model.SpoModel.Dispose() -> void
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.RetryAttempt = 2403 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Model.SpoDataLayerOptions.RetryOnTransientError(int maxRetries = 3, System.TimeSpan? baseDelay = null) -> Frelis.SPO.Core.Model.SpoDataLayerOptions!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CloneKeyRequired = "SPO1635" -> string!
+const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileIdTaken = "SPO1645" -> string!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.CloneSourceRefused = "SPO1634" -> string!
 Frelis.SPO.Core.Query.SpoEvaluationExtensions
 static Frelis.SPO.Core.Query.SpoEvaluationExtensions.Evaluate<T, TResult>(this Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Linq.Expressions.Expression<System.Func<System.Linq.IQueryable<T!>!, TResult>!>! aggregate) -> TResult

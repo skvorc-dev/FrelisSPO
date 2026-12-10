@@ -305,7 +305,7 @@ public sealed partial class SpoModel
         var levelsOf = compiled.Entities.Select((_, i) => inHierarchy[i] ? ObjectSpace.HierarchyWritePlan.Levels(compiled.Entities, i, map) : null).ToArray();
         // Card P1.F20.7: the ids of a legacy type column belong to this bound model, so to its data layer, never to the compiled one.
         var legacyTypes = compiled.Entities.Where(static e => e.Hierarchy is null && e.LegacyTypeColumn is not null)
-            .ToDictionary(static e => e.Id, static e => new Abstractions.Query.SpoLegacyTypeIds(e.Id.Value));
+            .ToDictionary(static e => e.Id, static e => new Abstractions.Query.SpoLegacyTypeIds(e.Id.Value, e.LegacyTypeColumn!)); // Safe: filtered on the column.
         byName = compiled.Entities
             .Select((entity, i) => !inHierarchy[i]
                 ? new EntityInfo(entity, ObjectSpace.RowScope.View(schema.Tables[map.Own[i]]), baseObject, namingConvention)
@@ -424,6 +424,7 @@ public sealed partial class SpoModel
             classes.Add((entity.Id.Value, name, entity.ClrName));
         }
         classes.Sort(static (a, b) => string.CompareOrdinal(a.Class, b.Class));
+        ids.Names = classes.ToDictionary(static c => c.Id, static c => c.Name);
         return new LegacyTypeHierarchy(root.LegacyTypeColumn!, ids, classes); // Safe: only roots with the column are asked.
     }
 

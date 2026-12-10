@@ -78,6 +78,47 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
             type.Id == AuditReadDoc.SpoMetadata.Id ? SpoFilter.False : null;
     }
 
+    /// <summary>A row rule that is a predicate: documents titled "hidden" are not the context's to read.</summary>
+    private sealed class HideDocByTitle : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == AuditReadDoc.SpoMetadata.Id ? SpoFilter.FromLambda<AuditReadDoc>(x => x.Title != "hidden") : null;
+    }
+
+    // Audit entries carry no row the rule could be evaluated on, so a class whose read is restricted by a row rule shows none of its entries.
+    [ConformanceFact]
+    public async Task AuditReadsOfAClassUnderARowRuleShowNoEntries()
+    {
+        var definition = new SpoModelBuilder().AddModule<AuditReaderTestModule>().UseAudit(SpoAuditLevel.Values).Define();
+        var provider = Db.CreateProvider();
+        var root = new byte[32];
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+                o.UseAuditAccess(new GrantAccess(SpoAuditPermission.Read));
+                o.UseQueryFilter(new HideDocByTitle());
+            }));
+        Guid docId;
+        using (var sys = factory.CreateSystemObjectSpace("seed"))
+        {
+            var doc = sys.CreateObject<AuditReadDoc>();
+            doc.Title = "hidden";
+            await sys.CommitChangesAsync();
+            docId = doc.Id;
+            _ = await sys.Query<AuditReadDoc>().Where(x => x.Id == docId).ToListAsync();
+        }
+
+        using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = new SpoExecutionContextBuilder { UserId = "auditor" }.Build(isSystem: false) });
+        Assert.Null(await space.GetObjectByKeyAsync<AuditReadDoc>(docId));
+        Assert.Empty(await space.Audit.Query().ByEntity<AuditReadDoc>().ToListAsync());
+        Assert.DoesNotContain(await space.Audit.Query().ToListAsync(), e => e.EntityId == AuditReadDoc.SpoMetadata.Id.Value);
+        Assert.Equal(0L, await space.Audit.Query().ByEntity<AuditReadDoc>().CountAsync());
+        Assert.Empty(await space.Audit.ReadsOfAsync<AuditReadDoc>(docId));
+    }
+
     [ConformanceFact]
     public async Task ForObjectQueryReadsOfDecryptAndPermissionsWorkEndToEnd()
     {

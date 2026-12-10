@@ -1889,6 +1889,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         }
         List<SystemFieldRestore>? restore = null;
         List<DatabaseRead>? databaseReads = null;
+        List<(SPOLiteObject Entity, string Property)>? restoredReads = null; // read-back values put back after a failure, announced behind Leave
         List<AssignedNumber>? numbers = null; // the sequential numbers this commit set, to take them off again when it fails (D-87)
         var committed = false;
         var uncertain = false;
@@ -2489,7 +2490,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 if (!model.TransientRetry.CanRetry(retries, delay, RetryTimeLeft(retryStarted)))
                     throw;
                 retries++;
-                UndoCommitAttempt(restore, numbers, databaseReads);
+                UndoCommitAttempt(restore, numbers, databaseReads, ref restoredReads);
                 (restore, numbers, databaseReads, writtenLinks, result, phase) = (null, null, null, null, SpoCommitResult.Empty, SpoCommitPhase.Server);
                 pending.Clear();
                 await BeginNextCommitAttemptAsync(async, transient, retries, delay, traceSink, ct);
@@ -2551,6 +2552,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
             // Phase 5 (D-78, D-124): the commit stands, so nothing below may undo what a failed save undoes.
             committed = true;
+            // D-135, card P1.CR.2: the values the database filled are announced now that the commit has accepted its changes.
+            RaiseReadBackEvents(databaseReads);
             if (block is null)
                 ClearAuditTexts(); // before the code behind the commit, which may give the next commit its own
             if (removedContent is not null)
@@ -2581,7 +2584,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (!uncertain)
                 RestoreGeneratedKeys();
             if (!uncertain && databaseReads is not null)
-                RestoreDatabaseReads(databaseReads);
+                RestoreDatabaseReads(databaseReads, ref restoredReads);
             // D-87: the counter went back with the transaction, so the numbers leave the objects as well.
             if (numbers is { Count: > 0 })
                 RestoreNumbers(numbers);
@@ -2600,6 +2603,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 inBlock.Reported = failure;
             if (uncertain)
                 discarded = true;
+            else if (block is null && serverApply is not null)
+                await RemoveUncommittedContentAsync(async).ConfigureAwait(false);
             if (!ReferenceEquals(failure, raw))
                 throw failure;
             throw;
@@ -2614,6 +2619,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             writeMoved = StampedColumns.None;
             writeExpectedVersion = null;
             Leave(nested);
+            RaiseRestoredReadBackEvents(restoredReads); // behind Leave: a handler sees a free ObjectSpace
         }
         return result;
     }
@@ -3076,6 +3082,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     private static void RefuseSystemFieldChange(Tracked tracked)
     {
+        // A stored file's type is checked against the bytes at intake only; an update may not name a type a browser runs.
+        if (!tracked.IsNew && tracked.Entity is Frelis.SPO.Abstractions.Files.SpoFileBase stored && stored.SpoHasChanges
+            && tracked.Info.FindColumnByNumber(MimeTypeNumber) is var mime and >= 0 && tracked.Info.DiffersFromOriginal(stored, mime)
+            && Files.ContentSniffer.IsActiveType(stored.MimeType ?? string.Empty))
+            throw Files.FileErrors.Rejected(Frelis.SPO.Abstractions.Exceptions.SpoFileRejection.TypeMismatch, stored.MimeType ?? string.Empty);
         if (ChangedSystemField(tracked) is { } property)
             throw new SpoObjectSpaceException(
                 SpoObjectSpaceException.SystemFieldChanged,
@@ -3172,6 +3183,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     private static readonly (int Number, string Name)[] ImageSystemFields = [(10, "Width"), (11, "Height")];
 
+    private const int MimeTypeNumber = 2; // SpoFileBase.MimeType
     private const int MaxSavingPasses = 10;
     private const SpoHookMask SavingHooks = SpoHookMask.OnSaving | SpoHookMask.OnSavingAsync;
     private const SpoHookMask DeletingHooks = SpoHookMask.OnDeleting | SpoHookMask.OnDeletingAsync;

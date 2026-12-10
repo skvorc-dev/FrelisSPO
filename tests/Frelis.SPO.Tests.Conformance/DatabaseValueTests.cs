@@ -316,6 +316,58 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public void AChangeAHandlerMakesWhileAValueIsReadBackStaysPending()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        space.CommitChanges();
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled) && item.Number != 99)
+                item.Number = 99;
+        };
+        item.Number = 4;
+
+        space.CommitChanges();
+
+        Assert.Equal(99, item.Number);
+        Assert.True(space.IsModified);
+        space.CommitChanges();
+        using var read = Open(model);
+        var stored = read.Query<DvItem>().Single();
+        Assert.Equal((99, (int?)198), (stored.Number, stored.Doubled));
+    }
+
+    [ConformanceFact]
+    public void AHandlerThatThrowsWhileARolledBackBlockRestoresReadBackValuesLeavesEveryValueRestored()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        space.CommitChanges();
+        item.Number = 50;
+        var restoring = false;
+        item.PropertyChanged += (_, e) =>
+        {
+            if (restoring && e.PropertyName == nameof(DvItem.Doubled))
+                throw new FormatException("handler");
+        };
+
+        Assert.ThrowsAny<Exception>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.CommitChanges();
+            restoring = true;
+            throw new InvalidOperationException();
+        }));
+        restoring = false;
+
+        Assert.Equal((2, 101), (item.Doubled, item.Touched));
+        space.CommitChanges();
+        Assert.Equal((100, 102), (item.Doubled, item.Touched));
+    }
+
+    [ConformanceFact]
     public void ANullInARequiredDatabaseFilledDerivedColumnIsTheTypedErrorOnLoad()
     {
         var model = new SpoModelBuilder().AddModule<DvFilledModule>().Build(NewProvider());

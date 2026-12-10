@@ -12,7 +12,7 @@ namespace Frelis.SPO.Security;
 /// against the compiled permission set of the row's company, on old and new values, and attaches a structured
 /// <see cref="Abstractions.Exceptions.SpoDenialExplanation"/> to every denial.
 /// </summary>
-internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGate, ISpoBulkWriteGate
+internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGate, ISpoSpaceBulkWriteGate
 {
     /// <inheritdoc />
     /// <remarks>Without an ObjectSpace there is no compiled permission knowledge: fail closed.</remarks>
@@ -26,20 +26,40 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
     }
 
     /// <inheritdoc />
-    /// <remarks>
-    /// Security classes cannot be changed in bulk by a non-system ObjectSpace (their hooks refuse it too). For ordinary classes,
-    /// <see cref="SecurityQueryFilter"/> and <see cref="SecurityFieldAccess"/> enforce the per-company write/delete/purge grants
-    /// and protected-field grants in SQL on the bulk statement.
-    /// </remarks>
+    /// <remarks>Without an ObjectSpace there is no compiled permission knowledge: a purge, which needs the purge grant, is refused.</remarks>
     public SpoBulkGateResult CheckBulk(SpoBulkChange change, ISpoExecutionContext context)
     {
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(context);
         if (context.IsSystem)
             return SpoBulkGateResult.Allow;
+        if (SecurityQueryFilter.IsSecurityClass(change.Type) || change.Operation == SpoWriteOperation.Purge)
+            return SpoBulkGateResult.Deny(SecurityQueryFilter.IsSecurityClass(change.Type) ? DenialExplanation.HookBypassed : DenialExplanation.NoPermissions);
+        return SpoBulkGateResult.Allow;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Security classes cannot be changed in bulk by a non-system ObjectSpace (their hooks refuse it too). For ordinary classes,
+    /// <see cref="SecurityQueryFilter"/> and <see cref="SecurityFieldAccess"/> enforce the per-company write and delete grants and the
+    /// protected-field grants in SQL on the bulk statement. The query filter knows no purge, so a purge gets the rows of the purge grant here,
+    /// as an extra filter, and is refused when no active company grants it.
+    /// </remarks>
+    public SpoBulkGateResult CheckBulk(SpoBulkChange change, ISpoExecutionContext context, ISpoObjectSpace space)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(space);
+        if (context.IsSystem)
+            return SpoBulkGateResult.Allow;
         if (SecurityQueryFilter.IsSecurityClass(change.Type))
             return SpoBulkGateResult.Deny(DenialExplanation.HookBypassed);
-        return SpoBulkGateResult.Allow;
+        if (change.Operation != SpoWriteOperation.Purge)
+            return SpoBulkGateResult.Allow;
+        var rows = SecurityQueryFilter.RowsGranted(realm, change.Type, SpoOperations.Purge, context, space);
+        if (rows is null)
+            return SpoBulkGateResult.Allow;
+        return SpoFilter.False.Equals(rows) ? SpoBulkGateResult.Deny(DenialExplanation.TypeNotGranted) : SpoBulkGateResult.AllowWith(rows);
     }
 
     /// <inheritdoc />

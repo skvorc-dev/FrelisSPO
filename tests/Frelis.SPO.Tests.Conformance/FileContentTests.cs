@@ -438,6 +438,23 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task AStoredFileCannotBeUpdatedToATypeABrowserRuns()
+    {
+        var model = Model();
+        var id = await Saved(model, "plain words");
+        using var space = Open(model);
+        var file = space.GetObjectByKey<FoAttachment>(id)!;
+
+        file.MimeType = "text/html";
+        var error = await Assert.ThrowsAsync<SpoFileRejectedException>(() => space.CommitChangesAsync());
+        space.Rollback();
+        file.MimeType = "text/csv"; // another type of plain text is still the application's to name
+        await space.CommitChangesAsync();
+
+        Assert.Equal(SpoFileRejection.TypeMismatch, error.Reason);
+    }
+
+    [ConformanceFact]
     public async Task ANewFileReadsFromItsStagedContentAndRollbackDropsIt()
     {
         var model = Model();

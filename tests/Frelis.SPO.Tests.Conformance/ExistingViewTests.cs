@@ -34,6 +34,32 @@ public partial class NamedExistingItemView : SPOBaseView<int>
     public partial int Amount { get; init; }
 }
 
+[SpoView("0b53b44f-443e-44cd-8168-d156702ecc75", Existing = true, Name = "app_v_external_items", IdColumn = "item_key")]
+public partial class PrefixedExistingItemView : SPOBaseView<int>
+{
+    [SpoColumn("raw_amount")]
+    public partial int Amount { get; init; }
+}
+
+[SpoView("0b53b44f-443e-44cd-8168-d156702ecc76", Existing = true, Name = "v_external_prices", IdColumn = "item_key")]
+public partial class DecimalExistingItemView : SPOBaseView<int>
+{
+    [SpoColumn("price")]
+    public partial decimal Price { get; init; }
+}
+
+public sealed class DecimalExistingViewModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [];
+    public IEnumerable<ViewMetadata> Views => [DecimalExistingItemView.SpoMetadata];
+}
+
+public sealed class PrefixedExistingViewModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [ExternalViewMigrationItem.SpoMetadata];
+    public IEnumerable<ViewMetadata> Views => [PrefixedExistingItemView.SpoMetadata];
+}
+
 public sealed class ExistingItemsModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [];
@@ -173,6 +199,34 @@ public abstract class ExistingViewTests(ProviderFixture fixture) : ConformanceTe
         Assert.Empty(changed.Refused);
         Assert.Empty(changed.Changes);
         Assert.Empty(changed.Script);
+    }
+
+    [ConformanceFact]
+    public void TakingOwnershipAwayUnderATablePrefixDoesNotScaffoldADrop()
+    {
+        var provider = NewProvider();
+        var before = new SpoModelBuilder().UseTablePrefix("app_").AddModule<PreviouslyManagedViewModule>().Define();
+        var initial = SpoMigrationScaffolder.Scaffold(before, provider, null,
+            new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+        Assert.Contains("CREATE VIEW", initial.Script, StringComparison.OrdinalIgnoreCase);
+        // The application's view carries its physical name, which is the prefixed name the migration would have dropped.
+        var after = new SpoModelBuilder().UseTablePrefix("app_").AddModule<PrefixedExistingViewModule>().Define();
+
+        var changed = SpoMigrationScaffolder.Scaffold(after, provider, initial.Snapshot,
+            new SpoScaffoldOptions { Version = 2, Name = "ExternalOwnership", Namespace = "TestMigrations" });
+        Assert.DoesNotContain("DROP VIEW", changed.Script, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [ConformanceFact]
+    public void ADecimalColumnOfAnExistingViewCannotBeAScaledInteger()
+    {
+        // A view column declares no scale, so a scaled integer could not be read back (D-46).
+        var builder = new SpoModelBuilder().AddModule<DecimalExistingViewModule>().UseSchemaMode(SpoSchemaMode.CheckOnly)
+            .UseStorageFormats(new SpoStorageFormats { Decimal = SpoDecimalFormat.ScaledInteger });
+
+        var error = Assert.Throws<SpoModelException>(() => builder.Build(NewProvider()));
+
+        Assert.Equal(SpoModelException.DecimalScaledIntegerNeedsPrecision, error.Code);
     }
 
     [ConformanceFact]
