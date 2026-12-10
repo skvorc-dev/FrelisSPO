@@ -32,12 +32,12 @@ No event, log line, span or measurement carries a connection string, a file path
 message: any of them may quote a value. A failure is named by Frelis SPO's error code and the exception's type. SQL text has parameter markers
 only. A tag of a metric is never a key, a value or SQL text.
 
-Parameter **values** appear only for a data layer that switched them on with `LogParameterValues()` (one warning is logged for it), and then
-redacted per statement, fail closed: if any class of the statement has a protected field, an audit-excluded or masked field, file content or a
-security secret, every text and binary value of that statement is redacted; every binary value is redacted always; text longer than 256
-characters is cut; a raw SQL value is redacted unless you wrapped it in `SpoSql.Loggable(value)`. Numbers, booleans, `Guid`s, dates and enums
-are shown, so treat the logs of such a layer as holding data. The text of a raw statement you built as a `string` is withheld (a hash and its
-length) unless the layer has `LogRuntimeSqlText()`.
+Parameter **values** appear only after a data layer opts in with `LogParameterValues()`. It logs one warning at startup.
+A statement can show an ordinary field's value beside a redacted protected, audit-excluded, masked or security-relevant
+field. Binary values such as file content stay redacted. A value with no modeled field link, such as a paging argument,
+also stays redacted. For raw SQL, `SpoSql.Loggable(value)` authorizes that one argument. Displayed strings longer than
+256 characters are cut with a marker. Treat these logs as holding data. The layer shows the hash and length of a raw
+SQL string unless `LogRuntimeSqlText()` is enabled.
 
 ## Events
 
@@ -65,6 +65,7 @@ category of its kind: `Frelis.SPO.Query` (get, query, load), `Frelis.SPO.Schema`
 | 2403 | `RetryAttempt` | Warning | `Frelis.SPO.Diagnostics` |
 | 2500 | `ViewUnrestricted` | Information | `Frelis.SPO.Diagnostics` |
 | 2600 | `FileContentNotDeleted` | Information | `Frelis.SPO.Diagnostics` |
+| 2700 | `ColumnDefaultDiffers` | Warning | `Frelis.SPO.Diagnostics` |
 <!-- events:end -->
 
 A command event also says whether the statement cache had the statement, or the translated plan of its query (`SpoTraceCommand.CacheHit`;

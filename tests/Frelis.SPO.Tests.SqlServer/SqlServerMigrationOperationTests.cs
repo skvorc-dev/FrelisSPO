@@ -51,6 +51,22 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
         db.Scalar($"SELECT OBJECT_ID(N'[{db.Schema}].[{table}]', N'U')") is not null;
 
     [ConformanceFact]
+    public void ChangingAndRemovingADefaultUsesTheActualConstraintAfterATableRename()
+    {
+        using var db = fixture.CreateDatabase();
+        db.Execute($"CREATE TABLE [{db.Schema}].[Before] ([Id] int PRIMARY KEY, [Score] int NOT NULL CONSTRAINT [ApplicationDefault] DEFAULT (41))");
+        db.Execute($"INSERT INTO [{db.Schema}].[Before] ([Id]) VALUES (1)");
+        var score = Col("Score", SpoStorageType.Int32) with { ColumnDefault = new(null, null, "42") };
+        Apply(db, migration => migration.RenameTable("Before", "After").ChangeColumnDefault("After", score));
+        db.Execute($"INSERT INTO [{db.Schema}].[After] ([Id]) VALUES (2)");
+        Assert.Equal(41, db.Scalar($"SELECT [Score] FROM [{db.Schema}].[After] WHERE [Id] = 1"));
+        Assert.Equal(42, db.Scalar($"SELECT [Score] FROM [{db.Schema}].[After] WHERE [Id] = 2"));
+
+        Apply(db, migration => migration.ChangeColumnDefault("After", score with { ColumnDefault = null }));
+        Assert.Null(db.Scalar($"SELECT [definition] FROM sys.default_constraints WHERE parent_object_id = OBJECT_ID(N'[{db.Schema}].[After]')"));
+    }
+
+    [ConformanceFact]
     public void ATableMayReferToOneCreatedLaterAndTheForeignKeyIsEnforced()
     {
         var db = fixture.CreateDatabase();

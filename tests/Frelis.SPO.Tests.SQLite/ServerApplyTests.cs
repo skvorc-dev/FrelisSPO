@@ -90,6 +90,34 @@ public partial class XaPlain : SPOLiteObject<Guid>
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
+[SpoDatabaseKey]
+[SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a106")]
+public partial class XaKeyOrder : SPOLiteObject<int>
+{
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoAssociation("XaKeyOrder-Lines")] public partial SpoCollection<XaKeyLine> Lines { get; }
+}
+
+/// <summary>A line whose server-only hook changes the order it is given: an object of the same change set.</summary>
+[SpoDatabaseKey]
+[SpoEntity("6c3f9a20-2b4d-4e7f-8a1c-5d6e7f80a107")]
+public partial class XaKeyLine : SPOLiteObject<int>
+{
+    [SpoField(1), SpoAssociation("XaKeyOrder-Lines")] public partial XaKeyOrder? Order { get; set; }
+
+    [SpoHook(SpoHookSide.Server)]
+    protected override void OnChanged(string propertyName, object? oldValue, object? newValue)
+    {
+        if (propertyName == nameof(Order) && Order is { } order)
+            order.Code = "server";
+    }
+}
+
+public sealed class XaKeyModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [XaKeyOrder.SpoMetadata, XaKeyLine.SpoMetadata];
+}
+
 public sealed class XaModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [XaItem.SpoMetadata, XaLog.SpoMetadata, XaPost.SpoMetadata, XaTag.SpoMetadata, XaPlain.SpoMetadata];
@@ -956,5 +984,24 @@ public sealed class ServerApplyTests : IDisposable
         var stored = Read(seeded.Id)!;
         Assert.Equal("hidden on delete", stored.Name);
         Assert.True(stored.IsDeleted);
+    }
+
+    [Fact]
+    public async Task AValueAServerHookSetsOnALaterPendingInsertIsAnswered()
+    {
+        var model = new SpoModelBuilder().AddModule<XaKeyModule>().Build(new SqliteProvider());
+        using var server = Server(model);
+        var line = new SpoChangeInsert
+        {
+            Entity = Id(XaKeyLine.SpoMetadata), Key = SpoWireValue.Null,
+            Fields = [new SpoWireField(Num(XaKeyLine.SpoMetadata, nameof(XaKeyLine.Order)), SpoWireValue.FromPendingKey(1))],
+        };
+        var order = new SpoChangeInsert { Entity = Id(XaKeyOrder.SpoMetadata), Key = SpoWireValue.Null, Fields = [] };
+
+        var answer = await Apply(server, Set(line, order));
+
+        var saved = answer.Entries.Single(e => e.Index == 1);
+        Assert.Equal(SpoRemoteEntryStatus.Saved, saved.Status);
+        Assert.Equal("server", Value(saved.Row!, XaKeyOrder.SpoMetadata, nameof(XaKeyOrder.Code)));
     }
 }

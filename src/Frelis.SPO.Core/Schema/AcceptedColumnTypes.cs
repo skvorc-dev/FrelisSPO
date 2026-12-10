@@ -213,6 +213,6 @@ internal sealed class ExistingColumnMap
 
     private SchemaColumn Bind(string table, SchemaColumn column) =>
         columns is not null && columns.TryGetValue((table, column.Name), out var storage)
-            ? column with { ExistingStorage = storage }
+            ? Frelis.SPO.Core.Sql.ParameterField.Copy(column with { ExistingStorage = storage }, column)
             : column;
 }

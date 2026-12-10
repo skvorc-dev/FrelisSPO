@@ -81,7 +81,7 @@ internal sealed partial class SpoObjectSpace
             {
                 var row = new object?[level.Columns.Length];
                 for (var j = 0; j < row.Length; j++)
-                    row[j] = j == level.TypeColumn ? info.Metadata.Id.Value : level.Columns[j] >= 0 ? values[i][level.Columns[j]] : null;
+                    row[j] = j == level.TypeColumn ? info.TypeValue : level.Columns[j] >= 0 ? values[i][level.Columns[j]] : null;
                 batch[i] = rowScope.Stamp(level.Table, row, companies[i]);
             }
             TraceAs(SpoTraceOperation.Insert, info);

@@ -16,3 +16,4 @@
 2403 RetryAttempt
 2500 ViewUnrestricted
 2600 FileContentNotDeleted
+2700 ColumnDefaultDiffers

@@ -728,13 +728,11 @@ A data layer that switches on `LogParameterValues()` (off by default; it logs on
 d.Default(definition, provider, connectionString, o => o.LogParameterValues());
 ```
 
-Redaction is decided per statement, and in doubt a value is hidden:
-
-- If any class the statement touches (also one joined through a path or a condition) has a `[SpoGdpr]` or `[SpoPrivacy]` field, a `[SpoAuditMask]` or `[SpoAuditExclude]` field or is `[SpoSecurityRelevant]`, or the statement touches one of Frelis SPO's own tables, **every string and binary value** of it shows as `<redacted>`.
-- In every statement binary values are redacted, numbers, booleans, `Guid`, dates and enums are shown, and a string longer than 256 characters is cut.
-- A value of [raw SQL](raw-sql.md) is redacted unless you wrap it: `$"... WHERE Code = {SpoSql.Loggable(code)}"`. You then answer for what it holds.
-
-The values of a class with nothing sensitive are shown as they are, and numbers and dates are shown for every class, so treat the logs of such a layer as data. Exceptions never carry a value.
+The log redacts each parameter using the field it belongs to. Protected, audit-excluded, audit-masked and security-relevant
+fields stay redacted, including on joined tables. An ordinary field in the same statement can still show its value.
+Binary values and parameters with no field link, such as paging counts, show as `<redacted>`. Displayed strings longer
+than 256 characters are cut. For [raw SQL](raw-sql.md), authorize each argument you want to show with
+`SpoSql.Loggable(value)`. Treat the logs of a layer that shows values as holding data. Exceptions never carry values.
 
 Two analyzer warnings help find slow patterns at build time (both are normal warnings, suppress them where they are on purpose):
 

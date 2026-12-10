@@ -1,6 +1,8 @@
 using Microsoft.Data.SqlClient;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SqlServer;
 using Frelis.SPO.Provider.SqlServer.Data;
 using Frelis.SPO.Provider.SqlServer.Sql;
@@ -14,7 +16,8 @@ public sealed class ShownGuidDialectTests
     private static readonly Guid Model = new("01a24274-57c5-7904-94a6-1a905c3ded39");
     private static readonly SchemaColumn Id = new("Id", SpoStorageType.Guid, IsNullable: false);
     private static readonly SqlServerDialect Dialect = new("dbo");
-    private static readonly ValueRedaction Rule = new(["App.Plain"], ["t_secret"], Dialect);
+    private static readonly ValueRedaction Rule = new(Dialect);
+    private static readonly ParameterField Field = new(new PropertyMetadata(1, "Id", typeof(Guid), isNullable: false), false);
 
     [Fact]
     public void AStoredGuidIsShownAsTheModelsGuid()
@@ -31,9 +34,7 @@ public sealed class ShownGuidDialectTests
         using var lease = ValueMarks.Lease();
         // As the provider's renderer hands them over: the value with its column.
         var hidden = new SqlServerBound(Id, SqlServerValueConverter.ToStored(Id, Model, "raw"), 0, Rendered: true);
-        ValueMarks.Raw(hidden, loggable: false);
         var loggable = new SqlServerBound(Id, SqlServerValueConverter.ToStored(Id, Model, "raw"), 0, Rendered: true);
-        ValueMarks.Raw(loggable, loggable: true);
 
         Assert.Equal([ValueRedaction.Redacted, Model.ToString("D")], Shown(SpoTraceOperation.Raw, hidden, loggable));
     }
@@ -51,9 +52,12 @@ public sealed class ShownGuidDialectTests
 
     private static string[] Shown(SpoTraceOperation operation, params object[] values)
     {
+        using var lease = ValueMarks.Lease();
         using var command = new SqlCommand("SELECT 1 FROM [dbo].[t_plain]");
         for (var i = 0; i < values.Length; i++)
             command.Parameters.Add(SqlServerParameters.FromValue(SqlServerDialect.Marker(i), values[i]));
-        return Rule.Describe(operation, "App.Plain", command);
+        ParameterField.Bind(command, operation == SpoTraceOperation.Raw
+            ? [null, ParameterField.LoggableRaw] : Enumerable.Repeat<ParameterField?>(Field, values.Length).ToArray());
+        return Rule.Describe(operation, command);
     }
 }

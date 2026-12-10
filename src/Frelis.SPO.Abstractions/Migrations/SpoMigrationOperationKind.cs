@@ -77,4 +77,7 @@ public enum SpoMigrationOperationKind
 
     /// <summary>Drops a read-only database view; no data loss (card P1.F19.5a, D-100). Experimental (D-64).</summary>
     DropView,
+
+    /// <summary>Changes or removes a column's default for future inserts. Experimental (D-64).</summary>
+    ChangeColumnDefault,
 }

@@ -93,4 +93,26 @@ public sealed class RemoteDatabaseKeyTests
         var detached = Assert.Throws<SpoObjectSpaceException>(() => space.IsNewObject(ticket));
         Assert.Equal(SpoObjectSpaceException.NotTracked, detached.Code);
     }
+
+    [Fact]
+    public async Task AnInsertTheServerLeftUnchangedIsSentAgainByTheNextCommit()
+    {
+        var answers = new Queue<SpoRemoteCommitAnswer>(
+        [
+            new SpoRemoteCommitAnswer { Entries = [new SpoRemoteEntryAnswer { Index = 0, Status = SpoRemoteEntryStatus.Unchanged }] },
+            new SpoRemoteCommitAnswer { Entries = [Saved(0, 7L)] },
+        ]);
+        var remote = new CommitRemote(_ => answers.Dequeue());
+        await using var space = await Open(remote);
+        var ticket = space.CreateObject<RdTicket>();
+
+        await space.CommitChangesAsync();
+
+        Assert.Equal(0L, ticket.Id);
+        Assert.True(space.IsNewObject(ticket));
+        await space.CommitChangesAsync();
+        Assert.Equal(2, remote.Sent.Count);
+        Assert.IsType<SpoChangeInsert>(Assert.Single(remote.Sent[1].Entries));
+        Assert.Equal(7L, ticket.Id);
+    }
 }

@@ -1165,4 +1165,34 @@
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' lleva [SpoDatabaseValue] y necesita una propiedad de solo lectura con [SpoField]. El getter usa GetPropertyValue con el campo de respaldo</value>
   </data>
+  <data name="SPO0197_Title" xml:space="preserve">
+    <value>Una vista existente necesita una columna de ID</value>
+  </data>
+  <data name="SPO0197_Message" xml:space="preserve">
+    <value>La vista existente '{0}' necesita un identificador SQL válido en IdColumn</value>
+  </data>
+  <data name="SPO0198_Title" xml:space="preserve">
+    <value>Una vista existente no puede declarar Define</value>
+  </data>
+  <data name="SPO0198_Message" xml:space="preserve">
+    <value>La vista existente '{0}' también declara Define</value>
+  </data>
+  <data name="SPO1003_Title" xml:space="preserve">
+    <value>Identificador SQL no válido</value>
+  </data>
+  <data name="SPO1003_Message" xml:space="preserve">
+    <value>La vista existente '{0}' tiene un identificador SQL no válido en '{1}'</value>
+  </data>
+  <data name="SPO0199_Title" xml:space="preserve">
+    <value>Valor predeterminado de confianza</value>
+  </data>
+  <data name="SPO0199_Message" xml:space="preserve">
+    <value>El valor predeterminado de '{0}' es SQL de confianza incluido en el DDL. Mantenga la expresión independiente de la entrada del usuario.</value>
+  </data>
+  <data name="SPO0200_Title" xml:space="preserve">
+    <value>Ubicación no válida del valor predeterminado</value>
+  </data>
+  <data name="SPO0200_Message" xml:space="preserve">
+    <value>El valor predeterminado de '{0}' requiere una propiedad de instancia persistente marcada con SpoField.</value>
+  </data>
 </root>

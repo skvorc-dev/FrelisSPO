@@ -38,4 +38,8 @@ public sealed record SpoMigrationColumn(string Name, SpoStorageType StorageType,
     /// <see cref="DateOnly"/>, <see cref="TimeOnly"/> and byte arrays. It is rendered as a literal by the provider, never spliced from outside.
     /// </remarks>
     public object? DefaultValue { get; init; }
+
+    /// <summary>A trusted SQL default for each supported provider. Use only in application migration code. Experimental (D-64).</summary>
+    /// <remarks>Each provider validates the selected expression before rendering DDL. It cannot be combined with <see cref="DefaultValue"/>.</remarks>
+    public Metadata.SpoColumnDefaultExpressions? ColumnDefault { get; init; }
 }

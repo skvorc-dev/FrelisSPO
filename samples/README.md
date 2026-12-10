@@ -134,11 +134,16 @@ If a SQL Server application starts while another instance is creating the schema
 catalog after the creator releases its lock. A check that stays blocked raises `SpoLockTimeoutException`.
 See [SQL Server lock errors](../site/sql-server.md#transactions-and-row-locks).
 
+For tracing a sample with `LogParameterValues()`, the log can show an ordinary field's value in the same statement as a
+redacted field. Values without a field link stay redacted. [Diagnostics](../site/diagnostics.md)
+
 ## MiddleTier
 
 An ASP.NET Core server with the application's own JWT sign-in and a console client that uses a remote ObjectSpace: a filtered list, keyset paging, an insert with a sequential number, an uncertain commit and its outcome, a named server action and a refusal. See [MiddleTier/README.md](MiddleTier/README.md).
 
 ## SpoExample.Migrate
+
+For a field that gets its value from a database default on insert, the migrations guide shows a model declaration with a static expression and database read-back. See [Declared column defaults](../site/migrations.md#declared-column-defaults).
 
 The one supported way to migrate without a middle tier: an explicit step that the application runs at install, at
 upgrade or as its own command, never at ordinary startup. The application's normal start uses `SchemaMode` `RequireCurrent`

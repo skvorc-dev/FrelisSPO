@@ -60,6 +60,7 @@ public sealed partial class SpoModel
             else
                 TypeTableSync.Run(connection, types, TypeRows, mode);
         }
+        await ReadLegacyTypesAsync(async, connection, mode, ct).ConfigureAwait(false);
         if (mode == SpoSchemaMode.Migrate)
             StatementCache?.Clear();
     }

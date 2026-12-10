@@ -1,6 +1,7 @@
 using Frelis.SPO.CodeFixes;
 using Frelis.SPO.Generators.Registry;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 using static Frelis.SPO.Tests.Generators.CodeFixes.CodeFixHarness;
@@ -79,6 +80,69 @@ public sealed class SynchronizeRegistryCodeFixTests
         var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), registry, diagnostic));
         var changed = await ApplyAsync(action);
         Assert.Equal(IdRegistryWriter.Write([entity with { Status = IdRecordStatus.Retired }, field with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
+            (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+    }
+
+    [Fact]
+    public async Task AFieldWhoseAttributeDoesNotBindIsNotRetired()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            namespace Demo;
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Kept : SPOBaseObject
+            {
+                [SpoField(1)] public int Stays { get => field; set => SetPropertyValue(nameof(Stays), ref field, value); }
+                [SpoFeild(2)] public int Mistyped { get => field; set => SetPropertyValue(nameof(Mistyped), ref field, value); }
+            }
+            """);
+        var item = new EntityIdRecord(ExistingId, "Demo.Kept", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var stays = new FieldIdRecord("Demo.Kept", "Demo.Kept", 1, "Stays", IdRecordStatus.Active, null);
+        var mistyped = new FieldIdRecord("Demo.Kept", "Demo.Kept", 2, "Mistyped", IdRecordStatus.Active, null);
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(IdRegistryWriter.Write([item, stays, mistyped])), filePath: RegistryPath);
+        var original = registry.Project.GetDocument(document.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(static diagnostic => diagnostic.Id == "SPO0196");
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        Assert.Equal(IdRegistryWriter.Write([item, stays, mistyped]), (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+    }
+
+    [Fact]
+    public async Task AFieldIsNotRetiredWhileAnotherProjectOfTheSameAssemblyDeclaresIt()
+    {
+        using var workspace = new AdhocWorkspace();
+        var first = AddDocument(workspace, "");
+        var second = AddDocument(workspace, "");
+        const string path = "/consumer/Shared.cs";
+        var source = SourceText.From(Usings + $$"""
+            namespace Demo;
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Kept : SPOBaseObject
+            {
+                [SpoField(1)] public int Stays { get => field; set => SetPropertyValue(nameof(Stays), ref field, value); }
+            #if ANDROID
+                [SpoField(2)] public int Platform { get => field; set => SetPropertyValue(nameof(Platform), ref field, value); }
+            #endif
+            }
+            """);
+        var item = new EntityIdRecord(ExistingId, "Demo.Kept", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var stays = new FieldIdRecord("Demo.Kept", "Demo.Kept", 1, "Stays", IdRecordStatus.Active, null);
+        var platform = new FieldIdRecord("Demo.Kept", "Demo.Kept", 2, "Platform", IdRecordStatus.Active, null);
+        var removed = new FieldIdRecord("Demo.Kept", "Demo.Kept", 3, "Removed", IdRecordStatus.Active, null);
+        var registryText = SourceText.From(IdRegistryWriter.Write([item, stays, platform, removed]));
+        var a = second.Project.Solution.GetProject(first.Project.Id)!
+            .WithParseOptions(new CSharpParseOptions(LanguageVersion.CSharp14, preprocessorSymbols: ["ANDROID"]))
+            .AddDocument("Shared.cs", source, filePath: path);
+        var registry = a.Project.AddAdditionalDocument("spo-ids.json", registryText, filePath: RegistryPath);
+        var b = registry.Project.Solution.GetProject(second.Project.Id)!.AddDocument("Shared.cs", source, filePath: path);
+        var secondRegistry = b.Project.AddAdditionalDocument("spo-ids.json", registryText, filePath: RegistryPath);
+        var original = secondRegistry.Project.Solution.GetDocument(b.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(static diagnostic => diagnostic.Id == "SPO0196");
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        Assert.Equal(IdRegistryWriter.Write([item, stays, platform, removed with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
             (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
 }

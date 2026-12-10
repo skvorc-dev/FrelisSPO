@@ -34,7 +34,7 @@ internal static class SqlServerSchemaFingerprint
         ArgumentNullException.ThrowIfNull(model);
         if (!Covers(mode))
             return null;
-        var tables = model.Tables.Select(t => t.Name).Concat(model.Views.Select(v => v.Name)).Distinct(StringComparer.Ordinal).ToArray();
+        var tables = model.Tables.Select(t => t.Name).Concat(model.ViewsToCheck.Select(v => v.Name)).Distinct(StringComparer.Ordinal).ToArray();
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = Sql(dialect);

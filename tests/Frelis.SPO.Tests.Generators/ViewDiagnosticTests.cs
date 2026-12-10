@@ -58,6 +58,40 @@ public sealed class ViewDiagnosticTests
         Assert.DoesNotContain(result.GeneratedTrees, t => t.FilePath.EndsWith(".SpoView.g.cs", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("", "", "SPO0197")]
+    [InlineData(", IdColumn = \"not-an-identifier\"", "", "SPO0197")]
+    [InlineData(", IdColumn = \"key\", Name = \"bad.name\"", "", "SPO1003")]
+    [InlineData(", IdColumn = \"key\", Schema = \"bad.name\"", "", "SPO1003")]
+    [InlineData(", IdColumn = \"key\"", "public static void Define() { }", "SPO0198")]
+    public void AnExistingViewRefusesInvalidDeclarations(string options, string member, string code)
+    {
+        var result = GeneratorHarness.Run(Usings + $$"""
+            [SpoView("{{ViewId}}", Existing = true{{options}})]
+            public partial class Existing : SPOBaseView<int> { {{member}} }
+            """);
+        Assert.Equal(code, Assert.Single(result.GeneratorDiagnosticIds));
+    }
+
+    [Fact]
+    public void AnExistingViewGeneratesItsReaderWithoutADefinition()
+    {
+        var result = GeneratorHarness.Run(Usings + $$"""
+            [SpoView("{{ViewId}}", Existing = true, Name = "v_items", Schema = "reports", IdColumn = "external_id")]
+            public partial class Existing : SPOBaseView<int>
+            {
+                [SpoColumn("raw_amount")]
+                public partial int Amount { get; init; }
+            }
+            """);
+        Assert.Empty(result.GeneratorDiagnostics);
+        Assert.Empty(result.CompilationErrors);
+        var generated = Assert.Single(result.GeneratedTrees, static t => t.FilePath.EndsWith(".SpoView.g.cs", StringComparison.Ordinal)).ToString();
+        Assert.Contains("external_id", generated, StringComparison.Ordinal);
+        Assert.Contains("raw_amount", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("Define(source)", generated, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void LambdaCannotCaptureItsLocalThroughAnotherLambda()
     {

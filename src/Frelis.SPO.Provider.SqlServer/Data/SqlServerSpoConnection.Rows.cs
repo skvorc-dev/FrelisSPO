@@ -27,7 +27,8 @@ internal sealed partial class SqlServerSpoConnection : ISpoRowConnection
         // The key's parameters, then the company condition's (card P1.F6.3).
         var layout = new StatementParameter[statement.Parameters.Count];
         for (var i = 0; i < layout.Length; i++)
-            layout[i] = new StatementParameter(SqlServerDialect.Marker(i), i < stored.Length ? stored[i].Column.StorageType : SpoStorageType.Guid, false);
+            layout[i] = new StatementParameter(SqlServerDialect.Marker(i), i < stored.Length ? stored[i].Column.StorageType : SpoStorageType.Guid, false,
+                Field: i < stored.Length ? ParameterField.Of(stored[i].Column) : statement.FieldAt(i));
         return new StatementCacheEntry(statement.Text, layout);
     }
 

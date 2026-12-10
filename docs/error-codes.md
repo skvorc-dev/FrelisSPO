@@ -132,6 +132,10 @@ text is localized (en, de, hr, es); the code is the same in every language.
 | `SPO0194` | generator | Warning in `Warn` mode, error in `Enforce`: an entity ID or field number used in source is missing from `spo-ids.json`. |
 | `SPO0195` | generator | Warning in `Warn` mode, error in `Enforce`: an entity ID or field number reuses a retired registry value. Field numbers are reserved for the whole persistent hierarchy. |
 | `SPO0196` | generator | Warning in `Warn` mode, error in `Enforce`: an active registry entry has no declaration in the assembly being compiled. |
+| `SPO0197` | generator | Error. An existing view requires a valid single-column `IdColumn` identifier. |
+| `SPO0198` | generator | Error. A view with `Existing = true` also declares `Define`. |
+| `SPO0199` | generator | Warning. A declared column default is trusted SQL emitted in schema DDL. Keep it independent of user input. |
+| `SPO0200` | generator | Error. A declared column default needs a persistent instance property marked with `[SpoField]`. |
 | `SPO0188` | generator | Error: `[SpoNotVersioned]` on a system property (`Id`, `Version`, the audit stamps, the delete marker). A change of those always counts. |
 | `SPO0189` | generator | Error: `[SpoNotVersioned]` on something that is not a `[SpoField]` property stored in one column of a persistent class: a property without `[SpoField]`, a reference, a sequential number, a complex value type or one of its members, a property of a `[SpoNonPersistent]` class. |
 | `SPO0181` | generator | Error: `[SpoDelayed]` on a property of a `[SpoBaseClass]` class. A base class has no delayed storage yet, so the attribute is refused instead of storing an ordinary column. Move the property to the persistent class or remove `[SpoDelayed]`. |
@@ -180,13 +184,14 @@ Unsupported generated-key and legacy system-column mappings have the dedicated c
 A missing or incompatible foreign migration version is `SPO1060`.
 [Existing-database guide](../site/existing-databases.md)
 
+
 ## Runtime codes
 
 | Code | Exception type | Visibility | Meaning |
 |------|----------------|------------|---------|
 | `SPO1001` | `SpoCapabilityMissingException` (Abstractions) | public | A model requires a capability the provider does not declare; activation fails. tenant and company mode require `TenantPolicy`, registered query filters and named global filters `RowPolicy`, and a registered field access `FieldPolicy`. Also raised by `ExecuteInTransaction` on a provider that does not declare `Savepoints`, or does not declare `TransactionIsolation` when the block asks for an isolation level: the block does not run and no transaction opens. And by `GetForUpdate` with a lock mode on a provider that does not declare `RowLocks`: nothing is read. A model with a class whose server saving hook asks for a row lock (`[SpoHook(SpoHookSide.Server, Lock = …)]`) is refused at activation on such a provider. |
 | `SPO1002` | `SpoModelException` (Core) | public | Two entities share an entity ID. |
-| `SPO1003` | `SpoModelException` (Core) | public | An entity, property, explicit column name (`[SpoColumn]`) or base column name (`[SpoBaseObject]` or `Column`) is not a valid SQL identifier. |
+| `SPO1003` | `SpoModelException` (Core) | public | An entity, property, explicit column name (`[SpoColumn]`) or base column name (`[SpoBaseObject]` or `Column`) is not a valid SQL identifier. The generator also reports invalid names, schemas and mapped column names on an existing view. |
 | `SPO1004` | `SpoSchemaMismatchException` (Abstractions) | public | An existing database does not match the model (missing table or column, type, nullability or key, or a disallowed extra column); nothing was changed. Raised in both schema modes. `Differences` lists every difference of one check. In `CheckOnly`, a generated many-to-many link table with extra columns is reported as `GeneratedLinkTableHasExtraColumns`, with advice to map it as a link class. In tenant mode `CheckOnly` also reports a foreign key without the model's shape (`ForeignKeyMissing`). An unsupported catalog column type includes `ActualType` and `AcceptedTypes` on its difference. |
 | `SPO1005` | `SpoModelException` (Core) | public | Two entities map to the same table name. |
 | `SPO1006` | `SpoModelException` (Core) | public | A property has no storage type in the schema. |
@@ -528,6 +533,9 @@ A missing or incompatible foreign migration version is `SPO1060`.
 | `SPO1501` | `SpoObjectSpaceException` (Core), constant `KeyPendingTargetNotSaved` | public | A commit needs the key of a new object it does not insert in time: the object is excluded, deleted again or new in another ObjectSpace, or a protected value needs it in front of the inserts. Refused before anything is written. |
 | `SPO1502` | `SpoModelException` (Core), constant `DeleteMarkerNotSupported` | public | A class has a legacy delete marker and the provider cannot read and write one: SQL Server does not yet. Refused at activation. |
 | `SPO1503` | `SpoModelException` (Core), constant `DeleteMarkerMixedAggregation` | public | An aggregated association joins a class with a legacy delete marker and a class with the standard soft-delete columns; a restore of the owner could not find what it deleted. Refused at activation. |
+| `SPO1508` | `SpoModelException` (Core), constant `TypeTableWithoutGenerator` | public | A class of a hierarchy with a legacy type column has no row in the type table and the row could not be added: the table's id column has no generator, or the database refused the insert. The row is added by hand. The message names the table. |
+| `SPO1509` | `SpoModelException` (Core), constant `LegacyTypeColumnNotSupported` | public | Two classes of a hierarchy with a legacy type column have the same type name, or one is a data subject or has a protected property. Refused when the model is built. |
+| `SPO1510` | `SpoModelException` (Core), constant `ColumnDefaultInvalid` | public | A declared column default is invalid for the field, its SQL expression is invalid, or the bound provider has no expression. Refused at model activation. |
 | `SPO1507` | `SpoModelException` (Core), constant `DatabaseValueNotSupported` | public | The provider cannot open a model that uses `[SpoDatabaseValue]`. SQL Server refuses this mapping during activation. |
 | `SPO1505` | `SpoKeyTextException`, constant `ErrorCode` | public | Invalid or unsupported scalar key text or grouped-view key text. The error omits the key and text. |
 | `SPO1504` | `SpoModelException` (Core), constant `LockCounterNotSupported` | public | A class has a legacy lock counter and the provider cannot read and check one: SQL Server does not yet. Refused at activation. |

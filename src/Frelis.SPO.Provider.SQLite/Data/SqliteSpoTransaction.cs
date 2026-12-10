@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Provider.SQLite.Data;
 
@@ -88,6 +89,7 @@ internal sealed partial class SqliteSpoTransaction(SqliteTransaction inner, Sqli
                 parameter.ParameterName = plan.KeyParameters[i];
                 parameter.SqliteType = SqliteRowWriter.TypeOf(table.PrimaryKeyColumns[i]);
                 command.Parameters.Add(parameter);
+                ParameterField.Bind(parameter, table.PrimaryKeyColumns[i]);
                 keyParameters[i] = parameter;
             }
             SqliteParameter? versionParameter = null;
@@ -97,6 +99,8 @@ internal sealed partial class SqliteSpoTransaction(SqliteTransaction inner, Sqli
                 versionParameter.ParameterName = vpName;
                 versionParameter.SqliteType = SqliteRowWriter.TypeOf(vc);
                 command.Parameters.Add(versionParameter);
+                if (plan.VersionColumn is { } linkedVersion)
+                    ParameterField.Bind(versionParameter, linkedVersion);
             }
             for (var i = 0; i < plan.CompanyParameters.Length; i++)
             {

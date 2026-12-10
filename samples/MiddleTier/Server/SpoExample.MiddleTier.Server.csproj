@@ -10,5 +10,7 @@
     <ProjectReference Include="../../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
     <ProjectReference Include="../../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- Security pin (GHSA-jhxf-6qff-p2jg): lifts the transitive Microsoft.Bcl.Cryptography of the JWT handler to the patched release. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 </Project>

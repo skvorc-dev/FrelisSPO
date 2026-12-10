@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Sql;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -9,7 +11,7 @@ namespace Frelis.SPO.Tests.SQLite;
 public sealed class ValueRedactionTests
 {
     private const string Marker = "MARKER-rule-77d0";
-    private static readonly ValueRedaction Rule = new(["App.Plain"], ["t_secret"]);
+    private static readonly ValueRedaction Rule = new();
 
     private static SqliteCommand Command(string sql, string name, object value)
     {
@@ -18,38 +20,40 @@ public sealed class ValueRedactionTests
         return command;
     }
 
-    [Theory]
-    [InlineData("App.Plain", "SELECT * FROM \"t_plain\" WHERE \"c\" = @p0", true)]
-    [InlineData("App.Plain", "SELECT * FROM \"t_plain\" JOIN \"t_secret\" ON 1 WHERE \"c\" = @p0", false)]
-    [InlineData("App.Plain", "SELECT * FROM [T_SECRET] WHERE [c] = @p0", false)]
-    [InlineData("App.Plain", "SELECT * FROM \"t_secret_other\" WHERE \"c\" = @p0", true)]
-    [InlineData("App.Other", "SELECT * FROM \"t_plain\" WHERE \"c\" = @p0", false)]
-    [InlineData(null, "SELECT * FROM \"t_plain\" WHERE \"c\" = @p0", false)]
-    public void TextIsShownOnlyForAKnownCleanClassAndNoSensitiveTable(string? entity, string sql, bool shown)
+    [Fact]
+    public void TheSameValueIsRedactedOrShownAccordingToItsOwnParameterField()
     {
-        using var command = Command(sql, "@p0", Marker);
+        using var lease = ValueMarks.Lease();
+        using var command = Command("SELECT @p0, @p1, @p2", "@p0", Marker);
+        command.Parameters.AddWithValue("@p1", Marker);
+        command.Parameters.AddWithValue("@p2", Marker);
+        var field = new PropertyMetadata(1, "Text", typeof(string), isNullable: false);
+        ParameterField.Bind(command, [new(field, true), new(field, false), null]);
 
-        var value = Assert.Single(Rule.Describe(SpoTraceOperation.Query, entity, command));
-
-        Assert.Equal(shown ? "'" + Marker + "'" : ValueRedaction.Redacted, value);
+        Assert.Equal([ValueRedaction.Redacted, "'" + Marker + "'", ValueRedaction.Redacted], Rule.Describe(SpoTraceOperation.Query, command));
+        ParameterField.Bind(command, fields: null);
+        Assert.All(Rule.Describe(SpoTraceOperation.Query, command), value => Assert.Equal(ValueRedaction.Redacted, value));
     }
 
     [Fact]
-    public void AViewOverASensitiveTableOrOverSuchAViewShowsNoText()
+    public void AuthorizingARawArgumentDoesNotAuthorizeAnotherSlotHoldingTheSameValue()
     {
-        var rule = new ValueRedaction(["App.Outer", "App.Inner", "App.Plain"], ["t_secret"]);
-        Assert.True(rule.ShowsText("App.Outer", "SELECT * FROM \"v_outer\""));
+        using var lease = ValueMarks.Lease();
+        using var command = Command("SELECT @p0, @p1", "@p0", Marker);
+        command.Parameters.AddWithValue("@p1", Marker);
+        ParameterField.Bind(command, [ParameterField.LoggableRaw, null]);
 
-        rule.JudgeViews(
-        [
-            ("App.Outer", "v_outer", "SELECT * FROM \"v_inner\""),
-            ("App.Inner", "v_inner", "SELECT * FROM \"t_secret\""),
-            ("App.Plain", "v_plain", "SELECT * FROM \"t_plain\""),
-        ]);
+        Assert.Equal(["'" + Marker + "'", ValueRedaction.Redacted], Rule.Describe(SpoTraceOperation.Raw, command));
+        Assert.All(Rule.Describe(SpoTraceOperation.Query, command), value => Assert.Equal(ValueRedaction.Redacted, value));
+    }
 
-        Assert.False(rule.ShowsText("App.Outer", "SELECT * FROM \"v_outer\""));
-        Assert.False(rule.ShowsText("App.Inner", "SELECT * FROM \"v_inner\""));
-        Assert.True(rule.ShowsText("App.Plain", "SELECT * FROM \"v_plain\""));
+    [Fact]
+    public void AParameterWithoutAFieldStaysRedactedRegardlessOfItsValueType()
+    {
+        using var command = Command("SELECT @p0, @p1, @p2", "@p0", 918273);
+        command.Parameters.AddWithValue("@p1", Guid.CreateVersion7());
+        command.Parameters.AddWithValue("@p2", DBNull.Value);
+        Assert.All(Rule.Describe(SpoTraceOperation.Query, command), value => Assert.Equal(ValueRedaction.Redacted, value));
     }
 
     [Theory]
@@ -59,9 +63,9 @@ public sealed class ValueRedactionTests
     public void AHostileParameterNameStaysAName(string name)
     {
         using var hidden = Command("SELECT @x", name, Marker);
-        Assert.Equal(ValueRedaction.Redacted, Assert.Single(Rule.Describe(SpoTraceOperation.Raw, "raw", hidden)));
+        Assert.Equal(ValueRedaction.Redacted, Assert.Single(Rule.Describe(SpoTraceOperation.Raw, hidden)));
         using var sensitive = Command("SELECT * FROM \"t_secret\"", name, Marker);
-        Assert.Equal(ValueRedaction.Redacted, Assert.Single(Rule.Describe(SpoTraceOperation.Query, "App.Plain", sensitive)));
+        Assert.Equal(ValueRedaction.Redacted, Assert.Single(Rule.Describe(SpoTraceOperation.Query, sensitive)));
 
         using var span = new Activity("test") { IsAllDataRequested = true };
         SpoActivities.AddParameters(span, sensitive, [ValueRedaction.Redacted]);
@@ -75,14 +79,13 @@ public sealed class ValueRedactionTests
     [Fact]
     public void BinaryAndUnknownTypesAreRedactedAndTextCannotForgeALine()
     {
-        Assert.Equal(ValueRedaction.Redacted, ValueRedaction.Show(new byte[] { 1 }, text: true, raw: false));
-        Assert.Equal(ValueRedaction.Redacted, ValueRedaction.Show(new byte[16], text: true, raw: false));
-        Assert.Equal(ValueRedaction.Redacted, ValueRedaction.Show(new Uri("https://example.test/" + Marker), text: true, raw: false));
-        Assert.Equal("NULL", ValueRedaction.Show(DBNull.Value, text: false, raw: true));
-        Assert.Equal(@"'a\u000a\u2028b'", ValueRedaction.Show("a\n\u2028b", text: true, raw: false));
-        Assert.Equal("[1, 2]", ValueRedaction.Show(new[] { 1, 2 }, text: false, raw: false));
-        Assert.Equal($"[{ValueRedaction.Redacted}]", ValueRedaction.Show(new[] { Marker }, text: false, raw: false));
-        Assert.Equal($"[{ValueRedaction.Redacted}]", ValueRedaction.Show(new[] { new byte[] { 1 } }, text: true, raw: false));
+        Assert.Equal(ValueRedaction.Redacted, ValueRedaction.Show(new byte[] { 1 }));
+        Assert.Equal(ValueRedaction.Redacted, ValueRedaction.Show(new byte[16]));
+        Assert.Equal(ValueRedaction.Redacted, ValueRedaction.Show(new Uri("https://example.test/" + Marker)));
+        Assert.Equal("NULL", ValueRedaction.Show(DBNull.Value));
+        Assert.Equal(@"'a\u000a\u2028b'", ValueRedaction.Show("a\n\u2028b"));
+        Assert.Equal("[1, 2]", ValueRedaction.Show(new[] { 1, 2 }));
+        Assert.Equal($"[{ValueRedaction.Redacted}]", ValueRedaction.Show(new[] { new byte[] { 1 } }));
     }
 
     [Theory]
@@ -90,7 +93,7 @@ public sealed class ValueRedactionTests
     [InlineData(257, true)]
     public void ATextOverTheLimitIsCutWithAMarker(int length, bool cut)
     {
-        var shown = ValueRedaction.Show(new string('a', length), text: true, raw: false);
+        var shown = ValueRedaction.Show(new string('a', length));
 
         Assert.Equal(cut ? $"'{new string('a', 256)}<cut: {length} characters>'" : $"'{new string('a', length)}'", shown);
     }
@@ -98,7 +101,7 @@ public sealed class ValueRedactionTests
     [Fact]
     public void ACutNeverSplitsASurrogatePair()
     {
-        var shown = ValueRedaction.Show(new string('a', 255) + "\U0001F600" + "tail", text: true, raw: false);
+        var shown = ValueRedaction.Show(new string('a', 255) + "\U0001F600" + "tail");
 
         Assert.StartsWith("'" + new string('a', 255) + "<cut:", shown, StringComparison.Ordinal);
     }

@@ -109,6 +109,8 @@ public sealed class PostgreSqlDatabase : ProviderDatabase
         return builder.Build();
     }
 
+    internal NpgsqlConnection OpenLegacyConnection() => _dataSource.OpenConnection();
+
     public override bool KeyListsAreArrays => true;
 
     public override bool StoresOffsets => false;

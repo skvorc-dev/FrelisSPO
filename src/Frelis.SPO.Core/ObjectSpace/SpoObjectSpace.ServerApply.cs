@@ -148,6 +148,10 @@ internal sealed partial class SpoObjectSpace
 
             var run = new ServerApplyRun(entries, preCommit);
             PreparePendingInserts(entries);
+            // The generated-key inserts exist now, behind their AfterConstruction: a server hook of an earlier entry may change one of them.
+            foreach (var entry in entries)
+                if (entry.IsPendingInsert)
+                    BeginApplyCapture(capture, entry.Tracked!.Entity); // Safe: PreparePendingInserts created every pending insert.
             foreach (var entry in entries)
                 await ApplyEntryAsync(async, entry, capture, run, ct);
 

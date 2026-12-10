@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SqlServer.Sql;
 
 namespace Frelis.SPO.Provider.SqlServer.Data;
@@ -48,11 +49,13 @@ internal sealed partial class SqlServerSpoTransaction
             {
                 keys[r][k] = new SqlParameter { ParameterName = SqlServerDialect.Marker((r * plan.Stride) + plan.ColumnCount + k) };
                 command.Parameters.Add(keys[r][k]);
+                ParameterField.Bind(keys[r][k], plan.KeyColumns[k]);
             }
-            if (plan.HasVersion)
+            if (plan.VersionColumn is { } version)
             {
                 versions[r] = new SqlParameter { ParameterName = SqlServerDialect.Marker((r * plan.Stride) + plan.ColumnCount + plan.KeyCount) };
                 command.Parameters.Add(versions[r]!);
+                ParameterField.Bind(versions[r]!, version);
             }
         }
         PreparedCommandCount++;

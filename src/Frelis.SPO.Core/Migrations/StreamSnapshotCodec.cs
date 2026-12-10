@@ -277,6 +277,14 @@ internal static class StreamSnapshotCodec
             if (field.CollationIgnoresCase)
                 writer.WriteBoolean("collationIgnoresCase", true);
         }
+        if (field.ColumnDefault is { } declared)
+        {
+            writer.WriteStartObject("columnDefault");
+            if (declared.Sqlite is { } sqlite) writer.WriteString("sqlite", sqlite);
+            if (declared.PostgreSql is { } postgres) writer.WriteString("postgresql", postgres);
+            if (declared.SqlServer is { } server) writer.WriteString("sqlserver", server);
+            writer.WriteEndObject();
+        }
         if (field.EnumMembers is { } members)
         {
             writer.WriteStartArray("enumMembers");
@@ -346,7 +354,7 @@ internal static class StreamSnapshotCodec
 
     private static FieldSnapshot ReadField(JsonElement element)
     {
-        var field = Object(element, "number", "column", "type", "nullable", "?format", "?precision", "?scale", "?maxLength", "?collation", "?collationIgnoresCase", "?enumMembers");
+        var field = Object(element, "number", "column", "type", "nullable", "?format", "?precision", "?scale", "?maxLength", "?collation", "?collationIgnoresCase", "?enumMembers", "?columnDefault");
         var collation = field.TryGetValue("collation", out var collationName) ? String(collationName) : null;
         var ignoresCase = field.TryGetValue("collationIgnoresCase", out var caseFlag);
         if (ignoresCase && (caseFlag.ValueKind != JsonValueKind.True || collation is null))
@@ -371,7 +379,17 @@ internal static class StreamSnapshotCodec
             MaxLength = field.TryGetValue("maxLength", out var maxLength) ? Int(maxLength) : null,
             Collation = collation,
             CollationIgnoresCase = ignoresCase,
+            ColumnDefault = field.TryGetValue("columnDefault", out var declared) ? ReadColumnDefault(declared) : null,
         };
+    }
+
+    private static SpoColumnDefaultExpressions ReadColumnDefault(JsonElement element)
+    {
+        var data = Object(element, "?sqlite", "?postgresql", "?sqlserver");
+        if (data.Count == 0)
+            throw new InvalidDataException("A column default has no provider expression.");
+        string? Value(string provider) => data.TryGetValue(provider, out var expression) ? String(expression) : null;
+        return new(Value("sqlite"), Value("postgresql"), Value("sqlserver"));
     }
 
     private static ForeignKeySnapshot ReadForeignKey(JsonElement element)

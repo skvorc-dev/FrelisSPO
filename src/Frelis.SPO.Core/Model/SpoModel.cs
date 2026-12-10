@@ -63,12 +63,7 @@ public sealed partial class SpoModel
     private Diagnostics.ValueRedaction? redaction;
 
     /// <summary>What shows a statement's parameter values, redacted; null while the layer did not switch them on. A race only builds the same twice.</summary>
-    internal Diagnostics.ValueRedaction? Redaction => !LogsParameterValues
-        ? null
-        : redaction ??= Diagnostics.ValueRedaction.For(byName.Values,
-            schema.Tables.Select(static t => t.Name).Concat(schema.Views.Select(static v => v.Name)).Concat(Links.Select(static l => l.Table.Name)),
-            Links.Select(static l => (l.Table.Name, l.First.ClrName, l.Second.ClrName)),
-            [.. schema.Views.Select(static v => (v.ClrName, v.Name, v.Select))], Dialect);
+    internal Diagnostics.ValueRedaction? Redaction => LogsParameterValues ? redaction ??= new(Dialect) : null;
 
     private int warnedAboutValues;
 
@@ -308,14 +303,19 @@ public sealed partial class SpoModel
         var descendants = Descendants(compiled.Entities);
         var inHierarchy = compiled.Entities.Select((entity, i) => entity.Hierarchy is not null || rootsWithDerived.Contains(entity.Id)).ToArray();
         var levelsOf = compiled.Entities.Select((_, i) => inHierarchy[i] ? ObjectSpace.HierarchyWritePlan.Levels(compiled.Entities, i, map) : null).ToArray();
+        // Card P1.F20.7: the ids of a legacy type column belong to this bound model, so to its data layer, never to the compiled one.
+        var legacyTypes = compiled.Entities.Where(static e => e.Hierarchy is null && e.LegacyTypeColumn is not null)
+            .ToDictionary(static e => e.Id, static e => new Abstractions.Query.SpoLegacyTypeIds(e.Id.Value));
         byName = compiled.Entities
             .Select((entity, i) => !inHierarchy[i]
                 ? new EntityInfo(entity, ObjectSpace.RowScope.View(schema.Tables[map.Own[i]]), baseObject, namingConvention)
                 : EntityInfo.ForHierarchy(entity, compiled.Entities[map.RootEntity[i]],
                     [.. levelsOf[i]!.Select(l => (ObjectSpace.RowScope.View(schema.Tables[l.Table]), l.FieldNumbers))],
                     baseObject, namingConvention, entity.Hierarchy is null ? null : descendants[i],
-                    [.. DescendantTables(compiled.Entities, i, levelsOf).Select(t => ObjectSpace.RowScope.View(schema.Tables[t]))]))
+                    [.. DescendantTables(compiled.Entities, i, levelsOf).Select(t => ObjectSpace.RowScope.View(schema.Tables[t]))],
+                    legacyTypes.GetValueOrDefault(compiled.Entities[map.RootEntity[i]].Id)))
             .ToDictionary(info => info.Metadata.ClrName, StringComparer.Ordinal);
+        LegacyTypeHierarchies = [.. compiled.Entities.Where(e => legacyTypes.ContainsKey(e.Id)).Select(root => LegacyHierarchy(root, legacyTypes[root.Id]))];
         // Card P1.F5d.4: the content classes have their tables and nothing else; no lookup and no list of the model gives them out.
         var contents = new Dictionary<Guid, ObjectSpace.EntityInfo>();
         foreach (var (file, content) in Files.FilesModule.ContentClasses)
@@ -406,6 +406,36 @@ public sealed partial class SpoModel
     /// <summary>The counter table of the sequential numbers (D-87), or null when no class of the model has a sequential property.</summary>
     internal SchemaTable? SequenceCounters { get; }
 
+    /// <summary>The hierarchies with a legacy type column (card P1.F20.7).</summary>
+    private IReadOnlyList<LegacyTypeHierarchy> LegacyTypeHierarchies { get; }
+
+    private LegacyTypeHierarchy LegacyHierarchy(EntityMetadata root, Abstractions.Query.SpoLegacyTypeIds ids)
+    {
+        var classes = new List<(Guid Id, string Name, string Class)>();
+        foreach (var info in byName.Values)
+        {
+            var entity = info.Metadata;
+            if (entity.Id != root.Id && entity.Hierarchy?.RootId != root.Id)
+                continue;
+            var name = entity.Hierarchy?.TypeName ?? entity.TypeName ?? entity.ClrName;
+            // The subject and protection paths read the type column as a Guid: not with this column.
+            if (entity.IsDataSubject || info.HasProtected || classes.Exists(c => c.Name == name))
+                throw new SpoModelException(SpoModelException.LegacyTypeColumnNotSupported, Resources.CoreMessages.ModelLegacyTypeColumnNotSupported(entity.ClrName));
+            classes.Add((entity.Id.Value, name, entity.ClrName));
+        }
+        classes.Sort(static (a, b) => string.CompareOrdinal(a.Class, b.Class));
+        return new LegacyTypeHierarchy(root.LegacyTypeColumn!, ids, classes); // Safe: only roots with the column are asked.
+    }
+
+    private async Task ReadLegacyTypesAsync(bool async, ISpoConnection connection, SpoSchemaMode mode, CancellationToken ct)
+    {
+        if (LegacyTypeHierarchies.Count == 0)
+            return;
+        var canAdd = mode is SpoSchemaMode.CreateOrCheck or SpoSchemaMode.Migrate && provider is Data.IDatabaseKeyProvider;
+        foreach (var table in LegacyTypeHierarchies.GroupBy(static h => (h.Names.TypeTable, h.Names.IdColumn, h.Names.NameColumn)))
+            await LegacyTypeTable.ReadAsync(async, connection, table.First().Names, table, canAdd, ct).ConfigureAwait(false);
+    }
+
     private readonly Dictionary<Guid, EntityInfo> byType;
 
     // Card P1.F2b.6: the own tables of the classes below entity i that its own chain does not have, in schema order: a read of the class
@@ -469,7 +499,10 @@ public sealed partial class SpoModel
     {
         var root = asked.Levels![0]; // Safe: only called for a class of a hierarchy.
         var stored = row[root.TypeColumn];
-        if (stored is not Guid type || !byType.TryGetValue(type, out var concrete))
+        var type = stored as Guid?;
+        if (asked.LegacyTypes is { } legacy) // card P1.F20.7: the database's own id; NULL is the root class
+            type = stored is null ? legacy.Root : stored is int number && legacy.TryTypeOf(number, out var known) ? known : null;
+        if (type is not { } id || !byType.TryGetValue(id, out var concrete))
             throw new ObjectSpace.SpoObjectSpaceException(ObjectSpace.SpoObjectSpaceException.UnknownStoredType,
                 Resources.CoreMessages.ObjectSpaceUnknownStoredType(root.Table.Name), asked.KeyOf(KeyRow(asked, row))) { EntityName = asked.Metadata.ClrName };
         var columns = rowMaps.GetOrAdd((asked, concrete), static key => RowMap(key.Asked, key.Concrete));
@@ -1368,6 +1401,7 @@ public sealed partial class SpoModel
                 if (TypeTable is { } types)
                     TypeTableSync.Run(connection, types, TypeRows, mode);
             }
+            await ReadLegacyTypesAsync(async, connection, mode, ct).ConfigureAwait(false);
             if (mode == SpoSchemaMode.Migrate)
                 StatementCache?.Clear();
         }

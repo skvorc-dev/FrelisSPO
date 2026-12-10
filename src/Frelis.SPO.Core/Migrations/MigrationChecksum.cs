@@ -76,6 +76,9 @@ internal static class MigrationChecksum
         // Written only when declared, so the checksum of every migration without a length is what it was.
         if (column.MaxLength is { } maxLength)
             text.Append(" max=").Append(maxLength.ToString(CultureInfo.InvariantCulture));
+        if (column.ColumnDefault is { } declared)
+            text.Append(" default-sql=").Append(Value(declared.Sqlite)).Append(' ')
+                .Append(Value(declared.PostgreSql)).Append(' ').Append(Value(declared.SqlServer));
         // Likewise for a collation (D-154).
         if (column.Collation is { } collation)
             text.Append(" collate=").Append(Quote(collation)).Append(column.CollationIgnoresCase ? " ci" : "");

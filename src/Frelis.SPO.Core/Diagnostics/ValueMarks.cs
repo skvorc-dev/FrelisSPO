@@ -4,7 +4,7 @@ namespace Frelis.SPO.Core.Diagnostics;
 
 /// <summary>
 /// What a value that is on its way to the driver is, when its stored form does not say it (card P1.F23.4): a <c>Guid</c> that SQLite takes as a
-/// blob, a date or an enum stored as text, and a value of a raw statement. Providers and the raw renderer mark the object they hand over; only
+/// blob, or a date or an enum stored as text. Providers mark the object they hand over; only
 /// <see cref="ValueRedaction"/> reads the mark.
 /// </summary>
 /// <remarks>
@@ -13,7 +13,7 @@ namespace Frelis.SPO.Core.Diagnostics;
 /// </remarks>
 internal static class ValueMarks
 {
-    private static readonly ConditionalWeakTable<object, Mark> Marks = [];
+    private static readonly ConditionalWeakTable<object, object> Marks = [];
     private static int layers;
 
     /// <summary>Whether a living data layer asked for parameter values; while false, marking costs the caller one field read.</summary>
@@ -33,24 +33,11 @@ internal static class ValueMarks
         if (!Enabled)
             return stored;
         var own = Own(stored);
-        Marks.AddOrUpdate(own, new Mark(shown, false, false));
+        Marks.AddOrUpdate(own, shown);
         return own;
     }
 
-    /// <summary>Gives a text of a raw statement an instance of its own, before the provider converts it.</summary>
-    public static object? Own(object? value, bool raw) => Enabled && raw && value is string text ? new string(text.AsSpan()) : value;
-
-    /// <summary>Marks the stored object of a value of a raw statement: shown only when the caller wrapped it in <c>SpoSql.Loggable</c>.</summary>
-    public static void Raw(object stored, bool loggable)
-    {
-        var value = stored is Sql.IBoundValue bound ? bound.Value : stored;
-        if (!Enabled || value is DBNull)
-            return;
-        var shown = Marks.TryGetValue(value, out var mark) ? mark.Shown : null;
-        Marks.AddOrUpdate(value, new Mark(shown, true, loggable));
-    }
-
-    public static Mark? Of(object value) => Enabled && Marks.TryGetValue(value, out var mark) ? mark : null;
+    public static object? Of(object value) => Enabled && Marks.TryGetValue(value, out var shown) ? shown : null;
 
     private static object Own(object stored) => stored is string text ? new string(text.AsSpan()) : stored;
 
@@ -65,5 +52,4 @@ internal static class ValueMarks
         }
     }
 
-    internal sealed record Mark(object? Shown, bool IsRaw, bool IsLoggable);
 }

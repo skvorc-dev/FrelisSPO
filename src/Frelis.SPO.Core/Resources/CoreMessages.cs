@@ -10,6 +10,12 @@ internal static class CoreMessages
     private static readonly ResourceManager Resources =
         new("Frelis.SPO.Core.Resources.CoreMessages", typeof(CoreMessages).Assembly);
 
+    internal static string ModelColumnDefaultInvalid(string entity, string field, string provider, bool missing) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(missing ? "ModelColumnDefaultMissing" : "ModelColumnDefaultInvalid"), entity, field, provider);
+
+    internal static string ColumnDefaultDiffers(string table, string column) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ColumnDefaultDiffers)), table, column);
+
     internal static string ModelRecreateFileSchema => Get(nameof(ModelRecreateFileSchema));
 
     internal static string SqlIdentifierInvalid => Get(nameof(SqlIdentifierInvalid));
@@ -166,6 +172,12 @@ internal static class CoreMessages
 
     internal static string ModelDeleteMarkerMixedAggregation(string owner, string association, string owned) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelDeleteMarkerMixedAggregation)), owner, association, owned);
+
+    internal static string ModelTypeTableWithoutGenerator(string table) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelTypeTableWithoutGenerator)), table);
+
+    internal static string ModelLegacyTypeColumnNotSupported(string entity) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelLegacyTypeColumnNotSupported)), entity);
 
     internal static string ModelProtectedGeneratedKey(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelProtectedGeneratedKey)), entity);

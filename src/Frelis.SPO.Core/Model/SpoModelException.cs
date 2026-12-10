@@ -436,6 +436,21 @@ public sealed class SpoModelException : Exception
     /// </summary>
     public const string DatabaseValueNotSupported = "SPO1507";
 
+    /// <summary>
+    /// A class of a hierarchy with a legacy type column (D-118 (1)) has no row in the type table, and the table's id column has no generator, so
+    /// FrankenSPO cannot add one: add the row by hand. The message names the table. Experimental (D-64).
+    /// </summary>
+    public const string TypeTableWithoutGenerator = "SPO1508";
+
+    /// <summary>
+    /// A hierarchy with a legacy type column cannot be activated: two of its classes have the same type name, or a class of it is a data subject
+    /// or has a protected property, which are not supported with such a column. The message names the class. Experimental (D-64).
+    /// </summary>
+    public const string LegacyTypeColumnNotSupported = "SPO1509";
+
+    /// <summary>A column has a missing or invalid declared default for the bound provider (D-184).</summary>
+    public const string ColumnDefaultInvalid = "SPO1510";
+
     internal SpoModelException(string code, string message) : base(message) => Code = code;
 
     internal SpoModelException(string code, string message, Exception innerException) : base(message, innerException) => Code = code;

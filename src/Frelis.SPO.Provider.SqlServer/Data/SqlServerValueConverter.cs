@@ -20,7 +20,7 @@ internal static class SqlServerValueConverter
     public static object ToStored(SchemaColumn column, object? value, string table, int textLength = 0)
     {
         if (column.ExistingStorage is { } storage)
-            return value is null ? DBNull.Value : ExistingColumnValues.Write(value, column, storage, table);
+            return value is null ? DBNull.Value : SqlServerParameters.CheckedExisting(ExistingColumnValues.Write(value, column, storage, table), table, column, textLength);
         if (value is null)
             return DBNull.Value;
         if (value is string s && s.Contains('\0'))

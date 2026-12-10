@@ -2536,8 +2536,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // Card P1.F5b.4: the objects of non-persistent classes took part in the saving passes and write nothing; they are accepted here,
             // also inside a transaction block, where there is nothing of them to roll back.
             var inMemory = AcceptNonPersistent();
-            // An excluded new object stays new and pending.
-            if (excluded is null)
+            // An excluded new object stays new and pending; so does a generated-key insert a remote server left unchanged (its hooks excluded it).
+            if (excluded is null && remote is null)
                 added.Clear();
             else
                 added.RemoveAll(static t => !t.IsNew);
@@ -2832,7 +2832,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             var level = levels[l];
             var row = new object?[level.Columns.Length];
             for (var j = 0; j < row.Length; j++)
-                row[j] = j == level.TypeColumn ? info.Metadata.Id.Value : level.Columns[j] >= 0 ? values[level.Columns[j]] : null;
+                row[j] = j == level.TypeColumn ? info.TypeValue : level.Columns[j] >= 0 ? values[level.Columns[j]] : null;
             try
             {
                 var generated = async

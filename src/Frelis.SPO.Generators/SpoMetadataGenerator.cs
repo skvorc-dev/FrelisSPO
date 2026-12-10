@@ -64,6 +64,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             members.Add("IsNotVersioned = true");
         if (p.DatabaseValue is { } filled)
             members.Add("DatabaseValue = " + DatabaseValueExpression(filled));
+        if (p.ColumnDefault is { } declared)
+            members.Add($"ColumnDefault = new {MetadataNamespace}.SpoColumnDefaultExpressions({QuoteSql(declared.Sqlite)}, {QuoteSql(declared.PostgreSql)}, {QuoteSql(declared.SqlServer)})");
         return members.Count == 0 ? ")" : ") { " + string.Join(", ", members) + " }";
     }
     private const string ColumnAttribute = "Frelis.SPO.Abstractions.Metadata.SpoColumnAttribute";
@@ -75,6 +77,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
     private const string SoftDeleteAttribute = "Frelis.SPO.Abstractions.Metadata.SpoSoftDeleteAttribute";
     private const string VersioningAttribute = "Frelis.SPO.Abstractions.Metadata.SpoVersioningAttribute";
     private const string DatabaseKeyAttribute = "Frelis.SPO.Abstractions.Metadata.SpoDatabaseKeyAttribute";
+    private const string LegacyTypeColumnAttribute = "Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute";
     private const string LegacyColumnsAttribute = "Frelis.SPO.Abstractions.Metadata.SpoLegacyColumnsAttribute";
     internal const string TrackingName = "SpoEntities";
     internal const string NonPersistentTrackingName = "SpoNonPersistent";
@@ -308,6 +311,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         var softDeleteAttribute = symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == SoftDeleteAttribute);
         var versioningAttribute = symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == VersioningAttribute);
         var legacyAttribute = symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == LegacyColumnsAttribute);
+        var legacyTypeAttribute = symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == LegacyTypeColumnAttribute);
         string? baseObjectExpression = null;
         // D-84: soft delete, versioning and the system column names are set once, on the root, for the whole hierarchy.
         if (parentSymbol is not null)
@@ -316,11 +320,12 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             var companyOwnedAttribute = symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == CompanyOwnedAttribute);
             var databaseKeyAttribute = symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == DatabaseKeyAttribute);
             foreach (var (attr, label) in new[] { (baseObjectAttribute, "[SpoBaseObject]"), (softDeleteAttribute, "[SpoSoftDelete]"), (versioningAttribute, "[SpoVersioning]"),
-                (companyOwnedAttribute, "[SpoCompanyOwned]"), (databaseKeyAttribute, "[SpoDatabaseKey]"), (legacyAttribute, "[SpoLegacyColumns]") })
+                (companyOwnedAttribute, "[SpoCompanyOwned]"), (databaseKeyAttribute, "[SpoDatabaseKey]"), (legacyAttribute, "[SpoLegacyColumns]"),
+                (legacyTypeAttribute, "[SpoLegacyTypeColumn]") })
                 if (attr is not null)
                     diagnostics.Add(new(Diagnostics.HierarchySettingOnDerived,
                         LocationInfo.From(attr.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation() ?? declaration.GetLocation()), Args(displayName, label)));
-            baseObjectAttribute = softDeleteAttribute = versioningAttribute = legacyAttribute = null;
+            baseObjectAttribute = softDeleteAttribute = versioningAttribute = legacyAttribute = legacyTypeAttribute = null;
         }
         if (baseObjectAttribute is not null || softDeleteAttribute is not null || versioningAttribute is not null)
         {
@@ -360,6 +365,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                 CollectProperties(type, false, inheritedProperties);
         }
         ReportDatabaseValues(symbol, displayName, isBaseClass, isNonPersistent, diagnostics, classLocation, ctx.SemanticModel, ct);
+        var warnings = new List<DiagnosticInfo>();
+        ReportColumnDefaults(symbol, displayName, isNonPersistent, diagnostics, warnings, classLocation);
         CollectProperties(symbol, true, ownProperties);
 
         void CollectProperties(INamedTypeSymbol type, bool own, List<PropertyModel> into)
@@ -546,6 +553,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                     Access = !own ? null : databaseValue is null ? AccessOf(property, ctx.SemanticModel, ct)
                         : new PropertyAccess(BackingField: databaseBacking, GuardsReads: true),
                     DatabaseValue = databaseValue,
+                    ColumnDefault = ColumnDefaultOf(property),
                     Reference = reference,
                     ValueType = valueType,
                     MaxLength = maxLength,
@@ -682,7 +690,6 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
 
         // Soft delete is known to be off for a lite class and for a class that switches it off; otherwise the model decides.
         var softDeleteOff = level == BaseLevel.Lite || SwitchOf(softDeleteAttribute) == "false";
-        var warnings = new List<DiagnosticInfo>();
         var indexes = isBaseClass || isNonPersistent ? [] : AnalyzeIndexes(symbol, displayName, classLocation, properties, associations, keyProperties, softDeleteOff, diagnostics, warnings, ct);
         var globalFilters = isBaseClass ? [] : AnalyzeGlobalFilters(symbol, displayName, classLocation, diagnostics, ct);
 
@@ -719,6 +726,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             ServerHookLock = serverHookLock,
             CompanyOwned = IsCompanyOwned(symbol),
             DatabaseSchema = databaseSchema,
+            LegacyTypeExpression = legacyTypeAttribute is null || isBaseClass || isNonPersistent ? null : LegacyTypeExpression(legacyTypeAttribute),
             DatabaseKey = generatedKey && !isBaseClass && !isNonPersistent,
             SecurityRelevant = symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == SecurityRelevantAttribute),
             IsDataSubject = !isBaseClass && IsDataSubject(symbol),
@@ -787,6 +795,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         (IndexAttribute, "[SpoIndex]"),
         (DatabaseKeyAttribute, "[SpoDatabaseKey]"),
         (LegacyColumnsAttribute, "[SpoLegacyColumns]"),
+        (LegacyTypeColumnAttribute, "[SpoLegacyTypeColumn]"),
     ];
 
     private static void ReportNonPersistentSettings(
@@ -929,6 +938,16 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                 initializers.Add((marker ? "SoftDeleteMarkerColumn = " : "LockCounterColumn = ") + SymbolDisplay.FormatLiteral(name, quote: true));
         }
         return string.Join(", ", initializers);
+    }
+
+    // D-118 (1), card P1.F20.7: the names go through as literals; Core checks them as identifiers when the model is built (SPO1003), and a
+    // name that was left out is the empty one, which is none.
+    private static string LegacyTypeExpression(AttributeData attribute)
+    {
+        string Literal(string? text) => SymbolDisplay.FormatLiteral(text ?? string.Empty, quote: true);
+        string Named(string name) => Literal(attribute.NamedArguments.FirstOrDefault(a => a.Key == name).Value.Value as string);
+        var column = Literal(attribute.ConstructorArguments.FirstOrDefault().Value as string);
+        return $"new {MetadataNamespace}.SpoLegacyTypeColumn({column}, {Named("TypeTable")}, {Named("IdColumn")}, {Named("NameColumn")})";
     }
 
     private static bool IsColumnIdentifier(string name) =>
@@ -1280,6 +1299,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             sb.AppendLine("        KeyGeneration = " + MetadataNamespace + ".SpoKeyGeneration.Database,");
         if (model.CompanyOwned)
             sb.AppendLine("        CompanyOwned = true,");
+        if (model.LegacyTypeExpression is not null)
+            sb.Append("        LegacyTypeColumn = ").Append(model.LegacyTypeExpression).AppendLine(",");
         if (model.SecurityRelevant)
             sb.AppendLine("        SecurityRelevant = true,");
         if (model.IsDataSubject)

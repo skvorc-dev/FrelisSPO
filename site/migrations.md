@@ -62,6 +62,45 @@ result.WriteFiles("Migrations");   // M0002_AddRank.cs, .sql and .snapshot.json:
 - The first snapshot: pass `null` for a database that has no tables, or export it once with `SpoModel.ExportSchemaSnapshot()`.
   A snapshot that cannot be read, or that holds a name that is not a valid identifier, is refused with `SPO1143`.
 
+## Declared column defaults
+
+A stored scalar field can declare the database default used by a fresh schema and by scaffolded migrations. Supply
+one expression for each provider your application uses. Model activation refuses a missing or invalid expression
+with `SPO1510`.
+
+```csharp
+[SpoField(1), SpoColumnDefault(Sqlite = "40 + 2", PostgreSql = "42", SqlServer = "42")]
+public int Score { get => field; set => SetPropertyValue(nameof(Score), ref field, value); }
+```
+
+The expression is trusted application code and is emitted in DDL. Keep it independent of user input. Use one scalar
+expression without statement separators, comments, line breaks or unbalanced quoting or parentheses. The database
+parses the expression when it runs the DDL. Choose an expression whose result fits the column's storage type.
+Review the expression when acknowledging the
+`SPO0199` analyzer warning. Projects that treat warnings as errors can acknowledge a reviewed declaration with a scoped `#pragma warning disable SPO0199`.
+
+A database default applies to inserts that omit the column. ObjectSpace uses the value supplied by an ordinary
+property. Use [`[SpoDatabaseValue]`](existing-databases.md#columns-filled-by-the-database) on SQLite or PostgreSQL to omit
+the column on insert and read the value back. For example, the following property receives the database's value after
+commit.
+
+```csharp
+private int score;
+
+[SpoField(1), SpoDatabaseValue(SpoDatabaseValueOn.Insert)]
+[SpoColumnDefault(Sqlite = "40 + 2", PostgreSql = "42")]
+public int Score => GetPropertyValue(nameof(Score), ref score);
+```
+
+Changing or removing a declared default changes future inserts. Existing values are preserved. When adding a field
+with a default, the migration also uses it for the existing rows. SQLite adds or changes an expression default on an
+existing table through the generated migration class, which reads the catalog and rebuilds supported tables. Its SQL
+preview describes the rebuild. SQLite refuses layouts it cannot preserve, including tables with triggers or
+`AUTOINCREMENT` keys. SQL Server looks up the column's current default constraint before removing or replacing it.
+
+`CheckOnly` reports a catalog mismatch as a warning with the table and column name. It leaves the database default
+unchanged.
+
 ## Check that the migrations build the model
 
 A new database is created from the model, but an upgrade builds the same schema from the migrations. The check that the two agree is

@@ -5,6 +5,8 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 
+using Frelis.SPO.Core.Sql;
+
 namespace Frelis.SPO.Provider.SQLite.Data;
 
 /// <summary>Writes a row into the parameters of a <see cref="SqliteCommand"/> by slot, in the stored formats of <see cref="SqliteValueConverter"/>.</summary>
@@ -47,6 +49,7 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
             parameter.ParameterName = name;
             parameter.SqliteType = TypeOf(column);
             command.Parameters.Add(parameter);
+            ParameterField.Bind(parameter, column);
             _parameters[slot] = parameter;
             _bound++;
         }
@@ -127,7 +130,8 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
-        if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
+        // A configured TextUtc column keeps its six-digit write format and microsecond check; another model reads it with that format.
+        if (_binding.Columns[slot] is { ExistingStorage: { } storage, DateTimeFormat: not SpoDateTimeFormat.TextUtc } existing)
         {
             parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
             return;

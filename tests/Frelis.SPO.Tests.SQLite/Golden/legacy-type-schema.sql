@@ -1,0 +1,2 @@
+CREATE TABLE "LtAsset" ("Id" BLOB NOT NULL, "Kind" INTEGER, "Code" TEXT NOT NULL, "Wheels" INTEGER, PRIMARY KEY ("Id"));
+CREATE TABLE "LtBuilding" ("Id" BLOB NOT NULL, "Floors" INTEGER, PRIMARY KEY ("Id"), CONSTRAINT "fk_LtBuilding_Id" FOREIGN KEY ("Id") REFERENCES "LtAsset" ("Id"))

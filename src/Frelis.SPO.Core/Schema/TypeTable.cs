@@ -52,6 +52,8 @@ internal static class TypeTable
             if (entity.Hierarchy is null && !withDerived.Contains(entity.Id))
                 continue;
             var root = entity.Hierarchy is { } hierarchy ? byId[hierarchy.RootId] : entity;
+            if (root.LegacyTypeColumn is not null)
+                continue; // card P1.F20.7: its classes have rows in the application's own type table
             rows.Add(new TypeRow(entity.Id.Value, entity.Hierarchy?.TypeName ?? entity.TypeName ?? Short(entity.ClrName), entity.ClrName, Short(root.ClrName)));
         }
         return rows;

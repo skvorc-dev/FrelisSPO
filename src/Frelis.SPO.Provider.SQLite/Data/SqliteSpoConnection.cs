@@ -166,7 +166,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         for (var i = 0; i < tables.Count; i++)
             if (string.Equals(tables[i].Name, name, StringComparison.OrdinalIgnoreCase))
                 return true;
-        var views = model.Views;
+        var views = model.ViewsToCheck;
         for (var i = 0; i < views.Count; i++)
             if (string.Equals(views[i].Name, name, StringComparison.OrdinalIgnoreCase))
                 return true;
@@ -848,12 +848,17 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         if (!cache)
             poisoned = true; // only application SQL (raw) is not cached: this connection is not reused
         if (cache && Pooled is not null)
-            return Pooled.Lease(statement.Text, transaction, statement.Parameters, SqliteDialect.Instance.ParameterMarker);
+        {
+            var leased = Pooled.Lease(statement.Text, transaction, statement.Parameters, SqliteDialect.Instance.ParameterMarker);
+            ParameterField.Bind(leased, statement.ParameterFields);
+            return leased;
+        }
         var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = statement.Text;
         for (var i = 0; i < statement.Parameters.Count; i++)
             command.Parameters.AddWithValue(SqliteDialect.Instance.ParameterMarker(i), statement.Parameters[i]);
+        ParameterField.Bind(command, statement.ParameterFields);
         return command;
     }
 }

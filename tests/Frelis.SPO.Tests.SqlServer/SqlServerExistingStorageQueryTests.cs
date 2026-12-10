@@ -1,0 +1,92 @@
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
+using Frelis.SPO.Provider.SqlServer.Data;
+using Frelis.SPO.Provider.SqlServer.Sql;
+using Xunit;
+
+namespace Frelis.SPO.Tests.SqlServer;
+
+/// <summary>Constants of a query against a mapped column keep their logical value; only a write is checked against the physical range (P1.CR.1b).</summary>
+public sealed class SqlServerExistingStorageQueryTests
+{
+    private static readonly SchemaTable Table = new("Stock",
+    [
+        new("Id", SpoStorageType.Int32, false),
+        new("Quantity", SpoStorageType.Int32, false) { ExistingStorage = new(ExistingColumnKind.Int16) },
+    ], ["Id"]);
+
+    private static SqlStatement Render(SpoComparisonOperator op, int value) =>
+        new SqlRenderer(new SqlServerDialect("dbo"), (column, v, table) => SqlServerValueConverter.ToStored(column, v, table))
+            .Select(new SpoQuery(Table, new SpoComparisonPredicate("Quantity", op, value), [], null, null, ["Id"]));
+
+    [Theory]
+    [InlineData(SpoComparisonOperator.LessThan, 30000)]
+    [InlineData(SpoComparisonOperator.LessThan, 40000)]
+    [InlineData(SpoComparisonOperator.GreaterThan, -40000)]
+    public void AComparisonConstantOutsideThePhysicalRangeIsNotARangeError(SpoComparisonOperator op, int value)
+    {
+        var statement = Render(op, value);
+
+        Assert.Equal(value, Convert.ToInt32(Assert.Single(statement.Parameters)));
+    }
+
+    [Fact]
+    public void AWrittenValueOutsideThePhysicalRangeIsStillRefused()
+    {
+        var column = Table.Columns[1];
+        var refusal = Assert.Throws<SpoValueException>(() => ExistingColumnValues.Write(40000, column, column.ExistingStorage!.Value, "Stock"));
+        Assert.Equal(SpoValueException.ValueOutsideColumnRangeCode, refusal.Code);
+    }
+
+    [Fact]
+    public void ANegatedSmallintColumnIsWidenedBeforeTheMinusSoTheMinimumCanBeNegated()
+    {
+        var renderer = new SqlRenderer(new SqlServerDialect("dbo"), (column, v, table) => SqlServerValueConverter.ToStored(column, v, table));
+        var negated = new SpoNegateValueExpression(new SpoColumnValueExpression("Quantity", SpoStorageType.Int32), SpoStorageType.Int32);
+        var statement = renderer.Select(new SpoQuery(Table, null, [], null, null, ["Quantity"]) { SelectExpressions = [negated] });
+
+        Assert.Contains("(-(CAST([Quantity] AS int)))", statement.Text, StringComparison.Ordinal);
+    }
+
+    private static readonly SchemaColumn Label = new("Label", SpoStorageType.String, false) { ExistingStorage = new(ExistingColumnKind.BoundedText, 24) };
+
+    [Fact]
+    public void AMappedKeyRefusesATrailingSpaceButAnOrdinaryColumnKeepsIt()
+    {
+        var refusal = Assert.Throws<SpoValueException>(() => SqlServerValueConverter.ToStored(Label, "A ", "Stock", 24));
+        Assert.Equal(SpoValueException.TextTrailingSpaceCode, refusal.Code);
+        Assert.Equal("A ", SqlServerValueConverter.ToStored(Label, "A ", "Stock", -24));
+        Assert.Equal("A", SqlServerValueConverter.ToStored(Label, "A", "Stock", 24));
+    }
+
+    [Fact]
+    public void ALookupTextLongerThanTheMappedColumnMatchesNothingInsteadOfFailing()
+    {
+        var table = new SchemaTable("Stock", [new("Id", SpoStorageType.Int32, false), Label], ["Id"]);
+        var renderer = new SqlRenderer(new SqlServerDialect("dbo"), (column, v, name) => SqlServerValueConverter.ToStored(column, v, name));
+        var longText = new string('x', 30);
+        var statement = renderer.Select(new SpoQuery(table, new SpoComparisonPredicate("Label", SpoComparisonOperator.Equal, longText), [], null, null, ["Id"]));
+
+        Assert.Equal(longText, Assert.Single(statement.Parameters));
+        Assert.Throws<SpoValueException>(() => SqlServerValueConverter.ToStored(Label, longText, "Stock", 24));
+    }
+
+    [Theory]
+    [InlineData("Variable", "Fixed")]
+    [InlineData("Fixed", "Variable")]
+    public void FixedAndVariableTextColumnsCompareTheSameInEitherOrder(string left, string right)
+    {
+        var table = new SchemaTable("Stock",
+        [
+            new("Id", SpoStorageType.Int32, false),
+            new("Variable", SpoStorageType.String, false) { ExistingStorage = new(ExistingColumnKind.BoundedText, 24) },
+            new("Fixed", SpoStorageType.String, false) { ExistingStorage = new(ExistingColumnKind.FixedText, 24) },
+        ], ["Id"]);
+        var renderer = new SqlRenderer(new SqlServerDialect("dbo"), (column, v, name) => SqlServerValueConverter.ToStored(column, v, name));
+        var statement = renderer.Select(new SpoQuery(table, new SpoColumnComparisonPredicate(left, SpoComparisonOperator.Equal, right), [], null, null, ["Id"]));
+
+        Assert.DoesNotContain("DATALENGTH", statement.Text, StringComparison.Ordinal);
+    }
+}

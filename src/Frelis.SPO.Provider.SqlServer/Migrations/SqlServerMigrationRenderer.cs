@@ -1,6 +1,7 @@
 using System.Globalization;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SqlServer.Data;
 using Frelis.SPO.Provider.SqlServer.Schema;
 using Frelis.SPO.Provider.SqlServer.Sql;
@@ -91,6 +92,15 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
                     (operation.Condition is null ? string.Empty : " WHERE " + dialect.RenderIndexCondition(operation.Condition))];
             case SpoMigrationOperationKind.CreateUniqueIndex:
                 return [CreateUniqueIndex(table, Index(operation), operation.KeyColumns, operation.Condition)];
+            case SpoMigrationOperationKind.ChangeColumnDefault:
+            {
+                var column = operation.Column!;
+                var expression = ColumnDefaultSql.ForMigration(column, "SQL Server", table);
+                var name = Q(SqlServerDialect.ConstraintName("df", table, [column.Name]));
+                var drop = DropColumnDefault(table, column.Name);
+                return expression is null ? [drop] :
+                    [drop, $"ALTER TABLE {T(table)} ADD CONSTRAINT {name} DEFAULT {ColumnDefaultSql.Parenthesized(expression)} FOR {Q(column.Name)}"];
+            }
             case SpoMigrationOperationKind.ChangeMaxLength:
                 return ChangeMaxLength(table, operation);
             case SpoMigrationOperationKind.DropIndex:
@@ -166,6 +176,19 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
         return quoted[1..^1];
     }
 
+    private string DropColumnDefault(string table, string column)
+    {
+        // Find the constraint on the actual column: SQL Server can assign its name, and a table rename can leave the old name in place.
+        var qualified = T(table);
+        var sql = "DECLARE @spo_default sysname, @spo_sql nvarchar(max); " +
+            "SELECT @spo_default = d.name FROM sys.default_constraints d JOIN sys.columns c " +
+            "ON c.object_id = d.parent_object_id AND c.column_id = d.parent_column_id " +
+            $"WHERE d.parent_object_id = OBJECT_ID(N'{qualified}', N'U') AND c.name = N'{Name(column)}'; " +
+            $"IF @spo_default IS NOT NULL BEGIN SET @spo_sql = N'ALTER TABLE {qualified} DROP CONSTRAINT ' + QUOTENAME(@spo_default); EXEC(@spo_sql); END";
+        // Keep the variables local to this operation when a script contains more than one change.
+        return "EXEC sys.sp_executesql N'" + sql.Replace("'", "''", StringComparison.Ordinal) + "'";
+    }
+
     private SchemaTable ToTable(SpoMigrationOperation operation)
     {
         var name = Table(operation.Table);
@@ -192,9 +215,11 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
         if (Frelis.SPO.Provider.SqlServer.Schema.SqlServerIndexSizes.IsText(schema))
             sql += " COLLATE " + SqlServerCollations.Of(schema);
         sql += column.IsNullable ? " NULL" : " NOT NULL";
-        if (column.DefaultValue is not null)
+        if (schema.DefaultExpression is not null || column.DefaultValue is not null)
         {
-            sql += $" CONSTRAINT {Q(SqlServerDialect.ConstraintName("df", table, [column.Name]))} DEFAULT {Literal(column, schema, table)}";
+            var value = schema.DefaultExpression is { } expression
+                ? ColumnDefaultSql.Parenthesized(expression) : Literal(column, schema, table);
+            sql += $" CONSTRAINT {Q(SqlServerDialect.ConstraintName("df", table, [column.Name]))} DEFAULT {value}";
             // Without it a nullable column would stay NULL in the existing rows, where the other providers fill the default in.
             if (column.IsNullable)
                 sql += " WITH VALUES";
@@ -330,6 +355,7 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
             MaxLength = column.MaxLength,
             Collation = column.Collation,
             CollationIgnoresCase = column.Collation is not null && column.CollationIgnoresCase,
+            DefaultExpression = ColumnDefaultSql.ForMigration(column, "SQL Server", table),
         };
         if (format is null)
             return schema;

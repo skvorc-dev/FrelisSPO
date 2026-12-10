@@ -7,6 +7,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -27,6 +28,7 @@ public partial class DvItem : SPOLiteObject<Guid>
     private int? doubled;
     [SpoField(5), SpoDatabaseValue(SpoDatabaseValueOn.InsertOrUpdate)] public int Touched => GetPropertyValue(nameof(Touched), ref touched);
     private int touched;
+    [SpoAlias] public bool IsDoubledBig => Doubled > 4;
 }
 
 /// <summary>A class whose database-filled column may stay empty, for a schema FrankenSPO creates.</summary>
@@ -36,6 +38,29 @@ public partial class DvNote : SPOBaseObject
     [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
     [SpoField(2), SpoMaxLength(20), SpoDatabaseValue(SpoDatabaseValueOn.InsertOrUpdate)] public string? Echo => GetPropertyValue(nameof(Echo), ref echo);
     private string? echo;
+}
+
+/// <summary>The root of a parent-table hierarchy whose derived class has a required column the database fills.</summary>
+[SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e2a")]
+public abstract partial class DvFilledDocument : SPOBaseObject
+{
+    [SpoField(1), SpoMaxLength(20)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+}
+
+[SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e2b"), SpoMapInheritance(SpoInheritance.ParentTable)]
+public sealed partial class DvFilledPlain : DvFilledDocument;
+
+/// <summary>A parent-table class with a required database-filled value: its column in the shared table is nullable.</summary>
+[SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e2c"), SpoMapInheritance(SpoInheritance.ParentTable)]
+public sealed partial class DvFilledStamped : DvFilledDocument
+{
+    [SpoField(2), SpoMaxLength(20), SpoDatabaseValue(SpoDatabaseValueOn.Insert)] public string Stamp => GetPropertyValue(nameof(Stamp), ref stamp);
+    private string stamp = "";
+}
+
+public sealed class DvFilledModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [DvFilledDocument.SpoMetadata, DvFilledPlain.SpoMetadata, DvFilledStamped.SpoMetadata];
 }
 
 public sealed class DvModule : ISpoModule
@@ -271,5 +296,48 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
         if (tenants)
             check.UseTenantMode();
         Db.OpenObjectSpace(check.Build(NewProvider()), SpoExecutionContext.Create(b => b.TenantId = tenants ? tenant : null)).Dispose();
+    }
+
+    [ConformanceFact]
+    public void AnAliasOfAReadBackValueIsNotifiedAfterTheValue()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 3);
+        var raised = new List<string?>();
+        item.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        space.CommitChanges();
+
+        Assert.True(item.IsDoubledBig);
+        var doubled = raised.IndexOf(nameof(DvItem.Doubled));
+        Assert.True(doubled >= 0);
+        Assert.True(raised.IndexOf(nameof(DvItem.IsDoubledBig)) > doubled);
+    }
+
+    [ConformanceFact]
+    public void ANullInARequiredDatabaseFilledDerivedColumnIsTheTypedErrorOnLoad()
+    {
+        var model = new SpoModelBuilder().AddModule<DvFilledModule>().Build(NewProvider());
+        Guid id;
+        using (var space = Open(model))
+        {
+            var plain = space.CreateObject<DvFilledPlain>();
+            plain.Number = "P-1";
+            space.CommitChanges();
+            id = plain.Id;
+        }
+        Db.Execute($"UPDATE \"DvFilledDocument\" SET \"spo_type\" = {Db.GuidLiteral(DvFilledStamped.SpoMetadata.Id.Value)} WHERE \"Id\" = {Db.GuidLiteral(id)}");
+
+        using (var space = Open(model))
+        {
+            var error = Assert.Throws<SpoValueException>(() => space.GetObjectByKey<DvFilledStamped>(new SpoKeyValue(id)));
+            Assert.Equal(SpoValueException.NullInNotNullCode, error.Code);
+        }
+        using (var space = Open(model))
+        {
+            var error = Assert.Throws<SpoValueException>(() => space.Query<DvFilledDocument>().ToList());
+            Assert.Equal(SpoValueException.NullInNotNullCode, error.Code);
+        }
     }
 }

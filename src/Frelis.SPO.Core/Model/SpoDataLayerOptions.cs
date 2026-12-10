@@ -560,15 +560,13 @@ public sealed class SpoDataLayerOptions
     /// <returns>These options, for chaining.</returns>
     /// <remarks>
     /// <para>
-    /// Redaction is decided per statement and fails closed: if any class the statement touches has a protected (personal or confidential)
-    /// field, a field excluded or masked in the audit, or is security relevant, or the statement touches a table of FrankenSPO's own (keys, audit
-    /// and the like), every string and binary value of it shows as <c>&lt;redacted&gt;</c>. In every statement binary values are redacted,
-    /// numbers, booleans, <c>Guid</c>, dates and enums are shown, and a string longer than 256 characters is cut. A value of raw SQL is redacted
-    /// unless it is wrapped in <c>SpoSql.Loggable</c>.
+    /// Each parameter is redacted using the field it reads or writes. Protected, audit-excluded, audit-masked and
+    /// security-relevant fields, binary values, and parameters without a field link show as <c>&lt;redacted&gt;</c>.
+    /// A raw SQL argument has an explicit per-value opt-in through <c>SpoSql.Loggable</c>.
     /// </para>
     /// <para>
-    /// Numbers, dates and <c>Guid</c>s are shown even for a sensitive class, and the strings of a class with nothing sensitive are shown as they
-    /// are, so treat the logs of such a layer as holding data. Meant for finding a fault, not for normal operation. Experimental (D-64).
+    /// Other field values are shown, with strings cut after 256 characters. Treat the logs of such a layer as holding data.
+    /// Experimental (D-64).
     /// </para>
     /// </remarks>
     public SpoDataLayerOptions LogParameterValues()

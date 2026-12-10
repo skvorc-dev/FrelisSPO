@@ -1,12 +1,14 @@
 using System.Globalization;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Sql;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Provider.SqlServer.Sql;
 
 namespace Frelis.SPO.Provider.SqlServer.Schema;
 
 /// <summary>A column as the catalog describes it, with its type in the text form the dialect renders in DDL.</summary>
-internal sealed record SqlServerActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition);
+internal sealed record SqlServerActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition, string? DefaultExpression = null);
 
 /// <summary>
 /// Compares a table of the model with what the catalog says about it (card P1.F12.5). Nothing here talks to the database, so every
@@ -45,7 +47,7 @@ internal static class SqlServerSchemaCheck
 
     /// <summary>The differences of one existing table, in model order: columns, then the key and the unique filters, then extra columns by name (CHK-01).</summary>
     public static void Collect(IReadOnlyDictionary<string, SqlServerActualColumn> actual, IReadOnlyList<ActualIndex> indexes, SchemaTable table,
-        SpoSchemaMode mode, List<SpoSchemaDifference> differences, SqlServerDialect dialect, IReadOnlyList<ActualForeignKey>? foreignKeys = null, ExistingColumnMap? bindings = null)
+        SpoSchemaMode mode, List<SpoSchemaDifference> differences, SqlServerDialect dialect, IReadOnlyList<ActualForeignKey>? foreignKeys = null, ExistingColumnMap? bindings = null, SpoTraceScope? trace = null)
     {
         var expected = new HashSet<string>(table.Columns.Select(c => c.Name), StringComparer.Ordinal);
         foreach (var column in table.Columns)
@@ -53,8 +55,12 @@ internal static class SqlServerSchemaCheck
             if (!actual.TryGetValue(column.Name, out var found))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingColumn, table.Name, column.Name));
             else
+            {
                 AcceptedColumnTypes.Check(ExistingColumnProvider.SqlServer, table, column, ExpectedType(table, column), found.Type,
                     found.NotNull == !column.IsNullable, differences, bindings);
+                if (mode == SpoSchemaMode.CheckOnly && trace is not null)
+                    ColumnDefaultSql.WarnIfDifferent(table, column, found.DefaultExpression, trace);
+            }
         }
 
         if (mode == SpoSchemaMode.CheckOnly)

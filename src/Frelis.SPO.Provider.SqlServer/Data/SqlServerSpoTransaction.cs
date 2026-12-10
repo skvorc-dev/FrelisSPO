@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SqlServer.Schema;
 
 namespace Frelis.SPO.Provider.SqlServer.Data;
@@ -140,6 +141,7 @@ internal sealed partial class SqlServerSpoTransaction(SqlTransaction inner, SqlS
                 var parameter = keyColumn.ExistingStorage is not null ? SqlServerParameters.Create(plan.KeyParameters[i], keyColumn, 0)
                     : new SqlParameter { ParameterName = plan.KeyParameters[i] };
                 command.Parameters.Add(parameter);
+                ParameterField.Bind(parameter, table.PrimaryKeyColumns[i]);
                 keyParameters[i] = parameter;
             }
             SqlParameter? versionParameter = null;
@@ -147,6 +149,8 @@ internal sealed partial class SqlServerSpoTransaction(SqlTransaction inner, SqlS
             {
                 versionParameter = new SqlParameter { ParameterName = vpName };
                 command.Parameters.Add(versionParameter);
+                if (plan.VersionColumn is { } linkedVersion)
+                    ParameterField.Bind(versionParameter, linkedVersion);
             }
             for (var i = 0; i < plan.CompanyParameters.Length; i++)
             {

@@ -25,6 +25,8 @@ internal sealed class CompiledModel
 
     public IReadOnlyList<EntityMetadata> Entities { get; }
 
+    internal string ProviderName { get; private init; } = string.Empty;
+
     /// <summary>The path to the data subject of each personal-data field, per class and field number (D-93); empty for a model without one.</summary>
     public IReadOnlyDictionary<(EntityId Entity, int Field), IReadOnlyList<int>> SubjectPaths { get; private init; } =
         ReadOnlyDictionary<(EntityId Entity, int Field), IReadOnlyList<int>>.Empty;
@@ -55,7 +57,14 @@ internal sealed class CompiledModel
             if (entity.TableName is not null)
                 RequireIdentifier(entity.TableName, provider.MaxIdentifierLength);
             foreach (var property in entity.Properties)
+            {
                 RequireIdentifier(property.ClrName, provider.MaxIdentifierLength);
+                if (property.ColumnDefault is { } declared)
+                    ColumnDefaultSql.ValidateModel(entity, property, declared, provider.Name);
+                if (property.ValueType?.Members.Any(static member => member.ColumnDefault is not null) == true)
+                    throw new SpoModelException(SpoModelException.ColumnDefaultInvalid,
+                        CoreMessages.ModelColumnDefaultInvalid(entity.ClrName, property.ClrName, provider.Name, missing: false));
+            }
         }
 
         RejectBrokenHierarchies(list);
@@ -71,6 +80,7 @@ internal sealed class CompiledModel
         return new CompiledModel(new ReadOnlyCollection<EntityMetadata>(list), provider.MaxIdentifierLength, provider.MaxParameters)
         {
             SubjectPaths = SubjectPathResolver.Resolve(list),
+            ProviderName = provider.Name,
         };
     }
 

@@ -104,13 +104,13 @@ internal static class SchemaBuilder
             {
                 if (typePending && property.Number < FrameworkFieldNumbers)
                 {
-                    AddTypeColumn(draft, formats);
+                    AddTypeColumn(draft, entity, formats, model.MaxIdentifierLength);
                     typePending = false;
                 }
-                AddProperty(draft, property, property.Number == IdFieldNumber ? rootEntity : entity, name, tenant, convention, formats, baseObject, model.MaxIdentifierLength, defaultCollation, forceNullable: false);
+                AddProperty(draft, property, property.Number == IdFieldNumber ? rootEntity : entity, name, tenant, convention, formats, baseObject, model.MaxIdentifierLength, defaultCollation, model.ProviderName, forceNullable: false);
             }
             if (typePending)
-                AddTypeColumn(draft, formats);
+                AddTypeColumn(draft, entity, formats, model.MaxIdentifierLength);
             // The key of every entity is its Id, field 1000001, stored by its TKey (D-110); there is no other key.
             var keyProperties = ordered.Where(p => p.Number == IdFieldNumber && p.ClrName == "Id").Take(1).ToArray();
             draft.PrimaryKey = keyProperties.Select(p => Identifier(PropertyColumns.Of(p, rootEntity, baseObject, convention), model.MaxIdentifierLength)).ToArray();
@@ -131,7 +131,7 @@ internal static class SchemaBuilder
                 continue;
             var draft = drafts[map.Own[i]];
             foreach (var property in entity.Properties.Where(p => IsOwn(entity, p)).OrderBy(p => p.Number))
-                AddProperty(draft, property, entity, draft.Name, tenant, convention, formats, baseObject, model.MaxIdentifierLength, defaultCollation, forceNullable: true);
+                AddProperty(draft, property, entity, draft.Name, tenant, convention, formats, baseObject, model.MaxIdentifierLength, defaultCollation, model.ProviderName, forceNullable: true);
         }
         var tables = new List<SchemaTable>(drafts.Count);
         var columnOfNumber = new List<Dictionary<int, string>>(drafts.Count); // per table: field number -> column name, for the foreign keys
@@ -143,7 +143,9 @@ internal static class SchemaBuilder
                 var hash = Identifier(searchable + SearchSuffix, model.MaxIdentifierLength);
                 if (!draft.ColumnNames.Add(hash))
                     throw new SpoModelException(SpoModelException.DuplicateColumnName, CoreMessages.ModelDuplicateColumnName(draft.Name, hash));
-                draft.Columns.Add(new SchemaColumn(hash, SpoStorageType.Binary, true, formats.Guid) { MaxLength = SearchHashLength, SearchOf = searchable });
+                var source = draft.Columns.Single(column => column.Name == searchable);
+                draft.Columns.Add(ParameterField.Copy(new SchemaColumn(hash, SpoStorageType.Binary, true, formats.Guid)
+                    { MaxLength = SearchHashLength, SearchOf = searchable }, source, activating: true));
             }
             if (draft.Columns.Count > model.MaxParameters)
                 throw new SpoModelException(SpoModelException.TooManyColumns, CoreMessages.ModelTooManyColumns(draft.Name, model.MaxParameters));
@@ -228,16 +230,20 @@ internal static class SchemaBuilder
         /// <summary>The roots that have at least one derived class in the model: only their tables get the type column.</summary>
         public HashSet<EntityId> RootsWithDerived(IReadOnlyList<EntityMetadata> entities) =>
             [.. entities.Where(static e => e.Hierarchy is not null).Select(static e => e.Hierarchy!.RootId),
-                .. entities.Where(static e => e.HasTypeColumnAlways).Select(static e => e.Id)];
+                .. entities.Where(static e => e.HasTypeColumnAlways).Select(static e => e.Id),
+                // Card P1.F20.7: a root with a legacy type column reads and writes it also before it has a derived class.
+                .. entities.Where(static e => e.Hierarchy is null && e.LegacyTypeColumn is not null).Select(static e => e.Id)];
+
     }
 
     // Only an int or a long key can be generated; the generator refuses any other (SPO0182), so this is for hand-written metadata.
     private static void MarkGenerated(TableDraft draft, string column, PropertyMetadata key)
     {
         var at = draft.Columns.FindIndex(c => c.Name == column);
-        if (draft.Columns[at].StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64))
+        var stored = draft.Columns[at];
+        if (stored.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64))
             Unsupported(key);
-        draft.Columns[at] = draft.Columns[at] with { IsGenerated = true };
+        draft.Columns[at] = ParameterField.Copy(stored with { IsGenerated = true }, stored, activating: true);
     }
 
     // The property is declared by this class, not by one of its parents or base classes.
@@ -245,11 +251,30 @@ internal static class SchemaBuilder
         entity.Hierarchy is not { } hierarchy || !hierarchy.ParentFieldNumbers.Contains(property.Number);
 
     // D-84: the type column holds the entity ID of the concrete class; not null, indexed (the index joins the table's indexes in WithConstraints).
-    private static void AddTypeColumn(TableDraft draft, SpoStorageFormats formats)
+    private static void AddTypeColumn(TableDraft draft, EntityMetadata root, SpoStorageFormats formats, int maxLength)
     {
+        if (root.LegacyTypeColumn is { } legacy)
+        {
+            AddLegacyTypeColumn(draft, legacy, maxLength);
+            return;
+        }
         draft.ColumnNames.Add(TypeColumn);
         draft.Numbers[BaseFieldNumbers.SpoType] = TypeColumn;
         draft.Columns.Add(new SchemaColumn(TypeColumn, SpoStorageType.Guid, false, formats.Guid));
+    }
+
+    // Card P1.F20.7: the application's own integer column; nullable, since a row written before the first derived class holds NULL, and with no
+    // index of FrankenSPO's. The four names are checked here, whether the attribute or hand-written metadata gave them.
+    private static void AddLegacyTypeColumn(TableDraft draft, SpoLegacyTypeColumn legacy, int maxLength)
+    {
+        var column = Identifier(legacy.Column, maxLength);
+        Identifier(legacy.TypeTable, maxLength);
+        var (id, name) = (Identifier(legacy.IdColumn, maxLength), Identifier(legacy.NameColumn, maxLength));
+        if (string.Equals(id, name, StringComparison.OrdinalIgnoreCase))
+            throw new SpoModelException(SpoModelException.DuplicateColumnName, CoreMessages.ModelDuplicateColumnName(legacy.TypeTable, name));
+        if (!draft.ColumnNames.Add(column))
+            throw new SpoModelException(SpoModelException.DuplicateColumnName, CoreMessages.ModelDuplicateColumnName(draft.Name, column));
+        draft.Columns.Add(new SchemaColumn(column, SpoStorageType.Int32, true) { IsLegacyType = true });
     }
 
     /// <summary>The name of the type column of a root table that has derived classes (D-84); fixed, like the name of the migration history table.</summary>
@@ -262,22 +287,22 @@ internal static class SchemaBuilder
     internal const int SearchHashLength = 32;
 
     private static void AddProperty(TableDraft draft, PropertyMetadata property, EntityMetadata entity, string tableName, string? tenant, SpoNamingConvention convention,
-        SpoStorageFormats formats, SpoBaseObjectOptions baseObject, int maxLength, (string Name, bool IgnoreCase)? defaultCollation, bool forceNullable)
+        SpoStorageFormats formats, SpoBaseObjectOptions baseObject, int maxLength, (string Name, bool IgnoreCase)? defaultCollation, string providerName, bool forceNullable)
     {
         // Card P1.F2b.11: a complex value type has no column of its own; each member has one, nullable throughout when the property is.
         if (property.ValueType is not null)
         {
             foreach (var (member, number, name) in PropertyColumns.MembersOf(property, entity, baseObject, convention))
-                AddColumn(draft, member, number, Identifier(name, maxLength), property, entity, tableName, tenant, formats, baseObject, defaultCollation, forceNullable || property.IsNullable);
+                AddColumn(draft, member, number, Identifier(name, maxLength), property, entity, tableName, tenant, formats, baseObject, defaultCollation, providerName, forceNullable || property.IsNullable);
             return;
         }
         AddColumn(draft, property, property.Number, Identifier(PropertyColumns.Of(property, entity, baseObject, convention), maxLength), property, entity, tableName, tenant,
-            formats, baseObject, defaultCollation, forceNullable);
+            formats, baseObject, defaultCollation, providerName, forceNullable);
     }
 
     // One column of a table: of a property, or of a member of the complex value type that the property <paramref name="owner"/> holds.
     private static void AddColumn(TableDraft draft, PropertyMetadata property, int number, string column, PropertyMetadata owner, EntityMetadata entity, string tableName,
-        string? tenant, SpoStorageFormats formats, SpoBaseObjectOptions baseObject, (string Name, bool IgnoreCase)? defaultCollation, bool forceNullable)
+        string? tenant, SpoStorageFormats formats, SpoBaseObjectOptions baseObject, (string Name, bool IgnoreCase)? defaultCollation, string providerName, bool forceNullable)
     {
         if (tenant is not null && string.Equals(column, tenant, StringComparison.OrdinalIgnoreCase))
             throw new SpoModelException(SpoModelException.TenantColumnReserved, CoreMessages.ModelTenantColumnReserved(entity.ClrName, owner.ClrName, tenant));
@@ -289,7 +314,8 @@ internal static class SchemaBuilder
         // type and carries none of the type's formats, sizes or collation.
         if (property.IsProtected)
         {
-            draft.Columns.Add(new SchemaColumn(column, SpoStorageType.Binary, forceNullable || property.IsNullable, formats.Guid));
+            draft.Columns.Add(ParameterField.Link(new SchemaColumn(column, SpoStorageType.Binary, forceNullable || property.IsNullable, formats.Guid),
+                property, owner, entity));
             if (property.Protection is { Searchable: true })
                 draft.Searchable.Add(column);
             return;
@@ -297,13 +323,13 @@ internal static class SchemaBuilder
         // D-135: the column of a legacy delete marker is a nullable integer, whatever the property (the bool IsDeleted) says.
         if (number == BaseFieldNumbers.IsDeleted && PropertyColumns.DeleteMarkerOf(entity, baseObject) is not null)
         {
-            draft.Columns.Add(new SchemaColumn(column, SpoStorageType.Int32, true) { IsDeleteMarker = true });
+            draft.Columns.Add(ParameterField.Link(new SchemaColumn(column, SpoStorageType.Int32, true) { IsDeleteMarker = true }, property, owner, entity));
             return;
         }
         // D-135: so is the column of a legacy lock counter, whose property is the long Version.
         if (number == BaseFieldNumbers.Version && PropertyColumns.LockCounterOf(entity, baseObject) is not null)
         {
-            draft.Columns.Add(new SchemaColumn(column, SpoStorageType.Int32, true) { IsLockCounter = true });
+            draft.Columns.Add(ParameterField.Link(new SchemaColumn(column, SpoStorageType.Int32, true) { IsLockCounter = true }, property, owner, entity));
             return;
         }
         var storageType = StorageTypeOf(property);
@@ -314,7 +340,7 @@ internal static class SchemaBuilder
         var effectiveDefault = property.ClrType == typeof(string) && property.ReferencedType is null && property.EnumUnderlyingType is null
             ? defaultCollation
             : null;
-        draft.Columns.Add(new SchemaColumn(column, storageType, legacyAuditTime || forceNullable || property.IsNullable, formats.Guid, formats.DateTimeOffset,
+        draft.Columns.Add(ParameterField.Link(new SchemaColumn(column, storageType, legacyAuditTime || forceNullable || property.IsNullable, formats.Guid, formats.DateTimeOffset,
             formats.DateTime, enumFormat, enumFormat.IsText() ? StoredEnumNames(property, enumFormat) : null)
         {
             DecimalFormat = storageType == SpoStorageType.Decimal ? DecimalFormatOf(formats, property, entity) : SpoDecimalFormat.Text,
@@ -330,10 +356,12 @@ internal static class SchemaBuilder
             CollationIgnoresCase = declaredCollation is not null ? property.CollationIgnoresCase : effectiveDefault?.IgnoreCase ?? false,
             IsLegacyAuditTime = legacyAuditTime,
             IsDatabaseFilled = property.DatabaseValue is not null,
+            DeclaredDefault = property.ColumnDefault,
+            DefaultExpression = property.ColumnDefault?.ForProvider(providerName)?.Trim(),
             AcceptsExistingType = (!BaseFieldNumbers.IsSystem(number) || number == BaseFieldNumbers.Id)
                 && property.EnumUnderlyingType is null
                 && (property.ReferencedType is not null || property.ClrType != typeof(short) && property.ClrType != typeof(byte)),
-        });
+        }, property, owner, entity));
     }
 
     // The columns a reference to the table refers to: the unique key ([tenant,] company, key) of a company-owned table, else its primary key.
@@ -397,8 +425,8 @@ internal static class SchemaBuilder
                 var lead = LeadOf(tables[i]);
                 var hidden = lead.Select(column => tables[i].Columns.First(c => c.Name == column));
                 var table = new SchemaTable(name,
-                    [.. hidden, firstKey with { Name = firstColumn, IsNullable = false, IsGenerated = false },
-                        secondKey with { Name = secondColumn, IsNullable = false, IsGenerated = false }],
+                    [.. hidden, ParameterField.Copy(firstKey with { Name = firstColumn, IsNullable = false, IsGenerated = false }, firstKey, activating: true),
+                        ParameterField.Copy(secondKey with { Name = secondColumn, IsNullable = false, IsGenerated = false }, secondKey, activating: true)],
                     [.. lead, firstColumn, secondColumn])
                 {
                     TenantColumn = tenant,
@@ -574,7 +602,7 @@ internal static class SchemaBuilder
             result.Add(foreignKeys[t].Count == 0 && indexes[t].Count == 0
                 ? tables[t]
                 : new SchemaTable(tables[t].Name,
-                    length is null ? tables[t].Columns : tables[t].Columns.Select(c => length.TryGetValue(c.Name, out var l) ? c with { MaxLength = l } : c),
+                    length is null ? tables[t].Columns : tables[t].Columns.Select(c => length.TryGetValue(c.Name, out var l) ? ParameterField.Copy(c with { MaxLength = l }, c, activating: true) : c),
                     tables[t].PrimaryKey)
                 {
                     ForeignKeys = foreignKeys[t],
@@ -710,7 +738,7 @@ internal static class SchemaBuilder
     }
 
     // Stored names are the member names with a lower-case first letter (D-50). Two members that would store the same name fail the model.
-    private static IReadOnlyList<SpoEnumMember> StoredEnumNames(PropertyMetadata property, SpoEnumFormat format)
+    internal static IReadOnlyList<SpoEnumMember> StoredEnumNames(PropertyMetadata property, SpoEnumFormat format)
     {
         var members = property.EnumMembers ?? Array.Empty<SpoEnumMember>();
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -767,8 +795,8 @@ internal static class SchemaBuilder
             if (!names.Add(name))
                 throw new SpoModelException(SpoModelException.DuplicateTableName, CoreMessages.ModelDuplicateTableName(name));
 
-            foreach (var property in view.Properties)
-                _ = ViewColumn(property.Name, convention, maxLength);
+            for (var i = 0; i < view.Properties.Count; i++)
+                _ = ViewColumn(view, i, convention, maxLength);
         }
     }
 
@@ -777,12 +805,21 @@ internal static class SchemaBuilder
     {
         var shortName = view.ClrName[(view.ClrName.LastIndexOf('.') + 1)..];
         var inner = view.Name ?? ((view.ViewPrefix ?? "v_") + NameConversion.Apply(shortName, convention));
+        if (view.IsExisting)
+            return QualifiedName.Of(view.Schema is { } schema ? Identifier(schema, maxLength) : null, Identifier(inner, maxLength));
         return Identifier((tablePrefix ?? string.Empty) + inner, maxLength);
     }
 
     /// <summary>The column of a view property, named as every other column is (card P1.F19.2).</summary>
     internal static string ViewColumn(string property, SpoNamingConvention convention, int maxLength) =>
         Identifier(NameConversion.Apply(property, convention), maxLength);
+
+    internal static string ViewColumn(ViewMetadata view, int slot, SpoNamingConvention convention, int maxLength)
+    {
+        if (view.IsExisting && (slot == 0 ? view.IdColumn : view.ColumnNames[slot]) is { } name)
+            return Identifier(name, maxLength);
+        return ViewColumn(view.Properties[slot].Name, convention, maxLength);
+    }
 
     private static string TableNameOf(EntityMetadata entity, SpoNamingConvention convention, int maxLength, string? tablePrefix, bool requireTablePrefix)
     {

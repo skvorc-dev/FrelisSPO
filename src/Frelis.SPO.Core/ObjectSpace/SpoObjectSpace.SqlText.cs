@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Query;
-using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Resources;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Sql;
@@ -36,13 +35,13 @@ internal sealed partial class SpoObjectSpace
                     || info.HasRowAccess);
             var statement = renderers.Renderer.Select(typed ? rowScope.Rows(query) : rowScope.Query(query));
             var parameters = new SpoSqlTextParameter[statement.Parameters.Count];
-            var shows = includeValues && model.Redaction!.ShowsText(info.Metadata.ClrName, statement.Text); // Safe: refused above without a redaction
+            var redaction = includeValues ? model.Redaction : null;
             for (var i = 0; i < parameters.Length; i++)
             {
                 var stored = statement.Parameters[i];
                 parameters[i] = new SpoSqlTextParameter(dialect.ParameterMarker(i), renderers.ParameterType(stored))
                 {
-                    Value = includeValues ? ValueRedaction.Show(stored is IBoundValue bound ? bound.Value : stored, shows, raw: false, dialect) : null,
+                    Value = redaction?.ShowParameter(stored is IBoundValue bound ? bound.Value : stored, statement.FieldAt(i)),
                 };
             }
             return new SpoSqlText(statement.Text, parameters);

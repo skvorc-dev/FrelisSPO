@@ -156,7 +156,7 @@ internal sealed class EntityInfo
         // Card P1.F2b.6b: a class of a hierarchy reads its rows through the generated row code too, dispatched per row on the type column; it
         // still writes on the boxed way. Card P1.F2b.10: in tenant mode too (the hidden column has no slot); a company-owned class stays boxed,
         // as outside a hierarchy.
-        HasHierarchyRows = levels is not null && Protected.Length == 0 && table.CompanyColumn is null && table.ReadAs is not null && rowSlots is not null && KeyColumns.Count == 1
+        HasHierarchyRows = levels is not null && !HasLegacyTypeColumn(levels) && Protected.Length == 0 && table.CompanyColumn is null && table.ReadAs is not null && rowSlots is not null && KeyColumns.Count == 1
             && KeyColumns[0] >= 0 && rowSlots[KeyColumns[0]] == 0 && rowSlots.All(s => s >= 0);
         if (HasHierarchyRows)
             SlotCount = rowSlots!.Length == 0 ? 0 : rowSlots.Max() + 1;
@@ -172,7 +172,8 @@ internal sealed class EntityInfo
     /// <param name="types">The entity ids a read of the class keeps (the class and its descendants), or null for a root, whose reads keep every row.</param>
     /// <param name="descendantTables">The own tables of the classes below this one that its chain does not have (card P1.F2b.6).</param>
     internal static EntityInfo ForHierarchy(EntityMetadata metadata, EntityMetadata root, IReadOnlyList<(SchemaTable Table, IReadOnlyList<int> Numbers)> levels,
-        SpoBaseObjectOptions baseObject, SpoNamingConvention convention, IReadOnlyList<Guid>? types, IReadOnlyList<SchemaTable> descendantTables)
+        SpoBaseObjectOptions baseObject, SpoNamingConvention convention, IReadOnlyList<Guid>? types, IReadOnlyList<SchemaTable> descendantTables,
+        SpoLegacyTypeIds? legacyTypes = null)
     {
         var combined = new List<SchemaColumn>();
         var memberColumns = MemberColumns(metadata, root, baseObject, convention);
@@ -187,7 +188,7 @@ internal sealed class EntityInfo
             {
                 columns[j] = -1;
                 var column = table.Columns[j];
-                if (l == 0 && string.Equals(column.Name, SchemaBuilder.TypeColumn, StringComparison.Ordinal))
+                if (l == 0 && (legacyTypes is null ? string.Equals(column.Name, SchemaBuilder.TypeColumn, StringComparison.Ordinal) : column.IsLegacyType))
                 {
                     typeColumn = j;
                     continue;
@@ -221,9 +222,10 @@ internal sealed class EntityInfo
             // Card P1.F2b.5: reads go to the root's table with every column, and a derived class's reads keep its own rows only. Card
             // P1.F2b.6: with own tables in the chain or below it, to the root joined with them.
             ReadAs = ReadShape(rootTable, [.. levels.Skip(1).Select(static l => l.Table)], descendantTables) ?? rootTable,
-            TypeFilter = types is null ? null : new SpoTypePredicate(SchemaBuilder.TypeColumn, types),
+            TypeFilter = types is null ? null
+                : new SpoTypePredicate(rootTable.Columns[built[0].TypeColumn].Name, types) { Ids = legacyTypes },
         };
-        return new EntityInfo(metadata, view, baseObject, convention, root, built);
+        return new EntityInfo(metadata, view, baseObject, convention, root, built) { LegacyTypes = legacyTypes };
     }
 
     // The table a read of the class goes to when own tables are involved: every column of the root (the type too), then each other table's
@@ -510,6 +512,13 @@ internal sealed class EntityInfo
     public bool HasHierarchyRows { get; }
 
     /// <summary>The position of the type column in the select list of a read of this hierarchy class.</summary>
+    public SpoLegacyTypeIds? LegacyTypes { get; private init; }
+
+    /// <summary>What the type column of a row of this concrete class holds: its entity id, or the id the database's type table gives it (card P1.F20.7).</summary>
+    public object TypeValue => LegacyTypes is { } ids ? ids.WriteId(Metadata.Id.Value) : Metadata.Id.Value;
+
+    private static bool HasLegacyTypeColumn(IReadOnlyList<StorageLevel> levels) => levels[0].TypeColumn >= 0 && levels[0].Table.Columns[levels[0].TypeColumn].IsLegacyType;
+
     public int TypePosition => Levels![0].TypeColumn; // Safe: only asked for a class with levels; the read lists the root's columns first.
 
     private sealed record TypedHierarchyBinding(object Identity, SpoRowTable Query, SpoRowTable Keyed);

@@ -211,6 +211,43 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
         Assert.DoesNotContain("1767225600", refusal.Message, StringComparison.Ordinal);
     }
 
+    [ConformanceFact]
+    public async Task ConfiguredTextUtcKeepsItsSixDigitWriteFormatOnAnExistingTextColumn()
+    {
+        if (!Sqlite)
+            return;
+        var shape = Shape(1);
+        Create(shape);
+        AddRaw(shape);
+        var formats = new SpoStorageFormats { DateTime = SpoDateTimeFormat.TextUtc };
+        Guid written;
+        using (var write = Open(Builder(SpoSchemaMode.CheckOnly).UseStorageFormats(formats).Build(NewProvider())))
+        {
+            var row = write.CreateObject<ExistingColumnRecord>();
+            (row.Label, row.Count, row.Total, row.Enabled, row.Stamp, row.Balance, row.Token) = ("new", 1, 2L, true, Midnight, 1m, Token);
+            await write.CommitChangesAsync();
+            written = row.Id;
+        }
+
+        Assert.Equal("2026-01-01T00:00:00.000000Z", Db.Scalar($"""SELECT "Stamp" FROM "ExistingColumnRecord" WHERE "Id" = {Db.GuidLiteral(written)}"""));
+        // A model that creates its own schema reads the column with the configured six-digit format.
+        using var read = Open(Builder(SpoSchemaMode.CreateOrCheck).UseStorageFormats(formats).Build(NewProvider()));
+        Assert.Equal(Midnight, read.GetObjectByKey<ExistingColumnRecord>(written)!.Stamp);
+    }
+
+    [ConformanceFact]
+    public void ALongKeyListOnAnExistingIntegerColumnGoesAsOneJsonParameter()
+    {
+        if (!Sqlite)
+            return;
+        var shape = Shape(0);
+        Create(shape);
+        AddRaw(shape);
+        using var read = Open(Builder(SpoSchemaMode.CheckOnly).Build(NewProvider()));
+        var keys = Enumerable.Range(0, 40_000).Select(i => (long)i + 32_767L).ToList();
+        Assert.Equal(RawId, read.Query<ExistingColumnRecord>().Single(row => keys.Contains(row.Total)).Id);
+    }
+
     protected async Task CheckSqliteSharedModel(ProviderDatabase other)
     {
         Create(Shape(0), Db);

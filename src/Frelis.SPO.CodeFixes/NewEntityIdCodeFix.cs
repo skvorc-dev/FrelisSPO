@@ -56,6 +56,12 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
             && Guid.TryParse(text, out var parsed) ? (Guid?)parsed : null;
         var typeName = entity.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
         var assembly = entity.ContainingAssembly.Name;
+        // An invalid or missing source ID retires the one active record of the class; several of them are ambiguous, so no action.
+        var retiring = oldId is not null ? null : registry?.Registry.Records.Items.OfType<EntityIdRecord>()
+            .Where(entry => entry.Status == IdRecordStatus.Active && entry.Class == typeName && entry.Assembly == assembly).ToArray();
+        if (retiring is { Length: > 1 })
+            return;
+        var retiringId = retiring is { Length: 1 } ? retiring[0].Id : null;
         var title = CodeFixMessages.Get("NewEntityId");
         context.RegisterCodeFix(CodeAction.Create(title, _ =>
         {
@@ -75,7 +81,7 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
                 var records = registry.Registry.Records.Items.Select(record =>
                     record is EntityIdRecord entry && entry.Status == IdRecordStatus.Active
                         && entry.Class == typeName && entry.Assembly == assembly
-                        && Guid.TryParse(entry.Id, out var existing) && existing == oldId
+                        && (retiringId is not null ? entry.Id == retiringId : Guid.TryParse(entry.Id, out var existing) && existing == oldId)
                         ? entry with { Status = IdRecordStatus.Retired }
                         : record).ToList();
                 records.Add(new EntityIdRecord(id, typeName, assembly, IdRecordStatus.Active, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));

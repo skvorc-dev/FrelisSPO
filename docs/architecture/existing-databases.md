@@ -3,7 +3,7 @@
 **Status: specified** for the 10.0 target. Available today: `CheckOnly`, column and table name mapping, stored-format
 choices, the connection-opened hook, adoption of an existing database by the migration runner, and (experimental) an
 ObjectSpace on the application's connection, database-generated keys, legacy delete marker, lock counter and audit
-columns, database-filled columns, tables in other schemas, and raw SQL. The remaining legacy forms and scaffolding are planned.
+columns, database-filled columns, integer type columns, tables in other schemas, and raw SQL. The remaining legacy forms and scaffolding are planned.
 
 How an application puts Frelis SPO onto a database that something else created, possibly while that other data layer
 still writes to it. The user guide is
@@ -122,17 +122,39 @@ A link table containing only the two endpoint keys and any scope columns can use
 A table that has its own key, marker, counter or application fields is an explicit entity with two references.
 Its rows follow the usual check, adoption and write rules for that entity.
 
+## Existing type column — Experimental (card P1.F20.7)
+
+`[SpoLegacyTypeColumn(column, TypeTable = …, IdColumn = …, NameColumn = …)]` on the root of a hierarchy: no `spo_type`
+column is created for it. The root table's 32-bit integer column holds the id that the application's own type table
+gives the class's type name (`[SpoTypeName]`, else the full class name). The ids are read when a database is activated
+and belong to the data layer; they are bound as parameters. NULL means the root class; an id of no class of the model is
+`SpoObjectSpaceException` (`SPO1188`).
+
+A class without a row is a schema difference under `CheckOnly` and `RequireCurrent`; `Migrate` and `CreateOrCheck` add
+it, with the id from the table's own generator. A table without one is `SPO1508`. FrankenSPO never creates or alters the
+type table and never changes or deletes a row of it.
+
+Limits: not with a data subject or a protected property, and type names are unique within a hierarchy (`SPO1509`). One
+model that is not behind data layers can be used with only one numbering. Such a hierarchy is read and written the boxed
+way. The type table has no schema name of its own. Proven on SQLite; the PostgreSQL tests have not run against a server
+yet, and SQL Server cannot add a type row.
+
+## Application-owned views — Experimental
+
+An existing view exposes a single unique, non-null ID column and can use explicit column names. The model binds it as
+a read-only query source and verifies its catalog shape in each schema mode. Owned-view DDL and migration snapshots
+exclude it. PostgreSQL and SQL Server resolve an explicit schema. In tenant or company mode the view exposes the
+corresponding scope columns and the model applies the same filters to those columns. The application owns isolation
+inside the view definition. See the [view guide](../../site/views.md#map-a-view-owned-by-the-application).
+
 ## Additional mapping designs
 
 A fixed set, for the inherited system properties only. There is no general way to remap how a system field is stored.
-Mapping a hierarchy onto an existing integer type column remains planned.
 
 | Feature | Design |
 |---|---|
-| An existing type column | An existing integer type column can carry inheritance; its type ids are kept per data layer and bound as parameters |
 | Existing column types | CheckOnly and migration adoption bind each ordinary field to one fixed catalog type. See the [accepted types](../../site/existing-databases.md#accepted-types-for-existing-columns). |
 | Existing link tables | Mapped as many-to-many associations |
-| An existing view | A view class may map a view that Frelis SPO never changes; in tenant or company mode a view without those columns is refused |
 
 Every name taken from the application (marker and counter columns, schema names, view names) is validated as an
 identifier before any SQL. The planned side-by-side suite will compare both applications against one database.

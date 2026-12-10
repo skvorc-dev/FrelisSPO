@@ -78,12 +78,14 @@ internal static class SqlServerMigrationRunner
             var existing = SqlServerSchemaInitializer.TableNames(dialect, connection, transaction);
             if (existing.Count == 0)
             {
+                SqlServerSchemaInitializer.CheckExistingViewsCore(connection, transaction, model, dialect, async: false, default).GetAwaiter().GetResult();
                 SqlServerSchemaInitializer.CreateStampedIn(dialect, connection, transaction, model, history);
                 Commit(connection, transaction, history, applied, dialect);
                 return;
             }
             if (!existing.Contains(history.TableName))
             {
+                SqlServerSchemaInitializer.CheckExistingViewsCore(connection, transaction, model, dialect, async: false, default).GetAwaiter().GetResult();
                 // Tables but no history: adopt at the declared baselines, under the lock and in this transaction (migrations.md, Baseline and adoption).
                 if (history.Baselines.Count == 0)
                     throw new SpoMigrationStateException(SpoMigrationStateKind.NotUnderMigrations, history.TableName);

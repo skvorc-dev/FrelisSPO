@@ -31,6 +31,17 @@ public sealed class LoggerEventTests
     [Fact]
     public void TheGoldenListEqualsTheIdsAndNamesInCode() => CompareGolden();
 
+    [Fact]
+    public void ADeclaredDefaultDifferenceIsLoggedAsADiagnosticsWarning()
+    {
+        var capture = new LogCapture();
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(capture));
+        new SpoLoggerTrace(factory).Message(SpoTraceEvent.ColumnDefaultDiffers, "The default on Item.Score differs.");
+
+        var warning = Assert.Single(capture.Lines);
+        Assert.Equal((2700, LogLevel.Warning, "Frelis.SPO.Diagnostics"), (warning.Id.Id, warning.Level, warning.Category));
+    }
+
     private static void CompareGolden([CallerFilePath] string source = "")
     {
         // A change to an id or a name fails here: update EventIds.golden.txt with a public API compatibility note (ids are never reused).

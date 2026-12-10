@@ -97,6 +97,7 @@ internal static class SqlServerSchemaInitializer
                     existing = await RecheckTableNamesCore(connection, transaction, dialect, createIfEmpty: false, owned, async, cancellationToken);
                 if (mode == SpoSchemaMode.RequireCurrent)
                 {
+                    await CheckExistingViewsCore(connection, transaction, model, dialect, async, cancellationToken);
                     // MG-03: the history rows only; no model table is read (migrations.md, schema modes).
                     var history = model.History ?? throw new InvalidOperationException("The model has no migration history to check.");
                     var historyExists = existing.Contains(history.TableName);
@@ -107,6 +108,7 @@ internal static class SqlServerSchemaInitializer
                 }
                 else if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
                 {
+                    await CheckExistingViewsCore(connection, transaction, model, dialect, async, cancellationToken);
                     if (catalogSettingsApplied)
                     {
                         await SetDeadlockPriorityCore(connection, transaction, low: false, async, cancellationToken, previousLockTimeout);
@@ -132,8 +134,8 @@ internal static class SqlServerSchemaInitializer
                 else
                 {
                     var differences = await DifferencesCore(connection, transaction, model.Tables, existing, mode, dialect, async, cancellationToken,
-                        SchemaForeignKeyCheck.Applies(model, mode), bindings);
-                    await CollectViewsCore(connection, transaction, model.Views, dialect, differences, async, cancellationToken);
+                        SchemaForeignKeyCheck.Applies(model, mode), bindings, trace);
+                    await CollectViewsCore(connection, transaction, model.ViewsToCheck, dialect, differences, async, cancellationToken);
                     if (differences.Count > 0)
                     {
                         foreach (var (table, column) in model.SoftDeleteStillIn(differences))
@@ -292,7 +294,7 @@ internal static class SqlServerSchemaInitializer
 
     /// <summary>Every difference between the model's tables and the schema, in model order; one catalog read for the columns and, in <c>CheckOnly</c>, one for the indexes.</summary>
     internal static async Task<List<SpoSchemaDifference>> DifferencesCore(SqlConnection connection, SqlTransaction? transaction, IReadOnlyList<SchemaTable> tables,
-        HashSet<string> existing, SpoSchemaMode mode, SqlServerDialect dialect, bool async, CancellationToken cancellationToken, bool foreignKeys = false, ExistingColumnMap? bindings = null)
+        HashSet<string> existing, SpoSchemaMode mode, SqlServerDialect dialect, bool async, CancellationToken cancellationToken, bool foreignKeys = false, ExistingColumnMap? bindings = null, SpoTraceScope? trace = null)
     {
         var present = tables.Where(t => existing.Contains(t.Name)).Select(t => t.Name).ToList();
         var columns = new Dictionary<string, Dictionary<string, SqlServerActualColumn>>(StringComparer.Ordinal);
@@ -308,12 +310,15 @@ internal static class SqlServerSchemaInitializer
         if (present.Count > 0)
         {
             var names = JsonSerializer.Serialize(present);
-            await ReadCore(connection, transaction, dialect.DescribeTables("@tables"), names, async, cancellationToken, reader =>
+            var readDefaults = mode == SpoSchemaMode.CheckOnly && trace is not null && tables.Any(static t => t.Columns.Any(static c => c.DefaultExpression is not null));
+            var columnsSql = readDefaults ? dialect.DescribeTablesWithDefaults("@tables") : dialect.DescribeTables("@tables");
+            await ReadCore(connection, transaction, columnsSql, names, async, cancellationToken, reader =>
             {
                 var column = new SqlServerActualColumn(
                     reader.GetString(1),
                     SqlServerSchemaCheck.ActualType(reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), reader.IsDBNull(6) ? null : reader.GetString(6)),
-                    reader.GetInt32(7) == 0, reader.GetInt32(8) != 0, reader.GetInt32(9));
+                    reader.GetInt32(7) == 0, reader.GetInt32(8) != 0, reader.GetInt32(9),
+                    readDefaults && !reader.IsDBNull(10) ? reader.GetString(10) : null);
                 if (columns.TryGetValue(reader.GetString(0), out var ofTable))
                     ofTable[column.Name] = column;
             });
@@ -362,7 +367,7 @@ internal static class SqlServerSchemaInitializer
             if (!existing.Contains(table.Name))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
             else
-                SqlServerSchemaCheck.Collect(columns[table.Name], indexes[table.Name], table, mode, differences, dialect, keys?[table.Name], bindings);
+                SqlServerSchemaCheck.Collect(columns[table.Name], indexes[table.Name], table, mode, differences, dialect, keys?[table.Name], bindings, trace);
         }
         return differences;
     }
@@ -434,34 +439,55 @@ internal static class SqlServerSchemaInitializer
     internal static void Verify(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null)
     {
         var differences = TableDifferences(dialect, connection, transaction, model.Tables, bindings);
-        CollectViewsCore(connection, transaction, model.Views, dialect, differences, async: false, default).GetAwaiter().GetResult();
+        CollectViewsCore(connection, transaction, model.ViewsToCheck, dialect, differences, async: false, default).GetAwaiter().GetResult();
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
     }
 
     // Card P1.F19.5b: checks every model view for presence, column names and order, and column type in sys.views / sys.columns.
+    internal static async Task CheckExistingViewsCore(SqlConnection connection, SqlTransaction? transaction, SchemaModel model,
+        SqlServerDialect dialect, bool async, CancellationToken ct)
+    {
+        if (model.ExistingViews.Count == 0)
+            return;
+        var differences = new List<SpoSchemaDifference>();
+        await CollectViewsCore(connection, transaction, model.ExistingViews, dialect, differences, async, ct);
+        if (differences.Count > 0)
+            throw new SpoSchemaMismatchException(differences);
+    }
+
     private static async Task CollectViewsCore(SqlConnection connection, SqlTransaction? transaction, IReadOnlyList<SchemaView> views,
         SqlServerDialect dialect, List<SpoSchemaDifference> differences, bool async, CancellationToken ct)
     {
-        if (views.Count == 0)
-            return;
+        foreach (var group in views.GroupBy(static view => view.Table.Schema))
+            await CollectViewSchemaCore(connection, transaction, group, group.Key, dialect, differences, async, ct);
+    }
+
+    private static async Task CollectViewSchemaCore(SqlConnection connection, SqlTransaction? transaction, IEnumerable<SchemaView> views,
+        string? schema, SqlServerDialect dialect, List<SpoSchemaDifference> differences, bool async, CancellationToken ct)
+    {
+        var catalogSchema = schema is null ? dialect.SchemaLiteral : "@schema";
         var existing = new HashSet<string>(StringComparer.Ordinal);
         await using (var cmd = connection.CreateCommand())
         {
             cmd.Transaction = transaction;
-            cmd.CommandText = $"SELECT name FROM sys.views WHERE schema_id = SCHEMA_ID({dialect.SchemaLiteral})";
+            cmd.CommandText = $"SELECT name FROM sys.views WHERE schema_id = SCHEMA_ID({catalogSchema})";
+            if (schema is not null)
+                cmd.Parameters.Add(new SqlParameter("@schema", System.Data.SqlDbType.NVarChar, 128) { Value = schema });
             await using var reader = async ? await cmd.ExecuteReaderAsync(ct) : cmd.ExecuteReader();
             while (async ? await reader.ReadAsync(ct) : reader.Read())
                 existing.Add(reader.GetString(0));
         }
-        var present = views.Where(v => existing.Contains(v.Name)).Select(v => v.Name).ToArray();
+        var present = views.Select(static view => QualifiedName.Bare(view.Name)).Where(existing.Contains).ToArray();
         var colsByView = new Dictionary<string, List<(string Name, string Type)>>(StringComparer.Ordinal);
         if (present.Length > 0)
         {
             await using var cmd = connection.CreateCommand();
             cmd.Transaction = transaction;
-            cmd.CommandText = dialect.DescribeViews("@views");
+            cmd.CommandText = dialect.DescribeViews("@views", schema is null ? null : "@schema");
             cmd.Parameters.Add(SqlServerCatalogNames.Bind("@views", JsonSerializer.Serialize(present)));
+            if (schema is not null)
+                cmd.Parameters.Add(new SqlParameter("@schema", System.Data.SqlDbType.NVarChar, 128) { Value = schema });
             await using var reader = async ? await cmd.ExecuteReaderAsync(ct) : cmd.ExecuteReader();
             while (async ? await reader.ReadAsync(ct) : reader.Read())
             {
@@ -473,26 +499,15 @@ internal static class SqlServerSchemaInitializer
         }
         foreach (var view in views)
         {
-            if (!existing.Contains(view.Name))
+            var name = QualifiedName.Bare(view.Name);
+            if (!existing.Contains(name))
             {
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingView, view.Name));
                 continue;
             }
-            var actual = colsByView.GetValueOrDefault(view.Name) ?? [];
-            var expected = view.Table.Columns;
-            if (actual.Count != expected.Count)
-            {
-                differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, view.Name));
-                continue;
-            }
-            for (var i = 0; i < expected.Count; i++)
-            {
-                if (!string.Equals(actual[i].Name, expected[i].Name, StringComparison.Ordinal) || !SqlServerViewTypes.Matches(actual[i].Type, dialect.ColumnType(expected[i])))
-                {
-                    differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, view.Name, expected[i].Name));
-                    break;
-                }
-            }
+            var actual = colsByView.GetValueOrDefault(name) ?? [];
+            view.CollectColumnDifferences(actual, StringComparer.Ordinal,
+                (act, exp) => SqlServerViewTypes.Matches(act, dialect.ColumnType(exp)), differences);
         }
     }
 

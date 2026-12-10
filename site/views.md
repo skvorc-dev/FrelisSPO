@@ -88,6 +88,37 @@ var region = (string)parts[1]!;
 
 The result preserves separator characters, backslashes, empty strings and nullable parts. Invalid text, part counts or types raise `SpoKeyTextException` (SPO1505).
 
+## Map a view owned by the application
+
+<!-- spo-feature: existing_views -->
+Planned, not released yet
+
+An existing view is an experimental, read-only mapping on SQLite, PostgreSQL and SQL Server. Use
+`Existing = true` and specify the physical ID column with `IdColumn`. The ID is one column. The application
+promises that every row has a unique, non-null value in that column. The model checks the catalog and does not
+write the view's definition. An existing-view class has no `Define` member.
+
+```csharp
+[SpoView("64ecfcdb-cab6-4b81-9ce6-f002cdeede90", Existing = true, Name = "v_open_items", IdColumn = "item_key")]
+public partial class OpenItem : SPOBaseView<int>
+{
+    [SpoColumn("raw_amount")]
+    public partial int Amount { get; init; }
+}
+```
+
+`Name` identifies the physical database view. PostgreSQL and SQL Server accept `Schema = "reports"` for a named
+schema. SQLite uses its default schema. With each schema mode, the catalog check compares all expected column names
+and the types the provider reports. A missing or mismatched view raises `SPO1004`. Its definition belongs to the
+application's DDL. It is omitted from migration scaffolding and generated migration scripts.
+
+**The application is responsible for isolation inside hand-written views.** A view in tenant mode must expose the
+model's hidden tenant column, `TenantId` under the default convention. A view in company mode must expose
+`CompanyId` under that convention. FrankenSPO filters those columns on every read. A missing or incompatible scope
+column prevents activation. `[SpoViewUnrestricted]` leaves these requirements in force.
+
+Tests: `ExistingViewTests` and `ViewDiagnosticTests`.
+
 ## Querying views
 
 Views support every read and list helper that entities support (see [Querying](querying.md)):
@@ -113,7 +144,7 @@ var invoice = await space.GetObjectByKeyAsync<Invoice>(row!.Id);
 
 ## Migrations, `CheckOnly`, and streams
 
-Views participate in schema creation, migrations, and verification across SQLite, PostgreSQL, and SQL Server (see [Migrations](migrations.md) and [Existing databases](existing-databases.md)):
+Managed views participate in schema creation, migrations, and verification across SQLite, PostgreSQL, and SQL Server (see [Migrations](migrations.md) and [Existing databases](existing-databases.md)):
 
 - **Canonical definition hash:** stream snapshots record each view with a SHA-256 `ViewDefinitionHash` computed over entity/view IDs, field numbers, operator kinds, typed invariant literals, and storage formats. Renaming a CLR class or property does not change the hash; changing a filter constant, projection, or operator does.
 - **Drop and recreate in dependency order:** `SpoMigrationBuilder.CreateView(view, selectSql)` and `DropView(view)` carry no data loss (`LosesData == false`). When a view is removed, its definition hash changes, or any source table undergoes a structural change (dropped table, rename, dropped/altered column, tenant/company switch), the scaffolder drops affected views and their transitive dependents **before** table operations (dependents first) and recreates surviving/new views **after** table operations (dependencies first).

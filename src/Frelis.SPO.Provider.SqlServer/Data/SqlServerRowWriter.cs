@@ -3,6 +3,8 @@ using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 
+using Frelis.SPO.Core.Sql;
+
 namespace Frelis.SPO.Provider.SqlServer.Data;
 
 /// <summary>Writes a row into the parameters of a <see cref="SqlCommand"/> by slot, in the stored types of <see cref="SqlServerValueConverter"/>.</summary>
@@ -37,6 +39,7 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
                 continue;
             var parameter = SqlServerParameters.Create(name, column, binding.TextLength(slot));
             command.Parameters.Add(parameter);
+            ParameterField.Bind(parameter, column);
             _parameters[slot] = parameter;
             _bound++;
         }
@@ -180,7 +183,7 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
             return;
         if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
         {
-            parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
+            parameter.Value = SqlServerParameters.CheckedExisting(ExistingColumnValues.Write(value, existing, storage, _binding.Table), _binding.Table, existing, _binding.TextLength(slot));
             return;
         }
         var column = Column(slot, SpoStorageType.String);

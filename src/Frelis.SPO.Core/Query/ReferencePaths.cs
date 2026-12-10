@@ -5,6 +5,8 @@ using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.ObjectSpace;
 
+using Frelis.SPO.Core.Sql;
+
 namespace Frelis.SPO.Core.Query;
 
 /// <summary>
@@ -69,7 +71,7 @@ internal static class ReferencePaths
         if (current.IsProtectedColumn(at))
             throw SpoQueryNotSupportedException.ForProtected(path + "." + member);
         var column = current.Table.Columns[at];
-        return (column with { Name = path + "." + column.Name, IsNullable = true }, current.PropertyAt(at));
+        return (ParameterField.Copy(column with { Name = path + "." + column.Name, IsNullable = true }, column), current.PropertyAt(at));
     }
 
     // A text sort uses a marker to represent the inverse hop without enumerating the collection.

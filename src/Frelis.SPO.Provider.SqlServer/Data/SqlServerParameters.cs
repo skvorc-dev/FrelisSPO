@@ -150,4 +150,11 @@ internal static class SqlServerParameters
             throw SpoValueException.TextTrailingSpace(table, column.Name);
         return value;
     }
+
+    /// <summary>
+    /// The trailing-space check of <see cref="Checked"/> for a text written to a mapped column. The physical width is checked by the
+    /// writer already; a key, a unique key or a reference (a positive <paramref name="textLength"/>) refuses <c>'A '</c> as it does on a column of the model.
+    /// </summary>
+    public static object CheckedExisting(object stored, string table, SchemaColumn column, int textLength) =>
+        textLength > 0 && stored is string { Length: > 0 } text && text[^1] == ' ' ? throw SpoValueException.TextTrailingSpace(table, column.Name) : stored;
 }

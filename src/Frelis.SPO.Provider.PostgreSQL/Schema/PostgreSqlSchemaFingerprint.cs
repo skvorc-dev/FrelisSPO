@@ -83,12 +83,15 @@ internal static class PostgreSqlSchemaFingerprint
     {
         ArgumentNullException.ThrowIfNull(model);
         // D-135: the statement looks at the current schema only, so a model with a table elsewhere is checked in full every time.
-        return Covers(mode) && model.Tables.All(static t => t.Schema is null);
+        // A replaced default still has atthasdef. Models that declare expression defaults use the full catalog check.
+        return Covers(mode) && model.Tables.All(static t => t.Schema is null)
+            && (mode != SpoSchemaMode.CheckOnly || model.Tables.All(static t => t.Columns.All(static c => c.DefaultExpression is null)))
+            && model.ExistingViews.All(static view => view.Table.Schema is null);
     }
 
     /// <summary>The distinct table and view names of the model: the value of the <c>@tables</c> parameter of <see cref="Sql"/>.</summary>
     internal static string[] TableNames(SchemaModel model) =>
-        model.Tables.Select(t => t.Name).Concat(model.Views.Select(v => v.Name)).Distinct(StringComparer.Ordinal).ToArray();
+        model.Tables.Select(t => t.Name).Concat(model.ViewsToCheck.Select(v => v.Name)).Distinct(StringComparer.Ordinal).ToArray();
 
     /// <summary>The distinct index names of the model: the value of the <c>@indexes</c> parameter of <see cref="Sql"/>.</summary>
     internal static string[] IndexNames(SchemaModel model) =>

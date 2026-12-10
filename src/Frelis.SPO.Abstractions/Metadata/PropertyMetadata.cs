@@ -147,4 +147,7 @@ public sealed class PropertyMetadata
 
     /// <summary>Set when the database fills the column (<c>[SpoDatabaseValue]</c>, D-135): when it is read back. Experimental (D-64).</summary>
     public SpoDatabaseValueOn? DatabaseValue { get; init; }
+
+    /// <summary>The provider-specific database default expressions declared by the application. Experimental (D-64).</summary>
+    public SpoColumnDefaultExpressions? ColumnDefault { get; init; }
 }

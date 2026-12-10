@@ -38,6 +38,7 @@ internal sealed class ViewDefinitionCompiler
     private readonly SqlRenderer renderer;
     private readonly SpoNamingConvention convention;
     private readonly SpoBaseObjectOptions baseObject;
+    private readonly SpoStorageFormats storageFormats;
     private readonly string? tablePrefix;
     private readonly int maxLength;
     private readonly Dictionary<string, ViewMetadata> byClrName;
@@ -49,13 +50,14 @@ internal sealed class ViewDefinitionCompiler
     private sealed record Compiled(SchemaView View, EntityInfo Info);
 
     private ViewDefinitionCompiler(SpoModel model, ISqlDialect dialect, SqlRenderer renderer, IReadOnlyList<ViewMetadata> views, SpoNamingConvention convention,
-        SpoBaseObjectOptions baseObject, string? tablePrefix, int maxLength)
+        SpoBaseObjectOptions baseObject, SpoStorageFormats storageFormats, string? tablePrefix, int maxLength)
     {
         this.model = model;
         this.dialect = dialect;
         this.renderer = renderer;
         this.convention = convention;
         this.baseObject = baseObject;
+        this.storageFormats = storageFormats;
         this.tablePrefix = tablePrefix;
         this.maxLength = maxLength;
         byClrName = views.ToDictionary(static view => view.ClrName, StringComparer.Ordinal);
@@ -65,13 +67,13 @@ internal sealed class ViewDefinitionCompiler
     /// The views of <paramref name="views"/> as schema views, each after the views it reads from.
     /// </summary>
     public static IReadOnlyList<SchemaView> Compile(SpoModel model, IReadOnlyList<ViewMetadata> views, SpoNamingConvention convention, SpoBaseObjectOptions baseObject,
-        string? tablePrefix, int maxLength)
+        SpoStorageFormats storageFormats, string? tablePrefix, int maxLength)
     {
         if (views.Count == 0 || model.IsRemote)
             return [];
         if (model.Dialect is not { } dialect || model.Renderers is not { } renderers)
             throw new SpoModelException(SpoModelException.ViewProviderCannotRender, CoreMessages.ViewProviderCannotRender(views[0].ClrName, model.Provider.Name));
-        var compiler = new ViewDefinitionCompiler(model, dialect, renderers.Renderer, views, convention, baseObject, tablePrefix, maxLength);
+        var compiler = new ViewDefinitionCompiler(model, dialect, renderers.Renderer, views, convention, baseObject, storageFormats, tablePrefix, maxLength);
         foreach (var view in views)
             compiler.Compile(view);
         model.RegisterViews(compiler.orderedInfos);
@@ -100,6 +102,8 @@ internal sealed class ViewDefinitionCompiler
 
     private Compiled Build(ViewMetadata view)
     {
+        if (view.IsExisting)
+            return BuildExisting(view);
         var recorder = new Recorder(this, view);
         EntityInfo root;
         SpoQuery rawQuery;
@@ -177,6 +181,57 @@ internal sealed class ViewDefinitionCompiler
             UnprefixedDependsOn = unprefixedDependsOn,
         };
         return new Compiled(schemaView, info);
+    }
+
+    private Compiled BuildExisting(ViewMetadata view)
+    {
+        if (view.Properties.Count == 0 || view.Properties[0].Name != nameof(SPOBaseView.Id) || view.Properties[0].IsNullable)
+            throw Unsupported(view, nameof(SPOBaseView.Id));
+        if (view.Schema is not null && !model.Provider.Capabilities.Contains(Abstractions.Providers.SpoCapability.Schemas)
+            && model.Provider is not INamedExistingViewProvider)
+            throw new Abstractions.Providers.SpoCapabilityMissingException(Abstractions.Providers.SpoCapability.Schemas, model.Provider.Name);
+        var name = SchemaBuilder.ViewName(view, convention, maxLength, null);
+        var columns = view.Properties.Select((property, i) => ExistingColumn(view, i, property)).ToList();
+        var key = columns[0].Name;
+        var tenant = model.Schema.TenantColumn;
+        var company = model.Schema.CompanyColumn;
+        if (tenant is not null)
+            columns.Add(new SchemaColumn(tenant, SpoStorageType.Guid, false, storageFormats.Guid));
+        if (company is not null)
+            columns.Add(new SchemaColumn(company, SpoStorageType.Guid, false, storageFormats.Guid));
+        if (columns.GroupBy(static c => c.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(static g => g.Count() > 1) is { } clash)
+            throw new SpoModelException(SpoModelException.DuplicateColumnName, CoreMessages.ModelDuplicateColumnName(name, clash.Key));
+
+        var stored = new SchemaTable(name, columns, tenant is null ? [key] : [tenant, key])
+        {
+            TenantColumn = tenant,
+            CompanyColumn = company,
+            CompanyMode = model.CompanyMode,
+        };
+        var table = RowScope.View(stored);
+        var info = InfoOf(view, table, table.Columns, [], [.. table.Columns.Select(static _ => (IReadOnlyList<(EntityInfo, PropertyMetadata)>)[])], []);
+        var schemaView = new SchemaView(view.ClrName, name, stored, null, []) { Id = view.Id, UnprefixedName = name };
+        return new Compiled(schemaView, info);
+    }
+
+    private SchemaColumn ExistingColumn(ViewMetadata view, int slot, (string Name, Type ClrType, bool IsNullable) property)
+    {
+        var name = SchemaBuilder.ViewColumn(view, slot, convention, maxLength);
+        var storage = QueryTranslator.StorageTypeOf(property.ClrType);
+        var enumFormat = property.ClrType.IsEnum ? storageFormats.Enum : SpoEnumFormat.Integer;
+        IReadOnlyList<SpoEnumMember>? enumMembers = null;
+        if (enumFormat.IsText())
+        {
+            var members = Enum.GetNames(property.ClrType).Select(member =>
+                new SpoEnumMember(member, Convert.ToInt64(Enum.Parse(property.ClrType, member), System.Globalization.CultureInfo.InvariantCulture))).ToArray();
+            enumMembers = SchemaBuilder.StoredEnumNames(new PropertyMetadata(slot + 1, property.Name, property.ClrType,
+                property.IsNullable, Enum.GetUnderlyingType(property.ClrType), enumMembers: members), enumFormat);
+        }
+        return new SchemaColumn(name, storage, property.IsNullable, storageFormats.Guid, storageFormats.DateTimeOffset,
+            storageFormats.DateTime, enumFormat, enumMembers)
+        {
+            DecimalFormat = storage == SpoStorageType.Decimal ? storageFormats.Decimal : SpoDecimalFormat.Text,
+        };
     }
 
     // Card P1.F19.4: a grouped view over a company-owned source must have the company column in its group key and in its Id.
@@ -313,7 +368,7 @@ internal sealed class ViewDefinitionCompiler
             // A combined key is one text the dialect builds; it is never NULL (a missing part is written \N).
             var column = sources.Count > 1
                 ? new SchemaColumn(name, SpoStorageType.String, false)
-                : schemas[sources[0]] with { Name = name, IsNullable = schemas[sources[0]].IsNullable || property.IsNullable };
+                : ProjectColumn(schemas[sources[0]], name, property.IsNullable);
             // Every row of a view has an Id: one that can be NULL (a key read through a reference, or a minimum) would break paging and keys.
             if (columns.Count == 0 && column.IsNullable)
                 throw Unsupported(view, nameof(SPOBaseView.Id));
@@ -321,6 +376,9 @@ internal sealed class ViewDefinitionCompiler
         }
         return (select, columns);
     }
+
+    private static SchemaColumn ProjectColumn(SchemaColumn source, string name, bool nullable) =>
+        ParameterField.Copy(source with { Name = name, IsNullable = source.IsNullable || nullable }, source, activating: true);
 
     // Collects every source entity read by this view: direct, joined via reference paths, collection conditions, and transitive through inner views.
     private List<EntityInfo> CollectSourceEntities(Recorder recorder, SpoQuery query)
@@ -331,9 +389,10 @@ internal sealed class ViewDefinitionCompiler
         {
             if (entity is null)
                 return;
-            if (entity.IsView)
+            // An existing view records no sources (the application owns its definition), so it is the end of the chain and stays a source itself.
+            if (entity.IsView && entity.ViewSourceEntities is { Count: > 0 })
             {
-                foreach (var inner in entity.ViewSourceEntities ?? [])
+                foreach (var inner in entity.ViewSourceEntities)
                     Add(inner);
                 return;
             }
@@ -452,8 +511,16 @@ internal sealed class ViewDefinitionCompiler
             return;
         if (entity.IsView)
         {
-            if (entity.ViewColumnDependencies is { } inner && idx < inner.Count)
+            if (entity.ViewColumnDependencies is { } inner && idx < inner.Count && inner[idx].Count > 0)
+            {
                 deps.AddRange(inner[idx]);
+                return;
+            }
+            // A column without recorded dependencies (every column of an existing view) is the end of the chain: its own grant applies.
+            if (entity.IsKeyColumn(idx) || entity.ColumnProperties[idx].Number > 1_000_000)
+                return;
+            if (!deps.Contains((entity, entity.ColumnProperties[idx])))
+                deps.Add((entity, entity.ColumnProperties[idx]));
             return;
         }
         var prop = entity.ColumnProperties[idx];
@@ -553,7 +620,8 @@ internal sealed class ViewDefinitionCompiler
         for (var i = 0; i < view.Properties.Count; i++)
         {
             var (name, type, nullable) = view.Properties[i];
-            properties.Add(new PropertyMetadata(i + 1, name, type, nullable, type.IsEnum ? Enum.GetUnderlyingType(type) : null, enumMembers: columns[i].EnumMembers));
+            properties.Add(new PropertyMetadata(i + 1, name, type, nullable, type.IsEnum ? Enum.GetUnderlyingType(type) : null,
+                enumMembers: columns[i].EnumMembers, columnName: view.IsExisting ? columns[i].Name : null));
         }
         var metadata = new EntityMetadata(view.Id, view.ClrName, properties, tableName: table.Name)
         {

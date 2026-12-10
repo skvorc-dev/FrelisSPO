@@ -934,6 +934,12 @@
   <data name="FileStoreSPO1630" xml:space="preserve">
     <value>La clase {0} tiene un filtro de consulta global y por eso no puede tener archivos: el filtro no los restringiría.</value>
   </data>
+  <data name="ModelTypeTableWithoutGenerator" xml:space="preserve">
+    <value>No se pudo añadir la fila de tipo que falta a la tabla de tipos '{0}': su columna de id no tiene generador o la base de datos rechazó la inserción. Añada la fila a mano (SPO1508).</value>
+  </data>
+  <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
+    <value>'{0}' no puede usar una columna de tipo heredada: su nombre de tipo no es único en la jerarquía, o es un interesado o tiene una propiedad protegida (SPO1509).</value>
+  </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">
     <value>'{0}' tiene un contador de bloqueo heredado que el proveedor '{1}' no puede leer ni comprobar. Use la columna de versión estándar, o SQLite o PostgreSQL (SPO1504).</value>
   </data>
@@ -972,5 +978,14 @@
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Vuelva a crear esta base de datos de archivos preliminar con el modelo actual.</value>
+  </data>
+  <data name="ModelColumnDefaultInvalid" xml:space="preserve">
+    <value>El campo '{0}.{1}' no puede usar el valor predeterminado declarado en '{2}'. Declare una expresión SQL escalar válida en un campo almacenado (SPO1510).</value>
+  </data>
+  <data name="ModelColumnDefaultMissing" xml:space="preserve">
+    <value>El campo '{0}.{1}' declara valores predeterminados, pero no una expresión para '{2}' (SPO1510).</value>
+  </data>
+  <data name="ColumnDefaultDiffers" xml:space="preserve">
+    <value>El valor predeterminado de la base de datos para '{0}.{1}' difiere del modelo. CheckOnly lo deja sin cambios.</value>
   </data>
 </root>

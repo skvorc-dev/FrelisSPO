@@ -21,7 +21,8 @@ namespace Frelis.SPO.Provider.SqlServer;
 /// </remarks>
 public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, Frelis.SPO.Core.Migrations.IMigrationScriptProvider,
     Frelis.SPO.Core.Migrations.ITenantSwitchProvider, Frelis.SPO.Core.Migrations.ICompanySwitchProvider,
-    Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider
+    Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider,
+    Frelis.SPO.Core.Query.INamedExistingViewProvider
 {
     // For ToSqlString (card P1.F18.8): the renderer of this provider; a value travels bound to its column, so the type is the stored value's.
     Frelis.SPO.Core.Sql.SqlRenderer Frelis.SPO.Core.Sql.ISqlRendererProvider.Renderer => Renderer;

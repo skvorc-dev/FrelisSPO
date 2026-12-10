@@ -29,7 +29,8 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         var layout = new StatementParameter[statement.Parameters.Count];
         for (var i = 0; i < layout.Length; i++)
             layout[i] = new StatementParameter(PostgreSqlDialect.Instance.ParameterMarker(i),
-                i < stored.Length ? stored[i].Column.StorageType : SpoStorageType.Guid, false);
+                i < stored.Length ? stored[i].Column.StorageType : SpoStorageType.Guid, false,
+                Field: i < stored.Length ? ParameterField.Of(stored[i].Column) : statement.FieldAt(i));
         return new StatementCacheEntry(statement.Text, layout);
     }
 
@@ -54,6 +55,8 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
             for (var i = 0; i < companies.Length; i++)
                 command.Parameters.Add(new NpgsqlParameter(PostgreSqlDialect.Instance.ParameterMarker(bound.PrimaryKeyColumns.Length + i), companies[i]));
         }
+        if (ValueMarks.Enabled)
+            ParameterField.Bind(command, cached.Parameters.Select(static parameter => parameter.Field).ToArray());
         return command;
     }
 

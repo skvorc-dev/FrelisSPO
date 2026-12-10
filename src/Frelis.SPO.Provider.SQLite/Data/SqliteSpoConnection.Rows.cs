@@ -28,7 +28,8 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         var layout = new StatementParameter[statement.Parameters.Count];
         for (var i = 0; i < layout.Length; i++)
             layout[i] = new StatementParameter(SqliteDialect.Instance.ParameterMarker(i),
-                i < stored.Length ? stored[i].Column.StorageType : SpoStorageType.Guid, false);
+                i < stored.Length ? stored[i].Column.StorageType : SpoStorageType.Guid, false,
+                Field: i < stored.Length ? ParameterField.Of(stored[i].Column) : statement.FieldAt(i));
         return new StatementCacheEntry(statement.Text, layout);
     }
 

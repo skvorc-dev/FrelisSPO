@@ -4,7 +4,16 @@ using Microsoft.CodeAnalysis;
 
 namespace Frelis.SPO.Generators.Registry;
 
-internal sealed record RegistryDeclaration(string Name, string Root, string RootAssembly, string? Id, LocationInfo Location, EquatableArray<RegistryField> Fields);
+internal sealed record RegistryDeclaration(string Name, string Root, string RootAssembly, string? Id, LocationInfo Location, EquatableArray<RegistryField> Fields)
+{
+    /// <summary>The stable identity of <see cref="Root"/>, so a root renamed in a referenced assembly keeps its recorded fields.</summary>
+    public string? RootId { get; init; }
+
+    /// <summary>The roots of the shared bases this declaration derives from; their retired field numbers stay reserved here too.</summary>
+    public EquatableArray<RegistryScope> SharedBaseRoots { get; init; }
+}
+
+internal sealed record RegistryScope(string Name, string Assembly);
 
 internal sealed record RegistryField(string Name, int? Number, LocationInfo Location);
 
@@ -45,14 +54,20 @@ internal static class IdRegistryChecks
         var entitiesById = entities.ToLookup(entity => CanonicalId(entity.Id), StringComparer.Ordinal);
         var currentById = declarations.Where(static declaration => declaration.Id is not null).ToLookup(static declaration => declaration.Id, StringComparer.Ordinal);
         var currentByName = declarations.ToLookup(static declaration => declaration.Name, StringComparer.Ordinal);
-        var historicalNames = entities.Where(entity => entity.Assembly == assembly && entity.Status == IdRecordStatus.Active)
-            .SelectMany(entity => currentById[CanonicalId(entity.Id)].Select(declaration => (Historical: entity.Class, Current: declaration.Name)))
+        var currentRoots = declarations.Where(static declaration => declaration.RootId is not null)
+            .ToLookup(static declaration => (declaration.RootAssembly, declaration.RootId), static declaration => declaration.Root);
+        var historicalNames = entities.Where(static entity => entity.Status == IdRecordStatus.Active)
+            .SelectMany(entity => (entity.Assembly == assembly ? currentById[CanonicalId(entity.Id)].Select(static declaration => declaration.Name) : [])
+                .Concat(currentRoots[(entity.Assembly, CanonicalId(entity.Id))]).Select(current => (Historical: entity.Class, Current: current)))
             .Distinct().GroupBy(static entry => entry.Historical, StringComparer.Ordinal)
             .Where(static group => group.Count() == 1).ToDictionary(static group => group.Key, static group => group.Single().Current, StringComparer.Ordinal);
         string CurrentName(string name) => historicalNames.TryGetValue(name, out var current) ? current : name;
 
         var fieldsByRootAndNumber = fields.ToLookup(field => (CurrentName(field.Root), field.Number));
         var assembliesByRoot = entities.ToLookup(entity => CurrentName(entity.Class), static entity => entity.Assembly, StringComparer.Ordinal);
+        // A same-named root in an unrelated assembly does not reserve the numbers of this hierarchy.
+        bool Owns(string root, string rootAssembly) => assembliesByRoot[root] is var registered
+            && (!registered.Any() || registered.Contains(rootAssembly, StringComparer.Ordinal));
         foreach (var declaration in declarations)
         {
             if (declaration.Id is { } id)
@@ -65,15 +80,16 @@ internal static class IdRegistryChecks
                     findings.Add(new(descriptor, new EntityIdRecord(id, declaration.Name, assembly, IdRecordStatus.Active, null), declaration.Location));
                 }
             }
-            var registeredRootAssemblies = assembliesByRoot[declaration.Root];
-            // A same-named root in an unrelated assembly does not reserve the numbers of this hierarchy.
-            var hasMatchingRoot = !registeredRootAssemblies.Any() || registeredRootAssemblies.Contains(declaration.RootAssembly, StringComparer.Ordinal);
+            var hasMatchingRoot = Owns(declaration.Root, declaration.RootAssembly);
+            var sharedBaseRoots = declaration.SharedBaseRoots.Items.Where(scope => Owns(scope.Name, scope.Assembly)).ToArray();
             foreach (var field in declaration.Fields.Items)
             {
                 if (field.Number is not { } number)
                     continue;
                 var saved = hasMatchingRoot ? fieldsByRootAndNumber[(declaration.Root, number)] : Enumerable.Empty<FieldIdRecord>();
-                var descriptor = saved.Any(static entry => entry.Status == IdRecordStatus.Retired) ? Diagnostics.RegistryRetired
+                var retired = saved.Any(static entry => entry.Status == IdRecordStatus.Retired) || sharedBaseRoots.Any(scope =>
+                    fieldsByRootAndNumber[(scope.Name, number)].Any(static entry => entry.Status == IdRecordStatus.Retired));
+                var descriptor = retired ? Diagnostics.RegistryRetired
                     : !saved.Any(entry => CurrentName(entry.Owner) == declaration.Name) ? Diagnostics.RegistryMissing : null;
                 if (descriptor is not null)
                     findings.Add(new(descriptor, new FieldIdRecord(declaration.Name, declaration.Root, number, field.Name, IdRecordStatus.Active, null),
@@ -87,12 +103,12 @@ internal static class IdRegistryChecks
                 findings.Add(new(Diagnostics.RegistryStale, entity, fallback));
 
         // The entity records own the assembly information for fields. Leave a field with ambiguous ownership to those assemblies.
-        var assembliesByOwner = entities.ToLookup(static entity => entity.Class, static entity => entity.Assembly, StringComparer.Ordinal);
+        var assembliesByOwner = entities.ToLookup(entity => CurrentName(entity.Class), static entity => entity.Assembly, StringComparer.Ordinal);
         foreach (var field in fields)
         {
             if (field.Status != IdRecordStatus.Active)
                 continue;
-            var owners = assembliesByOwner[field.Owner].Distinct(StringComparer.Ordinal).Take(2).ToArray();
+            var owners = assembliesByOwner[CurrentName(field.Owner)].Distinct(StringComparer.Ordinal).Take(2).ToArray();
             if (owners.Length != 1 || owners[0] != assembly)
                 continue;
             var declaration = currentByName[CurrentName(field.Owner)].FirstOrDefault();

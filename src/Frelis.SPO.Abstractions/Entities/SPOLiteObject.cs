@@ -475,7 +475,7 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     /// <param name="propertyName">The property name, for the event.</param>
     /// <param name="field">The backing field.</param>
     /// <param name="value">What the database gave.</param>
-    /// <remarks><c>PropertyChanged</c> is raised for a real change, except while the object is loading.</remarks>
+    /// <remarks><c>PropertyChanged</c> is raised for a real change, then for each alias that reads the property, except while the object is loading.</remarks>
     [EditorBrowsable(EditorBrowsableState.Never)]
     protected void SpoStoreDatabaseValue<T>(int slot, string propertyName, ref T field, T value)
     {
@@ -489,7 +489,13 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
             return;
         field = value;
         SpoNoteSystemWrite(slot);
-        PropertyChanged?.Invoke(this, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)));
+        if (PropertyChanged is not { } handler)
+            return;
+        handler(this, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)));
+        // As NotifyChanged does: an alias calculated from this value is read again by a bound view (card P1.F5e.2a).
+        if (SpoAliasesOf(propertyName) is { } aliases)
+            foreach (var alias in aliases)
+                handler(this, ChangedArgs.GetOrAdd(alias, static name => new PropertyChangedEventArgs(name)));
     }
 
     /// <summary>The not-granted marks of the object, to put back with <see cref="SpoSetNotGranted"/>; null for none.</summary>

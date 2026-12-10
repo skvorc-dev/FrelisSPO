@@ -150,7 +150,8 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
 
     // Read only when the model checks at every open (D-117): one catalog fingerprint of the model's tables stands for the check.
     public string? ReadSchemaToken(SchemaModel model, SpoSchemaMode mode) =>
-        connection is null ? null : SqlServerSchemaFingerprint.Read(connection, CurrentInner, model, mode, provider.Dialect);
+        connection is null || model.ExistingViews.Any(static v => v.Table.Schema is not null)
+            ? null : SqlServerSchemaFingerprint.Read(connection, CurrentInner, model, mode, provider.Dialect);
 
     public ISpoTransaction BeginTransaction() => BeginTransactionCore(async: false, null, default).GetAwaiter().GetResult();
 
@@ -1010,6 +1011,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         command.CommandText = statement.Text;
         for (var i = 0; i < statement.Parameters.Count; i++)
             command.Parameters.Add(SqlServerParameters.FromValue(SqlServerDialect.Marker(i), statement.Parameters[i]));
+        ParameterField.Bind(command, statement.ParameterFields);
         return command;
     }
 
