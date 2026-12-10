@@ -59,32 +59,32 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.4.2, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.4.3, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.3, )"
         }
       },
       "frelis.spo.security": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.3, )"
         }
       },
       "frelis.spo.security.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Hosting": "[0.1.0-alpha.4.2, )",
-          "Frelis.SPO.Security": "[0.1.0-alpha.4.2, )"
+          "Frelis.SPO.Hosting": "[0.1.0-alpha.4.3, )",
+          "Frelis.SPO.Security": "[0.1.0-alpha.4.3, )"
         }
       },
       "frelis.spo.tests.conformance": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.2, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.4.3, )",
           "xunit": "[2.9.3, )"
         }
       }

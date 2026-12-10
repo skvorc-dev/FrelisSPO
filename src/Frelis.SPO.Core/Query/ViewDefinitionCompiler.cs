@@ -389,9 +389,10 @@ internal sealed class ViewDefinitionCompiler
         {
             if (entity is null)
                 return;
-            if (entity.IsView)
+            // An existing view records no sources (the application owns its definition), so it is the end of the chain and stays a source itself.
+            if (entity.IsView && entity.ViewSourceEntities is { Count: > 0 })
             {
-                foreach (var inner in entity.ViewSourceEntities ?? [])
+                foreach (var inner in entity.ViewSourceEntities)
                     Add(inner);
                 return;
             }
@@ -510,8 +511,16 @@ internal sealed class ViewDefinitionCompiler
             return;
         if (entity.IsView)
         {
-            if (entity.ViewColumnDependencies is { } inner && idx < inner.Count)
+            if (entity.ViewColumnDependencies is { } inner && idx < inner.Count && inner[idx].Count > 0)
+            {
                 deps.AddRange(inner[idx]);
+                return;
+            }
+            // A column without recorded dependencies (every column of an existing view) is the end of the chain: its own grant applies.
+            if (entity.IsKeyColumn(idx) || entity.ColumnProperties[idx].Number > 1_000_000)
+                return;
+            if (!deps.Contains((entity, entity.ColumnProperties[idx])))
+                deps.Add((entity, entity.ColumnProperties[idx]));
             return;
         }
         var prop = entity.ColumnProperties[idx];
