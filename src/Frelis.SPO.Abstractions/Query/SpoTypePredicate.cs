@@ -7,4 +7,8 @@ namespace Frelis.SPO.Abstractions.Query;
 /// </remarks>
 /// <param name="Column">The type column (<c>spo_type</c>).</param>
 /// <param name="Types">The entity ids of the classes whose rows are kept: a class and its descendants.</param>
-internal sealed record SpoTypePredicate(string Column, IReadOnlyList<Guid> Types) : SpoPredicate;
+internal sealed record SpoTypePredicate(string Column, IReadOnlyList<Guid> Types) : SpoPredicate
+{
+    /// <summary>The ids of a legacy type column (card P1.F20.7); they are bound as parameters. Null for <c>spo_type</c>.</summary>
+    public SpoLegacyTypeIds? Ids { get; init; }
+}

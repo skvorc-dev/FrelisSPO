@@ -102,6 +102,29 @@ public sealed class NewEntityIdCodeFixTests
         Assert.Empty(await DiagnosticsAsync(changed));
     }
 
+    [Theory]
+    [InlineData("[SpoEntity(\"bad\")]")]
+    [InlineData("[SpoEntity]")]
+    public async Task RetiresTheRegistryRecordOfTheClassWhenTheSourceIdIsInvalid(string attribute)
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $"{attribute} public partial class Item : SPOBaseObject {{ }}");
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(IdRegistryWriter.Write([
+            new EntityIdRecord(ExistingId, "Item", AssemblyName, IdRecordStatus.Active, null),
+            new EntityIdRecord("0197f0f0-0000-7000-8000-000000000001", "Other", AssemblyName, IdRecordStatus.Active, null),
+        ])), filePath: "/consumer/spo-ids.json");
+        document = Assert.IsAssignableFrom<Document>(registry.Project.GetDocument(document.Id));
+        var diagnostic = (await DiagnosticsAsync(document)).First(d => d.Id is "SPO0002" or "CS7036");
+        var action = Assert.Single(await ActionsAsync(new NewEntityIdCodeFix(), document, diagnostic));
+        var fixedSolution = await ApplyAsync(action);
+        var registryText = await fixedSolution.GetAdditionalDocument(registry.Id)!.GetTextAsync();
+        var records = Assert.IsType<IdRegistry>(IdRegistryReader.Read(registryText.ToString()).Registry).Records.Items.OfType<EntityIdRecord>().ToList();
+
+        Assert.Single(records, entry => entry is { Class: "Item", Status: IdRecordStatus.Active });
+        Assert.Contains(records, entry => entry is { Class: "Item", Status: IdRecordStatus.Retired } && entry.Id == ExistingId);
+        Assert.Contains(records, entry => entry is { Class: "Other", Status: IdRecordStatus.Active });
+    }
+
     [Fact]
     public async Task AssignsANewIdForRetiredReuseAndPreservesTheOldRecord()
     {

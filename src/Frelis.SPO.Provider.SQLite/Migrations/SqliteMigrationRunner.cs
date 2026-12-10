@@ -39,6 +39,7 @@ internal static class SqliteMigrationRunner
             var existing = SqliteSchemaInitializer.TableNames(connection, transaction, dialect);
             if (existing.Count == 0)
             {
+                SqliteSchemaInitializer.CheckExistingViews(connection, transaction, model, dialect);
                 foreach (var table in model.Tables)
                 {
                     SqliteSchemaInitializer.Execute(connection, transaction, dialect.RenderCreateTable(table));
@@ -62,6 +63,7 @@ internal static class SqliteMigrationRunner
             }
             if (!existing.Contains(history.TableName))
             {
+                SqliteSchemaInitializer.CheckExistingViews(connection, transaction, model, dialect);
                 // Tables but no history: adopt at the declared baselines, under the lock and in this transaction (migrations.md, Baseline and adoption).
                 if (history.Baselines.Count == 0)
                     throw new SpoMigrationStateException(SpoMigrationStateKind.NotUnderMigrations, history.TableName);

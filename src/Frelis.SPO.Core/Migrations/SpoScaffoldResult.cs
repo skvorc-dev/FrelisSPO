@@ -110,7 +110,8 @@ public sealed class SpoScaffoldResult
 
     private static string? ChangedName(SpoMigrationOperation operation) => operation.Kind switch
     {
-        SpoMigrationOperationKind.AddColumn or SpoMigrationOperationKind.ChangeMaxLength or SpoMigrationOperationKind.MakeNullable => operation.Column!.Name,
+        SpoMigrationOperationKind.AddColumn or SpoMigrationOperationKind.ChangeMaxLength or SpoMigrationOperationKind.MakeNullable
+            or SpoMigrationOperationKind.ChangeColumnDefault => operation.Column!.Name,
         SpoMigrationOperationKind.CreateTable or SpoMigrationOperationKind.DropTable => null,
         SpoMigrationOperationKind.RenameTable => operation.NewName,
         _ => operation.Name,

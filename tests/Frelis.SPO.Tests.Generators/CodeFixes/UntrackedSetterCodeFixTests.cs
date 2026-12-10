@@ -77,4 +77,21 @@ public sealed class UntrackedSetterCodeFixTests
         var diagnostic = (await DiagnosticsAsync(document)).First(d => d.Id == "SPO0042");
         Assert.Empty(await ActionsAsync(new UntrackedSetterCodeFix(), document, diagnostic));
     }
+
+    [Fact]
+    public async Task LeavesAnInitPropertyThatImplementsAnInterfaceInitMemberAlone()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            public interface IHasNumber { int Number { get; init; } }
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Item : SPOBaseObject, IHasNumber
+            {
+                [SpoField(1)] public int Number { get; init; }
+            }
+            """);
+        var diagnostic = (await DiagnosticsAsync(document)).First(d => d.Id == "SPO0042");
+        var actions = await ActionsAsync(new UntrackedSetterCodeFix(), document, diagnostic);
+        Assert.Empty(actions);
+    }
 }

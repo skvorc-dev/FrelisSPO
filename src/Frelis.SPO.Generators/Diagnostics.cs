@@ -193,6 +193,16 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor ViewProperty = Error("SPO0101");
 
+    public static readonly DiagnosticDescriptor ExistingViewIdColumn = Error("SPO0197");
+
+    public static readonly DiagnosticDescriptor ExistingViewDefinition = Error("SPO0198");
+
+    public static readonly DiagnosticDescriptor TrustedColumnDefault = Warning("SPO0199");
+
+    public static readonly DiagnosticDescriptor ColumnDefaultPlacement = Error("SPO0200");
+
+    public static readonly DiagnosticDescriptor ExistingViewIdentifier = Error("SPO1003");
+
     public static readonly DiagnosticDescriptor ViewDefinition = Error("SPO0102");
 
     public static readonly DiagnosticDescriptor ViewProjection = Error("SPO0103");

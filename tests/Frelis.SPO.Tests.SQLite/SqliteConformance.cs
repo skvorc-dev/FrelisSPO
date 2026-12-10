@@ -285,3 +285,5 @@ public sealed class ViewMigrationTests(SqliteFixture fixture) : Conformance.View
 public sealed class ViewCheckOnlyTests(SqliteFixture fixture) : Conformance.ViewCheckOnlyTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class CloneTests(SqliteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class DeclaredDefaultCheckTests(SqliteFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<SqliteFixture>;

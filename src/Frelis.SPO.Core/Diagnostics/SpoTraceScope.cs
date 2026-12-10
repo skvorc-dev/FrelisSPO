@@ -83,7 +83,7 @@ internal sealed class SpoTraceScope(SpoTraceSink sink, string providerName = "",
         if (!tracing && span is null && operation is null && !SpoMetrics.TimesStatements)
             return null;
         // Card P1.F23.4: values are described only for a layer that switched them on, and only when an event or a span will carry them.
-        var shown = values is not null && (tracing || span is { IsAllDataRequested: true }) ? values.Describe(Operation, Entity, command) : null;
+        var shown = values is not null && (tracing || span is { IsAllDataRequested: true }) ? values.Describe(Operation, command) : null;
         if (shown is not null)
             SpoActivities.AddParameters(span, command, shown);
         var traced = new SpoTraceCommand(this, Operation, Entity, withheldSql ?? command.CommandText, tracing ? SpoTraceCommand.ParametersOf(command, shown) : [], tracing, span, operation) { CacheHit = cached };

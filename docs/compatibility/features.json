@@ -22,6 +22,7 @@
     "execution_context": "tested",
     "application_connection": "tested",
     "views": "tested",
+    "existing_views": "experimental",
     "soft_delete": "tested",
     "audit_basics": "planned",
     "sql_injection_regressions": "tested",
@@ -79,7 +80,9 @@
     "update_scripts": "experimental",
     "database_generated_keys": "experimental",
     "legacy_system_columns": "experimental",
+    "legacy_type_column": "experimental",
     "database_filled_columns": "experimental",
+    "declared_column_defaults": "experimental",
     "database_schemas": "experimental",
     "sqlite_file_safety": "tested",
     "sqlite_connection_pool": "tested",
@@ -210,6 +213,7 @@
       "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: SchemaCheckOnlyTests",
       "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: SchemaCheckAtFirstOpenTests (the check runs once per database and mode, at the first open; CheckSchemaOnEveryOpen is the opt-in)",
       "Tests.Conformance: LegacyLinkShapeTests (SQLite, PostgreSQL and SQL Server reject nullable and defaulted extra columns in generated many-to-many tables); LegacyWiringTests (SQLite and PostgreSQL adopt and use an explicit link class)",
+      "Tests.Conformance: SideBySideTests (hand-written legacy client and independent connections on SQLite and PostgreSQL; PostgreSQL live coverage runs in the provider gate)",
       "Tests.SQLite: SchemaTests",
       "Tests.PostgreSQL: PostgreSqlCheckOnlyTests, PostgreSqlCheckOnlyCollationTests",
       "SQL Server startup catalog lock waits: SqlServerSchemaCheckTests covers the bounded retry and typed timeout. SqlServerCatalogLockWaitTests in the provider gate covers concurrent activation during DDL and restoration of session lock settings.",
@@ -278,7 +282,7 @@
     "readable_trace": [
       "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: TraceTests (start, first row and finish of get, query, load, insert, update and delete with operation, entity, SQL text, parameter names and types, rows and time; no value in any event, also for a constraint violation; the dispose line; a throwing trace; nothing allocated while the trace is off)",
       "Tests.Unit: SpoTraceSinkTests (a trace exception is swallowed and reported once), SpoTraceEventTests (the stable event numbers)",
-      "Parameter values on request, Tests.Conformance run on SQLite by Tests.SQLite (wrappers for PostgreSQL and SQL Server exist and run in the test gate): ValueLoggingTests (off by default; no string or binary value of a protected, audit-masked, audit-excluded or security-relevant class, direct or joined; raw values only with SpoSql.Loggable; ToSqlString with and without the switch); Tests.SQLite ValueRedactionTests; Tests.Hosting LoggerValueTests"
+      "Parameter values on request, Tests.Conformance run on SQLite by Tests.SQLite (PostgreSQL and SQL Server wrappers run in the provider gate): ValueLoggingTests (off by default, plain and sensitive fields in one statement, joins and projected views, unlinked paging, raw opt-in by parameter, ToSqlString); Tests.SQLite ValueRedactionTests; Tests.SqlServer ShownGuidDialectTests (offline formatting); Tests.Hosting LoggerValueTests; Tests.Generators ParameterFieldCoverageTests (renderer and translator parameter origins)"
     ],
     "diagnostics": [
       "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): ActivityTests, MetricsTests, SlowStatementTests, RepeatedStatementWarningTests, ValueLoggingTests",

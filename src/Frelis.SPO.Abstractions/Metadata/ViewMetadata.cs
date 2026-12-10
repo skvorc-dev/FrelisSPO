@@ -5,7 +5,7 @@ using Frelis.SPO.Abstractions.Entities;
 namespace Frelis.SPO.Abstractions.Metadata;
 
 /// <summary>Generated metadata for a read-only view declaration.</summary>
-/// <remarks>Experimental metadata for model validation. Database view querying is planned.</remarks>
+/// <remarks>Experimental metadata for model validation and read-only querying.</remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class ViewMetadata
 {
@@ -39,6 +39,44 @@ public sealed class ViewMetadata
         Filters = filters is null ? [] : Array.AsReadOnly(filters.ToArray());
         UnrestrictedReason = unrestrictedReason;
     }
+
+    /// <summary>Creates generated metadata for an existing database view.</summary>
+    /// <param name="id">The stable ID shared with the entity ID space.</param>
+    /// <param name="clrName">The fully qualified CLR name of the view.</param>
+    /// <param name="properties">The projected properties in reader order, starting with Id.</param>
+    /// <param name="read">The delegate that reads the projected columns.</param>
+    /// <param name="name">The database view name, or null to use the naming convention.</param>
+    /// <param name="schema">The database schema, or null for the provider's default.</param>
+    /// <param name="idColumn">The unique, non-null ID column given by the application.</param>
+    /// <param name="columnNames">Explicit property column names in reader order. A null element uses the naming convention.</param>
+    /// <param name="defaultProperty">The default property name for lookup lists.</param>
+    /// <param name="filters">The declared view filters.</param>
+    /// <param name="unrestrictedReason">The declared reason for relaxing source rules.</param>
+    /// <returns>The read-only metadata used to check and query the existing view.</returns>
+    public static ViewMetadata ForExisting(EntityId id, string clrName, IReadOnlyList<(string Name, Type ClrType, bool IsNullable)> properties,
+        Func<ISpoRowReader, object> read, string? name, string? schema, string idColumn, IReadOnlyList<string?> columnNames,
+        string? defaultProperty, IReadOnlyList<GlobalFilterMetadata>? filters, string? unrestrictedReason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idColumn);
+        ArgumentNullException.ThrowIfNull(columnNames);
+        if (columnNames.Count != properties.Count)
+            throw new ArgumentException("Supply a column name or null for each projected property.", nameof(columnNames));
+        return new ViewMetadata(id, clrName, properties, static _ => throw new InvalidOperationException(), read, name, null,
+            defaultProperty, filters, unrestrictedReason)
+        {
+            IdColumn = idColumn,
+            Schema = schema,
+            ColumnNames = Array.AsReadOnly(columnNames.ToArray()),
+        };
+    }
+
+    internal bool IsExisting => IdColumn is not null;
+
+    internal string? IdColumn { get; private init; }
+
+    internal string? Schema { get; private init; }
+
+    internal IReadOnlyList<string?> ColumnNames { get; private init; } = [];
 
     /// <summary>The stable identifier of the view.</summary>
     public EntityId Id { get; }

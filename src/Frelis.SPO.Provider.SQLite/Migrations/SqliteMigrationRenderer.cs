@@ -3,6 +3,7 @@ using System.Text;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SQLite.Data;
 using Frelis.SPO.Provider.SQLite.Sql;
 
@@ -34,6 +35,14 @@ internal sealed class SqliteMigrationRenderer(string? tablePrefix)
                 return [$"DROP TABLE {Q(table)}"];
             case SpoMigrationOperationKind.RenameTable:
                 return [$"ALTER TABLE {Q(table)} RENAME TO {Q(Table(operation.NewName!))}"];
+            case SpoMigrationOperationKind.ChangeColumnDefault:
+                _ = ColumnDefaultSql.ForMigration(operation.Column!, "SQLite", table);
+                return DescribeDefaultRebuild(operation, table);
+            case SpoMigrationOperationKind.AddColumn when operation.Column!.ColumnDefault is not null:
+                if (operation.ForeignKeys.Count != 0)
+                    throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.Refused, "SQLite", nameof(operation.Kind), table, operation.Column.Name);
+                _ = ColumnDefaultSql.ForMigration(operation.Column, "SQLite", table);
+                return DescribeDefaultRebuild(operation, table);
             case SpoMigrationOperationKind.AddColumn:
                 return [AddColumn(table, operation.Table, operation.Column!, operation.ForeignKeys.Count == 1 ? operation.ForeignKeys[0] : null)];
             case SpoMigrationOperationKind.DropColumn:
@@ -131,6 +140,12 @@ internal sealed class SqliteMigrationRenderer(string? tablePrefix)
         };
     }
 
+    private static IReadOnlyList<string> DescribeDefaultRebuild(SpoMigrationOperation operation, string table) =>
+        [
+            $"-- {operation.Kind}: rebuilds {Q(table)} for the declared default on {Q(operation.Column!.Name)}.",
+            "-- Run the generated migration class. The SQLite catalog is read at migration time.",
+        ];
+
     // ADD COLUMN: SQLite takes only a constant default and, for NOT NULL, a default that is not NULL (migrations.md).
     // With a reference: SQLite adds a column with REFERENCES only when it is nullable and has no default, so anything else is refused.
     private string AddColumn(string table, string migrationTable, SpoMigrationColumn column, SpoMigrationForeignKey? reference)
@@ -196,6 +211,7 @@ internal sealed class SqliteMigrationRenderer(string? tablePrefix)
             MaxLength = column.MaxLength,
             Collation = column.Collation,
             CollationIgnoresCase = column.Collation is not null && column.CollationIgnoresCase,
+            DefaultExpression = ColumnDefaultSql.ForMigration(column, "SQLite", table),
         };
         if (format is null)
             return schema;

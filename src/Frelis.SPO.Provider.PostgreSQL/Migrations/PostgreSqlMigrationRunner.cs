@@ -41,12 +41,14 @@ internal static class PostgreSqlMigrationRunner
             var existing = PostgreSqlSchemaInitializer.TableNames(connection, transaction, PostgreSqlSchemaInitializer.SchemasOf(model.Tables));
             if (existing.Count == 0)
             {
+                PostgreSqlSchemaInitializer.CheckExistingViewsCore(connection, transaction, model, PostgreSqlDialect.Instance, async: false, default).GetAwaiter().GetResult();
                 PostgreSqlSchemaInitializer.CreateStampedIn(connection, transaction, model, history);
                 Commit(connection, transaction, history, applied);
                 return;
             }
             if (!existing.Contains(history.TableName))
             {
+                PostgreSqlSchemaInitializer.CheckExistingViewsCore(connection, transaction, model, PostgreSqlDialect.Instance, async: false, default).GetAwaiter().GetResult();
                 // Tables but no history: adopt at the declared baselines, under the lock and in this transaction (migrations.md, Baseline and adoption).
                 if (history.Baselines.Count == 0)
                     throw new SpoMigrationStateException(SpoMigrationStateKind.NotUnderMigrations, history.TableName);

@@ -61,4 +61,7 @@ public enum SpoTraceEvent
 
     /// <summary>A commit removed a file row and its content could not be deleted from its store, so it stays as an orphan (card P1.F5d.5a); the message has the file's id, class and store (<see cref="ISpoTrace.Message"/>).</summary>
     FileContentNotDeleted = 2600,
+
+    /// <summary>A declared column default differs from the catalog in CheckOnly mode. The warning identifies the table and column.</summary>
+    ColumnDefaultDiffers = 2700,
 }

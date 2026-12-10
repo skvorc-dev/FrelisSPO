@@ -312,3 +312,5 @@ public sealed class ViewCheckOnlyTests(PostgreSqlFixture fixture) : Conformance.
 }
 
 public sealed class CloneTests(PostgreSqlFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<PostgreSqlFixture>;
+
+public sealed class DeclaredDefaultCheckTests(PostgreSqlFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<PostgreSqlFixture>;

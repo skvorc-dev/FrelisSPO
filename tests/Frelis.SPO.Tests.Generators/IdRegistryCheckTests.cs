@@ -157,6 +157,79 @@ public sealed class IdRegistryCheckTests
     }
 
     [Fact]
+    public void AnEntityCannotReuseARetiredNumberOfItsSharedBase()
+    {
+        var text = IdRegistryWriter.Write([
+            new EntityIdRecord(OrderId, "Demo.Order", LocalAssembly, IdRecordStatus.Active, null),
+            new EntityIdRecord("clr:Demo.Shared", "Demo.Shared", LocalAssembly, IdRecordStatus.Active, null),
+            new FieldIdRecord("Demo.Shared", "Demo.Shared", 900001, "FormerRank", IdRecordStatus.Retired, "2026-01-01"),
+        ]);
+        var run = GeneratorHarness.RunWithRegistry(text, "Enforce", Usings + $$"""
+            namespace Demo;
+            [SpoBaseClass] public abstract partial class Shared : SPOBaseObject { }
+            [SpoEntity("{{OrderId}}")] public partial class Order : Shared
+            {
+                [SpoField(900001)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+            }
+            """);
+
+        var problem = Assert.Single(Findings(run.GeneratorDiagnostics));
+        Assert.Equal("SPO0195", problem.Id);
+        Assert.Equal("Demo.Order", problem.Properties["owner"]);
+    }
+
+    [Fact]
+    public void ARenamedReferencedRootKeepsItsChildFieldsAndRetiredNumbers()
+    {
+        var reference = GeneratorHarness.NamedReferenceOf("Library", Usings + $$"""
+            namespace Library;
+            [SpoEntity("{{LibraryId}}")] public abstract partial class Root : SPOBaseObject { }
+            """);
+        var text = IdRegistryWriter.Write([
+            new EntityIdRecord(LibraryId, "Library.OldRoot", "Library", IdRecordStatus.Active, null),
+            new EntityIdRecord(NewId, "Demo.CustomerOrder", LocalAssembly, IdRecordStatus.Active, null),
+            new FieldIdRecord("Demo.CustomerOrder", "Library.OldRoot", 1, "Code", IdRecordStatus.Active, null),
+            new FieldIdRecord("Library.OldRoot", "Library.OldRoot", 7, "FormerCode", IdRecordStatus.Retired, "2026-01-01"),
+        ]);
+        var source = Usings + $$"""
+            namespace Demo;
+            [SpoEntity("{{NewId}}")] public partial class CustomerOrder : Library.Root
+            {
+                [SpoField(1)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+                [SpoField(7)] public int Reused { get => field; set => SetPropertyValue(nameof(Reused), ref field, value); }
+            }
+            """;
+        var compilation = GeneratorHarness.CreateCompilation(LocalAssembly, [reference], [CSharpSyntaxTree.ParseText(source)]);
+        var driver = CSharpGeneratorDriver.Create(new SpoMetadataGenerator()).AddAdditionalTexts([new InMemoryAdditionalText("spo-ids.json", text)]);
+        var diagnostics = driver.RunGenerators(compilation).GetRunResult().Diagnostics;
+
+        var problem = Assert.Single(Findings(diagnostics));
+        Assert.Equal("SPO0195", problem.Id);
+        Assert.Equal("7", problem.Properties["number"]);
+    }
+
+    [Fact]
+    public void AFieldRecordedUnderTheNewNameOfARenamedEntityBecomesStale()
+    {
+        var text = IdRegistryWriter.Write([
+            new EntityIdRecord(OrderId, "Demo.PreviousOrder", LocalAssembly, IdRecordStatus.Active, null),
+            new FieldIdRecord("Demo.PreviousOrder", "Demo.PreviousOrder", 1, "Kept", IdRecordStatus.Active, null),
+            new FieldIdRecord("Demo.Order", "Demo.Order", 2, "Removed", IdRecordStatus.Active, null),
+        ]);
+        var run = GeneratorHarness.RunWithRegistry(text, "Enforce", Usings + $$"""
+            namespace Demo;
+            [SpoEntity("{{OrderId}}")] public partial class Order : SPOBaseObject
+            {
+                [SpoField(1)] public int Kept { get => field; set => SetPropertyValue(nameof(Kept), ref field, value); }
+            }
+            """);
+
+        var problem = Assert.Single(Findings(run.GeneratorDiagnostics));
+        Assert.Equal("SPO0196", problem.Id);
+        Assert.Equal("Removed", problem.Properties["name"]);
+    }
+
+    [Fact]
     public void BuildLeavesTheRegistryFileAndDirectoryUnchanged()
     {
         var folder = Directory.CreateTempSubdirectory("spo-registry-check-");

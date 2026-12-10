@@ -39,6 +39,8 @@ A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes noth
 | `ForeignKeyMissing` | Only in tenant mode (planned): no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
 | `GeneratedLinkTableHasExtraColumns` | A generated many-to-many link table contains more columns. Map the table as a link class. |
 | `ExtraColumn` | A column the model does not have, which is not allowed. |
+| `TypeRowMissing` | The existing hierarchy type table has no row for a model class. |
+| `TypeRowDiffers` | The type IDs conflict with another class or with the mapping already loaded for the bound model. |
 | `MissingView` | A model [view](views.md) does not exist in the database. |
 | `ViewDiffers` | A model [view](views.md) exists, but its columns differ in name or order, or in storage type where the provider reports one (see [Views](views.md)). |
 
@@ -71,7 +73,11 @@ public partial class ProjectMembership : SPOObject<long>
 Query `ProjectMembership` for a project's members. Create a membership and set both references to add a link. Call
 `Delete` to set the existing marker and `Restore` to clear it. An older client can keep reading the rows whose
 `DeletedMark` is null. For an example that creates the tables with raw SQL, adopts them at a declared baseline and
-verifies the resulting rows through both paths, see `LegacyWiringTests`.
+verifies the resulting rows through both paths, see `LegacyWiringTests`. The `SideBySideTests` suite in
+`tests/Frelis.SPO.Tests.Conformance/SideBySide` pairs ObjectSpace with a separate SQL client on a file-backed SQLite
+database or a PostgreSQL schema. It applies the nullable audit-column migration as a script before opening ObjectSpace
+in `CheckOnly` mode, then interleaves inserts, counter-checked updates, deletes, restores and writes to an explicit link
+table on the older application's physical column types.
 
 ## When the check runs
 
@@ -182,11 +188,38 @@ default. Migrations take a separate `schema:` argument, and SQL quotes the schem
 `CheckOnly` reports a missing schema. SQLite and the SQL Server provider refuse explicit named-schema models.
 Named schemas are unavailable with tenant or company mode.
 
-### Planned mappings
+### Existing integer hierarchy type columns
 
-Mapping a hierarchy to an existing integer type column is planned. The proposed type IDs belong to each database,
-and new type rows would use that database's generator. Marker formats other than the nullable integer and
-per-property converters are unavailable.
+<!-- spo-feature: legacy_type_column -->
+Planned, not released yet
+
+This experimental mapping reads the existing integer discriminator and type table for a hierarchy. Declare the column
+and the three type-table identifiers on the root. Give each derived class its existing name if that differs from its
+fully qualified CLR name.
+
+```csharp
+[SpoLegacyTypeColumn("type_id", TypeTable = "object_types", IdColumn = "id", NameColumn = "type_name")]
+[SpoTypeName("FormerApp.Document")]
+[SpoEntity("86522add-19bc-4fa8-b879-3ab5c77c52fc", Table = "documents")]
+public partial class Document : SPOLiteObject<Guid>
+{
+    [SpoField(1)]
+    public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+}
+```
+
+The type table maps each name to its database's integer ID. Each data layer loads its own map at activation. A null
+discriminator reads as the root class. An unknown ID fails with `SPO1188`.
+
+`CheckOnly` reports a missing class row. `Migrate` and `CreateOrCheck` use the type table's own key generator to
+insert it. On PostgreSQL the row is added while the type table is locked, after its sequence or identity is moved past
+the largest ID, so IDs the other application wrote by hand are not handed out again. If the table cannot generate the
+ID, add the row in the application's migration (`SPO1508`). The mapping
+requires an existing type table. It supports SQLite and PostgreSQL. SQL Server can read existing IDs, with missing
+rows entered by the application.
+
+Type names must be unique within the hierarchy. A data subject or class with a protected property cannot participate
+(`SPO1509`). Marker formats other than the nullable integer and per-property converters are unavailable.
 
 ## Use the naming convention of the database
 
@@ -537,13 +570,19 @@ field stays unloaded. A successful read raises `PropertyChanged`, and the proper
 
 Tests: `DatabaseValueTests`, `DatabaseValueSqliteTests` and `PostgreSqlDatabaseValueGoldenTests`.
 
+## Existing database views
+
+Use [an application-owned view](views.md#map-a-view-owned-by-the-application) to query an existing view without moving
+its DDL into the model. The mapping declares a unique, non-null ID column and applies the tenant and company filters
+when those modes are active.
+
 ## Not supported yet
 
 These are planned. Planned means unavailable: do not rely on them.
 
 - Storage forms outside [Storage formats](#storage-formats) and the [accepted types](#accepted-types-for-existing-columns).
 - Composite primary keys. Not planned in this version.
-- Mapping a hierarchy onto an existing type column of another product, and an existing database that already stores a hierarchy in another shape. `CheckOnly` of a model with an [inheritance hierarchy](inheritance.md) or a [complex value type](value-types.md) names the missing `spo_type` column, derived column, own table or member column.
+- An existing database that stores a hierarchy in another shape than `spo_type` or an integer type column with a type table (`[SpoLegacyTypeColumn]`, experimental). `CheckOnly` of a model with an [inheritance hierarchy](inheritance.md) or a [complex value type](value-types.md) names the missing `spo_type` column, derived column, own table or member column.
 
 ## Gradual migration from existing data access (experimental)
 

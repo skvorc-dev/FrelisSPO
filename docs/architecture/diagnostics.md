@@ -32,11 +32,9 @@ No OpenTelemetry package is referenced: spans and metrics use .NET's own diagnos
 
 ## What never appears — a rule with tests
 
-- **Values are off by default.** SQL text is shown without values. Parameter values appear only on an explicit
-  switch, and never for protected, masked or secret fields. The switch (`LogParameterValues` on a data layer) is built: redaction is per statement and fails closed (a statement that names a table of a class
-  with a protected, audit-masked or audit-excluded field or of a security-relevant class, or any table that is not a
-  class's own, shows no string and no binary value; raw values need `SpoSql.Loggable`). Redaction per parameter is
-  later work.
+- **Values are off by default.** `LogParameterValues()` enables values for one data layer. The renderer carries the modeled
+  field of each parameter into the command. Protected, audit-masked, audit-excluded and security-relevant fields are redacted.
+  A parameter with no field link is redacted. Raw SQL can name an individual value with `SpoSql.Loggable`.
 - SQL text built at run time is shown as a hash unless the application opts in.
 - Connection strings, key material, passwords and codes never appear in any channel under any option.
 - No event carries driver exception text (some drivers put values in messages).

@@ -118,7 +118,7 @@ public sealed class SpoMigrationBuilder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(table);
         CheckColumn(column, nameof(column));
-        if (!column.IsNullable && column.DefaultValue is null)
+        if (!column.IsNullable && column.DefaultValue is null && column.ColumnDefault is null)
             throw new ArgumentException("A column that is not nullable needs a default value so existing rows stay valid.", nameof(column));
         operations.Add(new(SpoMigrationOperationKind.AddColumn, TableKey(table, schema)) { Column = column });
         return this;
@@ -266,6 +266,22 @@ public sealed class SpoMigrationBuilder
         if (column.DefaultValue is not null)
             throw new ArgumentException("Making a column nullable takes no default.", nameof(column));
         operations.Add(new(SpoMigrationOperationKind.MakeNullable, TableKey(table, schema)) { Column = column });
+        return this;
+    }
+
+    /// <summary>Sets the default for future inserts, or drops it when the column carries no declared default.</summary>
+    /// <param name="table">The table name, without application prefix.</param>
+    /// <param name="column">The column and its new <see cref="SpoMigrationColumn.ColumnDefault"/>, or null for that default to remove it.</param>
+    /// <param name="schema">The schema name, if configured.</param>
+    /// <returns>This builder, for chaining.</returns>
+    /// <remarks>Existing data is preserved. SQLite rewrites supported table layouts to make this change. Experimental (D-64).</remarks>
+    public SpoMigrationBuilder ChangeColumnDefault(string table, SpoMigrationColumn column, string? schema = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(table);
+        CheckColumn(column, nameof(column));
+        if (column.DefaultValue is not null)
+            throw new ArgumentException("Declare the default in ColumnDefault.", nameof(column));
+        operations.Add(new(SpoMigrationOperationKind.ChangeColumnDefault, TableKey(table, schema)) { Column = column });
         return this;
     }
 

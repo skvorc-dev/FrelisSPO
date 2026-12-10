@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SQLite.Migrations;
@@ -34,6 +35,7 @@ internal static class SqliteSchemaInitializer
         var existing = TableNames(connection, transaction, dialect);
         if (mode == SpoSchemaMode.RequireCurrent)
         {
+            CheckExistingViews(connection, transaction, model, dialect);
             // MG-03: the history rows only; no model table is read (migrations.md, schema modes).
             var history = model.History ?? throw new InvalidOperationException("The model has no migration history to check.");
             var historyExists = existing.Contains(history.TableName);
@@ -46,6 +48,7 @@ internal static class SqliteSchemaInitializer
         }
         if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
         {
+            CheckExistingViews(connection, transaction, model, dialect);
             foreach (var table in model.Tables)
             {
                 Execute(connection, transaction, dialect.RenderCreateTable(table), trace);
@@ -67,7 +70,7 @@ internal static class SqliteSchemaInitializer
             if (!existing.Contains(table.Name))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
             else
-                differences.AddRange(Differences(connection, transaction, table, mode, dialect, SchemaForeignKeyCheck.Applies(model, mode), bindings));
+                differences.AddRange(Differences(connection, transaction, table, mode, dialect, SchemaForeignKeyCheck.Applies(model, mode), bindings, trace));
         }
         // Card P1.F19.5b: check every model view for presence, column names/order, and reported storage types (no DDL).
         CollectViewDifferences(connection, transaction, model, dialect, differences);
@@ -108,10 +111,11 @@ internal static class SqliteSchemaInitializer
     // The differences of one existing table, in model order: columns, then the key, then extra columns by name.
     // In tenant mode CheckOnly also compares the foreign keys by shape (card P1.F10.3a).
     internal static List<SpoSchemaDifference> Differences(SqliteConnection connection, SqliteTransaction transaction, SchemaTable table, SpoSchemaMode mode,
-        ISqlDialect dialect, bool foreignKeys = false, ExistingColumnMap? bindings = null)
+        ISqlDialect dialect, bool foreignKeys = false, ExistingColumnMap? bindings = null, SpoTraceScope? trace = null)
     {
         var actual = ReadColumns(connection, transaction, table.Name, dialect,
-            [.. table.Columns.Where(static c => c.IsDatabaseFilled).Select(static c => c.Name)]);
+            [.. table.Columns.Where(static c => c.IsDatabaseFilled).Select(static c => c.Name)],
+            mode == SpoSchemaMode.CheckOnly && trace is not null && table.Columns.Any(static c => c.DefaultExpression is not null));
         var expected = new HashSet<string>(table.Columns.Select(c => dialect.FoldName(c.Name)), dialect.NameComparer);
         var differences = new List<SpoSchemaDifference>();
 
@@ -126,6 +130,8 @@ internal static class SqliteSchemaInitializer
             var rowid = column.IsGenerated && IsRowIdKey(connection, transaction, table.Name, actual, found, dialect);
             AcceptedColumnTypes.Check(ExistingColumnProvider.SQLite, table, column, dialect.ColumnType(column), found.Type,
                 (rowid || found.NotNull == !column.IsNullable) && CollationMatches(connection, table.Name, found.Name, column), differences, bindings);
+            if (mode == SpoSchemaMode.CheckOnly && trace is not null)
+                ColumnDefaultSql.WarnIfDifferent(table, column, found.DefaultExpression, trace);
             if (column.IsGenerated && !rowid)
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.KeyDiffers, table.Name, column.Name));
         }
@@ -182,7 +188,7 @@ internal static class SqliteSchemaInitializer
     }
 
     private static Dictionary<string, ActualColumn> ReadColumns(SqliteConnection connection, SqliteTransaction transaction, string table, ISqlDialect dialect,
-        string[] filled)
+        string[] filled, bool readDefaults)
     {
         var columns = new Dictionary<string, ActualColumn>(dialect.NameComparer);
         using var command = connection.CreateCommand();
@@ -190,8 +196,13 @@ internal static class SqliteSchemaInitializer
         // The table name comes from validated metadata and is a parameter.
         var marker = dialect.ParameterMarker(0);
         // D-135: a column the database fills may be a computed one, which only the extended pragma lists (hidden 2 or 3).
-        command.CommandText = filled.Length == 0 ? dialect.DescribeTable(marker)
-            : $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, hidden FROM pragma_table_xinfo({marker}) WHERE hidden <> 1";
+        command.CommandText = (filled.Length, readDefaults) switch
+        {
+            (0, false) => dialect.DescribeTable(marker),
+            (0, true) => $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, 0, dflt_value FROM pragma_table_info({marker})",
+            (_, false) => $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, hidden FROM pragma_table_xinfo({marker}) WHERE hidden <> 1",
+            _ => $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, hidden, dflt_value FROM pragma_table_xinfo({marker}) WHERE hidden <> 1",
+        };
         command.Parameters.AddWithValue(marker, table);
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -199,7 +210,8 @@ internal static class SqliteSchemaInitializer
             // A computed column the model does not name stays out, as in the plain pragma.
             if (filled.Length != 0 && reader.GetInt32(5) != 0 && !filled.Contains(reader.GetString(0), dialect.NameComparer))
                 continue;
-            var column = new ActualColumn(reader.GetString(0), reader.GetString(1), reader.GetInt64(2) != 0, reader.GetInt64(3) != 0, reader.GetInt32(4));
+            var column = new ActualColumn(reader.GetString(0), reader.GetString(1), reader.GetInt64(2) != 0, reader.GetInt64(3) != 0, reader.GetInt32(4),
+                readDefaults && !reader.IsDBNull(6) ? reader.GetString(6) : null);
             columns[column.Name] = column;
         }
         return columns;
@@ -207,10 +219,23 @@ internal static class SqliteSchemaInitializer
 
     // Card P1.F19.5b: lists views in sqlite_master and checks each model view for presence, column names and order, and pass-through types
     // (SQLite reports an empty type for expression columns, which is accepted while names and order are still verified).
+    internal static void CheckExistingViews(SqliteConnection connection, SqliteTransaction transaction, SchemaModel model, ISqlDialect dialect)
+    {
+        if (model.ExistingViews.Count == 0)
+            return;
+        var differences = new List<SpoSchemaDifference>();
+        CollectViews(connection, transaction, model.ExistingViews, dialect, differences);
+        if (differences.Count > 0)
+            throw new SpoSchemaMismatchException(differences);
+    }
+
     internal static void CollectViewDifferences(SqliteConnection connection, SqliteTransaction transaction, SchemaModel model, ISqlDialect dialect,
+        List<SpoSchemaDifference> differences) => CollectViews(connection, transaction, model.ViewsToCheck, dialect, differences);
+
+    private static void CollectViews(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<SchemaView> views, ISqlDialect dialect,
         List<SpoSchemaDifference> differences)
     {
-        if (model.Views.Count == 0)
+        if (views.Count == 0)
             return;
         var existingViews = new HashSet<string>(dialect.NameComparer);
         using (var command = connection.CreateCommand())
@@ -221,7 +246,7 @@ internal static class SqliteSchemaInitializer
             while (reader.Read())
                 existingViews.Add(reader.GetString(0));
         }
-        foreach (var view in model.Views)
+        foreach (var view in views)
         {
             if (!existingViews.Contains(view.Name))
             {
@@ -239,23 +264,9 @@ internal static class SqliteSchemaInitializer
                 while (reader.Read())
                     actual.Add((reader.GetString(0), reader.GetString(1)));
             }
-            var expected = view.Table.Columns;
-            if (actual.Count != expected.Count)
-            {
-                differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, view.Name));
-                continue;
-            }
-            for (var i = 0; i < expected.Count; i++)
-            {
-                var exp = expected[i];
-                var act = actual[i];
-                if (!dialect.NameComparer.Equals(act.Name, exp.Name)
-                    || (act.Type.Length > 0 && !string.Equals(act.Type, dialect.ColumnType(exp), StringComparison.OrdinalIgnoreCase)))
-                {
-                    differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, view.Name, exp.Name));
-                    break;
-                }
-            }
+            view.CollectColumnDifferences(actual, dialect.NameComparer,
+                (actualType, expected) => actualType.Length == 0 || string.Equals(actualType, dialect.ColumnType(expected), StringComparison.OrdinalIgnoreCase),
+                differences);
         }
     }
 
@@ -408,5 +419,5 @@ internal static class SqliteSchemaInitializer
     }
 
     /// <summary>A column as the database reports it: storage type, nullability, default and position in the primary key (0 if none).</summary>
-    private sealed record ActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition);
+    private sealed record ActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition, string? DefaultExpression);
 }

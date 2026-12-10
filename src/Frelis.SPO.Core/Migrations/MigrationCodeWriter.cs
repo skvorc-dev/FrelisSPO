@@ -100,6 +100,9 @@ internal static class MigrationCodeWriter
                 code.Append(Indent).Append("m.ChangeMaxLength(").Append(table).Append(", ").Append(Column(operation.Column!)).Append(", previousMaxLength: ")
                     .Append(operation.PreviousMaxLength is { } before ? before.ToString(CultureInfo.InvariantCulture) : "null").Append(schema).Append(");\n");
                 break;
+            case SpoMigrationOperationKind.ChangeColumnDefault:
+                code.Append(Indent).Append("m.ChangeColumnDefault(").Append(table).Append(", ").Append(Column(operation.Column!)).Append(schema).Append(");\n");
+                break;
             case SpoMigrationOperationKind.MakeNullable:
                 code.Append(Indent).Append("m.MakeNullable(").Append(table).Append(", ").Append(Column(operation.Column!)).Append(schema).Append(");\n");
                 break;
@@ -175,6 +178,11 @@ internal static class MigrationCodeWriter
             init.Add("Collation = " + Literal(collation));
         if (column.CollationIgnoresCase)
             init.Add("CollationIgnoresCase = true");
+        if (column.ColumnDefault is { } declared)
+        {
+            static string Optional(string? expression) => expression is null ? "null" : Literal(expression);
+            init.Add($"ColumnDefault = new Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions({Optional(declared.Sqlite)}, {Optional(declared.PostgreSql)}, {Optional(declared.SqlServer)})");
+        }
         // The scaffolder never knows a value; the placeholder does not compile, so the developer has to write one.
         if (column.DefaultValue is SpoMigrationDefaultPlaceholder)
             init.Add("DefaultValue = " + SpoMigrationDefaultPlaceholder.Text);

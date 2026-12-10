@@ -1165,4 +1165,34 @@
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' trägt [SpoDatabaseValue] und benötigt eine Eigenschaft nur mit Getter und [SpoField]. Der Getter verwendet GetPropertyValue mit dem Hintergrundfeld</value>
   </data>
+  <data name="SPO0197_Title" xml:space="preserve">
+    <value>Eine bestehende Sicht benötigt eine ID-Spalte</value>
+  </data>
+  <data name="SPO0197_Message" xml:space="preserve">
+    <value>Die bestehende Sicht '{0}' benötigt in IdColumn einen gültigen SQL-Bezeichner</value>
+  </data>
+  <data name="SPO0198_Title" xml:space="preserve">
+    <value>Eine bestehende Sicht darf Define nicht deklarieren</value>
+  </data>
+  <data name="SPO0198_Message" xml:space="preserve">
+    <value>Die bestehende Sicht '{0}' deklariert auch Define</value>
+  </data>
+  <data name="SPO1003_Title" xml:space="preserve">
+    <value>Ungültiger SQL-Bezeichner</value>
+  </data>
+  <data name="SPO1003_Message" xml:space="preserve">
+    <value>Die bestehende Sicht '{0}' hat einen ungültigen SQL-Bezeichner in '{1}'</value>
+  </data>
+  <data name="SPO0199_Title" xml:space="preserve">
+    <value>Vertrauenswürdiger Spaltenstandard</value>
+  </data>
+  <data name="SPO0199_Message" xml:space="preserve">
+    <value>Der Standard für '{0}' ist vertrauenswürdiges SQL in der Schema-DDL. Der Ausdruck darf keine Benutzereingaben enthalten.</value>
+  </data>
+  <data name="SPO0200_Title" xml:space="preserve">
+    <value>Ungültige Position des Spaltenstandards</value>
+  </data>
+  <data name="SPO0200_Message" xml:space="preserve">
+    <value>Der Standard für '{0}' benötigt eine persistente Instanzeigenschaft mit SpoField.</value>
+  </data>
 </root>

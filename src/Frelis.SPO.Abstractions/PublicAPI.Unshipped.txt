@@ -2535,6 +2535,25 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByKeyAsync(System.T
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.FindObject(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> object?
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.FindObjectAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.IsDisposed.get -> bool
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.LegacyTypeColumn.get -> Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn?
+Frelis.SPO.Abstractions.Metadata.EntityMetadata.LegacyTypeColumn.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn.Column.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn.IdColumn.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn.NameColumn.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn.SpoLegacyTypeColumn(string! column, string! typeTable, string! idColumn, string! nameColumn) -> void
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn.TypeTable.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.Column.get -> string!
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.IdColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.IdColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.NameColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.NameColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.SpoLegacyTypeColumnAttribute(string! column) -> void
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.TypeTable.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumnAttribute.TypeTable.set -> void
+Frelis.SPO.Abstractions.Schema.SchemaColumn.IsLegacyType.get -> bool
+Frelis.SPO.Abstractions.Schema.SchemaColumn.IsLegacyType.init -> void
 Frelis.SPO.Abstractions.Query.SpoLoggableValue
 Frelis.SPO.Abstractions.Query.SpoSqlTextParameter.Value.get -> string?
 Frelis.SPO.Abstractions.Query.SpoSqlTextParameter.Value.init -> void
@@ -2617,3 +2636,29 @@ Frelis.SPO.Abstractions.Query.SpoAggregate.Count = 4 -> Frelis.SPO.Abstractions.
 Frelis.SPO.Abstractions.Query.SpoAggregate.Exists = 5 -> Frelis.SPO.Abstractions.Query.SpoAggregate
 Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns = 14 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind
 virtual Frelis.SPO.Abstractions.Entities.SPOLiteObject<TKey>.SpoTrySetValueTypeProperty<T>(int slot, ref T field, T value, out bool changed) -> bool
+Frelis.SPO.Abstractions.Metadata.SpoViewAttribute.Existing.get -> bool
+Frelis.SPO.Abstractions.Metadata.SpoViewAttribute.Existing.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoViewAttribute.IdColumn.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoViewAttribute.IdColumn.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoViewAttribute.Schema.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoViewAttribute.Schema.set -> void
+static Frelis.SPO.Abstractions.Metadata.ViewMetadata.ForExisting(Frelis.SPO.Abstractions.Metadata.EntityId id, string! clrName, System.Collections.Generic.IReadOnlyList<(string! Name, System.Type! ClrType, bool IsNullable)>! properties, System.Func<Frelis.SPO.Abstractions.Data.ISpoRowReader!, object!>! read, string? name, string? schema, string! idColumn, System.Collections.Generic.IReadOnlyList<string?>! columnNames, string? defaultProperty, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.GlobalFilterMetadata!>? filters, string? unrestrictedReason) -> Frelis.SPO.Abstractions.Metadata.ViewMetadata!
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.SpoColumnDefaultAttribute() -> void
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.Sqlite.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.Sqlite.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.PostgreSql.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.PostgreSql.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.SqlServer.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultAttribute.SqlServer.set -> void
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions.SpoColumnDefaultExpressions(string? sqlite, string? postgreSql, string? sqlServer) -> void
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions.Sqlite.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions.PostgreSql.get -> string?
+Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions.SqlServer.get -> string?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.ColumnDefault.get -> Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions?
+Frelis.SPO.Abstractions.Metadata.PropertyMetadata.ColumnDefault.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.get -> Frelis.SPO.Abstractions.Metadata.SpoColumnDefaultExpressions?
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.ChangeColumnDefault = 21 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.ChangeColumnDefault(string! table, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn! column, string? schema = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!

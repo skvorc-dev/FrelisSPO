@@ -176,6 +176,9 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
                 foreach (var old in change.Records.OfType<EntityIdRecord>())
                     if (old.Assembly == hierarchy.Key.Assembly && SameId(old.Id, rootId))
                         scopeNames.Add(old.Class);
+            // Retired numbers of a shared base stay reserved in every entity derived from it.
+            foreach (var parent in BaseChain(owner).Skip(1).Where(SpoMetadataGenerator.IsBaseClassType))
+                scopeNames.Add(TypeName(SpoMetadataGenerator.RegistryRootOf(parent, sharedBase: true).OriginalDefinition));
             numbers.UnionWith(change.Records.OfType<FieldIdRecord>().Where(record => scopeNames.Contains(record.Root)).Select(static field => field.Number));
         }
         var minimum = BaseChain(owner).Skip(1).Any(parent => SpoMetadataGenerator.IsPersistentParent(parent)

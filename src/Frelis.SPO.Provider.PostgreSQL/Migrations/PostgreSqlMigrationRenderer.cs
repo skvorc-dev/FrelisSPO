@@ -1,6 +1,7 @@
 using System.Globalization;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.PostgreSQL.Data;
 using Frelis.SPO.Provider.PostgreSQL.Sql;
 
@@ -63,6 +64,13 @@ internal sealed class PostgreSqlMigrationRenderer(string? tablePrefix)
                 return [Dialect.CreateView(table, operation.Sql!)];
             case SpoMigrationOperationKind.DropView:
                 return [Dialect.DropView(table)];
+            case SpoMigrationOperationKind.ChangeColumnDefault:
+            {
+                var column = operation.Column!;
+                var expression = ColumnDefaultSql.ForMigration(column, "PostgreSQL", table);
+                var action = expression is null ? "DROP DEFAULT" : "SET DEFAULT " + ColumnDefaultSql.Parenthesized(expression);
+                return [$"ALTER TABLE {T(table)} ALTER COLUMN {Q(column.Name)} {action}"];
+            }
             case SpoMigrationOperationKind.MakeNullable:
                 return [$"ALTER TABLE {T(table)} ALTER COLUMN {Q(operation.Column!.Name)} DROP NOT NULL"];
             case SpoMigrationOperationKind.ResetSequence:
@@ -150,7 +158,9 @@ internal sealed class PostgreSqlMigrationRenderer(string? tablePrefix)
             sql += " COLLATE " + PostgreSqlCollations.Of(schema);
         if (!column.IsNullable)
             sql += " NOT NULL";
-        if (column.DefaultValue is not null)
+        if (schema.DefaultExpression is { } expression)
+            sql += " DEFAULT " + ColumnDefaultSql.Parenthesized(expression);
+        else if (column.DefaultValue is not null)
             sql += " DEFAULT " + Literal(column, schema, table);
         // The column of a reference (D-83): the referenced table exists already, so the foreign key is part of the statement. Deferrable,
         // as every foreign key a migration adds (RenderForeignKeys).
@@ -224,6 +234,7 @@ internal sealed class PostgreSqlMigrationRenderer(string? tablePrefix)
             MaxLength = column.MaxLength,
             Collation = column.Collation,
             CollationIgnoresCase = column.Collation is not null && column.CollationIgnoresCase,
+            DefaultExpression = ColumnDefaultSql.ForMigration(column, "PostgreSQL", table),
         };
         if (format is null)
             return schema;

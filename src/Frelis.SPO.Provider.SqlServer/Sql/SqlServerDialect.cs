@@ -69,7 +69,9 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     // SqlIdentifier allows no bracket, quote or space, so nothing inside the brackets needs escaping.
     public string QuoteIdentifier(string identifier) => "[" + new SqlIdentifier(identifier, MaxIdentifierLength).Value + "]";
 
-    public string QuoteTable(string table) => quotedSchema + "." + QuoteIdentifier(table);
+    public string QuoteTable(string table) => QualifiedName.SchemaOf(table) is { } explicitSchema
+        ? QuoteIdentifier(explicitSchema) + "." + QuoteIdentifier(QualifiedName.Bare(table))
+        : quotedSchema + "." + QuoteIdentifier(table);
 
     public string QualifiedColumn(string alias, string column) => QuoteIdentifier(alias) + "." + QuoteIdentifier(column);
 
@@ -501,6 +503,9 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
             if (SqlServerIndexSizes.IsText(column))
                 sql.Append(" COLLATE ").Append(SqlServerCollations.Of(column));
             sql.Append(column.IsNullable ? " NULL" : " NOT NULL");
+            if (column.DefaultExpression is { } expression)
+                sql.Append(" CONSTRAINT ").Append(QuoteIdentifier(ConstraintName("df", table.Name, [column.Name])))
+                    .Append(" DEFAULT ").Append(ColumnDefaultSql.Parenthesized(expression));
         }
         if (table.PrimaryKey.Count > 0)
         {
@@ -602,11 +607,15 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     // The reader indexes the rows by table and column name. It needs no catalog sort for the batched check.
     public string DescribeTables(string namesMarker) => DescribeTablesCore($"t.name IN ({SqlServerCatalogNames.Read(namesMarker)})");
 
-    private string DescribeTablesCore(string tableFilter) =>
+    internal string DescribeTablesWithDefaults(string namesMarker) =>
+        DescribeTablesCore($"t.name IN ({SqlServerCatalogNames.Read(namesMarker)})", readDefaults: true);
+
+    private string DescribeTablesCore(string tableFilter, bool readDefaults = false) =>
         "SELECT t.name, c.name, ty.name, CAST(c.max_length AS int), CAST(c.precision AS int), CAST(c.scale AS int), c.collation_name, " +
         "CAST(c.is_nullable AS int), CASE WHEN c.default_object_id <> 0 OR c.is_identity = 1 OR c.is_computed = 1 THEN 1 ELSE 0 END, " +
         "ISNULL((SELECT CAST(ic.key_ordinal AS int) FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id " +
         "WHERE i.object_id = t.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id), 0) " +
+        (readDefaults ? ", OBJECT_DEFINITION(c.default_object_id) " : "") +
         "FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
         $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND {tableFilter}";
 
@@ -644,9 +653,9 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND t.name IN ({SqlServerCatalogNames.Read(namesMarker)})";
 
     /// <summary>Describes the named views, with the columns in their declared order.</summary>
-    internal string DescribeViews(string namesMarker) =>
+    internal string DescribeViews(string namesMarker, string? schemaMarker = null) =>
         "SELECT v.name, c.name, TYPE_NAME(c.system_type_id) FROM sys.views v JOIN sys.columns c ON c.object_id = v.object_id " +
-        $"WHERE v.schema_id = SCHEMA_ID({SchemaLiteral}) AND v.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
+        $"WHERE v.schema_id = SCHEMA_ID({schemaMarker ?? SchemaLiteral}) AND v.name IN ({SqlServerCatalogNames.Read(namesMarker)}) " +
         "ORDER BY v.name, c.column_id";
 
     /// <summary>

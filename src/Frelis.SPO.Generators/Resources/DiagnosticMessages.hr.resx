@@ -1165,4 +1165,34 @@
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' nosi [SpoDatabaseValue] i traži svojstvo samo s getterom i [SpoField]. Getter koristi GetPropertyValue s pozadinskim poljem</value>
   </data>
+  <data name="SPO0197_Title" xml:space="preserve">
+    <value>Postojeći pogled treba stupac identifikatora</value>
+  </data>
+  <data name="SPO0197_Message" xml:space="preserve">
+    <value>Postojeći pogled '{0}' treba valjan SQL identifikator u IdColumn</value>
+  </data>
+  <data name="SPO0198_Title" xml:space="preserve">
+    <value>Postojeći pogled ne može deklarirati Define</value>
+  </data>
+  <data name="SPO0198_Message" xml:space="preserve">
+    <value>Postojeći pogled '{0}' također deklarira Define</value>
+  </data>
+  <data name="SPO1003_Title" xml:space="preserve">
+    <value>Nevaljan SQL identifikator</value>
+  </data>
+  <data name="SPO1003_Message" xml:space="preserve">
+    <value>Postojeći pogled '{0}' ima nevaljan SQL identifikator u '{1}'</value>
+  </data>
+  <data name="SPO0199_Title" xml:space="preserve">
+    <value>Pouzdana zadana vrijednost stupca</value>
+  </data>
+  <data name="SPO0199_Message" xml:space="preserve">
+    <value>Zadana vrijednost za '{0}' je pouzdani SQL u DDL-u sheme. Izraz ne smije ovisiti o korisničkom unosu.</value>
+  </data>
+  <data name="SPO0200_Title" xml:space="preserve">
+    <value>Nevaljano mjesto zadane vrijednosti</value>
+  </data>
+  <data name="SPO0200_Message" xml:space="preserve">
+    <value>Zadana vrijednost za '{0}' traži postojano svojstvo instance označeno atributom SpoField.</value>
+  </data>
 </root>

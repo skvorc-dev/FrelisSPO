@@ -21,6 +21,10 @@ public sealed class SchemaModel
     /// <remarks>Set once at activation, after the dialect rendered each definition; the tables above never depend on a view.</remarks>
     internal IReadOnlyList<SchemaView> Views { get; set; } = [];
 
+    internal IReadOnlyList<SchemaView> ExistingViews { get; set; } = [];
+
+    internal IReadOnlyList<SchemaView> ViewsToCheck => ExistingViews.Count == 0 ? Views : [.. Views, .. ExistingViews];
+
     /// <summary>The migration history of the database, or null when the model does not record one (MG-03). Internal until the migration cards land.</summary>
     internal SchemaHistory? History { get; init; }
 

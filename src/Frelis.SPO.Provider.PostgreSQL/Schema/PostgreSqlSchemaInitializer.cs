@@ -1,5 +1,6 @@
 using Npgsql;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.PostgreSQL.Sql;
@@ -48,6 +49,7 @@ internal static class PostgreSqlSchemaInitializer
             var existing = await TableNamesCore(connection, transaction, dialect, async, cancellationToken, schemas);
             if (mode == SpoSchemaMode.RequireCurrent)
             {
+                await CheckExistingViewsCore(connection, transaction, model, dialect, async, cancellationToken);
                 // MG-03: the history rows only; no model table is read (migrations.md, schema modes).
                 var history = model.History ?? throw new InvalidOperationException("The model has no migration history to check.");
                 var historyExists = existing.Contains(history.TableName);
@@ -91,6 +93,7 @@ internal static class PostgreSqlSchemaInitializer
             }
             if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
             {
+                await CheckExistingViewsCore(connection, transaction, model, dialect, async, cancellationToken);
                 // A foreign key to a table that comes later in the model is added after all tables exist (a cycle through a nullable key).
                 var created = new HashSet<string>(dialect.NameComparer);
                 var deferred = new List<string>();
@@ -119,7 +122,8 @@ internal static class PostgreSqlSchemaInitializer
 
             // One catalog read for every table of the model that exists (PERF-02), then the checks in model order, in memory.
             var present = model.Tables.Where(t => existing.Contains(t.Name)).Select(t => t.Name).ToList();
-            var actual = await ReadColumnsCore(connection, transaction, present, dialect, async, cancellationToken);
+            var actual = await ReadColumnsCore(connection, transaction, present, dialect, async, cancellationToken,
+                mode == SpoSchemaMode.CheckOnly && trace is not null && model.Tables.Any(static t => t.Columns.Any(static c => c.DefaultExpression is not null)));
             var indexes = mode == SpoSchemaMode.CheckOnly ? await ReadIndexesCore(connection, transaction, model.Tables, existing, dialect, async, cancellationToken) : null;
             var foreignKeys = SchemaForeignKeyCheck.Applies(model, mode)
                 ? await ReadForeignKeysCore(connection, transaction, model.Tables, existing, dialect, async, cancellationToken)
@@ -134,9 +138,9 @@ internal static class PostgreSqlSchemaInitializer
                 if (!existing.Contains(table.Name))
                     differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingTable, table.Name));
                 else
-                    CollectTable(actual[table.Name], table, mode, dialect, differences, indexes, foreignKeys, bindings);
+                    CollectTable(actual[table.Name], table, mode, dialect, differences, indexes, foreignKeys, bindings, trace);
             }
-            await CollectViewsCore(connection, transaction, model.Views, dialect, differences, async, cancellationToken);
+            await CollectViewsCore(connection, transaction, model.ViewsToCheck, dialect, differences, async, cancellationToken);
             if (differences.Count > 0)
             {
                 foreach (var (table, column) in model.SoftDeleteStillIn(differences))
@@ -253,7 +257,7 @@ internal static class PostgreSqlSchemaInitializer
 
     private static void CollectTable(IReadOnlyDictionary<string, ActualColumn> actual, SchemaTable table, SpoSchemaMode mode, PostgreSqlDialect dialect,
         List<SpoSchemaDifference> differences, IReadOnlyDictionary<string, List<ActualIndex>>? indexes,
-        IReadOnlyDictionary<string, List<ActualForeignKey>>? foreignKeys = null, ExistingColumnMap? bindings = null)
+        IReadOnlyDictionary<string, List<ActualForeignKey>>? foreignKeys = null, ExistingColumnMap? bindings = null, SpoTraceScope? trace = null)
     {
         var expected = new HashSet<string>(table.Columns.Select(c => dialect.FoldName(c.Name)), dialect.NameComparer);
 
@@ -262,8 +266,12 @@ internal static class PostgreSqlSchemaInitializer
             if (!actual.TryGetValue(column.Name, out var found))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingColumn, table.Name, column.Name));
             else
+            {
                 AcceptedColumnTypes.Check(ExistingColumnProvider.PostgreSQL, table, column, ExpectedType(dialect, column), found.Type,
                     found.NotNull == !column.IsNullable, differences, bindings);
+                if (mode == SpoSchemaMode.CheckOnly && trace is not null && column.DefaultExpression is not null)
+                    ColumnDefaultSql.WarnIfDifferent(table, column, found.DefaultExpression, trace, dialect.ColumnType(column));
+            }
             // D-135: a key the model says the database generates, and the database does not.
             if (column.IsGenerated && actual.TryGetValue(column.Name, out var key) && !key.Generated)
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.KeyDiffers, table.Name, column.Name));
@@ -331,7 +339,7 @@ internal static class PostgreSqlSchemaInitializer
 
     /// <summary>Reads the columns of every named table in one catalog statement (PERF-02); a table without rows has no entry.</summary>
     private static async Task<Dictionary<string, Dictionary<string, ActualColumn>>> ReadColumnsCore(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<string> tables, PostgreSqlDialect dialect, bool async, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<string> tables, PostgreSqlDialect dialect, bool async, CancellationToken cancellationToken, bool readDefaults = false)
     {
         var result = new Dictionary<string, Dictionary<string, ActualColumn>>(dialect.NameComparer);
         foreach (var table in tables)
@@ -344,7 +352,7 @@ internal static class PostgreSqlSchemaInitializer
         {
             command.Transaction = transaction;
             var marker = dialect.ParameterMarker(0);
-            command.CommandText = PostgreSqlDialect.DescribeTables(marker, tables.Any(static t => t.Contains('.', StringComparison.Ordinal)));
+            command.CommandText = PostgreSqlDialect.DescribeTables(marker, tables.Any(static t => t.Contains('.', StringComparison.Ordinal)), readDefaults);
             command.Parameters.Add(new NpgsqlParameter(marker, tables.ToArray()));
             var reader = async ? await command.ExecuteReaderAsync(cancellationToken) : command.ExecuteReader();
             try
@@ -352,7 +360,8 @@ internal static class PostgreSqlSchemaInitializer
                 while (async ? await reader.ReadAsync(cancellationToken) : reader.Read())
                 {
                     var table = reader.GetString(0);
-                    var column = new ActualColumn(reader.GetString(1), reader.GetString(2), reader.GetInt32(3) != 0, reader.GetInt32(4) != 0, reader.GetInt32(5));
+                    var column = new ActualColumn(reader.GetString(1), reader.GetString(2), reader.GetInt32(3) != 0, reader.GetInt32(4) != 0, reader.GetInt32(5),
+                        readDefaults && !reader.IsDBNull(6) ? reader.GetString(6) : null);
                     if (result.TryGetValue(table, out var columns))
                         columns[column.Name] = column;
                 }
@@ -635,27 +644,46 @@ internal static class PostgreSqlSchemaInitializer
     internal static void Verify(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null)
     {
         var differences = TableDifferences(connection, transaction, model.Tables, bindings);
-        CollectViewsCore(connection, transaction, model.Views, PostgreSqlDialect.Instance, differences, async: false, default).GetAwaiter().GetResult();
+        CollectViewsCore(connection, transaction, model.ViewsToCheck, PostgreSqlDialect.Instance, differences, async: false, default).GetAwaiter().GetResult();
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
     }
 
     // Card P1.F19.5b: checks every model view for presence, column names and order, and column storage type.
+    internal static async Task CheckExistingViewsCore(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaModel model,
+        PostgreSqlDialect dialect, bool async, CancellationToken ct)
+    {
+        if (model.ExistingViews.Count == 0)
+            return;
+        var differences = new List<SpoSchemaDifference>();
+        await CollectViewsCore(connection, transaction, model.ExistingViews, dialect, differences, async, ct);
+        if (differences.Count > 0)
+            throw new SpoSchemaMismatchException(differences);
+    }
+
     private static async Task CollectViewsCore(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<SchemaView> views,
         PostgreSqlDialect dialect, List<SpoSchemaDifference> differences, bool async, CancellationToken ct)
     {
-        if (views.Count == 0)
-            return;
+        foreach (var group in views.GroupBy(static view => view.Table.Schema))
+            await CollectViewSchemaCore(connection, transaction, group, group.Key, dialect, differences, async, ct);
+    }
+
+    private static async Task CollectViewSchemaCore(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<SchemaView> views,
+        string? schema, PostgreSqlDialect dialect, List<SpoSchemaDifference> differences, bool async, CancellationToken ct)
+    {
+        var catalogSchema = schema is null ? "current_schema()" : "quote_ident(@schema)";
         var existing = new HashSet<string>(dialect.NameComparer);
         await using (var cmd = connection.CreateCommand())
         {
             cmd.Transaction = transaction;
-            cmd.CommandText = "SELECT c.relname::text FROM pg_class c WHERE c.relnamespace = to_regnamespace(current_schema()) AND c.relkind = 'v'";
+            cmd.CommandText = $"SELECT c.relname::text FROM pg_class c WHERE c.relnamespace = to_regnamespace({catalogSchema}) AND c.relkind = 'v'";
+            if (schema is not null)
+                cmd.Parameters.Add(new NpgsqlParameter("schema", schema));
             await using var reader = async ? await cmd.ExecuteReaderAsync(ct) : cmd.ExecuteReader();
             while (async ? await reader.ReadAsync(ct) : reader.Read())
                 existing.Add(reader.GetString(0));
         }
-        var present = views.Where(v => existing.Contains(v.Name)).Select(v => v.Name).ToArray();
+        var present = views.Select(static view => QualifiedName.Bare(view.Name)).Where(existing.Contains).ToArray();
         var colsByView = new Dictionary<string, List<(string Name, string Type)>>(dialect.NameComparer);
         if (present.Length > 0)
         {
@@ -664,9 +692,11 @@ internal static class PostgreSqlSchemaInitializer
             cmd.CommandText =
                 "SELECT c.relname::text, a.attname::text, format_type(a.atttypid, a.atttypmod) " +
                 "FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped " +
-                "WHERE c.relnamespace = to_regnamespace(current_schema()) AND c.relkind = 'v' AND c.relname::text = ANY(@views::text[]) " +
+                $"WHERE c.relnamespace = to_regnamespace({catalogSchema}) AND c.relkind = 'v' AND c.relname::text = ANY(@views::text[]) " +
                 "ORDER BY c.relname, a.attnum";
             cmd.Parameters.Add(new NpgsqlParameter("views", present));
+            if (schema is not null)
+                cmd.Parameters.Add(new NpgsqlParameter("schema", schema));
             await using var reader = async ? await cmd.ExecuteReaderAsync(ct) : cmd.ExecuteReader();
             while (async ? await reader.ReadAsync(ct) : reader.Read())
             {
@@ -678,28 +708,14 @@ internal static class PostgreSqlSchemaInitializer
         }
         foreach (var view in views)
         {
-            if (!existing.Contains(view.Name))
+            var name = QualifiedName.Bare(view.Name);
+            if (!existing.Contains(name))
             {
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.MissingView, view.Name));
                 continue;
             }
-            var actual = colsByView.GetValueOrDefault(view.Name) ?? [];
-            var expected = view.Table.Columns;
-            if (actual.Count != expected.Count)
-            {
-                differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, view.Name));
-                continue;
-            }
-            for (var i = 0; i < expected.Count; i++)
-            {
-                var exp = expected[i];
-                var act = actual[i];
-                if (!dialect.NameComparer.Equals(act.Name, exp.Name) || !ViewTypeMatches(act.Type, dialect.ColumnType(exp)))
-                {
-                    differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, view.Name, exp.Name));
-                    break;
-                }
-            }
+            var actual = colsByView.GetValueOrDefault(name) ?? [];
+            view.CollectColumnDifferences(actual, dialect.NameComparer, (act, exp) => ViewTypeMatches(act, dialect.ColumnType(exp)), differences);
         }
     }
 
@@ -878,7 +894,7 @@ internal static class PostgreSqlSchemaInitializer
     }
 
     /// <summary>A column as the database reports it: storage type, nullability, default and position in the primary key (0 if none).</summary>
-    private sealed record ActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition)
+    private sealed record ActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition, string? DefaultExpression)
     {
         /// <summary>Whether the database generates the value (D-135); read only for the tables the model gives a generated key.</summary>
         public bool Generated { get; init; }

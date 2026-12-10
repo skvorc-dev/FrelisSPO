@@ -742,11 +742,14 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         };
         model.AttachQueryFunctions();
         // Card P1.F19.2: each view's definition becomes its one SELECT now, so a definition the model cannot render fails here, naming the view.
-        schema.Views = Frelis.SPO.Core.Query.ViewDefinitionCompiler.Compile(model, Views, namingConvention, baseObjectOptions, tablePrefix, compiled.MaxIdentifierLength);
-        // Card P1.F19.5a/5b: validate cross-stream view dependencies and record compiled views in the stream snapshot.
+        var compiledViews = Frelis.SPO.Core.Query.ViewDefinitionCompiler.Compile(model, Views, namingConvention, baseObjectOptions, storageFormats, tablePrefix, compiled.MaxIdentifierLength);
+        schema.Views = [.. compiledViews.Where(static view => !view.IsExisting)];
+        schema.ExistingViews = [.. compiledViews.Where(static view => view.IsExisting)];
+        // Card P1.F19.5a/5b: validate cross-stream view dependencies and record only the owned views in the stream snapshot.
+        if (compiledViews.Count > 0)
+            CheckViewStreams(model, compiledViews);
         if (schema.Views.Count > 0)
         {
-            CheckViewStreams(model, schema.Views);
             var viewSnapshots = schema.Views.Select(static v => new ViewSnapshot(
                 v.Id.Value,
                 v.UnprefixedName,

@@ -15,6 +15,7 @@ public sealed class SqlServerCatalogGoldenTests
         GoldenSql.VerifyText("catalog-name-reads", string.Join("\n",
             dialect.DescribeTables("@tables"), dialect.DescribeIndexes("@tables"), dialect.DescribeForeignKeys("@tables"),
             dialect.DescribeViews("@views"), SqlServerSchemaFingerprint.Sql(dialect)));
+        Assert.Contains("SCHEMA_ID(@schema)", dialect.DescribeViews("@views", "@schema"), StringComparison.Ordinal);
     }
 
     [Theory]

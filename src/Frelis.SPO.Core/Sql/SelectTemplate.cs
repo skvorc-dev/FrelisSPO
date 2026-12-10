@@ -62,10 +62,13 @@ internal sealed class SelectTemplate
     private readonly Op[] ops;
     private readonly PagingParameter[] paging;
     private readonly int parameterCount;
+    private readonly IReadOnlyList<ParameterField?>? parameterFields;
 
-    private SelectTemplate(SqlRenderer owner, ISqlDialect dialect, SpoQuery query, string text, Op[] ops, PagingParameter[] paging, int parameterCount)
+    private SelectTemplate(SqlRenderer owner, ISqlDialect dialect, SpoQuery query, SqlStatement rendered, Op[] ops, PagingParameter[] paging)
     {
-        (this.owner, this.dialect, this.text, this.ops, this.paging, this.parameterCount) = (owner, dialect, text, ops, paging, parameterCount);
+        (this.owner, this.dialect, this.text, this.ops, this.paging) = (owner, dialect, rendered.Text, ops, paging);
+        parameterCount = rendered.Parameters.Count;
+        parameterFields = rendered.ParameterFields;
         table = query.Table;
         columns = query.Columns is null ? null : [.. query.Columns];
         alias = query.Alias;
@@ -93,7 +96,7 @@ internal sealed class SelectTemplate
         var ordered = query.OrderBy.Count > 0;
         if (!TryRecipe(dialect, query.Skip, query.Take, ordered, out var recipe))
             return null;
-        var template = new SelectTemplate(owner, dialect, query, rendered.Text, [.. ops], recipe, rendered.Parameters.Count);
+        var template = new SelectTemplate(owner, dialect, query, rendered, [.. ops], recipe);
         // The proof: the query it was made from binds to exactly the parameters its rendering had.
         return template.TryBind(owner, query, toStored, out var again) && Same(again, rendered) ? template : null;
     }
@@ -107,7 +110,7 @@ internal sealed class SelectTemplate
         var cursor = new Cursor(new object[parameterCount], toStored, table.Name);
         if (!Bind(query.Where, ref cursor) || cursor.At != ops.Length || !BindPaging(query, ref cursor) || cursor.Count != parameterCount)
             return false;
-        statement = new SqlStatement(text, cursor.Args);
+        statement = new SqlStatement(text, cursor.Args, parameterFields);
         return true;
     }
 
@@ -287,14 +290,14 @@ internal sealed class SelectTemplate
                 if (op.Kind != Kind.Comparison || op.A != (int)c.Operator || !string.Equals(op.Column, c.Column, StringComparison.Ordinal) || cursor.Count >= cursor.Args.Length)
                     return false;
                 cursor.At++;
-                cursor.Args[cursor.Count++] = cursor.ToStored(op.Schema!, c.Value, cursor.Table);
+                cursor.Args[cursor.Count++] = SqlRenderer.QueryValue(cursor.ToStored, op.Schema!, c.Value, cursor.Table);
                 return true;
             case SpoKeysetComparisonPredicate k:
                 if (op.Kind != Kind.KeysetComparison || op.A != (int)k.Operator || !string.Equals(op.Column, k.Column, StringComparison.Ordinal)
                     || !string.Equals(op.Names![0], k.Collation ?? string.Empty, StringComparison.Ordinal) || cursor.Count >= cursor.Args.Length)
                     return false;
                 cursor.At++;
-                cursor.Args[cursor.Count++] = cursor.ToStored(op.Schema!, k.Value, cursor.Table);
+                cursor.Args[cursor.Count++] = SqlRenderer.QueryValue(cursor.ToStored, op.Schema!, k.Value, cursor.Table);
                 return true;
             case SpoRowComparisonPredicate r:
                 if (op.Kind != Kind.RowComparison || op.A != (int)r.Operator || op.B != r.Columns.Count

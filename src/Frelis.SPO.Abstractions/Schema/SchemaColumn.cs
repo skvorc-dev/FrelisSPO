@@ -53,6 +53,10 @@ public sealed record SchemaColumn(
     /// <remarks>A created schema declares it plainly. Experimental (D-64).</remarks>
     public bool IsDatabaseFilled { get; init; }
 
+    /// <summary>Whether the column is the existing integer type column of a hierarchy (card P1.F20.7).</summary>
+    /// <remarks>Its values are ids of the application's type table, which differ from database to database. Experimental (D-64).</remarks>
+    public bool IsLegacyType { get; init; }
+
     /// <summary>How a <see cref="SpoStorageType.Decimal"/> column is stored; ignored for other types (D-67).</summary>
     public SpoDecimalFormat DecimalFormat { get; init; } = SpoDecimalFormat.Text;
 
@@ -87,4 +91,8 @@ public sealed record SchemaColumn(
     internal bool AcceptsExistingType { get; init; }
 
     internal ExistingColumnStorage? ExistingStorage { get; init; }
+
+    internal SpoColumnDefaultExpressions? DeclaredDefault { get; init; }
+
+    internal string? DefaultExpression { get; init; }
 }

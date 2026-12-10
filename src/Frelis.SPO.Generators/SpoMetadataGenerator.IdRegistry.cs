@@ -123,8 +123,21 @@ public sealed partial class SpoMetadataGenerator
                 fields.Add(new(member.Name, field.ConstructorArguments.FirstOrDefault().Value is int number && number > 0 ? number : null,
                     LocationInfo.From(field.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation() ?? member.Locations[0])));
         }
-        return new(name, root.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), root.ContainingAssembly.Name, id, LocationInfo.From(location), new(fields.ToImmutable()));
+        var rootName = root.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+        var sharedBaseRoots = ImmutableArray.CreateBuilder<RegistryScope>();
+        for (var parent = root.BaseType; parent is not null; parent = parent.BaseType)
+            if (IsBaseClassType(parent) && (parent.BaseType is not { } above || !IsBaseClassType(above)))
+                sharedBaseRoots.Add(new(parent.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), parent.ContainingAssembly.Name));
+        return new(name, rootName, root.ContainingAssembly.Name, id, LocationInfo.From(location), new(fields.ToImmutable()))
+        {
+            RootId = RegistryIdOf(root, sharedBase, rootName),
+            SharedBaseRoots = new(sharedBaseRoots.ToImmutable()),
+        };
     }
+
+    private static string? RegistryIdOf(INamedTypeSymbol root, bool sharedBase, string rootName) => sharedBase ? "clr:" + rootName
+        : root.GetAttributes().FirstOrDefault(static item => item.AttributeClass?.ToDisplayString() == EntityAttribute)?.ConstructorArguments
+            .FirstOrDefault().Value is string raw && Guid.TryParse(raw, out var parsed) && parsed != Guid.Empty ? parsed.ToString("D") : null;
 
     private static LocationInfo? RegistryModuleLocation(GeneratorSyntaxContext context, CancellationToken ct)
     {

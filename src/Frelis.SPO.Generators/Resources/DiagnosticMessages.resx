@@ -1165,4 +1165,34 @@
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' carries [SpoDatabaseValue] and needs a get-only property with [SpoField] and a GetPropertyValue getter over its backing field</value>
   </data>
+  <data name="SPO0197_Title" xml:space="preserve">
+    <value>An existing view needs an ID column</value>
+  </data>
+  <data name="SPO0197_Message" xml:space="preserve">
+    <value>Existing view '{0}' needs a valid SQL identifier in IdColumn</value>
+  </data>
+  <data name="SPO0198_Title" xml:space="preserve">
+    <value>An existing view cannot declare Define</value>
+  </data>
+  <data name="SPO0198_Message" xml:space="preserve">
+    <value>Existing view '{0}' also declares Define</value>
+  </data>
+  <data name="SPO1003_Title" xml:space="preserve">
+    <value>Invalid SQL identifier</value>
+  </data>
+  <data name="SPO1003_Message" xml:space="preserve">
+    <value>Existing view '{0}' has an invalid SQL identifier in '{1}'</value>
+  </data>
+  <data name="SPO0199_Title" xml:space="preserve">
+    <value>Trusted column default</value>
+  </data>
+  <data name="SPO0199_Message" xml:space="preserve">
+    <value>The default on '{0}' is trusted SQL emitted in schema DDL. Keep the expression independent of user input.</value>
+  </data>
+  <data name="SPO0200_Title" xml:space="preserve">
+    <value>Invalid column default placement</value>
+  </data>
+  <data name="SPO0200_Message" xml:space="preserve">
+    <value>The default on '{0}' requires a persistent instance property marked with SpoField.</value>
+  </data>
 </root>

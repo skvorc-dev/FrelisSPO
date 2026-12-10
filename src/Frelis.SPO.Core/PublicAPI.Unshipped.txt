@@ -644,6 +644,8 @@ Frelis.SPO.Core.Files.SpoFileStorageBuilder.UseScanner(Frelis.SPO.Abstractions.F
 const Frelis.SPO.Core.Model.SpoModelException.FileOwnerCompanyOwned = "SPO1629" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.FileOwnerFiltered = "SPO1630" -> string!
 const Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException.FileReadRestricted = "SPO1631" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.LegacyTypeColumnNotSupported = "SPO1509" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.TypeTableWithoutGenerator = "SPO1508" -> string!
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ParameterValuesLogged = 2402 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Value.get -> string?
 Frelis.SPO.Core.Diagnostics.SpoTraceParameter.Value.init -> void
@@ -695,3 +697,5 @@ Frelis.SPO.Core.Query.SpoQueryFunctions
 static Frelis.SPO.Core.Query.SpoQueryFunctions.Aggregate<TResult, TChild>(System.Collections.Generic.IEnumerable<TChild>! children, string! name, System.Func<TChild, object?[]!>! operands) -> TResult
 static Frelis.SPO.Core.Query.SpoQueryFunctions.Call<TResult>(string! name, params object?[]! operands) -> TResult
 const Frelis.SPO.Core.Data.SpoValueException.ValueOutsideColumnRangeCode = "SPO1506" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.ColumnDefaultInvalid = "SPO1510" -> string!
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ColumnDefaultDiffers = 2700 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent

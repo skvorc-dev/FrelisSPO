@@ -36,7 +36,7 @@ internal static class SqliteMigrationExecutor
         // A tenant switch rebuilds tables, which SQLite allows only with foreign-key enforcement off; that can be set only outside a
         // transaction, so the caller must have done it (ForeignKeysOff). The foreign_key_check at the end still decides.
         if (NeedsForeignKeysOff(operations) && System.Convert.ToInt64(Scalar(connection, transaction, "PRAGMA foreign_keys"), CultureInfo.InvariantCulture) != 0)
-            throw new InvalidOperationException("A tenant or company switch needs foreign-key enforcement off before the migration transaction begins.");
+            throw new InvalidOperationException("A table rebuild needs foreign-key enforcement off before the migration transaction begins.");
         // Rows may be orphaned and repaired inside the migration; the check below decides at the end.
         Execute(connection, transaction, "PRAGMA defer_foreign_keys = ON");
 
@@ -54,6 +54,11 @@ internal static class SqliteMigrationExecutor
                 else if (operation.Kind is SpoMigrationOperationKind.EnableTenantMode or SpoMigrationOperationKind.DisableTenantMode)
                 {
                     SqliteTenantSwitch.Run(connection, transaction, operation, tablePrefix, companyColumn);
+                    afterStatement?.Invoke();
+                }
+                else if (IsDefaultRebuild(operation))
+                {
+                    SqliteDefaultMigration.Run(connection, transaction, operation, renderer.Table(operation.Table));
                     afterStatement?.Invoke();
                 }
                 else if (IsCompanySwitch(operation))
@@ -99,7 +104,10 @@ internal static class SqliteMigrationExecutor
 
     /// <summary>Whether the operations rebuild tables, so foreign-key enforcement must be off for their transaction (a tenant switch, D-88, or a company switch, D-159).</summary>
     public static bool NeedsForeignKeysOff(IEnumerable<SpoMigrationOperation> operations) =>
-        operations.Any(static o => o.Kind is SpoMigrationOperationKind.EnableTenantMode or SpoMigrationOperationKind.DisableTenantMode || IsCompanySwitch(o));
+        operations.Any(static o => o.Kind is SpoMigrationOperationKind.EnableTenantMode or SpoMigrationOperationKind.DisableTenantMode || IsCompanySwitch(o) || IsDefaultRebuild(o));
+
+    private static bool IsDefaultRebuild(SpoMigrationOperation operation) => operation.Kind == SpoMigrationOperationKind.ChangeColumnDefault
+        || operation.Kind == SpoMigrationOperationKind.AddColumn && operation.Column?.ColumnDefault is not null;
 
     // D-159: a company switch rebuilds tables as a tenant switch does.
     private static bool IsCompanySwitch(SpoMigrationOperation operation) => operation.Kind is SpoMigrationOperationKind.MarkCompanyOwned

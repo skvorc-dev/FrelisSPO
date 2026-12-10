@@ -183,6 +183,34 @@ public sealed class NextFieldNumberCodeFixTests
         Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Reused", IdRecordStatus.Active, null), records);
     }
 
+    [Fact]
+    public async Task ANewFieldSkipsTheRetiredNumbersOfItsSharedBase()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            [SpoBaseClass]
+            public abstract partial class SharedBase : SPOBaseObject { }
+            [SpoEntity("{{RootId}}")]
+            public partial class Item : SharedBase
+            {
+                [SpoField] public int Added { get => field; set => SetPropertyValue(nameof(Added), ref field, value); }
+            }
+            """);
+        var retired = new FieldIdRecord("SharedBase", "SharedBase", 1, "Removed", IdRecordStatus.Retired, "2026-01-01");
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", RegistryText(
+            new EntityIdRecord(RootId, "Item", AssemblyName, IdRecordStatus.Active, null),
+            new EntityIdRecord("clr:SharedBase", "SharedBase", AssemblyName, IdRecordStatus.Active, null), retired), filePath: RegistryPath);
+        var original = registry.Project.GetDocument(document.Id)!;
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "CS7036");
+        var action = Assert.Single(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
+        var result = await ApplyAsync(action);
+
+        Assert.Equal(2, await NumberAsync(result.GetDocument(document.Id)!, "Added"));
+        var records = Assert.IsType<IdRegistry>(IdRegistryReader.Read((await result.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString()).Registry).Records.Items;
+        Assert.Contains(retired, records);
+        Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Added", IdRecordStatus.Active, null), records);
+    }
+
     private static SourceText RegistryText(params IdRecord[] records) => SourceText.From(IdRegistryWriter.Write(records));
 
     private static async Task<int> NumberAsync(Document document, string propertyName)

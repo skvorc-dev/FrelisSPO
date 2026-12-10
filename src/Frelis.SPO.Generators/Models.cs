@@ -37,11 +37,19 @@ internal sealed record ViewModel(string DisplayName, string? Namespace, string T
     string? DefaultProperty = null, EquatableArray<GlobalFilterModel> Filters = default, string? UnrestrictedReason = null)
 {
     public Guid? Id { get; init; }
+
+    public bool Existing { get; init; }
+
+    public string? Schema { get; init; }
+
+    public string? IdColumn { get; init; }
 }
 
 internal sealed record ViewProperty(string Name, string Type, bool IsNullable, string? EnumType, string? Modifiers)
 {
     public string? Accessors { get; init; }
+
+    public string? ColumnName { get; init; }
 }
 
 internal sealed record PropertyModel(int Number, string Name, string ClrTypeExpression, bool IsNullable, string? EnumUnderlyingTypeExpression, string? EnumMembersExpression, string? ColumnName, int? Precision = null, int? Scale = null, string? EnumFormatExpression = null)
@@ -90,6 +98,8 @@ internal sealed record PropertyModel(int Number, string Name, string ClrTypeExpr
 
     /// <summary>The <c>SpoDatabaseValueOn</c> value of <c>[SpoDatabaseValue]</c> (D-135), or null.</summary>
     public int? DatabaseValue { get; init; }
+
+    public (string? Sqlite, string? PostgreSql, string? SqlServer)? ColumnDefault { get; init; }
 
     /// <summary>The slots the property takes: one per member of a value type, else one.</summary>
     public int SlotWidth => ValueType?.Members.Items.Length ?? 1;
@@ -214,6 +224,9 @@ internal sealed record EntityModel(
     string? TablePrefix = null,
     EquatableArray<AssociationModel> Associations = default)
 {
+    /// <summary>The metadata expression of <c>[SpoLegacyTypeColumn]</c> on a root, or null (card P1.F20.7).</summary>
+    public string? LegacyTypeExpression { get; init; }
+
     /// <summary>The base class's key type as <c>BareKeyType</c> names it: <c>System.Guid</c>, <c>string</c>, <c>int</c> or <c>long</c>.</summary>
     public string KeyType { get; init; } = "System.Guid";
 

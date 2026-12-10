@@ -33,6 +33,10 @@ public sealed partial class SpoMetadataGenerator
             || !view.InstanceConstructors.Any(static constructor => constructor.Parameters.Length == 0))
             return Error(Diagnostics.ViewClass);
 
+        var declaredDefault = view.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(static property => DefaultAttributeOf(property) is not null);
+        if (declaredDefault is not null)
+            return model with { Diagnostic = new(Diagnostics.ColumnDefaultPlacement, location, Args(displayName + "." + declaredDefault.Name)) };
+
         var parent = view.BaseType;
         if (parent is null || parent.ContainingNamespace.ToDisplayString() != EntitiesNamespace
             || parent.MetadataName is not ("SPOBaseView" or "SPOBaseView`1"))
@@ -52,7 +56,21 @@ public sealed partial class SpoMetadataGenerator
             Containers = new([.. ViewContainers(view)]),
             Name = attribute.NamedArguments.FirstOrDefault(a => a.Key == "Name").Value.Value as string,
             Prefix = attribute.NamedArguments.FirstOrDefault(a => a.Key == "ViewPrefix").Value.Value as string,
+            Existing = attribute.NamedArguments.FirstOrDefault(a => a.Key == "Existing").Value.Value is true,
+            Schema = attribute.NamedArguments.FirstOrDefault(a => a.Key == "Schema").Value.Value as string,
+            IdColumn = attribute.NamedArguments.FirstOrDefault(a => a.Key == "IdColumn").Value.Value as string,
         };
+        if (model.Existing)
+        {
+            if (!IsViewIdentifier(model.IdColumn))
+                return Error(Diagnostics.ExistingViewIdColumn);
+            if (view.GetMembers("Define").Length > 0)
+                return Error(Diagnostics.ExistingViewDefinition);
+            if (model.Name is not null && !IsViewIdentifier(model.Name))
+                return Error(Diagnostics.ExistingViewIdentifier, nameof(model.Name));
+            if (model.Schema is not null && !IsViewIdentifier(model.Schema))
+                return Error(Diagnostics.ExistingViewIdentifier, nameof(model.Schema));
+        }
 
         var properties = new List<ViewProperty> { ViewPropertyOf("Id", rowBase.TypeArguments[0], null) };
         foreach (var property in view.GetMembers().OfType<IPropertySymbol>().Where(static p => !p.IsStatic))
@@ -65,6 +83,12 @@ public sealed partial class SpoMetadataGenerator
                 return Error(Diagnostics.ViewProperty, property.Name);
 
             var member = ViewPropertyOf(property.Name, property.Type, syntax.Modifiers.ToString());
+            if (model.Existing && ColumnNameOf(property) is { } column)
+            {
+                if (!IsViewIdentifier(column))
+                    return Error(Diagnostics.ExistingViewIdentifier, property.Name);
+                member = member with { ColumnName = column };
+            }
             if (member.EnumType is null && !RowMethods.ContainsKey(member.Type))
                 return Error(Diagnostics.ViewProperty, property.Name);
             properties.Add(member with
@@ -77,55 +101,58 @@ public sealed partial class SpoMetadataGenerator
         // Stable slot order even when a view is split across multiple source files.
         properties.Sort(1, properties.Count - 1, Comparer<ViewProperty>.Create(static (a, b) => StringComparer.Ordinal.Compare(a.Name, b.Name)));
 
-        var contract = view.Interfaces.FirstOrDefault(i => i.OriginalDefinition.MetadataName == "ISpoView`1"
-            && i.ContainingNamespace.ToDisplayString() == EntitiesNamespace
-            && SymbolEqualityComparer.Default.Equals(i.TypeArguments[0], view));
-        var method = contract?.GetMembers("Define").SingleOrDefault() is { } definition
-            ? view.FindImplementationForInterfaceMember(definition) as IMethodSymbol
-            : null;
-        if (method is not { IsStatic: true, Name: "Define" }
-            || method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not MethodDeclarationSyntax syntaxMethod)
-            return Error(Diagnostics.ViewDefinition);
-
-        var expression = syntaxMethod.ExpressionBody?.Expression;
-        if (syntaxMethod.Body is { Statements.Count: 1 } block && block.Statements[0] is ReturnStatementSyntax singleReturn)
-            expression = singleReturn.Expression;
-        if (expression is null)
-            return Error(Diagnostics.ViewDefinition);
-
-        var semantic = context.SemanticModel.Compilation.GetSemanticModel(expression.SyntaxTree);
-        if (Unparenthesized(expression) is not InvocationExpressionSyntax select
-            || (select.ArgumentList.Arguments.FirstOrDefault(static a => a.NameColon?.Name.Identifier.ValueText == "selector")
-                ?? select.ArgumentList.Arguments.LastOrDefault())?.Expression is not LambdaExpressionSyntax { ExpressionBody: { } projection }
-            || Unparenthesized(projection) is not BaseObjectCreationExpressionSyntax
-                { Initializer: { } initializer } creation
-            || !SymbolEqualityComparer.Default.Equals(semantic.GetTypeInfo(creation, ct).Type, view))
-            return Error(Diagnostics.ViewProjection);
-
-        var assignments = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
-        foreach (var entry in initializer.Expressions)
+        if (!model.Existing)
         {
-            if (entry is not AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: IdentifierNameSyntax target } assignment
-                || assignments.ContainsKey(target.Identifier.ValueText))
-                return Error(Diagnostics.ViewAssignment, entry.ToString());
-            assignments.Add(target.Identifier.ValueText, assignment.Right);
+            var contract = view.Interfaces.FirstOrDefault(i => i.OriginalDefinition.MetadataName == "ISpoView`1"
+                && i.ContainingNamespace.ToDisplayString() == EntitiesNamespace
+                && SymbolEqualityComparer.Default.Equals(i.TypeArguments[0], view));
+            var method = contract?.GetMembers("Define").SingleOrDefault() is { } definition
+                ? view.FindImplementationForInterfaceMember(definition) as IMethodSymbol
+                : null;
+            if (method is not { IsStatic: true, Name: "Define" }
+                || method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not MethodDeclarationSyntax syntaxMethod)
+                return Error(Diagnostics.ViewDefinition);
+
+            var expression = syntaxMethod.ExpressionBody?.Expression;
+            if (syntaxMethod.Body is { Statements.Count: 1 } block && block.Statements[0] is ReturnStatementSyntax singleReturn)
+                expression = singleReturn.Expression;
+            if (expression is null)
+                return Error(Diagnostics.ViewDefinition);
+
+            var semantic = context.SemanticModel.Compilation.GetSemanticModel(expression.SyntaxTree);
+            if (Unparenthesized(expression) is not InvocationExpressionSyntax select
+                || (select.ArgumentList.Arguments.FirstOrDefault(static a => a.NameColon?.Name.Identifier.ValueText == "selector")
+                    ?? select.ArgumentList.Arguments.LastOrDefault())?.Expression is not LambdaExpressionSyntax { ExpressionBody: { } projection }
+                || Unparenthesized(projection) is not BaseObjectCreationExpressionSyntax
+                    { Initializer: { } initializer } creation
+                || !SymbolEqualityComparer.Default.Equals(semantic.GetTypeInfo(creation, ct).Type, view))
+                return Error(Diagnostics.ViewProjection);
+
+            var assignments = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
+            foreach (var entry in initializer.Expressions)
+            {
+                if (entry is not AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: IdentifierNameSyntax target } assignment
+                    || assignments.ContainsKey(target.Identifier.ValueText))
+                    return Error(Diagnostics.ViewAssignment, entry.ToString());
+                assignments.Add(target.Identifier.ValueText, assignment.Right);
+            }
+
+            if (!assignments.TryGetValue("Id", out var key) || !IsNonNullableKey(semantic.GetTypeInfo(key, ct)))
+                return Error(Diagnostics.ViewKey);
+            foreach (var property in properties)
+                if (!assignments.ContainsKey(property.Name))
+                    return Error(Diagnostics.ViewAssignment, property.Name);
+            foreach (var name in assignments.Keys)
+                if (!properties.Any(property => property.Name == name))
+                    return Error(Diagnostics.ViewAssignment, name);
+
+            if (!IsQueryableSelect(semantic.GetSymbolInfo(select, ct)))
+                return Error(Diagnostics.ViewProjection);
+
+            if (semantic.GetOperation(expression, ct) is { } operation
+                && InvalidViewValue(operation, method.Parameters[0], creation) is { } invalid)
+                return Error(invalid.Descriptor, invalid.Expression);
         }
-
-        if (!assignments.TryGetValue("Id", out var key) || !IsNonNullableKey(semantic.GetTypeInfo(key, ct)))
-            return Error(Diagnostics.ViewKey);
-        foreach (var property in properties)
-            if (!assignments.ContainsKey(property.Name))
-                return Error(Diagnostics.ViewAssignment, property.Name);
-        foreach (var name in assignments.Keys)
-            if (!properties.Any(property => property.Name == name))
-                return Error(Diagnostics.ViewAssignment, name);
-
-        if (!IsQueryableSelect(semantic.GetSymbolInfo(select, ct)))
-            return Error(Diagnostics.ViewProjection);
-
-        if (semantic.GetOperation(expression, ct) is { } operation
-            && InvalidViewValue(operation, method.Parameters[0], creation) is { } invalid)
-            return Error(invalid.Descriptor, invalid.Expression);
 
         var (defaultProperty, _) = DefaultPropertyOf(view);
         if (defaultProperty is not null && !properties.Any(p => p.Name == defaultProperty))
@@ -160,6 +187,12 @@ public sealed partial class SpoMetadataGenerator
             UnrestrictedReason = unrestrictedReason,
         };
     }
+
+    private static bool IsViewIdentifier(string? value) =>
+        !string.IsNullOrEmpty(value) && (ViewIdentifierLetter(value![0]) || value[0] == '_')
+        && value.All(static c => ViewIdentifierLetter(c) || c is >= '0' and <= '9' or '_');
+
+    private static bool ViewIdentifierLetter(char value) => value is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
 
     private static IEnumerable<ContainerInfo> ViewContainers(INamedTypeSymbol view)
     {
@@ -282,7 +315,11 @@ public sealed partial class SpoMetadataGenerator
 
         sb.AppendLine("    /// <summary>Gets the generated metadata for this view.</summary>");
         sb.Append("    ").AppendLine(HiddenAttribute);
-        sb.Append("    public static ").Append(MetadataNamespace).AppendLine(".ViewMetadata SpoMetadata { get; } = new(");
+        sb.Append("    public static ").Append(MetadataNamespace).Append(".ViewMetadata SpoMetadata { get; } = ");
+        if (model.Existing)
+            sb.Append(MetadataNamespace).AppendLine(".ViewMetadata.ForExisting(");
+        else
+            sb.AppendLine("new(");
         sb.Append("        new ").Append(MetadataNamespace).Append(".EntityId(new global::System.Guid(\"").Append(id.ToString("D")).AppendLine("\")),");
         sb.Append("        ").Append(Literal(model.DisplayName)).AppendLine(",");
         sb.AppendLine("        [");
@@ -290,7 +327,8 @@ public sealed partial class SpoMetadataGenerator
             sb.Append("            (").Append(Literal(property.Name)).Append(", typeof(").Append(property.Type).Append("), ")
                 .Append(property.IsNullable ? "true" : "false").AppendLine("),");
         sb.AppendLine("        ],");
-        sb.AppendLine("        static source => Define(source),");
+        if (!model.Existing)
+            sb.AppendLine("        static source => Define(source),");
         sb.Append("        static reader => new ").AppendLine(className);
         sb.AppendLine("        {");
         for (var slot = 0; slot < model.Properties.Items.Length; slot++)
@@ -303,11 +341,18 @@ public sealed partial class SpoMetadataGenerator
             sb.Append('(').Append(slot).AppendLine("),");
         }
         sb.AppendLine("        },");
-        sb.Append("        ").Append(Literal(model.Name)).Append(", ").Append(Literal(model.Prefix));
-        if (model.DefaultProperty is not null || model.Filters.Items.Length > 0 || model.UnrestrictedReason is not null)
+        sb.Append("        ").Append(Literal(model.Name));
+        if (model.Existing)
+        {
+            sb.Append(", ").Append(Literal(model.Schema)).Append(", ").Append(Literal(model.IdColumn)).Append(", [");
+            sb.Append(string.Join(", ", model.Properties.Items.Select(property => Literal(property.ColumnName)))).Append(']');
+        }
+        else
+            sb.Append(", ").Append(Literal(model.Prefix));
+        if (model.Existing || model.DefaultProperty is not null || model.Filters.Items.Length > 0 || model.UnrestrictedReason is not null)
         {
             sb.Append(", ").Append(Literal(model.DefaultProperty));
-            if (model.Filters.Items.Length > 0 || model.UnrestrictedReason is not null)
+            if (model.Existing || model.Filters.Items.Length > 0 || model.UnrestrictedReason is not null)
             {
                 if (model.Filters.Items.Length > 0)
                 {
@@ -321,7 +366,7 @@ public sealed partial class SpoMetadataGenerator
                 {
                     sb.Append(", null");
                 }
-                if (model.UnrestrictedReason is not null)
+                if (model.Existing || model.UnrestrictedReason is not null)
                     sb.Append(", ").Append(Literal(model.UnrestrictedReason));
             }
         }

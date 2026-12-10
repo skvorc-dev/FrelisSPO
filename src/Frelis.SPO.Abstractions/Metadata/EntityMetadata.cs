@@ -159,6 +159,10 @@ public sealed class EntityMetadata
     /// </remarks>
     public SpoKeyGeneration KeyGeneration { get; init; }
 
+    /// <summary>The existing type column and type table of the hierarchy this class is the root of, or null (card P1.F20.7).</summary>
+    /// <remarks>Experimental (D-64).</remarks>
+    public SpoLegacyTypeColumn? LegacyTypeColumn { get; init; }
+
     /// <summary>Whether the <c>Id</c> of a new object exists before its row is inserted: false only for a key the database generates (D-135).</summary>
     /// <remarks>What binds data to the row key in front of the insert asks this. Experimental (D-64).</remarks>
     public bool KeyKnownBeforeInsert => !KeyGeneratedByDatabase;

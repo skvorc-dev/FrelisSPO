@@ -36,7 +36,8 @@ internal sealed class UntrackedSetterCodeFix : CodeFixProvider
 
         var getter = accessors.Accessors.FirstOrDefault(static accessor => accessor.IsKind(SyntaxKind.GetAccessorDeclaration));
         var setter = accessors.Accessors.FirstOrDefault(static accessor => accessor.Kind() is SyntaxKind.SetAccessorDeclaration or SyntaxKind.InitAccessorDeclaration);
-        if (getter is null || setter is null || CannotReplace(setter))
+        if (getter is null || setter is null || CannotReplace(setter)
+            || (setter.IsKind(SyntaxKind.InitAccessorDeclaration) && MustStayInit(propertySymbol)))
             return;
 
         var read = AccessorValue(getter);
@@ -79,6 +80,14 @@ internal sealed class UntrackedSetterCodeFix : CodeFixProvider
         context.RegisterCodeFix(CodeAction.Create(CodeFixMessages.Get("TrackSetter"), _ =>
             Task.FromResult(document.WithSyntaxRoot(root.ReplaceNode(property, updated))), nameof(UntrackedSetterCodeFix)), context.Diagnostics);
     }
+
+    // A set accessor cannot implement or override an init accessor (CS8804), so the rewrite would trade the diagnostic for a build error.
+    private static bool MustStayInit(IPropertySymbol property) =>
+        property.ExplicitInterfaceImplementations.Any(static member => member.SetMethod?.IsInitOnly == true)
+        || property.OverriddenProperty?.SetMethod?.IsInitOnly == true
+        || property.ContainingType.AllInterfaces.Any(contract => contract.GetMembers().OfType<IPropertySymbol>().Any(member =>
+            member.SetMethod?.IsInitOnly == true
+            && SymbolEqualityComparer.Default.Equals(property.ContainingType.FindImplementationForInterfaceMember(member), property)));
 
     private static bool IsAuto(AccessorDeclarationSyntax accessor) => accessor.Body is null && accessor.ExpressionBody is null;
 

@@ -135,7 +135,7 @@ internal sealed class SqlServerRowTable : SpoRowTable
         }
         if (_writeBatches.Count >= MaxUpdatePlans)
             _writeBatches.Clear();
-        return _writeBatches.GetOrAdd((key, rows), new SqlServerWriteBatchPlan(string.Join(";\n", texts.Select(static x => x + ";\nSELECT @@ROWCOUNT")), rows, bindings, columns.Count, stride, PrimaryKeyColumns.Length, versionColumn is not null));
+        return _writeBatches.GetOrAdd((key, rows), new SqlServerWriteBatchPlan(string.Join(";\n", texts.Select(static x => x + ";\nSELECT @@ROWCOUNT")), rows, bindings, columns.Count, stride, PrimaryKeyColumns, versionColumn));
     }
 
     /// <summary>The text of <paramref name="rows"/> single-row DELETE statements of one shape, joined by semicolons (card P1.F6.10).</summary>
@@ -149,7 +149,7 @@ internal sealed class SqlServerRowTable : SpoRowTable
         var stride = PrimaryKeyColumns.Length + (versionColumn is null ? 0 : 1);
         if (_writeBatches.Count >= MaxUpdatePlans)
             _writeBatches.Clear();
-        return _writeBatches.GetOrAdd((key, rows), new SqlServerWriteBatchPlan(string.Join(";\n", texts.Select(static x => x + ";\nSELECT @@ROWCOUNT")), rows, [], 0, stride, PrimaryKeyColumns.Length, versionColumn is not null));
+        return _writeBatches.GetOrAdd((key, rows), new SqlServerWriteBatchPlan(string.Join(";\n", texts.Select(static x => x + ";\nSELECT @@ROWCOUNT")), rows, [], 0, stride, PrimaryKeyColumns, versionColumn));
     }
 }
 
@@ -166,4 +166,8 @@ internal sealed record SqlServerRowUpdatePlan(
 internal sealed record SqlServerInsertBatchPlan(string Text, SqlServerRowBinding[] Bindings);
 
 /// <summary>The batch of single-row UPDATE or DELETE statements of one shape and row count (card P1.F6.10): the text, the slot binding of each statement, and where each statement's key and version parameters start.</summary>
-internal sealed record SqlServerWriteBatchPlan(string Text, int Rows, SqlServerRowBinding[] Bindings, int ColumnCount, int Stride, int KeyCount, bool HasVersion);
+internal sealed record SqlServerWriteBatchPlan(string Text, int Rows, SqlServerRowBinding[] Bindings, int ColumnCount, int Stride,
+    SchemaColumn[] KeyColumns, SchemaColumn? VersionColumn)
+{
+    public int KeyCount => KeyColumns.Length;
+}

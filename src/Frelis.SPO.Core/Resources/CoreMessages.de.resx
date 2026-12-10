@@ -934,6 +934,12 @@
   <data name="FileStoreSPO1630" xml:space="preserve">
     <value>Die Klasse {0} hat einen globalen Abfragefilter und kann daher keine Dateien haben: Der Filter würde sie nicht einschränken.</value>
   </data>
+  <data name="ModelTypeTableWithoutGenerator" xml:space="preserve">
+    <value>Die fehlende Typzeile konnte nicht in die Typtabelle '{0}' eingefügt werden: Die ID-Spalte hat keinen Generator, oder die Datenbank hat das Einfügen abgelehnt. Fügen Sie die Zeile von Hand ein (SPO1508).</value>
+  </data>
+  <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
+    <value>'{0}' kann keine vorhandene Typspalte verwenden: Der Typname ist in der Hierarchie nicht eindeutig, oder die Klasse ist eine betroffene Person oder hat eine geschützte Eigenschaft (SPO1509).</value>
+  </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">
     <value>'{0}' hat einen alten Sperrzähler, den der Anbieter '{1}' nicht lesen und prüfen kann. Verwenden Sie die Standard-Versionsspalte oder SQLite oder PostgreSQL (SPO1504).</value>
   </data>
@@ -972,5 +978,14 @@
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Erstellen Sie diese Vorabversion der Dateidatenbank mit dem aktuellen Modell neu.</value>
+  </data>
+  <data name="ModelColumnDefaultInvalid" xml:space="preserve">
+    <value>Das Feld '{0}.{1}' kann seinen deklarierten Standardwert für '{2}' nicht verwenden. Geben Sie einen gültigen skalaren SQL-Ausdruck für ein gespeichertes Feld an (SPO1510).</value>
+  </data>
+  <data name="ModelColumnDefaultMissing" xml:space="preserve">
+    <value>Für das Feld '{0}.{1}' sind Standardwerte deklariert, aber kein Ausdruck für '{2}' (SPO1510).</value>
+  </data>
+  <data name="ColumnDefaultDiffers" xml:space="preserve">
+    <value>Der Datenbankstandard für '{0}.{1}' weicht vom Modell ab. CheckOnly lässt ihn unverändert.</value>
   </data>
 </root>

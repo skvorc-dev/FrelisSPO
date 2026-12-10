@@ -26,6 +26,7 @@ public sealed class SpoTraceEventTests
     [InlineData(SpoTraceEvent.RetryAttempt, 2403)]
     [InlineData(SpoTraceEvent.ViewUnrestricted, 2500)]
     [InlineData(SpoTraceEvent.FileContentNotDeleted, 2600)]
+    [InlineData(SpoTraceEvent.ColumnDefaultDiffers, 2700)]
     public void EveryEventKeepsItsNumber(SpoTraceEvent id, int number) => Assert.Equal(number, (int)id);
 
     [Fact]
@@ -34,7 +35,7 @@ public sealed class SpoTraceEventTests
         var values = Enum.GetValues<SpoTraceEvent>();
 
         Assert.Equal(values.Length, values.Select(v => (int)v).Distinct().Count());
-        Assert.Equal(18, values.Length); // a new event adds a row to the theory above
+        Assert.Equal(19, values.Length); // a new event adds a row to the theory above
     }
 
     [Theory]

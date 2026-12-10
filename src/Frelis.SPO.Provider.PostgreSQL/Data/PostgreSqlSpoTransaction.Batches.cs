@@ -1,6 +1,7 @@
 using Npgsql;
 using NpgsqlTypes;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.PostgreSQL.Sql;
 
 namespace Frelis.SPO.Provider.PostgreSQL.Data;
@@ -46,7 +47,13 @@ internal sealed partial class PostgreSqlSpoTransaction
         {
             var column = parameterColumns[i];
             buffers[i] = PostgreSqlArrayBuffer.Create(column);
-            command.Parameters.Add(new NpgsqlParameter { ParameterName = PostgreSqlDialect.Instance.ParameterMarker(i), NpgsqlDbType = NpgsqlDbType.Array | PostgreSqlArrayBuffer.BaseType(column) });
+            var parameter = new NpgsqlParameter
+            {
+                ParameterName = PostgreSqlDialect.Instance.ParameterMarker(i),
+                NpgsqlDbType = NpgsqlDbType.Array | PostgreSqlArrayBuffer.BaseType(column),
+            };
+            command.Parameters.Add(parameter);
+            ParameterField.Bind(parameter, column);
         }
         var bySlot = new PostgreSqlArrayBuffer?[slotBuffers.Length];
         for (var slot = 0; slot < bySlot.Length; slot++)

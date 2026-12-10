@@ -934,6 +934,12 @@
   <data name="FileStoreSPO1630" xml:space="preserve">
     <value>Klasa {0} ima globalni filtar upita pa ne može imati datoteke: filtar ih ne bi ograničio.</value>
   </data>
+  <data name="ModelTypeTableWithoutGenerator" xml:space="preserve">
+    <value>Redak tipa koji nedostaje nije se mogao dodati u tablicu tipova '{0}': stupac identifikatora nema generator ili je baza odbila unos. Dodajte redak ručno (SPO1508).</value>
+  </data>
+  <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
+    <value>'{0}' ne može koristiti postojeći stupac tipa: naziv tipa nije jedinstven u hijerarhiji ili je klasa ispitanik ili ima zaštićeno svojstvo (SPO1509).</value>
+  </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">
     <value>'{0}' ima naslijeđeni brojač zaključavanja koji pružatelj '{1}' ne može čitati i provjeravati. Koristite standardni stupac verzije ili SQLite ili PostgreSQL (SPO1504).</value>
   </data>
@@ -972,5 +978,14 @@
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Ponovno izradite ovu pretprodukcijsku bazu datoteka s trenutnim modelom.</value>
+  </data>
+  <data name="ModelColumnDefaultInvalid" xml:space="preserve">
+    <value>Polje '{0}.{1}' ne može koristiti deklariranu zadanu vrijednost za '{2}'. Deklarirajte valjan skalarni SQL izraz na pohranjenom polju (SPO1510).</value>
+  </data>
+  <data name="ModelColumnDefaultMissing" xml:space="preserve">
+    <value>Polje '{0}.{1}' deklarira zadane vrijednosti, ali nema izraz za '{2}' (SPO1510).</value>
+  </data>
+  <data name="ColumnDefaultDiffers" xml:space="preserve">
+    <value>Zadana vrijednost za '{0}.{1}' u bazi razlikuje se od modela. CheckOnly je ne mijenja.</value>
   </data>
 </root>

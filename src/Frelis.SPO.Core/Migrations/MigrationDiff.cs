@@ -135,12 +135,15 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         MarkChanged(companyOff);
         MarkChanged(companyOn);
 
-        var beforeById = previous.Views.ToDictionary(static v => v.Id);
+        var externalIds = schema.ExistingViews.Select(static view => view.Id.Value).ToHashSet();
+        var externalNames = schema.ExistingViews.Select(static view => view.UnprefixedName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var previouslyOwned = previous.Views.Where(view => !externalIds.Contains(view.Id) && !externalNames.Contains(view.Name)).ToArray();
+        var beforeById = previouslyOwned.ToDictionary(static v => v.Id);
         var afterById = next.Views.ToDictionary(static v => v.Id);
 
         var toDropNames = new HashSet<string>(StringComparer.Ordinal);
         var toDropIds = new HashSet<Guid>();
-        foreach (var old in previous.Views)
+        foreach (var old in previouslyOwned)
         {
             var removed = !afterById.TryGetValue(old.Id, out var now);
             var changed = !removed && (!string.Equals(old.Name, now!.Name, StringComparison.Ordinal)
@@ -157,7 +160,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         while (expanded)
         {
             expanded = false;
-            foreach (var old in previous.Views)
+            foreach (var old in previouslyOwned)
             {
                 if (toDropIds.Contains(old.Id))
                     continue;
@@ -171,7 +174,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         }
 
         // Emit DropView in reverse dependency order (dependents first).
-        var remainingDrop = previous.Views.Where(v => toDropIds.Contains(v.Id)).ToList();
+        var remainingDrop = previouslyOwned.Where(v => toDropIds.Contains(v.Id)).ToList();
         while (remainingDrop.Count > 0)
         {
             var leaf = remainingDrop.FirstOrDefault(v => !remainingDrop.Any(other => other != v && other.DependsOn.Contains(v.Name, StringComparer.Ordinal))) ?? remainingDrop[0];
@@ -383,6 +386,8 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
                 Add(renames, m => m.RenameColumn(entity.Table, was.Column, field.Column), name, property, field.Column);
 
             var isKey = entity.PrimaryKey.Contains(field.Number) || reference is not null;
+            if (!ColumnDefaultSql.Same(was.ColumnDefault?.ForProvider(provider), field.ColumnDefault?.ForProvider(provider)))
+                Add(alterColumns, m => m.ChangeColumnDefault(entity.Table, Column(field)), name, property, field.Column);
             if (was.Nullable != field.Nullable)
             {
                 if (!field.Nullable)
@@ -432,9 +437,10 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         var column = Column(field);
         // The scaffolder knows no value for the rows that are there; the placeholder makes the developer write one.
         // D-84, card P1.F2b.3: the rows that are there are rows of the root's own class, so the type column's default is the root's entity id.
-        if (field.Number == Schema.BaseFieldNumbers.SpoType)
+        // Card P1.F20.7: the application's own type column stands under the same number; it is nullable, NULL being the root class, so it takes none.
+        if (field.Number == Schema.BaseFieldNumbers.SpoType && !field.Nullable)
             column = column with { DefaultValue = entity.Id };
-        else if (!field.Nullable)
+        else if (!field.Nullable && field.ColumnDefault is null)
             column = column with { DefaultValue = SpoMigrationDefaultPlaceholder.Instance };
         if (entity.ForeignKeys.FirstOrDefault(k => k.Fields.Contains(field.Number)) is { } key)
         {
@@ -551,6 +557,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             MaxLength = field.MaxLength,
             Collation = field.Collation,
             CollationIgnoresCase = field.Collation is not null && field.CollationIgnoresCase,
+            ColumnDefault = field.ColumnDefault,
         };
 
     // A link table's columns are the keys of its ends; the schema has their stored forms.

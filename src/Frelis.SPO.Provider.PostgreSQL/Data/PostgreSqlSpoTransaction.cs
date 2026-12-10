@@ -2,6 +2,7 @@ using Npgsql;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Provider.PostgreSQL.Data;
 
@@ -84,6 +85,7 @@ internal sealed partial class PostgreSqlSpoTransaction(NpgsqlTransaction inner, 
                     ? new NpgsqlParameter(plan.KeyParameters[i], PostgreSqlExistingParameter.TypeOf(storage))
                     : new NpgsqlParameter { ParameterName = plan.KeyParameters[i] };
                 command.Parameters.Add(parameter);
+                ParameterField.Bind(parameter, table.PrimaryKeyColumns[i]);
                 keyParameters[i] = parameter;
             }
             NpgsqlParameter? versionParameter = null;
@@ -91,6 +93,8 @@ internal sealed partial class PostgreSqlSpoTransaction(NpgsqlTransaction inner, 
             {
                 versionParameter = new NpgsqlParameter { ParameterName = vpName };
                 command.Parameters.Add(versionParameter);
+                if (plan.VersionColumn is { } linkedVersion)
+                    ParameterField.Bind(versionParameter, linkedVersion);
             }
             for (var i = 0; i < plan.CompanyParameters.Length; i++)
             {

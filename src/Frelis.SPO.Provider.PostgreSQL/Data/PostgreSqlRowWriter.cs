@@ -5,6 +5,8 @@ using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 
+using Frelis.SPO.Core.Sql;
+
 namespace Frelis.SPO.Provider.PostgreSQL.Data;
 
 /// <summary>Writes a row into the parameters of an <see cref="NpgsqlCommand"/> by slot, in the stored types of <see cref="PostgreSqlValueConverter"/>.</summary>
@@ -50,6 +52,7 @@ internal sealed class PostgreSqlRowWriter : ISpoRowWriter
             parameter.ParameterName = name;
             _indices[slot] = command.Parameters.Count;
             command.Parameters.Add(parameter);
+            ParameterField.Bind(parameter, column);
             _parameters[slot] = parameter;
             _bound++;
         }
@@ -86,6 +89,8 @@ internal sealed class PostgreSqlRowWriter : ISpoRowWriter
         if (_isNull[slot])
             return;
         var twin = _nulls[slot] ??= new NpgsqlParameter(typed.ParameterName, typed.NpgsqlDbType) { Value = DBNull.Value };
+        if (_binding.Columns[slot] is { } column)
+            ParameterField.Bind(twin, column);
         _command.Parameters[_indices[slot]] = twin;
         _isNull[slot] = true;
     }

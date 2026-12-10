@@ -934,6 +934,12 @@
   <data name="FileStoreSPO1630" xml:space="preserve">
     <value>The class {0} has a global query filter and so cannot have files: the filter would not restrict them.</value>
   </data>
+  <data name="ModelTypeTableWithoutGenerator" xml:space="preserve">
+    <value>The missing type row could not be added to the type table '{0}': its id column has no generator, or the database refused the insert. Add the row by hand (SPO1508).</value>
+  </data>
+  <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
+    <value>'{0}' cannot use a legacy type column: its type name is not unique in the hierarchy, or it is a data subject or has a protected property (SPO1509).</value>
+  </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">
     <value>'{0}' has a legacy lock counter, which the provider '{1}' cannot read and check. Use the standard version column, or SQLite or PostgreSQL (SPO1504).</value>
   </data>
@@ -972,5 +978,14 @@
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Recreate this pre-release file database with the current model.</value>
+  </data>
+  <data name="ModelColumnDefaultInvalid" xml:space="preserve">
+    <value>The field '{0}.{1}' cannot use its declared column default on '{2}'. Declare one valid scalar SQL expression on a stored field (SPO1510).</value>
+  </data>
+  <data name="ModelColumnDefaultMissing" xml:space="preserve">
+    <value>The field '{0}.{1}' declares column defaults but has no expression for '{2}' (SPO1510).</value>
+  </data>
+  <data name="ColumnDefaultDiffers" xml:space="preserve">
+    <value>The database default for '{0}.{1}' differs from the model. CheckOnly leaves it unchanged.</value>
   </data>
 </root>

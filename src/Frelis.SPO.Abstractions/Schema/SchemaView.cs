@@ -13,17 +13,19 @@ internal sealed class SchemaView
     /// <param name="table">The columns the view returns, named as the view names them, with the storage type each reads as; the key is <c>Id</c>.</param>
     /// <param name="select">The rendered SELECT, without parameters.</param>
     /// <param name="dependsOn">The names of the views this view reads from; they are created first.</param>
-    public SchemaView(string clrName, string name, SchemaTable table, string select, IEnumerable<string> dependsOn)
+    public SchemaView(string clrName, string name, SchemaTable table, string? select, IEnumerable<string> dependsOn)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clrName);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(table);
-        ArgumentException.ThrowIfNullOrWhiteSpace(select);
+        if (select is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(select);
         ArgumentNullException.ThrowIfNull(dependsOn);
         ClrName = clrName;
         Name = name;
         Table = table;
-        Select = select;
+        Select = select ?? string.Empty;
+        IsExisting = select is null;
         DependsOn = dependsOn.ToArray();
     }
 
@@ -38,6 +40,9 @@ internal sealed class SchemaView
 
     /// <summary>The rendered SELECT of the definition, with no parameters.</summary>
     public string Select { get; }
+
+    /// <summary>Whether the application owns this view and the model checks it without managing its DDL.</summary>
+    public bool IsExisting { get; }
 
     /// <summary>The stable view ID shared with the entity ID space (card P1.F19.5a).</summary>
     public Metadata.EntityId Id { get; init; }
@@ -56,4 +61,24 @@ internal sealed class SchemaView
 
     /// <summary>The names of the views this view selects from.</summary>
     public IReadOnlyList<string> DependsOn { get; }
+
+    internal void CollectColumnDifferences(IReadOnlyList<(string Name, string Type)> actual, StringComparer comparer,
+        Func<string, SchemaColumn, bool> matches, List<SpoSchemaDifference> differences)
+    {
+        if (actual.Count != Table.Columns.Count)
+        {
+            differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, Name));
+            return;
+        }
+
+        for (var i = 0; i < Table.Columns.Count; i++)
+        {
+            var expected = Table.Columns[i];
+            var found = IsExisting ? actual.FirstOrDefault(c => comparer.Equals(c.Name, expected.Name)) : actual[i];
+            if (comparer.Equals(found.Name, expected.Name) && matches(found.Type, expected))
+                continue;
+            differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.ViewDiffers, Name, expected.Name));
+            return;
+        }
+    }
 }

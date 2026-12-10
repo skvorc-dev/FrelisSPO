@@ -270,6 +270,7 @@ internal sealed class SqliteDialect : ISqlDialect
             }
             // D-154: the name was validated at activation and maps to a safe identifier; the provider registers it on every connection.
             if (CollationOf(column) is { } collation) sql.Append(" COLLATE ").Append(QuoteIdentifier(collation));
+            if (column.DefaultExpression is { } expression) sql.Append(" DEFAULT ").Append(ColumnDefaultSql.Parenthesized(expression));
         }
         if (table.PrimaryKey.Count > 0 && !generatedKey)
             sql.Append(", PRIMARY KEY (").Append(string.Join(", ", table.PrimaryKey.Select(QuoteIdentifier))).Append(')');

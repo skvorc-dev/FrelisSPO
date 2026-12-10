@@ -41,22 +41,36 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
     {
         var findings = new List<RegistryFinding>();
         var owners = new List<(string Assembly, RegistryDeclaration Declaration)>();
+        // Projects that share an assembly name (one per target framework, for example) see different conditional code: a record is
+        // stale only when every one of them reports it, and an incomplete project keeps its assembly's records.
+        var staleByAssembly = new Dictionary<string, HashSet<IdRecord>>(StringComparer.Ordinal);
+        var incomplete = new HashSet<string>(StringComparer.Ordinal);
         foreach (var projectId in edit.Documents.Select(static document => document.ProjectId).Distinct())
         {
             if (solution.GetProject(projectId) is not { } project || await project.GetCompilationAsync(ct).ConfigureAwait(false) is not { } compilation)
                 continue;
-            if (compilation.SyntaxTrees.Any(tree => tree.GetDiagnostics(ct).Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)))
-                continue; // An incomplete declaration should not retire a recorded identity.
+            // Declaration diagnostics include an attribute that does not bind, so a mistyped [SpoField] does not read as a removed field.
+            if (compilation.GetDeclarationDiagnostics(ct).Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
+            {
+                incomplete.Add(compilation.Assembly.Name); // An incomplete declaration should not retire a recorded identity.
+                continue;
+            }
             var declarations = new List<RegistryDeclaration>();
             foreach (var type in RegistrySourceTypes.In(compilation.Assembly.GlobalNamespace, ct))
                 if (SpoMetadataGenerator.DescribeRegistryDeclaration(type, ct) is { } declaration)
                     declarations.Add(declaration);
             owners.AddRange(declarations.Select(declaration => (compilation.Assembly.Name, declaration)));
-            findings.AddRange(IdRegistryChecks.Check(edit.Registry, compilation.Assembly.Name, declarations, fallback: null).Items);
+            var checks = IdRegistryChecks.Check(edit.Registry, compilation.Assembly.Name, declarations, fallback: null).Items;
+            findings.AddRange(checks.Where(static finding => finding.Descriptor != Diagnostics.RegistryStale));
+            var projectStale = checks.Where(static finding => finding.Descriptor == Diagnostics.RegistryStale).Select(static finding => finding.Record);
+            if (staleByAssembly.TryGetValue(compilation.Assembly.Name, out var assemblyStale))
+                assemblyStale.IntersectWith(projectStale);
+            else
+                staleByAssembly.Add(compilation.Assembly.Name, [.. projectStale]);
         }
 
         var today = clock().UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var stale = new HashSet<IdRecord>(findings.Where(static finding => finding.Descriptor == Diagnostics.RegistryStale).Select(static finding => finding.Record));
+        var stale = new HashSet<IdRecord>(staleByAssembly.Where(entry => !incomplete.Contains(entry.Key)).SelectMany(static entry => entry.Value));
         var records = edit.Registry.Records.Items.Select(record => !stale.Contains(record) ? record : record switch
         {
             FieldIdRecord field => field with { Status = IdRecordStatus.Retired, RetiredOn = today },

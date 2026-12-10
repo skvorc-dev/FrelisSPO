@@ -98,8 +98,31 @@ internal sealed class ClientHost : IAsyncDisposable
         await app.StopAsync();
         await app.DisposeAsync();
         Server.Dispose();
+        // Windows refuses to delete a file a connection still holds: a request the test cancelled can still be closing its connection.
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         foreach (var file in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
-            File.Delete(file);
+            await DeleteAsync(file);
+    }
+
+    // The file is in the temp folder: when it stays locked after a second, it is left there rather than failing the test that already passed.
+    private static async Task DeleteAsync(string file)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Delete(file);
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                await Task.Delay(50);
+            }
+            catch (IOException)
+            {
+                return;
+            }
+        }
     }
 }
 

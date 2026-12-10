@@ -80,15 +80,27 @@ public partial class VlNote : SPOBaseObject
     [SpoField(5), SpoAssociation("VlNote-Secret")] public partial VlSecret? Secret { get; set; }
 }
 
+[SpoView("019ab5e2-7c00-7d1e-9f00-0000000a2307")]
+public partial class VlExcludedView : SPOBaseView, ISpoView<VlExcludedView>
+{
+    public partial string Title { get; init; }
+    public partial string Pin { get; init; }
+
+    public static IQueryable<VlExcludedView> Define(ISpoViewSource source) => source.Query<VlExcluded>()
+        .Select(row => new VlExcludedView { Id = row.Id, Title = row.Title, Pin = row.Pin });
+}
+
 public sealed class ValueLoggingModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
         [VlPlain.SpoMetadata, VlPerson.SpoMetadata, VlMasked.SpoMetadata, VlExcluded.SpoMetadata, VlSecret.SpoMetadata, VlNote.SpoMetadata];
+
+    public IEnumerable<ViewMetadata> Views => [VlExcludedView.SpoMetadata];
 }
 
 /// <summary>
-/// Parameter values on request, redacted per statement (card P1.F23.4, D-190): nothing without <c>LogParameterValues</c>; with it, strings and binary
-/// values of a statement that touches anything sensitive are never shown, in events, span tags or <c>ToSqlString</c>. On every provider, with a real database.
+/// Parameter values on request, redacted per field (D-190), in command events, statement span tags, and <c>ToSqlString</c>.
+/// The provider wrappers exercise real database commands.
 /// </summary>
 public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
@@ -260,7 +272,9 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         SecuritySecret,
     }
 
-    // A row of the sensitive class of a kind, with the marker in every text; and a note pointing at it.
+    private const string Visible = "visible-plain-field";
+
+    // The marker belongs to a sensitive field. A different sentinel identifies ordinary text in the same statement.
     private static (Guid Row, Guid Note) SeedSensitive(Layer layer, Kind kind)
     {
         using var space = layer.Space();
@@ -271,17 +285,17 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         {
             case Kind.Protected:
                 var person = space.CreateObject<VlPerson>();
-                (person.Title, person.Memo, person.Email, person.Number, note.Person) = (Marker + "-title", Marker + "-memo", Marker + "@example.test", 4242, person);
+                (person.Title, person.Memo, person.Email, person.Number, note.Person) = (Visible, Marker + "-memo", Marker + "@example.test", 4242, person);
                 row = person.Id;
                 break;
             case Kind.AuditMasked:
                 var masked = space.CreateObject<VlMasked>();
-                (masked.Title, masked.Card, masked.Number, note.Masked) = (Marker + "-title", Marker + "-card", 4242, masked);
+                (masked.Title, masked.Card, masked.Number, note.Masked) = (Visible, Marker + "-card", 4242, masked);
                 row = masked.Id;
                 break;
             case Kind.AuditExcluded:
                 var excluded = space.CreateObject<VlExcluded>();
-                (excluded.Title, excluded.Pin, excluded.Number, note.Excluded) = (Marker + "-title", Marker + "-pin", 4242, excluded);
+                (excluded.Title, excluded.Pin, excluded.Number, note.Excluded) = (Visible, Marker + "-pin", 4242, excluded);
                 row = excluded.Id;
                 break;
             default:
@@ -301,23 +315,23 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         {
             case Kind.Protected:
                 var person = space.GetObjectByKey<VlPerson>(row)!;
-                (person.Title, person.Memo, person.Email, person.Number) = (Marker + "-new", Marker + "-new-memo", Marker + "-new@example.test", 4343);
+                (person.Title, person.Memo, person.Email, person.Number) = (Visible + "-updated", Marker + "-new-memo", Marker + "-new@example.test", 4343);
                 space.CommitChanges();
                 var email = Marker + "-new@example.test";
-                Assert.Single(space.Query<VlPerson>().Where(x => x.Email == email).ToList());
-                _ = space.Query<VlPerson>().Where(x => x.Title == wanted && x.Number == 17).ToList();
+                Assert.Single(space.Query<VlPerson>().Where(x => x.Title != Visible && x.Email == email).ToList());
+                _ = space.Query<VlPerson>().Where(x => x.Title == Visible && x.Number == 17).ToList();
                 break;
             case Kind.AuditMasked:
                 var masked = space.GetObjectByKey<VlMasked>(row)!;
                 (masked.Card, masked.Number) = (Marker + "-new", 4343);
                 space.CommitChanges();
-                _ = space.Query<VlMasked>().Where(x => x.Title == wanted && x.Number == 17).ToList();
+                _ = space.Query<VlMasked>().Where(x => x.Title == Visible && x.Card == wanted && x.Number == 17).ToList();
                 break;
             case Kind.AuditExcluded:
                 var excluded = space.GetObjectByKey<VlExcluded>(row)!;
                 (excluded.Pin, excluded.Number) = (Marker + "-new", 4343);
                 space.CommitChanges();
-                _ = space.Query<VlExcluded>().Where(x => x.Title == wanted && x.Number == 17).ToList();
+                _ = space.Query<VlExcluded>().Where(x => x.Title == Visible && x.Pin == wanted && x.Number == 17).ToList();
                 break;
             default:
                 var secret = space.GetObjectByKey<VlSecret>(row)!;
@@ -331,22 +345,25 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
     private static IQueryable<VlNote> Joined(ISpoObjectSpace space, Kind kind)
     {
         var wanted = Marker + "-wanted";
-        var notes = space.Query<VlNote>().Where(x => x.Label != wanted);
+        var notes = space.Query<VlNote>().Where(x => x.Label != Visible);
         return kind switch
         {
-            Kind.Protected => notes.Where(x => x.Person!.Title == wanted && x.Person!.Number == 17),
-            Kind.AuditMasked => notes.Where(x => x.Masked!.Title == wanted && x.Masked!.Number == 17),
-            Kind.AuditExcluded => notes.Where(x => x.Excluded!.Title == wanted && x.Excluded!.Number == 17),
+            Kind.Protected => notes.Where(x => x.Person!.Title == Visible && x.Person!.Number == 17),
+            Kind.AuditMasked => notes.Where(x => x.Masked!.Card == wanted && x.Masked!.Number == 17),
+            Kind.AuditExcluded => notes.Where(x => x.Excluded!.Pin == wanted && x.Excluded!.Number == 17),
             _ => notes.Where(x => x.Secret!.Title == wanted && x.Secret!.Number == 17),
         };
     }
 
-    private static void AssertNoMarker(Layer layer, Spans spans)
+    private static void AssertNoMarker(Layer layer, Spans spans, bool includesSensitiveParameter = true)
     {
         Assert.DoesNotContain(Marker, layer.Everything, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(spans.Tags, t => t.Value.Contains(Marker, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(Redacted, layer.Values);
-        Assert.Contains(spans.Tags, t => t.Key.StartsWith(SpoActivities.DbQueryParameter, StringComparison.Ordinal) && t.Value == Redacted);
+        if (includesSensitiveParameter)
+        {
+            Assert.Contains(Redacted, layer.Values);
+            Assert.Contains(spans.Tags, t => t.Key.StartsWith(SpoActivities.DbQueryParameter, StringComparison.Ordinal) && t.Value == Redacted);
+        }
     }
 
     [ConformanceTheory]
@@ -354,19 +371,29 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
     [InlineData(Kind.AuditMasked)]
     [InlineData(Kind.AuditExcluded)]
     [InlineData(Kind.SecuritySecret)]
-    public void AStatementOfASensitiveClassShowsNoTextAndStillShowsItsNumbers(Kind kind)
+    public void AStatementShowsItsPlainFieldsAndRedactsSensitiveFields(Kind kind)
     {
         using var spans = new Spans();
         using var layer = Open();
 
         var (row, _) = SeedSensitive(layer, kind);
-        Assert.Contains("4242", layer.Values);
         using (var space = layer.Space())
             UseSensitive(space, kind, row);
 
-        Assert.Contains("4343", layer.Values);
-        Assert.Contains("17", layer.Values);
-        Assert.Contains(row.ToString("D"), layer.Values);
+        if (kind == Kind.SecuritySecret)
+        {
+            Assert.DoesNotContain("4242", layer.Values);
+            Assert.DoesNotContain("4343", layer.Values);
+            Assert.DoesNotContain("17", layer.Values);
+        }
+        else
+        {
+            Assert.Contains("4242", layer.Values);
+            Assert.Contains("4343", layer.Values);
+            Assert.Contains("17", layer.Values);
+            Assert.Contains(row.ToString("D"), layer.Values);
+            Assert.Contains("'" + Visible + "'", layer.Values);
+        }
         AssertNoMarker(layer, spans);
     }
 
@@ -375,7 +402,7 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
     [InlineData(Kind.AuditMasked)]
     [InlineData(Kind.AuditExcluded)]
     [InlineData(Kind.SecuritySecret)]
-    public void AStatementThatJoinsASensitiveClassShowsNoText(Kind kind)
+    public void AJoinKeepsTheFieldOfEachParameter(Kind kind)
     {
         using var spans = new Spans();
         using var layer = Open();
@@ -386,12 +413,35 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         {
             _ = Joined(space, kind).ToList();
             var text = Joined(space, kind).ToSqlString(includeValues: true);
-            Assert.Contains(text.Parameters, p => p.Value == Redacted);
-            Assert.Contains(text.Parameters, p => p.Value == "17");
+            Assert.Contains(text.Parameters, p => p.Value == "'" + Visible + "'");
+            if (kind != Kind.Protected)
+                Assert.Contains(text.Parameters, p => p.Value == Redacted);
+            if (kind != Kind.SecuritySecret)
+                Assert.Contains(text.Parameters, p => p.Value == "17");
             Assert.DoesNotContain(text.Parameters, p => p.Value!.Contains(Marker, StringComparison.Ordinal));
         }
 
-        Assert.Contains("17", layer.Values);
+        Assert.Contains("'" + Visible + "'", layer.Values);
+        Assert.Contains(spans.Tags, t => t.Key.StartsWith(SpoActivities.DbQueryParameter, StringComparison.Ordinal) && t.Value == "'" + Visible + "'");
+        AssertNoMarker(layer, spans, includesSensitiveParameter: kind != Kind.Protected);
+    }
+
+    [ConformanceFact]
+    public void AViewColumnKeepsItsSourceFieldsRedaction()
+    {
+        using var spans = new Spans();
+        using var layer = Open();
+        SeedSensitive(layer, Kind.AuditExcluded);
+        layer.Trace.Clear();
+        using var space = layer.Space();
+        var pin = Marker + "-pin";
+        var query = space.Query<VlExcludedView>().Where(row => row.Title == Visible && row.Pin == pin);
+        var shown = query.ToSqlString(includeValues: true).Parameters.Select(static parameter => parameter.Value).ToArray();
+        Assert.Contains("'" + Visible + "'", shown);
+        Assert.Contains(Redacted, shown);
+        Assert.DoesNotContain("'" + pin + "'", shown);
+        Assert.Single(query.ToList());
+        Assert.Contains("'" + Visible + "'", layer.Values);
         AssertNoMarker(layer, spans);
     }
 
@@ -434,6 +484,25 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
     }
 
     [ConformanceFact]
+    public void PagingParametersWithoutAFieldStayRedacted()
+    {
+        using var spans = new Spans();
+        using var layer = Open();
+        using var space = layer.Space();
+        var query = space.Query<VlPlain>().OrderBy(x => x.Id).Skip(918273).Take(1);
+        var text = query.ToSqlString(includeValues: true);
+        // The soft-delete filter has its own modeled field parameter; only the final two markers are paging.
+        Assert.True(text.Parameters.Count >= 2);
+        Assert.All(text.Parameters.TakeLast(2), parameter => Assert.Equal(Redacted, parameter.Value));
+
+        var rows = query.ToList();
+        Assert.Empty(rows);
+        Assert.Contains(Redacted, layer.Values);
+        Assert.DoesNotContain("918273", layer.Values);
+        Assert.DoesNotContain(spans.Tags, t => t.Key.StartsWith(SpoActivities.DbQueryParameter, StringComparison.Ordinal) && t.Value == "918273");
+    }
+
+    [ConformanceFact]
     public void TheStartupWarningIsSaidOnceForTheLayer()
     {
         using var layer = Open();
@@ -459,6 +528,7 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         }
 
         using var layer = Open();
+        SeedSensitive(layer, Kind.Protected);
         using var on = layer.Space();
         var query = on.Query<VlPlain>().Where(x => x.Name == "wanted" && x.Count == 17);
         var shown = query.ToSqlString(includeValues: true);
@@ -468,10 +538,14 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         Assert.All(query.ToSqlString().Parameters, p => Assert.Null(p.Value));
         Assert.All(query.ToSqlString(includeValues: false).Parameters, p => Assert.Null(p.Value));
 
+        var trimmed = on.Query<VlPlain>().Where(x => x.Name.Trim() == Visible).ToSqlString(includeValues: true);
+        Assert.Contains(trimmed.Parameters, parameter => parameter.Value == "'" + Visible + "'");
+
         var email = Marker + "@example.test";
-        var title = Marker + "-title";
+        var title = Visible;
         var sensitive = on.Query<VlPerson>().Where(x => x.Title == title && x.Email == email).ToSqlString(includeValues: true);
-        Assert.NotEmpty(sensitive.Parameters);
+        Assert.Contains(sensitive.Parameters, p => p.Value == "'" + Visible + "'");
+        Assert.Contains(sensitive.Parameters, p => p.Value == Redacted);
         Assert.DoesNotContain(sensitive.Parameters, p => p.Value!.Contains(Marker, StringComparison.OrdinalIgnoreCase));
     }
 }

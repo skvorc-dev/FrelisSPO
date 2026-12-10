@@ -158,6 +158,8 @@ internal sealed record FieldSnapshot(int Number, string Column, string StorageTy
 
     /// <summary>Whether <see cref="Collation"/> ignores case (D-154); false without a collation.</summary>
     public bool CollationIgnoresCase { get; init; }
+
+    public SpoColumnDefaultExpressions? ColumnDefault { get; init; }
 }
 
 /// <summary>A foreign key: the referring fields, the target entity by ID, and the target's key fields in the same order (D-63).</summary>
@@ -220,6 +222,9 @@ internal static class StreamSnapshotBuilder
                 }
             if (table.Columns.Any(c => c.Name == SchemaBuilder.TypeColumn))
                 numbers[SchemaBuilder.TypeColumn] = BaseFieldNumbers.SpoType;
+            // Card P1.F20.7: the application's own type column stands where spo_type would.
+            foreach (var column in table.Columns.Where(static c => c.IsLegacyType))
+                numbers[column.Name] = BaseFieldNumbers.SpoType;
             // Card P1.F16.5: the hidden hash column of a searchable protected field is identified by a number derived from its field's.
             foreach (var column in table.Columns)
                 if (column.SearchOf is { } protectedColumn && numbers.TryGetValue(protectedColumn, out var protectedNumber))
@@ -247,6 +252,7 @@ internal static class StreamSnapshotBuilder
                 MaxLength = column.StorageType is SpoStorageType.String or SpoStorageType.Binary ? column.MaxLength : null,
                 Collation = column.StorageType == SpoStorageType.String ? column.Collation : null,
                 CollationIgnoresCase = column.StorageType == SpoStorageType.String && column.Collation is not null && column.CollationIgnoresCase,
+                ColumnDefault = column.DeclaredDefault,
             });
 
             var foreignKeys = table.ForeignKeys.Select(key =>
