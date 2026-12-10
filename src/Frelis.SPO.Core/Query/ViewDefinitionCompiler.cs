@@ -161,7 +161,17 @@ internal sealed class ViewDefinitionCompiler
         };
         var viewTable = RowScope.View(storedTable);
         var allSources = CollectSourceEntities(recorder, rawQuery);
-        var (colDeps, filterDeps) = CollectFieldDependencies(view, root, rawQuery, members);
+        List<IReadOnlyList<(EntityInfo, PropertyMetadata)>> colDeps;
+        List<(EntityInfo, PropertyMetadata)> filterDeps;
+        try
+        {
+            (colDeps, filterDeps) = CollectFieldDependencies(view, root, rawQuery, members);
+        }
+        catch (SpoQueryNotSupportedException ex)
+        {
+            // A column or condition whose source fields cannot be named could carry a field the reader may not read: refused at activation.
+            throw new SpoModelException(SpoModelException.ViewDefinitionNotSupported, CoreMessages.ViewDefinitionNotSupported(view.ClrName, ex.Operator), ex);
+        }
         var info = InfoOf(view, viewTable, viewTable.Columns, allSources, colDeps, filterDeps);
         CheckRestrictions(view, info, allSources);
         var definitionHash = Migrations.ViewDefinitionHash.Compute(view, root, rawQuery, members, viewTable.Columns, model);
@@ -218,6 +228,10 @@ internal sealed class ViewDefinitionCompiler
     {
         var name = SchemaBuilder.ViewColumn(view, slot, convention, maxLength);
         var storage = QueryTranslator.StorageTypeOf(property.ClrType);
+        // The view's properties carry no precision or scale, so a scaled integer could not be read back: refused here, not on the first read.
+        if (storage == SpoStorageType.Decimal && storageFormats.Decimal == SpoDecimalFormat.ScaledInteger)
+            throw new SpoModelException(SpoModelException.DecimalScaledIntegerNeedsPrecision,
+                CoreMessages.ModelDecimalScaledIntegerNeedsPrecision(view.ClrName, property.Name));
         var enumFormat = property.ClrType.IsEnum ? storageFormats.Enum : SpoEnumFormat.Integer;
         IReadOnlyList<SpoEnumMember>? enumMembers = null;
         if (enumFormat.IsText())
@@ -445,12 +459,24 @@ internal sealed class ViewDefinitionCompiler
                 {
                     if (query.Grouping is { } grp)
                     {
-                        if (idx >= 0 && idx < grp.Outputs.Count && grp.Outputs[idx].Column is { } col)
+                        if (idx < 0 || idx >= grp.Outputs.Count)
+                            continue;
+                        var output = grp.Outputs[idx];
+                        // A computed value (an aggregate over an expression, a computed key) depends on every field its expression reads.
+                        var keyAt = output.Function == SpoGroupFunction.Key && output.Column is { } key ? IndexOf(grp.Keys, key) : -1;
+                        if (output.Expression is { } computed)
+                            CollectExpressionDeps(root, query.References, computed, deps);
+                        else if (keyAt >= 0 && grp.KeyExpressions is { } keys && keyAt < keys.Count && keys[keyAt] is { } keyExpression)
+                            CollectExpressionDeps(root, query.References, keyExpression, deps);
+                        else if (output.Column is { } col)
                             ResolveColumnDeps(root, query.References, col, deps);
                     }
                     else if (query.Columns is { } cols && idx >= 0 && idx < cols.Count)
                     {
-                        ResolveColumnDeps(root, query.References, cols[idx], deps);
+                        if (query.SelectExpressions is { } expressions && idx < expressions.Count && expressions[idx] is { } computed)
+                            CollectExpressionDeps(root, query.References, computed, deps);
+                        else
+                            ResolveColumnDeps(root, query.References, cols[idx], deps);
                     }
                 }
             }
@@ -470,6 +496,15 @@ internal sealed class ViewDefinitionCompiler
 
     private void ResolveColumnDeps(EntityInfo root, IReadOnlyList<SpoReferenceJoin>? references, string columnName, List<(EntityInfo, PropertyMetadata)> deps)
     {
+        // A group condition names an aggregate as "$Count" (no field) or "$Function:Column" (the column's field).
+        if (GroupSchema.IsAggregate(columnName))
+        {
+            if (columnName == "$Count")
+                return;
+            var colon = columnName.IndexOf(':', StringComparison.Ordinal);
+            if (colon > 1 && !GroupSchema.IsAggregate(columnName[(colon + 1)..]))
+                columnName = columnName[(colon + 1)..];
+        }
         var dot = columnName.LastIndexOf('.');
         if (dot > 0 && references is not null)
         {
@@ -496,7 +531,7 @@ internal sealed class ViewDefinitionCompiler
         AddSingleColumnDep(root, columnName, deps);
     }
 
-    private static void AddSingleColumnDep(EntityInfo entity, string columnName, List<(EntityInfo, PropertyMetadata)> deps)
+    private void AddSingleColumnDep(EntityInfo entity, string columnName, List<(EntityInfo, PropertyMetadata)> deps)
     {
         var idx = -1;
         for (var i = 0; i < entity.Table.Columns.Count; i++)
@@ -507,8 +542,24 @@ internal sealed class ViewDefinitionCompiler
                 break;
             }
         }
+        // A name that is no column of the source (a computed value) has no grant to follow: never dropped silently.
         if (idx < 0)
-            return;
+        {
+            // The row's tenant and company (RowCompany in a group key) are system columns of the stored table: always granted.
+            var stored = entity.Table.StoredTable ?? entity.Table;
+            if (columnName == stored.CompanyColumn || columnName == stored.TenantColumn
+                || columnName == entity.Table.CompanyColumn || columnName == entity.Table.TenantColumn)
+                return;
+            // A view over a hierarchy (OfType) reads a column of a class below the source: that class's field.
+            if (entity.Levels is not null)
+                foreach (var below in model.ClassesOf(entity))
+                    if (!ReferenceEquals(below, entity) && below.Table.Columns.Any(c => string.Equals(c.Name, columnName, StringComparison.Ordinal)))
+                    {
+                        AddSingleColumnDep(below, columnName, deps);
+                        return;
+                    }
+            throw SpoQueryNotSupportedException.ForOperator(columnName);
+        }
         if (entity.IsView)
         {
             if (entity.ViewColumnDependencies is { } inner && idx < inner.Count && inner[idx].Count > 0)
@@ -571,7 +622,64 @@ internal sealed class ViewDefinitionCompiler
                     CollectPredicateDeps(child, null, colPred.Condition, deps);
                 }
                 break;
+            case SpoExpressionComparisonPredicate e:
+                CollectExpressionDeps(owner, references, e.Left, deps);
+                CollectExpressionDeps(owner, references, e.Right, deps);
+                break;
+            case SpoExpressionNullCheckPredicate e:
+                CollectExpressionDeps(owner, references, e.Expression, deps);
+                break;
+            case null or SpoConstantPredicate or SpoTypePredicate or SpoScopePredicate or SpoCompanyScopePredicate:
+                break; // no field, or a system column
+            default:
+                throw SpoQueryNotSupportedException.ForOperator(predicate.GetType().Name);
         }
+    }
+
+    // The fields a computed value reads (card P1.F19.4): a column through its reference path, and every operand of an operator or function.
+    private void CollectExpressionDeps(EntityInfo owner, IReadOnlyList<SpoReferenceJoin>? references, SpoValueExpression? expression, List<(EntityInfo, PropertyMetadata)> deps)
+    {
+        switch (expression)
+        {
+            case null or SpoConstantValueExpression:
+                break;
+            case SpoColumnValueExpression c:
+                ResolveColumnDeps(owner, references, c.Column, deps);
+                break;
+            case SpoArithmeticValueExpression a:
+                CollectExpressionDeps(owner, references, a.Left, deps);
+                CollectExpressionDeps(owner, references, a.Right, deps);
+                break;
+            case SpoNegateValueExpression n:
+                CollectExpressionDeps(owner, references, n.Operand, deps);
+                break;
+            case SpoFunctionValueExpression f:
+                CollectExpressionDeps(owner, references, f.Operand, deps);
+                break;
+            case SpoCoalesceValueExpression c:
+                CollectExpressionDeps(owner, references, c.Left, deps);
+                CollectExpressionDeps(owner, references, c.Right, deps);
+                break;
+            case SpoConditionalValueExpression c:
+                CollectPredicateDeps(owner, references, c.Condition, deps);
+                CollectExpressionDeps(owner, references, c.WhenTrue, deps);
+                CollectExpressionDeps(owner, references, c.WhenFalse, deps);
+                break;
+            case RegisteredQueryFunctionExpression f:
+                foreach (var operand in f.Operands)
+                    CollectExpressionDeps(owner, references, operand, deps);
+                break;
+            default:
+                throw SpoQueryNotSupportedException.ForOperator(expression.GetType().Name);
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<string> names, string name)
+    {
+        for (var i = 0; i < names.Count; i++)
+            if (string.Equals(names[i], name, StringComparison.Ordinal))
+                return i;
+        return -1;
     }
 
     // Card P1.F19.4: a view over a restricted source must declare its own rule ([SpoViewFilter] or query-filter rule) or opt out with

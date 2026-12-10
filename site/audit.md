@@ -90,7 +90,7 @@ External verification tools can recompute `entry_hash = SHA-256(bytes)` from:
 
 ## Reading, decrypting, purging, reconstructing, reverting, and custom entries
 
-- **Permissions**: Without a registered `ISpoAuditAccess`, only a system ObjectSpace may read, decrypt, purge, seal, or verify (`SPO1385`). Reads enforce tenant/company scope, `ISpoQueryFilter`, and `ISpoFieldAccess` (denied fields render as `[denied]` and cannot be decrypted).
+- **Permissions**: Without a registered `ISpoAuditAccess`, only a system ObjectSpace may read, decrypt, purge, seal, or verify (`SPO1385`). Reads enforce tenant/company scope, `ISpoQueryFilter`, and `ISpoFieldAccess` (denied fields render as `[denied]` and cannot be decrypted). An entry holds no row a filter could be evaluated on, so a class for which any query filter returns a read restriction (constant false or a row predicate) shows none of its entries to a non-system reader, in reads, `GetStateAt` and `Count` alike.
 - **`space.Audit.ForObject(obj, includeAggregated)`**, **`space.Audit.Query()`**, **`space.Audit.ReadsOf<T>(key)`**: Read history newest-first with shown values.
 - **`space.Audit.Decrypt(entries)`**: Requires `SpoAuditPermission.Decrypt`; writes one `AuditDecrypt` entry per call; destroyed keys return `[erased]` (`IsErased = true`).
 - **`systemSpace.Audit.Purge(olderThanUtc)`**: System-only; removes only whole sealed ranges older than `olderThanUtc`, writes an `AuditPurge` entry and a purge seal in the same transaction, keeps its own entry, and preserves chain verifiability.

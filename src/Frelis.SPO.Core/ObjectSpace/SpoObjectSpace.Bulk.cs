@@ -72,8 +72,11 @@ internal sealed partial class SpoObjectSpace
             // The gates answer for the set first, then the field-access checks run over the statement as it will be sent, extra filters included.
             var where = AskBulkGates(info, operation, sets, query.Where);
             CheckBulkFields(info, sets, where);
+            RefuseRowRuleSets(info, sets);
             await CheckBulkReferencesAsync(async, info, references, ct);
             await CheckBulkRestrictionsAsync(async, info, operation, ct);
+            // D-92: a set statement writes no per-row audit entries, so an audited class (or one below it) refuses it.
+            UnauditedWriteGuard.Refuse(model, model.ClassesOf(info));
             var command = BuildBulk(info, where, sets, purge);
             Checkpoint(ct); // a statement boundary (D-81)
             TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
@@ -126,7 +129,7 @@ internal sealed partial class SpoObjectSpace
         {
             foreach (var gate in model.WriteGates.OfType<ISpoBulkWriteGate>())
             {
-                var answer = gate.CheckBulk(change, Context);
+                var answer = gate is ISpoSpaceBulkWriteGate withSpace ? withSpace.CheckBulk(change, Context, this) : gate.CheckBulk(change, Context);
                 if (!answer.IsAllowed)
                     throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, answer.ReasonCode!); // Safe: a denial always has a reason code
                 if (answer.ExtraFilter is { } extra)
@@ -168,6 +171,54 @@ internal sealed partial class SpoObjectSpace
             foreach (var read in sets.SelectMany(a => BulkTranslator.ColumnsRead(a.Value)))
                 grants.Refuse(info, read);
     }
+
+    // A commit checks the update restriction on the new values too, so a row never moves out of the context's reach (card P1.F14.7); a set
+    // statement cannot check each row's new values, so it may not set a column the restriction names. Any node the walk does not know
+    // counts as naming every column.
+    private void RefuseRowRuleSets(EntityInfo info, List<BulkAssignment>? sets)
+    {
+        if (sets is null || IsSystem || rowScope.Seam is not { } seam)
+            return;
+        var restriction = info.Levels is null ? seam.For(info.Table, SpoOperation.Update) : seam.For(info, SpoOperation.Update);
+        if (restriction is null)
+            return;
+        var targets = sets.Select(static a => a.Column).ToHashSet(StringComparer.Ordinal);
+        if (RuleNames(restriction, targets))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "row rule"));
+    }
+
+    private static bool RuleNames(SpoPredicate? predicate, HashSet<string> columns) => predicate switch
+    {
+        null or SpoConstantPredicate => false,
+        SpoComparisonPredicate c => columns.Contains(c.Column),
+        SpoColumnComparisonPredicate c => columns.Contains(c.Column) || columns.Contains(c.OtherColumn),
+        SpoStringMatchPredicate s => columns.Contains(s.Column),
+        SpoNullCheckPredicate n => columns.Contains(n.Column),
+        SpoKeyInPredicate k => k.Columns.Any(columns.Contains),
+        SpoRowComparisonPredicate r => r.Columns.Any(columns.Contains),
+        SpoCompanyScopePredicate c => columns.Contains(c.Column),
+        SpoScopePredicate s => columns.Contains(s.Column),
+        SpoTypePredicate t => columns.Contains(t.Column),
+        SpoSubqueryPredicate s => columns.Contains(s.Column),
+        SpoNotPredicate not => RuleNames(not.Operand, columns),
+        SpoAndPredicate and => RuleNames(and.Left, columns) || RuleNames(and.Right, columns),
+        SpoOrPredicate or => RuleNames(or.Left, columns) || RuleNames(or.Right, columns),
+        SpoExpressionComparisonPredicate e => RuleNames(e.Left, columns) || RuleNames(e.Right, columns),
+        SpoExpressionNullCheckPredicate e => RuleNames(e.Expression, columns),
+        _ => true,
+    };
+
+    private static bool RuleNames(SpoValueExpression? expression, HashSet<string> columns) => expression switch
+    {
+        null or SpoConstantValueExpression => false,
+        SpoColumnValueExpression c => columns.Contains(c.Column),
+        SpoNegateValueExpression n => RuleNames(n.Operand, columns),
+        SpoFunctionValueExpression f => RuleNames(f.Operand, columns),
+        SpoArithmeticValueExpression a => RuleNames(a.Left, columns) || RuleNames(a.Right, columns),
+        SpoCoalesceValueExpression c => RuleNames(c.Left, columns) || RuleNames(c.Right, columns),
+        SpoConditionalValueExpression c => RuleNames(c.Condition, columns) || RuleNames(c.WhenTrue, columns) || RuleNames(c.WhenFalse, columns),
+        _ => true,
+    };
 
     // A reference the call sets must point to a row the context can read: one count per target through the read pipeline (tenant,
     // companies, query filters), without the target's global filters, which do not restrict writes (D-128).

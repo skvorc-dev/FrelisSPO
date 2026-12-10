@@ -1,4 +1,6 @@
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Resources;
@@ -54,13 +56,18 @@ internal sealed partial class SpoObjectSpace
             var unfiltered = RefuseRaw(options?.AcceptUnfiltered == true, options?.Reason, write: true);
             RawSqlGuard.Check(parts, write: true);
             var types = new List<Abstractions.Metadata.EntityMetadata>();
+            var targets = new List<EntityInfo>();
             foreach (var table in options?.Tables ?? [])
             {
                 var found = model.FindEntity(table) ?? throw Invalid("a class in Tables is not in the model");
                 if (found.IsView)
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.ViewReadOnly, CoreMessages.ObjectSpaceViewReadOnly(found.Metadata.ClrName, "ExecuteSql"));
                 types.Add(found.Metadata);
+                targets.Add(found);
             }
+            // D-92: a raw write writes no audit entries. The classes it names refuse it when audited; without Tables it could change any
+            // class, so every audited class of the model does.
+            UnauditedWriteGuard.Refuse(model, targets.Count > 0 ? targets.SelectMany(model.ClassesOf) : model.Entities.Select(e => model.FindEntity(e.Id.Value)).OfType<EntityInfo>());
             await EnsureOpenAsync(async, ct);
             if (connection is not IRawWriteConnection raw)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.RawSqlRefused, CoreMessages.ObjectSpaceRawSqlRefused("a provider that runs no raw writes"));

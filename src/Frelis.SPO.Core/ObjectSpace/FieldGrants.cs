@@ -381,13 +381,26 @@ internal sealed class FieldGrants
 
     private static string? FirstNamed(SpoQuery query, IReadOnlyList<string> withheld) =>
         Names(query.Where, withheld)
-            ?? query.OrderBy.Select(o => o.Expression is { } e ? NamesExpr(e, withheld) : (withheld.Contains(o.Column) ? o.Column : null)).FirstOrDefault(static c => c is not null)
+            ?? query.OrderBy.Select(o => o.Expression is { } e ? NamesExpr(e, withheld) : Match(o.Column, withheld)).FirstOrDefault(static c => c is not null)
             ?? query.Columns?.FirstOrDefault(withheld.Contains)
             ?? query.SelectExpressions?.Select(e => NamesExpr(e, withheld)).FirstOrDefault(static c => c is not null)
             ?? NamesExpr(query.AggregateExpression, withheld)
             ?? query.Grouping?.Keys.FirstOrDefault(withheld.Contains)
             ?? query.Grouping?.KeyExpressions?.Select(e => NamesExpr(e, withheld)).FirstOrDefault(static c => c is not null)
-            ?? query.Grouping?.Outputs.Select(o => o.Expression is { } e ? NamesExpr(e, withheld) : (o.Column is not null && withheld.Contains(o.Column) ? o.Column : null)).FirstOrDefault(static c => c is not null);
+            ?? query.Grouping?.Outputs.Select(o => o.Expression is { } e ? NamesExpr(e, withheld) : (o.Column is not null && withheld.Contains(o.Column) ? o.Column : null)).FirstOrDefault(static c => c is not null)
+            ?? Names(query.Grouping?.Having, withheld);
+
+    // A name that stands for a withheld column: the column itself, or an aggregate over it (a group condition or a group order names it
+    // "$Sum:Column"). Returns the column, so the error names the field.
+    private static string? Match(string name, IReadOnlyList<string> withheld)
+    {
+        if (withheld.Contains(name))
+            return name;
+        if (!Sql.GroupSchema.IsAggregate(name))
+            return null;
+        var colon = name.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 && withheld.Contains(name[(colon + 1)..]) ? name[(colon + 1)..] : null;
+    }
 
     /// <summary>Refuses a filter of <paramref name="info"/> that probes a withheld column (SPO1169), for a class of a hierarchy, whose view no table names.</summary>
     public void Refuse(EntityInfo info, SpoPredicate? where)
@@ -411,10 +424,10 @@ internal sealed class FieldGrants
     private static string? Names(SpoPredicate? predicate, IReadOnlyList<string> withheld) => predicate switch
     {
         null => null,
-        SpoComparisonPredicate c => withheld.Contains(c.Column) ? c.Column : null,
-        SpoColumnComparisonPredicate c => withheld.Contains(c.Column) ? c.Column : withheld.Contains(c.OtherColumn) ? c.OtherColumn : null,
-        SpoStringMatchPredicate s => withheld.Contains(s.Column) ? s.Column : null,
-        SpoNullCheckPredicate n => withheld.Contains(n.Column) ? n.Column : null,
+        SpoComparisonPredicate c => Match(c.Column, withheld),
+        SpoColumnComparisonPredicate c => Match(c.Column, withheld) ?? Match(c.OtherColumn, withheld),
+        SpoStringMatchPredicate s => Match(s.Column, withheld),
+        SpoNullCheckPredicate n => Match(n.Column, withheld),
         SpoKeyInPredicate k => k.Columns.FirstOrDefault(withheld.Contains),
         SpoNotPredicate not => Names(not.Operand, withheld),
         SpoAndPredicate and => Names(and.Left, withheld) ?? Names(and.Right, withheld),
@@ -429,7 +442,7 @@ internal sealed class FieldGrants
     private static string? NamesExpr(SpoValueExpression? expr, IReadOnlyList<string> withheld) => expr switch
     {
         null => null,
-        SpoColumnValueExpression c => withheld.Contains(c.Column) ? c.Column : null,
+        SpoColumnValueExpression c => Match(c.Column, withheld),
         SpoConstantValueExpression => null,
         SpoNegateValueExpression n => NamesExpr(n.Operand, withheld),
         SpoFunctionValueExpression f => NamesExpr(f.Operand, withheld),

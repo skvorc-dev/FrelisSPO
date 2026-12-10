@@ -15,6 +15,17 @@ namespace Frelis.SPO.Core.Audit;
 internal static class UnauditedWriteGuard
 {
     /// <summary>
+    /// Refuses a bulk statement or raw write with <see cref="SpoObjectSpaceException.UnauditedWriteRefused"/> (<c>SPO1383</c>) when any of
+    /// <paramref name="targets"/> resolves to <see cref="SpoAuditLevel.Changes"/> or higher: neither path writes the per-row entries a commit writes.
+    /// </summary>
+    internal static void Refuse(SpoModel model, IEnumerable<EntityInfo> targets)
+    {
+        var audited = targets.Where(t => model.ResolveAuditLevel(t.Metadata) >= SpoAuditLevel.Changes).Select(static t => t.Table.Name).Distinct(StringComparer.Ordinal).ToList();
+        if (audited.Count > 0)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.UnauditedWriteRefused, CoreMessages.UnauditedWriteRefused(string.Join(", ", audited)));
+    }
+
+    /// <summary>
     /// Refuses with <see cref="SpoObjectSpaceException.UnauditedWriteRefused"/> (<c>SPO1383</c>) when any target entity resolves
     /// to <see cref="SpoAuditLevel.Changes"/> or higher and <paramref name="acceptUnaudited"/> is false. When accepted, writes one
     /// <see cref="SpoAuditKind.SystemWork"/> audit entry naming the target tables and row count (never values).

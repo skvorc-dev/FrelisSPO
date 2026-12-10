@@ -249,7 +249,8 @@ public sealed class SpoMiddleTierOptions
     /// <summary>How long a commit's marker in the request log is kept; 24 hours by default.</summary>
     /// <remarks>
     /// Within this time a repeated request id answers from its marker instead of writing again, and <c>outcome</c> answers for it. A marker older
-    /// than this is purged on <see cref="RequestLogPurgeInterval"/>; a request id repeated after that is a new request. Must be positive.
+    /// than this is purged on <see cref="RequestLogPurgeInterval"/>. A commit or action whose request id (a UUIDv7) is older than this is refused with
+    /// <c>SPO1239</c>, so an id never runs twice because its marker is gone. Must be positive.
     /// </remarks>
     public TimeSpan RequestLogRetention
     {

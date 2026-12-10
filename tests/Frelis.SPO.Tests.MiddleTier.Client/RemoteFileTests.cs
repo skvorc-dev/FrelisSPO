@@ -72,10 +72,13 @@ public sealed class RemoteFileTests
         }
     }
 
-    private static SpoModelDefinition Definition(bool tenants = false, bool filtered = false)
+    private static SpoModelDefinition Definition(bool tenants = false, bool filtered = false, string? folder = null)
     {
         var builder = new SpoModelBuilder().AddModule<ClFileModule>().UseMiddleTierRequestLog()
-            .UseFileStorage<ClFileStores>(f => f.AddDatabase(ClFileStores.Main).Default(ClFileStores.Main).UseScanner(new NoViruses()));
+            .UseFileStorage<ClFileStores>(f =>
+            {
+                (folder is null ? f.AddDatabase(ClFileStores.Main) : f.AddFileSystem(ClFileStores.Main, folder)).Default(ClFileStores.Main).UseScanner(new NoViruses());
+            });
         if (tenants)
             builder.UseTenantMode();
         if (filtered)
@@ -95,9 +98,9 @@ public sealed class RemoteFileTests
         public SpoModelDefinition Definition => definition;
 
         public static async Task<Rig> StartAsync(bool tenants = false, bool filtered = false, Action<SpoMiddleTierOptions>? server = null, bool exposeCard = true,
-            Func<HttpMessageHandler, HttpMessageHandler>? handler = null)
+            Func<HttpMessageHandler, HttpMessageHandler>? handler = null, string? folder = null)
         {
-            var definition = RemoteFileTests.Definition(tenants, filtered);
+            var definition = RemoteFileTests.Definition(tenants, filtered, folder);
             var host = await ClientHost.StartAsync(o =>
             {
                 o.Expose<SpoFile>().Expose<ClCardPage>();
@@ -448,6 +451,105 @@ public sealed class RemoteFileTests
         Assert.Equal(SpoFileStoreException.ContentNotStored, refused.Code);
         await using var again = await rig.OpenAsync();
         Assert.Equal(1, await again.Query<ClCard>().CountAsync());
+    }
+
+    [Fact]
+    public async Task AnInsertWithTheIdOfAnExistingFileLeavesItsContentAlone()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "spo-remote-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Guid? victimId = null;
+            var forged = false;
+            await using var rig = await Rig.StartAsync(folder: folder, handler: server => new ScriptedHandler(server)
+            {
+                Before = async (route, request, ct) =>
+                {
+                    if (route != "commit" || victimId is null)
+                        return null;
+                    // A hand-made commit: the new file row carries the id of a file that is stored already.
+                    var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                    foreach (var entry in body["entries"]!.AsArray())
+                    {
+                        if (entry!["upload"] is not null)
+                        {
+                            entry["key"] = victimId.Value.ToString();
+                            forged = true;
+                        }
+                        else if (entry["fields"] is JsonArray fields && fields.Count > 1 && fields[1]![0]!.GetValue<int>() == 2)
+                            fields[1]![1] = victimId.Value.ToString();
+                    }
+                    request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                    return null;
+                },
+            });
+            await using (var space = await rig.OpenAsync())
+            {
+                var card = await NewCardAsync(space, "victim", Text("the content of the victim"));
+                await space.CommitChangesAsync();
+                victimId = card.Scan!.Id;
+            }
+
+            await using (var space = await rig.OpenAsync())
+            {
+                await NewCardAsync(space, "other", Text("other content"));
+                await Assert.ThrowsAnyAsync<Exception>(() => space.CommitChangesAsync());
+            }
+
+            Assert.True(forged);
+            await using var again = await rig.OpenAsync();
+            Assert.Equal(Text("the content of the victim"), await BytesAsync((await CardAsync(again, "victim")).Scan!));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ACommitThatFailsAfterTheStageOutTakesItsContentBackOutOfTheStore()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "spo-remote-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Guid? taken = null;
+            await using var rig = await Rig.StartAsync(folder: folder, handler: server => new ScriptedHandler(server)
+            {
+                Before = async (route, request, ct) =>
+                {
+                    if (route != "commit" || taken is null)
+                        return null;
+                    // The new card names a key a card holds already: the insert fails in the transaction, behind the stage-out.
+                    var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                    foreach (var entry in body["entries"]!.AsArray())
+                        if (entry!["upload"] is null)
+                            entry["key"] = taken.Value.ToString();
+                    request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                    return null;
+                },
+            });
+            await using (var space = await rig.OpenAsync())
+            {
+                var card = await NewCardAsync(space, "first", Text("first content"));
+                await space.CommitChangesAsync();
+                taken = card.Id;
+            }
+            var before = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count();
+
+            await using (var space = await rig.OpenAsync())
+            {
+                await NewCardAsync(space, "second", Text("second content"));
+                await Assert.ThrowsAnyAsync<Exception>(() => space.CommitChangesAsync());
+            }
+
+            Assert.Equal(before, Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count());
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Theory]

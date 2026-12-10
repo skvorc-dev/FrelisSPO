@@ -305,8 +305,9 @@ internal sealed partial class SpoObjectSpace
         object?[]? values = null;
         foreach (var association in info.Metadata.Associations)
         {
+            // A reference to a class of a hierarchy reaches the rows of the classes below it, whose read filters count too.
             if (association.Kind != AssociationKind.Reference || model.FindEntity(association.TargetClrType) is not { } target
-                || seam.Filters(target, SpoOperation.Read).Count == 0)
+                || model.ClassesOf(target).All(c => seam.Filters(c, SpoOperation.Read).Count == 0))
                 continue;
             var columns = association.ForeignKeyFieldNumbers;
             var changed = operation is SpoWriteOperation.Insert or SpoWriteOperation.Restore;

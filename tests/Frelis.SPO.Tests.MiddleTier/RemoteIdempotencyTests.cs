@@ -173,4 +173,30 @@ public sealed class RemoteIdempotencyTests
         Assert.Equal(2, await log.PurgeAsync(clock.GetUtcNow() + TimeSpan.FromDays(1), default));
         Assert.Equal(2, await CommitWire.CountOrdersAsync(host)); // the purge removes markers only
     }
+
+    [Fact]
+    public async Task AnOldRequestIdIsRefusedInsteadOfRunningAgainOncePurged()
+    {
+        await using var host = await TestServerHost.StartAsync();
+        // The marker of an id this old is purged by now; the id must not run as a new request.
+        var old = CommitWire.Insert("once", Guid.CreateVersion7(DateTimeOffset.UtcNow.AddHours(-25)));
+        Assert.Null(await CommitWire.MarkerAsync(host, old.RequestId));
+
+        var (status, error) = await CommitWire.FailAsync(host, old);
+
+        Assert.Equal((400, "SPO1239"), (status, error?.Code));
+        Assert.Equal(0, await CommitWire.CountOrdersAsync(host));
+    }
+
+    [Fact]
+    public async Task ARequestIdFarAheadOfTheServersClockIsRefused()
+    {
+        await using var host = await TestServerHost.StartAsync();
+        var ahead = CommitWire.Insert("ahead", Guid.CreateVersion7(DateTimeOffset.UtcNow.AddDays(3)));
+
+        var (status, error) = await CommitWire.FailAsync(host, ahead);
+
+        Assert.Equal((400, "SPO1239"), (status, error?.Code));
+        Assert.Equal(0, await CommitWire.CountOrdersAsync(host));
+    }
 }

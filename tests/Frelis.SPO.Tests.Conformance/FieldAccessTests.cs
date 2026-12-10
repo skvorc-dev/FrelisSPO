@@ -153,7 +153,10 @@ public abstract class FieldAccessTests(ProviderFixture fixture) : ConformanceTes
             ("Where", () => q.Where(x => x.Salary > 6000).ToList()),
             ("OrderBy", () => q.OrderBy(x => x.Salary).ToList()),
             ("GroupBy", () => q.GroupBy(x => x.Salary).Select(g => new { g.Key, Count = g.Count() }).ToList()),
-            ("Sum", () => q.Sum(x => x.Salary)),
+            // A group condition or group order over an aggregate of the field probes its value as well as the aggregate in the select list.
+            ("Group condition", () => q.GroupBy(x => x.Id).Where(g => g.Max(x => x.Salary) > 6000).Select(g => g.Key).ToList()),
+            ("Group order", () => q.GroupBy(x => x.Id).OrderBy(g => g.Sum(x => x.Salary)).Select(g => g.Key).ToList()),
+            ("Sum",() => q.Sum(x => x.Salary)),
             ("Max", () => q.Max(x => x.Salary)),
             ("Select", () => q.Select(x => x.Salary).ToList()),
             ("Select object", () => q.Select(x => new { x.Name, x.Salary }).ToList()),

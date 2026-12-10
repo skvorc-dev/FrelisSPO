@@ -140,7 +140,9 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
             var ct = BeginCall(nested, cancellationToken, async, "CleanupOrphanFilesAsync");
             await EnsureOpenAsync(async, ct);
             // In tenant mode content outside the database is explained by the rows of every tenant, or not at all.
-            var storesSkipped = model.TenantMode && !rowScope.AllTenants;
+            // The same holds for company-owned file tables: content of a company the context does not see has no row in this view.
+            var storesSkipped = (model.TenantMode && !rowScope.AllTenants)
+                || (model.CompanyMode && !rowScope.AllCompanies && FileRoots().Any(info => info.Table.CompanyColumn is not null));
             var databaseSkipped = model.TenantMode && rowScope.AllTenants;
             var outside = 0;
             if (!storesSkipped)

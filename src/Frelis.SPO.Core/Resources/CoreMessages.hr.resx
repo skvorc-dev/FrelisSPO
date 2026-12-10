@@ -713,7 +713,7 @@
     <value>Djelovanje u ime drugog aktera nije dopušteno (SPO1382): ISpoAuditAccess nije registriran ili je odbio ovlast Impersonate. Ništa nije spremljeno.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383). Izričito prihvatite nerevidirano pisanje za nastavak. Ništa nije zapisano.</value>
+    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383): skupna naredba ili izravno SQL pisanje ne zapisuje revizijske zapise. Promijenite ove retke kroz CommitChanges; za izravno pisanje drugih klasa navedite promijenjene klase u SpoSqlWriteOptions.Tables. Ništa nije zapisano.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Sirovo SQL čitanje na modelu s revizijskom razinom Reads mora navesti ciljne tablice u SpoSqlOptions.Tables (SPO1384). Nijedna naredba nije izvršena.</value>
@@ -966,6 +966,9 @@
   </data>
   <data name="ObjectSpaceCloneSourceRefused" xml:space="preserve">
     <value>Obrisani objekt vrste '{0}' ne može se klonirati.</value>
+  </data>
+  <data name="ObjectSpaceFileIdTaken" xml:space="preserve">
+    <value>Nova datoteka '{0}' ima id pohranjene datoteke; njezin sadržaj se ne zapisuje (SPO1645).</value>
   </data>
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Za kloniranje objekta klase '{0}' opcija SpoCloneOptions.{1} mora dati valjan ključ koji dodjeljuje aplikacija (SPO1635).</value>

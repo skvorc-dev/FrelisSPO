@@ -51,10 +51,24 @@ internal static class ContentSniffer
         var type = given.Split(';')[0].Trim().ToLowerInvariant();
         if (type == Binary || type.Length == 0)
             return true;
+        if (IsActiveType(type))
+            return false;
         if (detected == Text)
             return type.StartsWith("text/", StringComparison.Ordinal) && type != "text/html";
         // Content of no known type may carry any type that this list would have recognized from the bytes, if it were true.
         return detected == Binary ? !Extensions.ContainsValue(type) : Fits(type, detected);
+    }
+
+    /// <summary>
+    /// Whether a media type is one a browser runs or renders as a document (HTML, XML and its families such as SVG, scripts). A stored file never
+    /// carries one: a page that serves a file with its stored type would otherwise run the content in the page's own origin.
+    /// </summary>
+    public static bool IsActiveType(string given)
+    {
+        var type = given.Split(';')[0].Trim().ToLowerInvariant();
+        return type is "text/html" or "application/xhtml+xml" or "text/xml" or "application/xml"
+            || type.EndsWith("+xml", StringComparison.Ordinal) || type.Contains("javascript", StringComparison.Ordinal)
+            || type.Contains("ecmascript", StringComparison.Ordinal);
     }
 
     private static bool Fits(string named, string detected) => named == detected || (named == Zip && detected is Docx or Xlsx or Pptx);

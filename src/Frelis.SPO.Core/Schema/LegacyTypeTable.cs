@@ -32,8 +32,13 @@ internal static class LegacyTypeTable
         var found = await RowsAsync(async, connection, table, ct).ConfigureAwait(false);
         var classes = hierarchies.SelectMany(static hierarchy => hierarchy.Classes).ToArray();
         var missing = classes.Where(c => !found.ContainsKey(c.Name)).ToArray();
+        // Card P1.CR.6: rows added inside the application's transaction are gone if it rolls back, so their ids are only provisional; so are
+        // those a later read in such a transaction sees again.
+        var inTransaction = connection is Data.IApplicationTransactionConnection { InApplicationTransaction: true };
+        var added = false;
         if (missing.Length > 0 && canAdd)
         {
+            added = inTransaction;
             foreach (var name in missing.Select(static item => item.Name).Distinct(StringComparer.Ordinal))
                 await AddAsync(async, connection, table, name, ct).ConfigureAwait(false);
             found = await RowsAsync(async, connection, table, ct).ConfigureAwait(false);
@@ -42,7 +47,7 @@ internal static class LegacyTypeTable
         if (missing.Length > 0)
             throw new SpoSchemaMismatchException([.. missing.Select(c => new SpoSchemaDifference(SpoSchemaMismatchKind.TypeRowMissing, table.Name, c.Class))]);
         foreach (var hierarchy in hierarchies)
-            if (!hierarchy.Ids.Take(hierarchy.Classes.ToDictionary(static c => c.Id, c => found[c.Name])))
+            if (!hierarchy.Ids.Take(hierarchy.Classes.ToDictionary(static c => c.Id, c => found[c.Name]), added, inTransaction))
                 throw new SpoSchemaMismatchException([.. hierarchy.Classes.Select(c => new SpoSchemaDifference(SpoSchemaMismatchKind.TypeRowDiffers, table.Name, c.Class))]);
     }
 

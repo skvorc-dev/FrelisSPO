@@ -20,6 +20,9 @@ public sealed class SpoObjectSpaceException : Exception
     /// <summary>A clone needs a valid application-assigned key from the key factory.</summary>
     public const string CloneKeyRequired = "SPO1635";
 
+    /// <summary>A new file has the id of a stored file; its content is not written.</summary>
+    public const string FileIdTaken = "SPO1645";
+
     /// <summary>A call was made while another call on the same ObjectSpace was running.</summary>
     public const string ConcurrentUse = "SPO1010";
 

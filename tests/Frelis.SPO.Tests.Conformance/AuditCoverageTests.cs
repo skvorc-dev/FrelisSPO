@@ -4,9 +4,11 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -122,5 +124,37 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
         var reason = Text($"SELECT \"reason\" FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.SystemWork}");
         Assert.Contains(targetInfo.Table.Name, reason!, StringComparison.Ordinal);
         Assert.Contains("rows=42", reason!, StringComparison.Ordinal);
+    }
+
+    // Bulk statements and raw writes cannot write the per-row entries a commit writes, so an audited class refuses them.
+    [ConformanceFact]
+    public async Task BulkAndRawWritesOnAnAuditedClassAreRefusedAndWriteNothing()
+    {
+        var provider = NewProvider();
+        var model = new SpoModelBuilder()
+            .AddModule<AuditCoverageModule>()
+            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals())
+            .Build(provider);
+
+        using var space = provider.HasConnectionSource ? model.OpenObjectSpace() : model.OpenObjectSpace(Db.ConnectionString);
+        var item = space.CreateObject<AuditCovItem>();
+        item.Name = "Seed";
+        await space.CommitChangesAsync();
+        var entries = Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\"");
+
+        var update = Assert.Throws<SpoObjectSpaceException>(() => space.Query<AuditCovItem>().ExecuteUpdate(s => s.Set(x => x.Name, "Bulk")));
+        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, update.Code);
+        var delete = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Query<AuditCovItem>().ExecuteDeleteAsync());
+        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, delete.Code);
+        var named = Assert.Throws<SpoObjectSpaceException>(() =>
+            space.ExecuteSql($"UPDATE {SpoSql.Table<AuditCovItem>()} SET {SpoSql.Identifier("Name")} = {"Raw"}", new SpoSqlWriteOptions { Tables = [typeof(AuditCovItem)] }));
+        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, named.Code);
+        // Without Tables the statement could change any class, so the audited classes of the model refuse it too.
+        var unnamed = Assert.Throws<SpoObjectSpaceException>(() =>
+            space.ExecuteSql($"UPDATE {SpoSql.Table<AuditCovItem>()} SET {SpoSql.Identifier("Name")} = {"Raw"}"));
+        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, unnamed.Code);
+
+        Assert.Equal("Seed", Text($"SELECT \"Name\" FROM \"{model.FindEntity(typeof(AuditCovItem))!.Table.Name}\""));
+        Assert.Equal(entries, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\""));
     }
 }

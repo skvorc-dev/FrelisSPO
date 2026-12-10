@@ -247,6 +247,22 @@ public partial class VsNumberKeyView : SPOBaseView<string>, ISpoView<VsNumberKey
          });
 }
 
+// A view column computed from a source field: it follows the grant of that field.
+[SpoView("0199e3b0-19a4-7c00-8000-000000000021")]
+public partial class VsTwiceInvoiceView : SPOBaseView<int>, ISpoView<VsTwiceInvoiceView>
+{
+    public partial string Number { get; init; }
+    public partial int Twice { get; init; }
+
+    public static IQueryable<VsTwiceInvoiceView> Define(ISpoViewSource s) =>
+        s.Query<VsInvoice>().Select(i => new VsTwiceInvoiceView
+        {
+            Id = i.Id,
+            Number = i.Number,
+            Twice = i.Amount * 2,
+        });
+}
+
 public sealed class ViewSecurityChildFilterModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [VsFolder.SpoMetadata, VsRestrictedItem.SpoMetadata];
@@ -257,7 +273,7 @@ public sealed class ViewSecurityCoreModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [VsCustomer.SpoMetadata, VsInvoice.SpoMetadata, VsTicket.SpoMetadata];
 
-    public IEnumerable<ViewMetadata> Views => [VsYearlyTotalView.SpoMetadata, VsTicketView.SpoMetadata, VsInvoiceView.SpoMetadata, VsFilteredInvoiceView.SpoMetadata, VsUnrestrictedInvoiceView.SpoMetadata, VsNumberKeyView.SpoMetadata];
+    public IEnumerable<ViewMetadata> Views => [VsYearlyTotalView.SpoMetadata, VsTicketView.SpoMetadata, VsInvoiceView.SpoMetadata, VsFilteredInvoiceView.SpoMetadata, VsUnrestrictedInvoiceView.SpoMetadata, VsNumberKeyView.SpoMetadata, VsTwiceInvoiceView.SpoMetadata];
 }
 
 public sealed class ViewSecurityBadGroupModule : ISpoModule
@@ -535,6 +551,26 @@ public abstract class ViewSecurityTests(ProviderFixture fixture) : ConformanceTe
             var un = Assert.Single(await s.Query<VsUnrestrictedInvoiceView>().ToListAsync());
             Assert.Equal(500, un.Amount);
         }
+    }
+
+    [ConformanceFact]
+    public async Task AComputedViewColumnFollowsTheGrantOfItsSourceField()
+    {
+        var model = BuildCoreModel(fa: new DenyFields(nameof(VsInvoice.Amount)));
+        using (var s = Db.OpenObjectSpace(model, Ctx(TenantA, Co1)))
+        {
+            var i1 = s.CreateObject<VsInvoice>(1); (i1.Number, i1.Year, i1.Amount, i1.SecretCode) = ("INV-1", 2026, 500, "VIP");
+            s.CommitChanges();
+        }
+        using (var s = Db.OpenObjectSpace(model, Ctx(TenantA, Co1)))
+        {
+            var row = Assert.Single(await s.Query<VsTwiceInvoiceView>().ToListAsync());
+            Assert.Equal("INV-1", row.Number);
+            Assert.Equal(0, row.Twice);
+            Assert.Throws<SpoFieldNotGrantedException>(() => s.Query<VsTwiceInvoiceView>().Where(v => v.Twice > 0).ToList());
+        }
+        using (var s = Db.OpenObjectSpace(BuildCoreModel(), Ctx(TenantA, Co1)))
+            Assert.Equal(1000, Assert.Single(await s.Query<VsTwiceInvoiceView>().ToListAsync()).Twice);
     }
 
     [ConformanceFact]

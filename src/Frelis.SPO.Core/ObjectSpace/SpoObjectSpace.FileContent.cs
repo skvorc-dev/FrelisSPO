@@ -285,6 +285,10 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             var (info, property) = OwnerOfStaged(tracked, owners) ?? throw new SpoObjectSpaceException(
                 SpoObjectSpaceException.FileWithoutOwner, CoreMessages.ObjectSpaceFileWithoutOwner(tracked.Info.Metadata.ClrName), tracked.Key);
             var entry = stores.Resolve(null, FileDeclarations.StoreOf(info.Metadata, property, tracked.Info.Metadata));
+            // Content outside the database is written under the file's id, and a store replaces what lies there: a key that is the client's
+            // (a remote commit) must not name content that a stored file holds, in either file table and for any tenant or company.
+            if (!entry.IsDatabase && await FileRowAsync(async, file.Id, ct).ConfigureAwait(false) is not null)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.FileIdTaken, CoreMessages.ObjectSpaceFileIdTaken(tracked.Info.Metadata.ClrName), tracked.Key);
             CheckStagedLimits(storage.Limits.And(FileDeclarations.LimitsOf(info.Metadata, property, tracked.Info.Metadata)).And(entry.Limits), staged);
             // The type is the content's; the application may only name it more closely.
             if (!ContentSniffer.TypeFits(file.MimeType, staged.MimeType))
@@ -315,6 +319,22 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             }
             Place(file, staged, entry.Name);
         }
+    }
+
+    // A commit a middle tier applied for its client that failed for good, with a known outcome: what its attempts wrote into stores outside the database has no
+    // row and is taken back now, so a client's repeated failing commits cannot fill a store until the next cleanup.
+    // A local ObjectSpace keeps it for its own next attempt (D-90). Never fails the failure.
+    private async ValueTask RemoveUncommittedContentAsync(bool async)
+    {
+        if (fileWork?.Written is not { Count: > 0 } written || model.FileStorage is not { Stores: { } stores })
+            return;
+        var gone = new List<(FileStoreEntry Store, Guid Id, string Class)>();
+        foreach (var (file, (store, _)) in written)
+            if (stores.TryNamed(store) is { IsDatabase: false } entry)
+                gone.Add((entry, file.Id, file.GetType().Name));
+        written.Clear();
+        if (gone.Count > 0)
+            await DeleteRemovedContentAsync(async, gone).ConfigureAwait(false);
     }
 
     private void Place(SpoFileBase file, StagedContent staged, string store) => ((fileWork ??= new()).Placed ??= []).Add((file, staged, store));

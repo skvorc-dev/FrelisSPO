@@ -177,6 +177,17 @@ public sealed class FileStagingTests : IDisposable
         Assert.Equal(SpoFileRejection.TypeMismatch, Rejected(Png(1, 1), "scan.pdf"));
     }
 
+    [Theory]
+    [InlineData("text/html")]
+    [InlineData("image/svg+xml")]
+    [InlineData("application/xhtml+xml")]
+    [InlineData("text/javascript")]
+    public void ContentIsNeverGivenATypeABrowserRuns(string mime)
+    {
+        Assert.Equal(SpoFileRejection.TypeMismatch, Rejected("<html><script>x</script></html>"u8.ToArray(), "page.bin", mime: mime));
+        Assert.Equal(SpoFileRejection.TypeMismatch, Rejected("plain words"u8.ToArray(), "page.txt", mime: mime));
+    }
+
     [Fact]
     public void TheSizeLimitPassesAtTheLimitAndStopsOneByteBehindIt()
     {

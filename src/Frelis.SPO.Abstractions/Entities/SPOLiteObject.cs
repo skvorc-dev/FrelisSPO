@@ -489,6 +489,30 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
             return;
         field = value;
         SpoNoteSystemWrite(slot);
+        // The ObjectSpace stores read-back values during a commit and raises the events once the commit stands (card P1.CR.2).
+        if (readBackSink is { } sink)
+        {
+            sink.Add((this, propertyName));
+            return;
+        }
+        SpoRaiseReadBack(propertyName);
+    }
+
+    // Set by the ObjectSpace around the metadata setters of read-back values, on the calling thread only (the stores do not await).
+    [ThreadStatic]
+    private static List<(SPOLiteObject Entity, string Property)>? readBackSink;
+
+    /// <summary>While set, <see cref="SpoStoreDatabaseValue{T}"/> stores silently and lists the property here; the caller raises the events later. Returns the previous sink.</summary>
+    internal static List<(SPOLiteObject Entity, string Property)>? SpoSwapReadBackSink(List<(SPOLiteObject Entity, string Property)>? sink)
+    {
+        var previous = readBackSink;
+        readBackSink = sink;
+        return previous;
+    }
+
+    /// <summary>Raises <c>PropertyChanged</c> for a stored read-back value, then for each alias that reads it.</summary>
+    internal void SpoRaiseReadBack(string propertyName)
+    {
         if (PropertyChanged is not { } handler)
             return;
         handler(this, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)));

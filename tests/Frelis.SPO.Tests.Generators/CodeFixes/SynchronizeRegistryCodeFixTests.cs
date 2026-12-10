@@ -109,6 +109,30 @@ public sealed class SynchronizeRegistryCodeFixTests
     }
 
     [Fact]
+    public async Task AnUnterminatedCommentThatHidesAnEntityRetiresNothing()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            namespace Demo;
+            /* never closed
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Kept : SPOBaseObject
+            {
+                [SpoField(1)] public int Stays { get => field; set => SetPropertyValue(nameof(Stays), ref field, value); }
+            }
+            """);
+        var item = new EntityIdRecord(ExistingId, "Demo.Kept", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var stays = new FieldIdRecord("Demo.Kept", "Demo.Kept", 1, "Stays", IdRecordStatus.Active, null);
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(IdRegistryWriter.Write([item, stays])), filePath: RegistryPath);
+        var original = registry.Project.GetDocument(document.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(static diagnostic => diagnostic.Id == "SPO0196");
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        Assert.Equal(IdRegistryWriter.Write([item, stays]), (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+    }
+
+    [Fact]
     public async Task AFieldIsNotRetiredWhileAnotherProjectOfTheSameAssemblyDeclaresIt()
     {
         using var workspace = new AdhocWorkspace();

@@ -1848,10 +1848,23 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         // root class; where the root is not asked for, NULL is false rather than unknown, so a negation of the condition keeps those rows.
         private string LegacyTypes(IReadOnlyList<Guid> types, SpoLegacyTypeIds ids, SchemaColumn column, Scope scope)
         {
-            var numbers = types.SelectMany(ids.IdsOf).ToArray();
             var reference = Reference(column, scope);
-            var listed = LegacyTypeList(column, scope, reference, numbers);
+            var listed = Literals ? LegacyTypeNames(types, ids, reference) : LegacyTypeList(column, scope, reference, [.. types.SelectMany(ids.IdsOf)]);
             return types.Contains(ids.Root) ? $"({reference} IS NULL OR ({listed}))" : $"({reference} IS NOT NULL AND ({listed}))";
+        }
+
+        // Card P1.CR.6: a view is stored and rendered when the model is built, before any database's ids are read, and one model serves databases
+        // with other ids: it finds them by type name in the type table. The names come from the model's metadata and are the dialect's escaped
+        // literals; the table and its columns are identifiers validated when the model was built. Live statements keep the bound ids (no lookup).
+        private string LegacyTypeNames(IReadOnlyList<Guid> types, SpoLegacyTypeIds ids, string reference)
+        {
+            var table = ids.Table;
+            var name = new SchemaColumn(table.NameColumn, SpoStorageType.String, false);
+            var names = types.Select(type => ids.Names[type]).Distinct(StringComparer.Ordinal).Select(text => dialect.Literal(name, text));
+            // A row without an id would make a negated IN unknown instead of true: left out, as the activation leaves it out.
+            var id = dialect.QuoteIdentifier(table.IdColumn);
+            return $"{reference} IN (SELECT {id} FROM {dialect.QuoteTable(table.TypeTable)}"
+                + $" WHERE {id} IS NOT NULL AND {dialect.QuoteIdentifier(table.NameColumn)} IN ({string.Join(", ", names)}))";
         }
 
         private string LegacyTypeList(SchemaColumn column, Scope scope, string reference, int[] numbers)

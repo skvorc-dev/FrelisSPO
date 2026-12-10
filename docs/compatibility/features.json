@@ -266,10 +266,10 @@
       "Tests.Generators: SqlResultGenerationTests, RawSqlStringAnalyzerTests (SPO0077)"
     ],
     "bulk_update_delete": [
-      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests"
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests, AuditCoverageTests (audited classes refused, SPO1383)"
     ],
     "raw_sql_write": [
-      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests",
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests, AuditCoverageTests (audited classes refused, SPO1383)",
       "Tests.Generators: RawSqlStringAnalyzerTests (SPO0077)"
     ],
     "objectspace_events": [

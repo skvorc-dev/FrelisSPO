@@ -52,6 +52,9 @@ internal static class RemoteErrorCodes
     /// <summary>The request id was voided by <c>outcome</c> before a commit with it could finish: definitely not committed (409).</summary>
     public const string RequestVoided = "SPO1223";
 
+    /// <summary>The request id of a commit or action is older than the request log's retention, or a request id is far ahead of the server's clock (400): nothing ran.</summary>
+    public const string RequestIdNotFresh = "SPO1239";
+
     /// <summary>The server failed in a way it does not describe to a client (500): the failure is logged on the server, and nothing of it is in the answer.</summary>
     public const string ServerFailure = "SPO1225";
 

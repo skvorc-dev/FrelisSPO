@@ -263,6 +263,7 @@ internal sealed partial class SpoObjectSpace
         var failed = true;
         var uncertain = false;
         Exception? ended = null;
+        List<(SPOLiteObject Entity, string Property)>? restoredReads = null; // read-back values the rollback put back, announced once the block is over
         TResult result;
         List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted;
         List<LinkChangeSet.Change>? acceptedLinks = null;
@@ -326,7 +327,7 @@ internal sealed partial class SpoObjectSpace
             // can be trusted, so nothing is touched.
             if (failed && !uncertain && running is not null)
                 for (var i = running.Layers.Count - 1; i >= 0; i--)
-                    UndoWritten(running.Layers[i]);
+                    UndoWritten(running.Layers[i], ref restoredReads);
             block = null;
             running?.Keys?.Dispose();
             if (failed || uncertain)
@@ -343,6 +344,7 @@ internal sealed partial class SpoObjectSpace
                 catch when (failed)
                 {
                 }
+            RaiseRestoredReadBackEvents(restoredReads); // card P1.CR.2: the block is over, so a handler finds a free ObjectSpace
             // D-92, card P1.F15.5: write deferred security audit events on the same connection now that the block's transaction has ended.
             if (running?.SecurityAudits is { Count: > 0 } deferredAudits && connection is not null && !disposed)
                 await Audit.AuditWriter.WriteSecurityEventsAsync(async, model, connection, context, SystemReason, deferredAudits).ConfigureAwait(false);
@@ -430,7 +432,9 @@ internal sealed partial class SpoObjectSpace
                 await UndoSavepointAsync(async, outer, savepoint, failure);
                 // The objects the inner block wrote are again what they were when it started; what the outer block wrote before stays.
                 outer.Layers.Remove(layer);
-                UndoWritten(layer);
+                List<(SPOLiteObject Entity, string Property)>? nestedRestored = null;
+                UndoWritten(layer, ref nestedRestored);
+                RaiseRestoredReadBackEvents(nestedRestored);
                 outer.Keys?.Truncate(layer.KeyMark); // the savepoint took their rows back
                 throw;
             }
@@ -645,10 +649,10 @@ internal sealed partial class SpoObjectSpace
 
     // The block of this layer failed: its rows are gone, so its objects are again what they were when it started. System fields
     // and the version go back through the system path; the user's values stay, and are changed again in every slot the layer wrote.
-    private void UndoWritten(WrittenLayer layer)
+    private void UndoWritten(WrittenLayer layer, ref List<(SPOLiteObject Entity, string Property)>? restoredReads)
     {
         if (layer.DatabaseReads is { } read)
-            RestoreDatabaseReads(read);
+            RestoreDatabaseReads(read, ref restoredReads);
         List<Tracked>? inserted = null;
         for (var i = layer.Order.Count - 1; i >= 0; i--)
         {

@@ -209,7 +209,8 @@ public partial class Document : SPOLiteObject<Guid>
 ```
 
 The type table maps each name to its database's integer ID. Each data layer loads its own map at activation. A null
-discriminator reads as the root class. An unknown ID fails with `SPO1188`.
+discriminator reads as the root class. An unknown ID fails with `SPO1188`. A view over a class of the hierarchy finds the
+IDs by type name in the type table, so the same view works on every database.
 
 `CheckOnly` reports a missing class row. `Migrate` and `CreateOrCheck` use the type table's own key generator to
 insert it. On PostgreSQL the row is added while the type table is locked, after its sequence or identity is moved past

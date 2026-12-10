@@ -484,6 +484,9 @@ internal static class CoreMessages
     internal static string ObjectSpaceCloneSourceRefused(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceCloneSourceRefused)), entity);
 
+    internal static string ObjectSpaceFileIdTaken(string entity) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceFileIdTaken)), entity);
+
     internal static string ObjectSpaceCloneKeyRequired(string entity, string option) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceCloneKeyRequired)), entity, option);
 

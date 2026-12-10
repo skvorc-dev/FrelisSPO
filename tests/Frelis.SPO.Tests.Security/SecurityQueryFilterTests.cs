@@ -52,6 +52,7 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
                     .Allow<QfShared>(SpoOperations.Read);
                 r.Add("Qf.Clerk").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Write, d => d.Amount < 100).Allow<QfShared>(SpoOperations.Read, s => s.Level < 5);
                 r.Add("Qf.Reader").Allow<QfShared>(SpoOperations.Read);
+                r.Add("Qf.Deleter").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete);
                 r.Add("Qf.SecurityManager").AllowOperation("security.manage");
             });
         }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace).Define();
@@ -162,8 +163,47 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
         // The threshold stays a parameter. A bare substring check is flaky: the random schema name can contain "100" by chance.
         Assert.DoesNotMatch(@"(?<![0-9A-Za-z_])100(?![0-9A-Za-z_])", sql.Text);
         // Updates follow the write grants: the clerk's big document in B is not the context's to change.
-        Assert.Equal(2, space.Query<QfDoc>().Where(d => d.Title.StartsWith("a-")).ExecuteUpdate(s => s.Set(d => d.Amount, 7)));
-        Assert.Equal(1, space.Query<QfDoc>().Where(d => d.Title.StartsWith("b-")).ExecuteUpdate(s => s.Set(d => d.Amount, 8)));
+        Assert.Equal(2, space.Query<QfDoc>().Where(d => d.Title.StartsWith("a-")).ExecuteUpdate(s => s.Set(d => d.Hidden, (QfHidden?)null)));
+        Assert.Equal(1, space.Query<QfDoc>().Where(d => d.Title.StartsWith("b-")).ExecuteUpdate(s => s.Set(d => d.Hidden, (QfHidden?)null)));
+    }
+
+    // A commit checks the write rule on the new values; a set statement cannot, so it may not set a field the rule names.
+    [ConformanceFact]
+    public async Task ABulkUpdateOfAFieldTheWriteRuleNamesIsRefusedAndChangesNothing()
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn);
+        using var space = Open(env, await ActorAsync(env, ["Qf.Clerk"], ["Qf.Clerk"]));
+
+        var error = Assert.Throws<SpoObjectSpaceException>(() => space.Query<QfDoc>().ExecuteUpdate(s => s.Set(d => d.Amount, 500)));
+        Assert.Equal(SpoObjectSpaceException.BulkRefused, error.Code);
+        Assert.Equal(["a-small", "b-small"], Titles(space));
+        // A field the rule does not name is still changed in bulk.
+        Assert.Equal(2, space.Query<QfDoc>().ExecuteUpdate(s => s.Set(d => d.Hidden, (QfHidden?)null)));
+    }
+
+    // The query filter knows no purge: a bulk purge is decided by the purge grant, as a purge of one object is.
+    [ConformanceFact]
+    public async Task ABulkPurgeNeedsThePurgeGrant()
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn);
+        using (var space = Open(env, await ActorAsync(env, ["Qf.Deleter"], ["Qf.Deleter"])))
+        {
+            Assert.Equal(4, space.Query<QfDoc>().ExecuteDelete());
+            var error = Assert.Throws<SpoAccessDeniedException>(() => space.Query<QfDoc>().OnlyDeleted().ExecuteDelete(purge: true));
+            Assert.Equal(SpoWriteOperation.Purge, error.Operation);
+        }
+        using (var space = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA, CompanyB])))
+        {
+            Assert.Equal(4, space.Query<QfDoc>().OnlyDeleted().Count());
+            // The lines hold the documents' keys; they go first so the purge below meets no foreign key.
+            space.Query<QfLine>().ExecuteDelete();
+            Assert.Equal(4, space.Query<QfLine>().OnlyDeleted().ExecuteDelete(purge: true));
+        }
+        // A manager holds the purge grant in A only: the purge removes the rows of A.
+        using (var space = Open(env, await ActorAsync(env, ["Qf.Manager"], ["Qf.Deleter"])))
+            Assert.Equal(2, space.Query<QfDoc>().OnlyDeleted().ExecuteDelete(purge: true));
+        using (var space = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA, CompanyB])))
+            Assert.Equal(["b-big", "b-small"], [.. space.Query<QfDoc>().OnlyDeleted().OrderBy(d => d.Title).ToList().Select(d => d.Title)]);
     }
 
     [ConformanceTheory]

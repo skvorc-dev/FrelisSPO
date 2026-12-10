@@ -916,6 +916,9 @@ internal sealed class RowScope
     /// <summary>Whether this is the read-only scope across tenants (card P1.F10.10).</summary>
     public bool AllTenants => allTenants;
 
+    /// <summary>Whether rows of every company are in scope, as in a system ObjectSpace that chose no companies.</summary>
+    public bool AllCompanies => allCompanies;
+
     // The company of a stamped row or of a link row's key: always chosen by the ObjectSpace, never left to a default.
     private static Guid Company(SchemaTable stored, Guid? company) =>
         company ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement(stored.Name));

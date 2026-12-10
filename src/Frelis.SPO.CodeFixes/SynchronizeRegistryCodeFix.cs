@@ -50,7 +50,9 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
             if (solution.GetProject(projectId) is not { } project || await project.GetCompilationAsync(ct).ConfigureAwait(false) is not { } compilation)
                 continue;
             // Declaration diagnostics include an attribute that does not bind, so a mistyped [SpoField] does not read as a removed field.
-            if (compilation.GetDeclarationDiagnostics(ct).Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
+            // Parse diagnostics are not among them (an unterminated comment hides whole declarations), so they are read from the trees.
+            if (compilation.GetDeclarationDiagnostics(ct).Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                || compilation.SyntaxTrees.Any(tree => tree.GetDiagnostics(ct).Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)))
             {
                 incomplete.Add(compilation.Assembly.Name); // An incomplete declaration should not retire a recorded identity.
                 continue;

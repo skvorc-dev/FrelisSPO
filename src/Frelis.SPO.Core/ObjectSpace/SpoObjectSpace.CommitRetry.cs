@@ -52,14 +52,15 @@ internal sealed partial class SpoObjectSpace
     /// attempt set, the keys the database generated (the objects are key-pending again and references hold the object) and the sequential
     /// numbers (the counter went back with the transaction). Database-filled fields also return to their prior in-memory values.
     /// </summary>
-    private void UndoCommitAttempt(List<SystemFieldRestore>? restore, List<AssignedNumber>? numbers, List<DatabaseRead>? databaseReads)
+    private void UndoCommitAttempt(List<SystemFieldRestore>? restore, List<AssignedNumber>? numbers, List<DatabaseRead>? databaseReads,
+        ref List<(Frelis.SPO.Abstractions.Entities.SPOLiteObject Entity, string Property)>? restoredReads)
     {
         if (restore is not null)
             for (var i = restore.Count - 1; i >= 0; i--)
                 restore[i].Restore();
         RestoreGeneratedKeys();
         if (databaseReads is not null)
-            RestoreDatabaseReads(databaseReads);
+            RestoreDatabaseReads(databaseReads, ref restoredReads);
         if (numbers is { Count: > 0 })
             RestoreNumbers(numbers);
     }
