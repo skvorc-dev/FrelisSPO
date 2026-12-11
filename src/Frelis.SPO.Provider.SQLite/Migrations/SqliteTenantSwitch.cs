@@ -18,7 +18,7 @@ namespace Frelis.SPO.Provider.SQLite.Migrations;
 /// key, foreign keys by shape and indexes with their conditions. Every name read from it is validated as an identifier and quoted by the
 /// dialect; a declared type must be plain words; a default and an index condition are reused only as this database's own text for the
 /// same table, never taken from the snapshot or from input. A part FrankenSPO does not rebuild (an expression index, a check, a
-/// generated column, an <c>ON DELETE</c> action, a foreign key to a table outside the switch) fails closed (SPO1152).
+/// generated column, an <c>ON DELETE</c> action, a foreign key to a table outside the switch, a trigger on a rebuilt table, a partial index whose condition cannot be read exactly, a view the new shape leaves unreadable) fails closed (SPO1152).
 /// </para>
 /// <para>
 /// The checks run before any DDL: a series key longer than the tenant-mode limit (SPO1150) and, turning the mode off, a table with
@@ -86,6 +86,19 @@ internal static partial class SqliteTenantSwitch
         string temporary, string kind)
     {
         string Temporary(int position) => temporary + position.ToString(CultureInfo.InvariantCulture);
+        // Dropping a table drops its triggers and the rebuild does not write them again: refused before anything changes.
+        foreach (var table in tables)
+            if (Scalar(connection, transaction, "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND tbl_name = $t LIMIT 1", table) is not null)
+                throw NotConvertible(kind, table, table);
+        // Views that read now are read again after the rebuild: one that names a column the new shape lacks fails the migration.
+        var views = new List<string>();
+        using (var command = Command(connection, transaction, "SELECT name FROM sqlite_master WHERE type = 'view'", null))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                views.Add(reader.GetString(0));
+        }
+        views.RemoveAll(view => !Reads(connection, transaction, view));
         for (var i = 0; i < targets.Count; i++)
         {
             Execute(connection, transaction, targets[i].Create(Temporary(i)));
@@ -106,6 +119,9 @@ internal static partial class SqliteTenantSwitch
         {
             Execute(connection, transaction, $"PRAGMA legacy_alter_table = {(legacy != 0 ? "ON" : "OFF")}");
         }
+        foreach (var view in views)
+            if (!Reads(connection, transaction, view))
+                throw NotConvertible(kind, tables.Count > 0 ? tables[0] : view, view);
         foreach (var target in targets)
             foreach (var (name, sql) in target.Indexes)
             {
@@ -118,6 +134,19 @@ internal static partial class SqliteTenantSwitch
                     throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.TableNotConvertible, Provider, kind, target.Name, name, ex);
                 }
             }
+    }
+
+    private static bool Reads(SqliteConnection connection, SqliteTransaction transaction, string view)
+    {
+        try
+        {
+            Execute(connection, transaction, $"SELECT * FROM {Q(view)} LIMIT 0");
+            return true;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
     }
 
     /// <summary>SQLITE_CONSTRAINT: creating a unique index over rows that hold the same values twice.</summary>
@@ -271,14 +300,14 @@ internal static partial class SqliteTenantSwitch
 
         var indexes = new List<CatalogIndex>();
         var uniques = new List<List<string>>();
-        var found = new List<(string Name, bool Unique, string Origin)>();
-        using (var command = Command(connection, transaction, "SELECT name, \"unique\", origin FROM pragma_index_list($t)", table))
+        var found = new List<(string Name, bool Unique, string Origin, bool Partial)>();
+        using (var command = Command(connection, transaction, "SELECT name, \"unique\", origin, partial FROM pragma_index_list($t)", table))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
-                found.Add((reader.GetString(0), reader.GetInt64(1) != 0, reader.GetString(2)));
+                found.Add((reader.GetString(0), reader.GetInt64(1) != 0, reader.GetString(2), reader.GetInt64(3) != 0));
         }
-        foreach (var (name, unique, origin) in found)
+        foreach (var (name, unique, origin, partial) in found)
         {
             if (origin == "pk")
             {
@@ -313,11 +342,18 @@ internal static partial class SqliteTenantSwitch
             // The condition is the text behind the WHERE of this database's own statement (as the schema check reads it); identifiers
             // hold neither ")" nor a space, so the column list ends at the first ") WHERE ".
             var statement = Scalar(connection, transaction, "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = $t", name) as string ?? string.Empty;
-            // Whitespace around WHERE is free (a newline, a tab); a WHERE that is there but not read would drop a condition, so it fails closed.
-            var where = IndexCondition().Match(statement);
-            if (!where.Success && Unquoted(statement).Contains("WHERE", StringComparison.OrdinalIgnoreCase))
-                throw NotConvertible(kind, table, name);
-            indexes.Add(new CatalogIndex(name, indexColumns, unique, where.Success ? statement[where.Length..].Trim() : null));
+            // SQLite says whether the index is partial; only then is a condition read. A comment could hide a false column-list end or
+            // the real condition, and a condition that is not read would drop it, so both fail closed.
+            string? condition = null;
+            if (partial)
+            {
+                var unquoted = Unquoted(statement);
+                var where = IndexCondition().Match(statement);
+                if (!where.Success || unquoted.Contains("/*", StringComparison.Ordinal) || unquoted.Contains("--", StringComparison.Ordinal))
+                    throw NotConvertible(kind, table, name);
+                condition = statement[where.Length..].Trim();
+            }
+            indexes.Add(new CatalogIndex(name, indexColumns, unique, condition));
         }
 
         return new CatalogTable(table, [.. columns.OrderBy(static c => c.Position).Select(static c => c.Column)],

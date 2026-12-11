@@ -329,8 +329,9 @@ internal sealed partial class SpoObjectSpace
             var targetKey = new SpoKeyValue(key);
             if (map.TryGetValue((target.Identity, targetKey), out var known) && known.IsNew)
             {
-                // Created in this commit: no row yet, so the read filter is evaluated in memory.
-                foreach (var evaluator in Evaluators(seam, target, SpoOperation.Read))
+                // Created in this commit: no row yet, so the read filter is evaluated in memory, those of the object's own class (with
+                // the classes above it), as a saved row of that class is read through them.
+                foreach (var evaluator in Evaluators(seam, known.Info, SpoOperation.Read))
                     if (!MatchesAsWritten(evaluator, known, insert: true))
                         throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.ReferenceNotReadable);
                 continue;

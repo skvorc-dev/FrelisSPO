@@ -82,7 +82,7 @@ internal static class AuditReader
     }
 
     // An audit entry holds no row a rule could be evaluated on, so any read restriction of the class (constant false or a row predicate)
-    // hides all of its entries from a non-system reader.
+    // hides all of its entries from a non-system reader. A filter every row matches (SpoFilter.True) restricts nothing.
     internal static bool IsEntityDeniedByReadGate(SpoModel model, EntityMetadata metadata, ISpoExecutionContext? context, bool isSystem)
     {
         if (isSystem || model.QueryFilters.Count == 0)
@@ -90,7 +90,7 @@ internal static class AuditReader
         var ctx = context ?? SpoExecutionContext.Empty;
         for (var i = 0; i < model.QueryFilters.Count; i++)
         {
-            if (model.QueryFilters[i].FilterFor(metadata, SpoOperation.Read, ctx) is not null)
+            if (model.QueryFilters[i].FilterFor(metadata, SpoOperation.Read, ctx) is { Root: not SpoFilterConstant { Value: true } })
                 return true;
         }
         return false;
@@ -105,7 +105,9 @@ internal static class AuditReader
         if (isSystem || model.QueryFilters.Count == 0)
             return null;
         var hidden = model.Entities.Where(e => IsEntityDeniedByReadGate(model, e, context, isSystem)).Select(static e => (IReadOnlyList<object>)[e.Id.Value]).ToList();
-        return hidden.Count == 0 ? null : new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], hidden));
+        // An entry about no object (entity_id NULL) is no class's: kept, as the reads keep it (a negated IN alone is unknown for NULL).
+        return hidden.Count == 0 ? null
+            : new SpoOrPredicate(new SpoNullCheckPredicate(AuditTables.EntityId, true), new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], hidden)));
     }
 
     internal static bool IsFieldDeniedByAccess(SpoModel model, EntityMetadata? metadata, int fieldNumber, ISpoExecutionContext? context, bool isSystem)

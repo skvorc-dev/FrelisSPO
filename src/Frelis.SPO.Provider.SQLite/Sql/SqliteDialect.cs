@@ -178,6 +178,9 @@ internal sealed class SqliteDialect : ISqlDialect
         return $"({column} IS NOT NULL AND COALESCE({test}, length({p}) = 0))";
     }
 
+    // BINARY on the left operand decides the comparison of the whole IN list, whatever collation the column declares (NOCASE, RTRIM).
+    public string OrdinalTextIn(string column, IReadOnlyList<string> literals) => $"{column} COLLATE BINARY IN ({string.Join(", ", literals)})";
+
     public string DerivedTable(string select) => $"({select})";
 
     // SQLite sorts NULL as the smallest value, so these are its defaults; stated anyway so the order never depends on a default (D-61).

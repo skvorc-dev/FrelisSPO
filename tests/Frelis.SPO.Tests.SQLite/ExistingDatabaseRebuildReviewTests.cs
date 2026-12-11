@@ -84,4 +84,60 @@ public sealed class ExistingDatabaseRebuildReviewTests
         Assert.Equal(1L, db.Scalar("SELECT count(*) FROM v"));
         Assert.Equal(2L, db.Scalar("SELECT y FROM t WHERE id = 1"));
     }
+
+    private static void Apply(SqliteDatabase db, Action<SpoMigrationBuilder> build)
+    {
+        using var native = new SqliteConnection(db.ConnectionString);
+        native.Open();
+        var builder = new SpoMigrationBuilder();
+        build(builder);
+        SqliteMigrationExecutor.ApplyInTransaction(native, builder.Operations, null);
+    }
+
+    [Fact]
+    public void ViewOnARemovedTenantColumnRefusesTheSwitchAndChangesNothing()
+    {
+        using var db = new SqliteDatabase();
+        var tenant = Guid.CreateVersion7();
+        db.Execute($"CREATE TABLE t (TenantId TEXT NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (TenantId, id)); INSERT INTO t VALUES ('{tenant:D}', 1); CREATE VIEW v AS SELECT TenantId, id FROM t");
+        var before = db.Scalar("SELECT sql FROM sqlite_master WHERE name = 't'");
+
+        var error = Assert.Throws<SpoMigrationOperationException>(() => Apply(db, m => m.DisableTenantMode("TenantId", ["t"])));
+
+        Assert.Equal(SpoMigrationOperationFailureKind.TableNotConvertible, error.Kind);
+        Assert.Equal(before, db.Scalar("SELECT sql FROM sqlite_master WHERE name = 't'"));
+        Assert.Equal(1L, db.Scalar("SELECT count(*) FROM v"));
+    }
+
+    [Fact]
+    public void TriggerOnTheTableRefusesTheTenantSwitchAndKeepsTheTrigger()
+    {
+        using var db = new SqliteDatabase();
+        db.Execute("CREATE TABLE t (id INTEGER NOT NULL PRIMARY KEY); CREATE TABLE log (n INTEGER); CREATE TRIGGER tr AFTER INSERT ON t BEGIN INSERT INTO log VALUES (new.id); END");
+
+        var error = Assert.Throws<SpoMigrationOperationException>(() => Apply(db, m => m.EnableTenantMode(Guid.CreateVersion7(), "TenantId", ["t"])));
+
+        Assert.Equal(SpoMigrationOperationFailureKind.TableNotConvertible, error.Kind);
+        Assert.Equal(1L, db.Scalar("SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'tr'"));
+    }
+
+    [Fact]
+    public void PlainIndexWithWhereInItsNameSurvivesTheRebuild()
+    {
+        using var db = new SqliteDatabase();
+        db.Execute("CREATE TABLE t (id INTEGER NOT NULL PRIMARY KEY, amount INTEGER, y INTEGER DEFAULT 1); CREATE INDEX ix_somewhere ON t(amount)");
+        Change(db);
+        Assert.Equal(1L, db.Scalar("SELECT count(*) FROM sqlite_master WHERE name = 'ix_somewhere'"));
+    }
+
+    [Fact]
+    public void CommentThatHidesTheRealPredicateIsRefusedNotMisread()
+    {
+        using var db = new SqliteDatabase();
+        db.Execute("CREATE TABLE t (id INTEGER NOT NULL PRIMARY KEY, amount INTEGER, y INTEGER DEFAULT 1);\n"
+            + "CREATE UNIQUE INDEX ux ON t(amount /*)\nWHERE 0 = 1 -- */) WHERE amount > 0");
+        Refused(db);
+        db.Execute("INSERT INTO t (id, amount) VALUES (1, 5)");
+        Assert.ThrowsAny<Exception>(() => db.Execute("INSERT INTO t (id, amount) VALUES (2, 5)"));
+    }
 }

@@ -113,6 +113,31 @@ public sealed class LegacyTypeColumnSqliteTests
             testFile: GoldenFolder());
     }
 
+    // A type table whose name column ignores case: the view finds the ids by the exact name, as the activation does, never another
+    // class's row whose name differs only in case.
+    [Fact]
+    public void AViewFindsTheTypeIdsByTheExactNameOnACaseInsensitiveNameColumn()
+    {
+        using var database = new SqliteFixture().CreateDatabase();
+        var model = new SpoModelBuilder().AddModule<LtViewModule>().UseSchemaMode(SpoSchemaMode.CreateOrCheck).Build(database.CreateProvider());
+        database.CreateStamped(model);
+        database.Execute("""CREATE TABLE "AppTypes" ("Id" INTEGER PRIMARY KEY AUTOINCREMENT, "Name" TEXT COLLATE NOCASE NOT NULL)""");
+        database.Execute("""INSERT INTO "AppTypes" ("Id", "Name") VALUES (2, 'Machine.Vehicle'), (4, 'machine.vehicle')""");
+        foreach (var view in model.Schema.Views)
+            database.Execute($"CREATE VIEW \"{view.Name}\" AS {view.Select}");
+        using (var space = database.OpenObjectSpace(model))
+        {
+            space.CreateObject<LtVehicle>().Code = "v";
+            space.CreateObject<LtAsset>().Code = "x";
+            space.CommitChanges();
+        }
+        database.Execute("""UPDATE "LtAsset" SET "Kind" = 4 WHERE "Code" = 'x'""");
+
+        using var reader = database.OpenObjectSpace(model);
+        Assert.Equal("v", Assert.Single(reader.Query<LtVehicle>().ToList()).Code);
+        Assert.Equal("v", Assert.Single(reader.Query<LtVehicleView>().ToList()).Code);
+    }
+
     // Card P1.CR.6: a type name is metadata, written into the view as the dialect's escaped literal; a quote in it stays text.
     [Fact]
     public void AQuoteInATypeNameStaysTextInTheView()

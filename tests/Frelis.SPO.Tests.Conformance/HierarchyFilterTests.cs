@@ -411,4 +411,22 @@ public abstract class HierarchyFilterTests(ProviderFixture fixture) : Conformanc
         var denied = Assert.Throws<SpoAccessDeniedException>(space.CommitChanges);
         Assert.Equal(SpoAccessDeniedException.ReferenceNotReadable, denied.ReasonCode);
     }
+
+    // A new object of a derived class is judged by its own class's read filters, as a saved one is, when a root-typed reference points at it.
+    [ConformanceFact]
+    public void ANewDerivedObjectARootReferencePointsAtIsCheckedByItsOwnReadFilters()
+    {
+        Write();
+        using var space = Open(new SpoModelBuilder().AddModule<HierarchyFilterModule>().UseQueryFilter(new InvoiceRuleOnly()).Build(NewProvider()));
+        var invoice = space.CreateObject<HfInvoice>();
+        (invoice.Number, invoice.Total) = ("I-NEW", 5000);
+        var line = space.CreateObject<HfLine>();
+        (line.Number, line.Document) = (9, invoice);
+        var denied = Assert.Throws<SpoAccessDeniedException>(space.CommitChanges);
+        Assert.Equal(SpoAccessDeniedException.ReferenceNotReadable, denied.ReasonCode);
+
+        // Within the filter the same pair commits.
+        invoice.Total = 10;
+        space.CommitChanges();
+    }
 }

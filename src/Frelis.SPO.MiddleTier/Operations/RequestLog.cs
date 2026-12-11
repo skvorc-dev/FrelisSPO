@@ -123,7 +123,7 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
     /// <summary>The model's clock, which the purge timer runs on; null when no default data layer is registered (the routes refuse to map then).</summary>
     internal TimeProvider? Clock => TryDefinition()?.Options.TimeProvider;
 
-    /// <summary>Deletes every marker created before <paramref name="now"/> minus the retention, in batches of <see cref="PurgeBatch"/>; returns how many.</summary>
+    /// <summary>Deletes every marker created before <paramref name="now"/> minus the retention and the accepted request-id skew, in batches of <see cref="PurgeBatch"/>; returns how many.</summary>
     internal async Task<int> PurgeAsync(DateTimeOffset now, CancellationToken ct)
     {
         if (TryDefinition() is not { Options.RemoteRequestLog: true } definition)
@@ -146,7 +146,9 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
         // Safe: the default data layer's ObjectSpace is the Core ObjectSpace, as for every operation.
         var space = (SpoObjectSpace)created;
         var table = TableOf(space);
-        var cutoff = (now - options.RequestLogRetention).UtcDateTime;
+        // An id may be made up to the accepted skew ahead of the clock, which keeps it fresh that much past its marker's creation plus the
+        // retention: the marker is kept as long, so a purged marker's id is refused (SPO1239) and never runs again.
+        var cutoff = (now - options.RequestLogRetention - Pipeline.RemotePipeline.RequestIdFutureSkew).UtcDateTime;
         var query = new SpoQuery(table, new SpoComparisonPredicate(RequestTable.Created, SpoComparisonOperator.LessThan, cutoff),
             [new SpoOrdering(RequestTable.Created, false)], null, PurgeBatch, [RequestTable.TenantId, RequestTable.UserId, RequestTable.RequestId]);
         var total = 0;

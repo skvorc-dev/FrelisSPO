@@ -118,8 +118,9 @@ client calls it with `RunServerActionAsync`.
   written inside the action's transaction. A repeat with the same request id and body answers the stored result
   without running again; another body or action is `SPO1222`; an id voided by `outcome` is `SPO1223`. `outcome`
   answers an action's id as committed with no rows.
-- **Retention:** results are kept for `RequestLogRetention` (24 hours by default), then purged. **Put no secrets
-  in action results**: they are stored at rest in the request log for that time.
+- **Retention:** results are kept for `RequestLogRetention` (24 hours by default) plus the hour a request id may run ahead
+  of the server's clock, then purged. **Put no secrets in action results**: they are stored at rest in the request
+  log for that time.
 - On a lost answer the client sends the same request again with the same request id, once. A caller can also
   repeat it with `SpoServerActionOptions.RequestId`.
 

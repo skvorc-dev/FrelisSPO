@@ -79,7 +79,10 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
             EntityIdRecord entity => entity with { Status = IdRecordStatus.Retired }, // The entity format has a creation date only.
             _ => record,
         }).ToList();
-        var missing = findings.Where(static finding => finding.Descriptor == Diagnostics.RegistryMissing).Select(static finding => finding.Record).Distinct().ToArray();
+        // A project that does not compile hides its declarations, which may claim the same id or field number for another class or field:
+        // nothing new is claimed until every project of the registry can be read, so a claim never wins over a declaration not yet seen.
+        var missing = incomplete.Count > 0 ? Array.Empty<IdRecord>()
+            : findings.Where(static finding => finding.Descriptor == Diagnostics.RegistryMissing).Select(static finding => finding.Record).Distinct().ToArray();
         var claimedIds = new HashSet<string>(records.OfType<EntityIdRecord>().Select(static entity => CanonicalId(entity.Id)), StringComparer.Ordinal);
         foreach (var group in missing.OfType<EntityIdRecord>().GroupBy(static entity => CanonicalId(entity.Id), StringComparer.Ordinal))
             if (group.Count() == 1 && claimedIds.Add(group.Key))

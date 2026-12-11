@@ -129,6 +129,14 @@ internal interface ISqlDialect : ISpoSchemaDialect
     /// on a column with a culture collation (D-154, card P1.F18.20).</summary>
     string StringMatch(SpoStringMatchKind kind, string column, string text, SchemaColumn schema) => StringMatch(kind, column, text);
 
+    /// <summary>
+    /// A condition that the text column <paramref name="column"/> equals one of <paramref name="literals"/> by ordinal comparison: case and
+    /// length count, whatever collation the column has (an existing table may declare a case-insensitive one).
+    /// </summary>
+    /// <param name="column">The quoted column.</param>
+    /// <param name="literals">The dialect's escaped text literals, at least one.</param>
+    string OrdinalTextIn(string column, IReadOnlyList<string> literals) => $"{column} IN ({string.Join(", ", literals)})";
+
     /// <summary>Wraps a SELECT so it can be used in FROM, including an alias where the database needs one.</summary>
     string DerivedTable(string select);
 

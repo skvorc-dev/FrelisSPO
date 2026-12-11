@@ -162,7 +162,7 @@ public sealed class RemoteIdempotencyTests
         var voided = Guid.CreateVersion7();
         await CommitWire.OutcomeAsync(host, voided);
 
-        clock.Now += TimeSpan.FromHours(5); // "old" is 25 hours old, the others 5
+        clock.Now += TimeSpan.FromHours(6); // "old" is 26 hours old (past the retention and the hour of accepted skew), the others 6
         var log = host.App.Services.GetRequiredService<RequestLog>();
         Assert.Equal(1, await log.PurgeAsync(clock.GetUtcNow(), default));
 
@@ -198,5 +198,34 @@ public sealed class RemoteIdempotencyTests
 
         Assert.Equal((400, "SPO1239"), (status, error?.Code));
         Assert.Equal(0, await CommitWire.CountOrdersAsync(host));
+    }
+
+    // The largest time a UUIDv7 can carry is past any date the clock can name: refused like any id far ahead, never a server failure.
+    [Fact]
+    public async Task ARequestIdWithTheLargestTimeIsRefusedAsNotFresh()
+    {
+        await using var host = await TestServerHost.StartAsync();
+        var farthest = Guid.Parse("ffffffff-ffff-7000-8000-000000000000");
+
+        var (status, error) = await CommitWire.FailAsync(host, CommitWire.Insert("farthest", farthest));
+
+        Assert.Equal((400, "SPO1239"), (status, error?.Code));
+        Assert.Equal(0, await CommitWire.CountOrdersAsync(host));
+    }
+
+    // An id made ahead of the clock (within the accepted skew) stays fresh for the retention after its own time; its marker is kept as long.
+    [Fact]
+    public async Task TheMarkerOfAnIdAheadOfTheClockOutlivesTheIdsFreshness()
+    {
+        var start = DateTimeOffset.UtcNow;
+        var clock = new ManualClock(start);
+        await using var host = await TestServerHost.StartAsync(clock: clock);
+        var ahead = CommitWire.Insert("ahead", Guid.CreateVersion7(start.AddMinutes(30)));
+        await CommitWire.CommitAsync(host, ahead);
+
+        // The id is fresh until 24 hours after its own time, half an hour after the marker's creation plus the retention.
+        var log = host.App.Services.GetRequiredService<RequestLog>();
+        Assert.Equal(0, await log.PurgeAsync(start + TimeSpan.FromHours(24) + TimeSpan.FromMinutes(15), default));
+        Assert.NotNull(await CommitWire.MarkerAsync(host, ahead.RequestId));
     }
 }

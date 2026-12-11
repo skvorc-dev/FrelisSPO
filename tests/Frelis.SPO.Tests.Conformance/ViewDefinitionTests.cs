@@ -221,6 +221,12 @@ public sealed class VdRow : SPOBaseView<int>
     public string Number { get; init; } = "";
 }
 
+/// <summary>The row of a grouped view a test builds by hand: the group key and a count.</summary>
+public sealed class VdKeyRow : SPOBaseView<string>
+{
+    public int Invoices { get; init; }
+}
+
 /// <summary>A second row class: a view over this class and another over a third make a cycle.</summary>
 public sealed class VdCycleA : SPOBaseView<int>
 {
@@ -655,6 +661,20 @@ public abstract class ViewDefinitionTests(ProviderFixture fixture) : Conformance
         Assert.True(error.Message.Contains(forbidden, StringComparison.OrdinalIgnoreCase), error.Message);
         Assert.DoesNotContain("SELECT", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("FROM", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A group condition over a computed key (here the lower-cased region) depends on the fields the key reads, as the key's column does.
+    [ConformanceFact]
+    public void AGroupConditionOverAComputedKeyActivates()
+    {
+        VdHandModule.Next = [new ViewMetadata(new EntityId(Guid.Parse("0199e3b0-19a2-7c00-8000-000000000049")), typeof(VdKeyRow).FullName!,
+            [("Id", typeof(string), false), ("Invoices", typeof(int), false)],
+            s => s.Query<VdInvoice>().GroupBy(i => i.Region.ToLower()).Where(g => g.Key == "north").Select(g => new VdKeyRow { Id = g.Key, Invoices = g.Count() }),
+            _ => throw new NotSupportedException())];
+
+        var error = Record.Exception(() => new SpoModelBuilder().AddModule<VdHandModule>().Build(NewProvider()));
+
+        Assert.Null(error);
     }
 
     [ConformanceFact]

@@ -173,6 +173,10 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         return $"({column} IS NOT NULL AND {test})";
     }
 
+    // As text (a citext column compares without case whatever its collation) under "C", which is deterministic and bytewise, whatever
+    // collation (a nondeterministic case-insensitive one included) the column declares.
+    public string OrdinalTextIn(string column, IReadOnlyList<string> literals) => $"""CAST({column} AS text) COLLATE "C" IN ({string.Join(", ", literals)})""";
+
     public string DerivedTable(string select) => $"({select}) AS t";
 
     // PostgreSQL sorts NULL as the largest value, the opposite of the contract, so both ends are stated (D-61).

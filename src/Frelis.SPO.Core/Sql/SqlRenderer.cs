@@ -1856,15 +1856,16 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         // Card P1.CR.6: a view is stored and rendered when the model is built, before any database's ids are read, and one model serves databases
         // with other ids: it finds them by type name in the type table. The names come from the model's metadata and are the dialect's escaped
         // literals; the table and its columns are identifiers validated when the model was built. Live statements keep the bound ids (no lookup).
+        // The names are compared ordinally, as the activation groups the ids, whatever collation the existing name column has.
         private string LegacyTypeNames(IReadOnlyList<Guid> types, SpoLegacyTypeIds ids, string reference)
         {
             var table = ids.Table;
             var name = new SchemaColumn(table.NameColumn, SpoStorageType.String, false);
-            var names = types.Select(type => ids.Names[type]).Distinct(StringComparer.Ordinal).Select(text => dialect.Literal(name, text));
+            var names = types.Select(type => ids.Names[type]).Distinct(StringComparer.Ordinal).Select(text => dialect.Literal(name, text)).ToArray();
             // A row without an id would make a negated IN unknown instead of true: left out, as the activation leaves it out.
             var id = dialect.QuoteIdentifier(table.IdColumn);
             return $"{reference} IN (SELECT {id} FROM {dialect.QuoteTable(table.TypeTable)}"
-                + $" WHERE {id} IS NOT NULL AND {dialect.QuoteIdentifier(table.NameColumn)} IN ({string.Join(", ", names)}))";
+                + $" WHERE {id} IS NOT NULL AND {dialect.OrdinalTextIn(dialect.QuoteIdentifier(table.NameColumn), names)})";
         }
 
         private string LegacyTypeList(SchemaColumn column, Scope scope, string reference, int[] numbers)
