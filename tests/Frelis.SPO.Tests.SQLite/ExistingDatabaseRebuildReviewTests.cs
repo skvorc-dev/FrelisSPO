@@ -73,6 +73,24 @@ public sealed class ExistingDatabaseRebuildReviewTests
     }
 
     [Fact]
+    public void ViewNamedWithASpaceDoesNotStopARebuild()
+    {
+        using var db = new SqliteDatabase();
+        db.Execute("""CREATE TABLE t (id INTEGER NOT NULL PRIMARY KEY, y INTEGER DEFAULT 1); INSERT INTO t (id) VALUES (1); CREATE VIEW "my view" AS SELECT id, y FROM t""");
+        Change(db);
+        Assert.Equal(1L, db.Scalar("SELECT count(*) FROM \"my view\""));
+    }
+
+    [Fact]
+    public void ViewThatNamesAnIndexSurvivesADefaultChange()
+    {
+        using var db = new SqliteDatabase();
+        db.Execute("""CREATE TABLE t (id INTEGER NOT NULL PRIMARY KEY, y INTEGER DEFAULT 1); CREATE INDEX ix_t_id ON t(id); INSERT INTO t (id) VALUES (1); CREATE VIEW v AS SELECT id FROM t INDEXED BY ix_t_id""");
+        Change(db);
+        Assert.Equal(1L, db.Scalar("SELECT count(*) FROM v"));
+    }
+
+    [Fact]
     public void ViewThatReadsTheTableSurvivesADefaultedAddition()
     {
         using var db = new SqliteDatabase();

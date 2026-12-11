@@ -174,8 +174,10 @@ internal sealed class PostgreSqlDialect : ISqlDialect
     }
 
     // As text (a citext column compares without case whatever its collation) under "C", which is deterministic and bytewise, whatever
-    // collation (a nondeterministic case-insensitive one included) the column declares.
-    public string OrdinalTextIn(string column, IReadOnlyList<string> literals) => $"""CAST({column} AS text) COLLATE "C" IN ({string.Join(", ", literals)})""";
+    // collation (a nondeterministic case-insensitive one included) the column declares. format('%s') writes the stored value through
+    // its output function: a cast to text drops the padding of a fixed-width character column, which the name read at activation keeps.
+    // A NULL column gives an empty text, so the caller's IS NOT NULL guard (the only caller has it) is what keeps those rows out.
+    public string OrdinalTextIn(string column, IReadOnlyList<string> literals) => $"""format('%s', {column}) COLLATE "C" IN ({string.Join(", ", literals)})""";
 
     public string DerivedTable(string select) => $"({select}) AS t";
 

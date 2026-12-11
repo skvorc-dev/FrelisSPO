@@ -2555,9 +2555,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // D-135, card P1.CR.2: the values the database filled are announced now that the commit has accepted its changes.
             // Outside a block they follow the server changes, which are captured from the objects' values first (a handler's change is
             // pending, never part of this commit's entry); inside one nothing is told yet, so they run now and their failures wait.
-            List<Exception>? readBackFailures = null;
+            // The block keeps the failures: they are reported once the block has committed, never while it can still roll back.
             if (block is not null)
-                RaiseReadBackEvents(databaseReads, ref readBackFailures);
+                RaiseReadBackEvents(databaseReads, ref block.AfterCommitFailures);
             if (block is null)
                 ClearAuditTexts(); // before the code behind the commit, which may give the next commit its own
             if (removedContent is not null)
@@ -2573,9 +2573,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             else
             {
                 if (inMemory is not null)
-                    await RunInMemoryAfterCommitHooksAsync(async, inMemory);
-                if (readBackFailures is not null)
-                    throw new SpoAfterCommitException(readBackFailures, result);
+                    block.AfterCommitFailures = await RunInMemoryAfterCommitHooksAsync(async, inMemory, block.AfterCommitFailures);
             }
         }
         catch (Exception raw) when (!committed)
@@ -3233,14 +3231,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     }
 
     // Inside a transaction block nothing is written, so the hooks of the objects the commit accepted run at once.
-    private async ValueTask RunInMemoryAfterCommitHooksAsync(bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted)
+    // The failures are handed back, not thrown: the block reports them with the others once it has committed.
+    private async ValueTask<List<Exception>?> RunInMemoryAfterCommitHooksAsync(
+        bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted, List<Exception>? failures)
     {
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
-        List<Exception>? failures = null;
         foreach (var (tracked, _, operation) in accepted)
             failures = await RunAfterCommitHookAsync(async, tracked, operation, observed, failures);
-        if (failures is not null)
-            throw new SpoAfterCommitException(failures, SpoCommitResult.Empty);
+        return failures;
     }
 
     private const SpoHookMask SavedHooks = SpoHookMask.OnSaved | SpoHookMask.OnSavedAsync;
@@ -3521,9 +3519,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private async ValueTask RunAfterCommitHooksAsync(
         bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written, List<LinkChangeSet.Change>? links,
         SpoCommitResult result, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)>? inMemory = null,
-        List<DatabaseRead>? databaseReads = null)
+        List<DatabaseRead>? databaseReads = null, List<Exception>? earlier = null)
     {
-        List<Exception>? failures = null;
+        var failures = earlier;
         // D-135: the generated keys are announced before anything behind the commit reads them.
         AnnounceGeneratedKeys(ref failures);
         // D-80: a client ObjectSpace takes the values its server set before any hook reads them (D-78).
