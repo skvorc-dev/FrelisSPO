@@ -30,6 +30,9 @@ internal sealed partial class SpoObjectSpace
         /// <summary>Failures of read-back handlers and in-memory hooks of the commits inside the block; reported after the block's own commit.</summary>
         public List<Exception>? AfterCommitFailures;
 
+        /// <summary>The failures among them that come from in-memory hooks: the objects they ran for stay accepted when a savepoint is undone.</summary>
+        public HashSet<Exception>? InMemoryFailures;
+
         /// <summary>The keys the commits of the block made (card P1.F16.4); they reach the shared cache only when the block commits.</summary>
         public KeyScope? Keys { get; set; }
 
@@ -439,11 +442,21 @@ internal sealed partial class SpoObjectSpace
                 await UndoSavepointAsync(async, outer, savepoint, failure);
                 // The objects the inner block wrote are again what they were when it started; what the outer block wrote before stays.
                 outer.Layers.Remove(layer);
+                // Before the restored values are announced: a handler may commit on the outer layer, and what it writes there stays.
+                outer.Keys?.Truncate(layer.KeyMark); // the savepoint took their rows back
+                if (outer.AfterCommitFailures is { } failures)
+                {
+                    // Of writes the savepoint took back; an in-memory hook's failure stays, its object was accepted for good.
+                    var kept = outer.InMemoryFailures;
+                    for (var i = failures.Count - 1; i >= failureMark; i--)
+                        if (kept is null || !kept.Contains(failures[i]))
+                            failures.RemoveAt(i);
+                    if (failures.Count == 0)
+                        outer.AfterCommitFailures = null; // an empty list would still be reported as an error
+                }
                 List<(SPOLiteObject Entity, string Property)>? nestedRestored = null;
                 UndoWritten(layer, ref nestedRestored);
                 RaiseRestoredReadBackEvents(nestedRestored);
-                outer.Keys?.Truncate(layer.KeyMark); // the savepoint took their rows back
-                outer.AfterCommitFailures?.RemoveRange(failureMark, outer.AfterCommitFailures.Count - failureMark); // of writes the savepoint took back
                 throw;
             }
             // Its writes belong to the outer block now, also when the release fails: the outer block's end then undoes them.

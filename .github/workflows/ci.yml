@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.1xx'
+          global-json-file: global.json
       - name: Build
         run: dotnet build tests/Frelis.SPO.Tests.PostgreSQL --configuration Release
       - name: Run the conformance suite on PostgreSQL (a missing server fails the run)
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.1xx'
+          global-json-file: global.json
       - name: Start SQL Server with a password generated for this run
         env:
           ACCEPT_EULA: ${{ vars.MSSQL_ACCEPT_EULA }}
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.1xx'
+          global-json-file: global.json
       - name: Pack the library packages
         run: dotnet pack FrankenSPO.slnx --configuration Release -o artifacts/packages
       - name: Run the package smoke test, restoring only from artifacts/packages

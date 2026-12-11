@@ -503,6 +503,99 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public void AReadBackFailureOfASavepointThatWasTakenBackLeavesTheBlocksCommitWithoutAnError()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled))
+                throw new FormatException("handler");
+        };
+
+        // The inner block's writes and so its failure are gone; the outer block catches the exception and commits nothing to report.
+        space.ExecuteInTransaction(_ =>
+        {
+            Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+            {
+                space.CommitChanges();
+                throw new InvalidOperationException();
+            }));
+        });
+
+        using var read = Open(model);
+        Assert.Empty(read.Query<DvItem>()); // the savepoint took the row back
+    }
+
+    [ConformanceFact]
+    public void AReadBackFailureOfACommitMadeWhileASavepointRestoresValuesIsStillReported()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        space.CommitChanges();
+        var restoring = false;
+        DvItem? other = null;
+        item.PropertyChanged += (_, e) =>
+        {
+            if (restoring && e.PropertyName == nameof(DvItem.Doubled) && other is null)
+            {
+                other = Item(space, "b", 2);
+                other.PropertyChanged += (_, e2) =>
+                {
+                    if (e2.PropertyName == nameof(DvItem.Doubled))
+                        throw new FormatException("later");
+                };
+                space.CommitChanges(); // writes on the outer layer, which the savepoint did not take back
+            }
+        };
+        item.Number = 50;
+
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.ExecuteInTransaction(_ =>
+        {
+            Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+            {
+                space.CommitChanges();
+                restoring = true;
+                throw new InvalidOperationException();
+            }));
+            restoring = false;
+        }));
+
+        Assert.Contains(error.InnerExceptions, static e => e is FormatException);
+        using var read = Open(model);
+        Assert.Contains(read.Query<DvItem>().ToList(), static i => i.Name == "b");
+    }
+
+    [ConformanceFact]
+    public void AnInMemoryHookFailureOfASavepointThatWasTakenBackIsStillReported()
+    {
+        var model = new SpoModelBuilder().AddModule<DvMixedModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        foreach (var statement in ItemDdl)
+            Db.Execute(statement);
+        using var space = Open(model);
+        space.ObjectSaved += (_, e) =>
+        {
+            if (e.Object is DvMemo)
+                throw new ArgumentException("saved");
+        };
+
+        // The memo stays accepted when the savepoint is undone, so its hook never runs again: the failure is the only report of it.
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.ExecuteInTransaction(_ =>
+        {
+            Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+            {
+                space.CreateObject<DvMemo>().Text = "m";
+                space.CommitChanges();
+                throw new InvalidOperationException();
+            }));
+        }));
+
+        Assert.IsType<ArgumentException>(Assert.Single(error.InnerExceptions));
+    }
+
+    [ConformanceFact]
     public void AReadBackFailureSurvivesAnInMemoryHookFailureInTheSameBlock()
     {
         var model = new SpoModelBuilder().AddModule<DvMixedModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());

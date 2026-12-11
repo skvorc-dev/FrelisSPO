@@ -148,6 +148,8 @@ public abstract class AuditValuesTests(ProviderFixture fixture) : ConformanceTes
         // The full plaintext, not a 4-digit fragment: a short digit run can appear in base64 ciphertext by chance.
         Assert.DoesNotContain("4111-2222-3333-1234", cardCipher!, StringComparison.Ordinal);
         Assert.DoesNotContain("4111222233331234", cardCipher!, StringComparison.Ordinal);
+        // A formatted prefix that, with the hint's last group, would give the whole number; hyphens cannot occur in base64.
+        Assert.DoesNotContain("4111-2222-3333", cardCipher!, StringComparison.Ordinal);
         Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ValueName}\" WHERE \"field_name\" = 'CardNumber' AND \"key_id\" IS NOT NULL"));
 
         // Exclude: row exists to mark field changed, but no value or hint.

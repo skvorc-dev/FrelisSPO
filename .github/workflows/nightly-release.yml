@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
         with:
-          dotnet-version: '10.0.1xx'
+          global-json-file: global.json
       - name: Choose the nightly version
         if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
         id: version
