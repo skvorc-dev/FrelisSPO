@@ -118,18 +118,12 @@ internal sealed partial class SpoObjectSpace
     {
         if (reads is null)
             return;
+        var raised = new List<Exception>();
         foreach (var read in reads)
             foreach (var (entity, property) in read.Changed)
-                try
-                {
-                    entity.SpoRaiseReadBack(property);
-                }
-#pragma warning disable CA1031 // the commit stands; see above
-                catch (Exception ex)
-#pragma warning restore CA1031
-                {
-                    (failures ??= []).Add(ex);
-                }
+                entity.SpoRaiseReadBack(property, raised);
+        if (raised.Count > 0)
+            (failures ??= []).AddRange(raised);
     }
 
     // After a failure the original exception is the one that matters, so a handler's exception does not replace it.
@@ -137,15 +131,8 @@ internal sealed partial class SpoObjectSpace
     {
         if (restored is null)
             return;
+        var ignored = new List<Exception>();
         foreach (var (entity, property) in restored)
-            try
-            {
-                entity.SpoRaiseReadBack(property);
-            }
-#pragma warning disable CA1031 // see above: one handler's failure neither replaces the original one nor skips the other notifications
-            catch (Exception)
-#pragma warning restore CA1031
-            {
-            }
+            entity.SpoRaiseReadBack(property, ignored);
     }
 }

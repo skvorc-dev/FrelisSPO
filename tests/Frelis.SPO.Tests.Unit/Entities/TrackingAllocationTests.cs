@@ -116,12 +116,23 @@ public sealed class TrackingAllocationTests
         Assert.Equal(0, Measure(Load));
     }
 
+    // Warm-up rounds first so tiered JIT (call counting, tier-0 to tier-1 promotion, OSR) has finished allocating on this thread,
+    // then the measurement repeats and takes the minimum: a one-off runtime allocation (seen as 40 bytes) cannot hide a real
+    // per-call allocation, because that one shows in every attempt.
     private static long Measure(Action work)
     {
-        work(); // JIT and first-use caches outside the measurement
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Rounds; i++)
-            work();
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+        for (var warm = 0; warm < 3; warm++)
+            for (var i = 0; i < Rounds; i++)
+                work();
+
+        var best = long.MaxValue;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < Rounds; i++)
+                work();
+            best = Math.Min(best, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+        return best;
     }
 }

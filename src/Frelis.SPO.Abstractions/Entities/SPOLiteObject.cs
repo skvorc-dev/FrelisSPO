@@ -510,6 +510,35 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
         return previous;
     }
 
+    /// <summary>
+    /// As <see cref="SpoRaiseReadBack(string)"/>, but every subscriber is called for the property and for each alias, whatever the others
+    /// throw; the exceptions are added to <paramref name="failures"/>.
+    /// </summary>
+    internal void SpoRaiseReadBack(string propertyName, List<Exception> failures)
+    {
+        if (PropertyChanged is not { } handler)
+            return;
+        Notify(handler, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)), failures);
+        if (SpoAliasesOf(propertyName) is { } aliases)
+            foreach (var alias in aliases)
+                Notify(handler, ChangedArgs.GetOrAdd(alias, static name => new PropertyChangedEventArgs(name)), failures);
+    }
+
+    private void Notify(PropertyChangedEventHandler handler, PropertyChangedEventArgs args, List<Exception> failures)
+    {
+        foreach (var subscriber in handler.GetInvocationList())
+            try
+            {
+                ((PropertyChangedEventHandler)subscriber)(this, args);
+            }
+#pragma warning disable CA1031 // a subscriber's failure must not skip the others; the caller reports it
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                failures.Add(ex);
+            }
+    }
+
     /// <summary>Raises <c>PropertyChanged</c> for a stored read-back value, then for each alias that reads it.</summary>
     internal void SpoRaiseReadBack(string propertyName)
     {

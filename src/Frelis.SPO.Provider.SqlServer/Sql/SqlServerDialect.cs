@@ -333,9 +333,10 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     }
 
     // A binary collation compares code points; the lengths are compared too, since SQL Server ignores trailing spaces in an equality.
+    // Both lengths are counted under that collation: LEN counts a surrogate pair once under a _SC collation and twice under another.
     public string OrdinalTextIn(string column, IReadOnlyList<string> literals) =>
         "(" + string.Join(" OR ", literals.Select(literal =>
-            $"({column} COLLATE {SqlServerActivationChecks.RequiredCollation} = {literal} AND LEN({column} + N'.') = LEN({literal} + N'.'))")) + ")";
+            $"({column} COLLATE {SqlServerActivationChecks.RequiredCollation} = {literal} AND LEN({column} COLLATE {SqlServerActivationChecks.RequiredCollation} + N'.') = LEN({literal} COLLATE {SqlServerActivationChecks.RequiredCollation} + N'.'))")) + ")";
 
     public string DerivedTable(string select) => $"({select}) AS [t]";
 

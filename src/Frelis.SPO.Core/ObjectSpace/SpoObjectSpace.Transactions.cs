@@ -27,6 +27,9 @@ internal sealed partial class SpoObjectSpace
         /// <summary>What every block of this transaction passes to its code.</summary>
         public TransactionScope Scope { get; } = scope;
 
+        /// <summary>Failures of read-back handlers and in-memory hooks of the commits inside the block; reported after the block's own commit.</summary>
+        public List<Exception>? AfterCommitFailures;
+
         /// <summary>The keys the commits of the block made (card P1.F16.4); they reach the shared cache only when the block commits.</summary>
         public KeyScope? Keys { get; set; }
 
@@ -268,6 +271,7 @@ internal sealed partial class SpoObjectSpace
         List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted;
         List<LinkChangeSet.Change>? acceptedLinks = null;
         List<(Frelis.SPO.Core.Files.FileStoreEntry Store, Guid Id, string Class)>? removedContent = null;
+        List<Exception>? afterCommitFailures = null;
         try
         {
             var token = cancellation.Source.Token;
@@ -306,6 +310,7 @@ internal sealed partial class SpoObjectSpace
             removedContent = running.RemovedContent;
             acceptedLinks = running.Top.Links is { Count: > 0 } linked ? [.. linked] : null;
             accepted = AcceptWritten(running.Top);
+            afterCommitFailures = running.AfterCommitFailures;
         }
         catch (Exception ex)
         {
@@ -358,7 +363,7 @@ internal sealed partial class SpoObjectSpace
 
         // The hooks and events behind the commit, once for the whole block and only now that it stands (D-124): a failure among
         // them is one SPO1087, and the block stays committed.
-        await RunBlockAfterCommitAsync(async, accepted, acceptedLinks, removedContent);
+        await RunBlockAfterCommitAsync(async, accepted, acceptedLinks, removedContent, afterCommitFailures);
         return result;
     }
 
@@ -394,14 +399,15 @@ internal sealed partial class SpoObjectSpace
     // OnSaved and OnDeleted once per object the block wrote, ObjectSaved and ObjectDeleted, one Committed with everything, then the
     // state events. Run as the last phase of a commit call, so the hooks may call the ObjectSpace as they may behind a plain commit.
     private async ValueTask RunBlockAfterCommitAsync(bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted,
-        List<LinkChangeSet.Change>? links, List<(Frelis.SPO.Core.Files.FileStoreEntry Store, Guid Id, string Class)>? removedContent)
+        List<LinkChangeSet.Change>? links, List<(Frelis.SPO.Core.Files.FileStoreEntry Store, Guid Id, string Class)>? removedContent,
+        List<Exception>? earlier)
     {
         var nested = Enter(CallKind.Commit, async ? "ExecuteInTransactionAsync" : "ExecuteInTransaction");
         try
         {
             if (removedContent is not null)
                 await DeleteContentRemovedByBlockAsync(async, removedContent);
-            await RunAfterCommitHooksAsync(async, accepted, links, BuildResult(accepted, links, false));
+            await RunAfterCommitHooksAsync(async, accepted, links, BuildResult(accepted, links, false), earlier: earlier);
         }
         finally
         {
@@ -420,6 +426,7 @@ internal sealed partial class SpoObjectSpace
             var token = ct.CanBeCanceled ? cancellation.Source.Token : blockToken;
             var savepoint = await OpenSavepointAsync(async, outer, token);
             var layer = new WrittenLayer { KeyMark = outer.Keys?.Count ?? 0 };
+            var failureMark = outer.AfterCommitFailures?.Count ?? 0;
             outer.Layers.Add(layer);
             TResult result;
             try
@@ -436,6 +443,7 @@ internal sealed partial class SpoObjectSpace
                 UndoWritten(layer, ref nestedRestored);
                 RaiseRestoredReadBackEvents(nestedRestored);
                 outer.Keys?.Truncate(layer.KeyMark); // the savepoint took their rows back
+                outer.AfterCommitFailures?.RemoveRange(failureMark, outer.AfterCommitFailures.Count - failureMark); // of writes the savepoint took back
                 throw;
             }
             // Its writes belong to the outer block now, also when the release fails: the outer block's end then undoes them.

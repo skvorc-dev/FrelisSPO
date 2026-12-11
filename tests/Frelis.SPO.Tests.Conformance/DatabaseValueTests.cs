@@ -63,6 +63,18 @@ public sealed class DvFilledModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [DvFilledDocument.SpoMetadata, DvFilledPlain.SpoMetadata, DvFilledStamped.SpoMetadata];
 }
 
+/// <summary>An object of a non-persistent class: a commit accepts it in memory and tells its saved event.</summary>
+[SpoNonPersistent]
+public sealed partial class DvMemo : SPOBaseObject
+{
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+}
+
+public sealed class DvMixedModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [DvItem.SpoMetadata, DvMemo.SpoMetadata];
+}
+
 public sealed class DvModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [DvItem.SpoMetadata];
@@ -447,6 +459,94 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(2, raised.Count);
         Assert.Equal(1, committed);
         Assert.False(space.IsModified);
+    }
+
+    [ConformanceFact]
+    public void AReadBackHandlerThatThrowsInABlockIsReportedOnlyAfterTheBlockCommitted()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled))
+                throw new FormatException("handler");
+        };
+
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.ExecuteInTransaction(_ => space.CommitChanges()));
+
+        Assert.IsType<FormatException>(Assert.Single(error.InnerExceptions));
+        using var read = Open(model);
+        Assert.Equal("a", Assert.Single(read.Query<DvItem>()).Name); // the block committed, as the exception says
+    }
+
+    [ConformanceFact]
+    public void AReadBackHandlerThatThrowsInABlockThatFailsLeavesTheBlocksOwnExceptionAndNoRows()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled))
+                throw new FormatException("handler");
+        };
+
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.CommitChanges(); // the handler's failure waits for the block's commit, which never comes
+            throw new InvalidOperationException();
+        }));
+
+        using var read = Open(model);
+        Assert.Empty(read.Query<DvItem>());
+    }
+
+    [ConformanceFact]
+    public void AReadBackFailureSurvivesAnInMemoryHookFailureInTheSameBlock()
+    {
+        var model = new SpoModelBuilder().AddModule<DvMixedModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        foreach (var statement in ItemDdl)
+            Db.Execute(statement);
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        space.CreateObject<DvMemo>().Text = "m";
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled))
+                throw new FormatException("read-back");
+        };
+        space.ObjectSaved += (_, e) =>
+        {
+            if (e.Object is DvMemo)
+                throw new ArgumentException("saved");
+        };
+
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.ExecuteInTransaction(_ => space.CommitChanges()));
+
+        Assert.Contains(error.InnerExceptions, static e => e is FormatException);
+        Assert.Contains(error.InnerExceptions, static e => e is ArgumentException);
+    }
+
+    [ConformanceFact]
+    public void AReadBackSubscriberThatThrowsDoesNotSkipTheNextSubscriberOrTheAliasNotification()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        var seen = new List<string?>();
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled))
+                throw new FormatException("first");
+        };
+        item.PropertyChanged += (_, e) => seen.Add(e.PropertyName);
+
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.CommitChanges());
+
+        Assert.IsType<FormatException>(Assert.Single(error.InnerExceptions));
+        Assert.Contains(nameof(DvItem.Doubled), seen);
+        Assert.Contains(nameof(DvItem.IsDoubledBig), seen);
     }
 
     [ConformanceFact]

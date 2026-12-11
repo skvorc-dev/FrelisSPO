@@ -119,9 +119,6 @@ internal static partial class SqliteTenantSwitch
         {
             Execute(connection, transaction, $"PRAGMA legacy_alter_table = {(legacy != 0 ? "ON" : "OFF")}");
         }
-        foreach (var view in views)
-            if (!Reads(connection, transaction, view))
-                throw NotConvertible(kind, tables.Count > 0 ? tables[0] : view, view);
         foreach (var target in targets)
             foreach (var (name, sql) in target.Indexes)
             {
@@ -134,13 +131,20 @@ internal static partial class SqliteTenantSwitch
                     throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.TableNotConvertible, Provider, kind, target.Name, name, ex);
                 }
             }
+        // After the indexes: a view may name one (INDEXED BY) and reads only once it is back.
+        foreach (var view in views)
+            if (!Reads(connection, transaction, view))
+                throw NotConvertible(kind, tables.Count > 0 ? tables[0] : view, view);
     }
+
+    // A name read from the catalog is not an application name: it may hold a space or a quote, so it is escaped, not validated.
+    private static string QuoteCatalogName(string name) => "\"" + name.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 
     private static bool Reads(SqliteConnection connection, SqliteTransaction transaction, string view)
     {
         try
         {
-            Execute(connection, transaction, $"SELECT * FROM {Q(view)} LIMIT 0");
+            Execute(connection, transaction, $"SELECT * FROM {QuoteCatalogName(view)} LIMIT 0");
             return true;
         }
         catch (SqliteException)

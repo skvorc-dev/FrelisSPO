@@ -167,8 +167,25 @@ public sealed class SqliteDatabase : ProviderDatabase
 
     public override void Dispose()
     {
+        // Windows keeps a file locked while a pooled or just-closed handle lingers; cleanup must never fail a test.
+        SqliteConnection.ClearAllPools();
         foreach (var file in new[] { _path, _path + "-wal", _path + "-shm", _path + "-journal" })
-            File.Delete(file);
+        {
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                try
+                {
+                    File.Delete(file);
+                    break;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt == 9)
+                        break; // leave the temp file behind: it is cleanup, not what the test proves
+                    Thread.Sleep(50);
+                }
+            }
+        }
     }
 
     // A raw connection can open the file before the provider does. Start it in WAL mode to avoid a journal-mode switch during
