@@ -169,4 +169,44 @@ public sealed class SynchronizeRegistryCodeFixTests
         Assert.Equal(IdRegistryWriter.Write([item, stays, platform, removed with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
             (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
+
+    // A project of the same assembly that does not compile may declare the same field number for another field: the number is not
+    // claimed for the field the other project declares until every project of the assembly can be read.
+    [Fact]
+    public async Task AFieldNumberIsNotClaimedWhileAnotherProjectOfTheSameAssemblyIsIncomplete()
+    {
+        using var workspace = new AdhocWorkspace();
+        var first = AddDocument(workspace, "");
+        var second = AddDocument(workspace, "");
+        const string path = "/consumer/Shared.cs";
+        var source = SourceText.From(Usings + $$"""
+            namespace Demo;
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Kept : SPOBaseObject
+            {
+                [SpoField(1)] public int Stays { get => field; set => SetPropertyValue(nameof(Stays), ref field, value); }
+            #if ANDROID
+                [SpoField(2)] public int OnPhone { get => field; set => SetPropertyValue(nameof(OnPhone), ref field, value); }
+            #else
+                [SpoField(2)] public int OnDesk { get => field; set => SetPropertyValue(nameof(OnDesk), ref field, value); }
+            #endif
+            }
+            """);
+        var item = new EntityIdRecord(ExistingId, "Demo.Kept", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var stays = new FieldIdRecord("Demo.Kept", "Demo.Kept", 1, "Stays", IdRecordStatus.Active, null);
+        var registryText = SourceText.From(IdRegistryWriter.Write([item, stays]));
+        var a = second.Project.Solution.GetProject(first.Project.Id)!
+            .WithParseOptions(new CSharpParseOptions(LanguageVersion.CSharp14, preprocessorSymbols: ["ANDROID"]))
+            .AddDocument("Shared.cs", source, filePath: path);
+        var broken = a.Project.AddDocument("Broken.cs", SourceText.From("namespace Demo;\n/* never closed\n"), filePath: "/consumer/Broken.cs");
+        var registry = broken.Project.AddAdditionalDocument("spo-ids.json", registryText, filePath: RegistryPath);
+        var b = registry.Project.Solution.GetProject(second.Project.Id)!.AddDocument("Shared.cs", source, filePath: path);
+        var secondRegistry = b.Project.AddAdditionalDocument("spo-ids.json", registryText, filePath: RegistryPath);
+        var original = secondRegistry.Project.Solution.GetDocument(b.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(static diagnostic => diagnostic.Id == "SPO0194");
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        Assert.Equal(IdRegistryWriter.Write([item, stays]), (await changed.GetAdditionalDocument(secondRegistry.Id)!.GetTextAsync()).ToString());
+    }
 }

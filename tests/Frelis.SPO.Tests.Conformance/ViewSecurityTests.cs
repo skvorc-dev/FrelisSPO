@@ -263,6 +263,41 @@ public partial class VsTwiceInvoiceView : SPOBaseView<int>, ISpoView<VsTwiceInvo
         });
 }
 
+// Two own-table siblings with a column of the same name: a view narrowed to one of them reads that one's field.
+[SpoEntity("0199e3b0-19a4-7c00-8000-000000000030")]
+public abstract partial class VsAsset : SPOLiteObject<Guid>
+{
+    [SpoField(1), SpoMaxLength(40)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("0199e3b0-19a4-7c00-8000-000000000031"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public sealed partial class VsMachine : VsAsset
+{
+    [SpoField(2)] public int Value { get => GetPropertyValue(nameof(Value), ref field); set => SetPropertyValue(nameof(Value), ref field, value); }
+}
+
+[SpoEntity("0199e3b0-19a4-7c00-8000-000000000032"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public sealed partial class VsVehicle : VsAsset
+{
+    [SpoField(3)] public int Value { get => GetPropertyValue(nameof(Value), ref field); set => SetPropertyValue(nameof(Value), ref field, value); }
+}
+
+[SpoView("0199e3b0-19a4-7c00-8000-000000000033")]
+public partial class VsVehicleValueView : SPOBaseView<Guid>, ISpoView<VsVehicleValueView>
+{
+    public partial string Name { get; init; }
+    public partial int Value { get; init; }
+
+    public static IQueryable<VsVehicleValueView> Define(ISpoViewSource s) =>
+        s.Query<VsAsset>().OfType<VsVehicle>().Select(v => new VsVehicleValueView { Id = v.Id, Name = v.Name, Value = v.Value });
+}
+
+public sealed class ViewSecuritySiblingModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [VsAsset.SpoMetadata, VsMachine.SpoMetadata, VsVehicle.SpoMetadata];
+    public IEnumerable<ViewMetadata> Views => [VsVehicleValueView.SpoMetadata];
+}
+
 public sealed class ViewSecurityChildFilterModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [VsFolder.SpoMetadata, VsRestrictedItem.SpoMetadata];
@@ -550,6 +585,32 @@ public abstract class ViewSecurityTests(ProviderFixture fixture) : ConformanceTe
             // [SpoViewUnrestricted] opts out of field access and reads Amount, while still filtering by tenant & company.
             var un = Assert.Single(await s.Query<VsUnrestrictedInvoiceView>().ToListAsync());
             Assert.Equal(500, un.Amount);
+        }
+    }
+
+    private sealed class DenyFieldOf(string typeName, string denied) : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Read && type.ClrName == typeName && field.ClrName == denied ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
+    }
+
+    // A view narrowed with OfType<T>() follows the grant of T's own field, not of a sibling class's field of the same name.
+    [ConformanceFact]
+    public async Task AViewNarrowedToAClassFollowsTheGrantOfThatClassesFieldNotOfASiblings()
+    {
+        var model = new SpoModelBuilder().AddModule<ViewSecuritySiblingModule>()
+            .UseFieldAccess(new DenyFieldOf(VsMachine.SpoMetadata.ClrName, nameof(VsMachine.Value))).Build(NewProvider());
+        using (var s = Db.OpenObjectSpace(model))
+        {
+            var vehicle = s.CreateObject<VsVehicle>();
+            (vehicle.Name, vehicle.Value) = ("Van", 7);
+            s.CommitChanges();
+        }
+        using (var s = Db.OpenObjectSpace(model))
+        {
+            var row = Assert.Single(await s.Query<VsVehicleValueView>().ToListAsync());
+            Assert.Equal(7, row.Value);
+            Assert.Single(s.Query<VsVehicleValueView>().Where(v => v.Value == 7).ToList());
         }
     }
 

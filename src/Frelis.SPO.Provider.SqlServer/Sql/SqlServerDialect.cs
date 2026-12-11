@@ -332,6 +332,11 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         return sql;
     }
 
+    // A binary collation compares code points; the lengths are compared too, since SQL Server ignores trailing spaces in an equality.
+    public string OrdinalTextIn(string column, IReadOnlyList<string> literals) =>
+        "(" + string.Join(" OR ", literals.Select(literal =>
+            $"({column} COLLATE {SqlServerActivationChecks.RequiredCollation} = {literal} AND LEN({column} + N'.') = LEN({literal} + N'.'))")) + ")";
+
     public string DerivedTable(string select) => $"({select}) AS [t]";
 
     // D-154, card P1.F18.20: an order by a culture uses the Windows collation mapped for it; only a FrankenSPO collation name of a text

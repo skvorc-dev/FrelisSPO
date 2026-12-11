@@ -2553,7 +2553,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // Phase 5 (D-78, D-124): the commit stands, so nothing below may undo what a failed save undoes.
             committed = true;
             // D-135, card P1.CR.2: the values the database filled are announced now that the commit has accepted its changes.
-            RaiseReadBackEvents(databaseReads);
+            // Outside a block they follow the server changes, which are captured from the objects' values first (a handler's change is
+            // pending, never part of this commit's entry); inside one nothing is told yet, so they run now and their failures wait.
+            List<Exception>? readBackFailures = null;
+            if (block is not null)
+                RaiseReadBackEvents(databaseReads, ref readBackFailures);
             if (block is null)
                 ClearAuditTexts(); // before the code behind the commit, which may give the next commit its own
             if (removedContent is not null)
@@ -2565,9 +2569,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (traceSink is not null && block is null)
                 TraceCommitted(traceSink, pending, traceStarted);
             if (block is null)
-                await RunAfterCommitHooksAsync(async, pending, writtenLinks, result, inMemory);
-            else if (inMemory is not null)
-                await RunInMemoryAfterCommitHooksAsync(async, inMemory);
+                await RunAfterCommitHooksAsync(async, pending, writtenLinks, result, inMemory, databaseReads);
+            else
+            {
+                if (inMemory is not null)
+                    await RunInMemoryAfterCommitHooksAsync(async, inMemory);
+                if (readBackFailures is not null)
+                    throw new SpoAfterCommitException(readBackFailures, result);
+            }
         }
         catch (Exception raw) when (!committed)
         {
@@ -3511,7 +3520,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     /// </remarks>
     private async ValueTask RunAfterCommitHooksAsync(
         bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written, List<LinkChangeSet.Change>? links,
-        SpoCommitResult result, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)>? inMemory = null)
+        SpoCommitResult result, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)>? inMemory = null,
+        List<DatabaseRead>? databaseReads = null)
     {
         List<Exception>? failures = null;
         // D-135: the generated keys are announced before anything behind the commit reads them.
@@ -3532,6 +3542,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             TellServerChanges(written, ref failures);
         if (model.SecurityChangeSinks.Count > 0)
             TellSecurityChange(written, links, ref failures);
+        // D-135, card P1.CR.2: the values the database filled are announced once what the server changes carry is captured.
+        RaiseReadBackEvents(databaseReads, ref failures);
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
         if ((model.Hooks & (SavedHooks | DeletedHooks)) == 0 && !observed && Committed is null && ObjectsChanged is null && modifiedChanged is null)
         {

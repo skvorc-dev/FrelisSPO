@@ -117,7 +117,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             ? WriteErrorAsync(http, StatusCodes.Status401Unauthorized, new SpoWireError { Code = RemoteErrorCodes.AuthenticationRequired })
             : WriteErrorAsync(http, StatusCodes.Status404NotFound, new SpoWireError { Code = RemoteErrorCodes.RouteUnknown });
 
-    // The request log keeps a marker for RequestLogRetention only (the age is read on the system clock, which made the id), so an id is answered from a marker or applied once, and it must not
+    // The request log keeps a marker for RequestLogRetention plus RequestIdFutureSkew (the age is read on the system clock, which made the id), so an id is answered from a marker or applied once, and it must not
     // outlive its marker: a commit or action id whose own time (UUIDv7) is older than the retention, and any id far ahead of the clock, is
     // refused (SPO1239) before anything runs. A marker already there for an old id is not consulted: the refusal is the same on every day.
     private void RefuseUnfreshRequestId(RemoteRoute route, Guid requestId)
@@ -127,13 +127,20 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         var now = TimeProvider.System.GetUtcNow(); // the clock that made the id, not a model clock a test or an application may have set
         var bytes = requestId.ToByteArray(bigEndian: true);
         var milliseconds = ((long)bytes[0] << 40) | ((long)bytes[1] << 32) | ((long)bytes[2] << 24) | ((long)bytes[3] << 16) | ((long)bytes[4] << 8) | bytes[5];
+        // Compared as a number first: a time past the last date a DateTimeOffset holds (up to 2^48 - 1 ms) is far ahead, not a failure.
+        if (milliseconds > (now + RequestIdFutureSkew).ToUnixTimeMilliseconds())
+            throw RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.RequestIdNotFresh);
         var made = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
-        if (made > now + RequestIdFutureSkew || (route != RemoteRoute.Outcome && made < now - options.RequestLogRetention))
+        if (route != RemoteRoute.Outcome && made < now - options.RequestLogRetention)
             throw RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.RequestIdNotFresh);
     }
 
-    // Clients on a phone or offline may run a clock ahead; an hour is more than any honest one and far less than the retention.
-    private static readonly TimeSpan RequestIdFutureSkew = TimeSpan.FromHours(1);
+    /// <summary>
+    /// How far ahead of the server's clock a request id may be. Clients on a phone or offline may run a clock ahead; an hour is more than any
+    /// honest one and far less than the retention. The request log keeps a marker this much longer than the retention, so an id made ahead
+    /// of the clock is never fresh after its marker is purged.
+    /// </summary>
+    internal static readonly TimeSpan RequestIdFutureSkew = TimeSpan.FromHours(1);
 
     private bool Authenticated(HttpContext http) => http.User.Identity?.IsAuthenticated == true || options.AnonymousInDevelopment;
 

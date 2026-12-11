@@ -42,6 +42,9 @@ internal sealed class ViewDefinitionCompiler
     private readonly string? tablePrefix;
     private readonly int maxLength;
     private readonly Dictionary<string, ViewMetadata> byClrName;
+
+    // The grouping whose condition (HAVING) is being read for its dependencies: it resolves a computed key's name to its expression.
+    private SpoGrouping? havingGrouping;
     private readonly Dictionary<string, Compiled> done = new(StringComparer.Ordinal);
     private readonly HashSet<string> active = new(StringComparer.Ordinal);
     private readonly List<SchemaView> ordered = [];
@@ -106,6 +109,7 @@ internal sealed class ViewDefinitionCompiler
             return BuildExisting(view);
         var recorder = new Recorder(this, view);
         EntityInfo root;
+        EntityInfo source; // the class the definition reads: the root, or the class an OfType<T>() narrowed it to
         SpoQuery rawQuery;
         SpoQuery scoped;
         IReadOnlyDictionary<string, IReadOnlyList<int>> members;
@@ -121,8 +125,9 @@ internal sealed class ViewDefinitionCompiler
             if (RootOf(expression) is not { } foundRoot)
                 throw Unsupported(view, nameof(ViewMetadata.Define));
             root = foundRoot;
-            var (query, _, translatedMembers) = QueryTranslator.TranslateView(expression, root, dialect, InfoFor, recorder, FindSource, model.OrderingCollations);
+            var (query, narrowed, translatedMembers) = QueryTranslator.TranslateView(expression, root, dialect, InfoFor, recorder, FindSource, model.OrderingCollations);
             rawQuery = query;
+            source = narrowed;
             members = translatedMembers;
 
             // Card P1.F19.4: a grouped view over a company-owned source must include RowCompany in its group key and Id.
@@ -165,7 +170,8 @@ internal sealed class ViewDefinitionCompiler
         List<(EntityInfo, PropertyMetadata)> filterDeps;
         try
         {
-            (colDeps, filterDeps) = CollectFieldDependencies(view, root, rawQuery, members);
+            // The fields are those of the class the rows are read as: after OfType<T>(), T's own columns, not a same-named one of a sibling.
+            (colDeps, filterDeps) = CollectFieldDependencies(view, source, rawQuery, members);
         }
         catch (SpoQueryNotSupportedException ex)
         {
@@ -487,8 +493,19 @@ internal sealed class ViewDefinitionCompiler
         if (root.IsView && root.ViewFilterDependencies is { Count: > 0 } inheritedFilterDeps)
             filterDeps.AddRange(inheritedFilterDeps);
         CollectPredicateDeps(root, query.References, query.Where, filterDeps);
-        if (query.Grouping?.Having is { } having)
-            CollectPredicateDeps(root, query.References, having, filterDeps);
+        if (query.Grouping is { Having: { } having } grouping)
+        {
+            // A group condition names a computed key by its key name ("$function:ToLower"); its fields are those of the key's expression.
+            havingGrouping = grouping;
+            try
+            {
+                CollectPredicateDeps(root, query.References, having, filterDeps);
+            }
+            finally
+            {
+                havingGrouping = null;
+            }
+        }
         // Deduplicate filter dependencies.
         var uniqueFilters = filterDeps.Distinct().ToList();
         return (colDeps, uniqueFilters);
@@ -499,6 +516,12 @@ internal sealed class ViewDefinitionCompiler
         // A group condition names an aggregate as "$Count" (no field) or "$Function:Column" (the column's field).
         if (GroupSchema.IsAggregate(columnName))
         {
+            if (havingGrouping?.KeyExpressions is { } keyExpressions && IndexOf(havingGrouping.Keys, columnName) is var key and >= 0
+                && key < keyExpressions.Count && keyExpressions[key] is { } keyExpression)
+            {
+                CollectExpressionDeps(root, references, keyExpression, deps);
+                return;
+            }
             if (columnName == "$Count")
                 return;
             var colon = columnName.IndexOf(':', StringComparison.Ordinal);

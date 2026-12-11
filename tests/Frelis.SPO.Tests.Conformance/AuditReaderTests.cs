@@ -119,6 +119,68 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         Assert.Empty(await space.Audit.ReadsOfAsync<AuditReadDoc>(docId));
     }
 
+    /// <summary>A rule that lets every document through: <see cref="SpoFilter.True"/> restricts nothing.</summary>
+    private sealed class AllowEveryDoc : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == AuditReadDoc.SpoMetadata.Id ? SpoFilter.True : null;
+    }
+
+    private ISpoObjectSpaceFactory AuditFactory(ISpoQueryFilter filter)
+    {
+        var definition = new SpoModelBuilder().AddModule<AuditReaderTestModule>().UseAudit(SpoAuditLevel.Values).Define();
+        var provider = Db.CreateProvider();
+        var root = new byte[32];
+        return SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+                o.UseAuditAccess(new GrantAccess(SpoAuditPermission.Read));
+                o.UseQueryFilter(filter);
+            }));
+    }
+
+    // A rule that matches every row restricts nothing, so the class's entries stay readable.
+    [ConformanceFact]
+    public async Task AuditReadsOfAClassWhoseRuleMatchesEveryRowShowItsEntries()
+    {
+        using var factory = AuditFactory(new AllowEveryDoc());
+        Guid docId;
+        using (var sys = factory.CreateSystemObjectSpace("seed"))
+        {
+            var doc = sys.CreateObject<AuditReadDoc>();
+            doc.Title = "open";
+            await sys.CommitChangesAsync();
+            docId = doc.Id;
+        }
+
+        using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = new SpoExecutionContextBuilder { UserId = "auditor" }.Build(isSystem: false) });
+        Assert.NotNull(await space.GetObjectByKeyAsync<AuditReadDoc>(docId));
+        Assert.NotEmpty(await space.Audit.Query().ByEntity<AuditReadDoc>().ToListAsync());
+        Assert.True(await space.Audit.Query().ByEntity<AuditReadDoc>().CountAsync() > 0);
+    }
+
+    // An entry about no object (a custom entry without one) is no class's, so hiding a class leaves it in the reads and in the count alike.
+    [ConformanceFact]
+    public async Task AuditCountKeepsEntriesAboutNoObjectWhenAClassIsHidden()
+    {
+        using var factory = AuditFactory(new HideDocByTitle());
+        using (var sys = factory.CreateSystemObjectSpace("seed"))
+        {
+            var doc = sys.CreateObject<AuditReadDoc>();
+            doc.Title = "hidden";
+            sys.Audit.Write("note.free");
+            await sys.CommitChangesAsync();
+        }
+
+        using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = new SpoExecutionContextBuilder { UserId = "auditor" }.Build(isSystem: false) });
+        var entries = await space.Audit.Query().ToListAsync();
+        Assert.Contains(entries, e => e.EntityId is null);
+        Assert.Equal(entries.Count, await space.Audit.Query().CountAsync());
+    }
+
     [ConformanceFact]
     public async Task ForObjectQueryReadsOfDecryptAndPermissionsWorkEndToEnd()
     {

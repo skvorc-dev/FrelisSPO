@@ -392,4 +392,92 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
             Assert.Equal(SpoValueException.NullInNotNullCode, error.Code);
         }
     }
+
+    [ConformanceFact]
+    public void AChangeAReadBackHandlerMakesIsNotPartOfTheServerChangesOfTheCommit()
+    {
+        var sink = new Sink();
+        var model = new SpoModelBuilder().AddModule<DvModule>().UseServerChangeSink(sink).UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        foreach (var statement in ItemDdl)
+            Db.Execute(statement);
+        using var space = Open(model);
+        var first = Item(space, "a", 1);
+        space.CommitChanges();
+        var second = Item(space, "b", 4);
+        first.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DvItem.Doubled) && second.Number != 99)
+                second.Number = 99;
+        };
+        first.Number = 10;
+
+        space.CommitChanges();
+
+        var number = DvItem.SpoMetadata.Properties.Single(static p => p.ClrName == nameof(DvItem.Number)).Number;
+        var entry = Assert.Single(sink.Last!.Entries, e => Equals(e.Key.ValueAt(0), second.Id));
+        Assert.DoesNotContain(entry.Fields, f => f.Field == number); // the handler's change is pending, not something the server did
+        Assert.Equal(99, second.Number);
+        Assert.True(space.IsModified);
+    }
+
+    [ConformanceFact]
+    public void AReadBackHandlerThatThrowsDoesNotSkipTheOthersOrTheCommittedEvent()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        space.CommitChanges();
+        var raised = new List<string?>();
+        var committed = 0;
+        space.Committed += (_, _) => committed++;
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(DvItem.Doubled) or nameof(DvItem.Touched))
+            {
+                raised.Add(e.PropertyName);
+                if (raised.Count == 1)
+                    throw new FormatException("handler");
+            }
+        };
+        item.Number = 50;
+
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.CommitChanges());
+
+        Assert.IsType<FormatException>(Assert.Single(error.InnerExceptions));
+        Assert.Equal(2, raised.Count);
+        Assert.Equal(1, committed);
+        Assert.False(space.IsModified);
+    }
+
+    [ConformanceFact]
+    public void AHandlerThatThrowsWhileARolledBackBlockRestoresStillNotifiesTheOtherRestoredValues()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        space.CommitChanges();
+        item.Number = 50;
+        var restoring = false;
+        var raised = new List<string?>();
+        item.PropertyChanged += (_, e) =>
+        {
+            if (restoring && e.PropertyName is nameof(DvItem.Doubled) or nameof(DvItem.Touched))
+            {
+                raised.Add(e.PropertyName);
+                if (raised.Count == 1)
+                    throw new FormatException("handler");
+            }
+        };
+
+        var error = Assert.ThrowsAny<Exception>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.CommitChanges();
+            restoring = true;
+            throw new InvalidOperationException();
+        }));
+        restoring = false;
+
+        Assert.IsType<InvalidOperationException>(error);
+        Assert.Equal(2, raised.Count);
+    }
 }

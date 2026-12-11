@@ -112,14 +112,24 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // The commit stands: tell about the values it read back. A change a handler makes now is a normal pending change.
-    private static void RaiseReadBackEvents(List<DatabaseRead>? reads)
+    // The commit stands: tell about the values it read back. A change a handler makes now is a normal pending change, and a handler
+    // that throws does not stop the others: the failures join the other after-commit failures (D-124).
+    private static void RaiseReadBackEvents(List<DatabaseRead>? reads, ref List<Exception>? failures)
     {
         if (reads is null)
             return;
         foreach (var read in reads)
             foreach (var (entity, property) in read.Changed)
-                entity.SpoRaiseReadBack(property);
+                try
+                {
+                    entity.SpoRaiseReadBack(property);
+                }
+#pragma warning disable CA1031 // the commit stands; see above
+                catch (Exception ex)
+#pragma warning restore CA1031
+                {
+                    (failures ??= []).Add(ex);
+                }
     }
 
     // After a failure the original exception is the one that matters, so a handler's exception does not replace it.
@@ -127,15 +137,15 @@ internal sealed partial class SpoObjectSpace
     {
         if (restored is null)
             return;
-        try
-        {
-            foreach (var (entity, property) in restored)
+        foreach (var (entity, property) in restored)
+            try
+            {
                 entity.SpoRaiseReadBack(property);
-        }
-#pragma warning disable CA1031 // see above
-        catch (Exception)
+            }
+#pragma warning disable CA1031 // see above: one handler's failure neither replaces the original one nor skips the other notifications
+            catch (Exception)
 #pragma warning restore CA1031
-        {
-        }
+            {
+            }
     }
 }
