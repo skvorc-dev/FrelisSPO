@@ -15,6 +15,14 @@ public sealed class PostgreSqlOrdinalTextInTests
         var sql = Dialect.OrdinalTextIn("\"Name\"", ["'Invoice '"]);
 
         Assert.DoesNotContain("AS text", sql, StringComparison.Ordinal);
-        Assert.Equal("""format('%s', "Name") COLLATE "C" IN ('Invoice ')""", sql);
+        Assert.Equal("""("Name" IS NOT NULL AND format('%s', "Name") COLLATE "C" IN ('Invoice '))""", sql);
+    }
+
+    [Fact]
+    public void ANullNameIsLeftOutBeforeItIsFormattedAsAnEmptyText()
+    {
+        var sql = Dialect.OrdinalTextIn("\"Name\"", ["''"]);
+
+        Assert.StartsWith("(\"Name\" IS NOT NULL AND ", sql, StringComparison.Ordinal);
     }
 }

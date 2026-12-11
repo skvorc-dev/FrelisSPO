@@ -15,6 +15,10 @@ namespace Frelis.SPO.Tests.SqlServer;
 [Collection(SchemaChangeCollection.Name)]
 public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITestOutputHelper output) : IClassFixture<SqlServerFixture>
 {
+    // Far above the activations' whole retry budget (three waits of ActivationCatalogLockWaitMilliseconds): reaching it means the
+    // activations neither restarted visibly nor finished, which is a failure whatever the load on the host.
+    private const int HoldLimitMilliseconds = 45_000;
+
     [ConformanceFact]
     public async Task ConcurrentActivationsRestartTheirCatalogReadsAfterABoundedWait()
     {
@@ -23,7 +27,8 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
         using (var seed = SpoDataLayers.Create(layers => layers.Default(definition, database.CreateProvider())))
             await seed.ActivateAsync();
 
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        // A guard against a hang only: the DDL is released as soon as a restart is seen, and at the latest after the hold limit.
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         await using var ddl = new SqlConnection(database.ConnectionString);
         await ddl.OpenAsync(deadline.Token);
         var ddlSession = ddl.ServerProcessId;
@@ -49,14 +54,13 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                 ? Task.Run(factory.Activate, deadline.Token)
                 : factory.ActivateAsync(deadline.Token)));
             var firstRestart = false;
-            using var observation = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
-            // Give the first retry time to enter its catalog read, while leaving a complete attempt for the activations.
-            observation.CancelAfter(TimeSpan.FromMilliseconds(2 * SqlServerSchemaInitializer.ActivationCatalogLockWaitMilliseconds + 500));
             try
             {
-                var sessions = await Task.WhenAll(opened.Select(started => started.Task)).WaitAsync(observation.Token);
+                var sessions = await Task.WhenAll(opened.Select(started => started.Task)).WaitAsync(deadline.Token);
+                var openedAt = elapsed.ElapsedMilliseconds;
                 await using var blocked = new SqlCommand("""
-                    SELECT CAST(r.session_id AS int), r.start_time FROM sys.dm_exec_requests r
+                    SELECT CAST(r.session_id AS int), r.start_time
+                    FROM sys.dm_exec_requests r
                     WHERE r.session_id IN (@s0, @s1, @s2, @s3) AND r.blocking_session_id = @ddl
                         AND r.command = N'SELECT'
                     """, watch);
@@ -64,11 +68,16 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                     blocked.Parameters.Add("@s" + index.ToString(CultureInfo.InvariantCulture), SqlDbType.Int).Value = sessions[index];
                 blocked.Parameters.Add("@ddl", SqlDbType.Int).Value = ddlSession;
 
+                // The DDL is held until a restart is actually seen, not released on a schedule: on a busy host the poller, the
+                // activations' retries and the server's own lock timeout can each be late by seconds, and a fixed window then
+                // guesses. A retry stays blocked, and visible, for a whole bounded wait, and a session makes two of them before it
+                // gives up. The loop also ends when every activation has finished (nothing is left to see) or at the hold limit.
                 var original = new Dictionary<int, DateTime>();
-                while (!firstRestart)
+                while (!firstRestart && !activation.IsCompleted && elapsed.ElapsedMilliseconds - openedAt < HoldLimitMilliseconds)
                 {
-                    await using (var requests = await blocked.ExecuteReaderAsync(observation.Token))
-                        while (await requests.ReadAsync(observation.Token))
+                    // Never cancelled while running: SqlClient reports a cancelled command as a SqlException, not as a cancellation.
+                    await using (var requests = await blocked.ExecuteReaderAsync(deadline.Token))
+                        while (await requests.ReadAsync(deadline.Token))
                         {
                             var id = requests.GetInt32(0);
                             var started = requests.GetDateTime(1);
@@ -81,12 +90,11 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                             }
                         }
                     if (!firstRestart)
-                        await Task.Delay(20, observation.Token);
+                        await Task.Delay(20, deadline.Token);
                 }
-            }
-            catch (OperationCanceledException) when (observation.IsCancellationRequested && !deadline.IsCancellationRequested)
-            {
-                // Release the lock before the activation budget expires even if the observation missed the retry.
+                if (!firstRestart)
+                    output.WriteLine("No restart seen after {0:N0} ms; activations finished: {1}; sessions seen blocked: {2}.",
+                        elapsed.ElapsedMilliseconds, activation.IsCompleted, original.Count);
             }
             finally
             {
