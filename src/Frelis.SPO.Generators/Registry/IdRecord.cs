@@ -46,7 +46,11 @@ internal sealed record EntityIdRecord(string Id, string Class, string Assembly, 
 /// <param name="Name">The property's name as the code had it.</param>
 /// <param name="Status">Whether the number is in use or retired.</param>
 /// <param name="RetiredOn">The day the field was retired, 'yyyy-MM-dd', or null while it is active.</param>
-internal sealed record FieldIdRecord(string Owner, string Root, int Number, string Name, IdRecordStatus Status, string? RetiredOn) : IdRecord
+/// <param name="RootAssembly">
+/// The simple name of the assembly that declares <paramref name="Root"/>. Null in a record of an older file: it then counts for
+/// every root of that name (fail-closed), until a synchronize or the next write attributes it.
+/// </param>
+internal sealed record FieldIdRecord(string Owner, string Root, int Number, string Name, IdRecordStatus Status, string? RetiredOn, string? RootAssembly = null) : IdRecord
 {
     /// <inheritdoc />
     public override IdRecordKind Kind => IdRecordKind.Field;

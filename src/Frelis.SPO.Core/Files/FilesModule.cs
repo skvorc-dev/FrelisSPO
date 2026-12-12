@@ -71,6 +71,7 @@ internal sealed class FilesModule : ISpoModule
 
     internal const string ProtectedNameColumn = "spo_protected_name";
     internal const string ContentIdColumn = "spo_content_id";
+    internal const string DetectedTypeColumn = "spo_detected_type";
 
     internal const int FileNameNumber = 1;
     internal const int OwnerTypeNumber = 6;
@@ -78,4 +79,5 @@ internal sealed class FilesModule : ISpoModule
     internal const int OwnerFieldNumber = 8;
     internal const int ProtectedNameNumber = 12;
     internal const int ContentIdNumber = 13;
+    internal const int DetectedTypeNumber = 14;
 }

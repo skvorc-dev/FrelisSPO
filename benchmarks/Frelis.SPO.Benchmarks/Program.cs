@@ -14,6 +14,9 @@ public static class Program
         // Likewise the SQL Server cases without FRANKENSPO_MSSQL (card P1.F12.14).
         var sqlServerAvailable = Environment.GetEnvironmentVariable("FRANKENSPO_MSSQL") is { Length: > 0 };
         var config = ManualConfig.Create(DefaultConfig.Instance)
+            // BenchmarkDotNet rebuilds the whole project graph for each benchmark class and kills the build after 120 s by default.
+            // A shared CI runner can exceed that, which crashed a class (no results) while the build itself was healthy.
+            .WithBuildTimeout(TimeSpan.FromMinutes(10))
             .AddFilter(new SimpleFilter(benchmark => postgreSqlAvailable || !typeof(IRequiresPostgreSql).IsAssignableFrom(benchmark.Descriptor.Type)))
             // The line-of-business scenarios (card P1.F6.1) run on a server only when one is named, and there only FrankenSPO's method:
             // the report mode of D-144 has no other library on a server (the comparison suite, step F13, measures them).

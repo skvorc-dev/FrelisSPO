@@ -86,7 +86,17 @@ internal sealed partial class SpoObjectSpace
                 return rows;
             }, ct);
             if (affected > 0 && model.SecurityChangeSinks.Count > 0 && types.Exists(static t => t.SecurityRelevant))
-                TellSecurityChanged(types.Find(static t => t.SecurityRelevant)!); // Safe: Exists just said so
+            {
+                var changed = types.Find(static t => t.SecurityRelevant)!; // Safe: Exists just said so
+                // Inside a block the statement is only a savepoint: the sinks are told with the block's commit, and of nothing it undoes (as for a bulk statement).
+                if (block is { } running)
+                {
+                    if (!(running.Top.SecurityTypes ??= []).Contains(changed))
+                        running.Top.SecurityTypes.Add(changed);
+                }
+                else
+                    TellSecurityChanged(changed);
+            }
             return affected;
         }
         finally

@@ -116,7 +116,7 @@ internal static class AuditReconstructor
 
         // A raw SQL write (card P1.F22.4) names tables, not rows, and records no value: it joins the walk as a step that leaves every field of
         // the class unknown. Entries older than it still tell what the fields were before them.
-        var rawWrites = await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, targetUtc, cancellationToken).ConfigureAwait(false);
+        var rawWrites = await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, targetUtc, null, cancellationToken).ConfigureAwait(false);
         if (rawWrites.Count > 0)
         {
             var merged = new List<SpoAuditEntry>(entries.Count + rawWrites.Count);
@@ -277,7 +277,7 @@ internal static class AuditReconstructor
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a bulk change recorded no old values"));
 
         // A raw SQL write since then may have changed any field of the class and recorded none of it: going back across it would be a guess, forced or not.
-        if ((await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false)).Count > 0)
+        if ((await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, target.OccurredAtUtc, target.Id, cancellationToken).ConfigureAwait(false)).Count > 0)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a raw SQL write changed the table since, and recorded no values"));
 
         await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
@@ -398,6 +398,8 @@ internal static class AuditReconstructor
     }
 
     // The RawWrite entries after <afterUtc> that name the table of the class (card P1.F22.4). The entry names tables, never rows, so it is found by kind.
+    // The barrier is the target class's own: it is read past the read gate of the class the entry is filed under (a reader of this class may not read that one),
+    // and it never leaves this class; the caller has already checked the access to the target.
     private static async ValueTask<List<SpoAuditEntry>> RawWritesOfAsync(
         bool async,
         SpoModel model,
@@ -407,6 +409,7 @@ internal static class AuditReconstructor
         Guid tenantId,
         EntityInfo info,
         DateTime afterUtc,
+        Guid? afterId,
         CancellationToken cancellationToken)
     {
         SpoPredicate pred = new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.RawWrite);
@@ -416,13 +419,17 @@ internal static class AuditReconstructor
         var found = await AuditReader.ReadEntriesAsync(
             async, model, connection, context, isSystem, tenantId, pred,
             [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
-            null, null, includeValues: false, cancellationToken).ConfigureAwait(false);
+            null, null, includeValues: false, cancellationToken, ignoreReadGate: true).ConfigureAwait(false);
         var result = new List<SpoAuditEntry>();
         foreach (var entry in found)
         {
-            if (entry.OccurredAtUtc <= afterUtc)
+            // With the target's id the boundary is the entry's place in the history (time, then id: ids rise with the clock); a raw write of the very
+            // same instant but an earlier id came before the target. Without it, only a later time counts.
+            if (afterId is { } boundary
+                ? entry.OccurredAtUtc < afterUtc || (entry.OccurredAtUtc == afterUtc && entry.Id.CompareTo(boundary) <= 0)
+                : entry.OccurredAtUtc <= afterUtc)
                 continue;
-            if (AuditEntryBuilder.RawWriteTables(entry.Reason).Contains(info.Table.Name, StringComparer.Ordinal))
+            if (AuditEntryBuilder.RawWriteNamesTable(entry.Reason, info.Table.Name))
                 result.Add(entry);
         }
         return result;

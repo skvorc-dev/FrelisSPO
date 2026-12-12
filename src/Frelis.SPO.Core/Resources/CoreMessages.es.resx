@@ -721,6 +721,9 @@
   <data name="RawWriteTablesRequired" xml:space="preserve">
     <value>Escritura SQL directa rechazada (SPO1383): este modelo tiene tablas auditadas ({0}) y la sentencia podría cambiar cualquiera de ellas. Nombre las tablas que cambia en SpoSqlWriteOptions.Tables; si alguna está auditada, establezca también AcceptUnaudited con un Reason. No se escribió nada.</value>
   </data>
+  <data name="RawWriteTablesTooMany" xml:space="preserve">
+    <value>Escritura SQL directa rechazada (SPO1383): las {0} tablas nombradas no caben completas en una entrada de auditoría (límite del motivo: {1} caracteres). Divida la sentencia o nombre menos tablas. No se escribió nada.</value>
+  </data>
   <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
     <value>Una escritura SQL directa no auditada aceptada necesita un motivo en SpoSqlWriteOptions.Reason (SPO1383): se registra en la entrada de auditoría RawWrite. Nunca ponga un valor en él. No se escribió nada.</value>
   </data>

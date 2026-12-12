@@ -60,6 +60,18 @@ internal static class ContentSniffer
     }
 
     /// <summary>
+    /// Whether a stored file may take <paramref name="given"/> as its type: within the family of the type detected from its bytes at intake, and
+    /// never a type a browser runs. With no detected type (a row from before it was stored) only the generic type fits.
+    /// </summary>
+    public static bool MayBeRenamed(string given, string? detected)
+    {
+        var type = given.Split(';')[0].Trim().ToLowerInvariant();
+        if (IsActiveType(type))
+            return false;
+        return detected is null ? type == Binary : TypeFits(given, detected);
+    }
+
+    /// <summary>
     /// Whether a media type is one a browser runs or renders as a document (HTML, XML and its families such as SVG, scripts). A stored file never
     /// carries one: a page that serves a file with its stored type would otherwise run the content in the page's own origin.
     /// </summary>

@@ -464,7 +464,8 @@ internal static class AuditWriter
         string? entityName,
         string? entityKey,
         string? reasonText,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool companyIndependent = false)
     {
         if (model.AuditTable is not { } table)
             return null;
@@ -472,7 +473,8 @@ internal static class AuditWriter
         var now = model.TimeProvider.GetUtcNow();
         var occurredAtUtc = WholeMicroseconds(now);
         var tenantId = context?.TenantId ?? Guid.Empty;
-        var companyId = model.CompanyMode ? context?.CurrentCompanyId : null;
+        // An entry about a whole table (a raw write) belongs to no company: a reader of another company must find it too.
+        var companyId = model.CompanyMode && !companyIndependent ? context?.CurrentCompanyId : null;
         var actor = AuditEntryBuilder.ActorOf(context, systemReason);
         var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
         var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);

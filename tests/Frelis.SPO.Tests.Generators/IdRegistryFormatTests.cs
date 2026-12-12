@@ -93,6 +93,41 @@ public sealed class IdRegistryFormatTests
     }
 
     [Fact]
+    public void ARecordOfAnOlderFileHasNoRootAssemblyAndIsWrittenWithoutOne()
+    {
+        // Version 1 files written before the key existed still read; the record belongs to no assembly and is written back unchanged.
+        var text = Canonical(Customer, Rating);
+
+        var records = IdRegistryReader.Read(text).Registry!.Records.Items;
+
+        Assert.Null(Assert.IsType<FieldIdRecord>(records[1]).RootAssembly);
+        Assert.Equal(text, Written([.. records]));
+    }
+
+    [Fact]
+    public void TheRootAssemblyOfAFieldRecordRoundTripsRightBehindTheRoot()
+    {
+        var attributed =
+            "{\"kind\":\"field\",\"owner\":\"App.Customer\",\"root\":\"App.Customer\",\"rootAssembly\":\"App\",\"number\":3,\"name\":\"Rating\",\"status\":\"active\",\"retired\":null}";
+        var text = Canonical(Customer, attributed);
+
+        var records = IdRegistryReader.Read(text).Registry!.Records.Items;
+
+        Assert.Equal(new FieldIdRecord("App.Customer", "App.Customer", 3, "Rating", IdRecordStatus.Active, null, "App"), records[1]);
+        Assert.Equal(text, Written([.. records]));
+    }
+
+    [Fact]
+    public void AnEmptyRootAssemblyIsMalformed()
+    {
+        var read = IdRegistryReader.Read(Canonical(
+            "{\"kind\":\"field\",\"owner\":\"C\",\"root\":\"C\",\"rootAssembly\":\"\",\"number\":1,\"name\":\"N\",\"status\":\"active\"}"));
+
+        Assert.True(read.IsMalformed);
+        Assert.Equal("Value", read.Reason);
+    }
+
+    [Fact]
     public void EscapedQuotesAndBackslashesRoundTrip()
     {
         // A class name a hand edit could produce: a quote and a backslash inside a JSON string.

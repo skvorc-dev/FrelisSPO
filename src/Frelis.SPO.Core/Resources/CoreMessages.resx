@@ -721,6 +721,9 @@
   <data name="RawWriteTablesRequired" xml:space="preserve">
     <value>Raw SQL write refused (SPO1383): this model has audited tables ({0}) and the statement could change any of them. Name the tables it changes in SpoSqlWriteOptions.Tables; if one is audited, also set AcceptUnaudited with a Reason. Nothing was written.</value>
   </data>
+  <data name="RawWriteTablesTooMany" xml:space="preserve">
+    <value>Raw SQL write refused (SPO1383): the {0} tables it names are too many to be recorded whole in one audit entry (limit of the reason: {1} characters). Split the statement or name fewer tables. Nothing was written.</value>
+  </data>
   <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
     <value>An accepted unaudited raw SQL write needs a reason in SpoSqlWriteOptions.Reason (SPO1383): it is recorded in the RawWrite audit entry. Never put a value in it. Nothing was written.</value>
   </data>

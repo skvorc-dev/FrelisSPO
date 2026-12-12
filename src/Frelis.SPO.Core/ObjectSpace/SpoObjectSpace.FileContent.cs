@@ -360,9 +360,11 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             return;
         foreach (var (file, staged, store, locator) in placed)
         {
-            file.SpoSetContent(staged.Size, staged.Sha256, store);
+            file.SpoSetContent(staged.Size, staged.Sha256, store, staged.MimeType);
             if (locator is { } own)
                 file.SpoSetLocator(own);
+            else
+                file.SpoClearLocator(); // a retry in a database store: the content lies under the file's id
         }
     }
 

@@ -95,6 +95,8 @@ public partial class XaPlain : SPOLiteObject<Guid>
 public partial class XaKeyOrder : SPOLiteObject<int>
 {
     [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(20), SpoDatabaseValue(SpoDatabaseValueOn.Insert)] public string? Mark => GetPropertyValue(nameof(Mark), ref mark);
+    private string? mark;
     [SpoAssociation("XaKeyOrder-Lines")] public partial SpoCollection<XaKeyLine> Lines { get; }
 }
 
@@ -1003,5 +1005,71 @@ public sealed class ServerApplyTests : IDisposable
         var saved = answer.Entries.Single(e => e.Index == 1);
         Assert.Equal(SpoRemoteEntryStatus.Saved, saved.Status);
         Assert.Equal("server", Value(saved.Row!, XaKeyOrder.SpoMetadata, nameof(XaKeyOrder.Code)));
+    }
+
+    // Orders the database marks "hidden" (a trigger, after the commit's own check of the reference) are not readable for the caller; their lines are.
+    private sealed class HideMarkedOrders : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Read && type.ClrName == XaKeyOrder.SpoMetadata.ClrName
+                ? SpoFilter.FromLambda<XaKeyOrder>(x => x.Mark != "hidden")
+                : null;
+    }
+
+    [Fact]
+    public void ALocalNewGeneratedKeyTargetUnderAReadFilterIsReferenced()
+    {
+        var model = new SpoModelBuilder().AddModule<XaKeyModule>().UseQueryFilter(new HideMarkedOrders()).Build(new SqliteProvider());
+        using var client = model.OpenObjectSpace(db.ConnectionString);
+        var order = client.CreateObject<XaKeyOrder>();
+        order.Code = "order";
+        var line = client.CreateObject<XaKeyLine>();
+        line.Order = order;
+        client.CommitChanges();
+        Assert.Same(order, line.Order);
+    }
+
+    [Fact]
+    public async Task AVisibleGeneratedKeyTargetUnderAReadFilterIsReferenced()
+    {
+        var model = new SpoModelBuilder().AddModule<XaKeyModule>().UseQueryFilter(new HideMarkedOrders()).Build(new SqliteProvider());
+        var clientModel = new SpoModelBuilder().AddModule<XaKeyModule>().Define().BindRemote();
+        await using var client = await SpoObjectSpace.OpenRemoteAsync(true, clientModel, new ApplyingRemote(() => Server(model)), [], null, false, default);
+        var order = client.CreateObject<XaKeyOrder>();
+        order.Code = "order";
+        var line = client.CreateObject<XaKeyLine>();
+        line.Order = order;
+
+        await client.CommitChangesAsync();
+
+        Assert.Same(order, line.Order);
+    }
+
+    [Fact]
+    public async Task AVisibleRowThatReferencesAHiddenGeneratedKeyTargetDoesNotKeepTheDetachedTarget()
+    {
+        var model = new SpoModelBuilder().AddModule<XaKeyModule>().UseQueryFilter(new HideMarkedOrders()).Build(new SqliteProvider());
+        using (Server(model)) { }
+        db.Execute("""
+            CREATE TRIGGER "xa_order_mark" AFTER INSERT ON "XaKeyOrder" BEGIN
+                UPDATE "XaKeyOrder" SET "Mark" = 'hidden' WHERE "Id" = new."Id";
+            END
+            """);
+        var clientModel = new SpoModelBuilder().AddModule<XaKeyModule>().Define().BindRemote();
+        SpoRemoteCommitAnswer? result = null;
+        await using var client = await SpoObjectSpace.OpenRemoteAsync(true, clientModel, new ApplyingRemote(() => Server(model), a => result = a), [], null, false, default);
+        var order = client.CreateObject<XaKeyOrder>();
+        order.Code = "order";
+        var line = client.CreateObject<XaKeyLine>();
+        line.Order = order;
+
+        await client.CommitChangesAsync();
+
+        Assert.Equal(SpoRemoteEntryStatus.SavedHidden, result!.Entries.Single(e => e.Index == 0).Status);
+        Assert.Equal(SpoRemoteEntryStatus.Saved, result.Entries.Single(e => e.Index == 1).Status);
+        Assert.True(line.Id > 0);
+        Assert.Equal(0, order.Id);
+        Assert.Null(line.Order);
+        Assert.False(client.IsModified);
     }
 }

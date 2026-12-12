@@ -7,6 +7,10 @@ Python standard library only. Subcommands:
       Print, one per line, the scenario classes in which FrankenSPO's median is slower than EF Core's.
       The workflow reruns exactly these classes once.
 
+  crashed RESULTS_DIR
+      Print, one per line, the scenario classes with a benchmark that has no median (it crashed or never ran).
+      The workflow reruns exactly these classes once, and the gate fails if the crash stays.
+
   compare --first RESULTS_DIR [--rerun RESULTS_DIR] [--summary FILE] [--scenarios standard|lob|all]
           [--hand-written-limit RATIO] [--reference-only | --report-only] [--title TEXT --note TEXT]
       Compare the medians, write a Markdown ratio table (to FILE, for example $GITHUB_STEP_SUMMARY, and to stdout)
@@ -94,32 +98,77 @@ class Row:
     message: str
 
 
-def load_cases(results_dir: str | Path) -> dict[tuple[str, str], Case]:
-    """Read every BenchmarkDotNet JSON report under results_dir."""
+def _read_reports(results_dir: str | Path) -> list[tuple[Path, list[dict]]]:
     root = Path(results_dir)
     if not root.is_dir():
         raise GateError(f"results directory '{root}' does not exist")
     files = sorted(root.rglob("*-report*.json"))
     if not files:
         raise GateError(f"no BenchmarkDotNet JSON report (*-report*.json) found under '{root}'")
-
-    cases: dict[tuple[str, str], Case] = {}
+    reports = []
     for path in files:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             benchmarks = data["Benchmarks"]
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise GateError(f"cannot read report '{path.name}': {error}") from error
+        reports.append((path, benchmarks))
+    return reports
+
+
+def _median_of(benchmark: dict) -> float | None:
+    """The median in nanoseconds, or None when BenchmarkDotNet recorded no statistics (the case crashed or never ran)."""
+    statistics = benchmark.get("Statistics")
+    if not isinstance(statistics, dict) or statistics.get("Median") is None:
+        return None
+    return float(statistics["Median"])
+
+
+def crashed_cases(results_dir: str | Path) -> list[tuple[str, str, str, str]]:
+    """(scenario, method, parameters, report file) of every benchmark that has no median in the reports."""
+    crashed = []
+    for path, benchmarks in _read_reports(results_dir):
+        for benchmark in benchmarks:
+            try:
+                if _median_of(benchmark) is None:
+                    crashed.append((benchmark["Type"], benchmark["Method"], benchmark.get("Parameters") or "", path.name))
+            except (KeyError, TypeError, ValueError) as error:
+                raise GateError(f"report '{path.name}' has a malformed benchmark entry: {error}") from error
+    return crashed
+
+
+def crashed_scenarios(results_dir: str | Path) -> list[str]:
+    """The scenario classes with at least one crashed benchmark, without duplicates."""
+    return sorted({scenario for scenario, _, _, _ in crashed_cases(results_dir)})
+
+
+def load_cases(results_dir: str | Path) -> dict[tuple[str, str], Case]:
+    """Read every BenchmarkDotNet JSON report under results_dir; a crashed benchmark fails with its name."""
+    crashed = crashed_cases(results_dir)
+    if crashed:
+        lines = [
+            f"  {scenario}.{method}" + (f" ({parameters})" if parameters else "") + f" in '{report}'"
+            for scenario, method, parameters, report in crashed
+        ]
+        raise GateError(
+            f"{len(crashed)} benchmark(s) crashed and have no result (not a slowdown, nothing was skipped):\n"
+            + "\n".join(lines)
+            + "\nThe cause is in the BenchmarkDotNet log (<Type>.log and the *.log files beside the reports); "
+            "the workflow uploads them as the 'benchmark-results' artifact."
+        )
+
+    cases: dict[tuple[str, str], Case] = {}
+    for path, benchmarks in _read_reports(results_dir):
         for benchmark in benchmarks:
             try:
                 scenario = benchmark["Type"]
                 method = benchmark["Method"]
                 parameters = benchmark.get("Parameters") or ""
-                median = float(benchmark["Statistics"]["Median"])
+                median = _median_of(benchmark)
             except (KeyError, TypeError, ValueError) as error:
-                raise GateError(f"report '{path.name}' has a benchmark without a median: {error}") from error
+                raise GateError(f"report '{path.name}' has a malformed benchmark entry: {error}") from error
             case = cases.setdefault((scenario, parameters), Case(scenario, parameters))
-            case.medians[method] = median
+            case.medians[method] = float(median)
     return cases
 
 
@@ -294,6 +343,12 @@ def command_slower(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_crashed(args: argparse.Namespace) -> int:
+    for scenario in crashed_scenarios(args.results):
+        print(scenario)
+    return 0
+
+
 def command_compare(args: argparse.Namespace) -> int:
     first = load_cases(args.first)
     rerun = None
@@ -318,6 +373,10 @@ def build_parser() -> argparse.ArgumentParser:
     slower.add_argument("results")
     slower.add_argument("--scenarios", choices=sorted(SCENARIO_SETS), default="standard")
     slower.set_defaults(handler=command_slower)
+
+    crashed = sub.add_parser("crashed", help="list scenario classes with a benchmark that crashed (no median)")
+    crashed.add_argument("results")
+    crashed.set_defaults(handler=command_crashed)
 
     compare = sub.add_parser("compare", help="compare medians, write the ratio table, fail on a real slowdown")
     compare.add_argument("--first", required=True, help="directory with the first run's JSON reports")

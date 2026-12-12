@@ -17,6 +17,8 @@ public sealed class SynchronizeRegistryCodeFixTests
     private const string Date = "2031-02-03";
     private static readonly DateTimeOffset Today = new(2031, 2, 3, 10, 0, 0, TimeSpan.Zero);
 
+    private static FieldIdRecord Attributed(FieldIdRecord record) => record with { RootAssembly = AssemblyName };
+
     [Theory]
     [InlineData("SPO0194")]
     [InlineData("SPO0195")]
@@ -56,11 +58,11 @@ public sealed class SynchronizeRegistryCodeFixTests
 
         var result = (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString();
         Assert.Equal(IdRegistryWriter.Write([
-            retired, item, existing, outside,
-            removedField with { Status = IdRecordStatus.Retired, RetiredOn = Date },
+            retired with { RootAssembly = AssemblyName }, item, existing with { RootAssembly = AssemblyName }, outside,
+            removedField with { Status = IdRecordStatus.Retired, RetiredOn = Date, RootAssembly = AssemblyName },
             removedEntity with { Status = IdRecordStatus.Retired },
             new EntityIdRecord(NewId, "Demo.TemplateEntity", AssemblyName, IdRecordStatus.Active, Date),
-            new FieldIdRecord("Demo.TemplateEntity", "Demo.TemplateEntity", 1, "Added", IdRecordStatus.Active, null),
+            new FieldIdRecord("Demo.TemplateEntity", "Demo.TemplateEntity", 1, "Added", IdRecordStatus.Active, null, AssemblyName),
         ]), result);
         Assert.Equal(8, result.Split('\n').Count(static line => line.StartsWith("{\"kind\"", StringComparison.Ordinal)));
         Assert.False(IdRegistryReader.Read(result).IsMalformed);
@@ -79,7 +81,7 @@ public sealed class SynchronizeRegistryCodeFixTests
         Assert.Equal(RegistryPath, diagnostic.Location.GetLineSpan().Path);
         var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), registry, diagnostic));
         var changed = await ApplyAsync(action);
-        Assert.Equal(IdRegistryWriter.Write([entity with { Status = IdRecordStatus.Retired }, field with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
+        Assert.Equal(IdRegistryWriter.Write([entity with { Status = IdRecordStatus.Retired }, field with { Status = IdRecordStatus.Retired, RetiredOn = Date, RootAssembly = AssemblyName }]),
             (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
 
@@ -105,7 +107,7 @@ public sealed class SynchronizeRegistryCodeFixTests
         var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
         var changed = await ApplyAsync(action);
 
-        Assert.Equal(IdRegistryWriter.Write([item, stays, mistyped]), (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+        Assert.Equal(IdRegistryWriter.Write([item, Attributed(stays), Attributed(mistyped)]), (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
 
     [Fact]
@@ -129,7 +131,7 @@ public sealed class SynchronizeRegistryCodeFixTests
         var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
         var changed = await ApplyAsync(action);
 
-        Assert.Equal(IdRegistryWriter.Write([item, stays]), (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+        Assert.Equal(IdRegistryWriter.Write([item, Attributed(stays)]), (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
 
     [Fact]
@@ -166,7 +168,7 @@ public sealed class SynchronizeRegistryCodeFixTests
         var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
         var changed = await ApplyAsync(action);
 
-        Assert.Equal(IdRegistryWriter.Write([item, stays, platform, removed with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
+        Assert.Equal(IdRegistryWriter.Write([item, Attributed(stays), Attributed(platform), Attributed(removed) with { Status = IdRecordStatus.Retired, RetiredOn = Date }]),
             (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
 
@@ -207,6 +209,38 @@ public sealed class SynchronizeRegistryCodeFixTests
         var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
         var changed = await ApplyAsync(action);
 
-        Assert.Equal(IdRegistryWriter.Write([item, stays]), (await changed.GetAdditionalDocument(secondRegistry.Id)!.GetTextAsync()).ToString());
+        Assert.Equal(IdRegistryWriter.Write([item, Attributed(stays)]), (await changed.GetAdditionalDocument(secondRegistry.Id)!.GetTextAsync()).ToString());
+    }
+
+    [Fact]
+    public async Task SynchronizeFillsInTheRootAssemblyWhereOneAssemblyOwnsTheRootAndLeavesAnAmbiguousRecord()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            namespace Demo;
+            [SpoEntity("{{ExistingId}}")]
+            public partial class Kept : SPOBaseObject
+            {
+                [SpoField(1)] public int Stays { get => field; set => SetPropertyValue(nameof(Stays), ref field, value); }
+            }
+            """);
+        var item = new EntityIdRecord(ExistingId, "Demo.Kept", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        var gone = new EntityIdRecord(GoneId, "Demo.Gone", AssemblyName, IdRecordStatus.Active, "2026-01-01");
+        // Two assemblies register Demo.Twin, so its older record cannot be attributed.
+        var twinA = new EntityIdRecord(RetiredId, "Demo.Twin", "Other", IdRecordStatus.Active, null);
+        var twinB = new EntityIdRecord(NewId, "Demo.Twin", "External", IdRecordStatus.Active, null);
+        var stays = new FieldIdRecord("Demo.Kept", "Demo.Kept", 1, "Stays", IdRecordStatus.Active, null);
+        var old = new FieldIdRecord("Demo.Kept", "Demo.Kept", 2, "Former", IdRecordStatus.Retired, "2026-01-01");
+        var twin = new FieldIdRecord("Demo.Twin", "Demo.Twin", 1, "Code", IdRecordStatus.Active, null);
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json",
+            SourceText.From(IdRegistryWriter.Write([item, gone, twinA, twinB, stays, old, twin])), filePath: RegistryPath);
+        var original = registry.Project.GetDocument(document.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(static diagnostic => diagnostic.Id == "SPO0196");
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        Assert.Equal(IdRegistryWriter.Write([item, gone with { Status = IdRecordStatus.Retired }, twinA, twinB,
+            stays with { RootAssembly = AssemblyName }, old with { RootAssembly = AssemblyName }, twin]),
+            (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
 }

@@ -225,6 +225,9 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     public JsonKeyList? KeyInJson(SchemaColumn column, IReadOnlyList<object> stored)
     {
         var values = stored.Select(static v => v is Data.SqlServerBound bound ? bound.Value : v).ToList();
+        // A column mapped to an existing type: only the physical forms OPENJSON reads back exactly (see ExistingListType).
+        if (column.ExistingStorage is { } existing && !ExistingListCarried(column, existing))
+            return null;
         var longest = 0;
         var json = JsonKeyList.Write(values, (writer, value) =>
         {
@@ -234,6 +237,13 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
                     writer.WriteBooleanValue(flag);
                     return true;
                 case int number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                // The physical value of a mapped smallint or tinyint column.
+                case short number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                case byte number:
                     writer.WriteNumberValue(number);
                     return true;
                 case long number:
@@ -267,25 +277,48 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         });
         if (json is null || ElementType(column, longest) is not { } type)
             return null;
-        // Card P1.F23.4: the text of a Guid list holds stored forms, so the log is told the model's values.
-        if (column.StorageType == SpoStorageType.Guid && Core.Diagnostics.ValueMarks.Enabled)
+        // Card P1.F23.4: the text of a Guid list holds stored forms, so the log is told the model's values (a text-mapped Guid is already its text).
+        if (column.StorageType == SpoStorageType.Guid && Core.Diagnostics.ValueMarks.Enabled && values.TrueForAll(static v => v is Guid))
             json = (string)Core.Diagnostics.ValueMarks.Typed(json, values.ConvertAll(v => (object)ModelGuid((Guid)v)));
         var padded = IgnoresTrailingPadding(column);
-        // The element of a column with a culture collation takes the column's: two implicit collations would conflict.
-        var element = SqlServerCollations.IsCollated(column) ? "[spo_value] COLLATE " + SqlServerCollations.Of(column) : "[spo_value]";
+        // The element of a column with a culture collation takes the column's: two implicit collations would conflict. A Guid kept as text
+        // accepts any collation of the column (the converter needs the canonical text, so case never tells values apart): its element takes the
+        // database's, an explicit label that wins over the column's implicit one, so the comparison never fails on a collation conflict.
+        var explicitCollation = SqlServerCollations.IsCollated(column) ? "COLLATE " + SqlServerCollations.Of(column)
+            : column.ExistingStorage is not null && column.StorageType == SpoStorageType.Guid ? "COLLATE DATABASE_DEFAULT" : null;
+        var element = explicitCollation is null ? "[spo_value]" : "[spo_value] " + explicitCollation;
         return new JsonKeyList(json, (name, marker) =>
         {
             var list = $"OPENJSON({marker}) WITH ([spo_value] {type} '$')";
             // Text and binary: = alone ignores trailing padding, so the byte lengths are compared too, as for one parameter per value.
-            return padded
-                ? $"EXISTS (SELECT 1 FROM {list} WHERE {name} = {element} AND DATALENGTH({name}) = DATALENGTH([spo_value]))"
-                : $"{name} IN (SELECT [spo_value] FROM {list})";
+            if (padded)
+                return $"EXISTS (SELECT 1 FROM {list} WHERE {name} = {element} AND DATALENGTH({name}) = DATALENGTH([spo_value]))";
+            return explicitCollation is null
+                ? $"{name} IN (SELECT [spo_value] FROM {list})"
+                : $"EXISTS (SELECT 1 FROM {list} WHERE {name} = {element})";
         });
     }
 
+    // A column mapped to an existing type goes as JSON where OPENJSON reads the physical value back exactly: integers (the element is as wide as
+    // the model's type, never narrower than a value the query holds, so a value outside a narrow column matches nothing), exact decimals, text
+    // (a Guid kept as text, 36 characters) and datetime2 of at most microseconds, which the text form of the elements carries. A datetime
+    // rounds to 3.33 ms and a datetimeoffset keeps an offset: those stay one parameter per value.
+    private static bool ExistingListCarried(SchemaColumn column, ExistingColumnStorage storage) => storage.Kind switch
+    {
+        ExistingColumnKind.Byte or ExistingColumnKind.Int16 or ExistingColumnKind.Int32 or ExistingColumnKind.Int64 => true,
+        ExistingColumnKind.Decimal => column.Precision is not null,
+        ExistingColumnKind.BoundedText or ExistingColumnKind.FixedText => true,
+        ExistingColumnKind.Timestamp => storage.Size is null or <= 6,
+        _ => false,
+    };
+
     private static string? ElementType(SchemaColumn column, int longest)
     {
-        if (column.EnumFormat.IsText() || column.StorageType == SpoStorageType.String)
+        // A mapped column: its physical form decides, not the model's type. Integers are read as bigint, which holds every value the
+        // query has; the comparison widens the narrow column, so a value outside its range simply finds no row.
+        if (column.ExistingStorage?.Kind is ExistingColumnKind.Byte or ExistingColumnKind.Int16 or ExistingColumnKind.Int32 or ExistingColumnKind.Int64)
+            return "bigint";
+        if (column.EnumFormat.IsText() || column.StorageType == SpoStorageType.String || column.ExistingStorage?.Kind is ExistingColumnKind.BoundedText or ExistingColumnKind.FixedText)
             return longest <= 4000 ? "nvarchar(4000)" : "nvarchar(max)";
         return column.StorageType switch
         {

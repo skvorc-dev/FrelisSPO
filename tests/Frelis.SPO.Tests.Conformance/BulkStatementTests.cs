@@ -385,6 +385,37 @@ public abstract class BulkStatementTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(1, sink.Calls); // once for the block
     }
 
+    // Card P1.CR.18: the block committed, then an acceptance callback (a CollectionChanged handler) threw: the change stands and the sinks must still hear of it.
+    [ConformanceFact]
+    public void AThrowingCollectionHandlerBehindTheBlockCommitDoesNotKeepTheSinksFromHearing()
+    {
+        var (factory, sink) = SinkFactory();
+        using var owned = factory;
+        using (var seed = factory.CreateObjectSpace())
+        {
+            var owner = seed.CreateObject<BkOwner>(1);
+            owner.Name = "o";
+            seed.CreateObject<BkPart>(1).Owner = owner;
+            seed.CommitChanges();
+        }
+        using var space = factory.CreateObjectSpace();
+        var loaded = space.GetObjectByKey<BkOwner>(1)!;
+        var part = loaded.Parts.Single();
+        loaded.Parts.CollectionChanged += (_, _) => throw new InvalidOperationException("observer");
+
+        var thrown = Record.Exception(() => space.ExecuteInTransaction(_ =>
+        {
+            space.Query<BkRole>().ExecuteUpdate(s => s.Set(x => x.Name, "root"));
+            space.Delete(part);
+            space.CommitChanges(); // written into the block's layer; the child leaves its collection when the block commits
+        }));
+        Assert.True(thrown is not null, "parts " + loaded.Parts.Count);
+
+        using var read = factory.CreateObjectSpace();
+        Assert.Equal("root", read.Query<BkRole>().Single().Name);
+        Assert.Equal(1, sink.Calls);
+    }
+
     [ConformanceFact]
     public void ABulkChangeInsideABlockThatRollsBackTellsNoSink()
     {

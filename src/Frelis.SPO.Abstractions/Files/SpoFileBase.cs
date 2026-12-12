@@ -49,6 +49,16 @@ public abstract partial class SpoFileBase : SPOBaseObject
     [SpoField(13), SpoColumn("spo_content_id"), SpoAuditExclude, SpoExportExclude, EditorBrowsable(EditorBrowsableState.Never)]
     protected Guid? ContentId { get => field; set => SetPropertyValue(nameof(ContentId), ref field, value); }
 
+    /// <summary>The type the content's bytes were detected as at intake; set by FrankenSPO. This property is reserved for generated persistence code.</summary>
+    /// <remarks>
+    /// <see cref="MimeType"/> may later be edited only within this type's family (card P1.AUD.F10b). A row from before the column has none,
+    /// and then <see cref="MimeType"/> may only be set to <c>application/octet-stream</c>.
+    /// </remarks>
+    [SpoField(14), SpoMaxLength(127), SpoColumn("spo_detected_type"), SpoAuditExclude, SpoExportExclude, EditorBrowsable(EditorBrowsableState.Never)]
+    protected string? DetectedType { get => field; set => SetPropertyValue(nameof(DetectedType), ref field, value); }
+
+    internal string? StoredDetectedType => DetectedType;
+
     internal Guid StoredContentId => ContentId ?? Id;
 
     internal string? SuppliedFileProtectionField =>
@@ -57,16 +67,45 @@ public abstract partial class SpoFileBase : SPOBaseObject
     // The locator FrankenSPO gave this attempt's copy of the content in a store outside the database (card P1.CR.13); a commit accepts it and no other.
     internal Guid? SpoLocatorStamp { get; private set; }
 
+    // The stamp is set first so a notification raised by the setter already sees an accepted value. A failure before the locator is stored (a
+    // PropertyChanging handler) gives the previous stamp back, so the attempt can be repeated; one after it keeps the new stamp (card P1.CR.19).
     internal void SpoSetLocator(Guid locator)
     {
+        var previous = SpoLocatorStamp;
         SpoLocatorStamp = locator;
-        ContentId = locator;
+        try
+        {
+            ContentId = locator;
+        }
+        catch when (ContentId != locator)
+        {
+            SpoLocatorStamp = previous;
+            throw;
+        }
+    }
+
+    // A retry that places the content in the database: the locator an earlier attempt gave is dropped, for the content is read under the file's id.
+    internal void SpoClearLocator()
+    {
+        if (SpoLocatorStamp is null)
+            return;
+        var previous = SpoLocatorStamp;
+        SpoLocatorStamp = null;
+        try
+        {
+            ContentId = null;
+        }
+        catch when (ContentId is not null)
+        {
+            SpoLocatorStamp = previous;
+            throw;
+        }
     }
 
     // What FrankenSPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
     internal (Guid Type, string Id, int Field)? SpoOwnerStamp { get; private set; }
 
-    internal (long Size, byte[] Sha256, string Store)? SpoContentStamp { get; private set; }
+    internal (long Size, byte[] Sha256, string Store, string? Detected)? SpoContentStamp { get; private set; }
 
     // The system write of the owner columns.
     internal void SpoSetOwner(Guid type, string id, int field)
@@ -76,9 +115,9 @@ public abstract partial class SpoFileBase : SPOBaseObject
     }
 
     // The system write of what describes the content; content itself comes with card P1.F5d.2.
-    internal void SpoSetContent(long size, byte[] sha256, string store)
+    internal void SpoSetContent(long size, byte[] sha256, string store, string? detected = null)
     {
-        SpoContentStamp = (size, sha256, store);
-        (Size, Sha256, Store) = (size, sha256, store);
+        SpoContentStamp = (size, sha256, store, detected);
+        (Size, Sha256, Store, DetectedType) = (size, sha256, store, detected);
     }
 }

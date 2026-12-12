@@ -117,6 +117,43 @@ internal sealed partial class SpoObjectSpace
             throw KeyPendingNotSaved(other, end);
     }
 
+    // A remote commit's new object whose row the caller may not read leaves this ObjectSpace without ever receiving its Id (0), while the stored foreign
+    // key of a visible row that refers to it is not. That reference now reads as it does after a load, where a row the caller cannot read is null: it is
+    // cleared through the system path (no change bit, no hook, as the server's own values are applied), and the referrer stays unmodified unless it was.
+    private void ForgetHiddenReferences(List<SPOLiteObject> gone)
+    {
+        foreach (var tracked in map.Values)
+        {
+            var (info, entity) = (tracked.Info, tracked.Entity);
+            if (tracked.Forgotten)
+                continue;
+            foreach (var association in info.Metadata.Associations)
+            {
+                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers.Count != 1
+                    || HeldTarget(association, entity) is not { } held || !gone.Exists(g => ReferenceEquals(g, held)))
+                    continue;
+                var column = info.FindColumnByNumber(association.ForeignKeyFieldNumbers[0]);
+                if (column < 0)
+                    continue;
+                var clean = !entity.SpoHasChanges;
+                entity.SpoBeginLoading();
+                try
+                {
+                    if (info.Slots(entity)[column] is var slot and >= 0)
+                        entity.SpoNoteWrite(slot);
+                    SetStored(info, entity, column, null);
+                }
+                finally
+                {
+                    entity.SpoAbortLoading();
+                }
+                entity.SpoRaisePropertyChanged(info.PropertyAt(column).ClrName);
+                if (clean)
+                    entity.SpoAcceptChanges();
+            }
+        }
+    }
+
     private bool IsInsertedByThisCommit(SPOLiteObject target) =>
         TryRecord(InfoFor(target.GetType()), target, out var record) && record.IsNew && !record.SkipsDatabase && !record.Forgotten;
 

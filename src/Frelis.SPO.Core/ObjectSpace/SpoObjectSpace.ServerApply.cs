@@ -98,6 +98,8 @@ internal sealed partial class SpoObjectSpace
         public Func<ServerAccepted, CancellationToken, ValueTask>? PreCommit { get; } = preCommit;
         public HashSet<Tracked> Inserted { get; } = new(ReferenceEqualityComparer.Instance);
         public SpoRemoteCommitAnswer? Answer { get; set; }
+        // Set where the commit starts to write the files' content: a cancellation before it has cost the server no write.
+        public bool StagedOut { get; set; }
     }
 
     private ServerApplyRun? serverApply;
@@ -112,9 +114,10 @@ internal sealed partial class SpoObjectSpace
     /// <param name="set">The change set.</param>
     /// <param name="preCommit">Called inside the commit's transaction, after the writes and before it commits, with the accepted entries; not called when nothing is written.</param>
     /// <param name="ct">Cancels the call; the commit itself is not cancelled once it commits (D-29).</param>
+    /// <param name="maxFailedCommitsPerUpload">How many commits that used an upload may fail for good before the upload is consumed (card P1.AUD.F11b).</param>
     /// <returns>One answer per entry by index, and the rows server hooks created, wire-ready and filtered by the caller's read access.</returns>
     internal async ValueTask<SpoRemoteCommitAnswer> ApplyChangeSetAsync(bool async, SpoChangeSet set, Func<ServerAccepted, CancellationToken, ValueTask>? preCommit,
-        CancellationToken ct)
+        CancellationToken ct, int maxFailedCommitsPerUpload = 3)
     {
         ArgumentNullException.ThrowIfNull(set);
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -130,6 +133,8 @@ internal sealed partial class SpoObjectSpace
 
         // 1. The whole set is checked before any object is touched and before any database call.
         var entries = CheckChangeSet(set);
+        List<Guid>? used = null; // the uploads taken out of their tables by this attempt
+        ServerApplyRun? attempt = null;
         try
         {
             // 2. Every saved row an entry names is read by key under the caller's read filters; the versions are compared.
@@ -137,7 +142,10 @@ internal sealed partial class SpoObjectSpace
             // Card P1.F5d.10: each upload the set names is taken out of its tables, if this caller may claim it.
             foreach (var entry in entries)
                 if (entry.Change is SpoChangeInsert { Upload: { } upload })
+                {
                     entry.Content = await OpenUploadAsync(entry.Info, upload, ct);
+                    (used ??= []).Add(upload);
+                }
             CheckFrozenSeries(entries);
 
             // 3. The baseline of the server changes: from here on every real slot write of these objects is recorded, sink or no sink.
@@ -161,9 +169,18 @@ internal sealed partial class SpoObjectSpace
                     KeepServerSetBits(entry, tracked);
 
             // 5. The ordinary commit; the answer and the callback run inside its transaction (BeforeServerApplyCommitAsync).
-            serverApply = run;
+            serverApply = attempt = run;
             await SaveCoreAsync(async, ct);
             return run.Answer ?? Unchanged(entries);
+        }
+        // Card P1.AUD.F11b: an attempt that took an upload's content out and failed for good counts against the upload, so one upload cannot make
+        // the server write and delete its content again and again. The outcome of an uncertain commit is unknown, and a cancellation before the
+        // stage-out cost nothing; neither counts.
+        catch (Exception failure) when (used is not null && failure is not SpoCommitUncertainException
+            && (!IsCancellation(failure) || attempt?.StagedOut == true))
+        {
+            await CountFailedUploadCommitsAsync(used, maxFailedCommitsPerUpload);
+            throw;
         }
         finally
         {

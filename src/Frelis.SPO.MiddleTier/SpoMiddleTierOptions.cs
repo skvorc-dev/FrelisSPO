@@ -41,6 +41,7 @@ public sealed class SpoMiddleTierOptions
     private int maxFileTransfersPerUser = 4;
     private long maxUploadBytes = 128L * 1024 * 1024;
     private int maxPendingUploadsPerUser = 100;
+    private int maxFailedCommitsPerUpload = 3;
     private long maxPendingUploadBytesPerUser = 512L * 1024 * 1024;
 
     /// <summary>Makes an entity reachable for the given operations.</summary>
@@ -343,6 +344,23 @@ public sealed class SpoMiddleTierOptions
     {
         get => maxPendingUploadBytesPerUser;
         set => maxPendingUploadBytesPerUser = Positive(value);
+    }
+
+    /// <summary>
+    /// The most commits that use one upload and fail for good before the server consumes the upload (its row and staged bytes are deleted) and a
+    /// later commit that names it is answered like an upload that is not there; 3 by default.
+    /// </summary>
+    /// <remarks>
+    /// Without it, a caller could make the server read, stage and delete the content of one upload again and again until the upload expires.
+    /// A commit that fails after its upload was taken out counts; a commit whose outcome is uncertain, one that is cancelled before the
+    /// content is written, and one that succeeds do not. The count is kept outside the failed transaction. Commits that fail at the same
+    /// time may be counted as one.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">Not positive.</exception>
+    public int MaxFailedCommitsPerUpload
+    {
+        get => maxFailedCommitsPerUpload;
+        set => maxFailedCommitsPerUpload = Positive(value);
     }
 
     // How long an upload can be claimed; configurable with a later card.

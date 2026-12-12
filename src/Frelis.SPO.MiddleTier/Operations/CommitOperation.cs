@@ -33,7 +33,7 @@ namespace Frelis.SPO.MiddleTier.Operations;
 /// discarded before the answer is written and logged at Warning, never committed (D-164 (6), card P1.F26.20). Server-side changes belong in
 /// <c>OnSavingServer</c>.</para>
 /// </remarks>
-internal sealed class CommitOperation(RemoteAllowlist allowlist)
+internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowlist allowlist)
 {
     private static readonly Action<ILogger, Exception?> ServerChangesDiscarded = LoggerMessage.Define(
         LogLevel.Warning, new EventId(3, "ServerChangesDiscarded"),
@@ -73,7 +73,7 @@ internal sealed class CommitOperation(RemoteAllowlist allowlist)
                     collided = true;
                     throw;
                 }
-            }, ct).ConfigureAwait(false);
+            }, ct, options.MaxFailedCommitsPerUpload).ConfigureAwait(false);
         }
         catch (SpoAfterCommitException)
         {

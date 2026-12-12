@@ -327,7 +327,12 @@ internal sealed partial class SpoObjectSpace
             if (!complete || !changed)
                 continue;
             var targetKey = new SpoKeyValue(key);
-            if (map.TryGetValue((target.Identity, targetKey), out var known) && known.IsNew)
+            // A generated-key target created in this commit has no Id yet, so the reference's key (0) finds no record: its held object does.
+            Tracked? known = null;
+            if (model.FindEntity(association.TargetClrType) is { Metadata.KeyGeneratedByDatabase: true } && HeldTarget(association, entity) is { } held
+                && IsKeyPending(held))
+                TryRecord(InfoFor(held.GetType()), held, out known);
+            if ((known is { IsNew: true }) || (map.TryGetValue((target.Identity, targetKey), out known) && known.IsNew))
             {
                 // Created in this commit: no row yet, so the read filter is evaluated in memory, those of the object's own class (with
                 // the classes above it), as a saved row of that class is read through them.

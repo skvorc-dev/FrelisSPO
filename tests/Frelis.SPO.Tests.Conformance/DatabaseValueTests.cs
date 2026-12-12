@@ -222,6 +222,49 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal((100, 102, "fresh"), (first.Doubled, first.Touched, broken.Stamp));
     }
 
+    [ConformanceFact]
+    public void ARolledBackNestedBlockRestoresTheValuesTheOuterBlockReadBackAndACommittedOneKeepsItsOwn()
+    {
+        var model = Items();
+        using var space = Open(model);
+        var item = Item(space, "a", 1);
+        var other = Item(space, "b", 5);
+        space.CommitChanges();
+        var (startDoubled, startTouched) = (item.Doubled, item.Touched);
+
+        space.ExecuteInTransaction(_ =>
+        {
+            item.Number = 10;
+            space.CommitChanges();
+            var (outerDoubled, outerTouched) = (item.Doubled, item.Touched);
+            Assert.Equal(20, outerDoubled);
+
+            Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+            {
+                item.Number = 20;
+                space.CommitChanges();
+                Assert.Equal(40, item.Doubled);
+                throw new InvalidOperationException();
+            }));
+            // The inner block's read-back values are gone; the outer block's own stay.
+            Assert.Equal((outerDoubled, outerTouched), (item.Doubled, item.Touched));
+            Assert.Equal(20, item.Number); // the rolled-back change is pending again, so the outer block's end writes it
+
+            space.ExecuteInTransaction(_ =>
+            {
+                other.Number = 7;
+                space.CommitChanges();
+            });
+            Assert.Equal(14, other.Doubled);
+        });
+
+        Assert.Equal(40, item.Doubled);
+        Assert.NotEqual((startDoubled, startTouched), (item.Doubled, item.Touched));
+        Assert.Equal(14, other.Doubled);
+        using var read = Open(model);
+        Assert.Equal([14, 40], read.Query<DvItem>().ToList().Select(static i => i.Doubled).Order().Select(static d => d!.Value).ToArray());
+    }
+
     private sealed class Sink : ISpoServerChangeSink
     {
         public SpoServerChanges? Last { get; private set; }

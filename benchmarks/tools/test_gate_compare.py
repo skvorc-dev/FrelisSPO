@@ -205,6 +205,33 @@ class GateCompareTests(unittest.TestCase):
         self.assertIn("slower in the first run, rerun shown", out)
         self.assertIn("1.500", out)
 
+    def test_a_crashed_benchmark_fails_naming_the_case_and_the_log(self):
+        write_report(self.first)
+        path = self.first / "results" / "Frelis.SPO.Benchmarks.GetByKeyBenchmarks-report-full.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["Benchmarks"][1]["Statistics"] = None
+        path.write_text(json.dumps(data), encoding="utf-8")
+        code, _, err = self.run_gate()
+        self.assertEqual(1, code)
+        self.assertIn("GetByKeyBenchmarks.EFCore", err)
+        self.assertIn("crashed", err)
+        self.assertIn("BenchmarkDotNet log", err)
+        self.assertNotIn("without a median", err)
+        self.assertIn("GetByKeyBenchmarks.EFCore", self.summary.read_text(encoding="utf-8"))
+
+    def test_the_crashed_command_lists_the_scenario_classes_with_a_crash(self):
+        write_report(self.first)
+        self.assertEqual([], gate.crashed_scenarios(self.first))
+        path = self.first / "results" / "Frelis.SPO.Benchmarks.UpdateBenchmarks-report-full.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for entry in data["Benchmarks"]:
+            entry.pop("Statistics")
+        path.write_text(json.dumps(data), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(0, gate.main(["crashed", str(self.first)]))
+        self.assertEqual("UpdateBenchmarks\n", out.getvalue())
+
     def test_unreadable_results_fail_with_a_clear_message(self):
         code, _, err = self.run_gate()  # first directory does not exist
         self.assertEqual(1, code)

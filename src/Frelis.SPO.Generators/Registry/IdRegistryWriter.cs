@@ -45,7 +45,11 @@ internal static class IdRegistryWriter
         if (byOwner != 0)
             return byOwner;
         var byNumber = field.Number.CompareTo(another.Number);
-        return byNumber != 0 ? byNumber : string.CompareOrdinal(field.Name, another.Name);
+        if (byNumber != 0)
+            return byNumber;
+        var byName = string.CompareOrdinal(field.Name, another.Name);
+        // A record of an older file has no root assembly and sorts first.
+        return byName != 0 ? byName : string.CompareOrdinal(field.RootAssembly, another.RootAssembly);
     }
 
     private static void Write(StringBuilder builder, IdRecord record)
@@ -62,6 +66,7 @@ internal static class IdRegistryWriter
             case FieldIdRecord field:
                 builder.Append("{\"kind\":\"field\",\"owner\":").Append(Text(field.Owner))
                     .Append(",\"root\":").Append(Text(field.Root))
+                    .Append(field.RootAssembly is null ? "" : ",\"rootAssembly\":" + Text(field.RootAssembly))
                     .Append(",\"number\":").Append(field.Number.ToString(CultureInfo.InvariantCulture))
                     .Append(",\"name\":").Append(Text(field.Name))
                     .Append(",\"status\":").Append(Status(field.Status))

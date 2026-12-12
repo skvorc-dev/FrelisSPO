@@ -4,8 +4,13 @@ using NpgsqlTypes;
 
 namespace Frelis.SPO.Provider.PostgreSQL.Data;
 
-internal sealed record PostgreSqlExistingParameter(ExistingColumnStorage Storage, object Value) : IBoundValue
+/// <param name="Storage">The existing column's catalog type, which gives the parameter's type (for a list, the type of its elements).</param>
+/// <param name="Value">The stored value, or for a key list the array of them.</param>
+/// <param name="IsList">Whether <paramref name="Value"/> is an array sent as one PostgreSQL array of the element type.</param>
+internal sealed record PostgreSqlExistingParameter(ExistingColumnStorage Storage, object Value, bool IsList = false) : IBoundValue
 {
+    internal NpgsqlDbType ParameterType => IsList ? TypeOf(Storage) | NpgsqlDbType.Array : TypeOf(Storage);
+
     internal static NpgsqlDbType TypeOf(ExistingColumnStorage storage) => storage.Kind switch
     {
         ExistingColumnKind.Int16 => NpgsqlDbType.Smallint,

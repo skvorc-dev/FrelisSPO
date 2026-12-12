@@ -229,7 +229,8 @@ internal static class AuditReader
         int? skip,
         int? take,
         bool includeValues,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool ignoreReadGate = false)
     {
         var auditTable = model.AuditTable!;
         var valueTable = model.AuditValueTable!;
@@ -250,7 +251,12 @@ internal static class AuditReader
             var entryEntityId = row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.EntityId)] as Guid?;
             EntityMetadata? entityMeta = entryEntityId.HasValue && entityById.TryGetValue(entryEntityId.Value, out var m) ? m : null;
 
-            if (entityMeta is not null && IsEntityDeniedByReadGate(model, entityMeta, context, isSystem))
+            // ignoreReadGate: the history barrier of a raw write (see AuditReconstructor); the caller never hands such entries on.
+            if (!ignoreReadGate && entityMeta is not null && IsEntityDeniedByReadGate(model, entityMeta, context, isSystem))
+                continue;
+            // A raw write entry names several tables under the first audited class: a reader who may not read one of them does not learn it was named.
+            if (!ignoreReadGate && row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Kind)] is { } kindValue && Convert.ToInt32(kindValue, System.Globalization.CultureInfo.InvariantCulture) == (int)SpoAuditKind.RawWrite
+                && row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason)] is string rawReason && IsAnyRawWriteTableDenied(model, rawReason, context, isSystem))
                 continue;
 
             var entryId = (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!;
@@ -278,6 +284,19 @@ internal static class AuditReader
         }
 
         return results;
+    }
+
+    private static bool IsAnyRawWriteTableDenied(SpoModel model, string reason, ISpoExecutionContext? context, bool isSystem)
+    {
+        var tables = AuditEntryBuilder.RawWriteTables(reason);
+        if (tables.Count == 0)
+            return false;
+        foreach (var e in model.Entities)
+        {
+            if (model.FindEntity(e.Id.Value) is { } info && tables.Contains(info.Table.Name, StringComparer.Ordinal) && IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+                return true;
+        }
+        return false;
     }
 
     internal static async ValueTask<IReadOnlyList<SpoAuditReadEntry>> ReadsOfAsync(

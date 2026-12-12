@@ -50,12 +50,16 @@ internal static class UnauditedWriteGuard
                 CoreMessages.RawWriteUnauditedRefused(string.Join(", ", audited.Select(static t => t.Table.Name).Distinct(StringComparer.Ordinal))));
         if (string.IsNullOrWhiteSpace(reason))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.UnauditedWriteRefused, CoreMessages.RawWriteUnauditedNeedsReason());
+        // The entry names the tables whole or the statement does not run: the reason column cuts a longer text, and a table cut from the list would have no barrier.
+        var recorded = targets.Select(static t => t.Table.Name).Distinct(StringComparer.Ordinal).ToList();
+        if (!AuditEntryBuilder.RawWriteTablesFit(recorded))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.UnauditedWriteRefused, CoreMessages.RawWriteTablesTooMany(recorded.Count, AuditTables.ReasonLength));
         return audited;
     }
 
     /// <summary>
     /// Writes the one <see cref="SpoAuditKind.RawWrite"/> entry of an accepted unaudited raw write, in the statement's own <paramref name="transaction"/> so
-    /// both stand or fall together: the tables, the rows affected, a hash of the statement text and the reason; never a value or a key.
+    /// both stand or fall together. The entry is not scoped to the company of the call (it concerns the whole table, so a reader of any company must meet it): the tables, the rows affected, a hash of the statement text and the reason; never a value or a key.
     /// </summary>
     internal static ValueTask<Guid?> RecordRawWriteAsync(
         bool async,
@@ -82,7 +86,8 @@ internal static class UnauditedWriteGuard
             audited[0].Metadata.ClrName,
             null,
             AuditEntryBuilder.RawWriteReason(named.Select(static t => t.Table.Name).Distinct(StringComparer.Ordinal).ToList(), rows, hash, reason),
-            cancellationToken);
+            cancellationToken,
+            companyIndependent: true);
 
     /// <summary>
     /// Refuses with <see cref="SpoObjectSpaceException.UnauditedWriteRefused"/> (<c>SPO1383</c>) when any target entity resolves

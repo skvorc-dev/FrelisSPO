@@ -509,9 +509,17 @@ contracts. A model-created schema uses the configured storage formats. `CreateOr
 - A fixed-width string loses its trailing spaces on read. Write the unpadded value. The physical width is checked before
   a write. String columns also obey the model's declared length and collation, where applicable. SQL Server accepts
   Unicode text. Non-Unicode `varchar` and `char` require a separate request.
+- A lookup value (a comparison or an `IN` list) that is longer than a bounded or fixed-width string column matches no row and is not
+  refused, but a value for a fixed-width column that ends in a space is refused with `SPO1105` however long it is, since the
+  database would otherwise match the padded row.
 - Integer booleans accept 0 and 1. Reads into `int` and writes into a narrower integer type are range-checked. A stored
   value the field cannot represent gives `SPO1036`. A write outside the column's range gives `SPO1506`.
 - Text GUIDs use canonical lowercase hyphenated text. Key comparisons send parameters in the physical column type.
+- A long `Contains` list over a mapped column is one array (PostgreSQL) or one JSON parameter (SQL Server, SQLite) instead of one
+  parameter per value, so it has no length limit; its values are converted to the column's stored type, and a value outside
+  a narrow integer column matches no row and fails nothing. SQL Server keeps one parameter per value (a list over about 2,100
+  values is refused with `SPO1013`) for mapped `datetime`, `datetimeoffset` and `datetime2` with more than microseconds. A text
+  GUID's JSON element takes the database's collation, so a column with another collation never fails on a conflict.
 - PostgreSQL `timestamp without time zone` is read and written as UTC. Convert existing local-time data to UTC first.
   The existing-column conformance suite runs with a non-UTC PostgreSQL session.
   SQL Server `datetimeoffset` is read as a UTC `DateTime` and written at offset zero. `datetime` uses its native

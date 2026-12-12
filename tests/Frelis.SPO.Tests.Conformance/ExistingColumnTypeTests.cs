@@ -319,9 +319,8 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
         int[] outside = [40000, -40000, int.MaxValue];
         Assert.Empty(space.Query<ExistingColumnRecord>().Where(row => outside.Contains(row.Count)).ToList());
         Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => !outside.Contains(row.Count)).Id);
-        // A key list longer than a short one. Only SQLite packs a very long list into one JSON parameter on a mapped column; the others
-        // send one parameter per value, so the list stays under their limit (a longer one is refused, typed, as it was before).
-        var size = Sqlite ? 40_000 : 1_000;
+        // A key list longer than any provider's parameter limit goes as one parameter on a mapped column too (P1.Q.LONGLIST).
+        const int size = 40_000;
         var long40 = Enumerable.Range(40_000, size).Append(32_767).ToList();
         Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => long40.Contains(row.Count)).Id);
         var longOutside = Enumerable.Range(40_000, size).ToList();
@@ -329,6 +328,74 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
         // Total is a 32-bit column on the foreign shapes: a 64-bit key beyond it matches nothing.
         long[] wide = [5_000_000_000L, 32_767L];
         Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => wide.Contains(row.Total)).Id);
+    }
+
+    [ConformanceTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ALongListOverAMappedColumnOfAnAcceptedTypeIsOneParameterAndNeverFailsOnAValueOutsideTheColumn(int variant)
+    {
+        var shape = Shape(variant);
+        Create(shape);
+        AddRaw(shape);
+        using var space = Open(Builder(SpoSchemaMode.CheckOnly).Build(NewProvider()));
+        const int size = 40_000;
+        IQueryable<ExistingColumnRecord> rows() => space.Query<ExistingColumnRecord>();
+
+        // Integers of the column's width: the values outside it match nothing, the one inside matches the row, whatever the width (smallint, int, bigint).
+        var counts = Enumerable.Range(40_000, size).Append(32_767).Append(-40_000).ToList();
+        Assert.Equal(RawId, rows().Single(row => counts.Contains(row.Count)).Id);
+        Assert.Empty(rows().Where(row => !counts.Contains(row.Count)).ToList());
+        var outsideCounts = Enumerable.Range(40_000, size).ToList();
+        Assert.Empty(rows().Where(row => outsideCounts.Contains(row.Count)).ToList());
+        Assert.Equal(RawId, rows().Single(row => !outsideCounts.Contains(row.Count)).Id);
+        var totals = Enumerable.Range(0, size).Select(i => 5_000_000_000L + i).Append(32_767L).ToList();
+        Assert.Equal(RawId, rows().Single(row => totals.Contains(row.Total)).Id);
+        Assert.Empty(rows().Where(row => !totals.Contains(row.Total)).ToList());
+
+        // Text: quotes, comments, wildcards and a value longer than a bounded column are data; none of them matches, none fails or is cut.
+        string[] hostile = ["x'; DROP TABLE \"ExistingColumnRecord\"; --", "raw' OR '1'='1", "\\", "%raw%", "/* raw */", "raw;", new string('r', 100)];
+        var labels = Enumerable.Range(0, size).Select(i => "x" + i).Concat(hostile).ToList();
+        Assert.Empty(rows().Where(row => labels.Contains(row.Label)).ToList());
+        Assert.Equal(RawId, rows().Single(row => !labels.Contains(row.Label)).Id);
+        labels.Add("raw");
+        Assert.Equal(RawId, rows().Single(row => labels.Contains(row.Label)).Id);
+
+        // Guids, kept as text, as bytes or natively, whatever the column's collation.
+        var ids = Enumerable.Range(0, size).Select(_ => Guid.CreateVersion7()).Append(RawId).ToList();
+        Assert.Equal(RawId, rows().Single(row => ids.Contains(row.Id)).Id);
+        var tokens = Enumerable.Range(0, size).Select(_ => Guid.CreateVersion7()).ToList();
+        Assert.Empty(rows().Where(row => tokens.Contains(row.Token)).ToList());
+        Assert.Equal(RawId, rows().Single(row => !tokens.Contains(row.Token)).Id);
+        tokens.Add(Token);
+        Assert.Equal(RawId, rows().Single(row => tokens.Contains(row.Token)).Id);
+        Assert.Empty(rows().Where(row => !tokens.Contains(row.Token)).ToList());
+
+        // SQLite stores a decimal as an integer or text, which a query cannot compare.
+        if (!Sqlite)
+        {
+            var balances = Enumerable.Range(1, size).Select(i => i / 100m).Append(Maximum).ToList();
+            Assert.Equal(RawId, rows().Single(row => balances.Contains(row.Balance)).Id);
+            Assert.Empty(rows().Where(row => !balances.Contains(row.Balance)).ToList());
+        }
+
+        // Times: datetime, datetimeoffset and datetime2 beyond microseconds keep one parameter per value on SQL Server, where the limit refuses a long list.
+        var stamps = Enumerable.Range(1, size).Select(i => Midnight.AddSeconds(i)).Append(Midnight).ToList();
+        if (Provider == "SQL Server" && variant != 3)
+        {
+            var refusal = Assert.Throws<SpoQueryNotSupportedException>(() => rows().Where(row => stamps.Contains(row.Stamp)).ToList());
+            Assert.Contains("parameters", refusal.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            Assert.Equal(RawId, rows().Single(row => stamps.Contains(row.Stamp)).Id);
+            Assert.Empty(rows().Where(row => !stamps.Contains(row.Stamp)).ToList());
+        }
+
+        // Nothing was executed from the values.
+        Assert.Equal(1L, Convert.ToInt64(Db.Scalar("""SELECT COUNT(*) FROM "ExistingColumnRecord" """), CultureInfo.InvariantCulture));
     }
 
     [ConformanceFact]

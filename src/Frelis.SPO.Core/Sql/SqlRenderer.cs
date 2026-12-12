@@ -28,6 +28,35 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         .Select(value => (char)value).Where(char.IsWhiteSpace).ToArray());
 
     /// <summary>
+    /// The keys of a one-column list as one array parameter: a typed array of their stored values (Guid[], string[], int[], long[]), which the
+    /// driver sends as an array of the column's type, or for a column mapped to an existing storage type the dialect's own array parameter
+    /// (<see cref="ISqlDialect.KeyArrayOfExisting"/>). Every key of a column of the model is stored the same way, so the first one gives the element type.
+    /// </summary>
+    internal static object KeyListParameter(ISqlDialect dialect, SqlValueConverter toStored, SchemaColumn column, IReadOnlyList<IReadOnlyList<object>> keys, string table)
+    {
+        if (column.ExistingStorage is not null)
+        {
+            var values = new List<object>(keys.Count);
+            foreach (var key in keys)
+                values.Add(key is [{ } value] ? QueryValue(toStored, column, value, table) : throw new ArgumentException(nameof(keys), nameof(keys)));
+            return dialect.KeyArrayOfExisting(column, values);
+        }
+        Array? array = null;
+        for (var i = 0; i < keys.Count; i++)
+        {
+            var key = keys[i];
+            if (key.Count != 1 || key[0] is null)
+                throw new ArgumentException(nameof(keys), nameof(keys));
+            var stored = toStored(column, key[0], table);
+            array ??= NewKeyArray(stored.GetType(), keys.Count);
+            if (stored.GetType() != array.GetType().GetElementType())
+                throw new ArgumentException(nameof(keys), nameof(keys));
+            array.SetValue(stored, i);
+        }
+        return array!; // Safe: the caller has checked that there is at least one key.
+    }
+
+    /// <summary>
     /// The stored form of a constant a query compares with <paramref name="column"/>. A write is checked against the physical range of a mapped integer
     /// column; a comparison is not a write: <c>Quantity &lt; 40000</c> on a smallint column is true for every row, so the constant goes as the next wider
     /// integer type that holds it instead of failing the query.
@@ -44,6 +73,9 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             catch (SpoValueException ex) when (ex.Code == SpoValueException.TextTooLongCode && column.ExistingStorage is { } text
                 && text.Kind is ExistingColumnKind.BoundedText or ExistingColumnKind.FixedText)
             {
+                // A fixed-length column compares padding-insensitively, so text with trailing spaces would match a row it is not equal to.
+                if (text.Kind == ExistingColumnKind.FixedText && value is string { Length: > 0 } fixedText && fixedText[^1] == ' ')
+                    throw SpoValueException.TextTrailingSpace(table, column.Name);
                 column = column with { ExistingStorage = new ExistingColumnStorage(ExistingColumnKind.BoundedText) };
             }
             catch (SpoValueException ex) when (ex.Code == SpoValueException.ValueOutsideColumnRangeCode && column.ExistingStorage is { } storage
@@ -2062,7 +2094,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             var tooLong = parameters.Count + predicate.Keys.Count > dialect.MaxParameters;
             // A literal list has no array parameter: one literal per key.
             // A binary column (a searchable field's hash, P1.F16.5) takes the list form while it fits.
-            if (columns.Count == 1 && columns[0].ExistingStorage is null && dialect.KeyListsAreArrays && !Literals && (tooLong || !IsBinaryKey(predicate, columns[0], scope)))
+            if (columns.Count == 1 && dialect.KeyListIsArray(columns[0]) && !Literals && (tooLong || !IsBinaryKey(predicate, columns[0], scope)))
                 return "(" + dialect.KeyInArray(operands[0].Sql, AddParameter(KeyArray(predicate, columns[0], scope), columns[0]), columns[0]) + ")";
             // Card P1.F5e.10b (D-191): a list that does not fit goes as one parameter of JSON text; a short one keeps a parameter per value.
             if (mayCarry && columns.Count == 1 && JsonCompatible(columns[0]) && !dialect.KeyListsAreArrays && !Literals && predicate.Keys.Count > ShortList)
@@ -2090,10 +2122,10 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             return "(" + dialect.KeyInList([.. operands.Select(static o => o.Sql)], rows, columns) + ")";
         }
 
-        // A mapped SQLite column still holds the integers and text KeyInJson writes; other physical forms keep a parameter per value.
+        // A mapped column still holds integers, text or exact decimals that KeyInJson writes; other physical forms keep a parameter per value
+        // (the dialect refuses the ones it cannot carry exactly: a decimal kept as text, SQL Server's datetime and datetimeoffset).
         private static bool JsonCompatible(SchemaColumn column) => column.ExistingStorage is null
-            || column.ExistingStorage.Value.Kind is ExistingColumnKind.SqliteInteger or ExistingColumnKind.SqliteText
-                or ExistingColumnKind.SqliteScaledDecimal or ExistingColumnKind.SqliteUtcText;
+            || column.ExistingStorage.Value.Kind is not (ExistingColumnKind.SqliteDecimalText or ExistingColumnKind.DateTime or ExistingColumnKind.DateTimeOffset);
 
         // The stored values of a one-column list, one per key.
         private List<object> StoredList(SpoKeyInPredicate predicate, SchemaColumn column, Scope scope)
@@ -2105,26 +2137,11 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         }
 
         private bool IsBinaryKey(SpoKeyInPredicate predicate, SchemaColumn column, Scope scope) =>
-            predicate.Keys[0] is [{ } first] && toStored(column, first, scope.Table.Name) is byte[];
+            column.ExistingStorage is null && predicate.Keys[0] is [{ } first] && toStored(column, first, scope.Table.Name) is byte[];
 
-        // The keys of a one-column list as one typed array of their stored values (Guid[], string[], int[], long[]), which the driver
-        // sends as an array of the column's type. Every key is stored the same way, so the first one gives the element type.
-        private Array KeyArray(SpoKeyInPredicate predicate, SchemaColumn column, Scope scope)
-        {
-            Array? array = null;
-            for (var i = 0; i < predicate.Keys.Count; i++)
-            {
-                var key = predicate.Keys[i];
-                if (key.Count != 1 || key[0] is null)
-                    throw new ArgumentException(nameof(predicate.Keys), nameof(predicate));
-                var stored = toStored(column, key[0], scope.Table.Name);
-                array ??= NewKeyArray(stored.GetType(), predicate.Keys.Count);
-                if (stored.GetType() != array.GetType().GetElementType())
-                    throw new ArgumentException(nameof(predicate.Keys), nameof(predicate));
-                array.SetValue(stored, i);
-            }
-            return array!; // Safe: the caller has checked that there is at least one key.
-        }
+        // The keys of a one-column list as one array parameter.
+        private object KeyArray(SpoKeyInPredicate predicate, SchemaColumn column, Scope scope) =>
+            KeyListParameter(dialect, toStored, column, predicate.Keys, scope.Table.Name);
 
         public SchemaColumn Column(string name) => Column(name, primary);
 

@@ -99,6 +99,8 @@ Frelis.SPO.MiddleTier.SpoMiddleTierOptions.FileTimeout.get -> System.TimeSpan
 Frelis.SPO.MiddleTier.SpoMiddleTierOptions.FileTimeout.set -> void
 Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFileTransfersPerUser.get -> int
 Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFileTransfersPerUser.set -> void
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFailedCommitsPerUpload.get -> int
+Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxFailedCommitsPerUpload.set -> void
 Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadBytesPerUser.get -> long
 Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadBytesPerUser.set -> void
 Frelis.SPO.MiddleTier.SpoMiddleTierOptions.MaxPendingUploadsPerUser.get -> int

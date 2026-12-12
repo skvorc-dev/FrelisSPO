@@ -381,23 +381,11 @@ internal sealed class SelectTemplate
     {
         if (predicate.Keys.Count == 0)
             return true; // an empty list renders as FALSE, with no parameter
-        if (dialect.KeyListsAreArrays && schemas.Length == 1)
+        if (schemas.Length == 1 && dialect.KeyListIsArray(schemas[0]))
         {
             if (cursor.Count >= cursor.Args.Length)
                 return false;
-            Array? array = null;
-            for (var i = 0; i < predicate.Keys.Count; i++)
-            {
-                var key = predicate.Keys[i];
-                if (key.Count != 1 || key[0] is null)
-                    throw new ArgumentException(nameof(SpoKeyInPredicate.Keys), "predicate");
-                var stored = SqlRenderer.QueryValue(cursor.ToStored, schemas[0], key[0], cursor.Table);
-                array ??= SqlRenderer.NewKeyArray(stored.GetType(), predicate.Keys.Count);
-                if (stored.GetType() != array.GetType().GetElementType())
-                    throw new ArgumentException(nameof(SpoKeyInPredicate.Keys), "predicate");
-                array.SetValue(stored, i);
-            }
-            cursor.Args[cursor.Count++] = array!; // Safe: at least one key.
+            cursor.Args[cursor.Count++] = SqlRenderer.KeyListParameter(dialect, cursor.ToStored, schemas[0], predicate.Keys, cursor.Table);
             return true;
         }
         var slots = KeyListBuckets.Slots(dialect, predicate.Keys.Count);

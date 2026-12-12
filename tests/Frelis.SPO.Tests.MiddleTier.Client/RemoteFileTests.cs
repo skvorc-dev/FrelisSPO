@@ -25,6 +25,13 @@ public partial class ClCard : SPOBaseObject
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoAssociation("ClCard-Scan")] public partial SpoFile? Scan { get; set; }
     [SpoAssociation("ClCardPage-Card"), SpoAggregated] public partial SpoCollection<ClCardPage> Pages { get; }
+
+    // A server whose commit cannot tell what happened (card P1.AUD.F11b), for a card named so.
+    protected override void OnSavingServer(SpoSavingContext save)
+    {
+        if (Name == "uncertain")
+            throw new SpoCommitUncertainException([], SpoCommitResult.Empty, new IOException("the answer is lost"));
+    }
 }
 
 [SpoMapInheritance(SpoInheritance.ParentTable)]
@@ -37,9 +44,13 @@ public partial class ClCardPage : SpoFile
     {
         if (field == 12)
             ProtectedName = [1, 2, 3];
+        else if (field == 14)
+            DetectedType = "application/pdf";
         else
             ContentId = Id;
     }
+
+    internal string? Detected => DetectedType;
 }
 
 public sealed class ClFileModule : ISpoModule
@@ -282,6 +293,7 @@ public sealed class RemoteFileTests
         Assert.Equal(parentFields, ClCardPage.SpoMetadata.Hierarchy!.ParentFieldNumbers);
         Assert.Contains(12, parentFields);
         Assert.Contains(13, parentFields);
+        Assert.Contains(14, parentFields);
     }
 
     [Theory]
@@ -289,6 +301,8 @@ public sealed class RemoteFileTests
     [InlineData(12, "ProtectedName", true)]
     [InlineData(13, "ContentId", false)]
     [InlineData(13, "ContentId", true)]
+    [InlineData(14, "DetectedType", false)]
+    [InlineData(14, "DetectedType", true)]
     public async Task ALocalFileSubclassCannotChangeAFrameworkFileField(int field, string name, bool insert)
     {
         await using var rig = await Rig.StartAsync();
@@ -318,6 +332,7 @@ public sealed class RemoteFileTests
     [InlineData(7)] // OwnerId
     [InlineData(12)] // ProtectedName
     [InlineData(13)] // ContentId
+    [InlineData(14)] // DetectedType
     public async Task AHandMadeCommitCannotSetWhatTheServerSetsOnAFileRow(int field)
     {
         await using var rig = await Rig.StartAsync(handler: server => new ScriptedHandler(server)
@@ -347,6 +362,38 @@ public sealed class RemoteFileTests
         var kept = (await CardAsync(again, "a")).Pages.Single();
         Assert.Equal("page.bin", kept.FileName);
         Assert.Equal(Text("a page"), await BytesAsync(kept));
+    }
+
+    [Fact]
+    public async Task ARemoteFileKeepsTheTypeItsContentWasDetectedAsAndTheServerSetsIt()
+    {
+        await using var rig = await Rig.StartAsync();
+        ClCardPage page;
+        await using (var space = await rig.OpenAsync())
+        {
+            var card = space.CreateObject<ClCard>();
+            card.Name = "a";
+            page = await SpoFileBase.CreateFromStreamAsync<ClCardPage>(space, new MemoryStream(Text("plain words")), "page.bin", CancellationToken.None);
+            card.Pages.Add(page);
+            await space.CommitChangesAsync();
+            Assert.Equal("text/plain", page.Detected); // the server's change comes back with the commit
+        }
+        await using (var server = rig.Host.Services.GetRequiredService<ISpoObjectSpaceFactory>().CreateObjectSpace())
+            Assert.Equal("text/plain", server.GetObjectByKey<ClCardPage>(page.Id)!.Detected);
+
+        await using var edit = await rig.OpenAsync();
+        var stored = (await CardAsync(edit, "a")).Pages.Single();
+        stored.MimeType = "application/pdf";
+        await Assert.ThrowsAnyAsync<Exception>(() => edit.CommitChangesAsync());
+        await using (var again = await rig.OpenAsync())
+            Assert.Equal("text/plain", (await CardAsync(again, "a")).Pages.Single().MimeType);
+
+        await using var fresh = await rig.OpenAsync();
+        var page2 = (await CardAsync(fresh, "a")).Pages.Single();
+        page2.MimeType = "text/csv";
+        await fresh.CommitChangesAsync();
+        await using var last = await rig.OpenAsync();
+        Assert.Equal("text/csv", (await CardAsync(last, "a")).Pages.Single().MimeType);
     }
 
     private static async Task<ClCard> NewCardAsync(ISpoObjectSpace space, string name, byte[] content)
@@ -627,6 +674,77 @@ public sealed class RemoteFileTests
         }
     }
 
+    // Card P1.AUD.F11: the upload is claimed inside the transaction, so a commit that fails there leaves it claimable; each attempt with a new file id
+    // writes to the store again. None of them may leave bytes behind, and the claim still serves the one commit that succeeds.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RepeatedFailingCommitsOfOneUploadLeaveNoContentInTheStoreAndALaterCommitStillWorks(bool fileSystem)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "spo-remote-" + Guid.NewGuid().ToString("N"));
+        var application = new HookedStore();
+        try
+        {
+            Guid? taken = null;
+            var attack = false;
+            int Held() => fileSystem ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count() : application.Content.Count;
+            await using var rig = await Rig.StartAsync(server: o => o.MaxFailedCommitsPerUpload = 6, folder: fileSystem ? folder : null, store: fileSystem ? null : application, handler: server => new ScriptedHandler(server)
+            {
+                Before = async (route, request, ct) =>
+                {
+                    if (route != "commit" || !attack)
+                        return null;
+                    // The card names a key a card holds already, so the insert fails in the transaction behind the stage-out; the file carries
+                    // a new id each time, and the upload token is the same.
+                    var fresh = Guid.CreateVersion7().ToString();
+                    var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                    foreach (var entry in body["entries"]!.AsArray())
+                    {
+                        if (entry!["upload"] is not null)
+                            entry["key"] = fresh;
+                        else
+                        {
+                            entry["key"] = taken!.Value.ToString();
+                            if (entry["fields"] is JsonArray fields && fields.Count > 1 && fields[1]![0]!.GetValue<int>() == 2)
+                                fields[1]![1] = fresh;
+                        }
+                    }
+                    request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                    return null;
+                },
+            });
+            await using (var space = await rig.OpenAsync())
+            {
+                var card = await NewCardAsync(space, "first", Text("first content"));
+                await space.CommitChangesAsync();
+                taken = card.Id;
+            }
+            var before = Held();
+
+            await using var attacker = await rig.OpenAsync();
+            var scan = Large(100_000);
+            await NewCardAsync(attacker, "second", scan);
+            var uploaded = Held(); // the upload itself waits in the store until it is claimed
+            attack = true;
+            for (var i = 0; i < 5; i++)
+            {
+                await Assert.ThrowsAnyAsync<Exception>(() => attacker.CommitChangesAsync());
+                Assert.True(uploaded == Held(), $"attempt {i}: expected {uploaded} held {Held()}");
+            }
+
+            attack = false;
+            await attacker.CommitChangesAsync();
+            Assert.Equal(before + 1, Held());
+            await using var again = await rig.OpenAsync();
+            Assert.Equal(scan, await BytesAsync((await CardAsync(again, "second")).Scan!));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -680,5 +798,133 @@ public sealed class RemoteFileTests
         var refused = await Assert.ThrowsAsync<SpoMiddleTierClientException>(() => second.OpenReadAsync());
         Assert.Equal(429, refused.StatusCode);
         await open.CopyToAsync(Stream.Null);
+    }
+    // Card P1.AUD.F11b: the commits of "second" fail behind the stage-out while <failing> is set, as a card holds the key of the file's card.
+    private static Func<string, HttpRequestMessage, CancellationToken, ValueTask<HttpResponseMessage?>> FailingCommits(Func<bool> failing, Func<Guid?> taken) =>
+        async (route, request, ct) =>
+        {
+            if (route != "commit" || !failing())
+                return null;
+            var fresh = Guid.CreateVersion7().ToString();
+            var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+            foreach (var entry in body["entries"]!.AsArray())
+            {
+                if (entry!["upload"] is not null)
+                    entry["key"] = fresh;
+                else
+                {
+                    entry["key"] = taken()!.Value.ToString();
+                    if (entry["fields"] is JsonArray fields && fields.Count > 1 && fields[1]![0]!.GetValue<int>() == 2)
+                        fields[1]![1] = fresh;
+                }
+            }
+            request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+            return null;
+        };
+
+    [Fact]
+    public async Task TheDefaultOfFailedCommitsPerUploadIsThreeAndItMustBePositive()
+    {
+        var options = new SpoMiddleTierOptions();
+        Assert.Equal(3, options.MaxFailedCommitsPerUpload);
+        Assert.Throws<ArgumentOutOfRangeException>(() => options.MaxFailedCommitsPerUpload = 0);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task UploadsThatFailedCommitsUseUpAreConsumedAndALaterCommitWritesNothing()
+    {
+        var store = new HookedStore();
+        Guid? taken = null;
+        var failing = false;
+        await using var rig = await Rig.StartAsync(store: store, server: o => o.MaxFailedCommitsPerUpload = 2,
+            handler: server => new ScriptedHandler(server) { Before = FailingCommits(() => failing, () => taken) });
+        await using (var space = await rig.OpenAsync())
+        {
+            taken = (await NewCardAsync(space, "first", Text("first content"))).Id;
+            await space.CommitChangesAsync();
+        }
+        var before = store.Content.Count;
+
+        await using var attacker = await rig.OpenAsync();
+        await NewCardAsync(attacker, "second", Large(50_000));
+        failing = true;
+        for (var i = 0; i < 2; i++)
+            await Assert.ThrowsAnyAsync<Exception>(() => attacker.CommitChangesAsync());
+
+        failing = false; // an honest commit now finds the upload gone
+        var gone = await Assert.ThrowsAsync<SpoFileStoreException>(() => attacker.CommitChangesAsync());
+        Assert.Equal(SpoFileStoreException.ContentNotStored, gone.Code);
+        Assert.Equal(before, store.Content.Count);
+        await using var again = await rig.OpenAsync();
+        Assert.Empty(await again.Query<ClCard>().Where(x => x.Name == "second").ToListAsync());
+        Assert.Equal(1, await again.Query<ClCard>().CountAsync());
+    }
+
+    [Fact]
+    public async Task OneFailureLessThanTheBoundLeavesTheUploadClaimable()
+    {
+        var store = new HookedStore();
+        Guid? taken = null;
+        var failing = false;
+        await using var rig = await Rig.StartAsync(store: store, handler: server => new ScriptedHandler(server) { Before = FailingCommits(() => failing, () => taken) });
+        await using (var space = await rig.OpenAsync())
+        {
+            taken = (await NewCardAsync(space, "first", Text("first content"))).Id;
+            await space.CommitChangesAsync();
+        }
+
+        await using var user = await rig.OpenAsync();
+        var scan = Large(50_000);
+        await NewCardAsync(user, "second", scan);
+        failing = true;
+        for (var i = 0; i < 2; i++) // the default bound is 3
+            await Assert.ThrowsAnyAsync<Exception>(() => user.CommitChangesAsync());
+
+        failing = false;
+        await user.CommitChangesAsync();
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(scan, await BytesAsync((await CardAsync(again, "second")).Scan!));
+    }
+
+    [Fact]
+    public async Task AnUncertainCommitDoesNotCountAgainstTheUpload()
+    {
+        await using var rig = await Rig.StartAsync(server: o => o.MaxFailedCommitsPerUpload = 1);
+        await using var user = await rig.OpenAsync();
+        var card = await NewCardAsync(user, "uncertain", Text("kept"));
+
+        for (var i = 0; i < 3; i++)
+            await Assert.ThrowsAnyAsync<Exception>(() => user.CommitChangesAsync());
+
+        card.Name = "certain";
+        await user.CommitChangesAsync();
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(Text("kept"), await BytesAsync((await CardAsync(again, "certain")).Scan!));
+    }
+
+    [Fact]
+    public async Task LocalCommitsThatFailAreNotBoundedByTheUploadLimit()
+    {
+        await using var rig = await Rig.StartAsync(server: o => o.MaxFailedCommitsPerUpload = 1);
+        await rig.SeedAsync("taken");
+        Guid held;
+        await using (var read = await rig.OpenAsync())
+            held = (await CardAsync(read, "taken")).Id;
+        await using var space = rig.Host.Services.GetRequiredService<ISpoObjectSpaceFactory>().CreateObjectSpace();
+        var content = Text("local content");
+        var card = space.CreateObject<ClCard>(new SpoKeyValue(held)); // the key of a stored card: the insert fails
+        card.Name = "local";
+        card.Scan = await SpoFile.FromStreamAsync(space, new MemoryStream(content), "scan.bin");
+        for (var i = 0; i < 3; i++)
+            await Assert.ThrowsAnyAsync<Exception>(() => space.CommitChangesAsync());
+
+        space.Delete(card);
+        var fresh = space.CreateObject<ClCard>();
+        fresh.Name = "fresh";
+        fresh.Scan = await SpoFile.FromStreamAsync(space, new MemoryStream(content), "scan.bin");
+        await space.CommitChangesAsync();
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(content, await BytesAsync((await CardAsync(again, "fresh")).Scan!));
     }
 }

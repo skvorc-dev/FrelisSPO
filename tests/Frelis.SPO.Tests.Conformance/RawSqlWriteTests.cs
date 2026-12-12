@@ -371,6 +371,36 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(2, sink.Calls);
     }
 
+    // Card P1.CR.18: inside a block the statement is a savepoint: the sinks hear of it with the block's commit, and of nothing a rolled-back block undoes.
+    [ConformanceFact]
+    public void ARawWriteOfAMarkedClassInsideABlockTellsTheSinksWithTheBlocksCommit()
+    {
+        var sink = new Sink();
+        var definition = new SpoModelBuilder().AddModule<BulkStatementModule>().Define();
+        var provider = Db.CreateProvider();
+        var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o => o.UseSecurityChangeSink(sink)));
+        using var space = factory.CreateObjectSpace();
+        space.CreateObject<BkRole>(1).Name = "admin";
+        space.CommitChanges();
+        var before = sink.Calls;
+        var write = () => space.ExecuteSql($"UPDATE {SpoSql.Table<BkRole>()} SET {SpoSql.Identifier("Name")} = {"root"}", new SpoSqlWriteOptions { Tables = [typeof(BkRole)] });
+
+        space.ExecuteInTransaction(_ =>
+        {
+            write();
+            Assert.Equal(before, sink.Calls);
+        });
+        Assert.Equal(before + 1, sink.Calls);
+
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            write();
+            throw new InvalidOperationException("undo");
+        }));
+        Assert.Equal(before + 1, sink.Calls);
+    }
+
     [ConformanceFact]
     public void ACancelledTokenStopsTheCallBeforeAnySql()
     {
@@ -386,12 +416,40 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
 
     // ---- Audit of a raw write (card P1.F22.4 reopened, D-92): an audited table needs AcceptUnaudited and a reason, and gets one RawWrite entry. ----
 
-    private ISpoObjectSpaceFactory AuditedFactory(SpoAuditLevel level = SpoAuditLevel.Values)
+    private ISpoObjectSpaceFactory AuditedFactory(SpoAuditLevel level = SpoAuditLevel.Values, Action<SpoModelBuilder>? configure = null, Action<SpoDataLayerOptions>? options = null)
     {
-        var definition = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(level, a => a.NoSeals()).Define();
+        var builder = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(level, a => a.NoSeals());
+        configure?.Invoke(builder);
+        var definition = builder.Define();
         var provider = Db.CreateProvider();
         var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
-        return SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o => o.AllowSystemObjectSpace = true));
+        return SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o =>
+        {
+            o.AllowSystemObjectSpace = true;
+            options?.Invoke(o);
+        }));
+    }
+
+    private sealed class FixedClock(DateTimeOffset at) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => at;
+    }
+
+    private sealed class GrantRead : ISpoAuditAccess
+    {
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+    }
+
+    private sealed class DenyClass(Guid denied) : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) => type.Id.Value == denied ? SpoFilter.False : null;
+    }
+
+    private sealed class FixedRoot : ISpoTenantKeyProvider
+    {
+        public byte[]? GetRootKey(Guid tenantId) => new byte[32];
+        public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>(new byte[32]);
     }
 
     private static void SeedAudited(ISpoObjectSpaceFactory factory)
@@ -654,5 +712,84 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         // The caller's reason did not make the entry count against the other class.
         var state = await sys.Audit.GetStateAtAsync(sys.GetObjectByKey<BaValued>(1)!, before);
         Assert.Equal(SpoAuditFieldStatus.Known, state!.GetField("Text")!.Status);
+    }
+
+    // Card P1.CR.18: an Update and a RawWrite of the same instant (a fixed clock): the raw write is after the update by its id, so the revert is refused.
+    [ConformanceFact]
+    public async Task ARevertIsRefusedAcrossARawWriteOfTheSameInstant()
+    {
+        using var factory = AuditedFactory(configure: b => b.UseTimeProvider(new FixedClock(new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero))));
+        using var space = factory.CreateObjectSpace();
+        var row = space.CreateObject<BaValued>(1);
+        row.Text = "first";
+        space.CommitChanges();
+        row.Text = "second";
+        space.CommitChanges();
+        space.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
+            new SpoSqlWriteOptions { Tables = [typeof(BaValued)], AcceptUnaudited = true, Reason = "repair" });
+
+        using var sys = factory.CreateSystemObjectSpace("raw-write-same-instant");
+        var obj = sys.GetObjectByKey<BaValued>(1)!;
+        var update = Assert.Single(await sys.Audit.ForObjectAsync(obj), e => e.Kind == SpoAuditKind.Update);
+        foreach (var force in new[] { false, true })
+        {
+            var refused = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => sys.Audit.RevertAsync(obj, update.TransactionId, force: force));
+            Assert.Equal(SpoObjectSpaceException.AuditRevertRefused, refused.Code);
+        }
+        Assert.Equal("second", obj.Text);
+    }
+
+    // The entry is filed under the first audited class (BaChanged); a reader who may read only the other class still meets the barrier.
+    [ConformanceFact]
+    public async Task TheRawWriteBarrierOfAClassHoldsForAReaderWhoMayNotReadTheClassTheEntryIsFiledUnder()
+    {
+        var denied = BaChanged.SpoMetadata.Id.Value;
+        using var factory = AuditedFactory(options: o =>
+        {
+            o.UseTenantKeys(new FixedRoot());
+            o.UseAuditAccess(new GrantRead());
+            o.UseQueryFilter(new DenyClass(denied));
+        });
+        using var space = factory.CreateObjectSpace();
+        space.CreateObject<BaChanged>(1).Text = "c";
+        var row = space.CreateObject<BaValued>(1);
+        row.Text = "first";
+        space.CommitChanges();
+        row.Text = "second";
+        space.CommitChanges();
+        var before = DateTime.UtcNow;
+        await Task.Delay(30);
+        using (var writer = factory.CreateSystemObjectSpace("raw-write-barrier"))
+            writer.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
+                new SpoSqlWriteOptions { Tables = [typeof(BaChanged), typeof(BaValued)], AcceptUnaudited = true, AcceptUnfiltered = true, Reason = "repair" });
+
+        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(_ => { }) });
+        var obj = reader.GetObjectByKey<BaValued>(1)!;
+        Assert.Single(RawWrites(factory));
+        var state = await reader.Audit.GetStateAtAsync(obj, before);
+        Assert.Equal(SpoAuditFieldStatus.Unknown, state!.GetField("Text")!.Status);
+        var update = Assert.Single(await reader.Audit.ForObjectAsync(obj), e => e.Kind == SpoAuditKind.Update);
+        await Assert.ThrowsAsync<SpoObjectSpaceException>(() => reader.Audit.RevertAsync(obj, update.TransactionId, force: true));
+        // The entry itself names a class this reader may not read, so it is not handed on.
+        Assert.Empty(reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).ToList());
+    }
+
+    // A raw write accepted in the context of a company writes a marker no company owns: a reader of another company meets it.
+    [ConformanceFact]
+    public async Task TheRawWriteEntryOfACompanyScopedCallBelongsToNoCompany()
+    {
+        var model = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(SpoAuditLevel.Values, a => a.NoSeals()).UseCompanyMode().Build(NewProvider());
+        var company = new Guid("0195f3a0-0000-7000-8000-0000000007ca");
+        var context = SpoExecutionContext.Create(b => { b.CurrentCompanyId = company; b.ActiveCompanyIds.Add(company); });
+        using (var ensure = Db.OpenObjectSpace(model, context))
+            _ = ensure.Query<BaValued>().Count();
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        var info = model.FindEntity(BaValued.SpoMetadata.Id.Value)!;
+        await Frelis.SPO.Core.Audit.UnauditedWriteGuard.RecordRawWriteAsync(true, model, connection, transaction, context, "update-script", [info], [info], 1, "0123456789abcdef", "repair", default);
+        transaction.Commit();
+        var nullCompany = Convert.ToInt64(Db.Scalar($"SELECT COUNT(*) FROM {Dialect().QuoteTable("spo_audit")} WHERE {Dialect().QuoteIdentifier("kind")} = {(int)SpoAuditKind.RawWrite} AND {Dialect().QuoteIdentifier("company_id")} IS NULL"),
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(1, nullCompany);
     }
 }

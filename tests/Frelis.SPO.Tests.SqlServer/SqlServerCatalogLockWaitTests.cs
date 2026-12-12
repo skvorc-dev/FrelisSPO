@@ -15,7 +15,7 @@ namespace Frelis.SPO.Tests.SqlServer;
 public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITestOutputHelper output) : IClassFixture<SqlServerFixture>
 {
     // The product gives up after (retries + 1) bounded waits, each counted from its own read. The DDL must be released well before
-    // that, whatever the load: from the first moment a blocked catalog request is seen (it began no later than that), the hold
+    // that, whatever the load: from the first moment a catalog read has begun (a blocked one began no earlier), the hold
     // lasts at most the waits of the retries, which leaves one whole wait of margin for a late poller or a late restart.
     private const int HoldLimitMilliseconds =
         SqlServerSchemaInitializer.ActivationCatalogLockWaitMilliseconds * SqlServerSchemaInitializer.ActivationCatalogLockRetries;
@@ -42,7 +42,11 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
         try
         {
             var restartsBefore = SqlServerSchemaInitializer.ActivationLockWaitRestarts;
+            var readsBefore = SqlServerSchemaInitializer.ActivationCatalogReadsStarted;
             var elapsed = Stopwatch.StartNew();
+            // The hold budget counts from the first catalog read that began, not from the start of the activations: a slow start (opening
+            // connections under load) must not use up the wait the product gives a blocked read. The overall deadline still ends a hang.
+            Stopwatch? held = null;
             var activation = Task.WhenAll(factories.Select((factory, index) => index == 0
                 ? Task.Run(factory.Activate, deadline.Token)
                 : factory.ActivateAsync(deadline.Token)));
@@ -53,8 +57,12 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                 // judged from the server's views, which a busy host reports late. The loop also ends when every activation has finished or
                 // at the hold limit, which leaves one whole bounded wait of the product's budget as margin.
                 while (!(restarted = SqlServerSchemaInitializer.ActivationLockWaitRestarts > restartsBefore)
-                    && !activation.IsCompleted && elapsed.ElapsedMilliseconds < HoldLimitMilliseconds)
+                    && !activation.IsCompleted && (held?.ElapsedMilliseconds ?? 0) < HoldLimitMilliseconds)
+                {
+                    if (held is null && SqlServerSchemaInitializer.ActivationCatalogReadsStarted > readsBefore)
+                        held = Stopwatch.StartNew();
                     await Task.Delay(20, deadline.Token);
+                }
                 // One more look: the restart may have come while the last delay ran.
                 restarted |= SqlServerSchemaInitializer.ActivationLockWaitRestarts > restartsBefore;
                 output.WriteLine("Restart recorded: {0} after {1:N0} ms; activations finished: {2}.", restarted, elapsed.ElapsedMilliseconds, activation.IsCompleted);

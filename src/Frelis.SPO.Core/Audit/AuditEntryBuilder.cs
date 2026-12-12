@@ -108,14 +108,41 @@ internal static class AuditEntryBuilder
         return string.IsNullOrWhiteSpace(reason) ? text : text + " reason=" + Sanitize(reason, 200);
     }
 
-    /// <summary>The table names a <see cref="SpoAuditKind.RawWrite"/> entry names, read from its reason; empty for any other text.</summary>
+    /// <summary>
+    /// The longest text before the caller's reason: the prefix, the table names, the row count (at most 11 characters) and the hash (16). A raw write whose
+    /// tables do not fit is refused before any SQL, so the stored entry never loses a table name to the cut at <see cref="AuditTables.ReasonLength"/>.
+    /// </summary>
+    internal static bool RawWriteTablesFit(IReadOnlyList<string> tables)
+    {
+        var length = RawWriteTablesPrefix.Length + Math.Max(0, tables.Count - 1);
+        foreach (var table in tables)
+            length += table.Length;
+        return length + " rows=".Length + 11 + " hash=".Length + 16 <= AuditTables.ReasonLength;
+    }
+
+    /// <summary>
+    /// Whether a <see cref="SpoAuditKind.RawWrite"/> entry, read from its reason, names <paramref name="table"/>. A text that has lost its end (no row count
+    /// after the list: an entry cut by the limit of the reason) cannot prove which tables it named, so it counts for every table; any other text names none.
+    /// </summary>
+    internal static bool RawWriteNamesTable(string? reason, string table)
+    {
+        if (reason is null || !reason.StartsWith(RawWriteTablesPrefix, StringComparison.Ordinal))
+            return false;
+        var end = reason.IndexOf(" rows=", RawWriteTablesPrefix.Length, StringComparison.Ordinal);
+        if (end < 0)
+            return true;
+        return reason[RawWriteTablesPrefix.Length..end].Split(',', StringSplitOptions.RemoveEmptyEntries).Contains(table, StringComparer.Ordinal);
+    }
+
+    /// <summary>The table names a <see cref="SpoAuditKind.RawWrite"/> entry names, read from its reason; empty for any other text or one that lost its end.</summary>
     internal static IReadOnlyList<string> RawWriteTables(string? reason)
     {
         if (reason is null || !reason.StartsWith(RawWriteTablesPrefix, StringComparison.Ordinal))
             return [];
-        var end = reason.IndexOf(' ', RawWriteTablesPrefix.Length);
-        var list = end < 0 ? reason[RawWriteTablesPrefix.Length..] : reason[RawWriteTablesPrefix.Length..end];
-        return list.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var end = reason.IndexOf(" rows=", RawWriteTablesPrefix.Length, StringComparison.Ordinal);
+        if (end < 0)
+            return [];
+        return reason[RawWriteTablesPrefix.Length..end].Split(',', StringSplitOptions.RemoveEmptyEntries);
     }
 
     /// <summary>The "old value" marker of a value row a bulk statement wrote: the statement does not load the rows, so no old value exists.</summary>

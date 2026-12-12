@@ -1987,7 +1987,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     await EnsureOpenAsync(async, ct); // a new connection; an open that fails transiently is one more attempt
                 // D-90, card P1.F5d.5a: "stage out", behind the saving passes and in front of the transaction.
                 if (StagedFiles is not null)
+                {
+                    if (serverApply is not null)
+                        serverApply.StagedOut = true; // card P1.AUD.F11b
                     await WriteStagedFilesAsync(async, ct);
+                }
                 // D-86: inside a block the commit writes into the block's transaction, behind a savepoint of its own, so a failure
                 // undoes this commit's statements only and the block stays usable.
                 var running = block;
@@ -2500,6 +2504,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // (D-106, D-110). No user code runs here; a failed, cancelled or conflicting save never gets here, so it keeps them all (D-30, D-81).
             // Inside a transaction block nothing is committed yet: the objects are written, and accepted when the block commits (D-86).
             List<Tracked>? left = null;
+            List<SPOLiteObject>? hiddenKeyed = null;
             // Card P1.F5d.5a: read before the removed objects leave the ObjectSpace. Inside a block nothing is committed yet: the block
             // keeps the list and deletes behind its own commit (card P1.F5d.8).
             var removedContent = model.FileStorage is not null ? RemovedContent(pending) : null;
@@ -2529,11 +2534,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         (left ??= []).Add(tracked);
                     LeaveCollections(tracked); // a committed delete takes the child out of its owner's loaded collection (D-83)
                     Ungroup(tracked);
+                    if (hidden?.Contains(tracked) == true && pendingKeys?.ContainsKey(tracked.Entity) == true)
+                        (hiddenKeyed ??= []).Add(tracked.Entity);
                     pendingKeys?.Remove(tracked.Entity); // a read-denied generated key was never sent to this client
                     map.Remove((tracked.Info.Identity, tracked.Key)); // a later GetObjectByKey reads the row and finds it hidden or gone
                     tracked.Entity.SpoDetach();
                 }
             }
+            if (hiddenKeyed is not null)
+                ForgetHiddenReferences(hiddenKeyed);
             // Card P1.F5b.4: the objects of non-persistent classes took part in the saving passes and write nothing; they are accepted here,
             // also inside a transaction block, where there is nothing of them to roll back.
             var inMemory = AcceptNonPersistent();
@@ -3094,10 +3103,12 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     private static void RefuseSystemFieldChange(Tracked tracked)
     {
-        // A stored file's type is checked against the bytes at intake only; an update may not name a type a browser runs.
+        // A stored file's type is checked against the bytes at intake; an update names it only within the family detected then (card
+        // P1.AUD.F10b), and never as a type a browser runs. A row with no detected type (made before the column) takes nothing but the
+        // generic type: the check fails closed and a read never depends on it.
         if (!tracked.IsNew && tracked.Entity is Frelis.SPO.Abstractions.Files.SpoFileBase stored && stored.SpoHasChanges
             && tracked.Info.FindColumnByNumber(MimeTypeNumber) is var mime and >= 0 && tracked.Info.DiffersFromOriginal(stored, mime)
-            && Files.ContentSniffer.IsActiveType(stored.MimeType ?? string.Empty))
+            && !Files.ContentSniffer.MayBeRenamed(stored.MimeType ?? string.Empty, stored.StoredDetectedType))
             throw Files.FileErrors.Rejected(Frelis.SPO.Abstractions.Exceptions.SpoFileRejection.TypeMismatch, stored.MimeType ?? string.Empty);
         if (ChangedSystemField(tracked) is { } property)
             throw new SpoObjectSpaceException(
@@ -3156,7 +3167,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         if (tracked.IsNew)
         {
             // What FrankenSPO put there itself passes (card P1.F5d.1b).
-            var (size, sha256, store) = file.SpoContentStamp ?? (0L, null!, null!);
+            var (size, sha256, store, detected) = file.SpoContentStamp ?? (0L, null!, null!, null);
             var (type, id, field) = file.SpoOwnerStamp ?? (Guid.Empty, null!, 0);
             if (file.Size != size)
                 return nameof(file.Size);
@@ -3164,6 +3175,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 return nameof(file.Sha256);
             if ((file.Store ?? string.Empty) != (store ?? string.Empty))
                 return nameof(file.Store);
+            if (file.StoredDetectedType != detected)
+                return "DetectedType";
             if (file.SuppliedFileProtectionField is { } protectionField)
                 return protectionField;
             if (file.OwnerType != type)
@@ -3191,7 +3204,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // The field numbers of SpoFileBase and SpoImage that FrankenSPO sets; 1 and 2 belong to the application.
     private static readonly (int Number, string Name)[] FileSystemFields =
         [(3, "Size"), (4, "Sha256"), (5, "Store"), (6, "OwnerType"), (7, "OwnerId"), (8, "OwnerField"),
-            (Files.FilesModule.ProtectedNameNumber, "ProtectedName"), (Files.FilesModule.ContentIdNumber, "ContentId")];
+            (Files.FilesModule.ProtectedNameNumber, "ProtectedName"), (Files.FilesModule.ContentIdNumber, "ContentId"),
+            (Files.FilesModule.DetectedTypeNumber, "DetectedType")];
 
     private static readonly (int Number, string Name)[] ImageSystemFields = [(10, "Width"), (11, "Height")];
 

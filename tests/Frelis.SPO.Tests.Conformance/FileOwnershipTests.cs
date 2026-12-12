@@ -31,6 +31,8 @@ public partial class FoCard : SPOBaseObject
 public partial class FoAttachment : SpoFile
 {
     [SpoField(1000), SpoAssociation("FoAttachment-Card")] public partial FoCard? Card { get; set; }
+
+    public void ForgeDetectedType(string? type) => DetectedType = type;
 }
 
 [SpoDatabaseKey]

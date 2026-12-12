@@ -304,6 +304,19 @@ internal interface ISqlDialect : ISpoSchemaDialect
     bool PadsKeyLists => false;
 
     /// <summary>
+    /// Whether a key list over this one column is sent as one array parameter. A column of the model follows <see cref="KeyListsAreArrays"/>;
+    /// a column mapped to an existing storage type does too where <see cref="KeyArrayOfExisting"/> can carry its values exactly.
+    /// </summary>
+    bool KeyListIsArray(SchemaColumn column) => KeyListsAreArrays && column.ExistingStorage is null;
+
+    /// <summary>
+    /// The array parameter of a key list over a column mapped to an existing storage type, from its stored values (at least one, none null,
+    /// each as the dialect's value converter made it); only called when <see cref="KeyListIsArray"/> is true for the column. The elements are
+    /// converted to one type that holds every value the column's own type does, so a value outside a narrow column's range matches no row and fails nothing.
+    /// </summary>
+    object KeyArrayOfExisting(SchemaColumn column, IReadOnlyList<object> stored) => throw new NotSupportedException();
+
+    /// <summary>
     /// The predicate "the column equals one of the elements of the array parameter"; only called when <see cref="KeyListsAreArrays"/>.
     /// <paramref name="column"/> is already quoted (and qualified), <paramref name="marker"/> is the marker of the array parameter.
     /// </summary>

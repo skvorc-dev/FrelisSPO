@@ -31,14 +31,15 @@ public sealed class PostgreSqlExistingStorageQueryTests
     }
 
     [Fact]
-    public void AnInListWithValuesOutsideThePhysicalRangeKeepsThemAsWiderParametersSoNoneMatchesAndNoneFails()
+    public void AnInListWithValuesOutsideThePhysicalRangeIsOneBigintArraySoNoneMatchesAndNoneFails()
     {
         var renderer = new SqlRenderer(PostgreSqlDialect.Instance, PostgreSqlValueConverter.ToStored);
         var statement = renderer.Select(new SpoQuery(Table, new SpoKeyInPredicate(["Quantity"], [[40000], [5], [-40000]]), [], null, null, ["Id"]));
 
-        var kinds = statement.Parameters.Select(p => Assert.IsType<PostgreSqlExistingParameter>(p)).ToList();
-        Assert.Equal([40000, 5, -40000], kinds.Select(p => Convert.ToInt32(p.Value)).ToArray());
-        Assert.Equal([ExistingColumnKind.Int32, ExistingColumnKind.Int16, ExistingColumnKind.Int32], kinds.Select(p => p.Storage.Kind).ToArray());
+        var parameter = Assert.IsType<PostgreSqlExistingParameter>(Assert.Single(statement.Parameters));
+        Assert.True(parameter.IsList);
+        Assert.Equal([40000L, 5L, -40000L], Assert.IsType<long[]>(parameter.Value));
+        Assert.Contains("= ANY(@p0)", statement.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -48,6 +49,6 @@ public sealed class PostgreSqlExistingStorageQueryTests
         var where = new SpoKeyInPredicate(["Quantity"], [[40000], [3]]);
         var delete = Assert.Single(renderer.Bulk(new BulkCommand(Table, where, null, [])));
 
-        Assert.Equal(2, delete.Parameters.Count);
+        Assert.Single(delete.Parameters);
     }
 }
