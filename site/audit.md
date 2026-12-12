@@ -1,9 +1,9 @@
 # Audit trail
 
 <!-- spo-feature: audit_levels -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
-> **Status:** Experimental. Planned, not released yet.
+> **Status:** Experimental. Since `0.1.0-alpha.5`.
 
 Frelis SPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
 Audit rows are written **on the server in the save's transaction**: a rolled-back save leaves zero audit rows, and a commit never succeeds without its audit rows.

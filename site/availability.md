@@ -1,7 +1,7 @@
 # Availability check and monitor
 
 <!-- spo-feature: availability_monitor -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 **Experimental.** The API may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 

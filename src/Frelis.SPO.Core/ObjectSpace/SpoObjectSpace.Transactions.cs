@@ -30,8 +30,9 @@ internal sealed partial class SpoObjectSpace
         /// <summary>Failures of read-back handlers and in-memory hooks of the commits inside the block; reported after the block's own commit.</summary>
         public List<Exception>? AfterCommitFailures;
 
-        /// <summary>The failures among them that come from in-memory hooks: the objects they ran for stay accepted when a savepoint is undone.</summary>
-        public HashSet<Exception>? InMemoryFailures;
+        /// <summary>The positions in <see cref="AfterCommitFailures"/> of failures that come from in-memory hooks: the objects they ran for stay accepted when a savepoint is undone.</summary>
+        /// <remarks>Positions, not the exceptions: one instance may be thrown by a hook and by a notification of a write that is taken back.</remarks>
+        public HashSet<int>? InMemoryFailures;
 
         /// <summary>The keys the commits of the block made (card P1.F16.4); they reach the shared cache only when the block commits.</summary>
         public KeyScope? Keys { get; set; }
@@ -448,9 +449,22 @@ internal sealed partial class SpoObjectSpace
                 {
                     // Of writes the savepoint took back; an in-memory hook's failure stays, its object was accepted for good.
                     var kept = outer.InMemoryFailures;
-                    for (var i = failures.Count - 1; i >= failureMark; i--)
-                        if (kept is null || !kept.Contains(failures[i]))
-                            failures.RemoveAt(i);
+                    var to = failureMark;
+                    HashSet<int>? keptAfter = null;
+                    for (var i = failureMark; i < failures.Count; i++)
+                    {
+                        if (kept is null || !kept.Contains(i))
+                            continue;
+                        failures[to] = failures[i];
+                        (keptAfter ??= []).Add(to++);
+                    }
+                    failures.RemoveRange(to, failures.Count - to);
+                    if (kept is not null)
+                    {
+                        kept.RemoveWhere(i => i >= failureMark);
+                        if (keptAfter is not null)
+                            kept.UnionWith(keptAfter);
+                    }
                     if (failures.Count == 0)
                         outer.AfterCommitFailures = null; // an empty list would still be reported as an error
                 }

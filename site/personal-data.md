@@ -1,7 +1,7 @@
 # Personal-data and privacy fields
 
 <!-- spo-feature: personal_data_fields -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 > **Alpha API.** This page shows `main`: encrypted personal-data fields are in no tagged build yet. They are experimental; the API may still change before the first preview.
 

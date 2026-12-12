@@ -596,6 +596,40 @@ public abstract class DatabaseValueTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public void ASharedExceptionFromAnInMemoryHookAndATakenBackWriteIsReportedOnce()
+    {
+        var model = new SpoModelBuilder().AddModule<DvMixedModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        foreach (var statement in ItemDdl)
+            Db.Execute(statement);
+        using var space = Open(model);
+        var shared = new ArgumentException("shared"); // one instance thrown from both places
+        space.ObjectSaved += (_, e) =>
+        {
+            if (e.Object is DvMemo)
+                throw shared;
+        };
+
+        var error = Assert.Throws<SpoAfterCommitException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.CreateObject<DvMemo>().Text = "m";
+            space.CommitChanges(); // the in-memory hook fails on the outer layer
+            Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+            {
+                var item = Item(space, "a", 1);
+                item.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(DvItem.Doubled))
+                        throw shared;
+                };
+                space.CommitChanges(); // the read-back failure of a write the savepoint takes back
+                throw new InvalidOperationException();
+            }));
+        }));
+
+        Assert.Same(shared, Assert.Single(error.InnerExceptions));
+    }
+
+    [ConformanceFact]
     public void AReadBackFailureSurvivesAnInMemoryHookFailureInTheSameBlock()
     {
         var model = new SpoModelBuilder().AddModule<DvMixedModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());

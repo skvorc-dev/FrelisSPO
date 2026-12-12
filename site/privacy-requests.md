@@ -1,7 +1,7 @@
 # Personal-data requests
 
 <!-- spo-feature: compliance_helpers -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 > **Alpha API.** This page describes `main`: the personal-data request helpers are experimental and not yet in a tagged release.
 

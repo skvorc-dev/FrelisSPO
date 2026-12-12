@@ -1,7 +1,7 @@
 # Views
 
 <!-- spo-feature: views -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 > **Alpha API.** Views are experimental: their shape may still change before the first preview.
 

@@ -1,7 +1,7 @@
 # Non-persistent classes and ObjectSpace
 
 <!-- spo-feature: non_persistent_objects -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 > **Not in a tagged build yet.** This page shows `main`. Both parts are **tested on SQLite**, locally and through the middle-tier remote seam, and in the generator tests; the PostgreSQL and SQL Server wrappers of the same suites compile but were not run for this page. Everything on it is experimental and may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 

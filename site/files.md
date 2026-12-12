@@ -1,7 +1,7 @@
 # Files and images
 
 <!-- spo-feature: files_images -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 Experimental, and not part of a tagged build.
 
