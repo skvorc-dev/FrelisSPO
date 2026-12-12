@@ -90,4 +90,10 @@ public enum SpoAuditKind
 
     /// <summary>One soft-deleted row removed for good by <c>ExecuteDelete(purge: true)</c> (card P1.F22.3).</summary>
     BulkPurge = 29,
+
+    /// <summary>
+    /// One raw SQL write, <c>ExecuteSql</c>, accepted as unaudited on audited tables (card P1.F22.4). One entry per statement: the tables, the reason,
+    /// the rows affected and a hash of the statement text, never a value. The row values and keys changed are not recorded.
+    /// </summary>
+    RawWrite = 30,
 }

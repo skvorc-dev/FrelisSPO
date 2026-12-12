@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -381,5 +382,277 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
 
         Assert.ThrowsAny<OperationCanceledException>(() => { _ = space.ExecuteSqlAsync($"DELETE FROM {SpoSql.Table<BkRaw>()}", null, cancelled.Token); });
         Assert.Equal(["a", "b", "c"], Names(factory));
+    }
+
+    // ---- Audit of a raw write (card P1.F22.4 reopened, D-92): an audited table needs AcceptUnaudited and a reason, and gets one RawWrite entry. ----
+
+    private ISpoObjectSpaceFactory AuditedFactory(SpoAuditLevel level = SpoAuditLevel.Values)
+    {
+        var definition = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(level, a => a.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
+        return SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o => o.AllowSystemObjectSpace = true));
+    }
+
+    private static void SeedAudited(ISpoObjectSpaceFactory factory)
+    {
+        using var space = factory.CreateObjectSpace();
+        for (var i = 1; i <= 2; i++)
+        {
+            space.CreateObject<BaChanged>(i).Text = "c" + i;
+            space.CreateObject<BaValued>(i).Text = "v" + i;
+            space.CreateObject<BaBasic>(i).Text = "b" + i;
+            space.CreateObject<BaPlain>(i).Text = "p" + i;
+        }
+        space.CommitChanges();
+    }
+
+    private static List<SpoAuditEntry> RawWrites(ISpoObjectSpaceFactory factory)
+    {
+        using var reader = factory.CreateSystemObjectSpace("raw-write-test");
+        return [.. reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).IncludeValues().ToList()];
+    }
+
+    private static List<string> Texts<T>(ISpoObjectSpaceFactory factory) where T : SPOLiteObject
+    {
+        using var space = factory.CreateObjectSpace();
+        return [.. space.Query<T>().ToList().Select(x => (string)x.GetType().GetProperty("Text")!.GetValue(x)!).OrderBy(static t => t, StringComparer.Ordinal)];
+    }
+
+    private static SpoObjectSpaceException Unaudited(Action call)
+    {
+        var error = Assert.Throws<SpoObjectSpaceException>(call);
+        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, error.Code);
+        return error;
+    }
+
+    [ConformanceFact]
+    public void AnAuditedTableWithoutAcceptUnauditedIsRefusedBeforeAnySqlAndWritesNoEntry()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaChanged>()} SET {SpoSql.Identifier("Text")} = {"raw"}", new SpoSqlWriteOptions { Tables = [typeof(BaChanged)] }));
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaChanged>()} SET {SpoSql.Identifier("Text")} = {"raw"}", new SpoSqlWriteOptions { Tables = [typeof(BaChanged)], Reason = "has a reason but no acceptance" }));
+        Assert.Equal(["c1", "c2"], Texts<BaChanged>(factory));
+        Assert.Empty(RawWrites(factory));
+    }
+
+    [ConformanceFact]
+    public void AcceptUnauditedNeedsAReasonAndWritesNothingWithout()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaChanged>()} SET {SpoSql.Identifier("Text")} = {"raw"}", new SpoSqlWriteOptions { Tables = [typeof(BaChanged)], AcceptUnaudited = true }));
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaChanged>()} SET {SpoSql.Identifier("Text")} = {"raw"}", new SpoSqlWriteOptions { Tables = [typeof(BaChanged)], AcceptUnaudited = true, Reason = "  " }));
+        Assert.Equal(["c1", "c2"], Texts<BaChanged>(factory));
+        Assert.Empty(RawWrites(factory));
+    }
+
+    [ConformanceFact]
+    public async Task AnAcceptedWriteChangesTheRowsAndWritesExactlyOneRawWriteEntryWithTablesReasonCountAndHashButNoValue()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+        var options = new SpoSqlWriteOptions { Tables = [typeof(BaChanged)], AcceptUnaudited = true, Reason = "month end repair" };
+        const string secret = "SECRET-VALUE-4711";
+
+        Assert.Equal(2, space.ExecuteSql($"UPDATE {SpoSql.Table<BaChanged>()} SET {SpoSql.Identifier("Text")} = {secret}", options));
+        Assert.Equal(1, await space.ExecuteSqlAsync($"UPDATE {SpoSql.Table<BaChanged>()} SET {SpoSql.Identifier("Text")} = {secret + "2"} WHERE {SpoSql.Identifier("Id")} = {1}", options));
+
+        var entries = RawWrites(factory);
+        Assert.Equal(2, entries.Count);
+        var first = entries.OrderBy(static e => e.OccurredAtUtc).First();
+        Assert.Equal(SpoAuditKind.RawWrite, first.Kind);
+        Assert.EndsWith(nameof(BaChanged), first.EntityName, StringComparison.Ordinal);
+        Assert.Null(first.EntityKey);
+        Assert.Empty(first.Values);
+        Assert.StartsWith("raw-write: tables=", first.Reason, StringComparison.Ordinal);
+        Assert.Contains("rows=2", first.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(" reason=month end repair", first.Reason, StringComparison.Ordinal);
+        Assert.Matches(@"hash=[0-9a-f]{16} ", first.Reason!);
+        Assert.Contains("rows=1", entries.Select(static e => e.Reason!).Single(static r => !r.Contains("rows=2", StringComparison.Ordinal)), StringComparison.Ordinal);
+        foreach (var entry in entries)
+        {
+            Assert.DoesNotContain("SECRET", entry.Reason!, StringComparison.Ordinal);
+            Assert.DoesNotContain("SECRET", entry.EntityKey ?? "", StringComparison.Ordinal);
+        }
+        // Two statements differ in text, so in hash; the value is a hole and is not in the hash text.
+        Assert.NotEqual(entries[0].Reason!.Split("hash=")[1][..16], entries[1].Reason!.Split("hash=")[1][..16]);
+        Assert.Equal([secret + "2", secret], Texts<BaChanged>(factory).OrderByDescending(static t => t.Length).ToList());
+    }
+
+    [ConformanceFact]
+    public void ANamedClassThatIsNotAuditedNeedsNoAcceptanceAndWritesNoEntry()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+
+        Assert.Equal(2, space.ExecuteSql($"UPDATE {SpoSql.Table<BaBasic>()} SET {SpoSql.Identifier("Text")} = {"basic"}", new SpoSqlWriteOptions { Tables = [typeof(BaBasic)] }));
+        Assert.Empty(RawWrites(factory));
+    }
+
+    [ConformanceFact]
+    public void WithoutTablesAnAuditedModelRefusesTheStatementEvenWhenAccepted()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaBasic>()} SET {SpoSql.Identifier("Text")} = {"x"}"));
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaBasic>()} SET {SpoSql.Identifier("Text")} = {"x"}", new SpoSqlWriteOptions { AcceptUnaudited = true, Reason = "any" }));
+        Unaudited(() => space.ExecuteSql($"UPDATE {SpoSql.Table<BaBasic>()} SET {SpoSql.Identifier("Text")} = {"x"}", new SpoSqlWriteOptions { Tables = [] }));
+        Assert.Equal(["b1", "b2"], Texts<BaBasic>(factory));
+        Assert.Empty(RawWrites(factory));
+    }
+
+    [ConformanceFact]
+    public void SeveralNamedTablesWriteOneEntryNamingEveryTable()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+        var options = new SpoSqlWriteOptions { Tables = [typeof(BaChanged), typeof(BaValued), typeof(BaBasic)], AcceptUnaudited = true, Reason = "two tables" };
+
+        Assert.Equal(2, space.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Text")} = {"v"}", options));
+
+        var entry = Assert.Single(RawWrites(factory));
+        foreach (var type in new[] { typeof(BaChanged), typeof(BaValued), typeof(BaBasic) })
+            Assert.Contains(type.Name, entry.Reason!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [ConformanceFact]
+    public void TheEntryIsWrittenInTheBlockAndRolledBackWithIt()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+        var options = new SpoSqlWriteOptions { Tables = [typeof(BaPlain)], AcceptUnaudited = true, Reason = "in a block" };
+
+        space.ExecuteInTransaction(_ => Assert.Equal(2, space.ExecuteSql($"UPDATE {SpoSql.Table<BaPlain>()} SET {SpoSql.Identifier("Text")} = {"kept"}", options)));
+        Assert.Single(RawWrites(factory));
+
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.ExecuteSql($"UPDATE {SpoSql.Table<BaPlain>()} SET {SpoSql.Identifier("Text")} = {"undone"}", options);
+            throw new InvalidOperationException("stop");
+        }));
+        Assert.Single(RawWrites(factory));
+        Assert.Equal(["kept", "kept"], Texts<BaPlain>(factory));
+    }
+
+    [ConformanceFact]
+    public void AFailingStatementLeavesNeitherRowsNorEntry()
+    {
+        using var factory = AuditedFactory();
+        SeedAudited(factory);
+        using var space = factory.CreateObjectSpace();
+        var options = new SpoSqlWriteOptions { Tables = [typeof(BaPlain)], AcceptUnaudited = true, Reason = "will fail" };
+
+        // The key exists already, so the database refuses the insert.
+        Assert.ThrowsAny<Exception>(() => space.ExecuteSql($"INSERT INTO {SpoSql.Table<BaPlain>()} ({SpoSql.Identifier("Id")}, {SpoSql.Identifier("Text")}) VALUES ({1}, {"dup"})", options));
+        Assert.Empty(RawWrites(factory));
+        Assert.Equal(["p1", "p2"], Texts<BaPlain>(factory));
+    }
+
+    [ConformanceFact]
+    public async Task AGetStateAtAcrossARawWriteIsUnknownAndOlderCommitsStillCount()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateObjectSpace();
+        var row = space.CreateObject<BaValued>(1);
+        row.Text = "first";
+        row.Amount = 5;
+        space.CommitChanges();
+        var before = DateTime.UtcNow;
+        await Task.Delay(30);
+        space.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Text")} = {"raw"}",
+            new SpoSqlWriteOptions { Tables = [typeof(BaValued)], AcceptUnaudited = true, Reason = "repair" });
+
+        using var sys = factory.CreateSystemObjectSpace("raw-write-state");
+        var obj = sys.GetObjectByKey<BaValued>(1)!;
+        var state = await sys.Audit.GetStateAtAsync(obj, before);
+        Assert.NotNull(state);
+        // The raw write recorded no value, so what the fields were before it is not known; it is not read as the current value.
+        Assert.Equal(SpoAuditFieldStatus.Unknown, state!.GetField("Text")!.Status);
+        Assert.Equal(SpoAuditFieldStatus.Unknown, state.GetField("Amount")!.Status);
+
+        // A state after the raw write is the current one.
+        var after = await sys.Audit.GetStateAtAsync(obj, DateTime.UtcNow.AddSeconds(1));
+        Assert.Equal(SpoAuditFieldStatus.Known, after!.GetField("Text")!.Status);
+    }
+
+    [ConformanceFact]
+    public async Task ARawWriteOnAnotherTableDoesNotMakeTheStateUnknown()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateObjectSpace();
+        space.CreateObject<BaValued>(1).Text = "first";
+        space.CreateObject<BaPlain>(1).Text = "p";
+        space.CommitChanges();
+        var before = DateTime.UtcNow;
+        await Task.Delay(30);
+        space.ExecuteSql($"UPDATE {SpoSql.Table<BaPlain>()} SET {SpoSql.Identifier("Text")} = {"raw"}",
+            new SpoSqlWriteOptions { Tables = [typeof(BaPlain)], AcceptUnaudited = true, Reason = "other table" });
+
+        using var sys = factory.CreateSystemObjectSpace("raw-write-other");
+        var state = await sys.Audit.GetStateAtAsync(sys.GetObjectByKey<BaValued>(1)!, before);
+        Assert.Equal(SpoAuditFieldStatus.Known, state!.GetField("Text")!.Status);
+    }
+
+    [ConformanceFact]
+    public async Task ARevertAcrossARawWriteIsRefusedForcedOrNot()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateObjectSpace();
+        var row = space.CreateObject<BaValued>(1);
+        row.Text = "first";
+        space.CommitChanges();
+        row.Text = "second";
+        space.CommitChanges();
+        space.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
+            new SpoSqlWriteOptions { Tables = [typeof(BaValued)], AcceptUnaudited = true, Reason = "repair" });
+
+        using var sys = factory.CreateSystemObjectSpace("raw-write-revert");
+        var obj = sys.GetObjectByKey<BaValued>(1)!;
+        var history = await sys.Audit.ForObjectAsync(obj);
+        var update = Assert.Single(history, e => e.Kind == SpoAuditKind.Update);
+        var refused = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => sys.Audit.RevertAsync(obj, update.TransactionId));
+        Assert.Equal(SpoObjectSpaceException.AuditRevertRefused, refused.Code);
+        var forced = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => sys.Audit.RevertAsync(obj, update.TransactionId, force: true));
+        Assert.Equal(SpoObjectSpaceException.AuditRevertRefused, forced.Code);
+        Assert.Equal("second", obj.Text);
+    }
+
+    [ConformanceTheory]
+    [MemberData(nameof(Payloads))]
+    public async Task AHostileValueOrReasonStaysDataAndNeverChangesWhichTablesTheEntryNames(string payload)
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateObjectSpace();
+        space.CreateObject<BaValued>(1).Text = "first";
+        space.CreateObject<BaPlain>(1).Text = "p";
+        space.CommitChanges();
+        var before = DateTime.UtcNow;
+        await Task.Delay(30);
+        // The column holds 40 characters (PostgreSQL and SQL Server enforce it): the value is the payload cut to fit, the reason takes it whole.
+        var value = payload.Length > 40 ? payload[..40] : payload;
+        // The reason tries to pass for the table list of another table; the value is a hole.
+        var reason = "x tables=" + nameof(BaValued) + " " + payload;
+        space.ExecuteSql($"UPDATE {SpoSql.Table<BaPlain>()} SET {SpoSql.Identifier("Text")} = {value}",
+            new SpoSqlWriteOptions { Tables = [typeof(BaPlain)], AcceptUnaudited = true, Reason = reason });
+
+        Assert.Equal([value], Texts<BaPlain>(factory));
+        var entry = Assert.Single(RawWrites(factory));
+        Assert.StartsWith("raw-write: tables=", entry.Reason, StringComparison.Ordinal);
+        using var sys = factory.CreateSystemObjectSpace("raw-write-hostile");
+        // The caller's reason did not make the entry count against the other class.
+        var state = await sys.Audit.GetStateAtAsync(sys.GetObjectByKey<BaValued>(1)!, before);
+        Assert.Equal(SpoAuditFieldStatus.Known, state!.GetField("Text")!.Status);
     }
 }

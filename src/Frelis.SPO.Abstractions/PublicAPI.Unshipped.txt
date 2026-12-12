@@ -746,6 +746,8 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.ExecuteSql(string! sql, Frel
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.ExecuteSqlAsync(Frelis.SPO.Abstractions.Query.SpoSqlInterpolatedStringHandler sql, Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.ExecuteSqlAsync(string! sql, Frelis.SPO.Abstractions.Query.SpoSqlParameters! parameters, Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions
+Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions.AcceptUnaudited.get -> bool
+Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions.AcceptUnaudited.init -> void
 Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions.AcceptUnfiltered.get -> bool
 Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions.AcceptUnfiltered.init -> void
 Frelis.SPO.Abstractions.Query.SpoSqlWriteOptions.Reason.get -> string?
@@ -2049,6 +2051,7 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.PrivacyRetentionErase = 26 -> Frelis.
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkUpdate = 27 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkDelete = 28 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkPurge = 29 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.RawWrite = 30 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.Policies.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoRetentionPolicies!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoRetentionPolicies
 Frelis.SPO.Abstractions.ObjectSpace.ISpoRetentionPolicies.Check() -> Frelis.SPO.Abstractions.ObjectSpace.SpoPolicyCheckReport!

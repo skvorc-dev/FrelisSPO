@@ -877,7 +877,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
                             continue;
                         var row = new object?[columns.Count];
                         for (var i = 0; i < row.Length; i++)
-                            row[i] = PostgreSqlValueConverter.FromStored(columns[i], bulk.Table.Name, reader, i);
+                            row[i] = PostgreSqlValueConverter.FromStored(BoundColumn(bulk.Table, columns[i]), bulk.Table.Name, reader, i);
                         rows.Add(row);
                     }
                 }

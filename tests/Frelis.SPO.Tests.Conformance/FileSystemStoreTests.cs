@@ -55,7 +55,7 @@ public abstract class FileSystemStoreTests(ProviderFixture fixture) : Conformanc
 
         Assert.Equal(1, filesAtBegin);
         var path = Assert.Single(Files());
-        Assert.Equal(file.Id.ToString("N"), Path.GetFileName(path));
+        Assert.Equal(file.StoredContentId.ToString("N"), Path.GetFileName(path));
         Assert.StartsWith(Path.GetFullPath(root), path, StringComparison.Ordinal);
         using var read = Open(model);
         var stored = read.GetObjectByKey<FoAttachment>(file.Id)!;

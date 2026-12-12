@@ -19,7 +19,7 @@ internal sealed partial class SpoObjectSpace
     private sealed record BulkAuditPlan(SpoChangeOperation Operation, SpoAuditKind Kind, IReadOnlyList<AuditValueRecord>? Values, bool ReturnVersion, (EntityInfo Owner, int Column)? AggregatedOwner);
 
     // The plan of an audited class, or null for a class at level Basic (the stamps are its audit). Throws SPO1383 for what cannot be audited per row:
-    // a class with classes below it (a row's class would not be known), and a hard delete that also removes the link rows of an audited association
+    // a class with classes below it (a row's class would not be known), and a hard delete that also removes the link rows of an association with an audited end
     // (the removals would go unrecorded).
     private BulkAuditPlan? PlanBulkAudit(EntityInfo info, bool purge, List<BulkAssignment>? sets, IReadOnlyList<(LambdaExpression Property, LambdaExpression? Expression, object? Value)>? entries)
     {
@@ -27,20 +27,23 @@ internal sealed partial class SpoObjectSpace
         if (classes.Count > 1)
             UnauditedWriteGuard.Refuse(model, classes);
         var level = model.ResolveAuditLevel(info.Metadata);
-        if (level < SpoAuditLevel.Changes)
-            return null;
-
         var delete = sets is null;
         var removal = delete && info.HasSoftDelete && !purge;
+        // Checked for every class, also one at level Basic: the link rows belong to the association, so an audited other end needs its entry too.
         if (delete && !removal)
         {
             foreach (var link in model.Links)
             {
-                if ((LinkEnd(info, link.First) || LinkEnd(info, link.Second))
-                    && (model.ResolveAuditLevel(link.First) >= SpoAuditLevel.Changes || model.ResolveAuditLevel(link.Second) >= SpoAuditLevel.Changes))
-                    UnauditedWriteGuard.Refuse(model, [info]);
+                if (!LinkEnd(info, link.First) && !LinkEnd(info, link.Second))
+                    continue;
+                // The refusal names the audited ends, which may be the other class only.
+                var audited = new[] { link.First, link.Second }.Where(end => model.ResolveAuditLevel(end) >= SpoAuditLevel.Changes)
+                    .Select(end => model.FindEntity(end.Id.Value)).OfType<EntityInfo>().Append(info).ToList();
+                UnauditedWriteGuard.Refuse(model, audited);
             }
         }
+        if (level < SpoAuditLevel.Changes)
+            return null;
 
         var operation = !delete ? SpoChangeOperation.Updated : purge ? SpoChangeOperation.Purged : SpoChangeOperation.Deleted;
         // The same test BuildBulk makes: a statement that sets only [SpoNotVersioned] properties raises no version.
@@ -85,7 +88,7 @@ internal sealed partial class SpoObjectSpace
             return names.Count - 1;
         }
         var version = plan.ReturnVersion ? Add(info.Table.Columns[info.VersionColumn].Name) : -1;
-        var company = companyMode && info.CompanySlot >= 0 ? Add(command.Table.CompanyColumn) : -1;
+        var company = companyMode ? Add(command.Table.CompanyColumn) : -1;
         var owner = plan.AggregatedOwner is { } aggregated ? Add(info.Table.Columns[aggregated.Column].Name) : -1;
         return (names, key, version, company, owner);
     }

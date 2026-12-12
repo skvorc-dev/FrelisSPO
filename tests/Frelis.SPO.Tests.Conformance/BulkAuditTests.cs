@@ -68,11 +68,28 @@ public partial class BaLinkA : SPOLiteObject<int>
     [SpoAssociation("BaLink")] public partial SpoCollection<BaLinkB> Others { get; }
 }
 
-/// <summary>The other end of <see cref="BaLinkA"/>'s association.</summary>
+/// <summary>The other end of <see cref="BaLinkA"/>'s association, itself at level Basic.</summary>
 [SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b26")]
+[SpoAudit(SpoAuditLevel.Basic)]
 public partial class BaLinkB : SPOLiteObject<int>
 {
     [SpoAssociation("BaLink")] public partial SpoCollection<BaLinkA> Others { get; }
+}
+
+/// <summary>A company-owned audited class with a personal-data field: protected fields keep it off the typed-row path (no row slot for the company).</summary>
+[SpoEntity("2b7e5a10-4c3d-4e8f-9a61-7d0c1f2e3b27")]
+[SpoDataSubject]
+[SpoCompanyOwned]
+[SpoAudit(SpoAuditLevel.Changes)]
+public partial class BaCompany : SPOObject<int>
+{
+    [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(2), SpoGdpr(Purpose = "ba.contact", LegalBasis = SpoLegalBasis.Contract)] public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+}
+
+public sealed class BulkAuditCompanyModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [BaCompany.SpoMetadata];
 }
 
 public sealed class BulkAuditedModule : ISpoModule
@@ -418,6 +435,65 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
     }
 
     [ConformanceFact]
+    public void AHardDeleteOfABasicClassWhoseLinkOtherEndIsAuditedIsRefusedAndTheLinksStay()
+    {
+        using var factory = AuditedFactory(SpoAuditLevel.Changes);
+        using (var seed = factory.CreateObjectSpace())
+        {
+            var a = seed.CreateObject<BaLinkA>(1);
+            a.Others.Add(seed.CreateObject<BaLinkB>(1));
+            seed.CommitChanges();
+        }
+        using var space = factory.CreateObjectSpace();
+        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, Assert.Throws<SpoObjectSpaceException>(() => space.Query<BaLinkB>().ExecuteDelete()).Code);
+        Assert.Equal(1, space.Query<BaLinkB>().Count());
+        Assert.Single(space.Query<BaLinkA>().Include(x => x.Others).Single().Others);
+    }
+
+    [ConformanceFact]
+    public void ABulkEntryOfAClassWithAProtectedFieldCarriesTheCompanyOfTheRowNotTheCurrentOne()
+    {
+        var tenant = Guid.CreateVersion7();
+        var companyA = Guid.CreateVersion7();
+        var companyB = Guid.CreateVersion7();
+        var root = new byte[32];
+        for (var i = 0; i < root.Length; i++) root[i] = (byte)(i + 5);
+        var definition = new SpoModelBuilder().AddModule<BulkAuditCompanyModule>().UseTenantMode().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Changes, a => a.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new BulkRootKey(root));
+            }));
+        SpoObjectSpaceOptions Options(Guid current, params Guid[] active) => new()
+        {
+            Context = SpoExecutionContext.Create(b =>
+            {
+                b.TenantId = tenant;
+                b.CurrentCompanyId = current;
+                foreach (var company in active)
+                    b.ActiveCompanyIds.Add(company);
+            }),
+        };
+        foreach (var (company, key) in new[] { (companyA, 1), (companyB, 2) })
+        {
+            using var seed = factory.CreateObjectSpace(Options(company));
+            seed.CreateObject<BaCompany>(key).Amount = 1;
+            seed.CommitChanges();
+        }
+
+        using (var space = factory.CreateObjectSpace(Options(companyA, companyB)))
+            Assert.Equal(2, space.Query<BaCompany>().ExecuteUpdate(s => s.Set(x => x.Amount, 9)));
+
+        using var reader = factory.CreateSystemObjectSpace("bulk-audit-company", SpoTenantScope.ForTenant(tenant, [companyA, companyB]));
+        var entries = reader.Audit.Query().ByEntity<BaCompany>().ByKind(SpoAuditKind.BulkUpdate).ToList();
+        Assert.Equal(companyA, Assert.Single(entries, e => e.EntityKey == "1").CompanyId);
+        Assert.Equal(companyB, Assert.Single(entries, e => e.EntityKey == "2").CompanyId);
+    }
+
+    [ConformanceFact]
     public async Task BulkEntriesVerifyInTheSealChainAndAGetStateAtThroughThemIsUnknownNotWrong()
     {
         var definition = new SpoModelBuilder().AddModule<BulkAuditedModule>()
@@ -447,6 +523,25 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
         Assert.NotNull(state);
         // The bulk entry holds no old value, so the text of that time is not known; it is not read as an empty text.
         Assert.NotEqual(SpoAuditFieldStatus.Known, state!.GetField("Text")!.Status);
+    }
+
+    [ConformanceFact]
+    public async Task AGetStateAtThroughABulkUpdateAtLevelChangesKnowsNoFieldBeforeTheWrite()
+    {
+        using var factory = AuditedFactory(SpoAuditLevel.Changes);
+        SeedAudited(factory, 1);
+        using var space = factory.CreateObjectSpace();
+        await Task.Delay(30);
+        var before = DateTime.UtcNow;
+        await Task.Delay(30);
+        await space.Query<BaChanged>().ExecuteUpdateAsync(s => s.Set(x => x.Amount, 9));
+
+        using var sys = factory.CreateSystemObjectSpace("bulk-state-changes");
+        var state = await sys.Audit.GetStateAtAsync(sys.GetObjectByKey<BaChanged>(1)!, before);
+        Assert.NotNull(state);
+        // The entry has no field rows at this level, so which fields the statement set is not known: none of them is read from the row after it.
+        Assert.NotEqual(SpoAuditFieldStatus.Known, state!.GetField("Amount")!.Status);
+        Assert.NotEqual(SpoAuditFieldStatus.Known, state.GetField("Text")!.Status);
     }
 
     // The bulk marker is the entry kind, which no caller text can set: a commit whose reason says "bulk" is an ordinary commit.

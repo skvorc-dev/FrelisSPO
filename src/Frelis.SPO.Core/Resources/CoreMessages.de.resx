@@ -560,7 +560,7 @@
     <value>Die Cursor-Schlüssel sind ungültig: 1 bis 8 Schlüssel von je 32 bis 1024 Bytes angeben, keine zwei gleich.</value>
   </data>
   <data name="QueryTooManyParameters" xml:space="preserve">
-    <value>Die Anweisung braucht mehr Parameter, als ein Befehl dieses Providers tragen kann ({0}): Referenzpfade wiederholen Mandant, aktive Firmen und Lesefilter in jedem Join. Verwenden Sie weniger Pfade oder weniger aktive Firmen. Es wurde nichts gesendet.</value>
+    <value>Die Anweisung braucht mehr Parameter, als ein Befehl dieses Providers tragen kann ({0}): Referenzpfade wiederholen Mandant, aktive Firmen und Lesefilter in jedem Join, und eine Werteliste (Contains) fügt pro Wert einen Parameter hinzu. Verwenden Sie weniger Pfade, weniger aktive Firmen oder eine kürzere Liste. Es wurde nichts gesendet.</value>
   </data>
   <data name="RemoteMemberRefused" xml:space="preserve">
     <value>{0} ist in einem Remote-ObjectSpace nicht verfügbar: Es braucht eine Datenbankverbindung oder eine Transaktion, die auf dem Server bleibt. Nichts wurde gesendet. Verwenden Sie dafür eine benannte Server-Aktion.</value>
@@ -713,7 +713,16 @@
     <value>Handeln im Auftrag eines anderen Akteurs ist nicht erlaubt (SPO1382): Kein ISpoAuditAccess registriert oder Berechtigung Impersonate verweigert. Es wurde nichts gespeichert.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Nicht protokollierter Schreibvorgang für auditierte Tabellen ({0}) verweigert (SPO1383): ein rohes SQL-Schreiben schreibt keine Audit-Einträge, und eine Massenanweisung kann keinen Eintrag je Zeile schreiben, wenn Klassen unter der Klasse liegen oder sie die Verknüpfungszeilen einer auditierten Assoziation entfernt. Ändern Sie diese Zeilen über CommitChanges; nennen Sie für ein rohes Schreiben anderer Klassen die geänderten Klassen in SpoSqlWriteOptions.Tables. Es wurde nichts geschrieben.</value>
+    <value>Nicht protokollierter Schreibvorgang für auditierte Tabellen ({0}) verweigert (SPO1383): eine Massenanweisung kann keinen Audit-Eintrag je Zeile schreiben, wenn Klassen unter der Klasse liegen oder sie die Verknüpfungszeilen einer auditierten Assoziation entfernt. Ändern Sie diese Zeilen über CommitChanges. Es wurde nichts geschrieben.</value>
+  </data>
+  <data name="RawWriteUnauditedRefused" xml:space="preserve">
+    <value>Rohes SQL-Schreiben für auditierte Tabellen ({0}) verweigert (SPO1383): die Anweisung schreibt keine Audit-Einträge je Zeile. Nennen Sie sie in SpoSqlWriteOptions.Tables und setzen Sie AcceptUnaudited mit einem Reason, um stattdessen einen RawWrite-Audit-Eintrag zu akzeptieren, oder ändern Sie diese Zeilen über CommitChanges. Es wurde nichts geschrieben.</value>
+  </data>
+  <data name="RawWriteTablesRequired" xml:space="preserve">
+    <value>Rohes SQL-Schreiben verweigert (SPO1383): dieses Modell hat auditierte Tabellen ({0}), und die Anweisung könnte jede davon ändern. Nennen Sie die geänderten Tabellen in SpoSqlWriteOptions.Tables; ist eine davon auditiert, setzen Sie zusätzlich AcceptUnaudited mit einem Reason. Es wurde nichts geschrieben.</value>
+  </data>
+  <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
+    <value>Ein akzeptiertes nicht auditiertes rohes SQL-Schreiben braucht einen Grund in SpoSqlWriteOptions.Reason (SPO1383): er wird im RawWrite-Audit-Eintrag festgehalten. Schreiben Sie nie einen Wert hinein. Es wurde nichts geschrieben.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Ein roher SQL-Lesevorgang in einem Modell mit Audit-Stufe Reads muss seine Zieltabellen in SpoSqlOptions.Tables angeben (SPO1384). Es wurde keine Anweisung ausgeführt.</value>

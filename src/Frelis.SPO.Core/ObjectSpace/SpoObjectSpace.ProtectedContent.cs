@@ -69,7 +69,7 @@ internal sealed partial class SpoObjectSpace
                 (DatabaseContentWrites ??= []).Add((file, encrypted));
             else
             {
-                await VerifyingStream.WriteCheckedAsync(async, store, id, encrypted, ct);
+                await VerifyingStream.WriteCheckedAsync(async, store, LocatorOf((SpoFileBase)file.Entity), encrypted, ct);
                 (fileWork!.Written ??= new(ReferenceEqualityComparer.Instance))[(SpoFileBase)file.Entity] = (store.Name, model.UtcNow());
             }
         }

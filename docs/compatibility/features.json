@@ -94,7 +94,7 @@
       "Tests.Conformance (run on SQLite locally; PostgreSQL and SQL Server through their wrappers in the test gate): FileSchemaTests, FileMigrationTests, FileOwnershipTests, FileContentTests, DatabaseFileStoreTests, FileSystemStoreTests, FileMaintenanceTests, FileScannerTests, FileIsolationTests",
       "ProtectedFileTests force single-row and multi-row commits on all three providers and inspect the stored ciphertext column before reading names back. Tenant file schema goldens record the binary column and content tables for SQLite, PostgreSQL and SQL Server.",
       "Tests.Unit: Files/FileStagingTests, FileStoreRegistryTests, FileSystemPathTests; Tests.Generators: ReferencedRootDiagnosticTests",
-      "Clone file and image properties: FileContentTests and ProtectedFileTests (independent staged and stored copies, failure cleanup, protected inclusion and re-encryption for the new subject); Tests.MiddleTier.Client: RemoteFileTests (copy of stored content through download and upload)",
+      "Clone file and image properties: FileContentTests and ProtectedFileTests (independent staged and stored copies, failure cleanup, protected inclusion and re-encryption for the new subject); Tests.MiddleTier.Client: RemoteFileTests (copy of stored content through download and upload; a request that loses an insert race on the same file id leaves the winner's content alone)",
       "Guide: site/files.md. Experimental, since 0.1.0-alpha.5. Limits: in company mode all owners of files are company-owned or none is (SPO1629), and the file tables are then company-owned; encrypted attachments remain unavailable; ProtectedFileTests and SubjectExportExtensionTests cover protected names and bytes, data-key rotation, subject export and erasure, and interrupted external-store writes; through the middle tier content is read (only through an owner the caller can read) and uploaded (claimed once by a commit), without CopyAsync; the section Spo:Files is read only by the AddSpo overloads that take a SpoModelBuilder; a class with a global query filter (SPO1630) or a database-generated key (SPO1632) cannot own files"
     ],
     "sqlite_connection_pool": [
@@ -269,7 +269,7 @@
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests (the row limit, the event, purge, one audit entry per changed row at levels Changes and Values, the entries in the seal chain, refusal of a hierarchy class and of link-row removal), AuditCoverageTests (a raw write on an audited class is refused, SPO1383, a bulk call is audited)"
     ],
     "raw_sql_write": [
-      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests, AuditCoverageTests (a raw write on an audited class is refused, SPO1383)",
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests, AuditCoverageTests (a raw write on an audited class is refused, SPO1383); RawSqlWriteTests also prove AcceptUnaudited, the one RawWrite entry in the statement's transaction, GetStateAt unknown and Revert refused across it",
       "Tests.Generators: RawSqlStringAnalyzerTests (SPO0077)"
     ],
     "objectspace_events": [

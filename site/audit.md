@@ -52,7 +52,7 @@ Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer w
   ObjectSpace writes nothing: its values are not carried to the parent, set them on the root. A value that is empty, too long or holds a control character is `SPO1393`: nothing is cut. Without a
   correlation id nothing is invented (a transaction block still supplies its own); passing the current trace id
   (`Activity.Current?.TraceId.ToString()`) links the entries to your traces. They cover the entries a `CommitChanges` writes (custom entries
-  included) and the entries of a bulk call (kinds `BulkUpdate`, `BulkDelete`, `BulkPurge`, with the plain reason), not raw writes. A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
+  included) and the entries of a bulk call (kinds `BulkUpdate`, `BulkDelete`, `BulkPurge`, with the plain reason), not raw writes (a raw write takes its own reason, see below). A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
   A remote ObjectSpace works the same way ([middle tier](middle-tier.md#audit-reason-and-correlation-id)). Reasons stay readable: no personal data.
 
   ```csharp
@@ -61,6 +61,12 @@ Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer w
   space.CommitChanges();
   ```
 - **`client_info`**: Off by default (`CaptureClientInfo(false)`) because IP addresses are personal data.
+
+## Audit of raw SQL writes
+
+`ExecuteSql` knows no rows: the statement is the application's text. On a class at level `Changes` or higher the call is refused (`SPO1383`) unless it names the table in `SpoSqlWriteOptions.Tables`, sets `AcceptUnaudited = true` and gives a `Reason`. It then writes **one** entry of kind `RawWrite` in the statement's own transaction, so the change and the entry stand or fall together. The entry names the entity of the first audited class in `Tables`, carries no key and no value rows, and its reason is `raw-write: tables=<names> rows=<count> hash=<16 hex> reason=<your reason>`: the table names come first, the hash is of the statement text with every hole as `?`, so neither a value nor a caller's text can change what the entry names. Without `Tables` on a model that has such a class the call is refused, because the statement could change any of them.
+
+`GetStateAt` of an object of a named class reports every field as unknown (`"raw-write"`) for the time before a later `RawWrite` that named its table; commits older than that raw write still count. `Revert` across a `RawWrite` of the class's table is refused (`SPO1389`), also with `force`. Read the entries with `Audit.Query().ByKind(SpoAuditKind.RawWrite)`. The entry is part of the seal chain like any other.
 
 ## Threat model and tamper evidence
 

@@ -92,9 +92,21 @@ internal sealed partial class SpoObjectSpace
             Checkpoint(ct); // a statement boundary (D-81)
             TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
             var affected = await RunBulkAsync(async, bulk, info, command, audit, auditColumns, ct);
-            RaiseBulkExecuted(info, operation, affected);
-            if (model.SecurityChangeSinks.Count > 0 && info.Metadata.SecurityRelevant && affected > 0)
-                TellSecurityChanged(info.Metadata);
+            // Card P1.CR.15: the sinks hear of a change that stands, whatever a BulkExecuted handler does. Inside a block the statement is only
+            // a savepoint: the sinks are told with the block's commit (and of nothing it undoes), as for the commits inside it.
+            var tell = model.SecurityChangeSinks.Count > 0 && info.Metadata.SecurityRelevant && affected > 0;
+            if (tell && block is { } running)
+            {
+                if (!(running.Top.SecurityTypes ??= []).Contains(info.Metadata))
+                    running.Top.SecurityTypes.Add(info.Metadata);
+                tell = false;
+            }
+            List<Exception>? failures = null;
+            RaiseBulkExecuted(info, operation, affected, ref failures);
+            if (tell)
+                TellSecurityChanged(info.Metadata, ref failures);
+            if (failures is not null)
+                throw new SpoAfterCommitException(failures, SpoCommitResult.Empty);
             return affected;
         }
         finally
@@ -433,20 +445,25 @@ internal sealed partial class SpoObjectSpace
     }
 
     // Observe only: every handler runs, failures join one SPO1087 (D-124).
-    private void RaiseBulkExecuted(EntityInfo info, SpoWriteOperation operation, int rows)
+    private void RaiseBulkExecuted(EntityInfo info, SpoWriteOperation operation, int rows, ref List<Exception>? failures)
     {
         if (BulkExecuted is not { } handlers)
             return;
-        List<Exception>? failures = null;
         RaiseAfterCommit(handlers, new SpoBulkExecutedEventArgs(info.Metadata, operation, rows), "BulkExecuted", ref failures);
+    }
+
+    // The sinks hear of a change of a marked class as of a commit (card P1.F10.10), after the statement stands; the failures of all sinks
+    // are thrown together.
+    private void TellSecurityChanged(EntityMetadata type)
+    {
+        List<Exception>? failures = null;
+        TellSecurityChanged(type, ref failures);
         if (failures is not null)
             throw new SpoAfterCommitException(failures, SpoCommitResult.Empty);
     }
 
-    // The sinks hear of a bulk change of a marked class as of a commit (card P1.F10.10), after the statement stands.
-    private void TellSecurityChanged(EntityMetadata type)
+    private void TellSecurityChanged(EntityMetadata type, ref List<Exception>? failures)
     {
-        List<Exception>? failures = null;
         var outer = BeginUserCode(UserCode.AfterCommit, "ISpoSecurityChangeSink.SecurityDataChanged");
         try
         {
@@ -466,8 +483,6 @@ internal sealed partial class SpoObjectSpace
         {
             EndUserCode(outer);
         }
-        if (failures is not null)
-            throw new SpoAfterCommitException(failures, SpoCommitResult.Empty);
     }
 
     // Card P1.F17.4b: bulk statements do not load rows, so when any restricted subject owns rows of this entity type, refuse

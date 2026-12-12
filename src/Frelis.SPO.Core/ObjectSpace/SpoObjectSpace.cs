@@ -3524,7 +3524,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private async ValueTask RunAfterCommitHooksAsync(
         bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written, List<LinkChangeSet.Change>? links,
         SpoCommitResult result, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)>? inMemory = null,
-        List<DatabaseRead>? databaseReads = null, List<Exception>? earlier = null)
+        List<DatabaseRead>? databaseReads = null, List<Exception>? earlier = null, List<EntityMetadata>? bulkSecurityTypes = null)
     {
         var failures = earlier;
         // D-135: the generated keys are announced before anything behind the commit reads them.
@@ -3544,7 +3544,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         if (serverCapture is not null)
             TellServerChanges(written, ref failures);
         if (model.SecurityChangeSinks.Count > 0)
-            TellSecurityChange(written, links, ref failures);
+            TellSecurityChange(written, links, bulkSecurityTypes, ref failures);
         // D-135, card P1.CR.2: the values the database filled are announced once what the server changes carry is captured.
         RaiseReadBackEvents(databaseReads, ref failures);
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
@@ -3661,9 +3661,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     // Card P1.F10.10: the security-change sinks hear of the marked types the commit wrote, once per commit, before the hooks.
     private void TellSecurityChange(List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written, List<LinkChangeSet.Change>? links,
-        ref List<Exception>? failures)
+        List<EntityMetadata>? bulkTypes, ref List<Exception>? failures)
     {
-        List<EntityMetadata>? types = null;
+        // The marked classes the bulk calls of a block changed (card P1.CR.15): told with the block's own commit, like the commits inside it.
+        var types = bulkTypes is null ? null : new List<EntityMetadata>(bulkTypes);
         for (var i = 0; i < written.Count; i++)
             if (written[i].Tracked.Info.Metadata is { SecurityRelevant: true } type && !(types ??= []).Contains(type))
                 types.Add(type);

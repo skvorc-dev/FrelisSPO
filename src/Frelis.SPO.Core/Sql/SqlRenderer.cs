@@ -1289,7 +1289,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     var target = hint is not null && hint.StorageType == c.StorageType
                         ? hint
                         : new SchemaColumn("__c", c.StorageType, IsNullable: false);
-                    return AddParameter(toStored(target, c.Value, scope.Table.Name), source);
+                    return AddParameter(QueryValue(toStored, target, c.Value, scope.Table.Name), source);
                 }
                 case RegisteredQueryFunctionExpression registered:
                     if (Literals)
@@ -1738,7 +1738,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                         throw new ArgumentException(nameof(SpoRowComparisonPredicate), nameof(predicate));
                     var columns = r.Columns.Select(name => Column(name, scope)).ToList();
                     var names = string.Join(", ", columns.Select(c => Operand(c, scope).Sql));
-                    var markers = string.Join(", ", columns.Select((c, i) => AddParameter(toStored(c, r.Values[i], scope.Table.Name), c)));
+                    var markers = string.Join(", ", columns.Select((c, i) => AddParameter(QueryValue(toStored, c, r.Values[i], scope.Table.Name), c)));
                     return $"(({names}) {Sql(r.Operator)} ({markers}))";
                 }
                 case SpoColumnComparisonPredicate c:
@@ -2076,7 +2076,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             {
                 if (key.Count != columns.Count || key.Any(v => v is null))
                     throw new ArgumentException(nameof(predicate.Keys), nameof(predicate));
-                rows.Add([.. columns.Select((column, i) => Bind(column, toStored(column, key[i], scope.Table.Name)))]);
+                rows.Add([.. columns.Select((column, i) => Bind(column, QueryValue(toStored, column, key[i], scope.Table.Name)))]);
             }
             // Padding (card P1.F6.7): the unused slots repeat the last key, so the text is the bucket's and the rows are the same, also under NOT.
             if (PadKeyLists && !Literals)
@@ -2084,7 +2084,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 var slots = KeyListBuckets.Slots(dialect, rows.Count);
                 var last = predicate.Keys[^1];
                 for (var i = rows.Count; i < slots; i++)
-                    rows.Add([.. columns.Select((column, k) => AddParameter(toStored(column, last[k], scope.Table.Name), column))]);
+                    rows.Add([.. columns.Select((column, k) => AddParameter(QueryValue(toStored, column, last[k], scope.Table.Name), column))]);
                 padded |= slots > predicate.Keys.Count;
             }
             return "(" + dialect.KeyInList([.. operands.Select(static o => o.Sql)], rows, columns) + ")";
@@ -2100,7 +2100,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         {
             var values = new List<object>(predicate.Keys.Count);
             foreach (var key in predicate.Keys)
-                values.Add(key is [{ } value] ? toStored(column, value, scope.Table.Name) : throw new ArgumentException(nameof(predicate.Keys), nameof(predicate)));
+                values.Add(key is [{ } value] ? QueryValue(toStored, column, value, scope.Table.Name) : throw new ArgumentException(nameof(predicate.Keys), nameof(predicate)));
             return values;
         }
 

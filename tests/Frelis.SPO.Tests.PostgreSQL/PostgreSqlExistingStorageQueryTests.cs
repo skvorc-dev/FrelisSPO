@@ -29,4 +29,25 @@ public sealed class PostgreSqlExistingStorageQueryTests
         Assert.Equal((ExistingColumnKind)parameterKind, parameter.Storage.Kind);
         Assert.Equal(value, Convert.ToInt32(parameter.Value));
     }
+
+    [Fact]
+    public void AnInListWithValuesOutsideThePhysicalRangeKeepsThemAsWiderParametersSoNoneMatchesAndNoneFails()
+    {
+        var renderer = new SqlRenderer(PostgreSqlDialect.Instance, PostgreSqlValueConverter.ToStored);
+        var statement = renderer.Select(new SpoQuery(Table, new SpoKeyInPredicate(["Quantity"], [[40000], [5], [-40000]]), [], null, null, ["Id"]));
+
+        var kinds = statement.Parameters.Select(p => Assert.IsType<PostgreSqlExistingParameter>(p)).ToList();
+        Assert.Equal([40000, 5, -40000], kinds.Select(p => Convert.ToInt32(p.Value)).ToArray());
+        Assert.Equal([ExistingColumnKind.Int32, ExistingColumnKind.Int16, ExistingColumnKind.Int32], kinds.Select(p => p.Storage.Kind).ToArray());
+    }
+
+    [Fact]
+    public void ABulkFilterWithAnInListOnANarrowColumnDoesNotFailOnAnOutOfRangeValue()
+    {
+        var renderer = new SqlRenderer(PostgreSqlDialect.Instance, PostgreSqlValueConverter.ToStored);
+        var where = new SpoKeyInPredicate(["Quantity"], [[40000], [3]]);
+        var delete = Assert.Single(renderer.Bulk(new BulkCommand(Table, where, null, [])));
+
+        Assert.Equal(2, delete.Parameters.Count);
+    }
 }

@@ -284,6 +284,8 @@ public abstract class BulkStatementTests(ProviderFixture fixture) : ConformanceT
     {
         public int Calls { get; private set; }
 
+        public void Reset() => Calls = 0;
+
         public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types) => Calls++;
     }
 
@@ -336,5 +338,84 @@ public abstract class BulkStatementTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(2, sink.Calls);
         Assert.Equal(1, space.Query<BkRole>().ExecuteDelete());
         Assert.Equal(3, sink.Calls);
+    }
+
+    private (ISpoObjectSpaceFactory Factory, Sink Sink) SinkFactory()
+    {
+        var sink = new Sink();
+        var definition = new SpoModelBuilder().AddModule<BulkStatementModule>().Define();
+        var provider = Db.CreateProvider();
+        var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
+        var factory = SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o => o.UseSecurityChangeSink(sink)));
+        using var space = factory.CreateObjectSpace();
+        space.CreateObject<BkRole>(1).Name = "admin";
+        space.CommitChanges();
+        sink.Reset();
+        return (factory, sink);
+    }
+
+    [ConformanceFact]
+    public void AThrowingBulkExecutedHandlerDoesNotKeepTheSinksFromHearingOfTheStandingChange()
+    {
+        var (factory, sink) = SinkFactory();
+        using var owned = factory;
+        using var space = factory.CreateObjectSpace();
+        space.BulkExecuted += (_, _) => throw new InvalidOperationException("observer");
+
+        Assert.Throws<SpoAfterCommitException>(() => space.Query<BkRole>().ExecuteUpdate(s => s.Set(x => x.Name, "root")));
+        Assert.Equal(1, sink.Calls);
+        using var read = factory.CreateObjectSpace();
+        Assert.Equal("root", read.Query<BkRole>().Single().Name);
+    }
+
+    [ConformanceFact]
+    public void ABulkChangeInsideABlockTellsTheSinksWhenTheOuterBlockCommitsNotBefore()
+    {
+        var (factory, sink) = SinkFactory();
+        using var owned = factory;
+        using var space = factory.CreateObjectSpace();
+
+        space.ExecuteInTransaction(_ =>
+        {
+            space.ExecuteInTransaction(_ => space.Query<BkRole>().ExecuteUpdate(s => s.Set(x => x.Name, "root"))); // a savepoint released
+            Assert.Equal(0, sink.Calls);
+            space.Query<BkRole>().ExecuteUpdate(s => s.Set(x => x.Name, "again"));
+            Assert.Equal(0, sink.Calls);
+        });
+        Assert.Equal(1, sink.Calls); // once for the block
+    }
+
+    [ConformanceFact]
+    public void ABulkChangeInsideABlockThatRollsBackTellsNoSink()
+    {
+        var (factory, sink) = SinkFactory();
+        using var owned = factory;
+        using var space = factory.CreateObjectSpace();
+
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.Query<BkRole>().ExecuteUpdate(s => s.Set(x => x.Name, "root"));
+            throw new InvalidOperationException("undo");
+        }));
+        Assert.Equal(0, sink.Calls);
+
+        // A nested block that fails and is caught: its change is undone, so it tells nothing; the outer block's own change does.
+        space.ExecuteInTransaction(_ =>
+        {
+            try
+            {
+                space.ExecuteInTransaction(_ =>
+                {
+                    space.Query<BkRole>().ExecuteUpdate(s => s.Set(x => x.Name, "inner"));
+                    throw new InvalidOperationException("undo inner");
+                });
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+        Assert.Equal(0, sink.Calls);
+        using var read = factory.CreateObjectSpace();
+        Assert.Equal("admin", read.Query<BkRole>().Single().Name);
     }
 }

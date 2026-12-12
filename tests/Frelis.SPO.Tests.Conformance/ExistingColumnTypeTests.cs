@@ -6,6 +6,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -25,6 +26,23 @@ public sealed partial class ExistingColumnRecord : SPOLiteObject<Guid>
 public sealed class ExistingColumnModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [ExistingColumnRecord.SpoMetadata];
+}
+
+[SpoEntity("0195b071-cf69-7317-9eaa-0b0e37168b01")]
+public sealed partial class ExistingGuidKey : SPOLiteObject<Guid>
+{
+    [SpoField(1)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
+}
+
+[SpoEntity("0195b071-cf69-7317-9eaa-0b0e37168b02")]
+public sealed partial class ExistingIntKey : SPOLiteObject<int>
+{
+    [SpoField(1)] public int Count { get => field; set => SetPropertyValue(nameof(Count), ref field, value); }
+}
+
+public sealed class ExistingKeyModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [ExistingGuidKey.SpoMetadata, ExistingIntKey.SpoMetadata];
 }
 
 public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : ConformanceTests(fixture)
@@ -105,6 +123,45 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
         Assert.Equal(shape.Balance == "INTEGER" ? 1m : 0.01m, Convert.ToDecimal(raw[5], CultureInfo.InvariantCulture));
         Assert.Equal(Token, raw[6] is string text ? Guid.Parse(text.TrimEnd(' ')) : Db.ToGuid(raw[6]!));
         Assert.Equal(before, Db.SchemaFingerprint());
+    }
+
+    // Card P1.CR.15: an audited bulk call reads the keys the statement returns, through the types the columns really have: a Guid kept as text
+    // and an int kept as a smallint.
+    [ConformanceFact]
+    public async Task AnAuditedBulkUpdateReadsTheReturnedKeysThroughTheTypesOfTheExistingColumns()
+    {
+        var (guidType, intType) = Provider switch
+        {
+            "PostgreSQL" => ("text", "smallint"),
+            "SQL Server" => ("nvarchar(36)", "smallint"),
+            _ => ("BLOB", "INTEGER"),
+        };
+        // The audit tables first (this module's own table is of no use here); then the application's tables, which the model only checks.
+        using (var audit = Frelis.SPO.Core.Model.SpoDataLayers.Create(d => d.Default(
+            new SpoModelBuilder().AddModule<ExistingColumnModule>().UseAudit(Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Changes, a => a.NoSeals()).Define(),
+            NewProvider(), NewProvider().HasConnectionSource ? null : Db.ConnectionString)))
+            await audit.ActivateAsync();
+        Db.Execute($"""CREATE TABLE "ExistingGuidKey" ("Id" {guidType} NOT NULL PRIMARY KEY, "Count" integer NOT NULL)""");
+        Db.Execute($"""CREATE TABLE "ExistingIntKey" ("Id" {intType} NOT NULL PRIMARY KEY, "Count" integer NOT NULL)""");
+        Db.Execute($"""INSERT INTO "ExistingGuidKey" ("Id", "Count") VALUES ({GuidSql(guidType, RawId)}, 1)""");
+        Db.Execute("""INSERT INTO "ExistingIntKey" ("Id", "Count") VALUES (7, 1)""");
+
+        var definition = new SpoModelBuilder().AddModule<ExistingKeyModule>().UseSchemaMode(SpoSchemaMode.CheckOnly)
+            .UseAudit(Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Changes, a => a.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = Frelis.SPO.Core.Model.SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o => o.AllowSystemObjectSpace = true));
+        using (var space = factory.CreateObjectSpace())
+        {
+            Assert.Equal(1, await Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteUpdateAsync(space.Query<ExistingGuidKey>(), s => s.Set(x => x.Count, 2)));
+            Assert.Equal(1, await Frelis.SPO.Core.Query.SpoQueryableExtensions.ExecuteUpdateAsync(space.Query<ExistingIntKey>(), s => s.Set(x => x.Count, 2)));
+        }
+
+        using var reader = factory.CreateSystemObjectSpace("existing-key-bulk");
+        var guidEntry = Assert.Single(reader.Audit.Query().ByEntity<ExistingGuidKey>().ByKind(Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkUpdate).ToList());
+        Assert.Equal(RawId.ToString("D"), guidEntry.EntityKey);
+        var intEntry = Assert.Single(reader.Audit.Query().ByEntity<ExistingIntKey>().ByKind(Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkUpdate).ToList());
+        Assert.Equal("7", intEntry.EntityKey);
     }
 
     [ConformanceFact]
@@ -246,6 +303,56 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
         using var read = Open(Builder(SpoSchemaMode.CheckOnly).Build(NewProvider()));
         var keys = Enumerable.Range(0, 40_000).Select(i => (long)i + 32_767L).ToList();
         Assert.Equal(RawId, read.Query<ExistingColumnRecord>().Single(row => keys.Contains(row.Total)).Id);
+    }
+
+    [ConformanceFact]
+    public void AnInListOfValuesOutsideTheNarrowColumnRangeNeverMatchesAndNeverFails()
+    {
+        var shape = Shape(0);
+        Create(shape);
+        AddRaw(shape);
+        using var space = Open(Builder(SpoSchemaMode.CheckOnly).Build(NewProvider()));
+
+        // Count is smallint (SQLite: integer): 40000 and -40000 are no smallint, so they match no row, and 32767 still does.
+        int[] mixed = [40000, 32767, -40000];
+        Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => mixed.Contains(row.Count)).Id);
+        int[] outside = [40000, -40000, int.MaxValue];
+        Assert.Empty(space.Query<ExistingColumnRecord>().Where(row => outside.Contains(row.Count)).ToList());
+        Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => !outside.Contains(row.Count)).Id);
+        // A key list longer than a short one. Only SQLite packs a very long list into one JSON parameter on a mapped column; the others
+        // send one parameter per value, so the list stays under their limit (a longer one is refused, typed, as it was before).
+        var size = Sqlite ? 40_000 : 1_000;
+        var long40 = Enumerable.Range(40_000, size).Append(32_767).ToList();
+        Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => long40.Contains(row.Count)).Id);
+        var longOutside = Enumerable.Range(40_000, size).ToList();
+        Assert.Empty(space.Query<ExistingColumnRecord>().Where(row => longOutside.Contains(row.Count)).ToList());
+        // Total is a 32-bit column on the foreign shapes: a 64-bit key beyond it matches nothing.
+        long[] wide = [5_000_000_000L, 32_767L];
+        Assert.Equal(RawId, space.Query<ExistingColumnRecord>().Single(row => wide.Contains(row.Total)).Id);
+    }
+
+    [ConformanceFact]
+    public void ABulkFilterOnANarrowColumnComparesOutOfRangeValuesCorrectlyButASetOfOneIsRefused()
+    {
+        var shape = Shape(0);
+        Create(shape);
+        AddRaw(shape);
+        using var space = Open(Builder(SpoSchemaMode.CheckOnly).Build(NewProvider()));
+        int[] outside = [40000, -40000];
+
+        Assert.Equal(0, space.Query<ExistingColumnRecord>().Where(row => outside.Contains(row.Count)).ExecuteUpdate(s => s.Set(x => x.Label, "x")));
+        Assert.Equal(0, space.Query<ExistingColumnRecord>().Where(row => row.Count > 40000).ExecuteUpdate(s => s.Set(x => x.Label, "x")));
+        Assert.Equal(0, space.Query<ExistingColumnRecord>().Where(row => row.Count + 1 > 40000 && row.Count == 40000).ExecuteDelete());
+        Assert.Equal(1, space.Query<ExistingColumnRecord>().Where(row => row.Count < 40000 && row.Count > -40000).ExecuteUpdate(s => s.Set(x => x.Label, "y")));
+        Assert.Equal("y", Assert.IsType<string>(Db.Scalar("""SELECT "Label" FROM "ExistingColumnRecord" """)).TrimEnd(' '));
+
+        // A set is a write: an out-of-range value overflows the column and stays a typed error.
+        if (!Sqlite)
+        {
+            var refusal = ThrowsValueError(() => space.Query<ExistingColumnRecord>().ExecuteUpdate(s => s.Set(x => x.Count, 40000)));
+            Assert.Equal(SpoValueException.ValueOutsideColumnRangeCode, refusal.Code);
+            Assert.Equal(32767, Convert.ToInt32(Db.Scalar("""SELECT "Count" FROM "ExistingColumnRecord" """), CultureInfo.InvariantCulture));
+        }
     }
 
     protected async Task CheckSqliteSharedModel(ProviderDatabase other)

@@ -560,7 +560,7 @@
     <value>The cursor keys are not valid: give 1 to 8 keys of 32 to 1024 bytes each, no two the same.</value>
   </data>
   <data name="QueryTooManyParameters" xml:space="preserve">
-    <value>The statement needs more parameters than one command of this provider can carry ({0}): reference paths repeat the tenant, the active companies and the read filters in every join. Use fewer paths or fewer active companies. Nothing was sent.</value>
+    <value>The statement needs more parameters than one command of this provider can carry ({0}): reference paths repeat the tenant, the active companies and the read filters in every join, and a list of values (Contains) adds one parameter per value. Use fewer paths, fewer active companies or a shorter list. Nothing was sent.</value>
   </data>
   <data name="RemoteMemberRefused" xml:space="preserve">
     <value>{0} is not available on a remote ObjectSpace: it needs a database connection or a transaction that stays on the server. Nothing was sent. Use a named server action for work like this.</value>
@@ -713,7 +713,16 @@
     <value>Acting on behalf of another actor is not allowed (SPO1382): no ISpoAuditAccess is registered or it denied the Impersonate permission. Nothing was saved.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Unaudited write refused for audited tables ({0}) (SPO1383): a raw SQL write writes no audit entries, and a bulk statement cannot write one per row when classes lie below the class or it removes the link rows of an audited association. Change these rows through CommitChanges; name the changed classes in SpoSqlWriteOptions.Tables for a raw write of other classes. Nothing was written.</value>
+    <value>Unaudited write refused for audited tables ({0}) (SPO1383): a bulk statement cannot write one audit entry per row when classes lie below the class or it removes the link rows of an audited association. Change these rows through CommitChanges. Nothing was written.</value>
+  </data>
+  <data name="RawWriteUnauditedRefused" xml:space="preserve">
+    <value>Raw SQL write refused for audited tables ({0}) (SPO1383): the statement writes no per-row audit entries. Name them in SpoSqlWriteOptions.Tables and set AcceptUnaudited with a Reason to accept one RawWrite audit entry instead, or change these rows through CommitChanges. Nothing was written.</value>
+  </data>
+  <data name="RawWriteTablesRequired" xml:space="preserve">
+    <value>Raw SQL write refused (SPO1383): this model has audited tables ({0}) and the statement could change any of them. Name the tables it changes in SpoSqlWriteOptions.Tables; if one is audited, also set AcceptUnaudited with a Reason. Nothing was written.</value>
+  </data>
+  <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
+    <value>An accepted unaudited raw SQL write needs a reason in SpoSqlWriteOptions.Reason (SPO1383): it is recorded in the RawWrite audit entry. Never put a value in it. Nothing was written.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>A raw SQL read on a model with level Reads auditing must declare its target tables in SpoSqlOptions.Tables (SPO1384). No statement was executed.</value>

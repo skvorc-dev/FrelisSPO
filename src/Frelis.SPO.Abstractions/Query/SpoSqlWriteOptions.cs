@@ -14,7 +14,15 @@ public sealed class SpoSqlWriteOptions
     /// </summary>
     public bool AcceptUnfiltered { get; init; }
 
-    /// <summary>Why the unfiltered write is accepted; required with <see cref="AcceptUnfiltered"/>. Never put a value in it.</summary>
+    /// <summary>
+    /// Accepts that the statement writes no per-row audit entries: needed when a class in <see cref="Tables"/> (or a class below it) is at audit
+    /// level <c>Changes</c> or higher. The call then writes one <c>RawWrite</c> audit entry in the statement's transaction (the tables, the reason,
+    /// the rows affected and a hash of the statement text, never a value). Needs <see cref="Reason"/> and <see cref="Tables"/>: on a model with an
+    /// audited class a raw write without <see cref="Tables"/> is refused, because the statement could change any of them.
+    /// </summary>
+    public bool AcceptUnaudited { get; init; }
+
+    /// <summary>Why the unfiltered or unaudited write is accepted; required with <see cref="AcceptUnfiltered"/> and with <see cref="AcceptUnaudited"/>. Never put a value in it.</summary>
     public string? Reason { get; init; }
 
     /// <summary>

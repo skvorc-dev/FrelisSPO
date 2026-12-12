@@ -187,9 +187,10 @@ Raw SQL is a documented trust boundary: the SQL text is the application's and is
   Every call is refused above a row limit (10 000 by default).
 - They are refused for classes whose hooks, per-row write gate, aggregated associations or conditional numbers cannot
   be honoured for a set, unless the call opts out of hooks and the gate answers for a set.
-- `ExecuteSql` runs one raw, parameterized write statement under the same refusal rules as raw reads. It writes no audit
-  entry: when a class it names in `Tables` is audited, or when it names none and the model has an audited class, it is
-  refused (`SPO1383`).
+- `ExecuteSql` runs one raw, parameterized write statement under the same refusal rules as raw reads. It cannot write
+  per-row audit entries: when a class it names in `Tables` is audited it needs `AcceptUnaudited` and a reason and writes
+  one `RawWrite` entry (tables, rows, statement hash, reason; no value) in the statement's transaction; with no `Tables`
+  on a model that has an audited class it is refused (`SPO1383`). `GetStateAt` across a `RawWrite` is unknown, `Revert` is refused.
 - A bulk call and a raw write are never retried automatically.
 
 ## Not offered
