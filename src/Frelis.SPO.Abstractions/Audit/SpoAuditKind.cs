@@ -81,4 +81,13 @@ public enum SpoAuditKind
 
     /// <summary>Personal data was erased by an automated retention run (D-94, step F17).</summary>
     PrivacyRetentionErase = 26,
+
+    /// <summary>One row changed by a bulk <c>ExecuteUpdate</c> (card P1.F22.3). The statement loads no row, so the entry records no old values.</summary>
+    BulkUpdate = 27,
+
+    /// <summary>One row deleted (soft or hard) by a bulk <c>ExecuteDelete</c> (card P1.F22.3).</summary>
+    BulkDelete = 28,
+
+    /// <summary>One soft-deleted row removed for good by <c>ExecuteDelete(purge: true)</c> (card P1.F22.3).</summary>
+    BulkPurge = 29,
 }

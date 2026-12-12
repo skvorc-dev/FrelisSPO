@@ -713,7 +713,7 @@
     <value>Handeln im Auftrag eines anderen Akteurs ist nicht erlaubt (SPO1382): Kein ISpoAuditAccess registriert oder Berechtigung Impersonate verweigert. Es wurde nichts gespeichert.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Nicht protokollierter Schreibvorgang für auditierte Tabellen ({0}) verweigert (SPO1383): eine Massenanweisung oder ein rohes SQL-Schreiben schreibt keine Audit-Einträge. Ändern Sie diese Zeilen über CommitChanges; nennen Sie für ein rohes Schreiben anderer Klassen die geänderten Klassen in SpoSqlWriteOptions.Tables. Es wurde nichts geschrieben.</value>
+    <value>Nicht protokollierter Schreibvorgang für auditierte Tabellen ({0}) verweigert (SPO1383): ein rohes SQL-Schreiben schreibt keine Audit-Einträge, und eine Massenanweisung kann keinen Eintrag je Zeile schreiben, wenn Klassen unter der Klasse liegen oder sie die Verknüpfungszeilen einer auditierten Assoziation entfernt. Ändern Sie diese Zeilen über CommitChanges; nennen Sie für ein rohes Schreiben anderer Klassen die geänderten Klassen in SpoSqlWriteOptions.Tables. Es wurde nichts geschrieben.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Ein roher SQL-Lesevorgang in einem Modell mit Audit-Stufe Reads muss seine Zieltabellen in SpoSqlOptions.Tables angeben (SPO1384). Es wurde keine Anweisung ausgeführt.</value>

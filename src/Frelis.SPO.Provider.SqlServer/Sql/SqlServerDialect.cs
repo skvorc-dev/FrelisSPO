@@ -389,6 +389,11 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     // while the shared lock of a foreign-key check (another writer inserting a row that refers to this one) still gets in.
     // REPEATABLEREAD holds a shared lock to the end of the transaction, where read committed would take none. ROWLOCK keeps both
     // to the one row.
+    public string BulkReturning(IReadOnlyList<string> quotedColumns, bool deleted) =>
+        " OUTPUT " + string.Join(", ", quotedColumns.Select(c => (deleted ? "deleted." : "inserted.") + c));
+
+    public bool BulkReturningBeforeWhere => true;
+
     public string LockHint(Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode mode, bool noWait) => mode switch
     {
         Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode.Exclusive => noWait ? " WITH (UPDLOCK, ROWLOCK, NOWAIT)" : " WITH (UPDLOCK, ROWLOCK)",

@@ -80,6 +80,25 @@ internal static class AuditEntryBuilder
         return Truncate(string.Join('|', parts), AuditTables.EntityKeyLength);
     }
 
+    /// <summary>The key text of a row from its key values (the first <paramref name="count"/> of <paramref name="values"/>), as <see cref="KeyTextOf"/> gives it for an object.</summary>
+    internal static string? KeyTextOf(object?[] values, int count)
+    {
+        if (count == 0)
+            return null;
+        if (count == 1)
+            return FormatKeyPart(values[0]);
+        var parts = new string[count];
+        for (var i = 0; i < count; i++)
+            parts[i] = FormatKeyPart(values[i]) ?? string.Empty;
+        return Truncate(string.Join('|', parts), AuditTables.EntityKeyLength);
+    }
+
+    /// <summary>Whether <paramref name="kind"/> is one a bulk statement writes. The kind is stored and hashed with the entry; no caller text can set it.</summary>
+    internal static bool IsBulk(SpoAuditKind kind) => kind is SpoAuditKind.BulkUpdate or SpoAuditKind.BulkDelete or SpoAuditKind.BulkPurge;
+
+    /// <summary>The "old value" marker of a value row a bulk statement wrote: the statement does not load the rows, so no old value exists.</summary>
+    internal const string OldNotRecorded = "not recorded";
+
     /// <summary>Builds the column-ordered value array matching <see cref="AuditTables.AuditTable"/>.</summary>
     internal static object?[] BuildRow(
         bool tenantMode,

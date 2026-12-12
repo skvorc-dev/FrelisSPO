@@ -566,7 +566,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             statements.Add(Whole(table, link => link.BulkDelete(where)));
         foreach (var leading in command.Leading)
             statements.Add(Whole(leading.Table, level => leading.Sets is null ? level.BulkDelete(leading.Where) : level.BulkUpdate(leading.Sets, leading.Where)));
-        statements.Add(Whole(command.Table, main => command.Sets is null ? main.BulkDelete(command.Where) : main.BulkUpdate(command.Sets, command.Where)));
+        statements.Add(Whole(command.Table, main => command.Sets is null ? main.BulkDelete(command.Where, command.Returning) : main.BulkUpdate(command.Sets, command.Where, command.Returning)));
         return statements;
     }
 
@@ -1219,9 +1219,22 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             return JoinScope(Joins(query).First(j => string.Equals(j.Inner.Alias, join.OuterAlias, StringComparison.Ordinal)));
         }
 
-        public string BulkDelete(SpoPredicate? where) => $"DELETE FROM {dialect.QuoteTable(primary.Table.Name)}{WhereOf(where)}";
+        public string BulkDelete(SpoPredicate? where, IReadOnlyList<string>? returning = null)
+        {
+            var (before, after) = Returning(returning, deleted: true);
+            return $"DELETE FROM {dialect.QuoteTable(primary.Table.Name)}{before}{WhereOf(where)}{after}";
+        }
 
-        public string BulkUpdate(IReadOnlyList<BulkAssignment> sets, SpoPredicate? where)
+        // Card P1.F22.3: the columns of the rows a statement changes, named by the dialect before the WHERE (OUTPUT) or behind the statement (RETURNING).
+        private (string Before, string After) Returning(IReadOnlyList<string>? columns, bool deleted)
+        {
+            if (columns is not { Count: > 0 })
+                return (string.Empty, string.Empty);
+            var clause = dialect.BulkReturning([.. columns.Select(c => dialect.QuoteIdentifier(Column(c).Name))], deleted);
+            return dialect.BulkReturningBeforeWhere ? (clause, string.Empty) : (string.Empty, clause);
+        }
+
+        public string BulkUpdate(IReadOnlyList<BulkAssignment> sets, SpoPredicate? where, IReadOnlyList<string>? returning = null)
         {
             // The assignments come first: their parameters precede the filter's, as the text does.
             var assignments = string.Join(", ", sets.Select(a =>
@@ -1229,7 +1242,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 var column = Column(a.Column);
                 return $"{dialect.QuoteIdentifier(column.Name)} = {BulkOperand(a.Value, column)}";
             }));
-            return $"UPDATE {dialect.QuoteTable(primary.Table.Name)} SET {assignments}{WhereOf(where)}";
+            var (before, after) = Returning(returning, deleted: false);
+            return $"UPDATE {dialect.QuoteTable(primary.Table.Name)} SET {assignments}{before}{WhereOf(where)}{after}";
         }
 
         private string WhereOf(SpoPredicate? where)

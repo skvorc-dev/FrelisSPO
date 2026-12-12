@@ -126,9 +126,9 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
         Assert.Contains("rows=42", reason!, StringComparison.Ordinal);
     }
 
-    // Bulk statements and raw writes cannot write the per-row entries a commit writes, so an audited class refuses them.
+    // A raw write cannot write the per-row entries a commit writes, so an audited class refuses it. A bulk statement does write them (card P1.F22.3).
     [ConformanceFact]
-    public async Task BulkAndRawWritesOnAnAuditedClassAreRefusedAndWriteNothing()
+    public async Task RawWritesOnAnAuditedClassAreRefusedAndWriteNothingWhileABulkCallIsAudited()
     {
         var provider = NewProvider();
         var model = new SpoModelBuilder()
@@ -142,10 +142,6 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
         await space.CommitChangesAsync();
         var entries = Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\"");
 
-        var update = Assert.Throws<SpoObjectSpaceException>(() => space.Query<AuditCovItem>().ExecuteUpdate(s => s.Set(x => x.Name, "Bulk")));
-        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, update.Code);
-        var delete = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Query<AuditCovItem>().ExecuteDeleteAsync());
-        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, delete.Code);
         var named = Assert.Throws<SpoObjectSpaceException>(() =>
             space.ExecuteSql($"UPDATE {SpoSql.Table<AuditCovItem>()} SET {SpoSql.Identifier("Name")} = {"Raw"}", new SpoSqlWriteOptions { Tables = [typeof(AuditCovItem)] }));
         Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, named.Code);
@@ -156,5 +152,12 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
 
         Assert.Equal("Seed", Text($"SELECT \"Name\" FROM \"{model.FindEntity(typeof(AuditCovItem))!.Table.Name}\""));
         Assert.Equal(entries, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\""));
+
+        // The bulk update changes the row and writes its entry in the same transaction.
+        Assert.Equal(1, space.Query<AuditCovItem>().ExecuteUpdate(s => s.Set(x => x.Name, "Bulk")));
+        Assert.Equal("Bulk", Text($"SELECT \"Name\" FROM \"{model.FindEntity(typeof(AuditCovItem))!.Table.Name}\""));
+        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.BulkUpdate}"));
+        Assert.Equal(1, await space.Query<AuditCovItem>().ExecuteDeleteAsync());
+        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.BulkDelete}"));
     }
 }

@@ -2046,6 +2046,9 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.PrivacyLift = 24 -> Frelis.SPO.Abstra
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PrivacyPolicyChanged = 25 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PrivacyRestrict = 23 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PrivacyRetentionErase = 26 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkUpdate = 27 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkDelete = 28 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.BulkPurge = 29 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.ObjectSpace.ISpoPersonalData.Policies.get -> Frelis.SPO.Abstractions.ObjectSpace.ISpoRetentionPolicies!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoRetentionPolicies
 Frelis.SPO.Abstractions.ObjectSpace.ISpoRetentionPolicies.Check() -> Frelis.SPO.Abstractions.ObjectSpace.SpoPolicyCheckReport!

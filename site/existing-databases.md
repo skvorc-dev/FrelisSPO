@@ -191,7 +191,7 @@ Named schemas are unavailable with tenant or company mode.
 ### Existing integer hierarchy type columns
 
 <!-- spo-feature: legacy_type_column -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 This experimental mapping reads the existing integer discriminator and type table for a hierarchy. Declare the column
 and the three type-table identifiers on the root. Give each derived class its existing name if that differs from its
@@ -531,7 +531,7 @@ alternate statements. Live PostgreSQL and SQL Server conformance runs in the pro
 ## Columns filled by the database
 
 <!-- spo-feature: database_filled_columns -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 This experimental mapping works with SQLite and PostgreSQL. SQL Server refuses a model using it with `SPO1507`.
 

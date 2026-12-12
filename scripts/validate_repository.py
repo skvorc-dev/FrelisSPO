@@ -79,7 +79,7 @@ for neutral in sorted((root / "src").rglob("*.resx")):
 # marker "<!-- spo-feature: key, key -->" naming features (or provider:<key>), then the visible line "Since `<version>`" for the
 # earliest 'since' of those keys, or "Planned, not released yet" when none of them is in a build. The tagged builds are listed here,
 # because a CI checkout may have no tags.
-TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2")
+TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2", "0.1.0-alpha.5")
 SITE_EXEMPT = {"index.md", "setup.md", "status.md", "comparison.md", "first-steps.md", "benchmarks.md"}
 RELEASED_STATUSES = ("implemented", "tested", "provider-verified", "release-ready", "experimental")
 feature_marker = re.compile(r"^<!-- spo-feature: ([a-z0-9_:, ]+) -->$")

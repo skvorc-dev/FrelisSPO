@@ -67,7 +67,7 @@ Sources: `QueryTests.StringsWithSpecialCharactersMatchLiterally` and `MatchingIs
 
 ## Built-in scalar functions
 
-Experimental and in no tagged build yet. Use these operations on stored scalar fields in LINQ `Where` and `OrderBy` / `ThenBy`:
+Experimental, since `0.1.0-alpha.5`. Use these operations on stored scalar fields in LINQ `Where` and `OrderBy` / `ThenBy`:
 
 - `string.ToUpper()`, `ToLower()` (including their invariant forms), `Length` and parameterless `Trim()`.
 - `DateTime.Year`, `Month`, `Day`, `Hour`, `Minute`, `Second` and `Date` (midnight of the UTC day). The corresponding calendar parts of `DateOnly` and time parts of `TimeOnly` are also available.
@@ -84,7 +84,7 @@ SQLite and the in-memory evaluator use .NET invariant casing. PostgreSQL uses th
 
 ### Arithmetic, projections, and group keys
 
-Experimental and in no tagged build yet. Use `+`, `-`, `*`, `/` and `%` over numeric fields and constants, including ordinary widening where the provider stores the wider type. Integer division truncates toward zero. `double` supports arithmetic through division. Floating-point remainder is refused with `SPO1013`. Native decimal columns use the provider's decimal operations. SQLite text decimals are refused. SQLite scaled-integer decimals support addition, subtraction and multiplication.
+Experimental, since `0.1.0-alpha.5`. Use `+`, `-`, `*`, `/` and `%` over numeric fields and constants, including ordinary widening where the provider stores the wider type. Integer division truncates toward zero. `double` supports arithmetic through division. Floating-point remainder is refused with `SPO1013`. Native decimal columns use the provider's decimal operations. SQLite text decimals are refused. SQLite scaled-integer decimals support addition, subtraction and multiplication.
 
 ```csharp
 var summaries = space.Query<OrderLine>()
@@ -720,7 +720,7 @@ foreach (var p in shown.Parameters)
 
 ### Parameter values
 
-> On `main`, not in a release yet. Experimental.
+> Since `0.1.0-alpha.5`. Experimental.
 
 A data layer that switches on `LogParameterValues()` (off by default; it logs one warning at startup) shows parameter values in command events and logger lines (`SpoTraceParameter.Value`), on statement spans (`db.query.parameter.<name>`) and from `ToSqlString(includeValues: true)`. Without the switch that call is the error `SPO1494`.
 

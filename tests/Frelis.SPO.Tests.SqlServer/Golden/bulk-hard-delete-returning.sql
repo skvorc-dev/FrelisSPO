@@ -1,0 +1,1 @@
+DELETE FROM [dbo].[Note] OUTPUT deleted.[Id] WHERE ([Title] IS NOT NULL AND [Title] LIKE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@p0, N'\', N'\\'), N'%', N'\%'), N'_', N'\_'), N'[', N'\['), N']', N'\]') + N'%' ESCAPE N'\')

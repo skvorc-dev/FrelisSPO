@@ -33,7 +33,18 @@ internal sealed record BulkCommand(SchemaTable Table, SpoPredicate? Where, IRead
     /// the main statement, whose row count is the call's: an update or delete each, selecting the same rows by key.
     /// </summary>
     public IReadOnlyList<BulkStatement> Leading { get; init; } = [];
+
+    /// <summary>
+    /// The columns of <see cref="Table"/> the main statement returns for each row it changes (card P1.F22.3), in this order; null for none. The
+    /// audit of a bulk call needs the keys of the rows that changed.
+    /// </summary>
+    public IReadOnlyList<string>? Returning { get; init; }
 }
+
+/// <summary>What a bulk statement that returns rows reports: how many rows it changed and the returned values of the first of them.</summary>
+/// <param name="Affected">The rows the main statement changed.</param>
+/// <param name="Rows">One array per returned row, in the order of <see cref="BulkCommand.Returning"/>, at most the number the caller asked to keep.</param>
+internal sealed record BulkOutcome(int Affected, IReadOnlyList<object?[]> Rows);
 
 /// <summary>One set-based <c>UPDATE</c> (with <paramref name="Sets"/>) or <c>DELETE</c> of a <see cref="BulkCommand"/> besides its main statement.</summary>
 internal sealed record BulkStatement(SchemaTable Table, SpoPredicate? Where, IReadOnlyList<BulkAssignment>? Sets);

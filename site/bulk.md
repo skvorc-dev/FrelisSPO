@@ -5,7 +5,7 @@ Since `0.1.0-alpha.3`
 
 > **Alpha API.** This page shows `main`: `ExecuteUpdate` and `ExecuteDelete` are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
-`ExecuteUpdate` and `ExecuteDelete` run a single set-based SQL statement immediately on the database. A bulk call **never** loads objects into memory, **never** refreshes tracked objects already in the ObjectSpace, **never** invokes lifecycle hooks (`OnSaving`, `OnDeleting`, `OnSavingServer`, `OnSaved`, `OnDeleted`) or `Committing`, and **never** records per-object old values. It **always** enforces tenant mode, company mode, soft delete, named global filters, registered query filters, field access, set-based write gates, version/modified/deleted stamps (no version for an update that sets only [`[SpoNotVersioned]`](transactions.md#fields-that-do-not-move-the-row-version) properties), the row limit (`BulkAuditRowLimit`) and the `BulkExecuted` event. Bulk calls write no audit entries, so a class at audit level `Changes` or higher, or one with such a class below it in a hierarchy, refuses them with `SPO1383` before any SQL; change its rows through `CommitChanges`. *(Per-row bulk audit entries are planned; today, bulk statements stamp `ModifiedAt`/`ModifiedBy` and `DeletedAt`/`DeletedBy`.)*
+`ExecuteUpdate` and `ExecuteDelete` run a single set-based SQL statement immediately on the database. A bulk call **never** loads objects into memory, **never** refreshes tracked objects already in the ObjectSpace, **never** invokes lifecycle hooks (`OnSaving`, `OnDeleting`, `OnSavingServer`, `OnSaved`, `OnDeleted`) or `Committing`, and **never** records per-object old values. It **always** enforces tenant mode, company mode, soft delete, named global filters, registered query filters, field access, set-based write gates, version/modified/deleted stamps (no version for an update that sets only [`[SpoNotVersioned]`](transactions.md#fields-that-do-not-move-the-row-version) properties), the row limit (`BulkAuditRowLimit`) and the `BulkExecuted` event. On a class at audit level `Changes` or higher a bulk call writes **one audit entry per row it changed**, in the same transaction as the statement (see [Audit of bulk calls](#audit-of-bulk-calls)); at level `Basic` the stamps (`ModifiedAt`/`ModifiedBy`, `DeletedAt`/`DeletedBy`) are the audit.
 
 ## Usage
 
@@ -38,7 +38,8 @@ Before any SQL runs, Frelis SPO refuses bulk calls that cannot safely honor a cl
 | Set target is denied by `ISpoFieldAccess` (write), or any read column in the filter / set expression / gate filter is denied (read) | `ExecuteUpdate` / `ExecuteDelete` | Throws `SpoAccessDeniedException` (`SPO1168`) or `SpoFieldNotGrantedException` (`SPO1169`) |
 | Set reference (`Set(x => x.Ref, target)`) points to a row the context cannot read | `ExecuteUpdate` | Checked by a count query before the update; throws `SpoAccessDeniedException` (`SPO1168`) |
 | The update restriction of a registered query filter (a row rule) names a set field | `ExecuteUpdate` from a non-system ObjectSpace | None — a commit checks the rule on the new values, a set statement cannot; change these rows through `CommitChanges`, or set only fields the rule does not name |
-| Entity is at audit level `Changes` or higher, or one below it in a hierarchy is | `ExecuteUpdate` / `ExecuteDelete` | None — throws `SPO1383`; change audited rows through `CommitChanges` |
+| Entity is at audit level `Changes` or higher and has classes below it in a hierarchy (or one of them is audited) | `ExecuteUpdate` / `ExecuteDelete` | None — throws `SPO1383`; the entry of a row would not know its class; change these rows through `CommitChanges` |
+| `ExecuteDelete` (hard delete or purge) of an entity in a many-to-many association where either end is at audit level `Changes` or higher | `ExecuteDelete` | None — throws `SPO1383`; the link rows it removes would go unrecorded; change these rows through `CommitChanges` |
 
 ## Set-based write gate (`ISpoBulkWriteGate`)
 
@@ -55,6 +56,19 @@ public sealed class DraftOnlyBulkGate : ISpoWriteGate, ISpoBulkWriteGate
             : SpoBulkGateResult.Allow;
 }
 ```
+
+## Audit of bulk calls
+
+On a class at audit level `Changes` or higher the statement returns the keys of the rows it changed (`RETURNING`, `OUTPUT` on SQL Server) and one entry per row is written **in the same transaction** (or behind the savepoint of the open block), so the entries and the change stand or fall together; a failure after the statement undoes both.
+
+- **Kind:** `BulkUpdate`, `BulkDelete` (a soft or hard delete) or `BulkPurge`: the bulk marker is the kind of the entry, stored and hashed with it, so no reason text can set or fake it. The entry carries the row's key and, where the statement raised it, the new row version, the company of the row and the owner of an aggregated child, as a commit's entry does. All entries of one call share one transaction id.
+- **Reason:** the plain reason, when the ObjectSpace was given an `AuditReason` (the reason and the correlation id are used, not consumed: the next commit still carries them).
+- **Level `Values`:** an update writes a value row per set field. A field set to a constant of plain text or a plain value records the **new value** and marks the old one `not recorded`: a bulk call loads no row and so records no old values. A field set from an expression (`x => x.Amount + 1`) differs per row, and a masked, hashed or excluded field is not written to the log; both are recorded as changed with treatment `Exclude`, without a value. A delete writes no value rows.
+- **Old values:** because none are recorded, `GetStateAt` reports a field a bulk entry changed as unknown (`"bulk"`) instead of reading an old value, and `Revert` of a bulk entry is refused (`SPO1389`). Readers that filter on `Update` or `Delete` see only the entries of commits; ask for the bulk kinds as well to see bulk changes.
+- **Row limit:** more matching rows than `BulkAuditRowLimit` roll the call back with `SPO1178`, counting the rows that matched; nothing changes and no entry is written. Narrow the call or raise the limit on purpose.
+- **Refused (`SPO1383`)** before any SQL: a class with classes below it in a hierarchy, and a hard delete or purge that removes the link rows of an audited many-to-many association (a commit records those removals; a statement would not).
+- **SQL Server:** `OUTPUT` without `INTO` is not allowed on a table with an enabled trigger; such a call fails and nothing changes.
+- A raw SQL write (`ExecuteSql`) is **not** audited by this: it is still refused with `SPO1383` on an audited class.
 
 ## Row limit and `BulkExecuted` event
 

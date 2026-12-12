@@ -1,7 +1,7 @@
 # Delayed and alias properties
 
 <!-- spo-feature: delayed_properties, repeated_statement_warning, alias_properties -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 > **Alpha API.** This page shows the current source checkout. Delayed properties, the repeated-statement warning and alias properties are tested on SQLite. Value aliases use the arithmetic and scalar operations described below.
 

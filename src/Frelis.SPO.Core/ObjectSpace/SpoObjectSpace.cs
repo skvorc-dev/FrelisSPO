@@ -2577,7 +2577,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     var before = block.AfterCommitFailures?.Count ?? 0;
                     block.AfterCommitFailures = await RunInMemoryAfterCommitHooksAsync(async, inMemory, block.AfterCommitFailures);
                     for (var i = before; i < (block.AfterCommitFailures?.Count ?? 0); i++)
-                        (block.InMemoryFailures ??= []).Add(block.AfterCommitFailures![i]);
+                        (block.InMemoryFailures ??= []).Add(i);
                 }
             }
         }

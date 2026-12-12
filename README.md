@@ -75,7 +75,7 @@ the [audit trail](site/audit.md), [encrypted personal-data fields](site/personal
 [privacy requests](site/privacy-requests.md). A [SQL Server](site/sql-server.md) provider is in development.
 
 The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
-in the [release notes](docs/release-notes/0.1.0-alpha.4.2.md).
+in the [release notes](docs/release-notes/0.1.0-alpha.5.md).
 
 ## Development
 

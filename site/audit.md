@@ -1,9 +1,9 @@
 # Audit trail
 
 <!-- spo-feature: audit_levels -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
-> **Status:** Experimental. Planned, not released yet.
+> **Status:** Experimental. Since `0.1.0-alpha.5`.
 
 Frelis SPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
 Audit rows are written **on the server in the save's transaction**: a rolled-back save leaves zero audit rows, and a commit never succeeds without its audit rows.
@@ -52,7 +52,7 @@ Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer w
   ObjectSpace writes nothing: its values are not carried to the parent, set them on the root. A value that is empty, too long or holds a control character is `SPO1393`: nothing is cut. Without a
   correlation id nothing is invented (a transaction block still supplies its own); passing the current trace id
   (`Activity.Current?.TraceId.ToString()`) links the entries to your traces. They cover the entries a `CommitChanges` writes (custom entries
-  included), not bulk or raw writes. A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
+  included) and the entries of a bulk call (kinds `BulkUpdate`, `BulkDelete`, `BulkPurge`, with the plain reason), not raw writes. A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
   A remote ObjectSpace works the same way ([middle tier](middle-tier.md#audit-reason-and-correlation-id)). Reasons stay readable: no personal data.
 
   ```csharp

@@ -713,7 +713,7 @@
     <value>No se permite actuar en nombre de otro actor (SPO1382): no hay ISpoAuditAccess registrado o se denegó el permiso Impersonate. No se guardó nada.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Escritura no auditada rechazada para las tablas auditadas ({0}) (SPO1383): una sentencia masiva o una escritura SQL directa no escribe entradas de auditoría. Cambie estas filas mediante CommitChanges; para una escritura SQL directa de otras clases, nombre las clases cambiadas en SpoSqlWriteOptions.Tables. No se escribió nada.</value>
+    <value>Escritura no auditada rechazada para las tablas auditadas ({0}) (SPO1383): una escritura SQL directa no escribe entradas de auditoría, y una sentencia masiva no puede escribir una por fila cuando hay clases debajo de la clase o elimina las filas de enlace de una asociación auditada. Cambie estas filas mediante CommitChanges; para una escritura SQL directa de otras clases, nombre las clases cambiadas en SpoSqlWriteOptions.Tables. No se escribió nada.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Una lectura SQL sin procesar en un modelo con auditoría de nivel Reads debe declarar sus tablas de destino en SpoSqlOptions.Tables (SPO1384). No se ejecutó ninguna instrucción.</value>

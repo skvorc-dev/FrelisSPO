@@ -335,6 +335,17 @@ internal interface ISqlDialect : ISpoSchemaDialect
     string Paging(int? skip, int? take, Func<object, string> addParameter, bool ordered, Func<string> defaultOrder) =>
         Paging(skip, take, addParameter);
 
+    /// <summary>
+    /// The clause that makes a bulk <c>UPDATE</c> or <c>DELETE</c> return the given columns of each row it changes (card P1.F22.3), with its
+    /// leading space. By default a trailing <c>RETURNING</c>; see <see cref="BulkReturningBeforeWhere"/> for the dialect that names it earlier.
+    /// </summary>
+    /// <param name="quotedColumns">The quoted column names.</param>
+    /// <param name="deleted">Whether the statement is a <c>DELETE</c> (the rows as they were) rather than an <c>UPDATE</c> (the rows as they are now).</param>
+    string BulkReturning(IReadOnlyList<string> quotedColumns, bool deleted) => " RETURNING " + string.Join(", ", quotedColumns);
+
+    /// <summary>Whether <see cref="BulkReturning"/> stands in front of the <c>WHERE</c> clause (SQL Server's <c>OUTPUT</c>) instead of behind it.</summary>
+    bool BulkReturningBeforeWhere => false;
+
     /// <summary>The statement that creates a savepoint (D-86). The name is generated from two numbers (<see cref="Frelis.SPO.Abstractions.Providers.SpoSavepoint.Name"/>), never taken from input.</summary>
     string CreateSavepoint(Frelis.SPO.Abstractions.Providers.SpoSavepoint savepoint) => "SAVEPOINT " + savepoint.Name;
 

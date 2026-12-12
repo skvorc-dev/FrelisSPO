@@ -133,6 +133,13 @@ internal static class AuditReconstructor
                     continue;
                 }
 
+                // A bulk statement (card P1.F22.3) loaded no row, so the entry holds no old value to go back to.
+                if (AuditEntryBuilder.IsBulk(entry.Kind))
+                {
+                    statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "bulk");
+                    continue;
+                }
+
                 switch (val.Treatment)
                 {
                     case SpoAuditTreatment.Exclude:
@@ -243,6 +250,9 @@ internal static class AuditReconstructor
 
         if (target.Kind != SpoAuditKind.Update)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"only Update commits can be reverted, found {target.Kind}"));
+
+        if (AuditEntryBuilder.IsBulk(target.Kind))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a bulk change recorded no old values"));
 
         await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
 

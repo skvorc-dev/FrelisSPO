@@ -1,9 +1,9 @@
 # Nested ObjectSpace
 
 <!-- spo-feature: nested_objectspace -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
-> **Not in a tagged build yet.** This page shows `main`. The nested ObjectSpace is **tested on SQLite**, locally and through the middle-tier remote seam; the PostgreSQL and SQL Server wrappers of the same suites compile but were not run for this page. Everything on it is experimental and may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Alpha API.** Since `0.1.0-alpha.5`. The nested ObjectSpace is **tested on SQLite**, locally and through the middle-tier remote seam; the PostgreSQL and SQL Server wrappers of the same suites compile but were not run for this page. Everything on it is experimental and may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A nested ObjectSpace is a **child unit of work**: it works on its own copies of the parent's objects, and its `CommitChanges()` merges what it changed **into the parent**. It writes nothing to the database. Only the root ObjectSpace writes, with its hooks, numbers, write gate and transaction. Use it for a dialog that has an OK and a Cancel button, a wizard step, or any edit you may throw away.
 

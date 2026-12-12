@@ -53,7 +53,7 @@ The field appears in `Fields` as `Lines.Amount`. The middle tier validates the f
 
 ## Subtype conditions
 
-> Not in any build yet: on `main` only. Experimental.
+> Since `0.1.0-alpha.5`. Experimental.
 
 In a hierarchy, a filter for a class may ask whether a row is of a class below it, and test that class's own fields. The class is named by its model name: the full name (`Billing.CreditNote`) or the short name (`CreditNote`) when it is unique. It must be the filtered class itself or a class below it.
 
@@ -154,7 +154,7 @@ value      := 'text' | number | true | false | null | ?
 
 ## Querying with a `SpoFilter` and saving it
 
-> Not in any build yet: on `main` only. Experimental.
+> Since `0.1.0-alpha.5`. Experimental.
 
 The same filter type works in a query and in `FindObject`, whether it was built from a lambda, from text with `SpoFilter.Parse`, or from JSON:
 

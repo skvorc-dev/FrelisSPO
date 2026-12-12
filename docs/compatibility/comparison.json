@@ -1418,7 +1418,7 @@
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
-          "note": "Experimental, not in a tagged build yet"
+          "note": "Experimental, since 0.1.0-alpha.5"
         },
         "efcore": {
           "value": "not verified",

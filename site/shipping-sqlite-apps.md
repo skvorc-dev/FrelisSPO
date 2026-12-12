@@ -1,7 +1,7 @@
 # Shipping an application on SQLite
 
 <!-- spo-feature: sqlite_file_safety, sqlite_connection_pool -->
-Planned, not released yet
+Since `0.1.0-alpha.4.1`
 
 This page is for an application that ships with a SQLite file on one computer, used by one or several copies of the application at
 the same time, with a local ObjectSpace. The customer's data lives in that file, so this page says what Frelis SPO sets when it opens

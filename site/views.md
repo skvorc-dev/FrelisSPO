@@ -1,7 +1,7 @@
 # Views
 
 <!-- spo-feature: views -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 > **Alpha API.** Views are experimental: their shape may still change before the first preview.
 
@@ -91,7 +91,7 @@ The result preserves separator characters, backslashes, empty strings and nullab
 ## Map a view owned by the application
 
 <!-- spo-feature: existing_views -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 An existing view is an experimental, read-only mapping on SQLite, PostgreSQL and SQL Server. Use
 `Existing = true` and specify the physical ID column with `IdColumn`. The ID is one column. The application

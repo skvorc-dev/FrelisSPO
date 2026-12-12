@@ -1,9 +1,9 @@
 # Personal-data requests
 
 <!-- spo-feature: compliance_helpers -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
-> **Alpha API.** This page describes `main`: the personal-data request helpers are experimental and not yet in a tagged release.
+> **Alpha API.** The personal-data request helpers are in the build `0.1.0-alpha.5`. They are experimental.
 
 Frelis SPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
 

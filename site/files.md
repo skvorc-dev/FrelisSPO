@@ -1,9 +1,9 @@
 # Files and images
 
 <!-- spo-feature: files_images -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
-Experimental, and not part of a tagged build.
+Experimental, in the build `0.1.0-alpha.5`.
 
 An object owns files and images through ordinary properties of the types `SpoFile` and `SpoImage`, or of classes derived from
 them. A model has them only when it calls `UseFileStorage<TStore>`, where `TStore` is the application's enum of places content

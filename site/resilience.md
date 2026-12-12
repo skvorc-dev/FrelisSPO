@@ -1,7 +1,7 @@
 # Retries and transient errors
 
 <!-- spo-feature: connection_resilience -->
-Planned, not released yet
+Since `0.1.0-alpha.5`
 
 **Experimental.** The API may still change before the developer preview.
 
