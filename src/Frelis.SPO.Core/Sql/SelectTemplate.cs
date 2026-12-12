@@ -391,7 +391,7 @@ internal sealed class SelectTemplate
                 var key = predicate.Keys[i];
                 if (key.Count != 1 || key[0] is null)
                     throw new ArgumentException(nameof(SpoKeyInPredicate.Keys), "predicate");
-                var stored = cursor.ToStored(schemas[0], key[0], cursor.Table);
+                var stored = SqlRenderer.QueryValue(cursor.ToStored, schemas[0], key[0], cursor.Table);
                 array ??= SqlRenderer.NewKeyArray(stored.GetType(), predicate.Keys.Count);
                 if (stored.GetType() != array.GetType().GetElementType())
                     throw new ArgumentException(nameof(SpoKeyInPredicate.Keys), "predicate");
@@ -410,7 +410,7 @@ internal sealed class SelectTemplate
             if (cursor.Count + schemas.Length > cursor.Args.Length)
                 return false;
             for (var i = 0; i < schemas.Length; i++)
-                cursor.Args[cursor.Count++] = cursor.ToStored(schemas[i], key[i], cursor.Table);
+                cursor.Args[cursor.Count++] = SqlRenderer.QueryValue(cursor.ToStored, schemas[i], key[i], cursor.Table);
         }
         return true;
     }

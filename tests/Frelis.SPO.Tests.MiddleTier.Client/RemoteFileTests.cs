@@ -72,12 +72,12 @@ public sealed class RemoteFileTests
         }
     }
 
-    private static SpoModelDefinition Definition(bool tenants = false, bool filtered = false, string? folder = null)
+    private static SpoModelDefinition Definition(bool tenants = false, bool filtered = false, string? folder = null, ISpoFileStore? store = null)
     {
         var builder = new SpoModelBuilder().AddModule<ClFileModule>().UseMiddleTierRequestLog()
             .UseFileStorage<ClFileStores>(f =>
             {
-                (folder is null ? f.AddDatabase(ClFileStores.Main) : f.AddFileSystem(ClFileStores.Main, folder)).Default(ClFileStores.Main).UseScanner(new NoViruses());
+                (store is not null ? f.Add(ClFileStores.Main, store) : folder is null ? f.AddDatabase(ClFileStores.Main) : f.AddFileSystem(ClFileStores.Main, folder)).Default(ClFileStores.Main).UseScanner(new NoViruses());
             });
         if (tenants)
             builder.UseTenantMode();
@@ -98,9 +98,9 @@ public sealed class RemoteFileTests
         public SpoModelDefinition Definition => definition;
 
         public static async Task<Rig> StartAsync(bool tenants = false, bool filtered = false, Action<SpoMiddleTierOptions>? server = null, bool exposeCard = true,
-            Func<HttpMessageHandler, HttpMessageHandler>? handler = null, string? folder = null)
+            Func<HttpMessageHandler, HttpMessageHandler>? handler = null, string? folder = null, ISpoFileStore? store = null)
         {
-            var definition = RemoteFileTests.Definition(tenants, filtered, folder);
+            var definition = RemoteFileTests.Definition(tenants, filtered, folder, store);
             var host = await ClientHost.StartAsync(o =>
             {
                 o.Expose<SpoFile>().Expose<ClCardPage>();
@@ -505,6 +505,81 @@ public sealed class RemoteFileTests
             if (Directory.Exists(folder))
                 Directory.Delete(folder, recursive: true);
         }
+    }
+
+    // A store in memory whose write can run something once the bytes are in, as a second request would between the first one's check and insert.
+    private sealed class HookedStore : ISpoFileStore
+    {
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte[]> Content = new();
+
+        public Func<Task>? AfterWrite;
+
+        public async Task WriteAsync(Guid id, Stream content, long expectedSize, ReadOnlyMemory<byte> expectedSha256, CancellationToken cancellationToken)
+        {
+            var copy = new MemoryStream();
+            await content.CopyToAsync(copy, cancellationToken);
+            Content[id] = copy.ToArray();
+            if (AfterWrite is { } hook)
+            {
+                AfterWrite = null;
+                await hook();
+            }
+        }
+
+        public Task<Stream> OpenReadAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<Stream>(new MemoryStream(Content[id], writable: false));
+
+        public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+        {
+            Content.TryRemove(id, out _);
+            return Task.CompletedTask;
+        }
+
+        public async IAsyncEnumerable<Guid> ListAsync(DateTimeOffset olderThan, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            foreach (var id in Content.Keys)
+                yield return id;
+        }
+    }
+
+    [Fact]
+    public async Task ARequestThatLosesTheInsertRaceNeverDeletesTheContentTheWinnerCommitted()
+    {
+        var store = new HookedStore();
+        var shared = Guid.CreateVersion7();
+        var bytes = Text("the same bytes in two uploads");
+        await using var rig = await Rig.StartAsync(store: store, handler: server => new ScriptedHandler(server)
+        {
+            Before = async (route, request, ct) =>
+            {
+                if (route != "commit")
+                    return null;
+                // Hand-made commits: both new files carry the same client-chosen id, so both pass the check for a stored one.
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                foreach (var entry in body["entries"]!.AsArray())
+                {
+                    if (entry!["upload"] is not null)
+                        entry["key"] = shared.ToString();
+                    else if (entry["fields"] is JsonArray fields && fields.Count > 1 && fields[1]![0]!.GetValue<int>() == 2)
+                        fields[1]![1] = shared.ToString();
+                }
+                request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                return null;
+            },
+        });
+        await using var loser = await rig.OpenAsync();
+        await using var winner = await rig.OpenAsync();
+        await NewCardAsync(loser, "loser", bytes);
+        await NewCardAsync(winner, "winner", bytes);
+        // Behind the loser's write and in front of its insert, the other request commits the same id.
+        store.AfterWrite = () => winner.CommitChangesAsync();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => loser.CommitChangesAsync());
+
+        await using var again = await rig.OpenAsync();
+        var kept = (await CardAsync(again, "winner")).Scan!;
+        Assert.Equal(bytes, await BytesAsync(kept));
+        await kept.VerifyAsync();
     }
 
     [Fact]

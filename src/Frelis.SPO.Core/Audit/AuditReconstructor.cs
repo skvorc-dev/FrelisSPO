@@ -114,6 +114,18 @@ internal static class AuditReconstructor
             }
         }
 
+        // A raw SQL write (card P1.F22.4) names tables, not rows, and records no value: it joins the walk as a step that leaves every field of
+        // the class unknown. Entries older than it still tell what the fields were before them.
+        var rawWrites = await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, targetUtc, cancellationToken).ConfigureAwait(false);
+        if (rawWrites.Count > 0)
+        {
+            var merged = new List<SpoAuditEntry>(entries.Count + rawWrites.Count);
+            merged.AddRange(entries);
+            merged.AddRange(rawWrites);
+            merged.Sort(static (a, b) => a.OccurredAtUtc != b.OccurredAtUtc ? a.OccurredAtUtc.CompareTo(b.OccurredAtUtc) : a.Id.CompareTo(b.Id));
+            entries = merged;
+        }
+
         // Walk backwards through all entries strictly after targetUtc.
         var decryptedEntryIds = new HashSet<Guid>();
         for (var i = entries.Count - 1; i >= 0; i--)
@@ -121,6 +133,16 @@ internal static class AuditReconstructor
             var entry = entries[i];
             if (entry.OccurredAtUtc <= targetUtc)
                 break;
+
+            if (entry.Kind == SpoAuditKind.RawWrite)
+            {
+                foreach (var prop in propByNumber.Values)
+                    if (statesByNumber.TryGetValue(prop.Number, out var current) && !string.Equals(current.Reason, "denied", StringComparison.Ordinal))
+                        statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "raw-write");
+                continue;
+            }
+            if (entry.Kind == SpoAuditKind.BulkUpdate)
+                MarkUnknownAfterBulkUpdate(info, entry, propByNumber, statesByNumber);
 
             for (var v = 0; v < entry.Values.Count; v++)
             {
@@ -254,6 +276,10 @@ internal static class AuditReconstructor
         if (AuditEntryBuilder.IsBulk(target.Kind))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a bulk change recorded no old values"));
 
+        // A raw SQL write since then may have changed any field of the class and recorded none of it: going back across it would be a guess, forced or not.
+        if ((await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false)).Count > 0)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a raw SQL write changed the table since, and recorded no values"));
+
         await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
 
         if (target.Values.Count == 0)
@@ -349,6 +375,57 @@ internal static class AuditReconstructor
             assignments[i].Property.SetValue!(obj, assignments[i].OldValue);
 
         MarkPendingRevert(obj, transactionId);
+    }
+
+    // A bulk update (card P1.F22.3) loaded no row, so the entry cannot say what else it changed. Its value rows name the fields it set, and the
+    // walk below marks those. Here the fields it may have changed without naming them become unknown too: the columns the database fills (a
+    // computed column or a trigger follows the set field), and every field when the entry has no value rows at all (level Changes keeps none,
+    // so the set fields are not known). A field known before the statement is not read from the row that followed it (card P1.CR.15).
+    private static void MarkUnknownAfterBulkUpdate(EntityInfo info, SpoAuditEntry entry, Dictionary<int, PropertyMetadata> propByNumber,
+        Dictionary<int, SpoAuditFieldState> statesByNumber)
+    {
+        for (var c = 0; c < info.ColumnProperties.Count; c++)
+        {
+            var prop = info.ColumnProperties[c];
+            if (prop is null || !propByNumber.ContainsKey(prop.Number))
+                continue;
+            if (entry.Values.Count > 0 && !info.Table.Columns[c].IsDatabaseFilled)
+                continue;
+            if (statesByNumber.TryGetValue(prop.Number, out var state) && state.Status != SpoAuditFieldStatus.Known)
+                continue;
+            statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "bulk");
+        }
+    }
+
+    // The RawWrite entries after <afterUtc> that name the table of the class (card P1.F22.4). The entry names tables, never rows, so it is found by kind.
+    private static async ValueTask<List<SpoAuditEntry>> RawWritesOfAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoExecutionContext? context,
+        bool isSystem,
+        Guid tenantId,
+        EntityInfo info,
+        DateTime afterUtc,
+        CancellationToken cancellationToken)
+    {
+        SpoPredicate pred = new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.RawWrite);
+        var scope = AuditReader.BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true);
+        if (scope is not null)
+            pred = new SpoAndPredicate(scope, pred);
+        var found = await AuditReader.ReadEntriesAsync(
+            async, model, connection, context, isSystem, tenantId, pred,
+            [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
+            null, null, includeValues: false, cancellationToken).ConfigureAwait(false);
+        var result = new List<SpoAuditEntry>();
+        foreach (var entry in found)
+        {
+            if (entry.OccurredAtUtc <= afterUtc)
+                continue;
+            if (AuditEntryBuilder.RawWriteTables(entry.Reason).Contains(info.Table.Name, StringComparer.Ordinal))
+                result.Add(entry);
+        }
+        return result;
     }
 
     private static async ValueTask EnsureCompleteValueHistoryAsync(

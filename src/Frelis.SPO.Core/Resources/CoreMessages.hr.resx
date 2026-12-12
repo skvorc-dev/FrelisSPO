@@ -560,7 +560,7 @@
     <value>Ključevi kursora nisu valjani: navedite 1 do 8 ključeva od po 32 do 1024 bajta, bez dva ista.</value>
   </data>
   <data name="QueryTooManyParameters" xml:space="preserve">
-    <value>Naredba treba više parametara nego što jedna naredba ovog providera može nositi ({0}): referentni putovi ponavljaju tenanta, aktivne tvrtke i filtre čitanja u svakom joinu. Koristite manje putova ili manje aktivnih tvrtki. Ništa nije poslano.</value>
+    <value>Naredba treba više parametara nego što jedna naredba ovog providera može nositi ({0}): referentni putovi ponavljaju tenanta, aktivne tvrtke i filtre čitanja u svakom joinu, a popis vrijednosti (Contains) dodaje po jedan parametar za svaku vrijednost. Koristite manje putova, manje aktivnih tvrtki ili kraći popis. Ništa nije poslano.</value>
   </data>
   <data name="RemoteMemberRefused" xml:space="preserve">
     <value>{0} nije dostupan na udaljenom ObjectSpaceu: treba vezu s bazom ili transakciju koja ostaje na poslužitelju. Ništa nije poslano. Za takav posao koristite imenovanu akciju poslužitelja.</value>
@@ -713,7 +713,16 @@
     <value>Djelovanje u ime drugog aktera nije dopušteno (SPO1382): ISpoAuditAccess nije registriran ili je odbio ovlast Impersonate. Ništa nije spremljeno.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383): izravno SQL pisanje ne zapisuje revizijske zapise, a skupna naredba ne može zapisati jedan po retku kada ispod klase postoje klase ili uklanja retke veza revidirane asocijacije. Promijenite ove retke kroz CommitChanges; za izravno pisanje drugih klasa navedite promijenjene klase u SpoSqlWriteOptions.Tables. Ništa nije zapisano.</value>
+    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383): skupna naredba ne može zapisati revizijski zapis po retku kada ispod klase postoje klase ili uklanja retke veza revidirane asocijacije. Promijenite ove retke kroz CommitChanges. Ništa nije zapisano.</value>
+  </data>
+  <data name="RawWriteUnauditedRefused" xml:space="preserve">
+    <value>Izravno SQL pisanje odbijeno za revidirane tablice ({0}) (SPO1383): naredba ne zapisuje revizijske zapise po retku. Navedite ih u SpoSqlWriteOptions.Tables i postavite AcceptUnaudited s razlogom (Reason) da umjesto toga prihvatite jedan revizijski zapis RawWrite, ili promijenite ove retke kroz CommitChanges. Ništa nije zapisano.</value>
+  </data>
+  <data name="RawWriteTablesRequired" xml:space="preserve">
+    <value>Izravno SQL pisanje odbijeno (SPO1383): ovaj model ima revidirane tablice ({0}), a naredba bi mogla promijeniti bilo koju od njih. Navedite tablice koje mijenja u SpoSqlWriteOptions.Tables; ako je neka revidirana, postavite i AcceptUnaudited s razlogom (Reason). Ništa nije zapisano.</value>
+  </data>
+  <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
+    <value>Prihvaćeno nerevidirano izravno SQL pisanje treba razlog u SpoSqlWriteOptions.Reason (SPO1383): bilježi se u revizijskom zapisu RawWrite. Nikada u njega ne stavljajte vrijednost. Ništa nije zapisano.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Sirovo SQL čitanje na modelu s revizijskom razinom Reads mora navesti ciljne tablice u SpoSqlOptions.Tables (SPO1384). Nijedna naredba nije izvršena.</value>

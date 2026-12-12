@@ -130,6 +130,13 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         return model;
     }
 
+    // Where the content of a stored file lies in its store: under the locator of its row, never under its id (card P1.CR.13).
+    private Guid LocatorOf(SpoModel model, Guid id)
+    {
+        using var space = Open(model);
+        return space.GetObjectByKey<FoAttachment>(id)!.StoredContentId;
+    }
+
     private static MemoryStream Bytes(string text) => new(Encoding.UTF8.GetBytes(text));
 
     private static byte[] Png(byte width, byte height) =>
@@ -186,8 +193,8 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
 
         Assert.Equal((original.Id.ToString("D"), 2), (source.Photo!.OwnerId, source.Photo.OwnerField));
         Assert.Equal((clone.Id.ToString("D"), 2), (copy.OwnerId, copy.OwnerField));
-        Assert.Equal(bytes, main.Content[photo.Id]);
-        Assert.Equal(bytes, main.Content[copy.Id]);
+        Assert.Equal(bytes, main.Content[photo.StoredContentId]);
+        Assert.Equal(bytes, main.Content[copy.StoredContentId]);
     }
 
     [ConformanceFact]
@@ -202,7 +209,7 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         source.Photo = SpoImage.FromStream(space, photo, "photo.png");
         source.Cover = SpoImage.FromStream(space, cover, "cover.png");
         space.CommitChanges();
-        main.Content[source.Cover.Id][^1] ^= 1;
+        main.Content[source.Cover.StoredContentId][^1] ^= 1;
 
         var error = await Assert.ThrowsAsync<SpoFileStoreException>(() => space.CloneAsync(source));
 
@@ -240,7 +247,7 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(("photo.png", "image/png", "Main", (long)Png(3, 2).Length, 3, 2),
             (stored.FileName, stored.MimeType, stored.Store, stored.Size, stored.Width!.Value, stored.Height!.Value));
         Assert.Equal(SHA256.HashData(Png(3, 2)), stored.Sha256);
-        Assert.Equal(Png(3, 2), main.Content[id]);
+        Assert.Equal(Png(3, 2), main.Content[stored.StoredContentId]);
         Assert.Empty(other.Content);
         var back = new MemoryStream();
         using (var content = async ? await stored.OpenReadAsync() : stored.OpenRead())
@@ -355,7 +362,7 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         var file = space.GetObjectByKey<FoAttachment>(id)!;
         Assert.Equal("the content as it was", ReadText(await file.OpenReadAsync()));
 
-        main.Content[id][0] ^= 1;
+        main.Content[file.StoredContentId][0] ^= 1;
 
         Assert.Equal(SpoFileStoreException.ContentMismatch, (await Assert.ThrowsAsync<SpoFileStoreException>(() => file.VerifyAsync())).Code);
         var content = await file.OpenReadAsync();
@@ -395,7 +402,7 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         }
 
         Assert.NotEqual(id, copied);
-        Assert.Equal(main.Content[id], main.Content[copied]);
+        Assert.Equal(main.Content[LocatorOf(model, id)], main.Content[LocatorOf(model, copied)]);
         using var read = Open(model);
         var (one, two) = (read.GetObjectByKey<FoAttachment>(id)!, read.GetObjectByKey<FoAttachment>(copied)!);
         Assert.Equal((one.FileName, one.MimeType, one.Size), (two.FileName, two.MimeType, two.Size));
@@ -500,8 +507,8 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         await space.CommitChangesAsync();
 
         Assert.Equal(("Other", "Main"), (folder.Plain.Store, folder.Pinned.Store));
-        Assert.Equal([folder.Plain.Id], other.Content.Keys);
-        Assert.Equal([folder.Pinned.Id], main.Content.Keys);
+        Assert.Equal([folder.Plain.StoredContentId], other.Content.Keys);
+        Assert.Equal([folder.Pinned.StoredContentId], main.Content.Keys);
     }
 
     [ConformanceFact]

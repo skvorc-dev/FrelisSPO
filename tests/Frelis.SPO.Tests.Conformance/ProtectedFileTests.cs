@@ -181,18 +181,32 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         return (person.Id, @case.Id, person.Passport.Id, @case.Scan.Id, @case.Contract.Id, @case.Open.Id);
     }
 
+    // Where the content of a file lies in a store outside the database: under the locator its row names (card P1.CR.13); a locator itself stays as it is.
+    private Guid Loc(Guid id)
+    {
+        foreach (var tenant in new[] { TenantA, TenantB })
+        {
+            using var space = Space(Model(), tenant);
+            if (space.GetObjectByKey<SpoFile>(id) is { } file)
+                return file.StoredContentId;
+        }
+        return id;
+    }
+
     // The bytes a store holds for a file: the pieces in order, the file on disk, or what the application store keeps.
-    private byte[] Stored(PfcStores store, Guid id)
+    private byte[] Stored(PfcStores store, Guid id) => StoredAt(store, Loc(id));
+
+    private byte[] StoredAt(PfcStores store, Guid locator)
     {
         switch (store)
         {
             case PfcStores.App:
-                return app.Content[id];
+                return app.Content[locator];
             case PfcStores.Disk:
-                return File.ReadAllBytes(Directory.GetFiles(root, id.ToString("N"), SearchOption.AllDirectories).Single());
+                return File.ReadAllBytes(Directory.GetFiles(root, locator.ToString("N"), SearchOption.AllDirectories).Single());
             default:
                 var all = new MemoryStream();
-                foreach (var row in Db.Rows($"SELECT \"Data\" FROM \"spo_file_content\" WHERE \"FileId\" = {Db.GuidLiteral(id)} ORDER BY \"Seq\""))
+                foreach (var row in Db.Rows($"SELECT \"Data\" FROM \"spo_file_content\" WHERE \"FileId\" = {Db.GuidLiteral(locator)} ORDER BY \"Seq\""))
                     all.Write((byte[])row[0]!);
                 return all.ToArray();
         }
@@ -268,10 +282,10 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         switch (store)
         {
             case PfcStores.App:
-                app.Content[id] = bytes;
+                app.Content[Loc(id)] = bytes;
                 break;
             case PfcStores.Disk:
-                File.WriteAllBytes(Directory.GetFiles(root, id.ToString("N"), SearchOption.AllDirectories).Single(), bytes);
+                File.WriteAllBytes(Directory.GetFiles(root, Loc(id).ToString("N"), SearchOption.AllDirectories).Single(), bytes);
                 break;
             default:
                 // One piece (the tests keep the content small), found by its old bytes, which a random salt makes unique: a literal of the provider's own form.
@@ -301,8 +315,8 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         Guid scan;
         using (var space = Space(Model(PfcStores.App)))
             scan = (await SeedAsync(space, content)).Scan;
-        var stored = app.Content[scan];
-        app.Content[scan] = change < 0 ? stored[..^-change] : [.. stored, 0x42];
+        var stored = app.Content[Loc(scan)];
+        app.Content[Loc(scan)] = change < 0 ? stored[..^-change] : [.. stored, 0x42];
 
         using var read = Space(Model(PfcStores.App));
         var file = read.GetObjectByKey<SpoFile>(scan)!;
@@ -316,7 +330,7 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         Guid scan;
         using (var space = Space(Model(PfcStores.App)))
             scan = (await SeedAsync(space, content)).Scan;
-        app.Content[scan] = app.Content[scan][..(Header + Chunk + Tag)];
+        app.Content[Loc(scan)] = app.Content[Loc(scan)][..(Header + Chunk + Tag)];
 
         using var read = Space(Model(PfcStores.App));
         await Assert.ThrowsAsync<SpoCiphertextInvalidException>(() => ReadAllAsync(read.GetObjectByKey<SpoFile>(scan)!.OpenReadAsync()));
@@ -330,7 +344,7 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         using (var space = Space(Model(PfcStores.App)))
             ids = await SeedAsync(space, content);
         // The same person's key, the same plain content: only the file id differs, and it is bound.
-        app.Content[ids.Scan] = app.Content[ids.Passport];
+        app.Content[Loc(ids.Scan)] = app.Content[Loc(ids.Passport)];
 
         using var read = Space(Model(PfcStores.App));
         await Assert.ThrowsAsync<SpoCiphertextInvalidException>(() => ReadAllAsync(read.GetObjectByKey<SpoFile>(ids.Scan)!.OpenReadAsync()));
@@ -514,6 +528,7 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         using (var space = Space(Model(store)))
             seeded = await SeedAsync(space, content);
         var factory = Factory(store);
+        var firstLocators = new[] { seeded.Passport, seeded.Scan }.ToDictionary(static id => id, id => Loc(id));
 
         var before = await factory.Keys.CheckKeysAsync(TenantA, Reason);
         Assert.True(before.IsClean);
@@ -540,8 +555,8 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         foreach (var (id, name) in new[] { (seeded.Passport, "passport.txt"), (seeded.Scan, "scan.txt") })
         {
             var file = read.GetObjectByKey<SpoFile>(id)!;
-            Assert.NotEqual(id, file.StoredContentId);
-            Assert.NotEqual(Stored(store, id)[1..17], Stored(store, file.StoredContentId)[1..17]);
+            Assert.NotEqual(firstLocators[id], file.StoredContentId);
+            Assert.NotEqual(StoredAt(store, firstLocators[id])[1..17], StoredAt(store, file.StoredContentId)[1..17]);
             Assert.Equal(name, file.FileName);
             Assert.Equal(content, await ReadAllAsync(file.OpenReadAsync()));
         }
@@ -556,19 +571,20 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         (Guid Person, Guid Case, Guid Passport, Guid Scan, Guid Contract, Guid Open) ids;
         using (var seed = Space(Model(PfcStores.App)))
             ids = await SeedAsync(seed, content);
-        var oldBytes = app.Content[ids.Passport].ToArray();
+        var oldLocator = Loc(ids.Passport);
+        var oldBytes = app.Content[oldLocator].ToArray();
         var factory = Factory(PfcStores.App);
 
         app.InterruptsWrites = true;
         var result = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, Reason);
         Assert.False(result.IsComplete);
         Assert.Equal(2, result.ValuesNotMoved);
-        Assert.Equal(oldBytes, app.Content[ids.Passport]);
+        Assert.Equal(oldBytes, app.Content[Loc(ids.Passport)]);
         Assert.Equal(4, app.Content.Count);
         using (var read = Space(Model(PfcStores.App)))
         {
             var file = read.GetObjectByKey<SpoFile>(ids.Passport)!;
-            Assert.Equal(ids.Passport, file.StoredContentId);
+            Assert.Equal(oldLocator, file.StoredContentId);
             Assert.Equal("passport.txt", file.FileName);
             Assert.Equal(content, await ReadAllAsync(file.OpenReadAsync()));
         }
@@ -581,12 +597,12 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         Assert.True(resumed.IsComplete);
         using var reloaded = Space(Model(PfcStores.App));
         var rotated = reloaded.GetObjectByKey<SpoFile>(ids.Passport)!;
-        Assert.NotEqual(ids.Passport, rotated.StoredContentId);
+        Assert.NotEqual(oldLocator, rotated.StoredContentId);
         Assert.Equal(content, await ReadAllAsync(rotated.OpenReadAsync()));
 
         using (var system = factory.CreateSystemObjectSpace(Reason, SpoTenantScope.AllTenants))
             await system.Files.CleanupOrphanFilesAsync(TimeSpan.FromHours(1));
-        Assert.False(app.Content.ContainsKey(ids.Passport));
+        Assert.False(app.Content.ContainsKey(oldLocator));
         Assert.True(app.Content.ContainsKey(rotated.StoredContentId));
         Assert.Equal(content, await ReadAllAsync(previouslyLoaded.OpenReadAsync()));
     }
@@ -690,8 +706,8 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
         var factory = Factory(PfcStores.App);
         using (var system = System(factory))
             await system.PersonalData.DestroySubjectKeyAsync(system.GetObjectByKey<PfcPerson>(ids.Person)!, Reason);
-        var erased = app.Content[ids.Passport];
-        app.Content[ids.Contract][Header + 5] ^= 1;
+        var erased = app.Content[Loc(ids.Passport)];
+        app.Content[Loc(ids.Contract)][Header + 5] ^= 1;
 
         using (var system = System(factory))
         {
@@ -712,11 +728,11 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
             a = (await SeedAsync(space, content)).Contract;
         using (var space = Space(Model(PfcStores.App), TenantB))
             b = (await SeedAsync(space, content)).Contract;
-        Assert.NotEqual(app.Content[a][1..17], app.Content[b][1..17]);
+        Assert.NotEqual(app.Content[Loc(a)][1..17], app.Content[Loc(b)][1..17]);
 
         using (var read = Space(Model(PfcStores.App), TenantB))
             Assert.Equal(content, await ReadAllAsync(read.GetObjectByKey<SpoFile>(b)!.OpenReadAsync()));
-        app.Content[b] = app.Content[a];
+        app.Content[Loc(b)] = app.Content[Loc(a)];
         using (var read = Space(Model(PfcStores.App), TenantB))
             await Assert.ThrowsAnyAsync<Exception>(() => ReadAllAsync(read.GetObjectByKey<SpoFile>(b)!.OpenReadAsync()));
     }
@@ -779,11 +795,11 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
             Assert.NotEqual(ids.Passport, copyId);
             await space.CommitChangesAsync();
             Assert.Equal(clone.Id.ToString("D"), copy.OwnerId);
-            Assert.Equal(content, app.Content[plain.Id]);
+            Assert.Equal(content, app.Content[Loc(plain.Id)]);
         }
 
-        Assert.False(HoldsMarker(app.Content[copyId]));
-        Assert.False(app.Content[ids.Passport].AsSpan(1, 16).SequenceEqual(app.Content[copyId].AsSpan(1, 16)));
+        Assert.False(HoldsMarker(app.Content[Loc(copyId)]));
+        Assert.False(app.Content[Loc(ids.Passport)].AsSpan(1, 16).SequenceEqual(app.Content[Loc(copyId)].AsSpan(1, 16)));
         using var read = Space(Model(PfcStores.App));
         var stored = Assert.IsType<SpoFile>(await read.GetObjectByKeyAsync<SpoFile>(copyId));
         Assert.Equal(content, await ReadAllAsync(stored.OpenReadAsync()));

@@ -21,9 +21,12 @@ internal sealed partial class SpoObjectSpace
         public Dictionary<SpoFileBase, StagedContent>? Staged;
         public List<(Tracked File, StagedContent Content)>? DatabaseWrites;
         // The store each new file of the running commit attempt went to, put on the rows inside the transaction.
-        public List<(SpoFileBase File, StagedContent Content, string Store)>? Placed;
+        public List<(SpoFileBase File, StagedContent Content, string Store, Guid? Locator)>? Placed;
         // Content an earlier commit attempt put into a store outside the database, by the store's name: not written a second time.
         public Dictionary<SpoFileBase, (string Store, DateTime At)>? Written;
+        // Card P1.CR.13: the locator each new file's content has in a store outside the database. It is this ObjectSpace's own, made once per file
+        // object, so what a failed attempt took back or left is never another request's content.
+        public Dictionary<SpoFileBase, Guid>? Locators;
         // Card P1.F5d.10. On a client: the upload each new file names. On a server: the uploads the running commit claims.
         // Card P1.F5d.11: the new files of the running commit attempt whose content is encrypted in its transaction, and the encrypted copies.
         public List<(Tracked File, StagedContent Plain, FileStoreEntry Store, Tracked Owner, Protection.ProtectedFileProperty Property)>? Sealing;

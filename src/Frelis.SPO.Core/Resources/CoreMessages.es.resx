@@ -560,7 +560,7 @@
     <value>Las claves del cursor no son válidas: indique de 1 a 8 claves de 32 a 1024 bytes cada una, sin dos iguales.</value>
   </data>
   <data name="QueryTooManyParameters" xml:space="preserve">
-    <value>La instrucción necesita más parámetros de los que puede llevar un comando de este proveedor ({0}): las rutas de referencia repiten el inquilino, las empresas activas y los filtros de lectura en cada join. Use menos rutas o menos empresas activas. No se envió nada.</value>
+    <value>La instrucción necesita más parámetros de los que puede llevar un comando de este proveedor ({0}): las rutas de referencia repiten el inquilino, las empresas activas y los filtros de lectura en cada join, y una lista de valores (Contains) añade un parámetro por valor. Use menos rutas, menos empresas activas o una lista más corta. No se envió nada.</value>
   </data>
   <data name="RemoteMemberRefused" xml:space="preserve">
     <value>{0} no está disponible en un ObjectSpace remoto: necesita una conexión a la base de datos o una transacción que permanece en el servidor. No se envió nada. Use una acción de servidor con nombre para este trabajo.</value>
@@ -713,7 +713,16 @@
     <value>No se permite actuar en nombre de otro actor (SPO1382): no hay ISpoAuditAccess registrado o se denegó el permiso Impersonate. No se guardó nada.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Escritura no auditada rechazada para las tablas auditadas ({0}) (SPO1383): una escritura SQL directa no escribe entradas de auditoría, y una sentencia masiva no puede escribir una por fila cuando hay clases debajo de la clase o elimina las filas de enlace de una asociación auditada. Cambie estas filas mediante CommitChanges; para una escritura SQL directa de otras clases, nombre las clases cambiadas en SpoSqlWriteOptions.Tables. No se escribió nada.</value>
+    <value>Escritura no auditada rechazada para las tablas auditadas ({0}) (SPO1383): una sentencia masiva no puede escribir una entrada de auditoría por fila cuando hay clases debajo de la clase o elimina las filas de enlace de una asociación auditada. Cambie estas filas mediante CommitChanges. No se escribió nada.</value>
+  </data>
+  <data name="RawWriteUnauditedRefused" xml:space="preserve">
+    <value>Escritura SQL directa rechazada para las tablas auditadas ({0}) (SPO1383): la sentencia no escribe entradas de auditoría por fila. Nómbrelas en SpoSqlWriteOptions.Tables y establezca AcceptUnaudited con un Reason para aceptar en su lugar una entrada de auditoría RawWrite, o cambie estas filas mediante CommitChanges. No se escribió nada.</value>
+  </data>
+  <data name="RawWriteTablesRequired" xml:space="preserve">
+    <value>Escritura SQL directa rechazada (SPO1383): este modelo tiene tablas auditadas ({0}) y la sentencia podría cambiar cualquiera de ellas. Nombre las tablas que cambia en SpoSqlWriteOptions.Tables; si alguna está auditada, establezca también AcceptUnaudited con un Reason. No se escribió nada.</value>
+  </data>
+  <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
+    <value>Una escritura SQL directa no auditada aceptada necesita un motivo en SpoSqlWriteOptions.Reason (SPO1383): se registra en la entrada de auditoría RawWrite. Nunca ponga un valor en él. No se escribió nada.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Una lectura SQL sin procesar en un modelo con auditoría de nivel Reads debe declarar sus tablas de destino en SpoSqlOptions.Tables (SPO1384). No se ejecutó ninguna instrucción.</value>

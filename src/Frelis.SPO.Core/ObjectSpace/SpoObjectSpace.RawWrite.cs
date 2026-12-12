@@ -65,9 +65,10 @@ internal sealed partial class SpoObjectSpace
                 types.Add(found.Metadata);
                 targets.Add(found);
             }
-            // D-92: a raw write writes no audit entries. The classes it names refuse it when audited; without Tables it could change any
-            // class, so every audited class of the model does.
-            UnauditedWriteGuard.Refuse(model, targets.Count > 0 ? targets.SelectMany(model.ClassesOf) : model.Entities.Select(e => model.FindEntity(e.Id.Value)).OfType<EntityInfo>());
+            // D-92: a raw write writes no per-row audit entries. An audited class it names (or one below it) needs AcceptUnaudited and a reason and
+            // gets one RawWrite entry in the statement's transaction; without Tables, any audited class of the model refuses it.
+            var named = targets.SelectMany(model.ClassesOf).DistinctBy(static t => t.Metadata.Id.Value).ToList();
+            var audited = UnauditedWriteGuard.PlanRawWrite(model, named.Count > 0 ? named : [], options?.AcceptUnaudited == true, options?.Reason);
             await EnsureOpenAsync(async, ct);
             if (connection is not IRawWriteConnection raw)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.RawSqlRefused, CoreMessages.ObjectSpaceRawSqlRefused("a provider that runs no raw writes"));
@@ -76,7 +77,14 @@ internal sealed partial class SpoObjectSpace
             var hash = RawSqlGuard.Hash(parts);
             if (unfiltered && (openedTrace?.Sink ?? model.Trace) is { IsActive: true } sink)
                 sink.Message(SpoTraceEvent.RawUnfiltered, CoreMessages.TraceRawUnfiltered(options!.Reason!, hash));
-            var affected = await RunWriteAsync(async, transaction => async ? raw.ExecuteRawAsync(transaction, parts, ct) : Task.FromResult(raw.ExecuteRaw(transaction, parts)), ct);
+            var affected = await RunWriteAsync(async, async transaction =>
+            {
+                var rows = async ? await raw.ExecuteRawAsync(transaction, parts, ct) : raw.ExecuteRaw(transaction, parts);
+                // The entry goes into the statement's own transaction: a failure here undoes the statement too.
+                if (audited.Count > 0)
+                    await UnauditedWriteGuard.RecordRawWriteAsync(async, model, connection!, transaction, context, SystemReason, audited, named, rows, hash, options!.Reason, ct);
+                return rows;
+            }, ct);
             if (affected > 0 && model.SecurityChangeSinks.Count > 0 && types.Exists(static t => t.SecurityRelevant))
                 TellSecurityChanged(types.Find(static t => t.SecurityRelevant)!); // Safe: Exists just said so
             return affected;

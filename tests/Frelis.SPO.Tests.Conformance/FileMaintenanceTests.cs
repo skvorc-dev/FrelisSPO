@@ -90,8 +90,15 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
 
         Assert.Equal((0, 1), (early.StoredContentRemoved, late.StoredContentRemoved));
         Assert.Empty(late.Errors);
-        Assert.Equal([kept], main.Content.Keys);
+        Assert.Equal([Loc(factory, kept)], main.Content.Keys);
         Assert.False(main.Content.ContainsKey(stray));
+    }
+
+    // Where the content of a stored file lies in its store: under the locator its row names, not under its id (card P1.CR.13).
+    private static Guid Loc(ISpoObjectSpaceFactory factory, Guid id)
+    {
+        using var space = factory.CreateObjectSpace();
+        return space.GetObjectByKey<FoAttachment>(id)!.StoredContentId;
     }
 
     [ConformanceFact]
@@ -112,7 +119,7 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
             var owner = space.CreateObject<FiCompany>();
             owner.Photo = await SpoImage.FromStreamAsync(space, new MemoryStream(Png()), "b.png");
             await space.CommitChangesAsync();
-            photo = owner.Photo.Id;
+            photo = owner.Photo.StoredContentId;
         }
         time.Now += TimeSpan.FromHours(25);
 
@@ -130,6 +137,7 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
     {
         var factory = Factory();
         var id = await Saved(factory, "deleted softly");
+        var located = Loc(factory, id);
         using (var space = factory.CreateObjectSpace())
         {
             space.Delete(space.GetObjectByKey<FoAttachment>(id)!);
@@ -142,7 +150,7 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
         var report = await system.Files.CleanupOrphanFilesAsync();
 
         Assert.Equal(0, report.StoredContentRemoved);
-        Assert.True(main.Content.ContainsKey(id));
+        Assert.True(main.Content.ContainsKey(located));
     }
 
     [ConformanceFact]
@@ -233,7 +241,7 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
     {
         var factory = Factory();
         var id = await Saved(factory, "good");
-        main.Content[id][0] ^= 1;
+        main.Content[Loc(factory, id)][0] ^= 1;
         using var system = factory.CreateSystemObjectSpace("move");
 
         var report = await system.Files.MoveFilesAsync(FcMoveStores.Main, FcMoveStores.Disk);

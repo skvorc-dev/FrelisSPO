@@ -32,6 +32,37 @@ public sealed class SqlServerExistingStorageQueryTests
         Assert.Equal(value, Convert.ToInt32(Assert.Single(statement.Parameters)));
     }
 
+    private static SqlStatement RenderIn(params int[] values) =>
+        new SqlRenderer(new SqlServerDialect("dbo"), (column, v, table) => SqlServerValueConverter.ToStored(column, v, table))
+            .Select(new SpoQuery(Table, new SpoKeyInPredicate(["Quantity"], [.. values.Select(v => (IReadOnlyList<object>)[v])]), [], null, null, ["Id"]));
+
+    [Fact]
+    public void AnInListWithValuesOutsideThePhysicalRangeKeepsThemAsWiderParametersSoNoneMatchesAndNoneFails()
+    {
+        var statement = RenderIn(40000, 5, -40000);
+
+        // The list is padded to its bucket with the last value.
+        Assert.Equal([-40000, 5, 40000], statement.Parameters.Select(Convert.ToInt32).Distinct().Order().ToArray());
+        Assert.Equal([typeof(short), typeof(int)], statement.Parameters.Select(p => p.GetType()).Distinct().Order(Comparer<Type>.Create((a, b) => string.CompareOrdinal(a.Name, b.Name))).ToArray());
+    }
+
+    [Fact]
+    public void ALongInListOnAMappedNarrowColumnDoesNotFailOnAnOutOfRangeValue()
+    {
+        var statement = RenderIn([.. Enumerable.Range(39_990, 40)]);
+
+        Assert.True(statement.Parameters.Count >= 40);
+    }
+
+    [Fact]
+    public void AnUpdateOrDeleteFilterWithAnInListOnANarrowColumnDoesNotFailOnAnOutOfRangeValue()
+    {
+        var renderer = new SqlRenderer(new SqlServerDialect("dbo"), (column, v, table) => SqlServerValueConverter.ToStored(column, v, table));
+        var where = new SpoKeyInPredicate(["Quantity"], [[40000], [3]]);
+        var delete = Assert.Single(renderer.Bulk(new BulkCommand(Table, where, null, [])));
+        Assert.Equal(2, delete.Parameters.Count);
+    }
+
     [Fact]
     public void AWrittenValueOutsideThePhysicalRangeIsStillRefused()
     {

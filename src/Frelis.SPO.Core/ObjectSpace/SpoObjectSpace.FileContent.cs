@@ -299,12 +299,12 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
                 // Fail closed: content of an encrypted property is never written without the owner whose subject its key follows.
                 var holder = owning?.GetValueOrDefault(tracked.Key.ValueAt(0)) ?? throw new InvalidOperationException("An encrypted file has no owner object.");
                 (SealingFiles ??= []).Add((tracked, staged, entry, holder, sealedBy));
-                Place(file, staged, entry.Name);
+                Place(file, staged, entry.Name, entry.IsDatabase ? null : LocatorOf(file));
             }
             else if (entry.IsDatabase)
             {
                 (DatabaseContentWrites ??= []).Add((tracked, staged)); // written inside the transaction, behind the file's row
-                Place(file, staged, entry.Name);
+                Place(file, staged, entry.Name, null);
             }
             else
                 outside.Add((tracked, file, staged, entry));
@@ -312,12 +312,13 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         foreach (var (tracked, file, staged, entry) in outside)
         {
             Checkpoint(ct);
-            if (!await IsAlreadyWrittenAsync(async, file, staged, entry, ct).ConfigureAwait(false))
+            var locator = LocatorOf(file);
+            if (!await IsAlreadyWrittenAsync(async, file, staged, entry, locator, ct).ConfigureAwait(false))
             {
-                await VerifyingStream.WriteCheckedAsync(async, entry, file.Id, staged, ct).ConfigureAwait(false);
+                await VerifyingStream.WriteCheckedAsync(async, entry, locator, staged, ct).ConfigureAwait(false);
                 (fileWork!.Written ??= new(ReferenceEqualityComparer.Instance))[file] = (entry.Name, model.UtcNow()); // Safe: there are staged files
             }
-            Place(file, staged, entry.Name);
+            Place(file, staged, entry.Name, locator);
         }
     }
 
@@ -329,15 +330,27 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         if (fileWork?.Written is not { Count: > 0 } written || model.FileStorage is not { Stores: { } stores })
             return;
         var gone = new List<(FileStoreEntry Store, Guid Id, string Class)>();
+        // Only locators this attempt made: another request's content under the same file id is never named here.
         foreach (var (file, (store, _)) in written)
-            if (stores.TryNamed(store) is { IsDatabase: false } entry)
-                gone.Add((entry, file.Id, file.GetType().Name));
+            if (stores.TryNamed(store) is { IsDatabase: false } entry && fileWork.Locators?.TryGetValue(file, out var locator) == true)
+                gone.Add((entry, locator, file.GetType().Name));
         written.Clear();
         if (gone.Count > 0)
             await DeleteRemovedContentAsync(async, gone).ConfigureAwait(false);
     }
 
-    private void Place(SpoFileBase file, StagedContent staged, string store) => ((fileWork ??= new()).Placed ??= []).Add((file, staged, store));
+    private void Place(SpoFileBase file, StagedContent staged, string store, Guid? locator) =>
+        ((fileWork ??= new()).Placed ??= []).Add((file, staged, store, locator));
+
+    // The content of a new file in a store outside the database lies under a locator of this ObjectSpace's making, never under the file's id: a
+    // second request with the same id and the same bytes writes its own copy, and what one takes back is not the other's (card P1.CR.13).
+    private Guid LocatorOf(SpoFileBase file)
+    {
+        var locators = (fileWork ??= new()).Locators ??= new(ReferenceEqualityComparer.Instance);
+        if (!locators.TryGetValue(file, out var locator))
+            locators[file] = locator = SpoGuid.NewVersion7(model.TimeProvider);
+        return locator;
+    }
 
     // Inside the transaction and behind the start of the server capture, so the store's name is a server change like every system write
     // (D-80, card P1.F5d.8).
@@ -345,11 +358,15 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
     {
         if (fileWork?.Placed is not { } placed)
             return;
-        foreach (var (file, staged, store) in placed)
+        foreach (var (file, staged, store, locator) in placed)
+        {
             file.SpoSetContent(staged.Size, staged.Sha256, store);
+            if (locator is { } own)
+                file.SpoSetLocator(own);
+        }
     }
 
-    private async ValueTask<bool> IsAlreadyWrittenAsync(bool async, SpoFileBase file, StagedContent staged, FileStoreEntry entry, CancellationToken ct)
+    private async ValueTask<bool> IsAlreadyWrittenAsync(bool async, SpoFileBase file, StagedContent staged, FileStoreEntry entry, Guid locator, CancellationToken ct)
     {
         // An earlier copy that may soon be old enough for a cleanup to take is written again.
         if (fileWork?.Written is not { } written || !written.TryGetValue(file, out var earlier) || earlier.Store != entry.Name
@@ -357,7 +374,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             return false;
         try
         {
-            return await VerifyingStream.HoldsAsync(async, entry, file.Id, staged.Size, staged.Sha256, ct).ConfigureAwait(false);
+            return await VerifyingStream.HoldsAsync(async, entry, locator, staged.Size, staged.Sha256, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -460,6 +477,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         {
             staged.Dispose();
             fileWork?.Written?.Remove(file);
+            fileWork?.Locators?.Remove(file);
         }
     }
 
@@ -473,6 +491,6 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             staged.Dispose();
         StagedFiles = null;
         if (fileWork is not null)
-            fileWork.Written = null;
+            (fileWork.Written, fileWork.Locators) = (null, null);
     }
 }

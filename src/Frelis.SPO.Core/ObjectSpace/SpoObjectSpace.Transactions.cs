@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Data;
@@ -133,6 +134,9 @@ internal sealed partial class SpoObjectSpace
 
         /// <summary>The values the commits of this layer read back from columns the database fills (D-135).</summary>
         public List<DatabaseRead>? DatabaseReads { get; set; }
+
+        /// <summary>The security-relevant types the bulk calls of this layer changed: the sinks hear of them when the block's transaction commits, and of none of them when it does not.</summary>
+        public List<EntityMetadata>? SecurityTypes { get; set; }
     }
 
     private sealed class TransactionScope(int attempt, SpoIsolationLevel? isolation) : ISpoTransactionScope
@@ -276,6 +280,7 @@ internal sealed partial class SpoObjectSpace
         List<LinkChangeSet.Change>? acceptedLinks = null;
         List<(Frelis.SPO.Core.Files.FileStoreEntry Store, Guid Id, string Class)>? removedContent = null;
         List<Exception>? afterCommitFailures = null;
+        List<EntityMetadata>? securityTypes = null;
         try
         {
             var token = cancellation.Source.Token;
@@ -314,6 +319,7 @@ internal sealed partial class SpoObjectSpace
             removedContent = running.RemovedContent;
             acceptedLinks = running.Top.Links is { Count: > 0 } linked ? [.. linked] : null;
             accepted = AcceptWritten(running.Top);
+            securityTypes = running.Top.SecurityTypes;
             afterCommitFailures = running.AfterCommitFailures;
         }
         catch (Exception ex)
@@ -367,7 +373,7 @@ internal sealed partial class SpoObjectSpace
 
         // The hooks and events behind the commit, once for the whole block and only now that it stands (D-124): a failure among
         // them is one SPO1087, and the block stays committed.
-        await RunBlockAfterCommitAsync(async, accepted, acceptedLinks, removedContent, afterCommitFailures);
+        await RunBlockAfterCommitAsync(async, accepted, acceptedLinks, removedContent, afterCommitFailures, securityTypes);
         return result;
     }
 
@@ -404,14 +410,14 @@ internal sealed partial class SpoObjectSpace
     // state events. Run as the last phase of a commit call, so the hooks may call the ObjectSpace as they may behind a plain commit.
     private async ValueTask RunBlockAfterCommitAsync(bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted,
         List<LinkChangeSet.Change>? links, List<(Frelis.SPO.Core.Files.FileStoreEntry Store, Guid Id, string Class)>? removedContent,
-        List<Exception>? earlier)
+        List<Exception>? earlier, List<EntityMetadata>? securityTypes = null)
     {
         var nested = Enter(CallKind.Commit, async ? "ExecuteInTransactionAsync" : "ExecuteInTransaction");
         try
         {
             if (removedContent is not null)
                 await DeleteContentRemovedByBlockAsync(async, removedContent);
-            await RunAfterCommitHooksAsync(async, accepted, links, BuildResult(accepted, links, false), earlier: earlier);
+            await RunAfterCommitHooksAsync(async, accepted, links, BuildResult(accepted, links, false), earlier: earlier, bulkSecurityTypes: securityTypes);
         }
         finally
         {
@@ -770,6 +776,10 @@ internal sealed partial class SpoObjectSpace
             (outer.Links ??= []).AddRange(links);
         if (inner.DatabaseReads is { } read)
             (outer.DatabaseReads ??= []).AddRange(read);
+        if (inner.SecurityTypes is { } security)
+            foreach (var type in security)
+                if (!(outer.SecurityTypes ??= []).Contains(type))
+                    outer.SecurityTypes.Add(type);
     }
 
     // The block committed: its rows stand. An inserted object is a saved one, a deleted object leaves the ObjectSpace, and what a

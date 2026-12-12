@@ -46,7 +46,7 @@ public partial class Employee : SPOBaseObject
 - `MoveFilesAsync` preserves the ciphertext and verifies it by decrypting when the key is available. Data-key rotation streams
   the content under the replacement key and re-encrypts the name. The file row switches to the verified new content in one
   transaction. An interrupted write leaves the previous content readable. `CheckKeysAsync` counts both the name and the content.
-- External stores receive opaque content ids that can differ from the logical file id after rotation. Superseded content becomes
+- External stores receive opaque content ids that differ from the logical file id: each commit attempt writes new content under a locator of its own (a UUIDv7) and the row names it, so two requests that carry the same file id and the same bytes never share a copy, and a request whose commit fails takes back only the copy it wrote. Rotation makes a new locator the same way. Superseded content becomes
   eligible for ordinary orphan cleanup after the store's grace period.
 - Protected names are stored as ciphertext and the public name column is empty on both individual and batched inserts.
   A granted object read opens the protected name. A destroyed key yields an empty name. In a model with protected file names,
@@ -98,7 +98,7 @@ on the file's class, else to the default store. The row keeps the store's name.
 | Store | Where content is | In the commit's transaction |
 |-------|------------------|-----------------------------|
 | `AddDatabase` | Tables `spo_file_content` and `spo_image_content`, in pieces | Yes |
-| `AddFileSystem` | One file per content, named by the file's id | No: written before it, removed after it |
+| `AddFileSystem` | One file per content, named by the content's locator (see below) | No: written before it, removed after it |
 | `Add` (your `ISpoFileStore`) | Wherever the store puts it | No, as above |
 
 Space that removed content leaves inside a database file is given back by the database's own means (`VACUUM` on SQLite).

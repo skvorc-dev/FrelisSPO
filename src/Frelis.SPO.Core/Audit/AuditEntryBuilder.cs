@@ -96,6 +96,28 @@ internal static class AuditEntryBuilder
     /// <summary>Whether <paramref name="kind"/> is one a bulk statement writes. The kind is stored and hashed with the entry; no caller text can set it.</summary>
     internal static bool IsBulk(SpoAuditKind kind) => kind is SpoAuditKind.BulkUpdate or SpoAuditKind.BulkDelete or SpoAuditKind.BulkPurge;
 
+    private const string RawWriteTablesPrefix = "raw-write: tables=";
+
+    /// <summary>
+    /// The reason text of a <see cref="SpoAuditKind.RawWrite"/> entry (card P1.F22.4): the table names come first so a caller's reason, which comes last and is cut
+    /// first when the text is too long, cannot change which tables the entry names.
+    /// </summary>
+    internal static string RawWriteReason(IReadOnlyList<string> tables, int rows, string hash, string? reason)
+    {
+        var text = RawWriteTablesPrefix + string.Join(',', tables) + " rows=" + rows.ToString(System.Globalization.CultureInfo.InvariantCulture) + " hash=" + hash;
+        return string.IsNullOrWhiteSpace(reason) ? text : text + " reason=" + Sanitize(reason, 200);
+    }
+
+    /// <summary>The table names a <see cref="SpoAuditKind.RawWrite"/> entry names, read from its reason; empty for any other text.</summary>
+    internal static IReadOnlyList<string> RawWriteTables(string? reason)
+    {
+        if (reason is null || !reason.StartsWith(RawWriteTablesPrefix, StringComparison.Ordinal))
+            return [];
+        var end = reason.IndexOf(' ', RawWriteTablesPrefix.Length);
+        var list = end < 0 ? reason[RawWriteTablesPrefix.Length..] : reason[RawWriteTablesPrefix.Length..end];
+        return list.Split(',', StringSplitOptions.RemoveEmptyEntries);
+    }
+
     /// <summary>The "old value" marker of a value row a bulk statement wrote: the statement does not load the rows, so no old value exists.</summary>
     internal const string OldNotRecorded = "not recorded";
 

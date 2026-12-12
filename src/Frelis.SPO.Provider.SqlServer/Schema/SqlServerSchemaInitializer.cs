@@ -230,6 +230,11 @@ internal static class SqlServerSchemaInitializer
         }
     }
 
+    private static int activationLockWaitRestarts;
+
+    /// <summary>How many catalog reads of an activation were restarted after a bounded lock wait; only for tests, which cannot see the restart from the server reliably under load.</summary>
+    internal static int ActivationLockWaitRestarts => Volatile.Read(ref activationLockWaitRestarts);
+
     internal static Task<TResult> RetryCatalogReadAsync<TResult>(bool async, bool canRetry, Func<int, Task<TResult>> read, CancellationToken cancellationToken) =>
         RetryCatalogReadAsync(async, canRetry, read, cancellationToken, pause: null);
 
@@ -252,6 +257,7 @@ internal static class SqlServerSchemaInitializer
             {
                 if (!canRetry || attempt > ActivationCatalogLockRetries)
                     throw new SpoLockTimeoutException(SqlServerMessages.SchemaActivationLockTimeout, ex);
+                Interlocked.Increment(ref activationLockWaitRestarts);
             }
             if (pause is not null)
                 await pause(attempt, cancellationToken);

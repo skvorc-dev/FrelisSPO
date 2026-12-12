@@ -847,7 +847,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
                             continue;
                         var row = new object?[columns.Count];
                         for (var i = 0; i < row.Length; i++)
-                            row[i] = SqlServerValueConverter.FromStored(columns[i], bulk.Table.Name, reader, i);
+                            row[i] = SqlServerValueConverter.FromStored(BoundColumn(bulk.Table, columns[i]), bulk.Table.Name, reader, i);
                         rows.Add(row);
                     }
                 }
