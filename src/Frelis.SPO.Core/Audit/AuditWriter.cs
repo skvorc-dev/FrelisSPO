@@ -14,7 +14,7 @@ namespace Frelis.SPO.Core.Audit;
 internal static class AuditWriter
 {
     internal readonly record struct ChangeItem(
-        object Entity,
+        object? Entity,
         EntityInfo Info,
         long? NewVersion,
         Guid? CompanyId,
@@ -23,7 +23,8 @@ internal static class AuditWriter
         Guid? RelatedEntityId = null,
         string? RelatedEntityKey = null,
         SpoAuditKind? KindOverride = null,
-        string? ReasonOverride = null);
+        string? ReasonOverride = null,
+        string? KeyText = null);
 
     internal readonly record struct LinkItem(
         SpoAuditKind Kind,
@@ -108,7 +109,8 @@ internal static class AuditWriter
                 : reason;
             var entityId = change.Info.Metadata.Id.Value;
             var entityName = change.Info.Metadata.ClrName;
-            var entityKey = AuditEntryBuilder.KeyTextOf(change.Info, change.Entity);
+            // A bulk call (card P1.F22.3) has no object: its entry carries the key text the statement returned.
+            var entityKey = change.Entity is { } changed ? AuditEntryBuilder.KeyTextOf(change.Info, changed) : change.KeyText;
             var canonicalInput = new AuditCanonicalWriter.EntryInput(
                 model.TenantMode,
                 tenantId,

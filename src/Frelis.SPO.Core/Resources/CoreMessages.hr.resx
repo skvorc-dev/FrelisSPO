@@ -713,7 +713,7 @@
     <value>Djelovanje u ime drugog aktera nije dopušteno (SPO1382): ISpoAuditAccess nije registriran ili je odbio ovlast Impersonate. Ništa nije spremljeno.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383): skupna naredba ili izravno SQL pisanje ne zapisuje revizijske zapise. Promijenite ove retke kroz CommitChanges; za izravno pisanje drugih klasa navedite promijenjene klase u SpoSqlWriteOptions.Tables. Ništa nije zapisano.</value>
+    <value>Nerevidirano pisanje odbijeno za revidirane tablice ({0}) (SPO1383): izravno SQL pisanje ne zapisuje revizijske zapise, a skupna naredba ne može zapisati jedan po retku kada ispod klase postoje klase ili uklanja retke veza revidirane asocijacije. Promijenite ove retke kroz CommitChanges; za izravno pisanje drugih klasa navedite promijenjene klase u SpoSqlWriteOptions.Tables. Ništa nije zapisano.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>Sirovo SQL čitanje na modelu s revizijskom razinom Reads mora navesti ciljne tablice u SpoSqlOptions.Tables (SPO1384). Nijedna naredba nije izvršena.</value>

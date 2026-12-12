@@ -809,17 +809,50 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         return ExecuteBulkCore(transaction, command, async: true, cancellationToken);
     }
 
-    private async Task<int> ExecuteBulkCore(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand bulk, bool async, CancellationToken cancellationToken)
+    private async Task<int> ExecuteBulkCore(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand bulk, bool async, CancellationToken cancellationToken) =>
+        (await ExecuteBulkRun(transaction, bulk, 0, async, cancellationToken)).Affected;
+
+    public Frelis.SPO.Core.Sql.BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand command, int keep) =>
+        ExecuteBulkRun(transaction, command, keep, async: false, default).GetAwaiter().GetResult();
+
+    public Task<Frelis.SPO.Core.Sql.BulkOutcome> ExecuteBulkReturningAsync(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand command, int keep, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteBulkRun(transaction, command, keep, async: true, cancellationToken);
+    }
+
+    // The statements of a bulk command; when the command returns columns (OUTPUT), the main statement (the last) is read for them (card P1.F22.3).
+    // SQL Server refuses OUTPUT without INTO on a table with an enabled trigger: the statement then fails and nothing changes (fail closed).
+    private async Task<Frelis.SPO.Core.Sql.BulkOutcome> ExecuteBulkRun(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand bulk, int keep, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(bulk);
         var affected = 0;
-        foreach (var statement in ActiveRenderer.Bulk(SqlServerMatchLimit.Checked(bulk)))
+        var rows = new List<object?[]>();
+        var statements = ActiveRenderer.Bulk(SqlServerMatchLimit.Checked(bulk));
+        var columns = bulk.Returning?.Select(name => bulk.Table.Columns.First(c => string.Equals(c.Name, name, StringComparison.Ordinal))).ToList();
+        for (var index = 0; index < statements.Count; index++)
         {
-            using var command = Command(((SqlServerSpoTransaction)transaction).Inner, statement);
+            using var command = Command(((SqlServerSpoTransaction)transaction).Inner, statements[index]);
             var traced = Trace?.Start(command);
             try
             {
-                affected = async ? await command.ExecuteNonQueryAsync(cancellationToken) : command.ExecuteNonQuery(); // the main statement is the last one
+                if (columns is not null && index == statements.Count - 1)
+                {
+                    affected = 0;
+                    await using var reader = async ? await command.ExecuteReaderAsync(cancellationToken) : command.ExecuteReader();
+                    while (async ? await reader.ReadAsync(cancellationToken) : reader.Read())
+                    {
+                        affected++;
+                        if (rows.Count >= keep)
+                            continue;
+                        var row = new object?[columns.Count];
+                        for (var i = 0; i < row.Length; i++)
+                            row[i] = SqlServerValueConverter.FromStored(columns[i], bulk.Table.Name, reader, i);
+                        rows.Add(row);
+                    }
+                }
+                else
+                    affected = async ? await command.ExecuteNonQueryAsync(cancellationToken) : command.ExecuteNonQuery(); // the main statement is the last one
                 traced?.Finish(affected);
             }
             catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
@@ -831,7 +864,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
                 throw valueError;
             }
         }
-        return affected;
+        return new Frelis.SPO.Core.Sql.BulkOutcome(affected, rows);
     }
 
     public int ExecuteRaw(ISpoTransaction transaction, IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts) =>

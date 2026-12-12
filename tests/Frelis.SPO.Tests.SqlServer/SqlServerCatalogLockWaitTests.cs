@@ -15,9 +15,11 @@ namespace Frelis.SPO.Tests.SqlServer;
 [Collection(SchemaChangeCollection.Name)]
 public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITestOutputHelper output) : IClassFixture<SqlServerFixture>
 {
-    // Far above the activations' whole retry budget (three waits of ActivationCatalogLockWaitMilliseconds): reaching it means the
-    // activations neither restarted visibly nor finished, which is a failure whatever the load on the host.
-    private const int HoldLimitMilliseconds = 45_000;
+    // The product gives up after (retries + 1) bounded waits, each counted from its own read. The DDL must be released well before
+    // that, whatever the load: from the first moment a blocked catalog request is seen (it began no later than that), the hold
+    // lasts at most the waits of the retries, which leaves one whole wait of margin for a late poller or a late restart.
+    private const int HoldLimitMilliseconds =
+        SqlServerSchemaInitializer.ActivationCatalogLockWaitMilliseconds * SqlServerSchemaInitializer.ActivationCatalogLockRetries;
 
     [ConformanceFact]
     public async Task ConcurrentActivationsRestartTheirCatalogReadsAfterABoundedWait()
@@ -57,8 +59,7 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
             try
             {
                 var sessions = await Task.WhenAll(opened.Select(started => started.Task)).WaitAsync(deadline.Token);
-                var openedAt = elapsed.ElapsedMilliseconds;
-                await using var blocked = new SqlCommand("""
+                                await using var blocked = new SqlCommand("""
                     SELECT CAST(r.session_id AS int), r.start_time
                     FROM sys.dm_exec_requests r
                     WHERE r.session_id IN (@s0, @s1, @s2, @s3) AND r.blocking_session_id = @ddl
@@ -71,9 +72,11 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                 // The DDL is held until a restart is actually seen, not released on a schedule: on a busy host the poller, the
                 // activations' retries and the server's own lock timeout can each be late by seconds, and a fixed window then
                 // guesses. A retry stays blocked, and visible, for a whole bounded wait, and a session makes two of them before it
-                // gives up. The loop also ends when every activation has finished (nothing is left to see) or at the hold limit.
+                // gives up. The loop also ends when every activation has finished (nothing is left to see) or when the hold limit after the first blocked request is reached.
                 var original = new Dictionary<int, DateTime>();
-                while (!firstRestart && !activation.IsCompleted && elapsed.ElapsedMilliseconds - openedAt < HoldLimitMilliseconds)
+                long? firstBlockedAt = null;
+                while (!firstRestart && !activation.IsCompleted
+                    && (firstBlockedAt is null || elapsed.ElapsedMilliseconds - firstBlockedAt < HoldLimitMilliseconds))
                 {
                     // Never cancelled while running: SqlClient reports a cancelled command as a SqlException, not as a cancellation.
                     await using (var requests = await blocked.ExecuteReaderAsync(deadline.Token))
@@ -81,6 +84,7 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                         {
                             var id = requests.GetInt32(0);
                             var started = requests.GetDateTime(1);
+                            firstBlockedAt ??= elapsed.ElapsedMilliseconds;
                             if (!original.TryAdd(id, started) && original[id] != started)
                             {
                                 output.WriteLine("Session {0} restarted its blocked catalog request after {1:N0} ms.",
@@ -102,7 +106,7 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
                     await ddlTransaction.RollbackAsync(CancellationToken.None);
                 await activation.WaitAsync(deadline.Token);
             }
-            Assert.True(firstRestart, "No restarted catalog request was observed before the DDL was released.");
+            Assert.True(firstRestart, "No restarted catalog request was observed before the DDL was released (the hold ends well inside the activations' bounded wait budget).");
             output.WriteLine("All four activations completed within {0:N0} ms.", elapsed.ElapsedMilliseconds);
         }
         finally

@@ -14,4 +14,16 @@ internal interface IBulkConnection
 
     /// <summary>The async twin of <see cref="ExecuteBulk"/>.</summary>
     Task<int> ExecuteBulkAsync(ISpoTransaction transaction, BulkCommand command, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="ExecuteBulk"/>, and the main statement returns <see cref="BulkCommand.Returning"/> for each row it changes (card P1.F22.3:
+    /// <c>RETURNING</c>, or <c>OUTPUT</c> on SQL Server), so the keys come from the statement itself and not from a read before it.
+    /// </summary>
+    /// <param name="transaction">The transaction the statements run in.</param>
+    /// <param name="command">The command; its <see cref="BulkCommand.Returning"/> is not null.</param>
+    /// <param name="keep">How many returned rows to keep; the rest are counted and dropped.</param>
+    BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, BulkCommand command, int keep);
+
+    /// <summary>The async twin of <see cref="ExecuteBulkReturning"/>.</summary>
+    Task<BulkOutcome> ExecuteBulkReturningAsync(ISpoTransaction transaction, BulkCommand command, int keep, CancellationToken cancellationToken);
 }

@@ -709,6 +709,49 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         return Task.FromResult(ExecuteBulk(transaction, command));
     }
 
+    public Frelis.SPO.Core.Sql.BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand command, int keep)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(command.Returning);
+        var statements = ActiveRenderer.Bulk(command);
+        var columns = command.Returning.Select(name => command.Table.Columns.First(c => string.Equals(c.Name, name, StringComparison.Ordinal))).ToList();
+        for (var i = 0; i < statements.Count - 1; i++)
+        {
+            using var before = Command(((SqliteSpoTransaction)transaction).Inner, statements[i]);
+            ExecuteWrite(before);
+        }
+        using var sql = Command(((SqliteSpoTransaction)transaction).Inner, statements[^1]);
+        var traced = Trace?.Start(sql);
+        try
+        {
+            using var reader = sql.ExecuteReader();
+            var rows = new List<object?[]>();
+            var affected = 0;
+            while (reader.Read())
+            {
+                affected++;
+                if (rows.Count >= keep)
+                    continue;
+                var row = new object?[columns.Count];
+                for (var i = 0; i < row.Length; i++)
+                    row[i] = SqliteValueConverter.FromStored(columns[i], command.Table.Name, reader, i);
+                rows.Add(row);
+            }
+            traced?.Finish(affected);
+            return new Frelis.SPO.Core.Sql.BulkOutcome(affected, rows);
+        }
+        catch (Exception ex) when (Fail(ex) || SpoTraceCommand.Failed(traced, ex))
+        {
+            throw; // never reached: the filter only reports and lets the exception pass
+        }
+    }
+
+    public Task<Frelis.SPO.Core.Sql.BulkOutcome> ExecuteBulkReturningAsync(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand command, int keep, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(ExecuteBulkReturning(transaction, command, keep));
+    }
+
     public int ExecuteRaw(ISpoTransaction transaction, IReadOnlyList<Frelis.SPO.Core.Sql.RawPart> parts)
     {
         ArgumentNullException.ThrowIfNull(parts);

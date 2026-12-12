@@ -263,7 +263,7 @@ or token (or receives `401`/`403`), the client drops the cached snapshot so the 
 
 ## Application items on the context
 
-**Planned, not released yet** (in the repository, in no tagged build).
+Since `0.1.0-alpha.5`, experimental.
 
 A hook that reads an application item, for example the user's permissions in `OnSaving`, finds it remotely only when the server adds it.
 `UseContextItems` runs on the server for every request and builds the items from the signed-in user:

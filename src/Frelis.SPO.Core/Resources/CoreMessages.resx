@@ -713,7 +713,7 @@
     <value>Acting on behalf of another actor is not allowed (SPO1382): no ISpoAuditAccess is registered or it denied the Impersonate permission. Nothing was saved.</value>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
-    <value>Unaudited write refused for audited tables ({0}) (SPO1383): a bulk statement or raw SQL write writes no audit entries. Change these rows through CommitChanges; name the changed classes in SpoSqlWriteOptions.Tables for a raw write of other classes. Nothing was written.</value>
+    <value>Unaudited write refused for audited tables ({0}) (SPO1383): a raw SQL write writes no audit entries, and a bulk statement cannot write one per row when classes lie below the class or it removes the link rows of an audited association. Change these rows through CommitChanges; name the changed classes in SpoSqlWriteOptions.Tables for a raw write of other classes. Nothing was written.</value>
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>A raw SQL read on a model with level Reads auditing must declare its target tables in SpoSqlOptions.Tables (SPO1384). No statement was executed.</value>

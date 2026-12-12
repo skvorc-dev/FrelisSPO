@@ -3,7 +3,7 @@
 <!-- spo-feature: personal_data_fields -->
 Since `0.1.0-alpha.5`
 
-> **Alpha API.** This page shows `main`: encrypted personal-data fields are in no tagged build yet. They are experimental; the API may still change before the first preview.
+> **Alpha API.** Encrypted personal-data fields are in the build `0.1.0-alpha.5`. They are experimental; the API may still change before the first preview.
 
 Frelis SPO **supports** privacy requests: it can encrypt personal and confidential fields, keep a key per person, and make a person's data unreadable by destroying that key. It never claims that an application meets a law. The legal assessment, the retention periods and the decision to erase belong to whoever runs the application.
 

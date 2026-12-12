@@ -526,6 +526,11 @@ public abstract class CommitRetryTests : ConformanceTests
         public Task<int> ExecuteBulkAsync(ISpoTransaction transaction, BulkCommand command, CancellationToken cancellationToken) =>
             ((IBulkConnection)inner).ExecuteBulkAsync(transaction, command, cancellationToken);
 
+        public BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, BulkCommand command, int keep) => ((IBulkConnection)inner).ExecuteBulkReturning(transaction, command, keep);
+
+        public Task<BulkOutcome> ExecuteBulkReturningAsync(ISpoTransaction transaction, BulkCommand command, int keep, CancellationToken cancellationToken) =>
+            ((IBulkConnection)inner).ExecuteBulkReturningAsync(transaction, command, keep, cancellationToken);
+
         public int ExecuteRaw(ISpoTransaction transaction, IReadOnlyList<RawPart> parts) => ((IRawWriteConnection)inner).ExecuteRaw(transaction, parts);
 
         public Task<int> ExecuteRawAsync(ISpoTransaction transaction, IReadOnlyList<RawPart> parts, CancellationToken cancellationToken) =>

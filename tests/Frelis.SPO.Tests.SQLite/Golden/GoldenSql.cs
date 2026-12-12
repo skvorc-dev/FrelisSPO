@@ -58,7 +58,7 @@ internal static class GoldenSql
         "company-select-by-key", "company-query", "company-query-one", "company-query-none", "company-keyed-load", "company-update",
         "company-delete", "company-insert", "company-link-insert", "company-link-delete", "company-link-read",
         "company-sequence-take", "company-sequence-set-next", "company-shared-sequence-take",
-        "bulk-update", "bulk-update-expression", "bulk-soft-delete", "bulk-hard-delete", "bulk-tenant-update", "bulk-tenant-delete-with-links", "bulk-company-update",
+        "bulk-update", "bulk-update-expression", "bulk-soft-delete", "bulk-hard-delete", "bulk-update-returning", "bulk-soft-delete-returning", "bulk-hard-delete-returning", "bulk-tenant-update", "bulk-tenant-delete-with-links", "bulk-company-update",
         "searchable-query", "searchable-query-list", "key-rotation-cas",
         "subject-set-own", "subject-set-one-hop", "subject-set-three-hop", "subject-set-hierarchy", "subject-set-link", "subject-set-references",
     ];
@@ -1192,6 +1192,15 @@ internal static class GoldenSql
                 [new BulkAssignment("IsDeleted", new BulkConstant(true)), new BulkAssignment("DeletedAt", new BulkConstant(DateTime.UnixEpoch)),
                     new BulkAssignment("Version", new BulkBinary('+', new BulkColumn("Version"), new BulkConstant(1L)))], [])),
             "bulk-hard-delete" => Bulk(renderer, new BulkCommand(Lite, new SpoStringMatchPredicate("Title", SpoStringMatchKind.StartsWith, "a"), null, [])),
+            // P1.F22.3: the rows a bulk statement changes come back with it (RETURNING, OUTPUT on SQL Server), for one audit entry per row.
+            "bulk-update-returning" => Bulk(renderer, new BulkCommand(Full, new SpoComparisonPredicate("Amount", SpoComparisonOperator.GreaterThan, 0),
+                [new BulkAssignment("Title", new BulkConstant("t")), new BulkAssignment("Version", new BulkBinary('+', new BulkColumn("Version"), new BulkConstant(1L)))], [])
+                { Returning = ["Id", "Version"] }),
+            "bulk-soft-delete-returning" => Bulk(renderer, new BulkCommand(Full, new SpoComparisonPredicate("IsDeleted", SpoComparisonOperator.Equal, false),
+                [new BulkAssignment("IsDeleted", new BulkConstant(true)), new BulkAssignment("DeletedAt", new BulkConstant(DateTime.UnixEpoch))], [])
+                { Returning = ["Id"] }),
+            "bulk-hard-delete-returning" => Bulk(renderer, new BulkCommand(Lite, new SpoStringMatchPredicate("Title", SpoStringMatchKind.StartsWith, "a"), null, [])
+                { Returning = ["Id"] }),
             "bulk-tenant-update" => Bulk(renderer, new BulkCommand(Tenanted, TenantScope.Where(Tenanted, new SpoNullCheckPredicate("Title", false)),
                 [new BulkAssignment("Title", new BulkConstant("t"))], [])),
             "bulk-tenant-delete-with-links" => Bulk(renderer, TenantBulkDelete()),

@@ -75,12 +75,23 @@ internal sealed partial class SpoObjectSpace
             RefuseRowRuleSets(info, sets);
             await CheckBulkReferencesAsync(async, info, references, ct);
             await CheckBulkRestrictionsAsync(async, info, operation, ct);
-            // D-92: a set statement writes no per-row audit entries, so an audited class (or one below it) refuses it.
-            UnauditedWriteGuard.Refuse(model, model.ClassesOf(info));
+            // D-92, card P1.F22.3: what the statement changes is audited row by row, or the call is refused before any SQL. Taken before the
+            // statement adds its stamps to the assignments.
+            var audit = PlanBulkAudit(info, purge, sets, set?.Entries);
             var command = BuildBulk(info, where, sets, purge);
+            (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns = null;
+            if (audit is not null)
+            {
+                // A statement that touches other tables of a hierarchy cannot return every row's key from one table.
+                if (command.Leading.Count > 0)
+                    UnauditedWriteGuard.Refuse(model, [info]);
+                var columns = BulkAuditColumns(info, command, audit, model.CompanyMode);
+                auditColumns = columns;
+                command = command with { Returning = columns.Names };
+            }
             Checkpoint(ct); // a statement boundary (D-81)
             TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
-            var affected = await RunBulkAsync(async, bulk, info, command, ct);
+            var affected = await RunBulkAsync(async, bulk, info, command, audit, auditColumns, ct);
             RaiseBulkExecuted(info, operation, affected);
             if (model.SecurityChangeSinks.Count > 0 && info.Metadata.SecurityRelevant && affected > 0)
                 TellSecurityChanged(info.Metadata);
@@ -343,13 +354,24 @@ internal sealed partial class SpoObjectSpace
         return new BulkConstant(user);
     }
 
-    private Task<int> RunBulkAsync(bool async, IBulkConnection bulk, EntityInfo info, BulkCommand command, CancellationToken ct) =>
+    private Task<int> RunBulkAsync(bool async, IBulkConnection bulk, EntityInfo info, BulkCommand command, BulkAuditPlan? audit,
+        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, CancellationToken ct) =>
         RunWriteAsync(async, async transaction =>
         {
+            var outcome = new BulkOutcome(0, []);
             int affected;
             try
             {
-                affected = async ? await bulk.ExecuteBulkAsync(transaction, command, ct) : bulk.ExecuteBulk(transaction, command);
+                if (audit is not null)
+                {
+                    // The keys come back with the statement; more than the limit are counted and dropped.
+                    outcome = async
+                        ? await bulk.ExecuteBulkReturningAsync(transaction, command, model.BulkAuditRowLimit, ct)
+                        : bulk.ExecuteBulkReturning(transaction, command, model.BulkAuditRowLimit);
+                    affected = outcome.Affected;
+                }
+                else
+                    affected = async ? await bulk.ExecuteBulkAsync(transaction, command, ct) : bulk.ExecuteBulk(transaction, command);
             }
             catch (Exception ex) when (MapViolation(ex, info) is { } violation)
             {
@@ -359,6 +381,9 @@ internal sealed partial class SpoObjectSpace
             if (affected > model.BulkAuditRowLimit)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRowLimit,
                     CoreMessages.ObjectSpaceBulkRowLimit(info.Metadata.ClrName, affected, model.BulkAuditRowLimit));
+            // The entries go into the statement's own transaction: a failure here undoes the statement too.
+            if (audit is not null)
+                await WriteBulkAuditAsync(async, transaction, info, audit, auditColumns!.Value, outcome, ct); // Safe: set together with audit
             return affected;
         }, ct);
 

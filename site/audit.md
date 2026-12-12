@@ -52,7 +52,7 @@ Use `Guid` keys for `[SpoDataSubject]` entities (a `string` key emits analyzer w
   ObjectSpace writes nothing: its values are not carried to the parent, set them on the root. A value that is empty, too long or holds a control character is `SPO1393`: nothing is cut. Without a
   correlation id nothing is invented (a transaction block still supplies its own); passing the current trace id
   (`Activity.Current?.TraceId.ToString()`) links the entries to your traces. They cover the entries a `CommitChanges` writes (custom entries
-  included), not bulk or raw writes. A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
+  included) and the entries of a bulk call (kinds `BulkUpdate`, `BulkDelete`, `BulkPurge`, with the plain reason), not raw writes. A value set here wins over the context's item; a reason Frelis SPO writes itself (a revert) stays.
   A remote ObjectSpace works the same way ([middle tier](middle-tier.md#audit-reason-and-correlation-id)). Reasons stay readable: no personal data.
 
   ```csharp
