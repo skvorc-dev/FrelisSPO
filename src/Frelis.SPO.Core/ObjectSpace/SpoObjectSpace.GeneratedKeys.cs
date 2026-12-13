@@ -147,9 +147,11 @@ internal sealed partial class SpoObjectSpace
                 {
                     entity.SpoAbortLoading();
                 }
-                entity.SpoRaisePropertyChanged(info.PropertyAt(column).ClrName);
+                // The system clear is accepted first, so an edit a handler makes in the notification stays pending; the notification itself
+                // waits for the phase behind the commit, where a throwing handler cannot turn a stored commit into a failed one.
                 if (clean)
                     entity.SpoAcceptChanges();
+                (hiddenReferenceNotes ??= []).Add((entity, info.PropertyAt(column).ClrName));
             }
         }
     }
@@ -252,22 +254,36 @@ internal sealed partial class SpoObjectSpace
             return;
         generatedKeys = null;
         foreach (var (tracked, _, _) in assigned)
+            RaiseAfterCommitNote(tracked.Entity, nameof(SPOLiteObject<int>.Id), ref failures);
+    }
+
+    // The references cleared because their target is hidden from the caller are announced after the server's own values are applied (an edit
+    // a handler makes stays pending, as the apply would accept it otherwise) and before the hooks; a handler that throws joins the failures.
+    private void AnnounceHiddenReferences(ref List<Exception>? failures)
+    {
+        if (hiddenReferenceNotes is not { } cleared)
+            return;
+        hiddenReferenceNotes = null;
+        foreach (var (entity, property) in cleared)
+            RaiseAfterCommitNote(entity, property, ref failures);
+    }
+
+    private void RaiseAfterCommitNote(SPOLiteObject entity, string property, ref List<Exception>? failures)
+    {
+        var outer = BeginUserCode(UserCode.AfterCommit, "PropertyChanged");
+        try
         {
-            var outer = BeginUserCode(UserCode.AfterCommit, "PropertyChanged");
-            try
-            {
-                tracked.Entity.SpoRaisePropertyChanged(nameof(SPOLiteObject<int>.Id));
-            }
+            entity.SpoRaisePropertyChanged(property);
+        }
 #pragma warning disable CA1031 // every handler runs whatever an earlier one threw; all failures are rethrown together (D-124)
-            catch (Exception ex)
+        catch (Exception ex)
 #pragma warning restore CA1031
-            {
-                (failures ??= []).Add(ex);
-            }
-            finally
-            {
-                EndUserCode(outer);
-            }
+        {
+            (failures ??= []).Add(ex);
+        }
+        finally
+        {
+            EndUserCode(outer);
         }
     }
 

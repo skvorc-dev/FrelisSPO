@@ -243,4 +243,43 @@ public sealed class SynchronizeRegistryCodeFixTests
             stays with { RootAssembly = AssemblyName }, old with { RootAssembly = AssemblyName }, twin]),
             (await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
     }
+
+    [Fact]
+    public async Task SynchronizeAttributesALegacyFieldOfAnEntityItAddsInTheSameRun()
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, $$"""
+            namespace Demo;
+            [SpoEntity("{{NewId}}")]
+            public partial class Added : SPOBaseObject
+            {
+                [SpoField(1)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+            }
+            """);
+        var legacy = new FieldIdRecord("Demo.Added", "Demo.Added", 1, "Code", IdRecordStatus.Active, null);
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(IdRegistryWriter.Write([legacy])), filePath: RegistryPath);
+        var original = registry.Project.GetDocument(document.Id)!;
+        var diagnostic = (await DiagnosticsAsync(original)).First(static d => d.Id == "SPO0194");
+        var action = Assert.Single(await ActionsAsync(new SynchronizeRegistryCodeFix(() => Today), original, diagnostic));
+        var changed = await ApplyAsync(action);
+
+        var written = IdRegistryReader.Read((await changed.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString());
+        Assert.Contains(written.Registry!.Records.Items.OfType<EntityIdRecord>(), static e => e.Class == "Demo.Added");
+        Assert.Equal(AssemblyName, written.Registry!.Records.Items.OfType<FieldIdRecord>().Single().RootAssembly);
+    }
+
+    [Fact]
+    public void ARootRenamedSinceItsEntityWasRecordedStaysAttributedToItsOwnAssemblyWhenAnotherAssemblyRegistersTheNewName()
+    {
+        var oldA = new EntityIdRecord(RetiredId, "Demo.OldRoot", "A", IdRecordStatus.Active, null);
+        var orderB = new EntityIdRecord(NewId, "Demo.Order", "B", IdRecordStatus.Active, null);
+        var field = new FieldIdRecord("Demo.Order", "Demo.Order", 1, "Code", IdRecordStatus.Active, null);
+        var names = new[] { ("A", new RegistryDeclaration("Demo.Order", "Demo.Order", "A", RetiredId, default, default)) };
+
+        var literal = IdRegistryChecks.Attributed(field, [oldA, orderB]);
+        var resolved = IdRegistryChecks.Attributed(field, [oldA, orderB], IdRegistryChecks.CurrentNames(names));
+
+        Assert.Equal("B", literal.RootAssembly); // the literal name alone picks the wrong owner
+        Assert.Null(resolved.RootAssembly); // both assemblies now answer to the name: ambiguous, so it stays unattributed
+    }
 }

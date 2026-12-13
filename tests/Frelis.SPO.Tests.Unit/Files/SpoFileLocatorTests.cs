@@ -60,4 +60,32 @@ public sealed class SpoFileLocatorTests
         Assert.Equal(file.Id, file.StoredContentId);
         Assert.Null(file.SuppliedFileProtectionField);
     }
+
+    // Card P1.CR.21: the content stamp follows what was really assigned, so a repeated attempt is not refused as a changed system field.
+    [Fact]
+    public void AHandlerThatThrowsForTheDetectedTypeLeavesTheContentStampAsAssigned()
+    {
+        var file = new SpoFile();
+        var handler = new System.ComponentModel.PropertyChangingEventHandler((_, e) =>
+        {
+            if (e.PropertyName == "DetectedType")
+                throw new InvalidOperationException("stop");
+        });
+        file.PropertyChanging += handler;
+        var hash = new byte[32];
+
+        Assert.Throws<InvalidOperationException>(() => file.SpoSetContent(7, hash, "main", "text/plain"));
+
+        var (size, sha256, store, detected) = file.SpoContentStamp!.Value;
+        Assert.Equal(file.Size, size);
+        Assert.Same(file.Sha256, sha256);
+        Assert.Equal(file.Store, store);
+        Assert.Null(file.StoredDetectedType);
+        Assert.Null(detected); // the stamp does not claim a type the file does not have
+
+        file.PropertyChanging -= handler;
+        file.SpoSetContent(7, hash, "main", "text/plain");
+        Assert.Equal("text/plain", file.SpoContentStamp!.Value.Detected);
+        Assert.Equal("text/plain", file.StoredDetectedType);
+    }
 }

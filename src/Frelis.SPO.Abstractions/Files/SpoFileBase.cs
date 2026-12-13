@@ -117,7 +117,17 @@ public abstract partial class SpoFileBase : SPOBaseObject
     // The system write of what describes the content; content itself comes with card P1.F5d.2.
     internal void SpoSetContent(long size, byte[] sha256, string store, string? detected = null)
     {
+        // The stamp is set first so a notification raised by a setter already sees an accepted value. When a setter fails (a PropertyChanging
+        // handler), the stamp follows what was really assigned, so the attempt can be repeated instead of failing as a changed system field.
         SpoContentStamp = (size, sha256, store, detected);
-        (Size, Sha256, Store, DetectedType) = (size, sha256, store, detected);
+        try
+        {
+            (Size, Sha256, Store, DetectedType) = (size, sha256, store, detected);
+        }
+        catch
+        {
+            SpoContentStamp = (Size, Sha256, Store, DetectedType);
+            throw;
+        }
     }
 }

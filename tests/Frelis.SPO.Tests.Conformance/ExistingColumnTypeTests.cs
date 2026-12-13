@@ -45,6 +45,18 @@ public sealed class ExistingKeyModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [ExistingGuidKey.SpoMetadata, ExistingIntKey.SpoMetadata];
 }
 
+// A mapped column called like the element of a long key list on SQL Server: the list must never be compared with itself.
+[SpoEntity("0195b071-cf69-7317-9eaa-0b0e37168b03")]
+public sealed partial class ExistingListElementName : SPOLiteObject<int>
+{
+    [SpoField(1), SpoMaxLength(24)] public string spo_value { get => field; set => SetPropertyValue(nameof(spo_value), ref field, value); } = "";
+}
+
+public sealed class ExistingListElementModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [ExistingListElementName.SpoMetadata];
+}
+
 public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
     private static readonly Guid RawId = Guid.Parse("010ceabb-abcd-4123-a88a-0123456789ab");
@@ -396,6 +408,34 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
 
         // Nothing was executed from the values.
         Assert.Equal(1L, Convert.ToInt64(Db.Scalar("""SELECT COUNT(*) FROM "ExistingColumnRecord" """), CultureInfo.InvariantCulture));
+    }
+
+    [ConformanceTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ALongListOverAMappedColumnNamedLikeTheListElementMatchesOnlyItsRowsInASelectAndABulkDelete(int variant)
+    {
+        var textType = (Provider, variant) switch
+        {
+            ("PostgreSQL", 0) => "varchar(24)",
+            ("PostgreSQL", _) => "varchar(24)", // the class maps a 24-character string, so text would not match it
+            ("SQL Server", 0) => "nvarchar(24) COLLATE Latin1_General_100_BIN2",
+            ("SQL Server", _) => "nvarchar(24)",
+            _ => "TEXT",
+        };
+        Db.Execute($"""CREATE TABLE "ExistingListElementName" ("Id" integer NOT NULL PRIMARY KEY, "spo_value" {textType} NOT NULL)""");
+        Db.Execute("""INSERT INTO "ExistingListElementName" ("Id", "spo_value") VALUES (1, 'alpha'), (2, 'beta'), (3, 'gamma')""");
+        var model = new SpoModelBuilder().AddModule<ExistingListElementModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        using var space = Open(model);
+        // Longer than any provider's parameter limit, so it goes as one parameter.
+        var values = Enumerable.Range(0, 40_000).Select(i => "x" + i).Append("alpha").Append("gamma").ToList();
+
+        var found = space.Query<ExistingListElementName>().Where(row => values.Contains(row.spo_value)).OrderBy(row => row.Id).Select(row => row.Id).ToList();
+
+        Assert.Equal([1, 3], found);
+        Assert.Equal(2, space.Query<ExistingListElementName>().Where(row => values.Contains(row.spo_value)).ExecuteDelete());
+        Assert.Equal(1L, Convert.ToInt64(Db.Scalar("""SELECT COUNT(*) FROM "ExistingListElementName" """), CultureInfo.InvariantCulture));
+        Assert.Equal(2, Convert.ToInt32(Db.Scalar("""SELECT "Id" FROM "ExistingListElementName" """), CultureInfo.InvariantCulture));
     }
 
     [ConformanceFact]

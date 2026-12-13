@@ -32,6 +32,16 @@ public partial class ClCard : SPOBaseObject
         if (Name == "uncertain")
             throw new SpoCommitUncertainException([], SpoCommitResult.Empty, new IOException("the answer is lost"));
     }
+
+    // The server call is cancelled in the saving pass, before any content is written (card P1.CR.21). Both sides run this hook in one process and
+    // nothing in it tells them apart: the client's commit calls it first, the server's apply second, so the second call of a commit is the server's.
+    private static int cancelledCalls;
+
+    protected override void OnSaving(SpoSavingContext save)
+    {
+        if (Name == "cancelled" && Interlocked.Increment(ref cancelledCalls) % 2 == 0)
+            save.Space.Cancel();
+    }
 }
 
 [SpoMapInheritance(SpoInheritance.ParentTable)]
@@ -859,6 +869,82 @@ public sealed class RemoteFileTests
         await using var again = await rig.OpenAsync();
         Assert.Empty(await again.Query<ClCard>().Where(x => x.Name == "second").ToListAsync());
         Assert.Equal(1, await again.Query<ClCard>().CountAsync());
+    }
+
+    // Card P1.CR.21: the classification of a cancellation is taken while the call is in flight; a cancelled call that wrote no content costs the upload nothing.
+    [Fact]
+    public async Task ACommitCancelledBeforeAnyContentIsWrittenDoesNotCountAgainstTheUpload()
+    {
+        var store = new HookedStore();
+        await using var rig = await Rig.StartAsync(store: store, server: o => o.MaxFailedCommitsPerUpload = 1);
+        await using var user = await rig.OpenAsync();
+        var scan = Large(50_000);
+        var card = await NewCardAsync(user, "cancelled", scan);
+
+        for (var i = 0; i < 2; i++)
+            await Assert.ThrowsAnyAsync<Exception>(() => user.CommitChangesAsync());
+        Assert.Empty(store.Content);
+
+        card.Name = "fine"; // the upload is still claimable: the bound is one, and no failed commit was counted
+        await user.CommitChangesAsync();
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(scan, await BytesAsync((await CardAsync(again, "fine")).Scan!));
+    }
+
+    // Card P1.CR.21: one failed commit counts once per upload, also when the change set names the upload twice.
+    [Fact]
+    public async Task AChangeSetThatNamesOneUploadTwiceCountsOneFailedCommit()
+    {
+        var store = new HookedStore();
+        Guid? taken = null;
+        var failing = false;
+        await using var rig = await Rig.StartAsync(store: store, server: o => o.MaxFailedCommitsPerUpload = 2, handler: server => new ScriptedHandler(server)
+        {
+            Before = async (route, request, ct) =>
+            {
+                if (route != "commit" || !failing)
+                    return null;
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+                var entries = body["entries"]!.AsArray();
+                var uploads = entries.Where(static e => e!["upload"] is not null).ToList();
+                var renamed = new Dictionary<string, string>();
+                foreach (var entry in uploads)
+                {
+                    renamed[entry!["key"]!.GetValue<string>()] = Guid.CreateVersion7().ToString();
+                    entry["key"] = renamed[entry["key"]!.GetValue<string>()];
+                    entry["upload"] = uploads[0]!["upload"]!.DeepClone(); // both file rows name the first upload
+                }
+                var first = true;
+                foreach (var entry in entries.Where(static e => e!["upload"] is null))
+                {
+                    if (first)
+                        entry!["key"] = taken!.Value.ToString(); // the insert of this card fails behind the stage-out
+                    first = false;
+                    if (entry!["fields"] is JsonArray fields && fields.Count > 1 && fields[1]![0]!.GetValue<int>() == 2
+                        && renamed.TryGetValue(fields[1]![1]!.GetValue<string>(), out var link))
+                        fields[1]![1] = link;
+                }
+                request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                return null;
+            },
+        });
+        await using (var space = await rig.OpenAsync())
+        {
+            taken = (await NewCardAsync(space, "first", Text("first content"))).Id;
+            await space.CommitChangesAsync();
+        }
+
+        await using var user = await rig.OpenAsync();
+        var scan = Large(50_000);
+        await NewCardAsync(user, "second", scan);
+        await NewCardAsync(user, "third", Large(60_000));
+        failing = true;
+        await Assert.ThrowsAnyAsync<Exception>(() => user.CommitChangesAsync()); // one failed commit: below the bound of two
+
+        failing = false;
+        await user.CommitChangesAsync();
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(scan, await BytesAsync((await CardAsync(again, "second")).Scan!));
     }
 
     [Fact]

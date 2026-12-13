@@ -1072,4 +1072,61 @@ public sealed class ServerApplyTests : IDisposable
         Assert.Null(line.Order);
         Assert.False(client.IsModified);
     }
+
+    private async Task<(SpoObjectSpace Client, XaKeyOrder Order, XaKeyLine Line)> HiddenTargetScenarioAsync(Action<XaKeyLine> arm)
+    {
+        var model = new SpoModelBuilder().AddModule<XaKeyModule>().UseQueryFilter(new HideMarkedOrders()).Build(new SqliteProvider());
+        using (Server(model)) { }
+        db.Execute("""
+            CREATE TRIGGER "xa_order_mark" AFTER INSERT ON "XaKeyOrder" WHEN new."Code" <> 'visible' BEGIN
+                UPDATE "XaKeyOrder" SET "Mark" = 'hidden' WHERE "Id" = new."Id";
+            END
+            """);
+        var clientModel = new SpoModelBuilder().AddModule<XaKeyModule>().Define().BindRemote();
+        var client = await SpoObjectSpace.OpenRemoteAsync(true, clientModel, new ApplyingRemote(() => Server(model)), [], null, false, default);
+        var order = client.CreateObject<XaKeyOrder>();
+        order.Code = "order";
+        var line = client.CreateObject<XaKeyLine>();
+        line.Order = order;
+        arm(line);
+        return (client, order, line);
+    }
+
+    [Fact]
+    public async Task AHandlerThatThrowsOnTheClearedReferenceDoesNotTurnTheStoredCommitIntoAFailedOne()
+    {
+        var (client, _, line) = await HiddenTargetScenarioAsync(l => l.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(XaKeyLine.Order) && l.Order is null)
+                throw new InvalidOperationException("handler");
+        });
+        await using var _ = client;
+
+        var failure = await Assert.ThrowsAsync<SpoAfterCommitException>(() => client.CommitChangesAsync());
+
+        Assert.Contains(failure.InnerExceptions, f => f.Message == "handler");
+        Assert.True(line.Id > 0);
+        Assert.Null(line.Order);
+        Assert.False(client.IsModified);
+    }
+
+    [Fact]
+    public async Task AnEditAHandlerMakesOnTheClearedReferenceStaysPending()
+    {
+        var other = default(XaKeyOrder);
+        var (client, _, line) = await HiddenTargetScenarioAsync(l => l.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(XaKeyLine.Order) && l.Order is null && other is not null)
+                l.Order = other;
+        });
+        await using var _ = client;
+        other = client.CreateObject<XaKeyOrder>();
+        other.Code = "visible";
+        await client.CommitChangesAsync();
+
+        Assert.Same(other, line.Order);
+        Assert.True(client.IsModified);
+        await client.CommitChangesAsync();
+        Assert.False(client.IsModified);
+    }
 }

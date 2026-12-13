@@ -258,7 +258,7 @@ internal sealed partial class SpoObjectSpace
         try
         {
             var (_, uploads, pieces) = UploadStorage();
-            foreach (var id in used)
+            foreach (var id in used.Distinct()) // a change set that names an upload twice counts one failed commit
             {
                 var rows = await UploadRowsAsync(uploads, Equal(uploads, Schema.BaseFieldNumbers.Id, id), [uploads.FindColumnByNumber(UploadFailedNumber)], CancellationToken.None);
                 if (rows.Count != 1)

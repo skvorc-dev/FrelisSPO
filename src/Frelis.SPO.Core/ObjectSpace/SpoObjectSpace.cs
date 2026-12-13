@@ -1988,8 +1988,6 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 // D-90, card P1.F5d.5a: "stage out", behind the saving passes and in front of the transaction.
                 if (StagedFiles is not null)
                 {
-                    if (serverApply is not null)
-                        serverApply.StagedOut = true; // card P1.AUD.F11b
                     await WriteStagedFilesAsync(async, ct);
                 }
                 // D-86: inside a block the commit writes into the block's transaction, behind a savepoint of its own, so a failure
@@ -3561,6 +3559,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             TellSecurityChange(written, links, bulkSecurityTypes, ref failures);
         // D-135, card P1.CR.2: the values the database filled are announced once what the server changes carry is captured.
         RaiseReadBackEvents(databaseReads, ref failures);
+        AnnounceHiddenReferences(ref failures);
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
         if ((model.Hooks & (SavedHooks | DeletedHooks)) == 0 && !observed && Committed is null && ObjectsChanged is null && modifiedChanged is null)
         {

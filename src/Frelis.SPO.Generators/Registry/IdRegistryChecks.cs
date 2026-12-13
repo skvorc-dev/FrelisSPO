@@ -124,15 +124,33 @@ internal static class IdRegistryChecks
         return new(findings.ToImmutable());
     }
 
+    /// <summary>The current names of the roots the stable identities stand for, so a record kept under an older name can be matched.</summary>
+    public static ILookup<(string Assembly, string Id), string> CurrentNames(IEnumerable<(string Assembly, RegistryDeclaration Declaration)> owners)
+    {
+        var names = new List<((string Assembly, string Id) Key, string Name)>();
+        foreach (var (assembly, declaration) in owners)
+        {
+            if (declaration.Id is { } id)
+                names.Add(((assembly, CanonicalId(id)), declaration.Name));
+            if (declaration.RootId is { } rootId)
+                names.Add(((declaration.RootAssembly, CanonicalId(rootId)), declaration.Root));
+        }
+        return names.ToLookup(static entry => entry.Key, static entry => entry.Name);
+    }
+
     /// <summary>
     /// Fills in the root assembly of the field records that have none, where the entity records name exactly one assembly for the
-    /// root: a record whose root two assemblies register stays as it is, so it keeps counting for both.
+    /// root: a record whose root two assemblies register stays as it is, so it keeps counting for both. An entity recorded under an
+    /// older name counts for the root it was renamed to, when <paramref name="currentNames"/> knows it by its stable identity.
     /// </summary>
-    public static FieldIdRecord Attributed(FieldIdRecord record, IReadOnlyCollection<EntityIdRecord> entities)
+    public static FieldIdRecord Attributed(FieldIdRecord record, IReadOnlyCollection<EntityIdRecord> entities,
+        ILookup<(string Assembly, string Id), string>? currentNames = null)
     {
         if (record.RootAssembly is not null)
             return record;
-        var assemblies = entities.Where(entity => entity.Class == record.Root).Select(static entity => entity.Assembly).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+        var assemblies = entities.Where(entity => entity.Class == record.Root
+                || currentNames is not null && currentNames[(entity.Assembly, CanonicalId(entity.Id))].Contains(record.Root))
+            .Select(static entity => entity.Assembly).Distinct(StringComparer.Ordinal).Take(2).ToArray();
         return assemblies.Length == 1 ? record with { RootAssembly = assemblies[0] } : record;
     }
 

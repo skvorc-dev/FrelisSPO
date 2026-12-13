@@ -64,6 +64,28 @@ public sealed class SqlServerExistingStorageQueryTests
     }
 
     [Fact]
+    public void AnInListOnAColumnNamedLikeTheListElementNeverComparesTheElementWithItself()
+    {
+        SchemaTable table = new("Clash",
+        [
+            new("Id", SpoStorageType.Int32, false),
+            new("spo_value", SpoStorageType.Int32, false) { ExistingStorage = new(ExistingColumnKind.Int32) },
+        ], ["Id"]);
+        var renderer = new SqlRenderer(new SqlServerDialect("dbo"), (column, v, t) => SqlServerValueConverter.ToStored(column, v, t));
+        var where = new SpoKeyInPredicate(["spo_value"], [.. Enumerable.Range(1, 3000).Select(v => (IReadOnlyList<object>)[v])]);
+
+        var select = renderer.Select(new SpoQuery(table, where, [], null, null, ["Id"]));
+        var delete = Assert.Single(renderer.Bulk(new BulkCommand(table, where, null, [])));
+
+        foreach (var sql in new[] { select.Text, delete.Text })
+        {
+            Assert.Contains("OPENJSON", sql);
+            Assert.Contains("[spo_list_value]", sql);
+            Assert.DoesNotContain("WITH ([spo_value]", sql);
+        }
+    }
+
+    [Fact]
     public void AWrittenValueOutsideThePhysicalRangeIsStillRefused()
     {
         var column = Table.Columns[1];

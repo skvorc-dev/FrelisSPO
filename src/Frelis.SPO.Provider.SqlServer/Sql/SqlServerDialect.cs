@@ -286,15 +286,18 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         // database's, an explicit label that wins over the column's implicit one, so the comparison never fails on a collation conflict.
         var explicitCollation = SqlServerCollations.IsCollated(column) ? "COLLATE " + SqlServerCollations.Of(column)
             : column.ExistingStorage is not null && column.StorageType == SpoStorageType.Guid ? "COLLATE DATABASE_DEFAULT" : null;
-        var element = explicitCollation is null ? "[spo_value]" : "[spo_value] " + explicitCollation;
+        // The element is named so it never equals the column: inside the subquery an unqualified name binds to the innermost source, so a column
+        // called like the element would compare the element with itself (a predicate that matches every row, also in a bulk update or delete).
+        var alias = string.Equals(column.Name, "spo_value", StringComparison.OrdinalIgnoreCase) ? "spo_list_value" : "spo_value";
+        var element = explicitCollation is null ? $"[{alias}]" : $"[{alias}] " + explicitCollation;
         return new JsonKeyList(json, (name, marker) =>
         {
-            var list = $"OPENJSON({marker}) WITH ([spo_value] {type} '$')";
+            var list = $"OPENJSON({marker}) WITH ([{alias}] {type} '$')";
             // Text and binary: = alone ignores trailing padding, so the byte lengths are compared too, as for one parameter per value.
             if (padded)
-                return $"EXISTS (SELECT 1 FROM {list} WHERE {name} = {element} AND DATALENGTH({name}) = DATALENGTH([spo_value]))";
+                return $"EXISTS (SELECT 1 FROM {list} WHERE {name} = {element} AND DATALENGTH({name}) = DATALENGTH([{alias}]))";
             return explicitCollation is null
-                ? $"{name} IN (SELECT [spo_value] FROM {list})"
+                ? $"{name} IN (SELECT [{alias}] FROM {list})"
                 : $"EXISTS (SELECT 1 FROM {list} WHERE {name} = {element})";
         });
     }

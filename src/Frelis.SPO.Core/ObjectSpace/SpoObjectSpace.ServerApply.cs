@@ -176,8 +176,11 @@ internal sealed partial class SpoObjectSpace
         // Card P1.AUD.F11b: an attempt that took an upload's content out and failed for good counts against the upload, so one upload cannot make
         // the server write and delete its content again and again. The outcome of an uncertain commit is unknown, and a cancellation before the
         // stage-out cost nothing; neither counts.
+        // The call scope of the commit has ended when this filter runs, so IsCancellation no longer knows the call's token: the commit recorded
+        // its own classification (LastCommitWasCancelled); a failure before the commit is judged against the caller's token.
         catch (Exception failure) when (used is not null && failure is not SpoCommitUncertainException
-            && (!IsCancellation(failure) || attempt?.StagedOut == true))
+            && (attempt?.StagedOut == true
+                || !(attempt is not null ? LastCommitWasCancelled : failure is OperationCanceledException cancelled && ct.IsCancellationRequested && cancelled.CancellationToken == ct)))
         {
             await CountFailedUploadCommitsAsync(used, maxFailedCommitsPerUpload);
             throw;

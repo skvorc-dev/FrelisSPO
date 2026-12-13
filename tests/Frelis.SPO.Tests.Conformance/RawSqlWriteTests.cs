@@ -774,6 +774,39 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         Assert.Empty(reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).ToList());
     }
 
+    // Card P1.CR.21: the count follows the read. The entry is filed under a class the reader may read and names a second one it may not.
+    [ConformanceFact]
+    public async Task ARawWriteThatNamesAClassTheReaderMayNotReadIsLeftOutOfTheCountAsOfTheRead()
+    {
+        var denied = BaChanged.SpoMetadata.Id.Value;
+        using var factory = AuditedFactory(options: o =>
+        {
+            o.UseTenantKeys(new FixedRoot());
+            o.UseAuditAccess(new GrantRead());
+            o.UseQueryFilter(new DenyClass(denied));
+        });
+        using (var space = factory.CreateObjectSpace())
+        {
+            space.CreateObject<BaChanged>(1).Text = "c";
+            space.CreateObject<BaValued>(1).Text = "v";
+            space.CommitChanges();
+        }
+        using (var writer = factory.CreateSystemObjectSpace("raw-write-count"))
+            writer.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
+                new SpoSqlWriteOptions { Tables = [typeof(BaValued), typeof(BaChanged)], AcceptUnaudited = true, AcceptUnfiltered = true, Reason = "repair" });
+
+        using var system = factory.CreateSystemObjectSpace("raw-write-count-system");
+        Assert.Equal(1, system.Audit.Query().ByKind(SpoAuditKind.RawWrite).Count());
+
+        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(_ => { }) });
+        Assert.Empty(reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).ToList());
+        Assert.Equal(0, reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).Count());
+        Assert.Equal(0, await reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).CountAsync());
+        // The entries a reader may see are still counted.
+        var all = reader.Audit.Query().ToList().Count;
+        Assert.Equal(all, reader.Audit.Query().Count());
+    }
+
     // A raw write accepted in the context of a company writes a marker no company owns: a reader of another company meets it.
     [ConformanceFact]
     public async Task TheRawWriteEntryOfACompanyScopedCallBelongsToNoCompany()

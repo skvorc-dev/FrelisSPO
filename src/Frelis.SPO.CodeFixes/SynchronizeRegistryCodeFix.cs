@@ -79,11 +79,6 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
             EntityIdRecord entity => entity with { Status = IdRecordStatus.Retired }, // The entity format has a creation date only.
             _ => record,
         }).ToList();
-        // A record of an older file does not say whose root it belongs to; where the entity records name one assembly it is filled in.
-        var entityRecords = records.OfType<EntityIdRecord>().ToArray();
-        for (var index = 0; index < records.Count; index++)
-            if (records[index] is FieldIdRecord { RootAssembly: null } unattributed)
-                records[index] = IdRegistryChecks.Attributed(unattributed, entityRecords);
         // A project that does not compile hides its declarations, which may claim the same id or field number for another class or field:
         // nothing new is claimed until every project of the registry can be read, so a claim never wins over a declaration not yet seen.
         var missing = incomplete.Count > 0 ? Array.Empty<IdRecord>()
@@ -92,6 +87,14 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
         foreach (var group in missing.OfType<EntityIdRecord>().GroupBy(static entity => CanonicalId(entity.Id), StringComparer.Ordinal))
             if (group.Count() == 1 && claimedIds.Add(group.Key))
                 records.Add(group.Single() with { CreatedOn = today });
+
+        // A record of an older file does not say whose root it belongs to; where the entity records name one assembly it is filled in.
+        // This follows the entities just added, so a root whose entity this run claims is attributed too.
+        var entityRecords = records.OfType<EntityIdRecord>().ToArray();
+        var currentNames = IdRegistryChecks.CurrentNames(owners);
+        for (var index = 0; index < records.Count; index++)
+            if (records[index] is FieldIdRecord { RootAssembly: null } unattributed)
+                records[index] = IdRegistryChecks.Attributed(unattributed, entityRecords, currentNames);
 
         var knownIds = new HashSet<(string Assembly, string Id)>(records.OfType<EntityIdRecord>()
             .Where(static entity => entity.Status == IdRecordStatus.Active).Select(static entity => (entity.Assembly, CanonicalId(entity.Id))));

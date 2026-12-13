@@ -288,15 +288,45 @@ internal static class AuditReader
 
     private static bool IsAnyRawWriteTableDenied(SpoModel model, string reason, ISpoExecutionContext? context, bool isSystem)
     {
-        var tables = AuditEntryBuilder.RawWriteTables(reason);
-        if (tables.Count == 0)
-            return false;
+        // An entry that lost its end (cut by the limit of the reason) cannot prove which tables it named: it counts for every table,
+        // so it is withheld from a reader who may not read some class.
         foreach (var e in model.Entities)
         {
-            if (model.FindEntity(e.Id.Value) is { } info && tables.Contains(info.Table.Name, StringComparer.Ordinal) && IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+            if (model.FindEntity(e.Id.Value) is { } info && AuditEntryBuilder.RawWriteNamesTable(reason, info.Table.Name) && IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
                 return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// How many of the entries <paramref name="visible"/> selects are raw writes that name a class the reader may not read: the reads leave them out
+    /// (see <see cref="IsAnyRawWriteTableDenied"/>), so a count leaves them out too.
+    /// </summary>
+    internal static async ValueTask<long> HiddenRawWritesAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        SpoPredicate? visible,
+        ISpoExecutionContext? context,
+        bool isSystem,
+        CancellationToken cancellationToken)
+    {
+        if (isSystem || model.QueryFilters.Count == 0 || !model.Entities.Any(e => IsEntityDeniedByReadGate(model, e, context, isSystem)))
+            return 0;
+        var auditTable = model.AuditTable!;
+        SpoPredicate rawWrites = new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.RawWrite);
+        var query = new SpoQuery(auditTable, visible is null ? rawWrites : new SpoAndPredicate(visible, rawWrites), [], null, null);
+        var rows = async
+            ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
+            : connection.Query(query);
+        var reasonIndex = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason);
+        long hidden = 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i][reasonIndex] is string reason && IsAnyRawWriteTableDenied(model, reason, context, isSystem))
+                hidden++;
+        }
+        return hidden;
     }
 
     internal static async ValueTask<IReadOnlyList<SpoAuditReadEntry>> ReadsOfAsync(
