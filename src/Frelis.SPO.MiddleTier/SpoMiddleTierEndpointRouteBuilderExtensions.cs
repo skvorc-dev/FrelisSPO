@@ -71,7 +71,7 @@ public static class SpoMiddleTierEndpointRouteBuilderExtensions
         var allowlist = Allowlist(options, definition);
         var check = new Operations.PathCheck(definition, allowlist, options);
         new Operations.ReadOperations(options, check, services.GetService<TimeProvider>() ?? TimeProvider.System, allowlist).Register(operations);
-        new Operations.CommitOperation(allowlist).Register(operations);
+        new Operations.CommitOperation(options, allowlist).Register(operations);
         new Operations.PermissionsOperation(allowlist, definition).Register(operations);
         new Operations.ActionOperation(options, allowlist).Register(operations);
         var pipeline = new RemotePipeline(options, operations, allowlist, SpoModelFingerprint.Of(definition), check, definition, new Operations.FileOperation(options, allowlist));

@@ -229,7 +229,8 @@ internal static class AuditReader
         int? skip,
         int? take,
         bool includeValues,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool ignoreReadGate = false)
     {
         var auditTable = model.AuditTable!;
         var valueTable = model.AuditValueTable!;
@@ -250,7 +251,12 @@ internal static class AuditReader
             var entryEntityId = row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.EntityId)] as Guid?;
             EntityMetadata? entityMeta = entryEntityId.HasValue && entityById.TryGetValue(entryEntityId.Value, out var m) ? m : null;
 
-            if (entityMeta is not null && IsEntityDeniedByReadGate(model, entityMeta, context, isSystem))
+            // ignoreReadGate: the history barrier of a raw write (see AuditReconstructor); the caller never hands such entries on.
+            if (!ignoreReadGate && entityMeta is not null && IsEntityDeniedByReadGate(model, entityMeta, context, isSystem))
+                continue;
+            // A raw write entry names several tables under the first audited class: a reader who may not read one of them does not learn it was named.
+            if (!ignoreReadGate && row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Kind)] is { } kindValue && Convert.ToInt32(kindValue, System.Globalization.CultureInfo.InvariantCulture) == (int)SpoAuditKind.RawWrite
+                && row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason)] is string rawReason && IsAnyRawWriteTableDenied(model, rawReason, context, isSystem))
                 continue;
 
             var entryId = (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!;
@@ -278,6 +284,53 @@ internal static class AuditReader
         }
 
         return results;
+    }
+
+    private static bool IsAnyRawWriteTableDenied(SpoModel model, string reason, ISpoExecutionContext? context, bool isSystem)
+    {
+        // An entry that lost its end (cut by the limit of the reason) cannot prove which tables it named: it counts for every table,
+        // so it is withheld from a reader who may not read some class.
+        foreach (var e in model.Entities)
+        {
+            if (model.FindEntity(e.Id.Value) is { } info && AuditEntryBuilder.RawWriteNamesTable(reason, info.Table.Name) && IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// How many of the entries <paramref name="visible"/> selects the reader may see: the reads leave out a raw write that names a class the
+    /// reader may not read (see <see cref="IsAnyRawWriteTableDenied"/>), so a count leaves it out too. Where such a write can exist, the count is
+    /// taken from one retrieved row set, so a commit between two queries cannot make the count and the subtraction disagree.
+    /// </summary>
+    internal static async ValueTask<long> VisibleCountAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        SpoPredicate? visible,
+        ISpoExecutionContext? context,
+        bool isSystem,
+        CancellationToken cancellationToken)
+    {
+        var auditTable = model.AuditTable!;
+        var query = new SpoQuery(auditTable, visible, [], null, null);
+        if (isSystem || model.QueryFilters.Count == 0 || !model.Entities.Any(e => IsEntityDeniedByReadGate(model, e, context, isSystem)))
+            return async
+                ? await connection.CountAsync(query, cancellationToken).ConfigureAwait(false)
+                : connection.Count(query);
+        var rows = async
+            ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
+            : connection.Query(query);
+        var reasonIndex = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason);
+        var kindIndex = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Kind);
+        long count = 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var isRawWrite = rows[i][kindIndex] is { } kind && Convert.ToInt32(kind, System.Globalization.CultureInfo.InvariantCulture) == (int)SpoAuditKind.RawWrite;
+            if (!(isRawWrite && rows[i][reasonIndex] is string reason && IsAnyRawWriteTableDenied(model, reason, context, isSystem)))
+                count++;
+        }
+        return count;
     }
 
     internal static async ValueTask<IReadOnlyList<SpoAuditReadEntry>> ReadsOfAsync(

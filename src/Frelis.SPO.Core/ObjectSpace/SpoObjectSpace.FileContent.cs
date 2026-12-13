@@ -309,9 +309,14 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             else
                 outside.Add((tracked, file, staged, entry));
         }
+        // Card P1.AUD.F11b: a failure of a change set a middle tier applies counts against its uploads once content is written, not for the checks
+        // above (a cancelled lookup, a refused file). Content that goes into the database is written inside the transaction, behind this method:
+        // there StagedOut is set where the first piece is written (WriteDatabaseContentAsync), so a cancellation during the row work costs nothing.
         foreach (var (tracked, file, staged, entry) in outside)
         {
             Checkpoint(ct);
+            if (serverApply is not null)
+                serverApply.StagedOut = true;
             var locator = LocatorOf(file);
             if (!await IsAlreadyWrittenAsync(async, file, staged, entry, locator, ct).ConfigureAwait(false))
             {
@@ -360,9 +365,11 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
             return;
         foreach (var (file, staged, store, locator) in placed)
         {
-            file.SpoSetContent(staged.Size, staged.Sha256, store);
+            file.SpoSetContent(staged.Size, staged.Sha256, store, staged.MimeType);
             if (locator is { } own)
                 file.SpoSetLocator(own);
+            else
+                file.SpoClearLocator(); // a retry in a database store: the content lies under the file's id
         }
     }
 

@@ -721,6 +721,9 @@
   <data name="RawWriteTablesRequired" xml:space="preserve">
     <value>Izravno SQL pisanje odbijeno (SPO1383): ovaj model ima revidirane tablice ({0}), a naredba bi mogla promijeniti bilo koju od njih. Navedite tablice koje mijenja u SpoSqlWriteOptions.Tables; ako je neka revidirana, postavite i AcceptUnaudited s razlogom (Reason). Ništa nije zapisano.</value>
   </data>
+  <data name="RawWriteTablesTooMany" xml:space="preserve">
+    <value>Izravno SQL pisanje odbijeno (SPO1383): navedenih {0} tablica ne stane cijelo u jedan revizijski zapis (granica razloga: {1} znakova). Podijelite naredbu ili navedite manje tablica. Ništa nije zapisano.</value>
+  </data>
   <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
     <value>Prihvaćeno nerevidirano izravno SQL pisanje treba razlog u SpoSqlWriteOptions.Reason (SPO1383): bilježi se u revizijskom zapisu RawWrite. Nikada u njega ne stavljajte vrijednost. Ništa nije zapisano.</value>
   </data>

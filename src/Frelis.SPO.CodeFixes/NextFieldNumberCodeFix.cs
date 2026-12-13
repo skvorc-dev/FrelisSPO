@@ -202,8 +202,12 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
                 && previous.Owner == declaration.Name && previous.Name == target.Property.Name && previous.Number != number
                 && !target.LiveOthers.Contains(previous.Number))
                 change.Records[index] = previous with { Status = IdRecordStatus.Retired, RetiredOn = date };
-        var entry = new FieldIdRecord(declaration.Name, declaration.Root, number, target.Property.Name, IdRecordStatus.Active, null);
-        if (!change.Records.Contains(entry))
+        var entry = new FieldIdRecord(declaration.Name, declaration.Root, number, target.Property.Name, IdRecordStatus.Active, null, declaration.RootAssembly);
+        // The same record of an older file (no root assembly) is attributed in place rather than written twice.
+        var older = change.Records.IndexOf(entry with { RootAssembly = null });
+        if (older >= 0)
+            change.Records[older] = entry;
+        else if (!change.Records.Contains(entry))
             change.Records.Add(entry);
         return true;
     }

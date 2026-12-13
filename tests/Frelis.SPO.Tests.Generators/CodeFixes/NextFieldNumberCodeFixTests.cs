@@ -61,7 +61,7 @@ public sealed class NextFieldNumberCodeFixTests
         var text = await result.GetAdditionalDocument(registry.Id)!.GetTextAsync();
         Assert.Equal(text.ToString(), (await result.GetAdditionalDocument(libraryRegistry.Id)!.GetTextAsync()).ToString());
         var records = Assert.IsType<IdRegistry>(IdRegistryReader.Read(text.ToString()).Registry).Records.Items;
-        Assert.Contains(new FieldIdRecord("Demo.Child", "Demo.Parent", 1002, "Value", IdRecordStatus.Active, null), records);
+        Assert.Contains(new FieldIdRecord("Demo.Child", "Demo.Parent", 1002, "Value", IdRecordStatus.Active, null, libraryAssembly), records);
         Assert.Contains(new FieldIdRecord("Demo.Parent", "Demo.Parent", 1000, "Retired", IdRecordStatus.Retired, "2026-01-01"), records);
     }
 
@@ -180,7 +180,7 @@ public sealed class NextFieldNumberCodeFixTests
         var actual = (await result.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString();
         var records = Assert.IsType<IdRegistry>(IdRegistryReader.Read(actual).Registry).Records.Items;
         Assert.Contains(retired, records);
-        Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Reused", IdRecordStatus.Active, null), records);
+        Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Reused", IdRecordStatus.Active, null, AssemblyName), records);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class NextFieldNumberCodeFixTests
         Assert.Equal(2, await NumberAsync(result.GetDocument(document.Id)!, "Added"));
         var records = Assert.IsType<IdRegistry>(IdRegistryReader.Read((await result.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString()).Registry).Records.Items;
         Assert.Contains(retired, records);
-        Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Added", IdRecordStatus.Active, null), records);
+        Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Added", IdRecordStatus.Active, null, AssemblyName), records);
     }
 
     private static SourceText RegistryText(params IdRecord[] records) => SourceText.From(IdRegistryWriter.Write(records));

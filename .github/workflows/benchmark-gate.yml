@@ -40,7 +40,30 @@ jobs:
           --filter '*InsertBenchmarks*' '*GetByKeyBenchmarks*' '*UpdateBenchmarks*' '*QueryFilterBenchmarks*' '*ProjectionBenchmarks*'
           '*LobGetByKeyBenchmarks*' '*LobListBenchmarks*' '*LobReadOnlyListBenchmarks*' '*LobPageBenchmarks*' '*LobIncludeBenchmarks*'
           '*LobCommitOneBenchmarks*' '*LobCommitTenBenchmarks*'
-          --job short --exporters json --artifacts "$RESULTS/first"
+          --job short --exporters json --artifacts "$RESULTS/first" --logBuildOutput
+      - name: Rerun once the scenario classes with a crashed benchmark
+        run: |
+          mapfile -t crashed < <(python3 benchmarks/tools/gate_compare.py crashed "$RESULTS/first")
+          if [ "${#crashed[@]}" -eq 0 ]; then
+            echo "No benchmark crashed; nothing to retry."
+            exit 0
+          fi
+          echo "::warning::Benchmark classes with a crashed benchmark in the first run, retrying once: ${crashed[*]}"
+          filters=()
+          # The class name between dots: a retry of GetByKeyBenchmarks does not select LobGetByKeyBenchmarks.
+          for scenario in "${crashed[@]}"; do filters+=("*.${scenario}.*"); done
+          dotnet run --project "$BENCHMARK_PROJECT" --configuration Release --no-build -- \
+            --filter "${filters[@]}" --job short --exporters json --artifacts "$RESULTS/retry" --logBuildOutput || true
+          # The retry's reports replace those of the crashed classes; the first attempt's logs stay in first/ for the artifact.
+          # The next steps fail, naming the case, when a benchmark is still without a result. A retry that wrote no report
+          # (it died before the export) leaves the first reports in place, so the comparison names the crash.
+          shopt -s nullglob
+          reports=("$RESULTS"/retry/results/*-report*.json)
+          if [ "${#reports[@]}" -gt 0 ]; then
+            cp "${reports[@]}" "$RESULTS/first/results/"
+          else
+            echo "::warning::The retry wrote no report; the first reports stay."
+          fi
       - name: Rerun once the scenarios in which Frelis SPO is slower than EF Core
         run: |
           mapfile -t slower < <(python3 benchmarks/tools/gate_compare.py slower "$RESULTS/first" --scenarios all)
@@ -62,3 +85,11 @@ jobs:
           python3 benchmarks/tools/gate_compare.py compare --scenarios lob --report-only
           --title "Line-of-business scenarios (reported, not gated)"
           --first "$RESULTS/first" --rerun "$RESULTS/rerun" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload the BenchmarkDotNet logs and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-results
+          path: ${{ runner.temp }}/benchmark-results
+          if-no-files-found: warn
+          retention-days: 14

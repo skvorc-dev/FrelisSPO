@@ -1407,7 +1407,7 @@ public sealed partial class SpoModel
                 StatementCache?.Clear();
         }
         catch (SpoSchemaMismatchException failure) when (FileStorage is not null && failure.Differences.Any(static item =>
-            item.Kind == SpoSchemaMismatchKind.MissingColumn && item.Column is Files.FilesModule.ProtectedNameColumn or Files.FilesModule.ContentIdColumn))
+            item.Kind == SpoSchemaMismatchKind.MissingColumn && item.Column is Files.FilesModule.ProtectedNameColumn or Files.FilesModule.ContentIdColumn or Files.FilesModule.DetectedTypeColumn))
         {
             throw new SpoSchemaMismatchException(failure.Differences, CoreMessages.ModelRecreateFileSchema);
         }

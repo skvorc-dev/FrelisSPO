@@ -721,6 +721,9 @@
   <data name="RawWriteTablesRequired" xml:space="preserve">
     <value>Rohes SQL-Schreiben verweigert (SPO1383): dieses Modell hat auditierte Tabellen ({0}), und die Anweisung könnte jede davon ändern. Nennen Sie die geänderten Tabellen in SpoSqlWriteOptions.Tables; ist eine davon auditiert, setzen Sie zusätzlich AcceptUnaudited mit einem Reason. Es wurde nichts geschrieben.</value>
   </data>
+  <data name="RawWriteTablesTooMany" xml:space="preserve">
+    <value>Rohes SQL-Schreiben verweigert (SPO1383): die {0} genannten Tabellen passen nicht vollständig in einen Auditeintrag (Grenze des Reason: {1} Zeichen). Teilen Sie die Anweisung oder nennen Sie weniger Tabellen. Es wurde nichts geschrieben.</value>
+  </data>
   <data name="RawWriteUnauditedNeedsReason" xml:space="preserve">
     <value>Ein akzeptiertes nicht auditiertes rohes SQL-Schreiben braucht einen Grund in SpoSqlWriteOptions.Reason (SPO1383): er wird im RawWrite-Audit-Eintrag festgehalten. Schreiben Sie nie einen Wert hinein. Es wurde nichts geschrieben.</value>
   </data>

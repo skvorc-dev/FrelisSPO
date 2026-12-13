@@ -1060,7 +1060,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         {
             var name = PostgreSqlDialect.Instance.ParameterMarker(i);
             command.Parameters.Add(statement.Parameters[i] is PostgreSqlExistingParameter bound
-                ? new NpgsqlParameter(name, PostgreSqlExistingParameter.TypeOf(bound.Storage)) { Value = bound.Value }
+                ? new NpgsqlParameter(name, bound.ParameterType) { Value = bound.Value }
                 : new NpgsqlParameter(name, statement.Parameters[i]));
         }
         ParameterField.Bind(command, statement.ParameterFields);

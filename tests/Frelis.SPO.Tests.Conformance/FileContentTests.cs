@@ -462,6 +462,122 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task TheTypeDetectedAtIntakeIsStoredByTheServerAndClonesAndCopiesFindTheirOwn()
+    {
+        var model = Model();
+        var id = await Saved(model, "plain words");
+        Guid photoId, cardId;
+        using (var space = Open(model))
+        {
+            var card = space.CreateObject<FoCard>();
+            card.Name = "card";
+            cardId = card.Id;
+            // The application named a type of the family; the stored detected type is still the bytes' own.
+            card.Photo = await SpoImage.FromStreamAsync(space, new MemoryStream(Png(3, 2)), "a.png");
+            photoId = card.Photo.Id;
+            await space.CommitChangesAsync();
+            Assert.Equal("image/png", card.Photo.StoredDetectedType);
+        }
+
+        using var read = Open(model);
+        Assert.Equal("text/plain", read.GetObjectByKey<FoAttachment>(id)!.StoredDetectedType);
+        Assert.Equal("image/png", read.GetObjectByKey<SpoImage>(photoId)!.StoredDetectedType);
+        var clone = await read.CloneAsync(read.GetObjectByKey<FoCard>(cardId)!);
+        await read.CommitChangesAsync();
+        Assert.Equal("image/png", clone.Photo!.StoredDetectedType);
+    }
+
+    [ConformanceFact]
+    public async Task AnUpdateOfTheTypeOfAStoredFileStaysInTheFamilyOfItsContent()
+    {
+        var model = Model();
+        var id = await Saved(model, "plain words");
+        using var space = Open(model);
+        var file = space.GetObjectByKey<FoAttachment>(id)!;
+
+        foreach (var named in new[] { "application/pdf", "image/png", "application/zip", "text/html", "image/svg+xml", "application/x-anything-but-text" })
+        {
+            file.MimeType = named;
+            var error = await Assert.ThrowsAsync<SpoFileRejectedException>(() => space.CommitChangesAsync());
+            Assert.Equal(SpoFileRejection.TypeMismatch, error.Reason);
+            space.Rollback();
+        }
+        file.MimeType = "text/csv";
+        await space.CommitChangesAsync();
+        file.MimeType = "application/octet-stream";
+        await space.CommitChangesAsync();
+        file.FileName = "page.html"; // the name is display text and is not checked against the content again
+        await space.CommitChangesAsync();
+
+        using var read = Open(model);
+        Assert.Equal(("page.html", "application/octet-stream"), (read.GetObjectByKey<FoAttachment>(id)!.FileName, read.GetObjectByKey<FoAttachment>(id)!.MimeType));
+    }
+
+    [ConformanceFact]
+    public async Task AnImageStaysInItsFamilyWhenItsTypeIsEdited()
+    {
+        var model = Model();
+        Guid photoId;
+        using (var space = Open(model))
+        {
+            var card = space.CreateObject<FoCard>();
+            card.Name = "card";
+            card.Photo = await SpoImage.FromStreamAsync(space, new MemoryStream(Png(3, 2)), "a.png");
+            photoId = card.Photo.Id;
+            await space.CommitChangesAsync();
+        }
+        using var edit = Open(model);
+        var photo = edit.GetObjectByKey<SpoImage>(photoId)!;
+
+        photo.MimeType = "image/jpeg";
+        Assert.Equal(SpoFileRejection.TypeMismatch, (await Assert.ThrowsAsync<SpoFileRejectedException>(() => edit.CommitChangesAsync())).Reason);
+        edit.Rollback();
+        photo.MimeType = "text/plain";
+        Assert.Equal(SpoFileRejection.TypeMismatch, (await Assert.ThrowsAsync<SpoFileRejectedException>(() => edit.CommitChangesAsync())).Reason);
+        edit.Rollback();
+        photo.MimeType = "IMAGE/PNG; charset=binary";
+        await edit.CommitChangesAsync();
+    }
+
+    [ConformanceFact]
+    public async Task AFileFromBeforeTheDetectedTypeWasStoredStillReadsAndTakesOnlyTheGenericType()
+    {
+        var model = Model();
+        var id = await Saved(model, "plain words");
+        Db.Execute("UPDATE \"spo_file\" SET \"spo_detected_type\" = NULL");
+        using var space = Open(model);
+        var file = space.GetObjectByKey<FoAttachment>(id)!;
+
+        Assert.Null(file.StoredDetectedType);
+        using (var content = await file.OpenReadAsync())
+            Assert.Equal("plain words", await new StreamReader(content).ReadToEndAsync());
+        file.FileName = "renamed.txt"; // everything but the type stays editable
+        await space.CommitChangesAsync();
+        file.MimeType = "text/csv";
+        Assert.Equal(SpoFileRejection.TypeMismatch, (await Assert.ThrowsAsync<SpoFileRejectedException>(() => space.CommitChangesAsync())).Reason);
+        space.Rollback();
+        file.MimeType = "application/octet-stream";
+        await space.CommitChangesAsync();
+
+        using var read = Open(model);
+        Assert.Equal(("renamed.txt", "application/octet-stream"), (read.GetObjectByKey<FoAttachment>(id)!.FileName, read.GetObjectByKey<FoAttachment>(id)!.MimeType));
+    }
+
+    [ConformanceFact]
+    public async Task ANewFileTheApplicationGaveADetectedTypeIsRefused()
+    {
+        var model = Model();
+        using var space = Open(model);
+        var card = space.CreateObject<FoCard>();
+        card.Name = "card";
+        var file = await SpoFileBase.CreateFromStreamAsync<FoAttachment>(space, Bytes("plain words"), "note.txt", CancellationToken.None);
+        file.Card = card;
+        file.ForgeDetectedType("application/pdf");
+
+        Assert.Equal(SpoObjectSpaceException.SystemFieldChanged, (await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.CommitChangesAsync())).Code);
+    }
+
+    [ConformanceFact]
     public async Task ANewFileReadsFromItsStagedContentAndRollbackDropsIt()
     {
         var model = Model();
@@ -509,6 +625,43 @@ public abstract class FileContentTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(("Other", "Main"), (folder.Plain.Store, folder.Pinned.Store));
         Assert.Equal([folder.Plain.StoredContentId], other.Content.Keys);
         Assert.Equal([folder.Pinned.StoredContentId], main.Content.Keys);
+    }
+
+    // Card P1.CR.19: a commit that failed after the content went to a store outside the database leaves the new file with that attempt's locator;
+    // a retry that moves the file to a property stored in the database reads the content under the file's id, so the locator is dropped.
+    [ConformanceFact]
+    public async Task ARetryThatMovesANewFileToTheDatabaseDropsTheLocatorOfTheFailedAttempt()
+    {
+        var fail = true;
+        var model = new SpoModelBuilder().AddModule<FcModule>()
+            .UseFileStorage<FcStores>(f => f.MaxSize("1MB").Add(FcStores.Main, main).AddDatabase(FcStores.Other).Default(FcStores.Main))
+            .Build(CommitFaultProvider.Wrap(NewProvider(), onWrite: w =>
+            {
+                if (fail && w.StartsWith("insert FcFolder", StringComparison.Ordinal))
+                    throw new InvalidOperationException("stop");
+            }));
+        using (var connection = OpenConnection())
+            connection.EnsureSchema(model.Schema, SpoSchemaMode.CreateOrCheck);
+        Guid id;
+        using (var space = Open(model))
+        {
+            var folder = space.CreateObject<FcFolder>();
+            var file = await SpoFile.FromStreamAsync(space, Bytes("moved"), "a.txt");
+            folder.Pinned = file; // the store outside the database
+            await Assert.ThrowsAnyAsync<Exception>(() => space.CommitChangesAsync());
+            fail = false;
+            folder.Pinned = null;
+            folder.Plain = file; // the class's store: the database
+            await space.CommitChangesAsync();
+            id = file.Id;
+            Assert.Equal(id, file.StoredContentId);
+        }
+
+        using var read = Open(model);
+        var stored = read.GetObjectByKey<SpoFile>(id)!;
+        Assert.Equal("Other", stored.Store);
+        Assert.Equal("moved", ReadText(await stored.OpenReadAsync()));
+        await stored.VerifyAsync();
     }
 
     [ConformanceFact]

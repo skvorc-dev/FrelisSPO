@@ -117,6 +117,45 @@ internal sealed partial class SpoObjectSpace
             throw KeyPendingNotSaved(other, end);
     }
 
+    // A remote commit's new object whose row the caller may not read leaves this ObjectSpace without ever receiving its Id (0), while the stored foreign
+    // key of a visible row that refers to it is not. That reference now reads as it does after a load, where a row the caller cannot read is null: it is
+    // cleared through the system path (no change bit, no hook, as the server's own values are applied), and the referrer stays unmodified unless it was.
+    private void ForgetHiddenReferences(List<SPOLiteObject> gone)
+    {
+        foreach (var tracked in map.Values)
+        {
+            var (info, entity) = (tracked.Info, tracked.Entity);
+            if (tracked.Forgotten)
+                continue;
+            foreach (var association in info.Metadata.Associations)
+            {
+                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers.Count != 1
+                    || HeldTarget(association, entity) is not { } held || !gone.Exists(g => ReferenceEquals(g, held)))
+                    continue;
+                var column = info.FindColumnByNumber(association.ForeignKeyFieldNumbers[0]);
+                if (column < 0)
+                    continue;
+                var clean = !entity.SpoHasChanges;
+                entity.SpoBeginLoading();
+                try
+                {
+                    if (info.Slots(entity)[column] is var slot and >= 0)
+                        entity.SpoNoteWrite(slot);
+                    SetStored(info, entity, column, null);
+                }
+                finally
+                {
+                    entity.SpoAbortLoading();
+                }
+                // The system clear is accepted first, so an edit a handler makes in the notification stays pending; the notification itself
+                // waits for the phase behind the commit, where a throwing handler cannot turn a stored commit into a failed one.
+                if (clean)
+                    entity.SpoAcceptChanges();
+                (hiddenReferenceNotes ??= []).Add((entity, info.PropertyAt(column).ClrName));
+            }
+        }
+    }
+
     private bool IsInsertedByThisCommit(SPOLiteObject target) =>
         TryRecord(InfoFor(target.GetType()), target, out var record) && record.IsNew && !record.SkipsDatabase && !record.Forgotten;
 
@@ -215,22 +254,34 @@ internal sealed partial class SpoObjectSpace
             return;
         generatedKeys = null;
         foreach (var (tracked, _, _) in assigned)
+            RaiseAfterCommitNote(tracked.Entity, nameof(SPOLiteObject<int>.Id), ref failures);
+    }
+
+    // The references cleared because their target is hidden from the caller are announced after the server's own values are applied (an edit
+    // a handler makes stays pending, as the apply would accept it otherwise) and before the hooks; a handler that throws joins the failures.
+    private void AnnounceHiddenReferences(ref List<Exception>? failures)
+    {
+        if (hiddenReferenceNotes is not { } cleared)
+            return;
+        hiddenReferenceNotes = null;
+        foreach (var (entity, property) in cleared)
+            RaiseAfterCommitNote(entity, property, ref failures);
+    }
+
+    private void RaiseAfterCommitNote(SPOLiteObject entity, string property, ref List<Exception>? failures)
+    {
+        var outer = BeginUserCode(UserCode.AfterCommit, "PropertyChanged");
+        try
         {
-            var outer = BeginUserCode(UserCode.AfterCommit, "PropertyChanged");
-            try
-            {
-                tracked.Entity.SpoRaisePropertyChanged(nameof(SPOLiteObject<int>.Id));
-            }
-#pragma warning disable CA1031 // every handler runs whatever an earlier one threw; all failures are rethrown together (D-124)
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                (failures ??= []).Add(ex);
-            }
-            finally
-            {
-                EndUserCode(outer);
-            }
+            // Each subscriber is called on its own: one that throws does not keep the later ones from the note (D-124).
+            var thrown = new List<Exception>();
+            entity.SpoRaisePropertyChanged(property, thrown);
+            if (thrown.Count > 0)
+                (failures ??= []).AddRange(thrown);
+        }
+        finally
+        {
+            EndUserCode(outer);
         }
     }
 

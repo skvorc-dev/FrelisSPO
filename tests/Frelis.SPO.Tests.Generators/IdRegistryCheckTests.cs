@@ -112,6 +112,50 @@ public sealed class IdRegistryCheckTests
         Assert.Equal("Demo.CustomerOrder", problem.Properties["owner"]);
     }
 
+    private const string SameNameSource = $$"""
+        namespace Demo;
+        [SpoEntity("{{NewId}}")] public partial class Order : SPOBaseObject
+        {
+            [SpoField(7)] public int Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); }
+        }
+        """;
+
+    // Two assemblies register a root of the same name; the retired number 7 is recorded for one of them.
+    private static string SameNameRegistry(string? retiredRootAssembly) => IdRegistryWriter.Write([
+        new EntityIdRecord(LibraryId, "Demo.Order", "External", IdRecordStatus.Active, null),
+        new EntityIdRecord(NewId, "Demo.Order", LocalAssembly, IdRecordStatus.Active, null),
+        new FieldIdRecord("Demo.Order", "Demo.Order", 7, "OldCode", IdRecordStatus.Retired, "2026-01-01", retiredRootAssembly),
+    ]);
+
+    [Fact]
+    public void ARetiredNumberRecordedForAnotherAssembliesRootOfTheSameNameIsNotReused()
+    {
+        var run = GeneratorHarness.RunWithRegistry(SameNameRegistry("External"), "Enforce", Usings + SameNameSource);
+
+        var finding = Assert.Single(Findings(run.GeneratorDiagnostics));
+        Assert.Equal("SPO0194", finding.Id); // The number is not recorded for this root yet; it is not a reuse.
+        Assert.Equal(("field", "Demo.Order", LocalAssembly), (finding.Properties["kind"], finding.Properties["root"], finding.Properties["rootAssembly"]));
+    }
+
+    [Fact]
+    public void ARetiredNumberRecordedForTheOwnRootIsStillReused()
+    {
+        var run = GeneratorHarness.RunWithRegistry(SameNameRegistry(LocalAssembly), "Enforce", Usings + SameNameSource);
+
+        var finding = Assert.Single(Findings(run.GeneratorDiagnostics));
+        Assert.Equal("SPO0195", finding.Id);
+    }
+
+    [Fact]
+    public void ARetiredNumberOfAnOlderRecordCountsForEveryRootOfThatName()
+    {
+        // No root assembly in the record: the registry cannot tell whose it is, so it stays reserved for both (fail-closed).
+        var run = GeneratorHarness.RunWithRegistry(SameNameRegistry(null), "Enforce", Usings + SameNameSource);
+
+        var finding = Assert.Single(Findings(run.GeneratorDiagnostics));
+        Assert.Equal("SPO0195", finding.Id);
+    }
+
     [Fact]
     public void ASeparateAssemblyWithTheSameClrNameDoesNotOwnTheLocalHierarchy()
     {

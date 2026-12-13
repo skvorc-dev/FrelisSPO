@@ -14,6 +14,7 @@ internal sealed partial class SpoObjectSpace
         public Dictionary<SPOLiteObject, SpoKeyValue>? PendingKeys;
         public Dictionary<SPOLiteObject, SpoKeyValue>? DeferredCloneKeys;
         public List<(Tracked Tracked, SpoKeyValue Pending, object Zero)>? GeneratedKeys;
+        public List<(SPOLiteObject Entity, string Property)>? HiddenReferenceNotes;
         public int? CommitMarker;
         public FileWork? Files;
     }
@@ -50,6 +51,17 @@ internal sealed partial class SpoObjectSpace
         {
             if (value is not null || rare is not null)
                 (rare ??= new()).DeferredCloneKeys = value;
+        }
+    }
+
+    // The references cleared because their target is hidden from the caller: PropertyChanged waits for the protected after-commit phase.
+    private List<(SPOLiteObject Entity, string Property)>? hiddenReferenceNotes
+    {
+        get => rare?.HiddenReferenceNotes;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).HiddenReferenceNotes = value;
         }
     }
 

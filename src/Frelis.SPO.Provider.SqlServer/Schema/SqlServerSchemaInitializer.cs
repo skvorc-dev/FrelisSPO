@@ -88,6 +88,8 @@ internal static class SqlServerSchemaInitializer
                     catalogSettingsApplied = true;
                     await SetDeadlockPriorityCore(connection, transaction, low: true, async, cancellationToken, lockTimeout);
                 }
+                if (owned)
+                    Interlocked.Increment(ref activationCatalogReads);
                 var existing = await TableNamesCore(connection, transaction, dialect, async, cancellationToken);
                 // The first catalog read can miss a table while another initializer is creating the schema. Recheck an incomplete
                 // result under the same per-schema application lock that guards creation. A complete schema stays on the fast path.
@@ -231,6 +233,10 @@ internal static class SqlServerSchemaInitializer
     }
 
     private static int activationLockWaitRestarts;
+    private static int activationCatalogReads;
+
+    /// <summary>How many catalog reads of an activation have begun, counting restarts; only for tests, which start a lock-hold budget when a read begins, not when activation does.</summary>
+    internal static int ActivationCatalogReadsStarted => Volatile.Read(ref activationCatalogReads);
 
     /// <summary>How many catalog reads of an activation were restarted after a bounded lock wait; only for tests, which cannot see the restart from the server reliably under load.</summary>
     internal static int ActivationLockWaitRestarts => Volatile.Read(ref activationLockWaitRestarts);

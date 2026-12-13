@@ -80,7 +80,7 @@ internal static class IdRegistryReader
 
         if (!cursor.Literal("{"))
             return Stop("Record");
-        string? kind = null, id = null, cls = null, assembly = null, owner = null, root = null, name = null, created = null, retired = null;
+        string? kind = null, id = null, cls = null, assembly = null, owner = null, root = null, rootAssembly = null, name = null, created = null, retired = null;
         IdRecordStatus? status = null;
         int? number = null;
         var seen = new HashSet<string>();
@@ -152,6 +152,15 @@ internal static class IdRegistryReader
                     root = read;
                     break;
                 }
+                case "rootAssembly":
+                {
+                    if (cursor.String("Value") is not { } read)
+                        return null;
+                    if (read.Length == 0)
+                        return Stop("Value");
+                    rootAssembly = read;
+                    break;
+                }
                 case "name":
                 {
                     if (cursor.String("Value") is not { } read)
@@ -213,7 +222,7 @@ internal static class IdRegistryReader
         }
         if (owner is null || root is null || name is null || number is null || status is null)
             return Stop("Missing");
-        return new FieldIdRecord(owner, root, number.Value, name, status.Value, retired);
+        return new FieldIdRecord(owner, root, number.Value, name, status.Value, retired, rootAssembly);
     }
 
     private sealed class Cursor

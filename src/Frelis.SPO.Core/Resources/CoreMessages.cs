@@ -791,6 +791,9 @@ internal static class CoreMessages
     internal static string RawWriteTablesRequired(string auditedTables) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(RawWriteTablesRequired)), auditedTables);
 
+    internal static string RawWriteTablesTooMany(int tableCount, int limit) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(RawWriteTablesTooMany)), tableCount, limit);
+
     internal static string RawWriteUnauditedNeedsReason() => Get(nameof(RawWriteUnauditedNeedsReason));
 
     internal static string ViewGroupedCompanyMissing(string view, string source) =>

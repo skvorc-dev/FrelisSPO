@@ -174,6 +174,7 @@ internal sealed partial class SpoObjectSpace
     private const int UploadWidthNumber = 7;
     private const int UploadHeightNumber = 8;
     private const int UploadExpiresNumber = 9;
+    private const int UploadFailedNumber = 10;
 
     private async ValueTask<Guid> StoreUploadAsync(EntityInfo uploads, EntityInfo pieces, EntityInfo file, StagedContent staged, ServerUploadBounds bounds,
         CancellationToken ct)
@@ -195,7 +196,7 @@ internal sealed partial class SpoObjectSpace
             {
                 (UploadUserNumber, UploadUser()), (UploadCompanyNumber, UploadCompany()), (UploadClassNumber, file.Metadata.Id.Value),
                 (UploadMimeNumber, staged.MimeType), (UploadSizeNumber, staged.Size), (UploadHashNumber, staged.Sha256),
-                (UploadWidthNumber, staged.Width), (UploadHeightNumber, staged.Height), (UploadExpiresNumber, model.UtcNow() + bounds.Lifetime),
+                (UploadWidthNumber, staged.Width), (UploadHeightNumber, staged.Height), (UploadExpiresNumber, model.UtcNow() + bounds.Lifetime), (UploadFailedNumber, 0),
             })
                 values[uploads.FindColumnByNumber(number)] = value;
             TraceAs(Diagnostics.SpoTraceOperation.Insert, uploads);
@@ -247,6 +248,46 @@ internal sealed partial class SpoObjectSpace
             var rows = await PieceRowsAsync(true, pieces, id, seq, pieces.FindColumnByNumber(FilesModule.ContentDataNumber), token);
             return rows.Count == 0 ? null : rows[0][0] as byte[];
         }, ct);
+
+    // After a commit that used these uploads failed for good: counted outside the failed transaction, in a short one of its own, so the count
+    // survives the rollback. The upload that reaches the bound is consumed, its row and pieces deleted. Bookkeeping never hides the failure.
+    private async Task CountFailedUploadCommitsAsync(IReadOnlyList<Guid> used, int bound)
+    {
+        if (connection is null || disposed || model.FileUploads is null)
+            return;
+        try
+        {
+            var (_, uploads, pieces) = UploadStorage();
+            foreach (var id in used.Distinct()) // a change set that names an upload twice counts one failed commit
+            {
+                var rows = await UploadRowsAsync(uploads, Equal(uploads, Schema.BaseFieldNumbers.Id, id), [uploads.FindColumnByNumber(UploadFailedNumber)], CancellationToken.None);
+                if (rows.Count != 1)
+                    continue; // claimed by a commit that succeeded meanwhile, or gone
+                var failed = Convert.ToInt32(rows[0][0], System.Globalization.CultureInfo.InvariantCulture) + 1;
+                var transaction = await connection.BeginTransactionAsync(new SpoTransactionStart(model.LockWait), CancellationToken.None);
+                await using (transaction)
+                {
+                    if (failed >= bound)
+                    {
+                        TraceAs(Diagnostics.SpoTraceOperation.Delete, uploads);
+                        await rowScope.DeleteAsync(connection, transaction, uploads.Table, new SpoKeyValue(id), null, null, CancellationToken.None);
+                        await DeletePiecesAsync(true, transaction, pieces, id, CancellationToken.None);
+                    }
+                    else
+                    {
+                        TraceAs(Diagnostics.SpoTraceOperation.Update, uploads);
+                        await rowScope.UpdateAsync(connection, transaction, uploads.Table, new SpoKeyValue(id),
+                            [new SpoColumnValue(uploads.Table.Columns[uploads.FindColumnByNumber(UploadFailedNumber)].Name, failed)], null, null, CancellationToken.None, operation: null);
+                    }
+                    await transaction.CommitAsync(CancellationToken.None);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The commit's own failure is the one to report; the upload stays claimable until it expires.
+        }
+    }
 
     // Inside the commit's transaction: the row goes with the commit that uses it. A row that is gone was used by another one.
     private async ValueTask ClaimUploadsAsync(bool async, ISpoTransaction transaction, CancellationToken ct)

@@ -45,6 +45,19 @@ have disappeared from the assembly being compiled (`SPO0196`). Retired field num
 persistent hierarchy, including derived classes built in another project. Renaming an entity or a field keeps its recorded
 identity when its ID or field number stays the same.
 
+### Registry file format
+
+`spo-ids.json` is `{"version":1,"records":[ ... ]}`, one record per line. A field record names its owner, its root, the
+`rootAssembly` that declares that root, the number, the name, the status and the retirement day. The root assembly keeps two
+assemblies that register a root of the same name apart, so a number retired in one is not read as reused in the other.
+
+The `rootAssembly` key is optional, so a file written before it existed still loads (the version stays 1). A record without
+it belongs to every root of that name, which is the old and stricter behaviour: its retired number stays reserved in each
+assembly that has such a root. **Synchronize registry** and **Assign the next free field number** fill in the key where the
+entity records name exactly one assembly for the root, and write it in every new field record. A record whose root two
+assemblies register stays without it. An older build of the tools rejects a file that carries the key (unknown key, SPO0097),
+so upgrade the tools of the whole team before committing a synchronized file.
+
 Use **Assign the next free field number** on a `[SpoField]` with a missing number, a clash, or a retired number.
 The IDE accounts for fields in the whole hierarchy and skips the registry's recorded numbers. Under a FrankenSPO-owned
 parent, application fields start at 1000. **Fix all** can allocate across the solution in one operation. When the registry

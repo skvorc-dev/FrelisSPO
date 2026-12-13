@@ -21,6 +21,8 @@ public partial class FsDocument : SpoFile
     public void ForgeSize(long size) => Size = size;
 
     public void ForgeOwner(Guid type) => OwnerType = type;
+
+    public void ForgeDetectedType(string? type) => DetectedType = type;
 }
 
 public sealed class FsModule : ISpoModule
@@ -177,6 +179,26 @@ public abstract class FileSchemaTests(ProviderFixture fixture) : ConformanceTest
         Assert.Equal(SpoObjectSpaceException.SystemFieldChanged, error.Code);
         using var read = Open(model);
         Assert.Empty(read.Query<SpoFile>().ToList());
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheDetectedTypeOfAFileIsNeverTheApplications(bool stored)
+    {
+        var model = Model(Files());
+        var id = Stored(model);
+        using var space = Open(model);
+        if (stored)
+            space.GetObjectByKey<FsDocument>(id)!.ForgeDetectedType("application/pdf");
+        else
+            space.CreateObject<FsDocument>().ForgeDetectedType("application/pdf");
+
+        var error = Assert.Throws<SpoObjectSpaceException>(() => space.CommitChanges());
+
+        Assert.Equal(SpoObjectSpaceException.SystemFieldChanged, error.Code);
+        using var read = Open(model);
+        Assert.Null(read.GetObjectByKey<FsDocument>(id)!.StoredDetectedType);
     }
 
     private Guid Stored(SpoModel model)

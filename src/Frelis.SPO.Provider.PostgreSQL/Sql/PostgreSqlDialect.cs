@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Provider.PostgreSQL.Data;
 using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Core.Sql;
 
@@ -109,6 +110,38 @@ internal sealed class PostgreSqlDialect : ISqlDialect
     public bool KeyListsAreArrays => true;
 
     public string KeyInArray(string column, string marker, SchemaColumn schema) => $"{column} = ANY({marker})";
+
+    /// <remarks>
+    /// Every existing PostgreSQL storage type has an array type. Integers go as <c>bigint[]</c>, whatever the column's width: <c>smallint = bigint</c>
+    /// and <c>integer = bigint</c> are operators of the integer index family, so an out-of-range value matches no row and nothing is cast or fails.
+    /// Text keeps the column's type (<c>text</c>, <c>varchar</c>, <c>bpchar</c>) so its comparison and collation are those of one parameter per value.
+    /// </remarks>
+    public bool KeyListIsArray(SchemaColumn column) => true;
+
+    public object KeyArrayOfExisting(SchemaColumn column, IReadOnlyList<object> stored)
+    {
+        var storage = column.ExistingStorage!.Value; // Safe: only called for a mapped column.
+        var values = new object[stored.Count];
+        for (var i = 0; i < values.Length; i++)
+            values[i] = stored[i] is PostgreSqlExistingParameter parameter ? parameter.Value : throw new ArgumentException(nameof(stored), nameof(stored));
+        switch (storage.Kind)
+        {
+            case ExistingColumnKind.Int16 or ExistingColumnKind.Int32 or ExistingColumnKind.Int64:
+                var numbers = new long[values.Length];
+                for (var i = 0; i < numbers.Length; i++)
+                    numbers[i] = Convert.ToInt64(values[i], System.Globalization.CultureInfo.InvariantCulture);
+                return new PostgreSqlExistingParameter(storage with { Kind = ExistingColumnKind.Int64 }, numbers, IsList: true);
+            case ExistingColumnKind.Text or ExistingColumnKind.BoundedText or ExistingColumnKind.FixedText:
+                // A text too long for the column was widened to an unbounded one for the query; the elements are still strings, never cut.
+                return new PostgreSqlExistingParameter(storage, Array.ConvertAll(values, static v => (string)v), IsList: true);
+            case ExistingColumnKind.Decimal:
+                return new PostgreSqlExistingParameter(storage, Array.ConvertAll(values, static v => (decimal)v), IsList: true);
+            case ExistingColumnKind.Timestamp:
+                return new PostgreSqlExistingParameter(storage, Array.ConvertAll(values, static v => (DateTime)v), IsList: true);
+            default:
+                throw new InvalidOperationException("The existing PostgreSQL column has no array type.");
+        }
+    }
 
     // A table for the first 128 markers: one string per parameter per command otherwise.
     private static readonly string[] Markers = [.. Enumerable.Range(0, 128).Select(static i => "@p" + i)];

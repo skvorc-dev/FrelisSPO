@@ -46,7 +46,7 @@ public partial class Employee : SPOBaseObject
 - `MoveFilesAsync` preserves the ciphertext and verifies it by decrypting when the key is available. Data-key rotation streams
   the content under the replacement key and re-encrypts the name. The file row switches to the verified new content in one
   transaction. An interrupted write leaves the previous content readable. `CheckKeysAsync` counts both the name and the content.
-- External stores receive opaque content ids that differ from the logical file id: each commit attempt writes new content under a locator of its own (a UUIDv7) and the row names it, so two requests that carry the same file id and the same bytes never share a copy, and a request whose commit fails takes back only the copy it wrote. Rotation makes a new locator the same way. Superseded content becomes
+- External stores receive opaque content ids that differ from the logical file id: each commit attempt writes new content under a locator of its own (a UUIDv7) and the row names it, so two requests that carry the same file id and the same bytes never share a copy, and a request whose commit fails takes back only the copy it wrote. A retry of a failed commit that places the same new file in a database store drops the locator of the failed attempt, so the content is read under the file's id. Rotation makes a new locator the same way. Superseded content becomes
   eligible for ordinary orphan cleanup after the store's grace period.
 - Protected names are stored as ciphertext and the public name column is empty on both individual and batched inserts.
   A granted object read opens the protected name. A destroyed key yields an empty name. In a model with protected file names,
@@ -89,6 +89,18 @@ and an image's width and height from its header. Nothing is decompressed and no 
 neither images nor plain text. Limits come from the builder, from a store, and from `[SpoFileLimit]` on a property or a class;
 every limit that applies holds. `UseScanner` adds the application's own check: a refusal, an error, no answer and the call's
 timeout all keep the content out.
+
+The type detected at intake is kept on the row in a column FrankenSPO sets (`spo_detected_type`; the application cannot set it, and a
+commit that tries is `SPO1083`). `MimeType` stays editable, but only within the family of that type: a text file may be renamed
+`text/csv`, an image keeps its own image type, anything may become `application/octet-stream`, and a type a browser runs (HTML, XML
+families such as SVG, scripts) is never accepted. A commit that names another type is refused with `SPO1605` (`TypeMismatch`), also
+from a middle-tier client. A file row made before the column existed has no detected type and takes only `application/octet-stream`
+(reading, renaming and everything else still work; copying the file re-detects the type from its bytes into the copy).
+
+`FileName` is untrusted display text: it is checked against the content at intake only, and the application may change it later to
+anything. The library never uses it for a path, a SQL text or a header; its own download route answers every file with one fixed
+media type and `nosniff`, whatever `FileName` and `MimeType` say. An application that serves files itself must do the same, or
+serve them as attachments with a type of its own choosing, never from `MimeType` and `FileName` alone.
 
 ## Stores
 
@@ -179,7 +191,11 @@ inside that call, over the `upload` route, and the next commit that names the ob
   `spo_file_upload_piece`, so any server instance can take the commit. A model that serves remote clients
   (`UseMiddleTierRequestLog`) with file storage has them: scaffold a migration.
 - An upload can be claimed once, for one hour, by the same user in the same tenant and current company, for a file of the same
-  class. The claim is part of the commit's transaction: a commit that fails leaves the upload for the next try. Anything else answers
+  class. The claim is part of the commit's transaction: a commit that fails leaves the upload for the next try, but only so many
+  times: after `MaxFailedCommitsPerUpload` (3 by default) commits that took the upload's content out and failed for good, the server
+  consumes the upload, deleting its row and staged bytes, and a later commit that names it is answered like any other missing upload.
+  The failures are counted outside the failed transaction; a commit whose outcome is uncertain, a cancellation before the content is
+  written and a commit that succeeds do not count, and commits that fail at the same time may count as one. Anything else answers
   like an upload that is not there (`SPO1619`).
 - Bounds, each refused before anything can be claimed: `MaxUploadBytes` (128 MB, `413`), `MaxPendingUploadsPerUser` (100, `429`),
   `MaxPendingUploadBytesPerUser` (512 MB, `429`) and `MaxFileTransfersPerUser`. Uploads that arrive at the same time are each

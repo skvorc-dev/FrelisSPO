@@ -88,17 +88,30 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
             if (group.Count() == 1 && claimedIds.Add(group.Key))
                 records.Add(group.Single() with { CreatedOn = today });
 
+        // A record of an older file does not say whose root it belongs to; where the entity records name one assembly it is filled in.
+        // This follows the entities just added, so a root whose entity this run claims is attributed too.
+        var entityRecords = records.OfType<EntityIdRecord>().ToArray();
+        // A project that was skipped hides the names its roots answer to now, so attribution would pick the wrong owner of a renamed root
+        // and the record would never be reconsidered: nothing is attributed until every project of the registry can be read.
+        var currentNames = IdRegistryChecks.CurrentNames(owners);
+        for (var index = 0; index < records.Count && incomplete.Count == 0; index++)
+            if (records[index] is FieldIdRecord { RootAssembly: null } unattributed)
+                records[index] = IdRegistryChecks.Attributed(unattributed, entityRecords, currentNames);
+
         var knownIds = new HashSet<(string Assembly, string Id)>(records.OfType<EntityIdRecord>()
             .Where(static entity => entity.Status == IdRecordStatus.Active).Select(static entity => (entity.Assembly, CanonicalId(entity.Id))));
-        var knownOwners = new HashSet<(string Name, string Root)>(owners.Where(owner => owner.Declaration.Id is { } id && knownIds.Contains((owner.Assembly, CanonicalId(id))))
-            .Select(static owner => (owner.Declaration.Name, owner.Declaration.Root)));
-        var claimedFields = new HashSet<(string Root, int Number)>(records.OfType<FieldIdRecord>().Select(static field => (field.Root, field.Number)));
-        foreach (var group in missing.OfType<FieldIdRecord>().GroupBy(static field => (field.Root, field.Number)))
+        var knownOwners = new HashSet<(string Name, string Root, string RootAssembly)>(owners.Where(owner => owner.Declaration.Id is { } id && knownIds.Contains((owner.Assembly, CanonicalId(id))))
+            .Select(static owner => (owner.Declaration.Name, owner.Declaration.Root, owner.Declaration.RootAssembly)));
+        // A number is claimed for a root once; a record of an older file (no root assembly) claims it for every root of that name.
+        var claimedFields = new HashSet<(string Root, int Number, string? RootAssembly)>(records.OfType<FieldIdRecord>()
+            .Select(static field => (field.Root, field.Number, field.RootAssembly)));
+        foreach (var group in missing.OfType<FieldIdRecord>().GroupBy(static field => (field.Root, field.Number, field.RootAssembly)))
         {
             if (group.Count() != 1)
                 continue;
             var field = group.Single();
-            if (knownOwners.Contains((field.Owner, field.Root)) && claimedFields.Add(group.Key))
+            if (knownOwners.Contains((field.Owner, field.Root, field.RootAssembly ?? string.Empty))
+                && !claimedFields.Contains((field.Root, field.Number, null)) && claimedFields.Add(group.Key))
                 records.Add(field);
         }
 

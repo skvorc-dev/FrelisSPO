@@ -44,7 +44,7 @@ internal static class FileOwnership
     /// </summary>
     public static bool IsSetByServer(Guid root, int field) =>
         IsFile(new EntityId(root)) && (field is (>= SizeNumber and <= FilesModule.OwnerFieldNumber)
-            or FilesModule.ProtectedNameNumber or FilesModule.ContentIdNumber
+            or FilesModule.ProtectedNameNumber or FilesModule.ContentIdNumber or FilesModule.DetectedTypeNumber
             || root == SpoImage.SpoMetadata.Id.Value && field is WidthNumber or HeightNumber);
 
     public static bool IsFileReference(AssociationMetadata association) =>

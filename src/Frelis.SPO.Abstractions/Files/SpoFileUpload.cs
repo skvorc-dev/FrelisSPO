@@ -25,4 +25,7 @@ internal sealed partial class SpoFileUpload : SPOLiteObject<Guid>
     [SpoField(8)] public int? Height { get => field; set => SetPropertyValue(nameof(Height), ref field, value); }
 
     [SpoField(9)] public DateTime ExpiresAt { get => field; set => SetPropertyValue(nameof(ExpiresAt), ref field, value); }
+
+    // The commits that used this upload and failed for good; the server consumes the upload at its bound (MaxFailedCommitsPerUpload).
+    [SpoField(10)] public int FailedCommits { get => field; set => SetPropertyValue(nameof(FailedCommits), ref field, value); }
 }

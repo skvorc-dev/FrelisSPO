@@ -308,6 +308,8 @@ internal sealed partial class SpoObjectSpace
                     throw violation;
                 // The commit may or may not have reached the database: nothing in memory can be trusted any more (D-29).
                 uncertain = true;
+                // The block may stand: a cache of security data must not outlive an unknown outcome, so the sinks are told (a refresh that finds nothing new costs little).
+                TellDeferredSecurityChanges(running.Top.SecurityTypes);
                 throw new SpoCommitUncertainException(WrittenSummary(running.Top), BuildWrittenResult(running.Top), ex);
             }
             failed = false;
@@ -318,9 +320,19 @@ internal sealed partial class SpoObjectSpace
             // The block is committed: what it wrote is accepted.
             removedContent = running.RemovedContent;
             acceptedLinks = running.Top.Links is { Count: > 0 } linked ? [.. linked] : null;
-            accepted = AcceptWritten(running.Top);
             securityTypes = running.Top.SecurityTypes;
             afterCommitFailures = running.AfterCommitFailures;
+            try
+            {
+                accepted = AcceptWritten(running.Top);
+            }
+            catch
+            {
+                // An acceptance callback (a CollectionChanged handler) threw after the commit: the change stands, so the security sinks still hear of it.
+                // The callback's exception is the one that passes on.
+                TellDeferredSecurityChanges(securityTypes);
+                throw;
+            }
         }
         catch (Exception ex)
         {
@@ -404,6 +416,16 @@ internal sealed partial class SpoObjectSpace
         {
             Leave(nested);
         }
+    }
+
+    // The sinks hear of the classes a committed block changed when the hooks behind it cannot run; their own failures do not replace the one being thrown.
+    private void TellDeferredSecurityChanges(List<EntityMetadata>? types)
+    {
+        if (types is null || model.SecurityChangeSinks.Count == 0)
+            return;
+        List<Exception>? ignored = null;
+        foreach (var type in types)
+            TellSecurityChanged(type, ref ignored);
     }
 
     // OnSaved and OnDeleted once per object the block wrote, ObjectSaved and ObjectDeleted, one Committed with everything, then the
