@@ -24,6 +24,8 @@ internal sealed partial class SpoObjectSpace
             return;
         foreach (var (file, staged) in DatabaseContentWrites)
         {
+            if (serverApply is not null)
+                serverApply.StagedOut = true; // the content write starts here; a cancellation before it has cost the server no write
             var pieces = ContentOf(file.Info);
             // Card P1.F5d.12: the pieces of a file are rows of the file's company.
             var company = pieces.Table.CompanyColumn is null ? null : await CompanyOfAsync(async, file.Info, file.Entity, 0, ct);

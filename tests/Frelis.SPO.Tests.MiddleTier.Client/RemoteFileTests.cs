@@ -31,6 +31,9 @@ public partial class ClCard : SPOBaseObject
     {
         if (Name == "uncertain")
             throw new SpoCommitUncertainException([], SpoCommitResult.Empty, new IOException("the answer is lost"));
+        // The server call is cancelled behind the stage-out, before the database content is written (card P1.CR.22).
+        if (Name == "cancelled-server")
+            save.Space.Cancel();
     }
 
     // The server call is cancelled in the saving pass, before any content is written (card P1.CR.21). Both sides run this hook in one process and
@@ -886,6 +889,25 @@ public sealed class RemoteFileTests
         Assert.Empty(store.Content);
 
         card.Name = "fine"; // the upload is still claimable: the bound is one, and no failed commit was counted
+        await user.CommitChangesAsync();
+        await using var again = await rig.OpenAsync();
+        Assert.Equal(scan, await BytesAsync((await CardAsync(again, "fine")).Scan!));
+    }
+
+    // Card P1.CR.22: content kept in the database is written inside the transaction, so a cancellation in the server's hooks before that write
+    // has cost the server no write and does not count against the upload.
+    [Fact]
+    public async Task ACommitCancelledBeforeDatabaseContentIsWrittenDoesNotCountAgainstTheUpload()
+    {
+        await using var rig = await Rig.StartAsync(server: o => o.MaxFailedCommitsPerUpload = 1);
+        await using var user = await rig.OpenAsync();
+        var scan = Large(50_000);
+        var card = await NewCardAsync(user, "cancelled-server", scan);
+
+        for (var i = 0; i < 2; i++)
+            await Assert.ThrowsAnyAsync<Exception>(() => user.CommitChangesAsync());
+
+        card.Name = "fine"; // the bound is one and no failed commit was counted: the upload is still claimable
         await user.CommitChangesAsync();
         await using var again = await rig.OpenAsync();
         Assert.Equal(scan, await BytesAsync((await CardAsync(again, "fine")).Scan!));

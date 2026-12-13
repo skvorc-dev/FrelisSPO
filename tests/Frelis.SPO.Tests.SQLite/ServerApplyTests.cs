@@ -1111,6 +1111,27 @@ public sealed class ServerApplyTests : IDisposable
     }
 
     [Fact]
+    public async Task ALaterSubscriberStillHearsTheClearedReferenceWhenAnEarlierOneThrows()
+    {
+        var heard = new List<string>();
+        var (client, _, _) = await HiddenTargetScenarioAsync(l =>
+        {
+            l.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(XaKeyLine.Order))
+                    throw new InvalidOperationException("first");
+            };
+            l.PropertyChanged += (_, e) => heard.Add(e.PropertyName!);
+        });
+        await using var _ = client;
+
+        var failure = await Assert.ThrowsAsync<SpoAfterCommitException>(() => client.CommitChangesAsync());
+
+        Assert.Contains(failure.InnerExceptions, f => f.Message == "first");
+        Assert.Contains(nameof(XaKeyLine.Order), heard);
+    }
+
+    [Fact]
     public async Task AnEditAHandlerMakesOnTheClearedReferenceStaysPending()
     {
         var other = default(XaKeyOrder);

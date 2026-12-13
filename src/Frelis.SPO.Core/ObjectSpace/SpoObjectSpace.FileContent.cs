@@ -310,9 +310,8 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
                 outside.Add((tracked, file, staged, entry));
         }
         // Card P1.AUD.F11b: a failure of a change set a middle tier applies counts against its uploads once content is written, not for the checks
-        // above (a cancelled lookup, a refused file). Content that goes into the database is written inside the transaction, behind this method.
-        if (serverApply is not null && outside.Count == 0)
-            serverApply.StagedOut = true;
+        // above (a cancelled lookup, a refused file). Content that goes into the database is written inside the transaction, behind this method:
+        // there StagedOut is set where the first piece is written (WriteDatabaseContentAsync), so a cancellation during the row work costs nothing.
         foreach (var (tracked, file, staged, entry) in outside)
         {
             Checkpoint(ct);

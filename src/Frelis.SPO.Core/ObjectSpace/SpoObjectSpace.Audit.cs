@@ -594,12 +594,7 @@ internal sealed partial class SpoObjectSpace
         if (AuditReader.HiddenEntitiesExcluded(model, context, IsSystem) is { } visible)
             pred = pred is null ? visible : new Frelis.SPO.Abstractions.Query.SpoAndPredicate(pred, visible);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        var query = new Frelis.SPO.Abstractions.Query.SpoQuery(model.AuditTable!, pred, [], null, null);
-        var count = async
-            ? await conn.CountAsync(query, ct).ConfigureAwait(false)
-            : conn.Count(query);
-        // A raw write that names a class this reader may not read is left out of the read, so it is left out of the count.
-        return count - await AuditReader.HiddenRawWritesAsync(async, model, conn, pred, context, IsSystem, ct).ConfigureAwait(false);
+        return await AuditReader.VisibleCountAsync(async, model, conn, pred, context, IsSystem, ct).ConfigureAwait(false);
     }
 
     private Frelis.SPO.Abstractions.Query.SpoPredicate? BuildAuditQueryPredicate(

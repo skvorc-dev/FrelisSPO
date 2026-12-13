@@ -273,13 +273,11 @@ internal sealed partial class SpoObjectSpace
         var outer = BeginUserCode(UserCode.AfterCommit, "PropertyChanged");
         try
         {
-            entity.SpoRaisePropertyChanged(property);
-        }
-#pragma warning disable CA1031 // every handler runs whatever an earlier one threw; all failures are rethrown together (D-124)
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            (failures ??= []).Add(ex);
+            // Each subscriber is called on its own: one that throws does not keep the later ones from the note (D-124).
+            var thrown = new List<Exception>();
+            entity.SpoRaisePropertyChanged(property, thrown);
+            if (thrown.Count > 0)
+                (failures ??= []).AddRange(thrown);
         }
         finally
         {

@@ -91,8 +91,10 @@ internal sealed class SynchronizeRegistryCodeFix : CodeFixProvider
         // A record of an older file does not say whose root it belongs to; where the entity records name one assembly it is filled in.
         // This follows the entities just added, so a root whose entity this run claims is attributed too.
         var entityRecords = records.OfType<EntityIdRecord>().ToArray();
+        // A project that was skipped hides the names its roots answer to now, so attribution would pick the wrong owner of a renamed root
+        // and the record would never be reconsidered: nothing is attributed until every project of the registry can be read.
         var currentNames = IdRegistryChecks.CurrentNames(owners);
-        for (var index = 0; index < records.Count; index++)
+        for (var index = 0; index < records.Count && incomplete.Count == 0; index++)
             if (records[index] is FieldIdRecord { RootAssembly: null } unattributed)
                 records[index] = IdRegistryChecks.Attributed(unattributed, entityRecords, currentNames);
 

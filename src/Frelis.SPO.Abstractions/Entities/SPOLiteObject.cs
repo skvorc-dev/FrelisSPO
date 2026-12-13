@@ -1356,6 +1356,13 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     internal void SpoRaisePropertyChanged(string propertyName) =>
         PropertyChanged?.Invoke(this, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)));
 
+    /// <summary>As <see cref="SpoRaisePropertyChanged(string)"/>, but every subscriber is called whatever the others throw; the exceptions are added to <paramref name="failures"/>.</summary>
+    internal void SpoRaisePropertyChanged(string propertyName, List<Exception> failures)
+    {
+        if (PropertyChanged is { } handler)
+            Notify(handler, ChangedArgs.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name)), failures);
+    }
+
     /// <summary>After a successful commit: clears change bits and old values and fixes the <c>Id</c>. A failed commit never calls it (D-30).</summary>
     internal void SpoAcceptChanges()
     {
