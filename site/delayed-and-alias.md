@@ -143,23 +143,6 @@ Aliases support `Count`, `Count()` and `Sum(child => child.Field)` over direct m
 
 In a local ObjectSpace, use these aliases in SQL projections, LINQ or saved filters, and offset sorts, including the server collection. SQLite decimal sums require scaled-integer storage. Model activation refuses a sum for which the provider cannot preserve the numeric type and storage semantics. Direct cursor sorting, root aggregates over these aliases and grouping keys or group aggregate inputs that use them report `SPO1013`. The conformance cases are in `ChildAliasTests`, with `alias-child-collections` SQL snapshots for each provider.
 
-### Scalar operations in value aliases
-
-```csharp
-[SpoAlias] public string Caption => Title.Trim() + Suffix;
-[SpoAlias] public int CaptionWidth => Caption.Length;
-[SpoAlias] public int UnitsPerBox => Quantity / 3;
-[SpoAlias] public int RecordedYear => RecordedAt.Year;
-
-using var items = space.CreateServerCollection<Item>(q => q.OrderBy(x => x.UnitsPerBox), pageSize: 50);
-```
-
-Value aliases support string concatenation, `Trim()` and UTF-16 `Length`. Concatenation treats a null string as empty. `Trim()` and `Length` require a receiver proved non-null in the alias. `DateTime` supports `Date`, `Year`, `Month`, `Day`, `Hour`, `Minute` and `Second`. `DateOnly` supports the calendar parts and `TimeOnly` supports the clock parts. Date and time calculations use the provider's existing storage formats.
-
-`int` division truncates toward zero. The generator requires a constant divisor, proves it cannot be zero, and checks that the full numerator type range cannot overflow the quotient. A provider with support for these operations activates the model. The SQLite, PostgreSQL and SQL Server dialects provide the translations.
-
-The local server collection uses database offset paging for a computed sort key. A direct `ToPageAfter` with a computed sort reports `SPO1013` because a cursor needs stored sort keys. Source `WiderScalarAliasTests` and the `alias-wider-scalars` SQL snapshots.
-
 ## In an inheritance hierarchy
 
 Both work on every class of a [hierarchy](inheritance.md). Source: `HierarchyAliasDelayedTests`, `HierarchyAliasDelayedGenerationTests`.

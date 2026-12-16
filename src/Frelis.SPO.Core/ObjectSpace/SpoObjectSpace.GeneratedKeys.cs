@@ -151,7 +151,7 @@ internal sealed partial class SpoObjectSpace
                 // waits for the phase behind the commit, where a throwing handler cannot turn a stored commit into a failed one.
                 if (clean)
                     entity.SpoAcceptChanges();
-                (hiddenReferenceNotes ??= []).Add((entity, info.PropertyAt(column).ClrName));
+                (afterCommitNotes ??= []).Add((entity, info.PropertyAt(column).ClrName));
             }
         }
     }
@@ -246,7 +246,8 @@ internal sealed partial class SpoObjectSpace
         (pendingKeys ??= new(ReferenceEqualityComparer.Instance))[tracked.Entity] = pending;
     }
 
-    // Behind a commit that stands: PropertyChanged for each generated Id, once, before the hooks behind the commit. A handler that
+    // Behind a commit that stands and has applied the server's values, so that what a handler changes stays pending: PropertyChanged for each
+    // generated Id, once, before the hooks behind the commit. A handler that
     // throws joins the other after-commit failures (D-124).
     private void AnnounceGeneratedKeys(ref List<Exception>? failures)
     {
@@ -257,14 +258,14 @@ internal sealed partial class SpoObjectSpace
             RaiseAfterCommitNote(tracked.Entity, nameof(SPOLiteObject<int>.Id), ref failures);
     }
 
-    // The references cleared because their target is hidden from the caller are announced after the server's own values are applied (an edit
-    // a handler makes stays pending, as the apply would accept it otherwise) and before the hooks; a handler that throws joins the failures.
-    private void AnnounceHiddenReferences(ref List<Exception>? failures)
+    // The values the server set and the references cleared because their target is hidden from the caller are announced after the apply has
+    // accepted every object (an edit a handler makes stays pending) and before the hooks; a handler that throws joins the failures.
+    private void AnnounceAfterCommitNotes(ref List<Exception>? failures)
     {
-        if (hiddenReferenceNotes is not { } cleared)
+        if (afterCommitNotes is not { } notes)
             return;
-        hiddenReferenceNotes = null;
-        foreach (var (entity, property) in cleared)
+        afterCommitNotes = null;
+        foreach (var (entity, property) in notes)
             RaiseAfterCommitNote(entity, property, ref failures);
     }
 

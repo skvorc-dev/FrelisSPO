@@ -807,6 +807,80 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(all, reader.Audit.Query().Count());
     }
 
+    // Card P1.AUD.PAGE: what the reader may not see is left out in SQL, so skip and take count only visible entries: every page but the last is
+    // full (a short page would show that a hidden entry exists), and the count is what paging returns. The raw writes name the denied class last,
+    // in the middle and first of their list, or lost the end of it; a caller's reason that looks like a list names nothing.
+    [ConformanceFact]
+    public async Task PagesAndCountCountOnlyTheEntriesTheReaderMaySee()
+    {
+        var denied = BaChanged.SpoMetadata.Id.Value;
+        using var factory = AuditedFactory(options: o =>
+        {
+            o.UseTenantKeys(new FixedRoot());
+            o.UseAuditAccess(new GrantRead());
+            o.UseQueryFilter(new DenyClass(denied));
+        });
+        using var writer = factory.CreateSystemObjectSpace("page-seed");
+        var hidden = writer.CreateObject<BaChanged>(1);
+        var shown = writer.CreateObject<BaValued>(1);
+        writer.CommitChanges();
+
+        // A table name is a model identifier; what a caller writes into the reason is only data, whatever it looks like.
+        void Raw(string reason, params Type[] tables) =>
+            writer.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
+                new SpoSqlWriteOptions { Tables = tables, AcceptUnaudited = true, AcceptUnfiltered = true, Reason = reason });
+
+        void Round(int round)
+        {
+            hidden.Text = "h" + round;
+            writer.CommitChanges();
+            shown.Text = "s" + round;
+            writer.CommitChanges();
+            Raw("plain", typeof(BaValued));
+            Raw("hidden last", typeof(BaValued), typeof(BaChanged));
+            Raw("' OR 1=1 --; ,BaChanged rows=1 %_[", typeof(BaValued), typeof(BaPlain));
+            Raw("hidden middle", typeof(BaValued), typeof(BaChanged), typeof(BaPlain));
+        }
+        Round(0);
+        Round(1);
+        Round(2);
+        // Entries filed under a class the reader may read whose list the API cannot produce: the denied table first, and a list cut by the limit
+        // of the reason. The audit table is append-only, so the writer adds them as they are.
+        var model = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(SpoAuditLevel.Values, a => a.NoSeals()).Build(NewProvider());
+        using (var connection = OpenConnection())
+        {
+            foreach (var reason in new[] { "raw-write: tables=BaChanged,BaValued rows=1 hash=0123456789abcdef", "raw-write: tables=BaValued" })
+            {
+                await Frelis.SPO.Core.Audit.AuditWriter.WriteAdminEntryAsync(true, model, connection, null, null, "page-seed",
+                    SpoAuditKind.RawWrite, BaValued.SpoMetadata.Id.Value, BaValued.SpoMetadata.ClrName, null, reason, default);
+            }
+        }
+
+        var everything = writer.Audit.Query().ToList();
+        var expected = everything.Where(e => e.EntityId != denied
+            && !(e.Kind == SpoAuditKind.RawWrite && Frelis.SPO.Core.Audit.AuditEntryBuilder.RawWriteNamesTable(e.Reason, nameof(BaChanged)))).Select(static e => e.Id).ToList();
+        Assert.Equal(8, everything.Count(e => e.Kind == SpoAuditKind.RawWrite && e.EntityId != denied && !expected.Contains(e.Id)));
+        Assert.Equal(6, everything.Count(e => e.Kind == SpoAuditKind.RawWrite && expected.Contains(e.Id)));
+
+        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(_ => { }) });
+        for (var take = 1; take <= 4; take++)
+        {
+            var seen = new List<Guid>();
+            for (var skip = 0; ; skip += take)
+            {
+                var page = reader.Audit.Query().Skip(skip).Take(take).ToList();
+                Assert.Equal(Math.Min(take, expected.Count - skip > 0 ? expected.Count - skip : 0), page.Count);
+                if (page.Count == 0)
+                    break;
+                seen.AddRange(page.Select(static e => e.Id));
+            }
+            Assert.Equal(expected, seen);
+        }
+        Assert.Equal(expected.Count, reader.Audit.Query().Count());
+        Assert.Equal(expected.Count, await reader.Audit.Query().CountAsync());
+        Assert.Equal(6, await reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).CountAsync());
+    }
+
     // A raw write accepted in the context of a company writes a marker no company owns: a reader of another company meets it.
     [ConformanceFact]
     public async Task TheRawWriteEntryOfACompanyScopedCallBelongsToNoCompany()

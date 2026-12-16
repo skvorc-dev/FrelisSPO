@@ -50,6 +50,9 @@ internal interface ISpoObjectOwner
     {
     }
 
+    /// <summary>Returns true when the owner deferred a reference setter's inverse collection changes.</summary>
+    bool DeferReferenceCollectionMove(SPOLiteObject item, SPOLiteObject? oldTarget, SPOLiteObject? newTarget, string associationName) => false;
+
     /// <summary>
     /// Called when <paramref name="item"/> is removed from the collection <paramref name="propertyName"/> of <paramref name="owner"/>.
     /// When the collection is aggregated, the owner of the objects deletes the item, as its delete call would, and returns true:

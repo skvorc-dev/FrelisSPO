@@ -32,6 +32,7 @@ public sealed class CollationConformanceTests(SqlServerRemoteFixture fixture) : 
 public sealed class CollectionConditionTests(SqlServerRemoteFixture fixture) : Conformance.CollectionConditionTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class CollectionPendingTests(SqlServerRemoteFixture fixture) : Conformance.CollectionPendingTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class CollectionSyncTests(SqlServerRemoteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+public sealed class CommitCollectionHandlerTests(SqlServerRemoteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class HandWrittenAssociationTests(SqlServerRemoteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class BackingFieldReferenceTests(SqlServerRemoteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class AddNewTests(SqlServerRemoteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<SqlServerRemoteFixture>;
@@ -97,6 +98,7 @@ public sealed class MaxLengthTests(SqlServerRemoteFixture fixture) : Conformance
 public sealed class MovedReferenceLoadTests(SqlServerRemoteFixture fixture) : Conformance.MovedReferenceLoadTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class NativeTypeFormatTests(SqlServerRemoteFixture fixture) : Conformance.NativeTypeFormatTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class NestedCommitTests(SqlServerRemoteFixture fixture) : Conformance.NestedCommitTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+public sealed class NestedCollectionHandlerTests(SqlServerRemoteFixture fixture) : Conformance.NestedCollectionHandlerTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class NestedLifecycleTests(SqlServerRemoteFixture fixture) : Conformance.NestedLifecycleTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class NestedObjectSpaceTests(SqlServerRemoteFixture fixture) : Conformance.NestedObjectSpaceTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class NestedWiringTests(SqlServerRemoteFixture fixture) : Conformance.NestedWiringTests(fixture), IClassFixture<SqlServerRemoteFixture>;

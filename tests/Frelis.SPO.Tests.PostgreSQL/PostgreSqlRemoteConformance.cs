@@ -28,6 +28,7 @@ public sealed class CollationConformanceTests(PostgreSqlRemoteFixture fixture) :
 public sealed class CollectionConditionTests(PostgreSqlRemoteFixture fixture) : Conformance.CollectionConditionTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class CollectionPendingTests(PostgreSqlRemoteFixture fixture) : Conformance.CollectionPendingTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class CollectionSyncTests(PostgreSqlRemoteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+public sealed class CommitCollectionHandlerTests(PostgreSqlRemoteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class HandWrittenAssociationTests(PostgreSqlRemoteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class BackingFieldReferenceTests(PostgreSqlRemoteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class AddNewTests(PostgreSqlRemoteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
@@ -93,6 +94,7 @@ public sealed class MaxLengthTests(PostgreSqlRemoteFixture fixture) : Conformanc
 public sealed class MovedReferenceLoadTests(PostgreSqlRemoteFixture fixture) : Conformance.MovedReferenceLoadTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class NativeTypeFormatTests(PostgreSqlRemoteFixture fixture) : Conformance.NativeTypeFormatTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class NestedCommitTests(PostgreSqlRemoteFixture fixture) : Conformance.NestedCommitTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+public sealed class NestedCollectionHandlerTests(PostgreSqlRemoteFixture fixture) : Conformance.NestedCollectionHandlerTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class NestedLifecycleTests(PostgreSqlRemoteFixture fixture) : Conformance.NestedLifecycleTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class NestedObjectSpaceTests(PostgreSqlRemoteFixture fixture) : Conformance.NestedObjectSpaceTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class NestedWiringTests(PostgreSqlRemoteFixture fixture) : Conformance.NestedWiringTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;

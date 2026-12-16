@@ -64,6 +64,7 @@ public sealed class ElementEntityQueryTests(SqlServerFixture fixture) : Conforma
 public sealed class ReferenceColumnTests(SqlServerFixture fixture) : Conformance.ReferenceColumnTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class KeyedLoadTests(SqlServerFixture fixture) : Conformance.KeyedLoadTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class CollectionSyncTests(SqlServerFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class CommitCollectionHandlerTests(SqlServerFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HandWrittenAssociationTests(SqlServerFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class BackingFieldReferenceTests(SqlServerFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class AddNewTests(SqlServerFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<SqlServerFixture>;
@@ -184,6 +185,7 @@ public sealed class HierarchyAssociationTests(SqlServerFixture fixture) : Confor
 public sealed class HierarchyBulkTests(SqlServerFixture fixture) : Conformance.HierarchyBulkTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HierarchyFilterTests(SqlServerFixture fixture) : Conformance.HierarchyFilterTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HierarchyKeyedWriteFilterTests(SqlServerFixture fixture) : Conformance.HierarchyKeyedWriteFilterTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class CompanyHierarchyKeyedWriteFilterTests(SqlServerFixture fixture) : Conformance.CompanyHierarchyKeyedWriteFilterTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HierarchyWiringTests(SqlServerFixture fixture) : Conformance.HierarchyWiringTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HierarchyVariantTests(SqlServerFixture fixture) : Conformance.HierarchyVariantTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HierarchyCounterTests(SqlServerFixture fixture) : Conformance.HierarchyCounterTests(fixture), IClassFixture<SqlServerFixture>;

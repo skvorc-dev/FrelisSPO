@@ -58,11 +58,11 @@ internal sealed class RemoteServer : IDisposable
     /// <summary>
     /// Starts a server for <paramref name="definition"/> over the database <paramref name="provider"/> reaches (card P1.F26.12b): with the data layer's own
     /// options (a write gate, field access), an allowlist of the test's own (every entity for every operation and search when null), and middleware
-    /// that runs before the routes.
+    /// that runs before the routes and a way to read what the server logs.
     /// </summary>
     public static RemoteServer Start(SpoModelDefinition definition, Frelis.SPO.Abstractions.Providers.ISpoProvider provider, string? connectionString,
         Action<SpoDataLayerOptions>? layer = null, Action<SpoMiddleTierOptions>? expose = null, Action<IApplicationBuilder>? pipeline = null,
-        bool sharesTheTestFlow = false)
+        bool sharesTheTestFlow = false, Action<ILoggingBuilder>? logging = null)
     {
         // No reload of appsettings: a watched configuration file takes an inotify instance per server on Linux that outlives the disposed host
         // (measured: every server disposed, yet hundreds of instances open under load), and a suite run starts thousands of servers; three suites in parallel reached the per-user limit (1024) and every
@@ -78,6 +78,7 @@ internal sealed class RemoteServer : IDisposable
         builder.Logging.ClearProviders();
         if (Environment.GetEnvironmentVariable("SPO_REMOTE_DIAG") is { Length: > 0 } diagFile)
             builder.Logging.AddProvider(new DiagLoggerProvider(diagFile));
+        logging?.Invoke(builder.Logging);
         // A frozen clock: the server stamps every cursor with its issue time, so two cursors of the same position must be equal on a slow provider too.
         builder.Services.AddSingleton<TimeProvider>(new FrozenClock());
         builder.Services.AddSpo(definition.WithRemoteRequestLog(), o =>

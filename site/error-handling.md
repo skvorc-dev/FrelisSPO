@@ -38,6 +38,14 @@ Each constraint violation exception carries structured information reported by t
 
 By design, **no row values or SQL statements ever appear in exception messages or properties**. Database-specific detail fields that might contain row values (such as PostgreSQL's `PostgresException.Detail`) are never exposed or copied.
 
+### The inner provider exception may contain values
+
+`InnerException` is the database driver's own exception, and its text may quote data: SQL Server puts the refused value into the message of a
+duplicate key or a truncation, a trigger can raise any text, and PostgreSQL has a `Detail` line when the connection asks for it. It is kept for
+your own code on the server, and your application owns where it writes it. **Don't send it to untrusted clients**, and don't put the result of
+`exception.ToString()` into an answer or into a log that may not hold data. The middle tier sends a client its error code and safe fields only, and
+its own log lines, spans and audit entries never hold an exception's message.
+
 ## Catching constraint violations
 
 Applications can catch specific violation types to map them to domain-level errors:

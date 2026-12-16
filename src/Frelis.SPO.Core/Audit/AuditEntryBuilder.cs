@@ -96,7 +96,10 @@ internal static class AuditEntryBuilder
     /// <summary>Whether <paramref name="kind"/> is one a bulk statement writes. The kind is stored and hashed with the entry; no caller text can set it.</summary>
     internal static bool IsBulk(SpoAuditKind kind) => kind is SpoAuditKind.BulkUpdate or SpoAuditKind.BulkDelete or SpoAuditKind.BulkPurge;
 
-    private const string RawWriteTablesPrefix = "raw-write: tables=";
+    internal const string RawWriteTablesPrefix = "raw-write: tables=";
+
+    /// <summary>What follows the table list of a raw write reason.</summary>
+    internal const string RawWriteTablesEnd = " rows=";
 
     /// <summary>
     /// The reason text of a <see cref="SpoAuditKind.RawWrite"/> entry (card P1.F22.4): the table names come first so a caller's reason, which comes last and is cut
@@ -104,7 +107,7 @@ internal static class AuditEntryBuilder
     /// </summary>
     internal static string RawWriteReason(IReadOnlyList<string> tables, int rows, string hash, string? reason)
     {
-        var text = RawWriteTablesPrefix + string.Join(',', tables) + " rows=" + rows.ToString(System.Globalization.CultureInfo.InvariantCulture) + " hash=" + hash;
+        var text = RawWriteTablesPrefix + string.Join(',', tables) + RawWriteTablesEnd + rows.ToString(System.Globalization.CultureInfo.InvariantCulture) + " hash=" + hash;
         return string.IsNullOrWhiteSpace(reason) ? text : text + " reason=" + Sanitize(reason, 200);
     }
 
@@ -117,7 +120,7 @@ internal static class AuditEntryBuilder
         var length = RawWriteTablesPrefix.Length + Math.Max(0, tables.Count - 1);
         foreach (var table in tables)
             length += table.Length;
-        return length + " rows=".Length + 11 + " hash=".Length + 16 <= AuditTables.ReasonLength;
+        return length + RawWriteTablesEnd.Length + 11 + " hash=".Length + 16 <= AuditTables.ReasonLength;
     }
 
     /// <summary>
@@ -128,7 +131,7 @@ internal static class AuditEntryBuilder
     {
         if (reason is null || !reason.StartsWith(RawWriteTablesPrefix, StringComparison.Ordinal))
             return false;
-        var end = reason.IndexOf(" rows=", RawWriteTablesPrefix.Length, StringComparison.Ordinal);
+        var end = reason.IndexOf(RawWriteTablesEnd, RawWriteTablesPrefix.Length, StringComparison.Ordinal);
         if (end < 0)
             return true;
         return reason[RawWriteTablesPrefix.Length..end].Split(',', StringSplitOptions.RemoveEmptyEntries).Contains(table, StringComparer.Ordinal);
@@ -139,7 +142,7 @@ internal static class AuditEntryBuilder
     {
         if (reason is null || !reason.StartsWith(RawWriteTablesPrefix, StringComparison.Ordinal))
             return [];
-        var end = reason.IndexOf(" rows=", RawWriteTablesPrefix.Length, StringComparison.Ordinal);
+        var end = reason.IndexOf(RawWriteTablesEnd, RawWriteTablesPrefix.Length, StringComparison.Ordinal);
         if (end < 0)
             return [];
         return reason[RawWriteTablesPrefix.Length..end].Split(',', StringSplitOptions.RemoveEmptyEntries);

@@ -166,6 +166,9 @@ customer.Orders.Remove(order);   // clears the reference (an optional one)
 - The collection of an object that was never saved is loaded and empty.
 - `CollectionChanged` is raised for every object that joins or leaves a loaded collection, and `Rollback`, `ReloadObject`,
   `Refresh`, `Restore` and a committed delete keep loaded collections right. Source: `CollectionPendingTests`.
+  A commit changes the collections after it has accepted every object, so what a handler edits then is written by the next commit; a
+  handler that throws is reported as `SpoAfterCommitException`. Source: `CommitCollectionHandlerTests`.
+  A nested commit does the same for the parent's collections, after the merge is accepted. Source: `NestedCollectionHandlerTests`.
 - **Many-to-many:** `Add` and `Remove` on either end change both loaded collections and are written as link rows by the next
   commit; adding and then removing the same pair writes nothing. They load the collection first, because only the rows say
   whether a link exists. Sources: `ManyToManyTests.AddOnOneSideShowsOnTheOtherAndTheCommitInsertsOneLinkRow`,

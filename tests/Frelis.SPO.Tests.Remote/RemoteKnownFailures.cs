@@ -30,6 +30,7 @@ public static class RemoteKnownFailures
         ["BulkGuardTests.*"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["ChunkedStreamingTests.*"] = "SPO1216: chunked streaming (AsEnumerable and AsAsyncEnumerable with a chunk size)",
         ["DistinctTests.*"] = "SPO1216: Distinct (one test also ToSqlString)",
+        ["CommitCollectionHandlerTests.AThrowingCollectionHandlerBehindABlockCommitLeavesNothingHalfAccepted"] = "SPO1216: ExecuteInTransaction",
         ["GetForUpdateTests.*"] = "SPO1216: GetForUpdate and ExecuteInTransaction (row locks stay on the server; the refusals the suite expects locally, SPO1112, come after them)",
         ["GroupByTests.*"] = "SPO1216: GroupBy (Join in one row of EveryOtherShapeIsRefusedWithSpo1013; its afterInclude row is SPO1013 before GroupBy and passes)",
         ["HierarchyBulkTests.*"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",

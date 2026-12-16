@@ -1,3 +1,4 @@
+using System.Globalization;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -18,6 +19,8 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
 {
     private static readonly Guid CompanyA = new("0195f3a0-0000-7000-8000-00000000147a");
     private static readonly Guid CompanyB = new("0195f3a0-0000-7000-8000-00000000147b");
+    // The diagnostic may show this key even though it contains the two private numeric sentinels.
+    private static readonly Guid SmallDocumentInCompanyA = new("0195f3a0-0000-7000-8000-777774242420");
     private const string SentinelTitle = "SENTINEL-TITLE-TOPSECRET-991";
     private const int SentinelAmount = 77777;
     private const int SentinelSecret = 424242;
@@ -46,7 +49,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
     // Clerk: Read | Write on QfDoc where Amount < 100 (no Create, no Delete, no Restore, no Secret write); Read on QfShared where Level < 5.
     // Creator: Read | Create on QfDoc where Amount < 100 (no Write, no Delete).
     // Reader: Read on QfShared only.
-    private async Task<Env> MakeAsync(SecurityCase shape, TimeProvider? clock = null)
+    private async Task<Env> MakeAsync(SecurityCase shape, TimeProvider? clock = null, Guid? smallDocumentInCompanyA = null)
     {
         var definition = new SpoModelBuilder().UseSecurity(o =>
         {
@@ -67,18 +70,20 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
         var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
         var security = SpoSecurity.Create(definition, factory);
         await security.SeedRolesAsync(null);
-        await SeedAsync(factory);
+        await SeedAsync(factory, smallDocumentInCompanyA);
         return new Env(definition, factory, security, shape == SecurityCase.External);
     }
 
-    private static async Task SeedAsync(ISpoObjectSpaceFactory factory)
+    private static async Task SeedAsync(ISpoObjectSpaceFactory factory, Guid? smallDocumentInCompanyA)
     {
         foreach (var (company, prefix) in new[] { (CompanyA, "a"), (CompanyB, "b") })
         {
             using var space = factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([company]));
             foreach (var (size, amount) in new[] { ("small", 10), ("big", 500) })
             {
-                var doc = space.CreateObject<QfDoc>();
+                var doc = company == CompanyA && size == "small" && smallDocumentInCompanyA is { } key
+                    ? space.CreateObject<QfDoc>(key)
+                    : space.CreateObject<QfDoc>();
                 doc.Title = prefix + "-" + size;
                 doc.Amount = amount;
                 doc.Secret = 1;
@@ -152,15 +157,19 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
     private static ISpoObjectSpace Open(Env env, SpoSecurityContext context) =>
         env.Factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
 
-    private static void AssertNoValuesLeaked(SpoAccessDeniedException ex)
+    private static void AssertNoValuesLeaked(SpoAccessDeniedException ex, Guid expectedKey)
     {
         Assert.NotNull(ex.Explanation);
         var exp = ex.Explanation!;
-        var combined = string.Join("\n", ex.Message, exp.Summary, exp.ToString(), exp.Entity, exp.Field ?? "", exp.ReasonCode,
-            string.Join(",", exp.ConsideredRoles), string.Join(",", exp.UnknownRoles));
+        // Only the explanation may show the expected row key. Keep checking the whole exception message.
+        var keyLabel = $" [{expectedKey:D}]";
+        var combined = string.Join("\n", ex.Message,
+            exp.Summary.Replace(keyLabel, "", StringComparison.Ordinal),
+            exp.ToString().Replace(keyLabel, "", StringComparison.Ordinal),
+            exp.Entity, exp.Field ?? "", exp.ReasonCode, string.Join(",", exp.ConsideredRoles), string.Join(",", exp.UnknownRoles));
         Assert.DoesNotContain(SentinelTitle, combined, StringComparison.Ordinal);
-        Assert.DoesNotContain(SentinelAmount.ToString(), combined, StringComparison.Ordinal);
-        Assert.DoesNotContain(SentinelSecret.ToString(), combined, StringComparison.Ordinal);
+        Assert.DoesNotContain(SentinelAmount.ToString(CultureInfo.InvariantCulture), combined, StringComparison.Ordinal);
+        Assert.DoesNotContain(SentinelSecret.ToString(CultureInfo.InvariantCulture), combined, StringComparison.Ordinal);
     }
 
     // ---- per-row company write gate & structured explanations ----
@@ -170,7 +179,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
     [InlineData(SecurityCase.External)]
     public async Task MovingARowOutOfWhatItsCompanysRoleAllowsIsDeniedWithExplanationAndNoValues(SecurityCase shape)
     {
-        using var env = await MakeAsync(shape);
+        using var env = await MakeAsync(shape, smallDocumentInCompanyA: SmallDocumentInCompanyA);
         var roles = shape == SecurityCase.External ? new[] { "Wg.Clerk", "Ghost.Role" } : new[] { "Wg.Clerk" };
         var ctx = await ActorAsync(env, roles, roles);
         using var space = Open(env, ctx);
@@ -194,7 +203,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
             Assert.Contains("Ghost.Role", ex.Explanation.UnknownRoles);
         else
             Assert.Empty(ex.Explanation.UnknownRoles);
-        AssertNoValuesLeaked(ex);
+        AssertNoValuesLeaked(ex, doc.Id);
 
         // Nothing was saved.
         using var verify = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA]));
@@ -219,7 +228,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
         Assert.Equal(DenialExplanation.TypeNotGranted, createEx.ReasonCode);
         Assert.Equal(CompanyB, createEx.Explanation!.CompanyId);
         Assert.Equal(["Wg.Clerk"], createEx.Explanation.ConsideredRoles);
-        AssertNoValuesLeaked(createEx);
+        AssertNoValuesLeaked(createEx, createdInB.Id);
 
         // Discard and test updating a row from CompanyA (where actor is Manager) vs CompanyB (where actor is Clerk).
         space.Rollback();
@@ -233,7 +242,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
         Assert.Equal(DenialExplanation.CriteriaNotMatched, updateEx.ReasonCode);
         Assert.Equal(CompanyB, updateEx.Explanation!.CompanyId);
         Assert.Equal(["Wg.Clerk"], updateEx.Explanation.ConsideredRoles);
-        AssertNoValuesLeaked(updateEx);
+        AssertNoValuesLeaked(updateEx, docB.Id);
 
         // Deleting a row in CompanyB fails (Clerk has no Delete), while deleting in CompanyA succeeds (Manager has All).
         space.Rollback();
@@ -299,7 +308,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
     [InlineData(SecurityCase.External)]
     public async Task ProtectedFieldDenialExplainsTheFieldAndLeaksNoValue(SecurityCase shape)
     {
-        using var env = await MakeAsync(shape);
+        using var env = await MakeAsync(shape, smallDocumentInCompanyA: SmallDocumentInCompanyA);
         var roles = shape == SecurityCase.External ? new[] { "Wg.Clerk", "Missing.ExternalRole" } : new[] { "Wg.Clerk" };
         var ctx = await ActorAsync(env, roles, roles);
         using var space = Open(env, ctx);
@@ -317,7 +326,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
         Assert.Contains("Wg.Clerk", ex.Explanation.ConsideredRoles);
         if (shape == SecurityCase.External)
             Assert.Contains("Missing.ExternalRole", ex.Explanation.UnknownRoles);
-        AssertNoValuesLeaked(ex);
+        AssertNoValuesLeaked(ex, doc.Id);
     }
 
     [ConformanceFact]
@@ -337,7 +346,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
         Assert.NotNull(ex.Explanation);
         Assert.Empty(ex.Explanation!.ConsideredRoles);
         Assert.Equal(["Unknown.Alpha", "Unknown.Beta"], ex.Explanation.UnknownRoles);
-        AssertNoValuesLeaked(ex);
+        AssertNoValuesLeaked(ex, doc.Id);
     }
 
     // ---- CanAsync agrees with the gate on ten prepared cases (type + object forms, built-in & external) ----

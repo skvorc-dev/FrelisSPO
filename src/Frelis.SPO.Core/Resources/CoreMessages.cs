@@ -43,6 +43,8 @@ internal static class CoreMessages
 
     internal static string ValueTooLong => Get(nameof(ValueTooLong));
 
+    internal static string ProviderValueOutOfRange => Get(nameof(ProviderValueOutOfRange));
+
     internal static string InvalidObjectHandle => Get(nameof(InvalidObjectHandle));
 
     // Card P1.F26.22: a value error a middle-tier server sent by its code; the table and column are the client's own names for the field.

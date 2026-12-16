@@ -26,3 +26,18 @@ public sealed class RemoteServerHookTests(SqlServerRemoteFixture fixture) : glob
 // The middle tier seals mapped identities through the security service over the wire (card P1.F14.15).
 [Collection(SchemaChangeCollection.Name)]
 public sealed class RemoteSecurityTests(SqlServerFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteSecurityTests(fixture), IClassFixture<SqlServerFixture>;
+
+// The provider's error text stays on the server (card P1.INNER).
+[Collection(SchemaChangeCollection.Name)]
+public sealed class RemoteProviderErrorTests(SqlServerRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteProviderErrorTests(fixture), IClassFixture<SqlServerRemoteFixture>
+{
+    private string Schema => ((SqlServerDatabase)((global::Frelis.SPO.Tests.Remote.RemoteDatabase)Db).Inner).Schema;
+
+    protected override string ShortenNoteSql => $"ALTER TABLE [{Schema}].[ReItem] ALTER COLUMN [Note] nvarchar(10) NOT NULL";
+
+    protected override IReadOnlyList<string> FailingTriggerSql(string sentinel) =>
+    [
+        $"CREATE TRIGGER [{Schema}].[re_boom] ON [{Schema}].[ReItem] AFTER INSERT AS BEGIN " +
+        "DECLARE @message nvarchar(200) = N'refused value ' + (SELECT TOP 1 [Note] FROM inserted); THROW 50000, @message, 1; END",
+    ];
+}
