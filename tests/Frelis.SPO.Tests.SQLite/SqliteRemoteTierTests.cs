@@ -25,3 +25,10 @@ public sealed class RemoteServerHookTests(SqliteRemoteFixture fixture) : global:
 
 // The middle tier seals mapped identities through the security service over the wire (card P1.F14.15).
 public sealed class RemoteSecurityTests(SqliteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteSecurityTests(fixture), IClassFixture<SqliteFixture>;
+
+// The provider's error text stays on the server (card P1.INNER). SQLite enforces no text length, so the truncation case has nothing to run.
+public sealed class RemoteProviderErrorTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteProviderErrorTests(fixture), IClassFixture<SqliteRemoteFixture>
+{
+    protected override IReadOnlyList<string> FailingTriggerSql(string sentinel) =>
+        [$"CREATE TRIGGER re_boom BEFORE INSERT ON \"ReItem\" BEGIN SELECT RAISE(ABORT, '{sentinel}'); END"];
+}

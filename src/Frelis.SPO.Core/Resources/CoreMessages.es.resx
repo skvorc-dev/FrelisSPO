@@ -580,6 +580,9 @@
   <data name="RemoteSyncCallOnMobile" xml:space="preserve">
     <value>Una llamada síncrona no puede ejecutarse en esta plataforma. Use {0} y espérela con await.</value>
   </data>
+  <data name="ProviderValueOutOfRange" xml:space="preserve">
+    <value>La base de datos no pudo representar un valor numérico o de fecha (SPO1262). No se escribió nada.</value>
+  </data>
   <data name="ValueTooLong" xml:space="preserve">
     <value>Un valor es más largo de lo que permite su columna en la base de datos (SPO1261). No se escribió nada.</value>
   </data>

@@ -322,17 +322,7 @@ internal sealed partial class SpoObjectSpace
             acceptedLinks = running.Top.Links is { Count: > 0 } linked ? [.. linked] : null;
             securityTypes = running.Top.SecurityTypes;
             afterCommitFailures = running.AfterCommitFailures;
-            try
-            {
-                accepted = AcceptWritten(running.Top);
-            }
-            catch
-            {
-                // An acceptance callback (a CollectionChanged handler) threw after the commit: the change stands, so the security sinks still hear of it.
-                // The callback's exception is the one that passes on.
-                TellDeferredSecurityChanges(securityTypes);
-                throw;
-            }
+            accepted = AcceptWritten(running.Top); // runs no application code (card P1.COLLCHG)
         }
         catch (Exception ex)
         {
@@ -827,7 +817,7 @@ internal sealed partial class SpoObjectSpace
             tracked.Settled = false;
             if (model.Links.Count > 0)
                 (left ??= []).Add(tracked);
-            LeaveCollections(tracked); // a committed delete takes the child out of its owner's loaded collection (D-83)
+            Queue(CollectionNote.Left, tracked); // a committed delete takes the child out of its owner's loaded collection (D-83)
             Ungroup(tracked);
             map.Remove((tracked.Info.Identity, tracked.Key)); // a later GetObjectByKey reads the row and finds it hidden or gone
             tracked.Entity.SpoDetach();

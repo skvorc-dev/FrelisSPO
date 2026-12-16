@@ -21,12 +21,26 @@ public abstract class QueryFunctionTests(ProviderFixture fixture) : ConformanceT
         var model = Seeded(dates);
         using var space = Open(model);
         var all = space.Query<EqRow>().ToList();
-        var cases = new (Expression<Func<EqRow, bool>> Predicate, int[] Tags)[]
-        {
-            (r => r.Note!.ToUpper() == "Ä", [2]),
-            (r => r.Note!.ToLower() == "ß", [3]),
-            (r => r.Note!.ToLowerInvariant() == "i", [6]),
-            (r => r.Note!.ToUpperInvariant() == "ß", [3]),
+        // PostgreSQL folds with the database locale. Compare the three evaluation paths only for casing
+        // that agrees with .NET across libc and ICU locales.
+        (Expression<Func<EqRow, bool>> Predicate, int[] Tags)[] casingCases = model.Provider.Name == "PostgreSQL"
+            ?
+            [
+                (r => r.Note!.ToUpper() == "B", [5]),
+                (r => r.Note!.ToUpper().ToLower() == "b", [5]),
+                (r => r.Note!.ToUpperInvariant().ToLowerInvariant() == "b", [5]),
+                (r => r.Note!.ToUpperInvariant() == "B", [5]),
+            ]
+            :
+            [
+                (r => r.Note!.ToUpper() == "Ä", [2]),
+                (r => r.Note!.ToLower() == "ß", [3]),
+                (r => r.Note!.ToLowerInvariant() == "i", [6]),
+                (r => r.Note!.ToUpperInvariant() == "ß", [3]),
+            ];
+        (Expression<Func<EqRow, bool>> Predicate, int[] Tags)[] cases =
+        [
+            .. casingCases,
             (r => r.Note!.Length == 4, [1]),
             (r => r.Note!.Trim() == Hostile, [4]),
             (r => r.Note!.Trim().Length == 2, [1]),
@@ -35,7 +49,7 @@ public abstract class QueryFunctionTests(ProviderFixture fixture) : ConformanceT
             (r => r.Moment!.Value.Hour == 23 && r.Moment.Value.Minute == 59 && r.Moment.Value.Second == 59, [1]),
             (r => r.Moment!.Value.Date == Day, [1]),
             (r => r.OnDay!.Value.Day == 5 && r.AtTime!.Value.Second == 59, [1]),
-        };
+        ];
 
         foreach (var (predicate, tags) in cases)
         {

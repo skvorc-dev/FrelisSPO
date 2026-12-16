@@ -1,3 +1,4 @@
+using System.Reflection;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -214,7 +215,7 @@ public sealed class SpoWireErrorReaderTests
     private static readonly string[] AllValueCodes =
     [
         "SPO1007", "SPO1018", "SPO1019", "SPO1022", "SPO1026", "SPO1036", "SPO1037", "SPO1039", "SPO1075", "SPO1077", "SPO1084", "SPO1105", "SPO1123",
-        "SPO1187", "SPO1231", "SPO1261", "SPO1317", "SPO1506",
+        "SPO1187", "SPO1231", "SPO1261", "SPO1262", "SPO1317", "SPO1506",
     ];
 
     public static TheoryData<string> ValueCodes() => new(AllValueCodes);
@@ -244,12 +245,13 @@ public sealed class SpoWireErrorReaderTests
         }
     }
 
-    // Every SpoValueException code constant is one the reader maps, so a new code cannot be forgotten.
+    // Every SpoValueException code constant is one the reader maps, including provider codes that have no public constant.
     [Fact]
     public void EveryValueCodeConstantIsMapped()
     {
-        var constants = typeof(Frelis.SPO.Core.Data.SpoValueException).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
+        const BindingFlags codeFields = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        var constants = typeof(Frelis.SPO.Core.Data.SpoValueException).GetFields(codeFields)
+            .Where(static field => field.IsLiteral).Select(static field => field.GetRawConstantValue()).OfType<string>().Order().ToList();
 
         Assert.Equal(constants, AllValueCodes.Order().ToList());
         Assert.All(constants, code => Assert.True(Frelis.SPO.Core.Data.SpoValueException.IsCode(code)));

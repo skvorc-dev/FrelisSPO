@@ -97,17 +97,33 @@ internal static class AuditReader
     }
 
     /// <summary>
-    /// The condition that leaves out the entries of every class <see cref="IsEntityDeniedByReadGate"/> hides, for a statement that counts entries
-    /// without reading them; null when none is hidden.
+    /// The one rule of what a reader sees of the audit entries, as SQL, so that a page (skip and take) and a count agree and a short page or a
+    /// count cannot reveal a hidden entry; null when nothing is hidden. It leaves out the entries of every class
+    /// <see cref="IsEntityDeniedByReadGate"/> hides, and every raw write that names a table of such a class (a raw write entry names several tables
+    /// under the first audited class, so a reader who may not read one of them does not learn it was named). A raw write whose table list lost its
+    /// end (cut by the limit of the reason) cannot prove which tables it named: it counts for every table.
     /// </summary>
-    internal static SpoPredicate? HiddenEntitiesExcluded(SpoModel model, ISpoExecutionContext? context, bool isSystem)
+    internal static SpoPredicate? VisibleEntries(SpoModel model, ISpoExecutionContext? context, bool isSystem)
     {
         if (isSystem || model.QueryFilters.Count == 0)
             return null;
-        var hidden = model.Entities.Where(e => IsEntityDeniedByReadGate(model, e, context, isSystem)).Select(static e => (IReadOnlyList<object>)[e.Id.Value]).ToList();
-        // An entry about no object (entity_id NULL) is no class's: kept, as the reads keep it (a negated IN alone is unknown for NULL).
-        return hidden.Count == 0 ? null
-            : new SpoOrPredicate(new SpoNullCheckPredicate(AuditTables.EntityId, true), new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], hidden)));
+        var denied = model.Entities.Where(e => IsEntityDeniedByReadGate(model, e, context, isSystem)).ToList();
+        if (denied.Count == 0)
+            return null;
+
+        // An entry about no object (entity_id NULL) is no class's: kept (a negated IN alone is unknown for NULL).
+        SpoPredicate visible = new SpoOrPredicate(
+            new SpoNullCheckPredicate(AuditTables.EntityId, true),
+            new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], denied.Select(static e => (IReadOnlyList<object>)[e.Id.Value]).ToList())));
+
+        var tables = denied.Select(e => model.FindEntity(e.Id.Value)?.Table.Name).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (tables.Count == 0)
+            return visible;
+
+        var namesDeniedTable = new SpoAndPredicate(
+            new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.RawWrite),
+            new SpoListHeaderPredicate(AuditTables.Reason, AuditEntryBuilder.RawWriteTablesPrefix, AuditEntryBuilder.RawWriteTablesEnd, tables));
+        return new SpoAndPredicate(visible, new SpoNotPredicate(namesDeniedTable));
     }
 
     internal static bool IsFieldDeniedByAccess(SpoModel model, EntityMetadata? metadata, int fieldNumber, ISpoExecutionContext? context, bool isSystem)
@@ -234,6 +250,10 @@ internal static class AuditReader
     {
         var auditTable = model.AuditTable!;
         var valueTable = model.AuditValueTable!;
+        // ignoreReadGate: the history barrier of a raw write (see AuditReconstructor); the caller never hands such entries on.
+        // The visibility rule is part of the WHERE clause, so skip and take count only entries the reader sees.
+        if (!ignoreReadGate && VisibleEntries(model, context, isSystem) is { } visible)
+            predicate = predicate is null ? visible : new SpoAndPredicate(predicate, visible);
         var query = new SpoQuery(auditTable, predicate, orderings, skip, take);
         var rows = async
             ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
@@ -250,14 +270,6 @@ internal static class AuditReader
             var row = rows[i];
             var entryEntityId = row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.EntityId)] as Guid?;
             EntityMetadata? entityMeta = entryEntityId.HasValue && entityById.TryGetValue(entryEntityId.Value, out var m) ? m : null;
-
-            // ignoreReadGate: the history barrier of a raw write (see AuditReconstructor); the caller never hands such entries on.
-            if (!ignoreReadGate && entityMeta is not null && IsEntityDeniedByReadGate(model, entityMeta, context, isSystem))
-                continue;
-            // A raw write entry names several tables under the first audited class: a reader who may not read one of them does not learn it was named.
-            if (!ignoreReadGate && row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Kind)] is { } kindValue && Convert.ToInt32(kindValue, System.Globalization.CultureInfo.InvariantCulture) == (int)SpoAuditKind.RawWrite
-                && row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason)] is string rawReason && IsAnyRawWriteTableDenied(model, rawReason, context, isSystem))
-                continue;
 
             var entryId = (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!;
             IReadOnlyList<SpoAuditValue> values = [];
@@ -286,51 +298,25 @@ internal static class AuditReader
         return results;
     }
 
-    private static bool IsAnyRawWriteTableDenied(SpoModel model, string reason, ISpoExecutionContext? context, bool isSystem)
-    {
-        // An entry that lost its end (cut by the limit of the reason) cannot prove which tables it named: it counts for every table,
-        // so it is withheld from a reader who may not read some class.
-        foreach (var e in model.Entities)
-        {
-            if (model.FindEntity(e.Id.Value) is { } info && AuditEntryBuilder.RawWriteNamesTable(reason, info.Table.Name) && IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
-                return true;
-        }
-        return false;
-    }
-
     /// <summary>
-    /// How many of the entries <paramref name="visible"/> selects the reader may see: the reads leave out a raw write that names a class the
-    /// reader may not read (see <see cref="IsAnyRawWriteTableDenied"/>), so a count leaves it out too. Where such a write can exist, the count is
-    /// taken from one retrieved row set, so a commit between two queries cannot make the count and the subtraction disagree.
+    /// How many of the entries <paramref name="predicate"/> selects the reader may see: one <c>COUNT</c> with the rule the reads page with
+    /// (<see cref="VisibleEntries"/>).
     /// </summary>
     internal static async ValueTask<long> VisibleCountAsync(
         bool async,
         SpoModel model,
         ISpoConnection connection,
-        SpoPredicate? visible,
+        SpoPredicate? predicate,
         ISpoExecutionContext? context,
         bool isSystem,
         CancellationToken cancellationToken)
     {
-        var auditTable = model.AuditTable!;
-        var query = new SpoQuery(auditTable, visible, [], null, null);
-        if (isSystem || model.QueryFilters.Count == 0 || !model.Entities.Any(e => IsEntityDeniedByReadGate(model, e, context, isSystem)))
-            return async
-                ? await connection.CountAsync(query, cancellationToken).ConfigureAwait(false)
-                : connection.Count(query);
-        var rows = async
-            ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
-            : connection.Query(query);
-        var reasonIndex = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason);
-        var kindIndex = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Kind);
-        long count = 0;
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var isRawWrite = rows[i][kindIndex] is { } kind && Convert.ToInt32(kind, System.Globalization.CultureInfo.InvariantCulture) == (int)SpoAuditKind.RawWrite;
-            if (!(isRawWrite && rows[i][reasonIndex] is string reason && IsAnyRawWriteTableDenied(model, reason, context, isSystem)))
-                count++;
-        }
-        return count;
+        if (VisibleEntries(model, context, isSystem) is { } visible)
+            predicate = predicate is null ? visible : new SpoAndPredicate(predicate, visible);
+        var query = new SpoQuery(model.AuditTable!, predicate, [], null, null);
+        return async
+            ? await connection.CountAsync(query, cancellationToken).ConfigureAwait(false)
+            : connection.Count(query);
     }
 
     internal static async ValueTask<IReadOnlyList<SpoAuditReadEntry>> ReadsOfAsync(

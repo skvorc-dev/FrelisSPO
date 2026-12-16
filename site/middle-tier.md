@@ -414,7 +414,10 @@ Not sent yet, and refused the same way:
   the count of hidden referrers is not sent (`HiddenCount` is 0).
 - **A key held by a soft-deleted row** is `SPO1071` only for a caller who may read that row; any other caller gets the plain unique violation
   (`SPO1028`).
-- **An error the server has no code for** is `SPO1225`, with a log entry on the server and no SQL, values or stack trace in the answer.
+- **An error the server has no code for** is `SPO1225`, with a log entry on the server and no SQL, values or stack trace in the answer. The log
+  entry has the types of the exception and its inner exceptions, the Frelis SPO code if there is one, and the stack traces, never a message: a
+  database's message may quote a value (see [Error handling](error-handling.md)). To record the message of an exception your own action or hook
+  throws, log it there.
 - A new row with a database-generated key keeps `Id` at zero on the client until the server confirms the insert. References
   and links to other generated rows in the same commit use change-set positions until those rows have keys. A readable result
   assigns the key to the original client object. A saved row the caller cannot read is detached and sends no key.

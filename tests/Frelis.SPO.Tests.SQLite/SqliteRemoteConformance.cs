@@ -28,6 +28,7 @@ public sealed class CollationConformanceTests(SqliteRemoteFixture fixture) : Con
 public sealed class CollectionConditionTests(SqliteRemoteFixture fixture) : Conformance.CollectionConditionTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class CollectionPendingTests(SqliteRemoteFixture fixture) : Conformance.CollectionPendingTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class CollectionSyncTests(SqliteRemoteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class CommitCollectionHandlerTests(SqliteRemoteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class HandWrittenAssociationTests(SqliteRemoteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class BackingFieldReferenceTests(SqliteRemoteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class AddNewTests(SqliteRemoteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<SqliteRemoteFixture>;
@@ -93,6 +94,7 @@ public sealed class MaxLengthTests(SqliteRemoteFixture fixture) : Conformance.Ma
 public sealed class MovedReferenceLoadTests(SqliteRemoteFixture fixture) : Conformance.MovedReferenceLoadTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class NativeTypeFormatTests(SqliteRemoteFixture fixture) : Conformance.NativeTypeFormatTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class NestedCommitTests(SqliteRemoteFixture fixture) : Conformance.NestedCommitTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class NestedCollectionHandlerTests(SqliteRemoteFixture fixture) : Conformance.NestedCollectionHandlerTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class NestedLifecycleTests(SqliteRemoteFixture fixture) : Conformance.NestedLifecycleTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class NestedObjectSpaceTests(SqliteRemoteFixture fixture) : Conformance.NestedObjectSpaceTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class NestedWiringTests(SqliteRemoteFixture fixture) : Conformance.NestedWiringTests(fixture), IClassFixture<SqliteRemoteFixture>;

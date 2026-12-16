@@ -242,26 +242,46 @@ public abstract class GetByKeyCacheTests(ProviderFixture fixture) : ConformanceT
             seed.CommitChanges();
         }
 
-        static long PerGet(ISpoObjectSpaceFactory factory)
+        const int GetsPerBatch = 256;
+
+        static void ReadBatch(ISpoObjectSpaceFactory factory)
         {
-            for (var i = 0; i < 50; i++) // warm-up: the model, the statements, the JIT
-            {
-                using var warm = factory.CreateObjectSpace();
-                _ = warm.GetObjectByKey<GcInt>(1);
-            }
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 200; i++)
+            for (var i = 0; i < GetsPerBatch; i++)
             {
                 using var space = factory.CreateObjectSpace();
                 _ = space.GetObjectByKey<GcInt>(1);
             }
-            return (GC.GetAllocatedBytesForCurrentThread() - before) / 200;
+        }
+
+        static long AllocatedInBatch(ISpoObjectSpaceFactory factory)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            ReadBatch(factory);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
         // Verify mode renders every hit cold as well, which is the opposite of what is measured here.
         ((SpoObjectSpaceFactory)cached).Layer(null).Model.StatementCache!.Verify = false;
-        var (with, without) = (PerGet(cached), PerGet(plain));
 
-        Assert.True(with < without, $"cached {with} B per get, uncached {without} B");
+        // Both models, their provider pools, and the tiered call paths need to warm before the comparison.
+        for (var i = 0; i < 4; i++)
+        {
+            ReadBatch(cached);
+            ReadBatch(plain);
+        }
+
+        // Pair adjacent measurements and alternate their order so a change during the run does not favor one path.
+        var ratios = new double[7];
+        for (var i = 0; i < ratios.Length; i++)
+        {
+            var cachedFirst = i % 2 == 0;
+            var first = AllocatedInBatch(cachedFirst ? cached : plain);
+            var second = AllocatedInBatch(cachedFirst ? plain : cached);
+            ratios[i] = cachedFirst ? (double)first / second : (double)second / first;
+        }
+        Array.Sort(ratios);
+
+        var medianRatio = ratios[ratios.Length / 2];
+        Assert.True(medianRatio < 0.95, $"Cached/uncached median allocation ratio {medianRatio:P1}. Expected below 95%.");
     }
 }

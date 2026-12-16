@@ -197,9 +197,15 @@ internal sealed partial class SpoObjectSpace
         try
         {
             ApplyServerChangesCore(changes);
+            List<Exception>? failures = null;
+            RaiseCollectionNotes(ref failures);
+            AnnounceAfterCommitNotes(ref failures);
+            if (failures is not null)
+                throw new AggregateException(failures);
         }
         finally
         {
+            collectionNotes = null;
             Leave(nested);
         }
     }
@@ -226,23 +232,28 @@ internal sealed partial class SpoObjectSpace
             plan[i] = (entry, info, columns, withheld);
         }
 
-        foreach (var (entry, info, columns, withheld) in plan)
-        {
-            if (!map.TryGetValue((info.Identity, entry.Key), out var tracked) || tracked.Forgotten)
+        // Removing and bringing in objects raises collection events, so every object that stays is written and accepted before those run:
+        // what a handler changes is then pending, never accepted as the server's (card P1.GENKEY-ID). PropertyChanged waits in the queue.
+        for (var pass = 0; pass < 3; pass++)
+            foreach (var (entry, info, columns, withheld) in plan)
             {
-                // An object the client does not hold: one a server hook created is brought in, a cascaded child it never loaded is ignored.
-                if (entry.Operation == SpoServerChangeOperation.Inserted)
-                    Bring(info, entry, columns, withheld);
-                continue;
+                var gone = entry.Operation is SpoServerChangeOperation.Deleted or SpoServerChangeOperation.Purged;
+                if (!map.TryGetValue((info.Identity, entry.Key), out var tracked) || tracked.Forgotten)
+                {
+                    // An object the client does not hold: one a server hook created is brought in, a cascaded child it never loaded is ignored.
+                    if (pass == 2 && entry.Operation == SpoServerChangeOperation.Inserted)
+                        Bring(info, entry, columns, withheld);
+                    continue;
+                }
+                if (pass != (gone ? 1 : 0))
+                    continue;
+                var entity = tracked.Entity;
+                WriteServerValues(info, entity, entry, columns);
+                if (gone || tracked.IsNew || tracked.PendingRestore || tracked.PendingDelete || entity.SpoHasChanges)
+                    AcceptApplied(tracked, gone);
+                if (!gone)
+                    MarkWithheld(info, entity, columns, withheld);
             }
-            var entity = tracked.Entity;
-            WriteServerValues(info, entity, entry, columns);
-            var gone = entry.Operation is SpoServerChangeOperation.Deleted or SpoServerChangeOperation.Purged;
-            if (gone || tracked.IsNew || tracked.PendingRestore || tracked.PendingDelete || entity.SpoHasChanges)
-                AcceptApplied(tracked, gone);
-            if (!gone)
-                MarkWithheld(info, entity, columns, withheld);
-        }
     }
 
     // Card P1.F26.21: a field the server set that the context may not read reads as not granted (SPO1169), never as the value the client held; a
@@ -272,8 +283,9 @@ internal sealed partial class SpoObjectSpace
     private static SpoObjectSpaceException UnknownServerChange(string detail) =>
         new(SpoObjectSpaceException.ServerChangesUnknown, CoreMessages.ObjectSpaceServerChangesUnknown(detail));
 
-    // The system path: setters only store while the object is loading, so no bit is set and no hook runs (D-106).
-    private static void WriteServerValues(EntityInfo info, SPOLiteObject entity, SpoServerChangeEntry entry, int[] columns)
+    // The system path: setters only store while the object is loading, so no bit is set and no hook runs (D-106). PropertyChanged, which a
+    // bound view needs, is queued: it is raised once the commit has accepted everything (card P1.GENKEY-ID).
+    private void WriteServerValues(EntityInfo info, SPOLiteObject entity, SpoServerChangeEntry entry, int[] columns)
     {
         entity.SpoBeginLoading();
         try
@@ -292,11 +304,11 @@ internal sealed partial class SpoObjectSpace
         {
             entity.SpoAbortLoading();
         }
-        // A bound view shows the new values.
+        var notes = afterCommitNotes ??= [];
         for (var f = 0; f < columns.Length; f++)
-            entity.SpoRaisePropertyChanged(info.PropertyAt(columns[f]).ClrName);
+            notes.Add((entity, info.PropertyAt(columns[f]).ClrName));
         if (entry.Version is not null && info.HasVersion)
-            entity.SpoRaisePropertyChanged(info.PropertyAt(info.VersionColumn).ClrName);
+            notes.Add((entity, info.PropertyAt(info.VersionColumn).ClrName));
     }
 
     private static void SetStored(EntityInfo info, SPOLiteObject entity, int column, object? value)
@@ -318,7 +330,7 @@ internal sealed partial class SpoObjectSpace
             return;
         if (model.Links.Count > 0)
             AfterLinksCommitted(null, [tracked]);
-        LeaveCollections(tracked);
+        Queue(CollectionNote.Left, tracked);
         Ungroup(tracked);
         map.Remove((tracked.Info.Identity, tracked.Key));
         tracked.Entity.SpoDetach();
@@ -351,6 +363,6 @@ internal sealed partial class SpoObjectSpace
             CompaniesW.AddOrUpdate(entity, company);
         var tracked = new Tracked(info, entity, entry.Key, isNew: false);
         MapW[(info.Identity, entry.Key)] = tracked;
-        JoinCollections(tracked);
+        Queue(CollectionNote.Joined, tracked);
     }
 }

@@ -194,6 +194,15 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     public string NullSafeNotEquals(string left, string right) => $"{left} IS DISTINCT FROM {right}";
 
+    // CASE, so the list is cut out only where the prefix matched and an end exists (a negative length is an error). "C" keeps it ordinal.
+    public string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items)
+    {
+        var text = $"{column} COLLATE \"C\"";
+        var header = $"substr({text}, length({prefix}) + 1, strpos({text}, {end}) - length({prefix}) - 1)";
+        var has = string.Join(" OR ", items.Select(item => $"strpos(',' || {header} || ',', ',' || {item} || ',') > 0"));
+        return $"(CASE WHEN {column} IS NULL OR left({text}, length({prefix})) <> {prefix} THEN 0 WHEN strpos({text}, {end}) = 0 THEN 1 WHEN {has} THEN 1 ELSE 0 END = 1)";
+    }
+
     public string StringMatch(SpoStringMatchKind kind, string column, string text)
     {
         // String matching uses strpos, left and right with COLLATE "C", so it is ordinal and wildcard-free (D-45, D-61).
@@ -531,6 +540,17 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     // Class 22 of the SQLSTATE list: data exceptions (numeric value out of range, invalid text representation, string data right truncation).
     public bool IsRowDataError(Exception exception) => exception is PostgresException { SqlState: { } state } && state.StartsWith("22", StringComparison.Ordinal);
+
+    public Exception? MapValueError(Exception exception, string? defaultTable = null) => ValueError(exception, defaultTable);
+
+    // As on SQL Server, only the SQLSTATE selects the error. The message never includes the provider's text or values.
+    internal static SpoValueException? ValueError(Exception exception, string? table) => exception switch
+    {
+        PostgresException { SqlState: PostgresErrorCodes.StringDataRightTruncation } => SpoValueException.ValueTooLong(table, innerException: exception),
+        PostgresException { SqlState: PostgresErrorCodes.NumericValueOutOfRange or PostgresErrorCodes.InvalidDatetimeFormat or PostgresErrorCodes.DatetimeFieldOverflow }
+            => SpoValueException.ProviderValueOutOfRange(table, exception),
+        _ => null,
+    };
 
     public SpoConstraintViolationException? MapConstraintViolation(Exception exception, string? defaultTable = null, string? entity = null, IReadOnlyList<string>? primaryKey = null)
     {

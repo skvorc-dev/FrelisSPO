@@ -59,6 +59,23 @@ public sealed class SqlServerErrorMapTests
     }
 
     [Theory]
+    [InlineData(8115)]
+    [InlineData(241)]
+    [InlineData(242)]
+    public void RangeErrorsAreSpo1262WithoutTheServersText(int number)
+    {
+        const string sentinel = "sentinel-range-input";
+        var server = new InvalidOperationException(sentinel);
+
+        var mapped = Assert.IsType<SpoValueException>(SqlServerErrorMap.MapValueError(number, server, "Item"));
+
+        Assert.Equal(("SPO1262", "Item", ""), (mapped.Code, mapped.Table, mapped.Column));
+        Assert.Same(server, mapped.InnerException);
+        Assert.DoesNotContain(sentinel, mapped.Message, StringComparison.Ordinal);
+        Assert.True(SqlServerErrorMap.IsRowDataError(number));
+    }
+
+    [Theory]
     [InlineData(-2)]
     [InlineData(-1)]
     [InlineData(20)]

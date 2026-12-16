@@ -2,6 +2,7 @@ using System.Text;
 using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -32,7 +33,7 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private ISpoObjectSpaceFactory Factory(FcStores into = FcStores.Main, bool renamed = false)
+    private ISpoObjectSpaceFactory Factory(FcStores into = FcStores.Main, bool renamed = false, ISpoTrace? trace = null)
     {
         var builder = new SpoModelBuilder().AddModule<FoModule>().UseTimeProvider(time)
             .UseFileStorage<FcMoveStores>(f =>
@@ -40,6 +41,8 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
                 f.Add(FcMoveStores.Main, main, renamed ? s => s.Name("Elsewhere") : null).AddFileSystem(FcMoveStores.Disk, root).AddDatabase(FcMoveStores.Base);
                 f.Default(into == FcStores.Main ? FcMoveStores.Main : FcMoveStores.Base);
             });
+        if (trace is not null)
+            builder.UseTrace(trace);
         var provider = NewProvider();
         using (var connection = OpenConnection())
             connection.EnsureSchema(builder.Build(NewProvider()).Schema, SpoSchemaMode.CreateOrCheck);
@@ -154,19 +157,31 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
     }
 
     [ConformanceFact]
-    public async Task PiecesWithoutARowGoAndNoFileRowIsEverRemoved()
+    public async Task PiecesWithoutARowGoByParameterizedKeyAndNoFileRowIsRemoved()
     {
-        var factory = Factory(into: FcStores.Other);
+        const string keptName = "owner's review; notes -- %_.txt";
+        var trace = new RecordingTrace();
+        var factory = Factory(into: FcStores.Other, trace: trace);
         var gone = await Saved(factory, "row removed behind the model's back", "gone.txt");
-        var kept = await Saved(factory, "kept");
+        var kept = await Saved(factory, "kept", keptName);
         Db.Execute("DELETE FROM \"spo_file\" WHERE \"FileName\" = 'gone.txt'");
         time.Now += TimeSpan.FromDays(2);
         using var space = factory.CreateSystemObjectSpace("cleanup");
+        trace.Clear();
 
         var report = await space.Files.CleanupOrphanFilesAsync();
 
         Assert.Equal(1, report.DatabaseContentRemoved);
-        Assert.Equal("kept", await TextOf(space.GetObjectByKey<FoAttachment>(kept)!));
+        var delete = Assert.Single(trace.Entries, entry => entry.Id == SpoTraceEvent.CommandStart
+            && entry.Command?.Operation == SpoTraceOperation.Delete).Command!;
+        Assert.Contains("spo_file_content", delete.Sql, StringComparison.OrdinalIgnoreCase);
+        var parameter = Assert.Single(delete.Parameters);
+        Assert.Contains(parameter.Name, delete.Sql, StringComparison.Ordinal);
+        Assert.DoesNotContain(keptName, delete.Sql, StringComparison.Ordinal);
+
+        var keptFile = Assert.IsType<FoAttachment>(space.GetObjectByKey<FoAttachment>(kept));
+        Assert.Equal(keptName, keptFile.FileName);
+        Assert.Equal("kept", await TextOf(keptFile));
         Assert.Null(space.GetObjectByKey<FoAttachment>(gone));
     }
 

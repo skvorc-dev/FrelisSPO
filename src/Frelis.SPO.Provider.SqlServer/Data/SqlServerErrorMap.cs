@@ -22,6 +22,9 @@ internal static class SqlServerErrorMap
     private const int ConstraintConflict = 547;
     private const int StringOrBinaryTruncated = 8152;
     private const int ColumnTruncated = 2628;
+    private const int ArithmeticOverflow = 8115;
+    private const int InvalidDateTime = 241;
+    private const int DateTimeOutOfRange = 242;
 
     private static readonly FrozenSet<int> TransientNumbers = BuildTransientNumbers();
 
@@ -76,7 +79,7 @@ internal static class SqlServerErrorMap
     }
 
     internal static bool IsRowDataError(int number) =>
-        number is 8114 or 8115 or StringOrBinaryTruncated or ColumnTruncated or 241 or 242 or 245 or 248 or 220 or 232 or 8116;
+        number is 8114 or ArithmeticOverflow or StringOrBinaryTruncated or ColumnTruncated or InvalidDateTime or DateTimeOutOfRange or 245 or 248 or 220 or 232 or 8116;
 
     internal static SpoConstraintViolationException? MapConstraintViolation(
         Exception exception, string? defaultTable = null, string? entity = null, IReadOnlyList<string>? primaryKey = null)
@@ -122,8 +125,7 @@ internal static class SqlServerErrorMap
         }
     }
 
-    // 8152 and 2628: SQL Server 2019+ error 2628 quotes the truncated value in its message, so it is always replaced with a generic
-    // message that never quotes any driver text or value.
+    // Value errors can quote an input. Use only the error number to select a generic message, as for PostgreSQL SQLSTATEs.
     internal static SpoValueException? MapValueError(Exception exception, string? defaultTable = null)
     {
         if (exception is not SqlException sql)
@@ -136,10 +138,12 @@ internal static class SqlServerErrorMap
         return null;
     }
 
-    internal static SpoValueException? MapValueError(int number, Exception inner, string? table = null) =>
-        number is StringOrBinaryTruncated or ColumnTruncated
-            ? SpoValueException.ValueTooLong(table, innerException: inner)
-            : null;
+    internal static SpoValueException? MapValueError(int number, Exception inner, string? table = null) => number switch
+    {
+        StringOrBinaryTruncated or ColumnTruncated => SpoValueException.ValueTooLong(table, innerException: inner),
+        ArithmeticOverflow or InvalidDateTime or DateTimeOutOfRange => SpoValueException.ProviderValueOutOfRange(table, inner),
+        _ => null,
+    };
 
     // Card P1.F12.16 (the phase of P1.F23.5): errors that are raised only while a connection is being made, so nothing of the request was
     // sent: 4060 the database cannot be opened, 40613 the database is not available at the moment, 40615 the firewall refused the client,

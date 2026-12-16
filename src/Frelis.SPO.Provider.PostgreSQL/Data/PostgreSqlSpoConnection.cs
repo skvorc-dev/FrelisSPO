@@ -777,6 +777,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         {
             throw tooLong;
         }
+        catch (PostgresException ex) when (PostgreSqlDialect.ValueError(ex, table.Name) is { } valueError)
+        {
+            throw valueError;
+        }
         return [];
     }
 
@@ -818,6 +822,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (PostgresException ex) when (PostgreSqlDialect.ValueError(ex, table.Name) is { } valueError)
+        {
+            throw valueError;
         }
     }
 
@@ -889,6 +897,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
             {
                 throw; // never reached: the filter only reports and lets the exception pass
             }
+            catch (PostgresException ex) when (PostgreSqlDialect.ValueError(ex, bulk.Table.Name) is { } valueError)
+            {
+                throw valueError;
+            }
         }
         return new Frelis.SPO.Core.Sql.BulkOutcome(affected, rows);
     }
@@ -916,6 +928,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
         catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (PostgresException ex) when (PostgreSqlDialect.ValueError(ex, null) is { } valueError)
+        {
+            throw valueError;
         }
     }
 

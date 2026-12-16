@@ -8,17 +8,78 @@ namespace Frelis.SPO.Core.ObjectSpace;
 // a reloaded owner's collections are unloaded. A change of a reference by the application is handled by the reference setter itself.
 internal sealed partial class SpoObjectSpace
 {
+    // What an accept does to loaded collections. A commit only queues it (card P1.COLLCHG): a CollectionChanged handler runs once every
+    // object is accepted, so what it edits stays pending, and a throwing handler cannot leave the accept half done.
+    private enum CollectionNote
+    {
+        Left,
+        LinksLeft,
+        Joined,
+    }
+
+    private void Queue(CollectionNote note, Tracked tracked) => (collectionNotes ??= []).Add((note, tracked));
+
+    // Behind a commit that stands: the queued changes, in the order they were queued. A handler that throws joins the failures.
+    private void RaiseCollectionNotes(ref List<Exception>? failures)
+    {
+        if (collectionNotes is not { } notes)
+            return;
+        collectionNotes = null;
+        var thrown = new List<Exception>();
+        var outer = BeginUserCode(UserCode.AfterCommit, "CollectionChanged");
+        try
+        {
+            foreach (var (note, tracked) in notes)
+                switch (note)
+                {
+                    case CollectionNote.Left:
+                        LeaveCollections(tracked, thrown);
+                        break;
+                    case CollectionNote.LinksLeft:
+                        LeaveLinkedCollections(tracked, thrown);
+                        break;
+                    default:
+                        JoinCollections(tracked, thrown);
+                        break;
+                }
+        }
+        finally
+        {
+            EndUserCode(outer);
+        }
+        if (thrown.Count > 0)
+            (failures ??= []).AddRange(thrown);
+    }
+
+    // One collection gains or loses one object. With a list, what a handler throws goes into it and the other collections are still done.
+    private static void Tell(SpoCollection? collection, SPOLiteObject item, bool joined, List<Exception>? failures)
+    {
+        try
+        {
+            if (joined)
+                collection?.SpoItemJoined(item);
+            else
+                collection?.SpoItemLeft(item);
+        }
+#pragma warning disable CA1031 // every collection is told; what the handlers threw is reported together behind the commit (D-124)
+        catch (Exception ex) when (failures is not null)
+#pragma warning restore CA1031
+        {
+            failures.Add(ex);
+        }
+    }
+
     /// <summary>The object no longer counts as a child: it leaves the loaded collection of every object it refers to (and is no longer pending for an unloaded one).</summary>
-    private static void LeaveCollections(Tracked tracked)
+    private static void LeaveCollections(Tracked tracked, List<Exception>? failures = null)
     {
         var associations = tracked.Info.Metadata.Associations;
         for (var i = 0; i < associations.Count; i++)
             if (associations[i].Kind == AssociationKind.Reference && associations[i].GetValue(tracked.Entity) is SPOLiteObject target)
-                target.SpoFindCollectionCore(associations[i].AssociationName)?.SpoItemLeft(tracked.Entity);
+                Tell(target.SpoFindCollectionCore(associations[i].AssociationName), tracked.Entity, joined: false, failures);
     }
 
     /// <summary>The object counts as a child again: it joins the loaded collection of every object it refers to, when that object is in memory.</summary>
-    private void JoinCollections(Tracked tracked)
+    private void JoinCollections(Tracked tracked, List<Exception>? failures = null)
     {
         var associations = tracked.Info.Metadata.Associations;
         for (var i = 0; i < associations.Count; i++)
@@ -26,7 +87,7 @@ internal sealed partial class SpoObjectSpace
             if (associations[i].Kind != AssociationKind.Reference)
                 continue;
             if (ReferenceTarget(tracked, associations[i], resolve: true) is { } target)
-                target.SpoFindCollectionCore(associations[i].AssociationName)?.SpoItemJoined(tracked.Entity);
+                Tell(target.SpoFindCollectionCore(associations[i].AssociationName), tracked.Entity, joined: true, failures);
         }
     }
 

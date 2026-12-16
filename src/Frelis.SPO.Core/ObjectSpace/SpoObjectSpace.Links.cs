@@ -299,14 +299,14 @@ internal sealed partial class SpoObjectSpace
             if (linkChanges.Count == 0)
                 linkChanges = null;
         }
-        if (left is not null)
+        if (left is not null && model.Links.Count > 0)
             foreach (var tracked in left)
-                LeaveLinkedCollections(tracked);
+                Queue(CollectionNote.LinksLeft, tracked);
     }
 
     // The object is no longer an item of anybody's many-to-many collection: it leaves every loaded collection of the other end
     // that holds it. Without a reference to follow, the tracked objects of the other class are asked.
-    private void LeaveLinkedCollections(Tracked gone)
+    private void LeaveLinkedCollections(Tracked gone, List<Exception>? failures = null)
     {
         if (model.Links.Count == 0)
             return;
@@ -315,9 +315,10 @@ internal sealed partial class SpoObjectSpace
             if (model.FindLink(gone.Info, association) is null)
                 continue;
             // The objects of the other class and of the classes below it (D-84).
-            foreach (var tracked in map.Values)
+            // A copy: a handler may create an object.
+            foreach (var tracked in map.Values.ToList())
                 if (association.TargetClrType.IsInstanceOfType(tracked.Entity))
-                    tracked.Entity.SpoFindCollectionCore(association.AssociationName)?.SpoItemLeft(gone.Entity);
+                    Tell(tracked.Entity.SpoFindCollectionCore(association.AssociationName), gone.Entity, joined: false, failures);
         }
     }
 

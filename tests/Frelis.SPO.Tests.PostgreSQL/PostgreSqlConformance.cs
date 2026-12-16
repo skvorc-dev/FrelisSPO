@@ -148,6 +148,7 @@ public sealed class ElementEntityQueryTests(PostgreSqlFixture fixture) : Conform
 public sealed class ReferenceColumnTests(PostgreSqlFixture fixture) : Conformance.ReferenceColumnTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class KeyedLoadTests(PostgreSqlFixture fixture) : Conformance.KeyedLoadTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class CollectionSyncTests(PostgreSqlFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<PostgreSqlFixture>;
+public sealed class CommitCollectionHandlerTests(PostgreSqlFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class HandWrittenAssociationTests(PostgreSqlFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class BackingFieldReferenceTests(PostgreSqlFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class AddNewTests(PostgreSqlFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<PostgreSqlFixture>;
@@ -269,6 +270,7 @@ public sealed class HierarchyAssociationTests(PostgreSqlFixture fixture) : Confo
 public sealed class HierarchyBulkTests(PostgreSqlFixture fixture) : Conformance.HierarchyBulkTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class HierarchyFilterTests(PostgreSqlFixture fixture) : Conformance.HierarchyFilterTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class HierarchyKeyedWriteFilterTests(PostgreSqlFixture fixture) : Conformance.HierarchyKeyedWriteFilterTests(fixture), IClassFixture<PostgreSqlFixture>;
+public sealed class CompanyHierarchyKeyedWriteFilterTests(PostgreSqlFixture fixture) : Conformance.CompanyHierarchyKeyedWriteFilterTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class HierarchyWiringTests(PostgreSqlFixture fixture) : Conformance.HierarchyWiringTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class HierarchyVariantTests(PostgreSqlFixture fixture) : Conformance.HierarchyVariantTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class HierarchyCounterTests(PostgreSqlFixture fixture) : Conformance.HierarchyCounterTests(fixture), IClassFixture<PostgreSqlFixture>;

@@ -80,7 +80,7 @@ var customers = space.Query<Customer>().Where(filter)
 
 The functions also work in `SpoFilter.FromLambda` and survive a `ToJson` / `FromJson` round-trip. Function expressions in `SpoFilter.Parse` and keyset sort keys are outside this subset. Protected fields, including searchable ones, are refused with a query error. A function given SQL `NULL` returns `NULL`; a comparison then uses the query’s usual null rules. `Length` counts UTF-16 code units, including trailing spaces. `Trim` uses the .NET whitespace set.
 
-SQLite and the in-memory evaluator use .NET invariant casing. PostgreSQL uses the database locale’s Unicode casing, and SQL Server uses the Windows Latin collation `Latin1_General_100_CI_AS_SC`. Native casing on those providers can vary with locale and Unicode data, so applications should account for differences on characters whose case mappings vary across those implementations. Computed text is compared using the provider’s ordinal or binary collation.
+SQLite and the in-memory evaluator use .NET invariant casing. PostgreSQL uses the database locale and SQL Server uses the query’s Windows Latin collation, so `ToUpper` and `ToLower` can differ from .NET for characters such as `ß`. Computed text is compared using the provider’s ordinal or binary collation.
 
 ### Arithmetic, projections, and group keys
 
