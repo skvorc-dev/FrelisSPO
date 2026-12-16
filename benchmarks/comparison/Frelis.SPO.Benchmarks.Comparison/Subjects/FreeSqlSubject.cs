@@ -254,10 +254,12 @@ public sealed class FreeSqlSubject : IComparisonSubject
             ComparisonProvider.SqlServer => DataType.SqlServer,
             _ => throw new ArgumentOutOfRangeException(nameof(targetProvider), targetProvider, null)
         };
-        return new FreeSqlBuilder()
-            .UseConnectionString(dataType, connectionString)
-            .UseAutoSyncStructure(false)
-            .Build();
+        var builder = new FreeSqlBuilder().UseAutoSyncStructure(false);
+        if (targetProvider == ComparisonProvider.Sqlite && SqliteFileDurability.IsFile(connectionString))
+            builder.UseConnectionFactory(dataType, () => SqliteFileDurability.CreateConnection(connectionString));
+        else
+            builder.UseConnectionString(dataType, connectionString);
+        return builder.Build();
     }
 
     private static OrderRow? ReadByKey(IFreeSql db, int id)

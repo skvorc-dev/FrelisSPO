@@ -503,6 +503,11 @@ internal sealed class MicrosoftDataSqliteDriver : DriverBase
     public override bool UseNamedPrefixInParameter => true;
     public override string NamedPrefix => "@";
     public override bool SupportsMultipleOpenReaders => false;
-    public override DbConnection CreateConnection() => new SqliteConnection();
+    public override DbConnection CreateConnection()
+    {
+        var connection = new SqliteConnection();
+        SqliteFileDurability.Observe(connection);
+        return connection;
+    }
     public override DbCommand CreateCommand() => new SqliteCommand();
 }

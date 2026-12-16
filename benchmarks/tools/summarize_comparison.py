@@ -41,7 +41,10 @@ SCENARIO_ORDER = (
 )
 
 PROVIDER_LABELS = {
-    "sqlite": "SQLite",
+    "sqlite": "SQLite (durability not recorded)",
+    "sqlite-full": "SQLite WAL (synchronous=FULL)",
+    "sqlite-normal": "SQLite WAL (synchronous=NORMAL)",
+    "sqlite-memory": "SQLite (shared in-memory)",
     "postgresql": "PostgreSQL",
     "sqlserver": "SQL Server",
 }
@@ -144,6 +147,16 @@ def format_spread(cell: CellMetric) -> str:
     return f"IQR {iqr_text} ({format_time(cell.min_ns)} – {format_time(cell.max_ns)})"
 
 
+def result_group(provider: str, storage: str | None, synchronous: str | None = None) -> str:
+    if provider != "sqlite":
+        return provider
+    if synchronous in ("FULL", "NORMAL"):
+        return f"sqlite-{synchronous.lower()}"
+    if storage == "InMemoryShared":
+        return "sqlite-memory"
+    return "sqlite"
+
+
 def parse_comparison_json(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, dict[str, list[CellMetric]]]]:
     """Parse a comparison results JSON object into (environment, provider -> scenario -> [CellMetric])."""
     env = dict(data.get("environment") or {})
@@ -181,7 +194,8 @@ def parse_comparison_json(data: dict[str, Any]) -> tuple[dict[str, Any], dict[st
             cell.compute_stats()
         scenarios_map.setdefault(scenario, []).append(cell)
 
-    return env, {provider_name: scenarios_map}
+    group = result_group(provider_name, data.get("storageMode"), data.get("sqliteSynchronous"))
+    return env, {group: scenarios_map}
 
 
 def parse_bdn_report(data: dict[str, Any], provider_name: str = "sqlite") -> tuple[dict[str, Any], dict[str, dict[str, list[CellMetric]]]]:
@@ -195,16 +209,16 @@ def parse_bdn_report(data: dict[str, Any], provider_name: str = "sqlite") -> tup
     if host.get("DotNetSdkVersion"):
         env["dotnetSdk"] = host["DotNetSdkVersion"]
 
-    scenarios_map: dict[str, list[CellMetric]] = {}
+    groups: dict[str, dict[str, list[CellMetric]]] = {}
     for bench in data.get("Benchmarks") or []:
         scenario = str(bench.get("Method") or "")
         params_text = str(bench.get("Parameters") or "")
-        subject_id = "unknown"
-        for part in params_text.split("&"):
-            if "=" in part:
-                k, v = part.split("=", 1)
-                if k.strip() == "SubjectId":
-                    subject_id = v.strip()
+        parameters = dict(tuple(part.strip() for part in item.split("=", 1))
+                          for item in params_text.split("&") if "=" in item)
+        subject_id = parameters.get("SubjectId", "unknown")
+        storage = parameters.get("StorageMode")
+        synchronous = {"TempFile": "FULL", "TempFileNormal": "NORMAL"}.get(storage)
+        group = result_group(provider_name, storage, synchronous)
         stats = bench.get("Statistics") or {}
         mem = bench.get("Memory") or {}
         samples = [float(x) for x in (stats.get("OriginalValues") or [])]
@@ -229,9 +243,9 @@ def parse_bdn_report(data: dict[str, Any], provider_name: str = "sqlite") -> tup
         )
         if samples and cell.median_ns is None:
             cell.compute_stats()
-        scenarios_map.setdefault(scenario, []).append(cell)
+        groups.setdefault(group, {}).setdefault(scenario, []).append(cell)
 
-    return env, {provider_name: scenarios_map}
+    return env, groups
 
 
 def _merge_env_dict(target: dict[str, Any], source: dict[str, Any]) -> None:
@@ -322,7 +336,7 @@ def render_markdown(
 
     ordered_providers = sorted(
         providers.keys(),
-        key=lambda p: ("sqlite", "postgresql", "sqlserver").index(p) if p in ("sqlite", "postgresql", "sqlserver") else 99,
+        key=lambda p: list(PROVIDER_LABELS).index(p) if p in PROVIDER_LABELS else len(PROVIDER_LABELS),
     )
 
     for prov in ordered_providers:

@@ -137,7 +137,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         DisposeResources();
         provider = target.Provider;
         connectionString = target.ConnectionString;
-        (model, pgDataSource) = BuildModel(provider, connectionString);
+        (model, pgDataSource) = BuildModel(provider, connectionString, target.StorageMode);
         if (Lifecycle == SubjectLifecycle.LongLived)
         {
             longLivedSpace = model.OpenObjectSpace(connectionString);
@@ -291,16 +291,16 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         ColdStartCore(provider, targetConnectionString, id);
 
     public OrderRow? ColdStart(DatabaseTarget target, int id) =>
-        ColdStartCore(target.Provider, target.ConnectionString, id);
+        ColdStartCore(target.Provider, target.ConnectionString, id, target.StorageMode);
 
     public void Dispose()
     {
         DisposeResources();
     }
 
-    private OrderRow? ColdStartCore(ComparisonProvider targetProvider, string targetConnectionString, int id)
+    private OrderRow? ColdStartCore(ComparisonProvider targetProvider, string targetConnectionString, int id, SqliteStorageMode storageMode = SqliteStorageMode.TempFile)
     {
-        var (freshModel, freshDataSource) = BuildModel(targetProvider, targetConnectionString);
+        var (freshModel, freshDataSource) = BuildModel(targetProvider, targetConnectionString, storageMode);
         using var dsGuard = freshDataSource;
         using var space = freshModel.OpenObjectSpace(targetConnectionString);
         if (Tracking == TrackingMode.Untracked)
@@ -370,13 +370,16 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         pgDataSource = null;
     }
 
-    private static (SpoModel Model, NpgsqlDataSource? DataSource) BuildModel(ComparisonProvider targetProvider, string cs)
+    private static (SpoModel Model, NpgsqlDataSource? DataSource) BuildModel(ComparisonProvider targetProvider, string cs, SqliteStorageMode storageMode)
     {
         var builder = new SpoModelBuilder().AddModule<ComparisonSpoModule>();
         switch (targetProvider)
         {
             case ComparisonProvider.Sqlite:
-                return (builder.Build(new SqliteProvider()), null);
+                var sqlite = storageMode == SqliteStorageMode.TempFileNormal
+                    ? new SqliteProvider(options => options.SynchronousMode(SqliteSynchronousMode.Normal))
+                    : new SqliteProvider();
+                return (builder.Build(sqlite), null);
             case ComparisonProvider.PostgreSql:
                 var ds = NpgsqlDataSource.Create(cs);
                 return (builder.Build(new PostgreSqlProvider(ds)), ds);

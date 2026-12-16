@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Frelis.SPO.Benchmarks.Comparison.Subjects;
 
@@ -373,11 +375,19 @@ public sealed class EfCoreSubject : IComparisonSubject
         var builder = new DbContextOptionsBuilder<ComparisonDbContext>();
         return (targetProvider switch
         {
-            ComparisonProvider.Sqlite => builder.UseSqlite(connectionString),
+            ComparisonProvider.Sqlite => builder.UseSqlite(connectionString).AddInterceptors(FileDurabilityInterceptor.Instance),
             ComparisonProvider.PostgreSql => builder.UseNpgsql(connectionString),
             ComparisonProvider.SqlServer => builder.UseSqlServer(connectionString),
             _ => throw new ArgumentOutOfRangeException(nameof(targetProvider), targetProvider, null)
         }).Options;
+    }
+
+    private sealed class FileDurabilityInterceptor : DbConnectionInterceptor
+    {
+        internal static readonly FileDurabilityInterceptor Instance = new();
+
+        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData) =>
+            SqliteFileDurability.Apply(connection);
     }
 
     private static OrderRow ToRow(EfCompOrder entity) =>

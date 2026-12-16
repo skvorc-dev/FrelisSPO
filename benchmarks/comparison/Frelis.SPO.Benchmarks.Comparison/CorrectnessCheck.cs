@@ -89,7 +89,7 @@ public static class CorrectnessCheck
         SqliteStorageMode storageMode)
     {
         using var target = DatabaseTarget.Create(provider, storageMode);
-        SeedData.CreateSchemaAndSeed(target);
+        SeedData.CreateSchemaAndSeed(target, verifyFileDurability: true);
 
         using var subject = factory();
         if (!subject.SupportsProvider(provider) || !subject.Supports(scenario))

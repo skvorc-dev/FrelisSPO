@@ -227,20 +227,30 @@ run_dotnet build "${REPO_ROOT}/benchmarks/Comparison.slnx" -c Release --nologo -
 
 COMPARISON_PROJECT="${REPO_ROOT}/benchmarks/comparison/Frelis.SPO.Benchmarks.Comparison/Frelis.SPO.Benchmarks.Comparison.csproj"
 
-for p in "${PROVIDERS[@]}"; do
-    PROVIDER_OUT="${OUTPUT_ROOT}/${p}"
-    mkdir -p "${PROVIDER_OUT}"
+run_comparison() {
+    local provider="$1"
+    local output="$2"
+    shift 2
+    mkdir -p "${output}"
 
-    RUNNER_ARGS=("--provider" "${p}" "--${MODE}" "--output" "${PROVIDER_OUT}")
-    if [[ "${USE_MEMORY}" -eq 1 ]]; then
-        RUNNER_ARGS+=("--memory")
-    fi
+    local args=("--provider" "${provider}" "--${MODE}" "--output" "${output}" "$@")
     if [[ -n "${RUNS}" ]]; then
-        RUNNER_ARGS+=("--runs" "${RUNS}")
+        args+=("--runs" "${RUNS}")
     fi
 
-    echo "Running comparison suite for provider '${p}' (mode: ${MODE})..."
-    run_dotnet run --project "${COMPARISON_PROJECT}" -c Release --no-build -- "${RUNNER_ARGS[@]}"
+    echo "Running comparison suite for '${provider}' (mode: ${MODE})..."
+    run_dotnet run --project "${COMPARISON_PROJECT}" -c Release --no-build -- "${args[@]}"
+}
+
+for p in "${PROVIDERS[@]}"; do
+    if [[ "${p}" == sqlite && "${USE_MEMORY}" -eq 0 ]]; then
+        run_comparison sqlite "${OUTPUT_ROOT}/sqlite/full"
+        run_comparison sqlite "${OUTPUT_ROOT}/sqlite/normal" --sqlite-normal
+    elif [[ "${p}" == sqlite ]]; then
+        run_comparison sqlite "${OUTPUT_ROOT}/sqlite" --memory
+    else
+        run_comparison "${p}" "${OUTPUT_ROOT}/${p}"
+    fi
 done
 
 if [[ "${MODE}" != "check" ]]; then
