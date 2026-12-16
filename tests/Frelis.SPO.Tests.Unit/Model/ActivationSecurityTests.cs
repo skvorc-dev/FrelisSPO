@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
 using Xunit;
@@ -104,6 +105,39 @@ public sealed class ActivationSecurityTests
     {
         _ = needed;
         Assert.NotNull(Builder(name).Build(new StubProvider(All)));
+    }
+
+    [Fact]
+    public void AProviderWithoutSavepointsCannotActivateAKeyTable()
+    {
+        var definition = new SpoModelBuilder().AddModule<AsPlainModule>().UseKeyTable().Define();
+
+        var failure = Assert.Throws<SpoCapabilityMissingException>(() => definition.Bind(new StubProvider(All)));
+
+        Assert.Equal(SpoCapabilityMissingException.ErrorCode, failure.Code);
+        Assert.Equal(SpoCapability.Savepoints, failure.Capability);
+    }
+
+    [Fact]
+    public void AProviderWithoutTenantMigrationsCannotActivateInRequireCurrentMode()
+    {
+        var definition = new SpoModelBuilder().AddModule<AsPlainModule>().UseTenantMode().UseSchemaMode(SpoSchemaMode.RequireCurrent).Define();
+
+        var failure = Assert.Throws<SpoModelException>(() => definition.Bind(new StubProvider(All)));
+
+        Assert.Equal(SpoModelException.TenantModeWithMigrations, failure.Code);
+    }
+
+    [Fact]
+    public void ATablePrefixMustLeaveRoomForTheMigrationHistoryName()
+    {
+        var prefix = new string('a', 52);
+        var definition = new SpoModelBuilder().AddModule<AsPlainModule>().UseTablePrefix(prefix).Define();
+
+        var failure = Assert.Throws<SpoModelException>(() => definition.Bind(new StubProvider(All)));
+
+        Assert.Equal(SpoModelException.InvalidName, failure.Code);
+        Assert.Contains(prefix + "spo_migrations", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

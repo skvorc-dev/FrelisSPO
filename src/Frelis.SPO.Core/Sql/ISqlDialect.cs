@@ -136,8 +136,8 @@ internal interface ISqlDialect : ISpoSchemaDialect
     /// <param name="column">The quoted column.</param>
     /// <param name="prefix">A parameter marker.</param>
     /// <param name="end">A parameter marker.</param>
-    /// <param name="items">Parameter markers, at least one.</param>
-    string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items);
+    /// <param name="items">The marker of a JSON array containing the items.</param>
+    string ListHeaderHas(string column, string prefix, string end, string items);
 
     /// <summary>
     /// A condition that the text column <paramref name="column"/> equals one of <paramref name="literals"/> by ordinal comparison: case and

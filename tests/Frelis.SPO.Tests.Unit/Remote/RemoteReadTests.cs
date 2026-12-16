@@ -257,6 +257,68 @@ public sealed class RemoteReadTests
         Assert.Equal(2, remote.Reads.Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProjectionRequiresAValueBagWithTheRequestedNumberOfColumns(bool wrongColumnCount)
+    {
+        var answer = wrongColumnCount ? new SpoRemoteRows { Values = [[SpoWireValue.From("extra"), SpoWireValue.From("column")]] } : Rows();
+        var remote = new ScriptedRemote(_ => answer);
+        await using var space = Open(remote);
+
+        var failure = await Assert.ThrowsAsync<SpoWireException>(() => space.Query<RqCustomer>().Select(customer => customer.Name).ToListAsync());
+
+        Assert.Equal(SpoWireException.ErrorCode, failure.Code);
+        Assert.IsType<SpoRemoteQueryRead>(Assert.Single(remote.Reads));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AKeyedReadRequiresAtMostOneRowMatchingTheRequestedKey(bool multipleRows)
+    {
+        var key = Guid.CreateVersion7();
+        var correct = Row(typeof(RqCustomer), key, new { Name = "correct row" });
+        var other = Row(typeof(RqCustomer), Guid.CreateVersion7(), new { Name = "other row" });
+        var reply = multipleRows ? Rows(correct, other) : Rows(other);
+        var remote = new ScriptedRemote(_ => reply);
+        await using var space = Open(remote);
+
+        var failure = await Assert.ThrowsAsync<SpoWireException>(() => space.GetObjectByKeyAsync<RqCustomer>(new SpoKeyValue(key)));
+
+        Assert.Equal(SpoWireException.ErrorCode, failure.Code);
+        reply = Rows(correct);
+        var customer = Assert.IsType<RqCustomer>(await space.GetObjectByKeyAsync<RqCustomer>(new SpoKeyValue(key)));
+        Assert.Equal("correct row", customer.Name);
+        Assert.Equal(2, remote.Reads.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DuplicateReadbackRowsLeaveTrackedEditsPending(bool wholeSpace)
+    {
+        var key = Guid.CreateVersion7();
+        var stored = Row(typeof(RqCustomer), key, new { Name = "stored" });
+        var changed = Row(typeof(RqCustomer), key, new { Name = "server change" });
+        var reply = Rows(changed, changed);
+        var remote = new ScriptedRemote(request => request is SpoRemoteRefresh ? reply : Rows(stored));
+        await using var space = Open(remote);
+        var customer = Assert.IsType<RqCustomer>(await space.GetObjectByKeyAsync<RqCustomer>(new SpoKeyValue(key)));
+        customer.Name = "pending edit";
+        Task Refresh() => wholeSpace ? space.RefreshAsync() : space.ReloadObjectAsync(customer);
+
+        var failure = await Assert.ThrowsAsync<SpoWireException>(Refresh);
+
+        Assert.Equal(SpoWireException.ErrorCode, failure.Code);
+        Assert.Equal("pending edit", customer.Name);
+        Assert.True(space.IsModified);
+        reply = Rows(changed);
+        await Refresh();
+        Assert.Equal("server change", customer.Name);
+        Assert.False(space.IsModified);
+    }
+
     [Fact]
     public async Task ReloadAppliesTheRowAndDropsChangesAndAGoneRowIsSpo1092()
     {

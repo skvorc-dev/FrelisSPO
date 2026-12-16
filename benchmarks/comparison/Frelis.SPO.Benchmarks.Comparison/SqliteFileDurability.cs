@@ -30,7 +30,11 @@ internal sealed class SqliteFileDurability(SqliteStorageMode storageMode)
         } : null;
 
     internal static bool IsFile(string connectionString) =>
-        Files.ContainsKey(new SqliteConnectionStringBuilder(connectionString).DataSource);
+        Files.ContainsKey(ConfiguredDataSource(connectionString));
+
+    // An open connection may report SQLite's symlink-resolved path. The registration uses the configured spelling.
+    private static string ConfiguredDataSource(string connectionString) =>
+        new SqliteConnectionStringBuilder(connectionString).DataSource;
 
     internal static DbConnection CreateConnection(string connectionString)
     {
@@ -49,7 +53,7 @@ internal sealed class SqliteFileDurability(SqliteStorageMode storageMode)
 
     internal static void Apply(DbConnection connection)
     {
-        if (connection is not SqliteConnection sqlite || !Files.TryGetValue(sqlite.DataSource, out var settings))
+        if (connection is not SqliteConnection sqlite || !Files.TryGetValue(ConfiguredDataSource(sqlite.ConnectionString), out var settings))
             return;
 
         var handle = sqlite.Handle ?? throw new InvalidOperationException("The SQLite target connection must be open.");

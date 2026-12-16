@@ -327,6 +327,73 @@ public sealed class RemoteCommitCoreTests
     }
 
     [Fact]
+    public async Task ALinkAnswerWithAnObjectRowCannotAcceptTheOtherEntries()
+    {
+        var remote = new CommitRemote(set => Answer([.. set.Entries.Select((entry, index) =>
+            Saved(index, Row(typeof(CcPost), KeyOf(entry), null)))]));
+        await using var space = Open(remote);
+        var post = space.CreateObject<CcPost>();
+        var tag = space.CreateObject<CcTag>();
+        post.Tags.Add(tag);
+
+        var failure = await Assert.ThrowsAsync<SpoWireException>(() => space.CommitChangesAsync());
+
+        Assert.Equal(SpoWireException.ErrorCode, failure.Code);
+        Assert.IsType<SpoChangeLink>(Assert.Single(Assert.Single(remote.Sent).Entries, entry => entry is SpoChangeLink));
+        Assert.True(space.IsNewObject(post));
+        Assert.True(space.IsNewObject(tag));
+        Assert.Same(tag, Assert.Single(post.Tags));
+        Assert.True(space.IsModified);
+    }
+
+    [Theory]
+    [InlineData("unchanged with a row")]
+    [InlineData("versioned save without a row")]
+    [InlineData("row of a different entity with the same key")]
+    public async Task AnInconsistentCommitAnswerLeavesTheClientEditAndVersionPending(string shape)
+    {
+        var key = Guid.CreateVersion7();
+        var serverRow = Row(typeof(RqOrder), key, 5, Field(typeof(RqOrder), nameof(RqOrder.Title), "server"));
+        var entry = shape switch
+        {
+            "unchanged with a row" => Saved(0, serverRow, SpoRemoteEntryStatus.Unchanged),
+            "versioned save without a row" => Saved(0),
+            "row of a different entity with the same key" => Saved(0, serverRow with { Entity = Id(typeof(RqCustomer)) }),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape)),
+        };
+        var remote = Orders(_ => Answer(entry), OrderRow(key, 4, "original"));
+        await using var space = Open(remote);
+        var order = Assert.IsType<RqOrder>(await space.GetObjectByKeyAsync<RqOrder>(new SpoKeyValue(key)));
+        order.Title = "pending edit";
+
+        var failure = await Assert.ThrowsAsync<SpoWireException>(() => space.CommitChangesAsync());
+
+        Assert.Equal(SpoWireException.ErrorCode, failure.Code);
+        Assert.Equal("pending edit", order.Title);
+        Assert.Equal(4, order.SystemVersion);
+        Assert.True(space.IsModified);
+        Assert.Single(remote.Sent);
+    }
+
+    [Fact]
+    public async Task AVersionInTheAnswerForAnUnversionedInsertLeavesTheInsertPending()
+    {
+        var remote = new CommitRemote(set => Answer(Saved(0, Row(typeof(RqRegion), KeyOf(Assert.Single(set.Entries)), 1,
+            Field(typeof(RqRegion), nameof(RqRegion.Name), "server")))));
+        await using var space = Open(remote);
+        var region = space.CreateObject<RqRegion>();
+        region.Name = "pending insert";
+
+        var failure = await Assert.ThrowsAsync<SpoWireException>(() => space.CommitChangesAsync());
+
+        Assert.Equal(SpoWireException.ErrorCode, failure.Code);
+        Assert.Equal("pending insert", region.Name);
+        Assert.True(space.IsNewObject(region));
+        Assert.True(space.IsModified);
+        Assert.Single(remote.Sent);
+    }
+
+    [Fact]
     public async Task ACreatedRowTheClientAlreadyHoldsOrSeesTwiceIsAWireError()
     {
         var held = Guid.CreateVersion7();

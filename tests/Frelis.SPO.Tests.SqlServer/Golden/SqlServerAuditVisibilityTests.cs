@@ -1,0 +1,47 @@
+using System.Text.Json;
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Sql;
+using Frelis.SPO.Provider.SqlServer.Sql;
+using Xunit;
+
+namespace Frelis.SPO.Tests.Golden;
+
+/// <summary>Renders the audit page and count against the real SQL Server parameter budget without opening a connection.</summary>
+public sealed class SqlServerAuditVisibilityTests
+{
+    private static readonly SqlServerDialect Dialect = new("dbo");
+    private static readonly SqlRenderer Renderer = new(Dialect, (_, value, _) => value ?? DBNull.Value);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheFullDeniedTableListFitsAnAuditStatement(bool paging)
+    {
+        var numbers = Enumerable.Range(1, Dialect.MaxParameters + 7);
+        var names = numbers.Select(number => FormattableString.Invariant($"restricted_table_{number}")).ToArray();
+        var ids = numbers.Select(number => (IReadOnlyList<object>)[new Guid(number, 0, 0, new byte[8])]).ToArray();
+        var table = AuditTables.AuditTable(null, new SpoStorageFormats(), Dialect.MaxIdentifierLength, tenantMode: false, companyMode: false);
+        var visibleEntity = new SpoOrPredicate(
+            new SpoNullCheckPredicate(AuditTables.EntityId, true),
+            new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], ids)));
+        var deniedWrite = new SpoAndPredicate(
+            new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.RawWrite),
+            new SpoListHeaderPredicate(AuditTables.Reason, AuditEntryBuilder.RawWriteTablesPrefix, AuditEntryBuilder.RawWriteTablesEnd, names));
+        var since = new SpoComparisonPredicate(AuditTables.OccurredAt, SpoComparisonOperator.GreaterThanOrEqual,
+            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var where = new SpoAndPredicate(since, new SpoAndPredicate(visibleEntity, new SpoNotPredicate(deniedWrite)));
+        var query = new SpoQuery(table, where, [], null, null);
+
+        var statement = paging
+            ? Renderer.Select(query with { OrderBy = [new SpoOrdering(AuditTables.OccurredAt, true)], Skip = 1, Take = 2 })
+            : Renderer.Count(query);
+
+        Assert.True(statement.Parameters.Count <= Dialect.MaxParameters);
+        var deniedNames = Assert.Single(statement.Parameters.OfType<string>(), value => value.Contains(names[0], StringComparison.Ordinal));
+        Assert.Equal(names, JsonSerializer.Deserialize<string[]>(deniedNames));
+        Assert.DoesNotContain(names[0], statement.Text, StringComparison.Ordinal);
+    }
+}

@@ -48,6 +48,10 @@ internal sealed class LinkChangeSet
         order.Add(pair);
     }
 
+    /// <summary>The pending direction of this pair, or null when the persisted link is unchanged.</summary>
+    public bool? PendingChange(SchemaLink link, SPOLiteObject first, SPOLiteObject second) =>
+        added.TryGetValue(new Pair(link, first, second), out var change) ? change : null;
+
     /// <summary>The pending changes, in the order they were made.</summary>
     public IEnumerable<Change> All()
     {

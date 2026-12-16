@@ -103,6 +103,26 @@ public sealed class SpoDataLayersTests
         using var factory = SpoDataLayers.Create(d => d.Default(Customers(), ownsSource));
     }
 
+    private sealed class FailingProviderFactory(Exception failure) : ISpoProviderFactory
+    {
+        public string Key => "fixture";
+        public ISpoProvider Create(SpoProviderSettings settings) => throw failure;
+    }
+
+    [Fact]
+    public void ADriverFailureWhileCreatingAProviderDoesNotExposeTheConnectionValue()
+    {
+        var driverError = new InvalidOperationException(Cs);
+        var settings = SpoProviderSettings.FromConnectionString(Cs);
+
+        var failure = Assert.Throws<SpoModelException>(() => SpoDataLayers.Create(layers => layers.Default(
+            Customers(), options => options.UseProvider(new FailingProviderFactory(driverError), settings))));
+
+        Assert.Equal(SpoModelException.DataLayerOpenFailed, failure.Code);
+        Assert.DoesNotContain(Cs, failure.Message, StringComparison.Ordinal);
+        Assert.Same(driverError, failure.InnerException);
+    }
+
     [Fact]
     public void ASystemObjectSpaceCarriesItsCleanedReason()
     {

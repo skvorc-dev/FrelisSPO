@@ -32,6 +32,9 @@ No event, log line, span or measurement carries a connection string, a file path
 message: any of them may quote a value. A failure is named by Frelis SPO's error code and the exception's type. SQL text has parameter markers
 only. A tag of a metric is never a key, a value or SQL text.
 
+For unexpected request failures, the middle tier logs exception types and stack traces, including each branch of an aggregate exception.
+It records the first recognized Frelis SPO code in that order, including codes for invalid data returned by a provider.
+
 Parameter **values** appear only after a data layer opts in with `LogParameterValues()`. It logs one warning at startup.
 A statement can show an ordinary field's value beside a redacted protected, audit-excluded, masked or security-relevant
 field. Binary values such as file content stay redacted. A value with no modeled field link, such as a paging argument,

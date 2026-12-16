@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Files;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Xunit;
@@ -56,6 +57,42 @@ public sealed class FileStoreRegistryTests : IDisposable
         Assert.Equal(SpoModelException.FileStoreNameTaken, Refused(() => Registry(archiveName: "Main")));
         Assert.Equal(SpoModelException.FileStoreNameInvalid, Refused(() => Registry(archiveName: " ")));
         Assert.Equal(SpoModelException.FileStoreNameInvalid, Refused(() => Registry(archiveName: new string('a', FileStoreRegistry.MaxNameLength + 1))));
+    }
+
+    [Fact]
+    public void AFileLimitOnAnOrdinaryAssociationIsRefused()
+    {
+        var entityId = new EntityId(Guid.CreateVersion7());
+        var target = new EntityId(Guid.CreateVersion7());
+        var metadata = new EntityMetadata(entityId, "Example.Owner", [])
+        {
+            Associations =
+            [
+                new AssociationMetadata("Items", "Owner-Items", AssociationKind.Collection, target, typeof(object), [1], _ => null)
+                {
+                    FileLimit = new SpoFileLimitMetadata("1MB", 0),
+                },
+            ],
+        };
+
+        var failure = Assert.Throws<SpoModelException>(() => FileDeclarations.Check([metadata], null));
+
+        Assert.Equal(SpoModelException.FileDeclarationMisplaced, failure.Code);
+        Assert.Contains("Example.Owner.Items", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnUnparseableDeclaredSizeCannotDefaultToAnUnlimitedFile()
+    {
+        var metadata = new EntityMetadata(new EntityId(Guid.CreateVersion7()), "Example.Document", [])
+        {
+            FileLimits = [new SpoFileLimitMetadata("unrecognized size", 0)],
+        };
+
+        var failure = Assert.Throws<SpoModelException>(() => FileDeclarations.Check([metadata], null));
+
+        Assert.Equal(SpoModelException.FileLimitInvalid, failure.Code);
+        Assert.Contains("Example.Document", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

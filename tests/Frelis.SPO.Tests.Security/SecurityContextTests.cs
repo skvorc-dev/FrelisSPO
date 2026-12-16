@@ -501,6 +501,54 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
             Assert.ThrowsAsync<SpoSecurityException>(() => SpoSecurity.Create(external).CreateContextAsync(null, Guid.CreateVersion7(), Guid.CreateVersion7())).Result.Code);
     }
 
+    [ConformanceTheory]
+    [InlineData(nameof(ISpoSecurity.CheckRulesAsync))]
+    [InlineData(nameof(ISpoSecurity.HasPermissionAsync))]
+    [InlineData("type permission")]
+    public async Task AnExternalContextDoesNotGrantPermissionsWithoutTheRuleStore(string call)
+    {
+        var security = SpoSecurity.Create(Builder(SecurityCase.External).Define());
+        var context = security.CreateContext(Ana());
+
+        Task Check() => call switch
+        {
+            nameof(ISpoSecurity.CheckRulesAsync) => security.CheckRulesAsync(null),
+            nameof(ISpoSecurity.HasPermissionAsync) => security.HasPermissionAsync(context, "notes.read"),
+            "type permission" => security.CanAsync(context, SpoOperations.Read, typeof(SecNote)),
+            _ => throw new ArgumentOutOfRangeException(nameof(call)),
+        };
+
+        var failure = await Assert.ThrowsAsync<SpoSecurityException>(Check);
+
+        Assert.Equal(SpoSecurityException.ServiceMisuse, failure.Code);
+    }
+
+    [ConformanceFact]
+    public async Task AnExternalContextDoesNotGrantObjectPermissionsWithoutTheRuleStore()
+    {
+        var security = SpoSecurity.Create(Builder(SecurityCase.External).Define());
+        var context = security.CreateContext(Ana());
+        using var fixture = Factory(new SpoModelBuilder().AddModule<SecNoteModule>().Define());
+        using var space = fixture.CreateObjectSpace();
+        var note = space.CreateObject<SecNote>();
+
+        var failure = await Assert.ThrowsAsync<SpoSecurityException>(() => security.CanAsync(context, SpoOperations.Read, note));
+
+        Assert.Equal(SpoSecurityException.ServiceMisuse, failure.Code);
+    }
+
+    [ConformanceFact]
+    public async Task AServiceRefusesToCheckANamedOperationForAnotherDefinitionsContext()
+    {
+        var first = SpoSecurity.Create(Builder(SecurityCase.External).Define());
+        var second = SpoSecurity.Create(Builder(SecurityCase.External).Define());
+        var context = second.CreateContext(Ana());
+
+        var failure = await Assert.ThrowsAsync<SpoSecurityException>(() => first.HasPermissionAsync(context, "notes.read"));
+
+        Assert.Equal(SpoSecurityException.ContextRefused, failure.Code);
+    }
+
     // ---- "my own rows" filters ----
 
     private sealed class OwnRows(bool byKey) : ISpoQueryFilter

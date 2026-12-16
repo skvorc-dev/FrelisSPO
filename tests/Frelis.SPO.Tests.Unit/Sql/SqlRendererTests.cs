@@ -11,8 +11,8 @@ public sealed partial class SqlRendererTests
     // A dialect shaped like PostgreSQL's, test-only: it proves that the renderer takes every database-specific fragment from the dialect.
     private sealed class NumberedDialect(int maxParameters = 65535, bool arrays = false, bool pads = false) : ISqlDialect
     {
-        public string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items) =>
-            $"LISTHEADER({column}, {prefix}, {end}, {string.Join(", ", items)})";
+        public string ListHeaderHas(string column, string prefix, string end, string items) =>
+            $"LISTHEADER({column}, {prefix}, {end}, {items})";
 
         public bool PadsKeyLists => pads;
         // A database that takes a one-column key list as one array parameter (card P1.F5c.2).

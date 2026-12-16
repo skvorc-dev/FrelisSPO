@@ -57,6 +57,7 @@ internal sealed partial class SpoObjectSpace
                 result = merge;
                 merging = false;
                 merged = true; // from here on nothing is undone
+                RaiseCollectionNotes(ref failures);
                 target.RaiseMergeNotes(ref failures);
                 try
                 {
@@ -74,6 +75,7 @@ internal sealed partial class SpoObjectSpace
             finally
             {
                 merging = false;
+                collectionNotes = null;
                 target.mergeNotes = null;
                 target.objectChanges = null;
             }
@@ -365,11 +367,7 @@ internal sealed partial class SpoObjectSpace
         added.RemoveAll(static t => !t.IsNew);
         foreach (var held in changes.Deleted)
         {
-            // As a committed delete leaves its ObjectSpace. A handler that throws joins the failures of the merge (card P1.COLLCHG).
-            var thrown = new List<Exception>();
-            LeaveCollections(held, thrown);
-            if (thrown.Count > 0)
-                (failures ??= []).AddRange(thrown);
+            Queue(CollectionNote.Left, held); // notify after every deleted object has left the child
             Ungroup(held);
             map.Remove(held.MapKey);
             held.Entity.SpoDetach();
@@ -448,15 +446,22 @@ internal sealed partial class SpoObjectSpace
         {
             if (EndInParent(change.First, made) is not { } first || EndInParent(change.Second, made) is not { } second)
                 continue;
-            (target.linkChanges ??= new()).Record(change.Link, first, second, change.Added);
-            var name = change.Link.AssociationName;
-            var joined = change.Added;
+            var (link, joined) = (change.Link, change.Added);
+            var pending = target.linkChanges ??= new();
+            pending.Record(link, first, second, joined);
+            // Opposite changes cancel in the set. The loaded collections still need the resulting move
+            // unless a handler changes this pair again, including between the two notifications.
+            var expected = pending.PendingChange(link, first, second);
+            var name = link.AssociationName;
             target.QueueMergeNote(thrown =>
             {
+                if (target.linkChanges?.PendingChange(link, first, second) != expected)
+                    return;
                 Tell(first.SpoFindCollectionCore(name), second, joined, thrown);
-                Tell(second.SpoFindCollectionCore(name), first, joined, thrown);
+                if (target.linkChanges?.PendingChange(link, first, second) == expected)
+                    Tell(second.SpoFindCollectionCore(name), first, joined, thrown);
             });
-            (merged ??= []).Add(new LinkChangeSet.Change(change.Link, first, second, change.Added));
+            (merged ??= []).Add(new LinkChangeSet.Change(link, first, second, joined));
         }
         linkChanges = null; // what the child brought is the parent's now
         return LinkChangesOf(merged);
@@ -552,7 +557,11 @@ internal sealed partial class SpoObjectSpace
                 continue;
             association.SetValue(entity, known.Entity); // a system write: the key does not change
             var (owner, name) = (known.Entity, association.AssociationName);
-            QueueMergeNote(thrown => JoinMergeCollection(owner, name, entity, thrown));
+            QueueMergeNote(thrown =>
+            {
+                if (entity.SpoReferencePointsToCore(name, owner))
+                    JoinMergeCollection(owner, name, entity, thrown);
+            });
         }
         if (refers)
             ((ISpoObjectOwner)this).OnReferenceChanged(entity);

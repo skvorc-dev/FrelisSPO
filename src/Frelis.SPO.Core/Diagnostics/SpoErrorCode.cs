@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.ObjectSpace;
 
 namespace Frelis.SPO.Core.Diagnostics;
@@ -26,6 +27,7 @@ internal static class SpoErrorCode
         SpoFieldNotGrantedException e => e.Code,
         SpoSchemaMismatchException e => e.Code,
         SpoExecutionContextException e => e.Code,
+        SpoValueException e => e.Code,
         SpoApplicationConnectionException e => e.Code,
         ObjectSpace.SpoNestedConflictException e => e.Code,
         _ => null,

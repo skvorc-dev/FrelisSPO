@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Text;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -221,6 +223,28 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
             Assert.Equal(SpoObjectSpaceException.InvalidObjectHandle, refused.Code);
             Assert.DoesNotContain(handle, refused.Message, StringComparison.Ordinal);
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MistypedHandlePartsAreRefusedBeforeResolvingAStoredObject(bool unexpectedTenant)
+    {
+        var model = Model();
+        await using var space = Open(model);
+        var entity = space.CreateObject<ApIntItem>(1);
+        entity.Name = "persisted item";
+        await space.CommitChangesAsync();
+        var valid = space.GetObjectHandle(entity);
+        var entityId = ApIntItem.SpoMetadata.Id.Value;
+        var invalid = unexpectedTenant ? SpoObjectHandle.Write(entityId, Guid.CreateVersion7(), new SpoKeyValue(1))
+            : "spo1." + Base64Url.EncodeToString(Encoding.UTF8.GetBytes($$"""["{{entityId:D}}",null,1]"""));
+
+        var failure = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.GetObjectByHandleAsync(invalid));
+
+        Assert.Equal(SpoObjectSpaceException.InvalidObjectHandle, failure.Code);
+        Assert.DoesNotContain(invalid, failure.Message, StringComparison.Ordinal);
+        Assert.Same(entity, await space.GetObjectByHandleAsync(valid));
     }
 
     [ConformanceFact]

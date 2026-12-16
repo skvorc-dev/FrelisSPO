@@ -39,6 +39,46 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public async Task ReconstructionRefusesATimeBeforeValueAuditingBegan()
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        var provider = NewProvider();
+        ISpoObjectSpaceFactory WithAuditLevel(SpoAuditLevel level)
+        {
+            var definition = new SpoModelBuilder().AddModule<AuditCoverageModule>().UseTimeProvider(clock)
+                .UseAudit(level, options => options.NoSeals()).Define();
+            return SpoDataLayers.Create(layers => layers.Default(
+                definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, options => options.AllowSystemObjectSpace = true));
+        }
+
+        Guid key;
+        var changeOnlyTime = clock.GetUtcNow().UtcDateTime;
+        using (var original = WithAuditLevel(SpoAuditLevel.Changes))
+        using (var write = original.CreateSystemObjectSpace("fixture before value auditing"))
+        {
+            var item = write.CreateObject<AuditCovItem>();
+            item.Name = "before values";
+            key = item.Id;
+            await write.CommitChangesAsync();
+        }
+
+        clock.Now += TimeSpan.FromMinutes(1);
+        using var upgraded = WithAuditLevel(SpoAuditLevel.Values);
+        await upgraded.ActivateAsync();
+        using var current = upgraded.CreateSystemObjectSpace("fixture after value auditing");
+        var saved = Assert.IsType<AuditCovItem>(await current.GetObjectByKeyAsync<AuditCovItem>(key));
+        clock.Now += TimeSpan.FromMinutes(1);
+        saved.Name = "recorded value";
+        await current.CommitChangesAsync();
+
+        var failure = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => current.Audit.GetStateAtAsync(saved, changeOnlyTime));
+
+        Assert.Equal(SpoObjectSpaceException.AuditHistoryIncomplete, failure.Code);
+        var latest = await current.Audit.GetStateAtAsync(saved, clock.GetUtcNow().UtcDateTime);
+        Assert.Equal("recorded value", latest?.GetField(nameof(AuditCovItem.Name))?.Value);
+    }
+
+    [ConformanceFact]
     public async Task RaisingAuditLevelWritesLevelChangedOnceAndSystemWorkRecordsSystemActor()
     {
         var provider = NewProvider();
