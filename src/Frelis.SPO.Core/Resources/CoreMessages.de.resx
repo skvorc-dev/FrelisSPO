@@ -580,6 +580,9 @@
   <data name="RemoteSyncCallOnMobile" xml:space="preserve">
     <value>Ein synchroner Aufruf kann auf dieser Plattform nicht ausgeführt werden. Verwenden Sie {0} mit await.</value>
   </data>
+  <data name="ProviderValueOutOfRange" xml:space="preserve">
+    <value>Die Datenbank konnte einen Zahlen- oder Datumswert nicht darstellen (SPO1262). Es wurde nichts geschrieben.</value>
+  </data>
   <data name="ValueTooLong" xml:space="preserve">
     <value>Ein Wert ist länger, als es seine Spalte in der Datenbank zulässt (SPO1261). Es wurde nichts geschrieben.</value>
   </data>

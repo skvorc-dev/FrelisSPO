@@ -175,6 +175,7 @@ internal sealed partial class SpoObjectSpace
     private async ValueTask RunInMemoryCommittedAsync(bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted)
     {
         List<Exception>? failures = null;
+        RaiseCollectionNotes(ref failures);
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
         foreach (var (tracked, _, operation) in accepted)
             failures = await RunAfterCommitHookAsync(async, tracked, operation, observed, failures);

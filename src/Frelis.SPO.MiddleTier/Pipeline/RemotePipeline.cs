@@ -24,13 +24,15 @@ namespace Frelis.SPO.MiddleTier.Pipeline;
 /// The request's token is linked to the client's connection and to the timeout; it is set on the scope with the mapped context
 /// (<see cref="SpoScopeOverride"/>), so the scoped ObjectSpace of an operation runs under that identity and is cancelled with the request.
 /// Every exception ends as an envelope (card P1.F26.19): a known one by its code only, any other as the generic <c>SPO1225</c> (500) and a log
-/// entry on the server. No answer carries a message, a CLR, table or column name, SQL, a value or a stack trace.
+/// entry on the server, which has the exception's types, code and stack but no message (card P1.INNER). No answer carries a message, a CLR, table or column name, SQL, a value or a stack trace.
 /// </remarks>
 internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperations operations, RemoteAllowlist allowlist, string fingerprint, Operations.PathCheck check,
     Core.Model.SpoModelDefinition definition, Operations.FileOperation files)
 {
-    private static readonly Action<ILogger, Exception?> RequestFailed = LoggerMessage.Define(
-        LogLevel.Error, new EventId(2, "RequestFailed"), "A middle-tier request failed on the server; the client got the generic error SPO1225.");
+    // Card P1.INNER: the exception itself is never handed to the logger, which would write its messages; see FailureLog.
+    private static readonly Action<ILogger, string, string, string, Exception?> RequestFailed = LoggerMessage.Define<string, string, string>(
+        LogLevel.Error, new EventId(2, "RequestFailed"),
+        "A middle-tier request failed on the server; the client got the generic error SPO1225. Exception {ExceptionType}, code {ErrorCode}.\n{StackTrace}");
     private static readonly Action<ILogger, string, Exception?> ItemRefused = LoggerMessage.Define<string>(
         LogLevel.Error, new EventId(3, "ContextItemRefused"), "The context items hook of the middle tier set an item that is refused; the client got {Code}.");
 
@@ -68,7 +70,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         catch (SpoMiddleTierException refused) when (refused.Code is SpoMiddleTierException.ContextItemInvalid or SpoMiddleTierException.SharedItemsTooLarge)
         {
             if (http.RequestServices.GetService<ILoggerFactory>() is { } loggers)
-                ItemRefused(loggers.CreateLogger(LogCategory), refused.Code, refused);
+                ItemRefused(loggers.CreateLogger(LogCategory), refused.Code, refused); // FrankenSPO's own exception without an inner one: it names the key only
             await WriteErrorAsync(http, StatusCodes.Status500InternalServerError, new SpoWireError { Code = refused.Code }).ConfigureAwait(false);
         }
         catch (Exception failure) when (Operations.ReadErrors.Map(failure, definition, allowlist, () => ServedModel(http)) is { } mapped)
@@ -94,9 +96,9 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         }
         catch (Exception failure)
         {
-            // Fail closed: what the server does not describe stays on the server. The log has the exception; the answer only the generic code.
+            // Fail closed: what the server does not describe stays on the server. The log has its types and stack; the answer only the generic code.
             if (http.RequestServices.GetService<ILoggerFactory>() is { } loggers)
-                RequestFailed(loggers.CreateLogger(LogCategory), failure);
+                RequestFailed(loggers.CreateLogger(LogCategory), FailureLog.Types(failure), FailureLog.Code(failure), FailureLog.Stack(failure), null);
             await WriteErrorAsync(http, StatusCodes.Status500InternalServerError, new SpoWireError { Code = RemoteErrorCodes.ServerFailure }).ConfigureAwait(false);
         }
     }

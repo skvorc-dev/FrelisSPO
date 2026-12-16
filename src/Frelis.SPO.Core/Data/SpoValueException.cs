@@ -71,6 +71,8 @@ public sealed class SpoValueException : Exception
     /// <summary>A text value is longer than its column allows (<c>SPO1261</c>); nothing was written.</summary>
     public const string ValueTooLongCode = "SPO1261";
 
+    internal const string ProviderValueOutOfRangeCode = "SPO1262";
+
     /// <summary>
     /// A text value of a protected property is not valid Unicode (a surrogate without its pair), so it has no exact UTF-8 form to encrypt
     /// (card P1.F16.2a); nothing was written.
@@ -135,6 +137,9 @@ public sealed class SpoValueException : Exception
     internal static SpoValueException ValueTooLong(string? table = null, string? column = null, Exception? innerException = null) =>
         new(ValueTooLongCode, CoreMessages.ValueTooLong, table ?? string.Empty, column ?? string.Empty, innerException);
 
+    internal static SpoValueException ProviderValueOutOfRange(string? table, Exception innerException) =>
+        new(ProviderValueOutOfRangeCode, CoreMessages.ProviderValueOutOfRange, table ?? string.Empty, string.Empty, innerException);
+
     internal static SpoValueException MatchTextTooLong(string table, string column, int maxLength, string provider) =>
         new(MatchTextTooLongCode, CoreMessages.MatchTextTooLong(table, column, maxLength, provider), table, column);
 
@@ -154,7 +159,7 @@ public sealed class SpoValueException : Exception
     internal static bool IsCode(string code) => code is DateTimeNotUtcCode or DateTimeOffsetNotRepresentableCode or DateTimeNotRepresentableCode
         or EnumValueUnknownCode or TextContainsNulCode or StoredValueInvalidCode or TimeOnlyNotRepresentableCode or DecimalNotRepresentableCode
         or NullInNotNullCode or TextTooLongCode or TextTrailingSpaceCode or MatchTextTooLongCode or KeyTooLongCode or SeriesKeyTooLongCode
-        or RequiredValueNullCode or ValueTooLongCode or TextNotUnicodeCode or ValueOutsideColumnRangeCode;
+        or RequiredValueNullCode or ValueTooLongCode or ProviderValueOutOfRangeCode or TextNotUnicodeCode or ValueOutsideColumnRangeCode;
 
     /// <summary>
     /// The exception a middle-tier server sent by its code (card P1.F26.22): the server sends no value, table or column name, so

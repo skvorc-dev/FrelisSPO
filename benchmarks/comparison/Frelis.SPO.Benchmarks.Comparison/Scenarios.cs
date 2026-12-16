@@ -61,7 +61,10 @@ public enum SqliteStorageMode
     TempFile,
 
     /// <summary>A shared-cache in-memory SQLite database kept alive by a sentinel connection.</summary>
-    InMemoryShared
+    InMemoryShared,
+
+    /// <summary>A temporary SQLite WAL file with synchronous=NORMAL.</summary>
+    TempFileNormal
 }
 
 /// <summary>Canonical row shape for <c>comp_orders</c> returned by every subject for verification.</summary>
@@ -154,6 +157,7 @@ public sealed class DatabaseTarget : IDisposable
 
         var path = Path.Combine(Path.GetTempPath(), $"frankenspo_comp_{Guid.NewGuid():N}.db");
         var fileConnectionString = $"Data Source={path};Pooling=True";
+        SqliteFileDurability.Register(path, storageMode);
         return new DatabaseTarget(ComparisonProvider.Sqlite, storageMode, fileConnectionString, path, null);
     }
 
@@ -168,8 +172,17 @@ public sealed class DatabaseTarget : IDisposable
             ComparisonProvider.SqlServer => new SqlConnection(connectionString),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, null)
         };
-        connection.Open();
-        return connection;
+        try
+        {
+            connection.Open();
+            SqliteFileDurability.Apply(connection);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
@@ -180,7 +193,9 @@ public sealed class DatabaseTarget : IDisposable
             return;
         }
 
-        SqliteConnection.ClearAllPools();
+        SqliteFileDurability.Unregister(FilePath);
+        using var poolKey = new SqliteConnection(ConnectionString);
+        SqliteConnection.ClearPool(poolKey);
         TryDelete(FilePath);
         TryDelete(FilePath + "-wal");
         TryDelete(FilePath + "-shm");

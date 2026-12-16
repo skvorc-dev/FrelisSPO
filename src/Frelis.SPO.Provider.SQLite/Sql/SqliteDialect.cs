@@ -163,6 +163,14 @@ internal sealed class SqliteDialect : ISqlDialect
 
     public string NullSafeNotEquals(string left, string right) => $"{left} IS NOT {right}";
 
+    // CASE, so the list is cut out only where the prefix matched and an end exists (a negative length is never asked for).
+    public string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items)
+    {
+        var header = $"substr({column}, length({prefix}) + 1, instr({column}, {end}) - length({prefix}) - 1)";
+        var has = string.Join(" OR ", items.Select(item => $"instr(',' || {header} || ',', ',' || {item} || ',') > 0"));
+        return $"(CASE WHEN {column} IS NULL OR substr({column}, 1, length({prefix})) <> {prefix} THEN 0 WHEN instr({column}, {end}) = 0 THEN 1 WHEN {has} THEN 1 ELSE 0 END = 1)";
+    }
+
     public string StringMatch(SpoStringMatchKind kind, string column, string text)
     {
         // Compared as BLOBs (UTF-8 bytes): length() and instr() on TEXT stop at a NUL character (S-20).

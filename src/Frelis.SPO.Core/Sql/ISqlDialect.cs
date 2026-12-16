@@ -130,6 +130,16 @@ internal interface ISqlDialect : ISpoSchemaDialect
     string StringMatch(SpoStringMatchKind kind, string column, string text, SchemaColumn schema) => StringMatch(kind, column, text);
 
     /// <summary>
+    /// The condition of <c>SpoListHeaderPredicate</c>, ordinal and two-valued: the column starts with <paramref name="prefix"/> and either holds no
+    /// <paramref name="end"/> or the comma-separated list between the two has one of <paramref name="items"/>.
+    /// </summary>
+    /// <param name="column">The quoted column.</param>
+    /// <param name="prefix">A parameter marker.</param>
+    /// <param name="end">A parameter marker.</param>
+    /// <param name="items">Parameter markers, at least one.</param>
+    string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items);
+
+    /// <summary>
     /// A condition that the text column <paramref name="column"/> equals one of <paramref name="literals"/> by ordinal comparison: case and
     /// length count, whatever collation the column has (an existing table may declare a case-insensitive one).
     /// </summary>

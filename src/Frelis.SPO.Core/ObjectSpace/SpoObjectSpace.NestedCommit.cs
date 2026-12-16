@@ -57,6 +57,7 @@ internal sealed partial class SpoObjectSpace
                 result = merge;
                 merging = false;
                 merged = true; // from here on nothing is undone
+                target.RaiseMergeNotes(ref failures);
                 try
                 {
                     target.RaiseStateChanges();
@@ -73,6 +74,7 @@ internal sealed partial class SpoObjectSpace
             finally
             {
                 merging = false;
+                target.mergeNotes = null;
                 target.objectChanges = null;
             }
             try
@@ -315,6 +317,7 @@ internal sealed partial class SpoObjectSpace
         List<SPOLiteObject>? purged = null;
         // The setters of the parent run the application's hooks and handlers: they may read and change the parent, as in a saving pass.
         var outer = target.BeginUserCode(UserCode.Passes, "CommitChanges");
+        target.deferReferenceCollectionMoves = true;
         try
         {
             // The new objects and the targets first, so every reference finds the parent's instance.
@@ -350,6 +353,7 @@ internal sealed partial class SpoObjectSpace
         }
         finally
         {
+            target.deferReferenceCollectionMoves = false;
             target.EndUserCode(outer);
         }
 
@@ -361,8 +365,11 @@ internal sealed partial class SpoObjectSpace
         added.RemoveAll(static t => !t.IsNew);
         foreach (var held in changes.Deleted)
         {
-            // As a committed delete leaves its ObjectSpace.
-            LeaveCollections(held);
+            // As a committed delete leaves its ObjectSpace. A handler that throws joins the failures of the merge (card P1.COLLCHG).
+            var thrown = new List<Exception>();
+            LeaveCollections(held, thrown);
+            if (thrown.Count > 0)
+                (failures ??= []).AddRange(thrown);
             Ungroup(held);
             map.Remove(held.MapKey);
             held.Entity.SpoDetach();
@@ -386,6 +393,47 @@ internal sealed partial class SpoObjectSpace
         return (result, new SpoNestedCommittedEventArgs(this, result, [.. inserted.Select(static r => r.Entity)], [.. updated.Select(static r => r.Entity)], gone));
     }
 
+    // The parent's collections follow the merge, but their handlers run behind it (card P1.NESTCOLL; the notes are the parent's own): a handler that edits an object of
+    // either ObjectSpace then edits it after the child's accept, so the edit stays pending instead of being cleared with the merged changes.
+    private void QueueMergeNote(Action<List<Exception>> note) => (mergeNotes ??= []).Add(note);
+
+    bool ISpoObjectOwner.DeferReferenceCollectionMove(SPOLiteObject item, SPOLiteObject? oldTarget, SPOLiteObject? newTarget,
+        string associationName)
+    {
+        if (!deferReferenceCollectionMoves)
+            return false;
+        QueueMergeNote(thrown =>
+        {
+            if (oldTarget is not null && !item.SpoReferencePointsToCore(associationName, oldTarget))
+                Tell(oldTarget.SpoFindCollectionCore(associationName), item, joined: false, thrown);
+            // A removal handler may have changed the reference again. Do not join the abandoned collection.
+            if (newTarget is not null && item.SpoReferencePointsToCore(associationName, newTarget))
+                JoinMergeCollection(newTarget, associationName, item, thrown);
+        });
+        return true;
+    }
+
+    // The merge stands: the queued changes, in the order they were made. A handler that throws joins the failures; the others still run.
+    private void RaiseMergeNotes(ref List<Exception>? failures)
+    {
+        if (mergeNotes is not { } notes)
+            return;
+        mergeNotes = null;
+        var thrown = new List<Exception>();
+        var outer = BeginUserCode(UserCode.AfterCommit, "CollectionChanged");
+        try
+        {
+            foreach (var note in notes)
+                note(thrown);
+        }
+        finally
+        {
+            EndUserCode(outer);
+        }
+        if (thrown.Count > 0)
+            (failures ??= []).AddRange(thrown);
+    }
+
     // The links of the child become pending links of the parent, as pairs of its instances: the parent's loaded collections follow, as when the
     // application adds or removes a link there. The same pair twice is one change; an add and a remove of one pair cancel (LinkChangeSet). A link
     // whose end the child deletes is left out: the root removes the link rows of a deleted object with it.
@@ -402,16 +450,12 @@ internal sealed partial class SpoObjectSpace
                 continue;
             (target.linkChanges ??= new()).Record(change.Link, first, second, change.Added);
             var name = change.Link.AssociationName;
-            if (change.Added)
+            var joined = change.Added;
+            target.QueueMergeNote(thrown =>
             {
-                first.SpoFindCollectionCore(name)?.SpoItemJoined(second);
-                second.SpoFindCollectionCore(name)?.SpoItemJoined(first);
-            }
-            else
-            {
-                first.SpoFindCollectionCore(name)?.SpoItemLeft(second);
-                second.SpoFindCollectionCore(name)?.SpoItemLeft(first);
-            }
+                Tell(first.SpoFindCollectionCore(name), second, joined, thrown);
+                Tell(second.SpoFindCollectionCore(name), first, joined, thrown);
+            });
             (merged ??= []).Add(new LinkChangeSet.Change(change.Link, first, second, change.Added));
         }
         linkChanges = null; // what the child brought is the parent's now
@@ -507,19 +551,25 @@ internal sealed partial class SpoObjectSpace
             if (!map.TryGetValue((target.Identity, new SpoKeyValue(key)), out var known) || known.Forgotten || !targetType.IsInstanceOfType(known.Entity))
                 continue;
             association.SetValue(entity, known.Entity); // a system write: the key does not change
-            try
-            {
-                known.Entity.SpoJoinCollection(association.AssociationName, entity);
-            }
-#pragma warning disable CA1031 // a collection's handler threw: the merge cannot stop half way, so the failure is reported behind it
-            catch (Exception failure)
-#pragma warning restore CA1031
-            {
-                (failures ??= []).Add(failure);
-            }
+            var (owner, name) = (known.Entity, association.AssociationName);
+            QueueMergeNote(thrown => JoinMergeCollection(owner, name, entity, thrown));
         }
         if (refers)
             ((ISpoObjectOwner)this).OnReferenceChanged(entity);
+    }
+
+    private static void JoinMergeCollection(SPOLiteObject owner, string name, SPOLiteObject item, List<Exception> thrown)
+    {
+        try
+        {
+            owner.SpoJoinCollection(name, item);
+        }
+#pragma warning disable CA1031 // a collection's handler threw: the merge stands, so the failure is reported behind it
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            thrown.Add(failure);
+        }
     }
 
     // The parent's record the child's changes go into: the one it was copied from when the parent holds it, else the parent's own for the key,
@@ -612,7 +662,7 @@ internal sealed partial class SpoObjectSpace
                 target.Note(SpoObjectsChangeKind.Undeleted, entity);
             (record.PendingDelete, record.Purge, record.PendingRestore) = (false, false, true);
             target.AddCandidate(record);
-            target.JoinCollections(record);
+            target.QueueMergeNote(thrown => target.JoinCollections(record, thrown));
         }
     }
 
@@ -661,7 +711,10 @@ internal sealed partial class SpoObjectSpace
             foreach (var item in items)
                 contained |= ReferenceEquals(item, held.Entity);
             if (!contained && parent!.ReferenceTarget(record, reference, resolve: false) is { } above)
-                above.SpoFindCollectionCore(reference.AssociationName)?.SpoItemLeft(record.Entity);
+            {
+                var name = reference.AssociationName;
+                parent!.QueueMergeNote(thrown => Tell(above.SpoFindCollectionCore(name), record.Entity, joined: false, thrown));
+            }
         }
     }
 

@@ -57,7 +57,7 @@ var context = SpoExecutionContext.Create(b =>
 using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
 ```
 
-- **Reads, updates, deletes and locks** filter company-owned tables to `ActiveCompanyIds` (`company_id = ANY(@companies)` on PostgreSQL, `IN (...)` on SQLite and SQL Server; an empty active set renders `FALSE`). This applies to keyed paths (`GetObjectByKey`, `GetForUpdate`, `ReloadObject`) as well: a row of an inactive company is not found.
+- **Reads, updates, deletes and locks** filter company-owned tables to `ActiveCompanyIds` (`company_id = ANY(@companies)` on PostgreSQL, `IN (...)` on SQLite and SQL Server; an empty active set renders `FALSE`). This applies to keyed paths (`GetObjectByKey`, `GetForUpdate`, `ReloadObject`) as well: a row of an inactive company is not found. A derived class's operation filter also applies when a keyed update or delete writes the root table, or a keyed lock is requested through the root type.
 - **New top-level rows** are stamped with `CurrentCompanyId`. Before the first save, `space.SetCompanyOf(obj, companyB)` can place a new top-level row into another of the context's active companies (`SPO1160` if the company is not active, `SPO1161` if the class is not company-owned).
 - **Owned rows** (aggregated children and many-to-many link rows between company-owned classes) automatically take their **owner's** company, even when `CurrentCompanyId` differs. Calling `SetCompanyOf` on an owned row is refused (`SPO1163`).
 - **A saved row keeps its company:** calling `SetCompanyOf` on a saved row is refused (`SPO1162`) and nothing is written. To move data to another company, copy it into the target company with new `Id`s and delete the old rows.

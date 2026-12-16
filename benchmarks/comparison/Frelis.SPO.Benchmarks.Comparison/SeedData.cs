@@ -34,7 +34,7 @@ public static class SeedData
     private static readonly string[] Categories = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"];
 
     /// <summary>Creates the shared tables, indexes, and seeds deterministic rows.</summary>
-    public static void CreateSchemaAndSeed(DatabaseTarget target)
+    public static void CreateSchemaAndSeed(DatabaseTarget target, bool verifyFileDurability = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         using var connection = target.OpenConnection();
@@ -42,8 +42,8 @@ public static class SeedData
         if (target.Provider == ComparisonProvider.Sqlite)
         {
             using var pragma = connection.CreateCommand();
-            pragma.CommandText = target.StorageMode == SqliteStorageMode.TempFile
-                ? "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"
+            pragma.CommandText = target.FilePath is not null
+                ? "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"
                 : "PRAGMA foreign_keys = ON;";
             pragma.ExecuteNonQuery();
         }
@@ -177,6 +177,25 @@ public static class SeedData
         }
 
         tx.Commit();
+
+        if (verifyFileDurability && target.FilePath is not null)
+        {
+            using var guard = connection.CreateCommand();
+            // The trigger checks the actual writer, including connections opened privately by an ORM.
+            // These triggers exist only during correctness runs and are absent from timed databases.
+            var expected = target.StorageMode == SqliteStorageMode.TempFileNormal ? 1 : 2;
+            foreach (var operation in new[] { "INSERT", "UPDATE", "DELETE" })
+            {
+                guard.CommandText = $"""
+                    CREATE TRIGGER check_synchronous_{operation} BEFORE {operation} ON comp_orders
+                    WHEN (SELECT synchronous FROM pragma_synchronous) <> {expected}
+                    BEGIN
+                        SELECT RAISE(ABORT, 'The SQLite comparison connection has the wrong synchronous level');
+                    END;
+                    """;
+                guard.ExecuteNonQuery();
+            }
+        }
     }
 
     private static DbParameter AddParameter(DbCommand command, string name, DbType dbType)

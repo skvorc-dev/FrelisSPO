@@ -2530,7 +2530,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 {
                     if (model.Links.Count > 0)
                         (left ??= []).Add(tracked);
-                    LeaveCollections(tracked); // a committed delete takes the child out of its owner's loaded collection (D-83)
+                    Queue(CollectionNote.Left, tracked); // a committed delete takes the child out of its owner's loaded collection (D-83)
                     Ungroup(tracked);
                     if (hidden?.Contains(tracked) == true && pendingKeys?.ContainsKey(tracked.Entity) == true)
                         (hiddenKeyed ??= []).Add(tracked.Entity);
@@ -2599,6 +2599,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (restore is not null)
                 for (var i = restore.Count - 1; i >= 0; i--)
                     restore[i].Restore();
+            afterCommitNotes = null; // nothing was committed: there is nothing to announce
+            collectionNotes = null;
             // D-135: so did the generated keys. After an uncertain commit nothing in memory is used again, and they stay.
             if (!uncertain)
                 RestoreGeneratedKeys();
@@ -3238,7 +3240,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             tracked.PendingRestore = false;
             if (tracked.PendingDelete)
             {
-                LeaveCollections(tracked);
+                Queue(CollectionNote.Left, tracked);
                 Ungroup(tracked);
                 map.Remove((tracked.Info.Identity, tracked.Key));
                 tracked.Entity.SpoDetach();
@@ -3252,6 +3254,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private async ValueTask<List<Exception>?> RunInMemoryAfterCommitHooksAsync(
         bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> accepted, List<Exception>? failures)
     {
+        RaiseCollectionNotes(ref failures);
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
         foreach (var (tracked, _, operation) in accepted)
             failures = await RunAfterCommitHookAsync(async, tracked, operation, observed, failures);
@@ -3539,8 +3542,6 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         List<DatabaseRead>? databaseReads = null, List<Exception>? earlier = null, List<EntityMetadata>? bulkSecurityTypes = null)
     {
         var failures = earlier;
-        // D-135: the generated keys are announced before anything behind the commit reads them.
-        AnnounceGeneratedKeys(ref failures);
         // D-80: a client ObjectSpace takes the values its server set before any hook reads them (D-78).
         if (ServerChangesSource?.Invoke(result) is { } toApply)
             try
@@ -3557,9 +3558,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             TellServerChanges(written, ref failures);
         if (model.SecurityChangeSinks.Count > 0)
             TellSecurityChange(written, links, bulkSecurityTypes, ref failures);
+        // Card P1.COLLCHG: the loaded collections follow the accept here, behind the apply and the capture like the notes below, and before the
+        // hooks and events read them.
+        RaiseCollectionNotes(ref failures);
+        // D-135: the generated keys are announced before the hooks read them, and behind the apply and the capture, so that a handler's edit
+        // is pending: neither accepted as the server's value nor told as one (card P1.GENKEY-ID).
+        AnnounceGeneratedKeys(ref failures);
         // D-135, card P1.CR.2: the values the database filled are announced once what the server changes carry is captured.
         RaiseReadBackEvents(databaseReads, ref failures);
-        AnnounceHiddenReferences(ref failures);
+        AnnounceAfterCommitNotes(ref failures);
         var observed = ObjectSaved is not null || ObjectDeleted is not null;
         if ((model.Hooks & (SavedHooks | DeletedHooks)) == 0 && !observed && Committed is null && ObjectsChanged is null && modifiedChanged is null)
         {

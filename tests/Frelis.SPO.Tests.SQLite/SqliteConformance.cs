@@ -124,6 +124,7 @@ public sealed class ElementEntityQueryTests(SqliteFixture fixture) : Conformance
 public sealed class ReferenceColumnTests(SqliteFixture fixture) : Conformance.ReferenceColumnTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class KeyedLoadTests(SqliteFixture fixture) : Conformance.KeyedLoadTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class CollectionSyncTests(SqliteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class CommitCollectionHandlerTests(SqliteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HandWrittenAssociationTests(SqliteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class BackingFieldReferenceTests(SqliteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class AddNewTests(SqliteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<SqliteFixture>;
@@ -251,6 +252,7 @@ public sealed class HierarchyAssociationTests(SqliteFixture fixture) : Conforman
 public sealed class HierarchyBulkTests(SqliteFixture fixture) : Conformance.HierarchyBulkTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HierarchyFilterTests(SqliteFixture fixture) : Conformance.HierarchyFilterTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HierarchyKeyedWriteFilterTests(SqliteFixture fixture) : Conformance.HierarchyKeyedWriteFilterTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class CompanyHierarchyKeyedWriteFilterTests(SqliteFixture fixture) : Conformance.CompanyHierarchyKeyedWriteFilterTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HierarchyWiringTests(SqliteFixture fixture) : Conformance.HierarchyWiringTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HierarchyVariantTests(SqliteFixture fixture) : Conformance.HierarchyVariantTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HierarchyCounterTests(SqliteFixture fixture) : Conformance.HierarchyCounterTests(fixture), IClassFixture<SqliteFixture>;

@@ -14,7 +14,10 @@ internal sealed partial class SpoObjectSpace
         public Dictionary<SPOLiteObject, SpoKeyValue>? PendingKeys;
         public Dictionary<SPOLiteObject, SpoKeyValue>? DeferredCloneKeys;
         public List<(Tracked Tracked, SpoKeyValue Pending, object Zero)>? GeneratedKeys;
-        public List<(SPOLiteObject Entity, string Property)>? HiddenReferenceNotes;
+        public List<(SPOLiteObject Entity, string Property)>? AfterCommitNotes;
+        public List<(CollectionNote Note, Tracked Tracked)>? CollectionNotes;
+        public List<Action<List<Exception>>>? MergeNotes;
+        public bool DeferReferenceCollectionMoves;
         public int? CommitMarker;
         public FileWork? Files;
     }
@@ -54,14 +57,48 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // The references cleared because their target is hidden from the caller: PropertyChanged waits for the protected after-commit phase.
-    private List<(SPOLiteObject Entity, string Property)>? hiddenReferenceNotes
+    // The values the server set and the references cleared because their target is hidden from the caller: PropertyChanged waits for the
+    // protected after-commit phase.
+    private List<(SPOLiteObject Entity, string Property)>? afterCommitNotes
     {
-        get => rare?.HiddenReferenceNotes;
+        get => rare?.AfterCommitNotes;
         set
         {
             if (value is not null || rare is not null)
-                (rare ??= new()).HiddenReferenceNotes = value;
+                (rare ??= new()).AfterCommitNotes = value;
+        }
+    }
+
+    // A reference setter in the receiving ObjectSpace queues its inverse collection changes until the child accepts the merge.
+    private bool deferReferenceCollectionMoves
+    {
+        get => rare?.DeferReferenceCollectionMoves == true;
+        set
+        {
+            if (value || rare is not null)
+                (rare ??= new()).DeferReferenceCollectionMoves = value;
+        }
+    }
+
+    // The receiving ObjectSpace's collection changes, raised after the merge (cards P1.NESTCOLL and P1.NESTSETTER).
+    private List<Action<List<Exception>>>? mergeNotes
+    {
+        get => rare?.MergeNotes;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).MergeNotes = value;
+        }
+    }
+
+    // The collection changes of the running commit's accept, raised behind it (card P1.COLLCHG).
+    private List<(CollectionNote Note, Tracked Tracked)>? collectionNotes
+    {
+        get => rare?.CollectionNotes;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).CollectionNotes = value;
         }
     }
 

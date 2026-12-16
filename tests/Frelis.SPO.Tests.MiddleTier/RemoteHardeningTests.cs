@@ -53,7 +53,7 @@ internal sealed class StatementTrace : ISpoTrace
 /// <summary>Keeps the log entries of the pipeline's category.</summary>
 internal sealed class CollectingLoggerProvider : ILoggerProvider
 {
-    public ConcurrentQueue<(LogLevel Level, Exception? Exception)> Entries { get; } = new();
+    public ConcurrentQueue<(LogLevel Level, Exception? Exception, string Message)> Entries { get; } = new();
 
     public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
 
@@ -71,7 +71,7 @@ internal sealed class CollectingLoggerProvider : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (category == RemotePipeline.LogCategory)
-                provider.Entries.Enqueue((logLevel, exception));
+                provider.Entries.Enqueue((logLevel, exception, formatter(state, exception)));
         }
     }
 }
@@ -107,6 +107,13 @@ public sealed class RemoteHardeningTests
             space.CreateObject<MtSaleLine>().Sale = small;
         await space.CommitChangesAsync();
         return (big.Id, small.Id);
+    }
+
+    // A log line names types and stack frames, so only the data is banned there.
+    private static void AssertNoData(string logged)
+    {
+        foreach (var data in new[] { "secret_table", "secret_column", "secret value", "SELECT" })
+            Assert.DoesNotContain(data, logged, StringComparison.Ordinal);
     }
 
     private static void AssertNoLeak(string body)
@@ -242,6 +249,7 @@ public sealed class RemoteHardeningTests
     {
         { "read", "nul", 400, SpoValueException.TextContainsNulCode },
         { "read", "too-long", 400, SpoValueException.ValueTooLongCode },
+        { "commit", "provider-range", 400, "SPO1262" },
         { "read", "mistyped-reference", 409, SpoObjectSpaceException.ReferenceTypeMismatch },
         { "read", "transient", 503, SpoTransientException.ErrorCode },
         { "read", "not-company-owned", 403, SpoObjectSpaceException.NotCompanyOwned },
@@ -259,6 +267,7 @@ public sealed class RemoteHardeningTests
     {
         "nul" => SpoValueException.TextContainsNul("secret_table", "secret_column"),
         "too-long" => SpoValueException.ValueTooLong("secret_table", "secret_column"),
+        "provider-range" => SpoValueException.ProviderValueOutOfRange("secret_table", new InvalidOperationException("secret value")),
         "mistyped-reference" => new SpoObjectSpaceException(SpoObjectSpaceException.ReferenceTypeMismatch, "secret_table secret_column"),
         "transient" => new SpoTransientException(new InvalidOperationException("secret_table secret value")),
         "not-company-owned" => new SpoObjectSpaceException(SpoObjectSpaceException.NotCompanyOwned, "secret_table"),
@@ -294,11 +303,40 @@ public sealed class RemoteHardeningTests
         // The envelope has the code and at most safe fields: never a message.
         using var json = JsonDocument.Parse(text);
         Assert.DoesNotContain(json.RootElement.EnumerateObject(), p => p.Name is "message" or "detail" or "title" or "type");
-        // Only the generic failure is logged, with the exception for the server's operators.
+        // Only the generic failure is logged, with the exception's type for the server's operators; never the exception or its message.
         if (status == 500)
-            Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error && ReferenceEquals(e.Exception, failure));
+        {
+            var logged = Assert.Single(logs.Entries);
+            Assert.Equal(LogLevel.Error, logged.Level);
+            Assert.Null(logged.Exception);
+            Assert.Contains(failure.GetType().FullName!, logged.Message, StringComparison.Ordinal);
+            AssertNoData(logged.Message);
+        }
         else
             Assert.Empty(logs.Entries);
+    }
+
+    [Fact]
+    public async Task TheLogOfAGenericFailureNamesEveryInnerTypeAndTheCodeButNoMessage()
+    {
+        await using var host = await TestServerHost.StartAsync();
+        var logs = new CollectingLoggerProvider();
+        host.App.Services.GetRequiredService<ILoggerFactory>().AddProvider(logs);
+        // As a provider reports a value: at the bottom of the chain, under FrankenSPO's own exception (card P1.INNER).
+        var failure = new InvalidOperationException("outer secret value", new SpoTransientException(
+            new FormatException("Truncated value: 'secret value'")));
+        host.Operations.Set(RemoteRoute.Read, (_, _) => throw failure);
+
+        var (status, error, text) = await host.SendAsync(host.Request(SpoWireProtocol.ReadRoute,
+            Read(new SpoRemoteGet { Entity = MiddleTierModel.InvoiceId, Key = SpoWireValue.From(Guid.CreateVersion7()) })));
+
+        Assert.Equal((500, "SPO1225"), (status, error?.Code));
+        AssertNoLeak(text);
+        var logged = Assert.Single(logs.Entries);
+        Assert.Null(logged.Exception);
+        Assert.Contains("System.InvalidOperationException > Frelis.SPO.Abstractions.Exceptions.SpoTransientException > System.FormatException", logged.Message, StringComparison.Ordinal);
+        Assert.Contains(SpoTransientException.ErrorCode, logged.Message, StringComparison.Ordinal);
+        AssertNoData(logged.Message);
     }
 
     // ---- The context the model needs, before any ObjectSpace ----

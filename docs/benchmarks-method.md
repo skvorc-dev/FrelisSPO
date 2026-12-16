@@ -67,7 +67,7 @@ Every compared library and database driver was audited for benchmark publication
 | Product | Package(s) | Licence | Licence Link | Benchmark Publication Clause |
 | --- | --- | --- | --- | --- |
 | Frelis SPO | `Frelis.SPO.*` | MIT | [LICENSE](https://github.com/skvorc-dev/FrelisSPO/blob/main/LICENSE) | No such clause (standard MIT grant: permission to use, copy, modify, merge, publish, distribute). |
-| ADO.NET drivers | `Microsoft.Data.Sqlite.Core` (`10.0.15`), `Npgsql` (`10.0.3`), `Microsoft.Data.SqlClient` (`7.1.2`) | MIT / PostgreSQL / MIT | [efcore LICENSE.txt](https://github.com/dotnet/efcore/blob/main/LICENSE.txt), [npgsql LICENSE.txt](https://github.com/npgsql/npgsql/blob/main/LICENSE.txt), [SqlClient LICENSE.txt](https://github.com/dotnet/SqlClient/blob/main/LICENSE.txt) | No such clause (standard MIT and PostgreSQL licence grants). |
+| ADO.NET drivers | `Microsoft.Data.Sqlite.Core` (`10.0.16`), `Npgsql` (`10.0.3`), `Microsoft.Data.SqlClient` (`7.1.2`) | MIT / PostgreSQL / MIT | [efcore LICENSE.txt](https://github.com/dotnet/efcore/blob/main/LICENSE.txt), [npgsql LICENSE.txt](https://github.com/npgsql/npgsql/blob/main/LICENSE.txt), [SqlClient LICENSE.txt](https://github.com/dotnet/SqlClient/blob/main/LICENSE.txt) | No such clause (standard MIT and PostgreSQL licence grants). |
 | EF Core | `Microsoft.EntityFrameworkCore.Sqlite` (`10.0.15`), `Npgsql.EntityFrameworkCore.PostgreSQL` (`10.0.3`), `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.15`) | MIT | [dotnet/efcore LICENSE.txt](https://github.com/dotnet/efcore/blob/main/LICENSE.txt), [efcore.pg LICENSE.txt](https://github.com/npgsql/efcore.pg/blob/main/LICENSE.txt) | No such clause (standard MIT grant: *"without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute"*). |
 | Dapper | `Dapper` (`2.1.89`) | Apache-2.0 | [DapperLib/Dapper License.txt](https://github.com/DapperLib/Dapper/blob/main/License.txt) | No such clause (standard Apache License, Version 2.0 text). |
 | linq2db | `linq2db` (`6.6.0`) | MIT | [linq2db/linq2db MIT-LICENSE.txt](https://github.com/linq2db/linq2db/blob/master/MIT-LICENSE.txt) | No such clause (standard MIT grant). |
@@ -85,6 +85,27 @@ Every compared library and database driver was audited for benchmark publication
 - **FreeSql (`3.5.312`):** Uses `FreeSql.Provider.SqliteCore`, `FreeSql.Provider.PostgreSQL`, and `FreeSql.Provider.SqlServer` with `UseAutoSyncStructure(false)` and attribute mappings (`[Table]`, `[Column]`, `[Navigate]`). Eager loading uses `IncludeMany(o => o.Lines)`. Docs: [FreeSql Getting Started](https://freesql.net/guide/getting-started.html).
 - **SqlSugar (`5.1.4.221`):** Uses `SqlSugarCore` with `SqlSugarClient` (`DbType.Sqlite`, `DbType.PostgreSQL`, `DbType.SqlServer`), `IsAutoCloseConnection = true`, and attribute mappings (`[SugarTable]`, `[SugarColumn]`, `[Navigate]`). Eager loading uses `Includes(o => o.Lines)`. Docs: [SqlSugar Documentation](https://www.donet5.com/Home/Doc).
 - **NPoco (`6.5.0`):** Uses `Database(DbConnection, DatabaseType)` (`DatabaseType.SQLite`, `DatabaseType.PostgreSQL`, `DatabaseType.SqlServer2012`) with `[TableName]`, `[PrimaryKey(AutoIncrement = false)]`, `[Column]`, and `[Reference(ReferenceType.Many, ...)]` attributes, using `FetchOneToMany<T>` for `Include10x10`. Docs: [NPoco Wiki](https://github.com/schotime/NPoco/wiki).
+
+### SQLite file durability
+
+The file comparison uses WAL on distinct databases for each durability level. The main table uses
+`synchronous=FULL` for every subject. The second table uses `synchronous=NORMAL` and is labeled
+separately. In WAL mode, NORMAL can lose recently committed transactions on power loss. The
+FrankenSPO provider keeps its default FULL for the main table and uses
+`SqliteProviderOptions.SynchronousMode(SqliteSynchronousMode.Normal)` only for the secondary run.
+See [SQLite PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous).
+
+Durability is connection-scoped. The fixture configures every physical competitor connection before
+its first operation, including connections opened privately by ORMs. FreeSql uses its
+connection-factory entry point for the file runs, backed by the same Microsoft.Data.Sqlite pool.
+The correctness run checks the live writing connection before inserts, updates and deletes. The
+instrumentation is absent from timed databases. The runner writes separate raw results under
+`sqlite/full` and `sqlite/normal`, and the summary uses the ADO.NET baseline from each group.
+Earlier artifacts without a durability label are displayed with durability unrecorded.
+
+Pass `--memory` to run a shared in-memory SQLite comparison on its own. For a direct run of the
+comparison application, select `--sqlite-normal` to measure the secondary file mode. Running the
+script with a file-based SQLite target checks and measures both modes.
 
 ## Running and Summarizing
 

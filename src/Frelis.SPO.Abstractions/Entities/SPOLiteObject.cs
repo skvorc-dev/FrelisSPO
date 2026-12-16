@@ -939,7 +939,8 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
         // Both ends agree in memory (D-83): the object leaves the old target's collection and joins the new target's. A loaded
         // collection changes now; an unloaded one is asked again when it is loaded. A target that was never saved has nothing to
         // load, so its collection is created here if need be: otherwise it would start empty and miss this object.
-        if (associationName is not null && !ReferenceEquals(old, target))
+        if (associationName is not null && !ReferenceEquals(old, target)
+            && (owner as ISpoObjectOwner)?.DeferReferenceCollectionMove(this, old, target, associationName) != true)
         {
             old?.SpoFindCollection(associationName, create: false)?.SpoItemLeft(this);
             target?.SpoFindCollection(associationName, create: (target.state & State.Committed) == 0)?.SpoItemJoined(this);

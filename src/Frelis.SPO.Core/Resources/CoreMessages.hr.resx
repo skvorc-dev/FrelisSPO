@@ -580,6 +580,9 @@
   <data name="RemoteSyncCallOnMobile" xml:space="preserve">
     <value>Sinkroni poziv ne može se izvršiti na ovoj platformi. Koristite {0} i pričekajte ga s await.</value>
   </data>
+  <data name="ProviderValueOutOfRange" xml:space="preserve">
+    <value>Baza podataka nije mogla pohraniti brojčanu ili datumsku vrijednost (SPO1262). Ništa nije zapisano.</value>
+  </data>
   <data name="ValueTooLong" xml:space="preserve">
     <value>Vrijednost je dulja nego što njezin stupac u bazi podataka dopušta (SPO1261). Ništa nije zapisano.</value>
   </data>

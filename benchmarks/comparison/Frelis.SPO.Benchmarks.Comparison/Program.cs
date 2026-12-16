@@ -4,6 +4,13 @@ using Frelis.SPO.Benchmarks.Comparison;
 var useMemory = args.Contains("--memory", StringComparer.OrdinalIgnoreCase);
 var storageMode = useMemory ? SqliteStorageMode.InMemoryShared : SqliteStorageMode.TempFile;
 var provider = ParseProvider(args);
+if (args.Contains("--sqlite-normal", StringComparer.OrdinalIgnoreCase))
+{
+    if (provider != ComparisonProvider.Sqlite || useMemory)
+        throw new ArgumentException("--sqlite-normal requires a file-based SQLite target.");
+    storageMode = SqliteStorageMode.TempFileNormal;
+}
+
 var outputDir = ParseOption(args, "--output");
 var runsText = ParseOption(args, "--runs");
 var measuredRuns = int.TryParse(runsText, out var parsedRuns) && parsedRuns >= 3 ? parsedRuns : 3;
@@ -32,8 +39,8 @@ if (args.Contains("--full", StringComparer.OrdinalIgnoreCase))
         return checkExit;
     }
 
-    ReadComparisonBenchmarks.ActiveProvider = provider;
-    ReadComparisonBenchmarks.ActiveStorageMode = storageMode;
+    Environment.SetEnvironmentVariable("FRANKENSPO_COMPARISON_PROVIDER", provider.ToString());
+    Environment.SetEnvironmentVariable("FRANKENSPO_COMPARISON_STORAGE", storageMode.ToString());
     var bdnArgs = StripRunnerArgs(args);
     BenchmarkSwitcher.FromAssembly(typeof(ReadComparisonBenchmarks).Assembly).Run(bdnArgs);
     return 0;
@@ -87,7 +94,8 @@ static string[] StripRunnerArgs(string[] cliArgs)
         if (arg.Equals("--full", StringComparison.OrdinalIgnoreCase)
             || arg.Equals("--smoke", StringComparison.OrdinalIgnoreCase)
             || arg.Equals("--check", StringComparison.OrdinalIgnoreCase)
-            || arg.Equals("--memory", StringComparison.OrdinalIgnoreCase))
+            || arg.Equals("--memory", StringComparison.OrdinalIgnoreCase)
+            || arg.Equals("--sqlite-normal", StringComparison.OrdinalIgnoreCase))
         {
             continue;
         }

@@ -25,3 +25,15 @@ public sealed class RemoteServerHookTests(PostgreSqlRemoteFixture fixture) : glo
 
 // The middle tier seals mapped identities through the security service over the wire (card P1.F14.15).
 public sealed class RemoteSecurityTests(PostgreSqlFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteSecurityTests(fixture), IClassFixture<PostgreSqlFixture>;
+
+// The provider's error text stays on the server (card P1.INNER).
+public sealed class RemoteProviderErrorTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteProviderErrorTests(fixture), IClassFixture<PostgreSqlRemoteFixture>
+{
+    protected override string ShortenNoteSql => "ALTER TABLE \"ReItem\" ALTER COLUMN \"Note\" TYPE varchar(10)";
+
+    protected override IReadOnlyList<string> FailingTriggerSql(string sentinel) =>
+    [
+        "CREATE FUNCTION re_boom() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused value %', NEW.\"Note\"; END $$",
+        "CREATE TRIGGER re_boom BEFORE INSERT ON \"ReItem\" FOR EACH ROW EXECUTE FUNCTION re_boom()",
+    ];
+}

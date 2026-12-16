@@ -1885,6 +1885,14 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                         operand = $"RTRIM({operand})";
                     return dialect.StringMatch(s.Kind, operand, Bind(column, s.Text), column);
                 }
+                case SpoListHeaderPredicate h:
+                {
+                    var column = Column(h.Column, scope);
+                    var operand = Reference(column, scope);
+                    var prefix = Bind(column, h.Prefix);
+                    var end = Bind(column, h.End);
+                    return dialect.ListHeaderHas(operand, prefix, end, [.. h.Items.Select(item => Bind(column, item))]);
+                }
                 default:
                     throw new ArgumentException(predicate.GetType().Name, nameof(predicate));
             }

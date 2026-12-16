@@ -8,8 +8,9 @@ namespace Frelis.SPO.MiddleTier.Operations;
 /// <remarks>A failed purge is logged at Warning and tried again at the next tick; markers past their retention only take space until then.</remarks>
 internal sealed class RequestLogPurgeService(RequestLog log, SpoMiddleTierOptions options, ILoggerFactory? loggers = null) : BackgroundService
 {
-    private static readonly Action<ILogger, Exception?> PurgeFailed = LoggerMessage.Define(
-        LogLevel.Warning, new EventId(1, "RequestLogPurgeFailed"), "The middle tier's request log purge failed; it runs again at the next interval.");
+    private static readonly Action<ILogger, string, string, Exception?> PurgeFailed = LoggerMessage.Define<string, string>(
+        LogLevel.Warning, new EventId(1, "RequestLogPurgeFailed"),
+        "The middle tier's request log purge failed; it runs again at the next interval. Exception {ExceptionType}, code {ErrorCode}.");
 
     private readonly ILogger logger = (loggers ?? NullLoggerFactory.Instance).CreateLogger("Frelis.SPO.MiddleTier");
 
@@ -28,7 +29,7 @@ internal sealed class RequestLogPurgeService(RequestLog log, SpoMiddleTierOption
                 }
                 catch (Exception failure) when (failure is not OperationCanceledException)
                 {
-                    PurgeFailed(logger, failure);
+                    PurgeFailed(logger, Pipeline.FailureLog.Types(failure), Pipeline.FailureLog.Code(failure), null); // never its message (card P1.INNER)
                 }
             }
         }

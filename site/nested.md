@@ -69,6 +69,9 @@ Sources: `NestedObjectSpaceTests` (`AQueryMapsItsRowsThroughTheChainNearestInsta
 3. **Everything is checked, then merged.** The check is for conflicts (next section). The merge itself cannot fail: it copies **only the fields the child changed** into the parent's instances through their setters, creates the new objects (without `AfterConstruction`) and marks the deleted ones.
 4. **`NestedCommitted`** is raised on the parent, with the parent's instances.
 
+When a merged reference moves an object between collections, the parent's collection events run after the child has accepted the
+merge. A change made by a collection handler stays pending in the ObjectSpace it edited and can be saved by that space's next commit.
+
 The commit returns a `SpoCommitResult` with `IsNestedCommit` true. It is the same instance as `NestedCommitted`'s `Result`, and its lists hold the **parent's** instances (restores in `Restored`, purges in `Purged`, many-to-many links in `LinkChanges`). A commit with nothing to merge returns an empty nested result. A setter hook or handler that throws during the merge does not stop it: the merge completes and the commit throws `SpoAfterCommitException` (`SPO1087`).
 
 The server hooks, numbers, the write gate, transactions and the hooks behind a commit (`OnSavingServer`, `OnSaved`, `OnDeleted`, the `Committed` event) run **only at the root**, and the root runs the saving hooks again. A number is assigned at the root commit, and an object a child created gets its number then. A server change that is applied to a parent object counts as a write: a child that edited the same field conflicts on its next commit.

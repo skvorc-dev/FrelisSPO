@@ -26,7 +26,7 @@ public sealed class AdoNetSubject : IComparisonSubject
 
     public TrackingMode Tracking => TrackingMode.Untracked;
 
-    public string PackageVersion => "10.0.15";
+    public string PackageVersion => "10.0.16";
 
     public string DocsUrl => OfficialDocsUrl;
 

@@ -256,6 +256,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         {
             throw tooLong;
         }
+        catch (PostgresException ex) when (PostgreSqlDialect.ValueError(ex, bound.Table.Name) is { } valueError)
+        {
+            throw valueError;
+        }
     }
 
     public async ValueTask<int> UpdateAsync(bool async, ISpoTransaction transaction, SpoRowTable rows, SpoKeyValue key, IReadOnlyList<int> columns,
@@ -316,6 +320,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (PostgresException ex) when (PostgreSqlDialect.ValueError(ex, table.Name) is { } valueError)
+        {
+            throw valueError;
         }
     }
 
