@@ -439,6 +439,27 @@ public abstract class KeyProviderTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task AServerKeyConfigurationRefusesAnOlderUnwrappedRootWithoutChangingIt()
+    {
+        var storedPlain = Model(Builder(SpoTenantKeys.StoredInDatabase()));
+        using var original = Space(storedPlain, TenantA);
+        await CreateRoot(original);
+        using var existing = await Active(original, Privacy);
+        var serverKey = Root(200);
+        var requiresWrap = Model(Builder(SpoTenantKeys.StoredInDatabase(serverKey)));
+        using var reopened = Space(requiresWrap, TenantA);
+
+        var failure = await Assert.ThrowsAsync<SpoTenantKeyMismatchException>(() => ById(reopened, existing.Id));
+
+        Assert.Equal((SpoTenantKeyMismatchException.ErrorCode, TenantA), (failure.Code, failure.TenantId));
+        Assert.DoesNotContain(Convert.ToBase64String(serverKey), failure.ToString(), StringComparison.Ordinal);
+        Assert.Equal(TenantKeyTable.PlainRoot, Assert.IsType<int>(TenantRow(storedPlain, TenantA)![1]));
+        Assert.Equal(1, KeyRows(storedPlain, TenantA));
+        using var stillReadable = await ById(original, existing.Id);
+        Assert.Equal(existing.Key, stillReadable.Key);
+    }
+
+    [ConformanceFact]
     public async Task StoredInDatabaseWithoutAServerKeyKeepsTheRootAsItIsAndWarnsAtEveryStart()
     {
         var trace = new RecordingTrace();

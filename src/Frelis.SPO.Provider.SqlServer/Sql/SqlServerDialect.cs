@@ -339,14 +339,14 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         };
     }
 
-    // CASE, so the list is cut out only where the prefix matched and an end exists (a negative length is an error). The binary collation keeps
-    // it ordinal whatever the column's collation is; the prefix and the end have no trailing space, which LEN would not count.
-    public string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items)
+    // A binary collation keeps the header and its names ordinal. LEN works for the prefix because it has no trailing space.
+    public string ListHeaderHas(string column, string prefix, string end, string items)
     {
         var text = $"{column} COLLATE {SqlServerActivationChecks.RequiredCollation}";
-        var header = $"SUBSTRING({text}, LEN({prefix}) + 1, CHARINDEX({end}, {text}) - LEN({prefix}) - 1)";
-        var has = string.Join(" OR ", items.Select(item => $"CHARINDEX(N',' + {item} + N',', N',' + {header} + N',') > 0"));
-        return $"(CASE WHEN {column} IS NULL OR LEFT({text}, LEN({prefix})) <> {prefix} THEN 0 WHEN CHARINDEX({end}, {text}) = 0 THEN 1 WHEN {has} THEN 1 ELSE 0 END = 1)";
+        var endAt = $"CHARINDEX({end}, {text})";
+        var header = $"SUBSTRING({text}, LEN({prefix}) + 1, GREATEST(0, {endAt} - LEN({prefix}) - 1))";
+        var has = $"EXISTS (SELECT 1 FROM OPENJSON({items}) AS denied WHERE CHARINDEX(N',' + denied.[value] + N',', N',' + {header} + N',') > 0)";
+        return $"(CASE WHEN {column} IS NULL OR LEFT({text}, LEN({prefix})) <> {prefix} THEN 0 WHEN {endAt} = 0 THEN 1 WHEN {has} THEN 1 ELSE 0 END = 1)";
     }
 
     // LIKE with every special character of the value escaped, so the value matches literally; the binary collation makes it ordinal (D-45).

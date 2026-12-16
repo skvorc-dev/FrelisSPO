@@ -1891,7 +1891,9 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                     var operand = Reference(column, scope);
                     var prefix = Bind(column, h.Prefix);
                     var end = Bind(column, h.End);
-                    return dialect.ListHeaderHas(operand, prefix, end, [.. h.Items.Select(item => Bind(column, item))]);
+                    var items = JsonKeyList.Write(h.Items, static (writer, item) => JsonKeyList.Text(writer, (string)item))
+                        ?? throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForColumn(column.Name, column.StorageType.ToString());
+                    return dialect.ListHeaderHas(operand, prefix, end, Bind(column, items));
                 }
                 default:
                     throw new ArgumentException(predicate.GetType().Name, nameof(predicate));

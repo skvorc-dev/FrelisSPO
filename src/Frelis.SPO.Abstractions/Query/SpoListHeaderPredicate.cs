@@ -5,5 +5,5 @@ namespace Frelis.SPO.Abstractions.Query;
 /// holds one of <paramref name="Items"/> (ordinal, whole entries). A text with no <paramref name="End"/> lost the end of its list, so it is true for any
 /// item. False for NULL and any other text.
 /// </summary>
-/// <remarks>The items are model table names (validated identifiers: no comma, no space) and are still bound as parameters.</remarks>
+/// <remarks>The items are model table names (validated identifiers: no comma, no space) and are bound together as one parameter.</remarks>
 internal sealed record SpoListHeaderPredicate(string Column, string Prefix, string End, IReadOnlyList<string> Items) : SpoPredicate;

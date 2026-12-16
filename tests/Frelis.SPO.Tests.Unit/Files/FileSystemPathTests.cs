@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.Files;
+using Frelis.SPO.Core.Model;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Unit.Files;
@@ -81,6 +82,44 @@ public sealed class FileSystemPathTests : IDisposable
         var error = Assert.Throws<SpoFileStoreException>(() => store.Write(id, new MemoryStream([1]), 1, new byte[32]));
         Assert.Equal(SpoFileStoreException.UnsafePath, error.Code);
         Assert.Empty(Directory.GetFileSystemEntries(outside));
+    }
+
+    private enum Stores { Disk }
+
+    [Fact]
+    public void AModelRejectsAStoreWithALinkOutsideItsRootAtDefinition()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(outside);
+        Directory.CreateSymbolicLink(Path.Combine(root, "linked-folder"), outside);
+        var builder = new SpoModelBuilder().UseFileStorage<Stores>(files => files.AddFileSystem(Stores.Disk, root).Default(Stores.Disk));
+
+        var failure = Assert.Throws<SpoModelException>(builder.Define);
+
+        Assert.Equal(SpoModelException.FileFolderLinksOut, failure.Code);
+        Assert.Empty(Directory.GetFileSystemEntries(outside));
+    }
+
+    [Fact]
+    public void AFileReadRefusesALinkInPlaceOfContent()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        var id = Guid.CreateVersion7();
+        var store = Store();
+        var contentPath = store.PathOf(id);
+        Directory.CreateDirectory(Path.GetDirectoryName(contentPath)!);
+        Directory.CreateDirectory(outside);
+        var outsidePath = Path.Combine(outside, "fixture.txt");
+        File.WriteAllText(outsidePath, "separate fixture");
+        File.CreateSymbolicLink(contentPath, outsidePath);
+
+        var failure = Assert.Throws<SpoFileStoreException>(() => store.OpenRead(id));
+
+        Assert.Equal(SpoFileStoreException.UnsafePath, failure.Code);
+        Assert.Equal("separate fixture", File.ReadAllText(outsidePath));
     }
 
     private sealed class CancellingStream(CancellationTokenSource cancel) : MemoryStream(new byte[500_000])

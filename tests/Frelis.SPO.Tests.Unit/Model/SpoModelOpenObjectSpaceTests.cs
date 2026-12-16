@@ -24,12 +24,13 @@ public sealed class SpoModelOpenObjectSpaceTests
     {
         public bool EnsureSchemaCalled { get; private set; }
         public bool Disposed { get; private set; }
+        public Exception? SchemaFailure { get; set; }
 
         public void EnsureSchema(SchemaModel model, SpoSchemaMode mode) => EnsureSchemaCalled = true;
         public Task EnsureSchemaAsync(SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken)
         {
             EnsureSchemaCalled = true;
-            return Task.CompletedTask;
+            return SchemaFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
         }
 
         public ISpoTransaction BeginTransaction() => throw new NotImplementedException();
@@ -101,6 +102,27 @@ public sealed class SpoModelOpenObjectSpaceTests
         using var space = model.OpenObjectSpace();
         Assert.NotNull(space);
         Assert.True(provider.LastConnection.EnsureSchemaCalled);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAsyncSchemaFailureDisposesTheConnectionAndRedactsTheOuterMessage(bool migrate)
+    {
+        const string connectionValue = "fixture driver connection value";
+        var provider = new FakeProvider("SourceProvider", hasConnectionSource: true);
+        var driverError = new InvalidOperationException(connectionValue);
+        provider.LastConnection.SchemaFailure = driverError;
+        var definition = new SpoModelBuilder().AddModule<TestModule>().Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider));
+
+        var failure = await Assert.ThrowsAsync<SpoModelException>(() => migrate ? factory.MigrateAsync() : factory.ActivateAsync());
+
+        Assert.True(provider.LastConnection.EnsureSchemaCalled);
+        Assert.True(provider.LastConnection.Disposed);
+        Assert.Equal(SpoModelException.DataLayerOpenFailed, failure.Code);
+        Assert.DoesNotContain(connectionValue, failure.Message, StringComparison.Ordinal);
+        Assert.Same(driverError, failure.InnerException);
     }
 
     // D-86: a block needs savepoints; a provider that does not declare them refuses it before a transaction opens

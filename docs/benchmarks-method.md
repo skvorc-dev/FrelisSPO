@@ -105,7 +105,8 @@ Earlier artifacts without a durability label are displayed with durability unrec
 
 Pass `--memory` to run a shared in-memory SQLite comparison on its own. For a direct run of the
 comparison application, select `--sqlite-normal` to measure the secondary file mode. Running the
-script with a file-based SQLite target checks and measures both modes.
+script with a file-based SQLite target checks and measures both modes, including when `TMPDIR` points
+through a symbolic link.
 
 ## Running and Summarizing
 

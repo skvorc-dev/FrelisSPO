@@ -302,7 +302,7 @@ protected override void OnSaving(SpoSavingContext save)
   class into one of these first.
 - **Keys** have 1 to 128 characters and never start with `spo.` (`SPO1245`).
 - **Limits:** at most 64 shared items and `MaxSharedItemBytes` bytes of them (64 KiB by default), else `SPO1246`. Server-only items are not
-  counted. A refused item fails the request: the client gets the code, the server log the key.
+  counted. A refused item fails the request. The client gets the error code. The server log records the code, exception type and stack trace.
 - **When it runs:** after every check of the request (user, model, identity, companies, request authenticator, body, limits, allowlist), under
   the request's timeout, before the operation. It does not run for the ping, nor for the question about a lost commit without a company in company
   mode. A failure fails the request (`SPO1225`). It runs on every request, so cache what it reads.

@@ -33,8 +33,9 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
     private static readonly Action<ILogger, string, string, string, Exception?> RequestFailed = LoggerMessage.Define<string, string, string>(
         LogLevel.Error, new EventId(2, "RequestFailed"),
         "A middle-tier request failed on the server; the client got the generic error SPO1225. Exception {ExceptionType}, code {ErrorCode}.\n{StackTrace}");
-    private static readonly Action<ILogger, string, Exception?> ItemRefused = LoggerMessage.Define<string>(
-        LogLevel.Error, new EventId(3, "ContextItemRefused"), "The context items hook of the middle tier set an item that is refused; the client got {Code}.");
+    private static readonly Action<ILogger, string, string, string, Exception?> ItemRefused = LoggerMessage.Define<string, string, string>(
+        LogLevel.Error, new EventId(3, "ContextItemRefused"),
+        "The middle-tier context items hook refused an item. The client received {Code}. Exception {ExceptionType}.\n{StackTrace}");
 
     internal string Fingerprint => fingerprint;
 
@@ -66,11 +67,11 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         {
             await WriteErrorAsync(http, error.Status, error.Envelope).ConfigureAwait(false);
         }
-        // Card P1.F26.45: a refused item is the server's own mistake; the client learns the code only, the log the key.
+        // Card P1.F26.45: an application hook set a refused item. The client gets the code and the server logs sanitized details.
         catch (SpoMiddleTierException refused) when (refused.Code is SpoMiddleTierException.ContextItemInvalid or SpoMiddleTierException.SharedItemsTooLarge)
         {
             if (http.RequestServices.GetService<ILoggerFactory>() is { } loggers)
-                ItemRefused(loggers.CreateLogger(LogCategory), refused.Code, refused); // FrankenSPO's own exception without an inner one: it names the key only
+                ItemRefused(loggers.CreateLogger(LogCategory), refused.Code, FailureLog.Types(refused), FailureLog.Stack(refused), null);
             await WriteErrorAsync(http, StatusCodes.Status500InternalServerError, new SpoWireError { Code = refused.Code }).ConfigureAwait(false);
         }
         catch (Exception failure) when (Operations.ReadErrors.Map(failure, definition, allowlist, () => ServedModel(http)) is { } mapped)

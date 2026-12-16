@@ -141,7 +141,7 @@
     ],
     "nested_objectspace": [
       "Tests.Conformance, run on SQLite by Tests.SQLite (local and remote variants); wrappers for Tests.PostgreSQL and Tests.SqlServer compile but were not run: NestedObjectSpaceTests (copies, GetObject both ways, queries through the chain, three levels, conflicts from parent writes, rollback and reload), NestedCommitTests (merge, conflicts with object and field, several children, hooks with IsNestedCommit, events, new objects, references, grandchildren), NestedLifecycleTests (dispose, threading, cancellation, rollback and reload in a child), NestedWiringTests (collections and many-to-many links, blocks locks and numbers refused, numbers at the root, commit result, server changes, streams and server-mode collections)",
-      "Tests.Conformance NestedCollectionHandlerTests (edits from a parent's collection handlers survive the nested commit, including a reference move between loaded collections; SQLite local and remote, with other providers assigned to the gate)",
+      "Tests.Conformance NestedCollectionHandlerTests (edits from a parent's collection handlers survive the nested commit, including superseded link notifications and redirected references to inserted objects; child deletion handlers see the accepted merge after every deleted child is detached, and a handler failure preserves the merge; SQLite local and remote, with other providers assigned to the gate)",
       "Tests.Conformance ProtectedFieldTests (an erased protected value is copied as erased and never merged back; local only); Isolation matrix rows for child reads (IsolationMatrixTests)"
     ],
     "non_persistent_objects": [
@@ -287,8 +287,10 @@
       "Parameter values on request, Tests.Conformance run on SQLite by Tests.SQLite (PostgreSQL and SQL Server wrappers run in the provider gate): ValueLoggingTests (off by default, plain and sensitive fields in one statement, joins and projected views, unlinked paging, raw opt-in by parameter, ToSqlString); Tests.SQLite ValueRedactionTests; Tests.SqlServer ShownGuidDialectTests (offline formatting); Tests.Hosting LoggerValueTests; Tests.Generators ParameterFieldCoverageTests (renderer and translator parameter origins)"
     ],
     "diagnostics": [
+      "Tests.MiddleTier: ContextItemsPipelineTests (typed context-item limit response and sanitized server log through the request pipeline)",
       "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): ActivityTests, MetricsTests, SlowStatementTests, RepeatedStatementWarningTests, ValueLoggingTests",
-      "Tests.Hosting: LoggerEventTests, LoggerTraceTests; Tests.Unit: SpoActivitiesTests, SpoMetricsTests, SpoTraceEventTests, DiagnosticsReferenceTests"
+      "Tests.Hosting: LoggerEventTests, LoggerTraceTests; Tests.Unit: SpoActivitiesTests, SpoMetricsTests, SpoTraceEventTests, DiagnosticsReferenceTests",
+      "Tests.MiddleTier: FailureLogTests (provider value error codes and every nested aggregate branch in sanitized failure logs)"
     ],
     "connection_resilience": [
       "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): TransientErrorTests, TransactionBlockTests, AvailabilityTests, RetryTests (the retry of whole reads: once and twice, the maximum, the back-off cap, the per-call timeout, cancellation, nothing in a block or on an application connection, the counter and the warning), CommitRetryTests (the retry of whole commits)",
@@ -374,6 +376,7 @@
       "Tests.PostgreSQL (run in the test gate): AuditGuardMigrationTests (the audit tables of an empty database created by Migrate have their guards)",
       "Tests.PostgreSQL: AuditGuardTests (guard trigger SPO1381 refuses raw UPDATE/DELETE, allows one-time seq assignment and purge setting)",
       "Tests.SqlServer (run in the test gate): SqlServerAuditGuardTests (guard trigger SPO1381 refuses raw UPDATE/DELETE with a typed error and rolls back, allows one-time seq assignment and the purge of its own transaction; one sealer per chain), SqlServerAuditGuardGoldenTests (trigger text, no server)",
+      "Tests.SqlServer: SqlServerAuditVisibilityTests (audit page and count render within the provider parameter budget with a full restricted table list, offline)",
       "Tests.Conformance (SQLite locally; PostgreSQL and SQL Server wrappers in the test gate): AuditSchemaTests, AuditChangesTests, AuditValuesTests, AuditProtectedValueTests, AuditSecurityTests, AuditLinkTests, AuditOnBehalfTests, AuditCoverageTests, AuditReadQueryTests, AuditReadPathTests, AuditReaderTests, AuditTamperTests, AuditReconstructionTests, AuditCustomEntryTests"
     ],
     "delayed_properties": [

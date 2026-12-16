@@ -8,19 +8,32 @@ namespace Frelis.SPO.MiddleTier.Pipeline;
 /// </summary>
 internal static class FailureLog
 {
-    /// <summary>The type names, the outermost first.</summary>
-    public static string Types(Exception failure) => string.Join(" > ", Chain(failure).Select(static e => e.GetType().FullName));
+    /// <summary>The type names in depth-first order, with aggregate branches in their original order.</summary>
+    public static string Types(Exception failure) => string.Join(" > ", Traverse(failure).Select(static e => e.GetType().FullName));
 
-    /// <summary>The first code of FrankenSPO in the chain, or "none".</summary>
-    public static string Code(Exception failure) => Chain(failure).Select(SpoErrorCode.Of).FirstOrDefault(static c => c is not null) ?? "none";
+    /// <summary>The first recognized FrankenSPO code in traversal order, or "none".</summary>
+    public static string Code(Exception failure) => Traverse(failure).Select(SpoErrorCode.Of).FirstOrDefault(static c => c is not null) ?? "none";
 
-    /// <summary>The stack traces, the outermost first: methods, files and lines only.</summary>
+    /// <summary>The stack traces in traversal order: methods, files and lines only.</summary>
     public static string Stack(Exception failure) =>
-        string.Join(Environment.NewLine + "--- inner ---" + Environment.NewLine, Chain(failure).Select(static e => e.StackTrace));
+        string.Join(Environment.NewLine + "--- inner ---" + Environment.NewLine, Traverse(failure).Select(static e => e.StackTrace));
 
-    private static IEnumerable<Exception> Chain(Exception failure)
+    private static IEnumerable<Exception> Traverse(Exception failure)
     {
-        for (var current = failure; current is not null; current = current.InnerException)
+        var pending = new Stack<Exception>();
+        pending.Push(failure);
+        while (pending.TryPop(out var current))
+        {
             yield return current;
+            if (current is AggregateException aggregate)
+            {
+                for (var index = aggregate.InnerExceptions.Count - 1; index >= 0; index--)
+                    pending.Push(aggregate.InnerExceptions[index]);
+            }
+            else if (current.InnerException is { } inner)
+            {
+                pending.Push(inner);
+            }
+        }
     }
 }

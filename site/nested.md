@@ -69,8 +69,10 @@ Sources: `NestedObjectSpaceTests` (`AQueryMapsItsRowsThroughTheChainNearestInsta
 3. **Everything is checked, then merged.** The check is for conflicts (next section). The merge itself cannot fail: it copies **only the fields the child changed** into the parent's instances through their setters, creates the new objects (without `AfterConstruction`) and marks the deleted ones.
 4. **`NestedCommitted`** is raised on the parent, with the parent's instances.
 
-When a merged reference moves an object between collections, the parent's collection events run after the child has accepted the
-merge. A change made by a collection handler stays pending in the ObjectSpace it edited and can be saved by that space's next commit.
+The child detaches every deleted object before notifying its own collections. When a merged reference moves an object between collections,
+the parent's collection events run after the child has accepted the merge. A change made by a collection handler stays pending in the
+ObjectSpace it edited and can be saved by that space's next commit.
+If a handler changes a link or redirects a reference, subsequent collection notifications reflect the current relationship.
 
 The commit returns a `SpoCommitResult` with `IsNestedCommit` true. It is the same instance as `NestedCommitted`'s `Result`, and its lists hold the **parent's** instances (restores in `Restored`, purges in `Purged`, many-to-many links in `LinkChanges`). A commit with nothing to merge returns an empty nested result. A setter hook or handler that throws during the merge does not stop it: the merge completes and the commit throws `SpoAfterCommitException` (`SPO1087`).
 

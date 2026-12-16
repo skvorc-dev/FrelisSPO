@@ -194,13 +194,14 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     public string NullSafeNotEquals(string left, string right) => $"{left} IS DISTINCT FROM {right}";
 
-    // CASE, so the list is cut out only where the prefix matched and an end exists (a negative length is an error). "C" keeps it ordinal.
-    public string ListHeaderHas(string column, string prefix, string end, IReadOnlyList<string> items)
+    // "C" keeps the header and its names ordinal.
+    public string ListHeaderHas(string column, string prefix, string end, string items)
     {
         var text = $"{column} COLLATE \"C\"";
-        var header = $"substr({text}, length({prefix}) + 1, strpos({text}, {end}) - length({prefix}) - 1)";
-        var has = string.Join(" OR ", items.Select(item => $"strpos(',' || {header} || ',', ',' || {item} || ',') > 0"));
-        return $"(CASE WHEN {column} IS NULL OR left({text}, length({prefix})) <> {prefix} THEN 0 WHEN strpos({text}, {end}) = 0 THEN 1 WHEN {has} THEN 1 ELSE 0 END = 1)";
+        var endAt = $"strpos({text}, {end})";
+        var header = $"substr({text}, length({prefix}) + 1, greatest(0, {endAt} - length({prefix}) - 1))";
+        var has = $"EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST({items} AS jsonb)) AS denied(name) WHERE strpos(',' || {header} || ',', ',' || denied.name || ',') > 0)";
+        return $"(CASE WHEN {column} IS NULL OR left({text}, length({prefix})) <> {prefix} THEN 0 WHEN {endAt} = 0 THEN 1 WHEN {has} THEN 1 ELSE 0 END = 1)";
     }
 
     public string StringMatch(SpoStringMatchKind kind, string column, string text)
