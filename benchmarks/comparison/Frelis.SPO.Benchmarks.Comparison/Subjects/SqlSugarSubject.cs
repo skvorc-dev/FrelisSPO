@@ -224,12 +224,15 @@ public sealed class SqlSugarSubject : IComparisonSubject
             ComparisonProvider.SqlServer => DbType.SqlServer,
             _ => throw new ArgumentOutOfRangeException(nameof(targetProvider), targetProvider, null)
         };
-        return new SqlSugarClient(new ConnectionConfig
+        var client = new SqlSugarClient(new ConnectionConfig
         {
             ConnectionString = cs,
             DbType = dbType,
             IsAutoCloseConnection = true
         });
+        if (targetProvider == ComparisonProvider.Sqlite)
+            SqliteFileDurability.Observe((System.Data.Common.DbConnection)client.Ado.Connection);
+        return client;
     }
 
     private static OrderRow? ReadByKey(ComparisonProvider targetProvider, string cs, int id)

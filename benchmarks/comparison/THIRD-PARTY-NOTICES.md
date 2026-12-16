@@ -11,7 +11,7 @@ This file records the third-party NuGet packages used exclusively by the isolate
 | `FreeSql.Provider.SqlServer` | `3.5.312` | MIT | https://github.com/dotnetcore/FreeSql/blob/master/LICENSE |
 | `linq2db` | `6.6.0` | MIT | https://github.com/linq2db/linq2db/blob/master/MIT-LICENSE.txt |
 | `Microsoft.Data.SqlClient` | `7.1.2` | MIT | https://github.com/dotnet/SqlClient/blob/main/LICENSE |
-| `Microsoft.Data.Sqlite` | `10.0.15` | MIT | https://github.com/dotnet/efcore/blob/main/LICENSE.txt |
+| `Microsoft.Data.Sqlite` | `10.0.16` | MIT | https://github.com/dotnet/efcore/blob/main/LICENSE.txt |
 | `Microsoft.EntityFrameworkCore.Sqlite` | `10.0.15` | MIT | https://github.com/dotnet/efcore/blob/main/LICENSE.txt |
 | `Microsoft.EntityFrameworkCore.SqlServer` | `10.0.15` | MIT | https://github.com/dotnet/efcore/blob/main/LICENSE.txt |
 | `Microsoft.NET.Test.Sdk` | `18.12.0` | MIT | https://github.com/microsoft/vstest/blob/main/LICENSE |

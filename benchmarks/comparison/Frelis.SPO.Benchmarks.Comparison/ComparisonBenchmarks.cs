@@ -12,16 +12,25 @@ public class ReadComparisonBenchmarks
     private DatabaseTarget? target;
     private IComparisonSubject? subject;
 
-    public static ComparisonProvider ActiveProvider { get; set; } = ComparisonProvider.Sqlite;
+    private static ComparisonProvider ActiveProvider =>
+        Enum.TryParse<ComparisonProvider>(Environment.GetEnvironmentVariable("FRANKENSPO_COMPARISON_PROVIDER"), out var provider)
+            ? provider
+            : ComparisonProvider.Sqlite;
 
-    public static SqliteStorageMode ActiveStorageMode { get; set; } = SqliteStorageMode.TempFile;
+    public static IEnumerable<SqliteStorageMode> StorageModes =>
+        [Enum.TryParse<SqliteStorageMode>(Environment.GetEnvironmentVariable("FRANKENSPO_COMPARISON_STORAGE"), out var storage)
+            ? storage
+            : SqliteStorageMode.TempFile];
+
+    [ParamsSource(nameof(StorageModes))]
+    public SqliteStorageMode StorageMode { get; set; }
 
     public static IEnumerable<string> SubjectIds =>
         SubjectRegistry.AllFactories.Select(f =>
         {
             using var s = f();
-            return s.Id;
-        });
+            return (s.Id, Supported: s.SupportsProvider(ActiveProvider));
+        }).Where(x => x.Supported).Select(x => x.Id);
 
     [ParamsSource(nameof(SubjectIds))]
     public string SubjectId { get; set; } = string.Empty;
@@ -29,7 +38,7 @@ public class ReadComparisonBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        target = DatabaseTarget.Create(ActiveProvider, ActiveStorageMode);
+        target = DatabaseTarget.Create(ActiveProvider, StorageMode);
         SeedData.CreateSchemaAndSeed(target);
         subject = SubjectRegistry.CreateById(SubjectId);
         subject.Initialize(target);

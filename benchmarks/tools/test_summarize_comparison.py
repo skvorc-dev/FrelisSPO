@@ -126,6 +126,29 @@ class SummarizeComparisonTests(unittest.TestCase):
                 text,
             )
 
+    def test_sqlite_file_durability_groups_have_separate_baselines(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for mode, baseline_ns in (("FULL", 100_000), ("NORMAL", 20_000)):
+                mode_dir = root / mode.lower()
+                mode_dir.mkdir()
+                (mode_dir / "results.json").write_text(json.dumps({
+                    "provider": "sqlite",
+                    "sqliteSynchronous": mode,
+                    "results": [
+                        {"scenario": "Insert1", "subjectId": "adonet", "samplesNs": [baseline_ns]},
+                        {"scenario": "Insert1", "subjectId": "spo", "samplesNs": [2 * baseline_ns]},
+                    ],
+                }), encoding="utf-8")
+
+            output = root / "summary.md"
+            self.assertEqual(0, main(["--input", str(root), "--output", str(output)]))
+            text = output.read_text(encoding="utf-8")
+            self.assertLess(text.index("## SQLite WAL (synchronous=FULL)"),
+                            text.index("## SQLite WAL (synchronous=NORMAL)"))
+            self.assertIn("| `spo` | spo | 200.00 µs | 2.00x |", text)
+            self.assertIn("| `spo` | spo | 40.00 µs | 2.00x |", text)
+
     def test_empty_or_missing_input_fails_cleanly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(SummaryError):

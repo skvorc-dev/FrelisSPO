@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace Frelis.SPO.Benchmarks.Comparison.Tests;
@@ -6,6 +7,7 @@ public sealed class CorrectnessTests
 {
     [Theory]
     [InlineData(SqliteStorageMode.TempFile)]
+    [InlineData(SqliteStorageMode.TempFileNormal)]
     [InlineData(SqliteStorageMode.InMemoryShared)]
     public void AllRegisteredSubjects_MatchAdoNetBaseline(SqliteStorageMode storageMode)
     {
@@ -19,6 +21,29 @@ public sealed class CorrectnessTests
         Assert.True(
             failures.Count == 0,
             string.Join(Environment.NewLine, failures.Select(f => $"{f.SubjectId} / {f.Scenario}: {f.Detail}")));
+    }
+
+    [Theory]
+    [InlineData(SqliteStorageMode.TempFile, "NORMAL")]
+    [InlineData(SqliteStorageMode.TempFileNormal, "FULL")]
+    public void FileFixtureRejectsAWriterAtTheWrongSynchronousLevel(SqliteStorageMode storageMode, string wrongMode)
+    {
+        using var target = DatabaseTarget.Create(storageMode);
+        SeedData.CreateSchemaAndSeed(target, verifyFileDurability: true);
+        using var writer = new SqliteConnection(target.ConnectionString);
+        writer.Open();
+
+        using var command = writer.CreateCommand();
+        command.CommandText = $"PRAGMA synchronous = {wrongMode}";
+        command.ExecuteNonQuery();
+        command.CommandText = "UPDATE comp_orders SET amount = amount + 1 WHERE id = 1";
+
+        var error = Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+        Assert.Contains("wrong synchronous level", error.Message, StringComparison.Ordinal);
+
+        // Reset the physical handle before handing it back to the pool.
+        command.CommandText = storageMode == SqliteStorageMode.TempFile ? "PRAGMA synchronous = FULL" : "PRAGMA synchronous = NORMAL";
+        command.ExecuteNonQuery();
     }
 
     [Fact]

@@ -25,7 +25,7 @@ public static class SmokeRunner
 
     public static int RunCheck(ComparisonProvider provider, SqliteStorageMode storageMode, string? outputDir = null)
     {
-        Console.WriteLine($"Running correctness check ({provider}, {storageMode}) against ADO.NET baseline...");
+        Console.WriteLine($"Running correctness check ({DescribeTarget(provider, storageMode)}) against ADO.NET baseline...");
         var results = CorrectnessCheck.VerifyAll(SubjectRegistry.BaselineFactory, SubjectRegistry.AllFactories, provider, storageMode);
         var passed = results.Count(r => r.Passed && !r.NotAvailable);
         var notAvailable = results.Count(r => r.NotAvailable);
@@ -63,7 +63,7 @@ public static class SmokeRunner
             throw new ArgumentOutOfRangeException(nameof(measuredRuns), "Fairness rules require at least 3 measured runs.");
         }
 
-        Console.WriteLine($"Running correctness check ({provider}, {storageMode}) against ADO.NET baseline...");
+        Console.WriteLine($"Running correctness check ({DescribeTarget(provider, storageMode)}) against ADO.NET baseline...");
         var checkResults = CorrectnessCheck.VerifyAll(SubjectRegistry.BaselineFactory, SubjectRegistry.AllFactories, provider, storageMode);
         var passed = checkResults.Count(r => r.Passed && !r.NotAvailable);
         var notAvailable = checkResults.Count(r => r.NotAvailable);
@@ -93,7 +93,7 @@ public static class SmokeRunner
         var resultEntries = new List<object>();
 
         Console.WriteLine();
-        Console.WriteLine($"Timing ({provider}, {storageMode}, warm-up=1, runs={measuredRuns}, randomized subject order; not for publication):");
+        Console.WriteLine($"Timing ({DescribeTarget(provider, storageMode)}, warm-up=1, runs={measuredRuns}, randomized subject order; not for publication):");
         Console.WriteLine($"{"Scenario",-18} {"Subject",-28} {"Median (ms)",12} {"Min (ms)",10} {"Max (ms)",10} {"Alloc (KB)",12} {"Status"}");
 
         foreach (var scenario in scenarios)
@@ -199,6 +199,8 @@ public static class SmokeRunner
             var payload = new
             {
                 Provider = FormatProviderName(provider),
+                StorageMode = provider == ComparisonProvider.Sqlite ? storageMode.ToString() : "Server",
+                SqliteSynchronous = SqliteFileDurability.Label(provider, storageMode),
                 Mode = modeLabel,
                 MeasuredRuns = measuredRuns,
                 Results = resultEntries
@@ -208,6 +210,11 @@ public static class SmokeRunner
 
         return 0;
     }
+
+    private static string DescribeTarget(ComparisonProvider provider, SqliteStorageMode storageMode) =>
+        SqliteFileDurability.Label(provider, storageMode) is { } level
+            ? $"SQLite WAL, synchronous={level}"
+            : provider == ComparisonProvider.Sqlite ? $"SQLite, {storageMode}" : provider.ToString();
 
     public static string FormatProviderName(ComparisonProvider provider) => provider switch
     {
@@ -309,6 +316,7 @@ public static class SmokeRunner
         {
             Provider = FormatProviderName(provider),
             StorageMode = provider == ComparisonProvider.Sqlite ? storageMode.ToString() : "Server",
+            SqliteSynchronous = SqliteFileDurability.Label(provider, storageMode),
             PassedCount = results.Count(r => r.Passed && !r.NotAvailable),
             NotAvailableCount = results.Count(r => r.NotAvailable),
             FailedCount = results.Count(r => !r.Passed),
@@ -346,6 +354,7 @@ public static class SmokeRunner
             DateUtc = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             Provider = FormatProviderName(provider),
             StorageMode = provider == ComparisonProvider.Sqlite ? storageMode.ToString() : "Server",
+            SqliteSynchronous = SqliteFileDurability.Label(provider, storageMode),
             Mode = mode,
             MeasuredRuns = measuredRuns,
             DotnetSdk = RuntimeInformation.FrameworkDescription,

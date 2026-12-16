@@ -1,4 +1,6 @@
+using System.Data.Common;
 using LinqToDB;
+using LinqToDB.Interceptors;
 using LinqToDB.Data;
 using LinqToDB.Mapping;
 
@@ -262,7 +264,18 @@ public sealed class Linq2DbSubject : IComparisonSubject
             ComparisonProvider.SqlServer => ProviderName.SqlServer2022,
             _ => throw new ArgumentOutOfRangeException(nameof(targetProvider), targetProvider, null)
         };
-        return new DataOptions().UseConnectionString(providerName, connectionString);
+        var options = new DataOptions().UseConnectionString(providerName, connectionString);
+        return targetProvider == ComparisonProvider.Sqlite
+            ? options.UseInterceptor(FileDurabilityInterceptor.Instance)
+            : options;
+    }
+
+    private sealed class FileDurabilityInterceptor : ConnectionInterceptor
+    {
+        internal static readonly FileDurabilityInterceptor Instance = new();
+
+        public override void ConnectionOpened(ConnectionEventData eventData, DbConnection connection) =>
+            SqliteFileDurability.Apply(connection);
     }
 
     private static OrderRow ToRow(L2DbCompOrder entity) =>
