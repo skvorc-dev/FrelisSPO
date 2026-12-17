@@ -12,7 +12,7 @@ A class declares its indexes with `[SpoIndex]` and the length of a text property
 `[SpoIndex]` goes on the entity class and names the properties in column order. A class can have several.
 
 ```csharp
-[SpoEntity("…")]
+[SpoEntity("a89430b9-6c66-5fbe-b676-cb86a1b21316")]
 [SpoIndex(nameof(Email), Unique = true, Condition = SpoIndexCondition.NotDeleted)]
 [SpoIndex(nameof(LastName), nameof(FirstName))]
 [SpoIndex(nameof(ExternalCode), Unique = true, Condition = SpoIndexCondition.NotNull, Name = "ux_customer_code")]

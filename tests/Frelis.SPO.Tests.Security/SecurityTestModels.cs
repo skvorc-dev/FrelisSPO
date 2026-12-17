@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -13,6 +14,25 @@ namespace Frelis.SPO.Tests.Security;
 public sealed partial class AppUser : SpoUser
 {
     [SpoField(1000), SpoMaxLength(40)] public string? Department { get => field; set => SetPropertyValue(nameof(Department), ref field, value); }
+}
+
+[SpoValueType]
+public readonly record struct SecuritySecretValue(
+    [property: SpoField(1)] string First,
+    [property: SpoField(2)] string Second,
+    [property: SpoField(3)] string? Third);
+
+/// <summary>An application user who is also a data subject.</summary>
+[SpoEntity("9147acb3-7552-4c0c-8a35-3d3c987ee03d"), SpoMapInheritance(SpoInheritance.ParentTable), SpoDataSubject]
+public sealed partial class ExportableUser : SpoUser
+{
+    [SpoField(1000), SpoExportExclude, SpoAuditExclude]
+    public SecuritySecretValue? RecoverySecret { get => field; set => SetPropertyValue(nameof(RecoverySecret), ref field, value); }
+}
+
+public sealed class ExportableUserModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [ExportableUser.SpoMetadata];
 }
 
 /// <summary>A second user class, only to name twice.</summary>

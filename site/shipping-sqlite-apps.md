@@ -20,7 +20,7 @@ the file, what that guarantees, what it does not, and the order of steps for an 
 | Connection pool | On, for a data layer and for `OpenObjectSpace(connectionString)` | `PoolConnections(false)` turns it off for the provider; `Pooling=False` in a connection string turns it off for that string. See [Connection lifetime](#connection-lifetime). |
 
 ```csharp
-var layers = SpoDataLayers.Create(b => b.Add(definition, o => o.UseSqlite("Data Source=app.db", p => p
+var layers = SpoDataLayers.Create(b => b.Default(definition, o => o.UseSqlite("Data Source=app.db", p => p
     .BusyTimeout(TimeSpan.FromSeconds(8))
     .SynchronousMode(SqliteSynchronousMode.Full))));
 ```

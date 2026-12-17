@@ -12,7 +12,7 @@ Everything below runs on the server (the data layer that holds the keys). A midd
 ## Declaring fields
 
 ```csharp
-[SpoEntity("…"), SpoDataSubject]
+[SpoEntity("d3f7f25a-6457-52a0-82c1-effe65f401f1"), SpoDataSubject]
 public partial class Customer : SPOBaseObject
 {
     [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
@@ -51,7 +51,7 @@ public string CustomerName { get => field; set => SetPropertyValue(nameof(Custom
 - **`Retention`** is the default period when no policy row applies: `P<n>Y<n>M<n>D` or `P<n>W`, no time part, longer than zero. It needs a `Purpose`. `P1Y` and `P12M` are different values (`SpoRetentionPeriod` keeps the parts as written).
 - **`RetentionFrom`** names the stored date field the period counts from (`nameof(...)`); without it the creation time `CreatedAt` counts, so a lite class must name one. The field is a `DateOnly`, `DateTime` or `DateTimeOffset` of the same class or a class above it and is not itself protected: an encrypted date cannot be compared in SQL. A null date never expires.
 - **`LegalBasis`** and the purpose describe the processing for a record of processing; Frelis SPO does not judge whether the basis holds.
-- **`ExportExclude`** leaves a field out of the export of its person. It is the application's responsibility to decide that this is lawful. A plain field of a data-subject class uses `[SpoExportExclude]`. `[SpoPrivacy]` fields may carry `Purpose` and `Retention` only; they are never exported.
+- **`ExportExclude`** leaves a field out of the export of its person. It is the application's responsibility to decide that this is lawful. A plain field of a data-subject class uses `[SpoExportExclude]`. A reusable base or `[SpoSecurityRelevant]` class can declare the same exclusion for derived data subjects. `[SpoPrivacy]` fields may carry `Purpose` and `Retention` only; they are never exported.
 - **The inventory:** `definition.PersonalDataInventory()` (also on a built `SpoModel`) lists every protected field with its entity, kind, purpose, legal basis, default retention, retention source, retained flag, searchability, subject path, subject-required flag and export exclusion. Confidential fields are listed too, with `Kind` set. A field inherited from a `[SpoBaseClass]` class is listed once for each concrete class.
 - The column is stored as bytes, whatever the C# type. Objects in memory hold the plain values.
 

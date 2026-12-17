@@ -863,7 +863,7 @@
     <value>Isključenje iz izvoza na pogrešnom mjestu</value>
   </data>
   <data name="SPO0179_Message" xml:space="preserve">
-    <value>'{0}.{1}' nosi [SpoExportExclude], što pripada običnom trajnom polju klase ispitanika; polje [SpoGdpr] koristi ExportExclude = true, a povjerljivi podaci nikad se ne izvoze</value>
+    <value>'{0}.{1}' nosi [SpoExportExclude], što pripada običnom trajnom polju klase ispitanika, višekratno uporabive osnovne klase, klase važne za sigurnost ili izvedene klase, ili polja označenog s [SpoSecret]; polje [SpoGdpr] koristi ExportExclude = true, a povjerljivi podaci nikad se ne izvoze</value>
   </data>
   <data name="SPO0120_Title" xml:space="preserve">
     <value>Nepostojana klasa ima postavku pohrane</value>
@@ -1194,5 +1194,11 @@
   </data>
   <data name="SPO0200_Message" xml:space="preserve">
     <value>Zadana vrijednost za '{0}' traži postojano svojstvo instance označeno atributom SpoField.</value>
+  </data>
+  <data name="SPO0201_Title" xml:space="preserve">
+    <value>Tajnom polju nedostaju izuzeća ili obrazložena iznimka</value>
+  </data>
+  <data name="SPO0201_Message" xml:space="preserve">
+    <value>'{0}.{1}' zahtijeva [SpoExportExclude] i [SpoAuditExclude] ili [SpoSecretFieldExemption] s nepraznim obrazloženjem</value>
   </data>
 </root>

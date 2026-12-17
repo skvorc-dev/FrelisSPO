@@ -33,7 +33,7 @@ public partial class SpoUser : SPOBaseObject
     [SpoField(4)] public bool IsActive { get => field; set => SetPropertyValue(nameof(IsActive), ref field, value); }
 
     /// <summary>A value that changes whenever something about the user's access changes, so a context issued earlier can be told stale.</summary>
-    [SpoField(5)] public Guid SecurityStamp { get => GetPropertyValue(nameof(SecurityStamp), ref field); set => SetPropertyValue(nameof(SecurityStamp), ref field, value); }
+    [SpoField(5), SpoExportExclude, SpoAuditExclude] public Guid SecurityStamp { get => GetPropertyValue(nameof(SecurityStamp), ref field); set => SetPropertyValue(nameof(SecurityStamp), ref field, value); }
 
     /// <summary>The comparison form of a user name: Unicode form C, then upper case with the invariant rules (D-89).</summary>
     /// <param name="userName">The name as the application wrote it.</param>

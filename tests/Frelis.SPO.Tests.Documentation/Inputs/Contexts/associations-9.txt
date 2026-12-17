@@ -1,0 +1,19 @@
+
+// block current
+public sealed class Order : SPOBaseObject
+{
+    public int Number { get; set; }
+}
+public sealed class Invoice : SPOBaseObject
+{
+    public Customer? Customer { get; set; }
+}
+
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+
+    }
+}

@@ -44,9 +44,10 @@ public partial class Customer : SPOBaseObject
 [SpoEntity("f7229482-a255-4f5c-a164-75ff483f8ed3")]
 public partial class Order : SPOBaseObject
 {
-    // The C# `field` keyword saves the backing field; the setter still calls SetPropertyValue.
+    private Customer customer = null!;
+
     [SpoField(1), SpoAssociation("Order-Customer")]
-    public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
+    public Customer Customer { get => customer; set => SetPropertyValue(nameof(Customer), ref customer, value); }
 
     [SpoField(2)]
     public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }

@@ -21,7 +21,10 @@ Use `[SpoNonPersistent]` instead of `[SpoEntity]` for a class that has an `Id`, 
 public partial class ReportParameters : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
-    [SpoField(2), SpoAssociation("ReportParameters-Customer")] public Customer? Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); }
+    private Customer? customer;
+
+    [SpoField(2), SpoAssociation("ReportParameters-Customer")]
+    public Customer? Customer { get => customer; set => SetPropertyValue(nameof(Customer), ref customer, value); }
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -57,12 +60,8 @@ public sealed class ReportRowSource(IReportService service) : ISpoNonPersistentS
 {
     public async ValueTask<IReadOnlyList<ReportRow>> LoadAsync(SpoSourceRequest<ReportRow> request, CancellationToken ct)
     {
-        var rows = (await service.RowsAsync(request.Context.UserId, ct)).Select(data =>
-        {
-            var row = request.CreateItem();          // never `new` on a model class
-            (row.Id, row.Name, row.Total) = data;
-            return row;
-        }).Where(request.ToPredicate());             // the request's filter, checked as ToPredicate does
+        var rows = (await service.RowsAsync(request.Context.UserId, ct))
+            .Select(CreateRow).Where(request.ToPredicate());
         if (request.Sort is [{ Property.ClrName: nameof(ReportRow.Total), Descending: var down }])
             rows = down ? rows.OrderByDescending(r => r.Total) : rows.OrderBy(r => r.Total);
         else if (request.Sort.Count > 0)
@@ -70,10 +69,18 @@ public sealed class ReportRowSource(IReportService service) : ISpoNonPersistentS
         return [.. rows.Skip(request.Skip ?? 0).Take(request.Take ?? int.MaxValue)];
     }
 
-    public ValueTask<long> CountAsync(SpoSourceRequest<ReportRow> request, CancellationToken ct) => /* the same filter, counted */;
+    public async ValueTask<long> CountAsync(SpoSourceRequest<ReportRow> request, CancellationToken ct) =>
+        (await service.RowsAsync(request.Context.UserId, ct)).Select(CreateRow).LongCount(request.ToPredicate());
 
-    public ValueTask<ReportRow?> FindAsync(Guid key, ISpoExecutionContext context, CancellationToken ct) =>
-        /* one row or null; a new instance is (ReportRow)ReportRow.SpoMetadata.CreateInstance!() */;
+    public async ValueTask<ReportRow?> FindAsync(Guid key, ISpoExecutionContext context, CancellationToken ct) =>
+        (await service.RowsAsync(context.UserId, ct)).Where(row => row.Id == key).Select(CreateRow).SingleOrDefault();
+
+    private static ReportRow CreateRow((Guid Id, string Name, decimal Total) data)
+    {
+        var row = (ReportRow)ReportRow.SpoMetadata.CreateInstance!();
+        (row.Id, row.Name, row.Total) = data;
+        return row;
+    }
 }
 
 var model = new SpoModelBuilder().AddModule<ShopModule>().AddNonPersistentSource(new ReportRowSource(service)).Build(provider);

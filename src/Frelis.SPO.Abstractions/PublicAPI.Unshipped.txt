@@ -1189,6 +1189,11 @@ Frelis.SPO.Abstractions.Metadata.ProtectionMetadata.RetentionFrom.get -> string?
 Frelis.SPO.Abstractions.Metadata.ProtectionMetadata.RetentionFromField.get -> int?
 Frelis.SPO.Abstractions.Metadata.SpoExportExcludeAttribute
 Frelis.SPO.Abstractions.Metadata.SpoExportExcludeAttribute.SpoExportExcludeAttribute() -> void
+Frelis.SPO.Abstractions.Metadata.SpoSecretAttribute
+Frelis.SPO.Abstractions.Metadata.SpoSecretAttribute.SpoSecretAttribute() -> void
+Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute
+Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute.SpoSecretFieldExemptionAttribute(string! reason) -> void
+Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute.Reason.get -> string!
 Frelis.SPO.Abstractions.Metadata.SpoGdprAttribute.ExportExclude.get -> bool
 Frelis.SPO.Abstractions.Metadata.SpoGdprAttribute.ExportExclude.set -> void
 Frelis.SPO.Abstractions.Metadata.SpoGdprAttribute.LegalBasis.get -> Frelis.SPO.Abstractions.Metadata.SpoLegalBasis

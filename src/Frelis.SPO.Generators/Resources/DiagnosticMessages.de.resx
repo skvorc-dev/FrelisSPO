@@ -863,7 +863,7 @@
     <value>Exportausschluss am falschen Ort</value>
   </data>
   <data name="SPO0179_Message" xml:space="preserve">
-    <value>'{0}.{1}' trägt [SpoExportExclude], das an ein einfaches persistentes Feld einer Datensubjekt-Klasse gehört; ein [SpoGdpr]-Feld nutzt ExportExclude = true, und vertrauliche Daten werden nie exportiert</value>
+    <value>'{0}.{1}' trägt [SpoExportExclude], das an ein einfaches persistentes Feld einer Datensubjekt-Klasse, einer wiederverwendbaren Basisklasse, einer sicherheitsrelevanten oder davon abgeleiteten Klasse oder einem mit [SpoSecret] markierten Feld gehört; ein [SpoGdpr]-Feld nutzt ExportExclude = true, und vertrauliche Daten werden nie exportiert</value>
   </data>
   <data name="SPO0120_Title" xml:space="preserve">
     <value>Eine nicht persistente Klasse hat eine Speichereinstellung</value>
@@ -1194,5 +1194,11 @@
   </data>
   <data name="SPO0200_Message" xml:space="preserve">
     <value>Der Standard für '{0}' benötigt eine persistente Instanzeigenschaft mit SpoField.</value>
+  </data>
+  <data name="SPO0201_Title" xml:space="preserve">
+    <value>Geheimem Feld fehlen Ausschlüsse oder eine Ausnahme</value>
+  </data>
+  <data name="SPO0201_Message" xml:space="preserve">
+    <value>'{0}.{1}' erfordert [SpoExportExclude] und [SpoAuditExclude] oder [SpoSecretFieldExemption] mit einer nicht leeren Begründung</value>
   </data>
 </root>

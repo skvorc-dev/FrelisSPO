@@ -863,7 +863,7 @@
     <value>Export exclusion in the wrong place</value>
   </data>
   <data name="SPO0179_Message" xml:space="preserve">
-    <value>'{0}.{1}' carries [SpoExportExclude], which belongs on a plain persistent field of a data-subject class; a [SpoGdpr] field uses ExportExclude = true and confidential data is never exported</value>
+    <value>'{0}.{1}' carries [SpoExportExclude], which belongs on a plain persistent field of a data-subject class, a reusable base class, a security-relevant class or its derived classes, or a field marked [SpoSecret]; a [SpoGdpr] field uses ExportExclude = true and confidential data is never exported</value>
   </data>
   <data name="SPO0120_Title" xml:space="preserve">
     <value>A non-persistent class has a storage setting</value>
@@ -1194,5 +1194,11 @@
   </data>
   <data name="SPO0200_Message" xml:space="preserve">
     <value>The default on '{0}' requires a persistent instance property marked with SpoField.</value>
+  </data>
+  <data name="SPO0201_Title" xml:space="preserve">
+    <value>Secret field lacks exclusions or exemption</value>
+  </data>
+  <data name="SPO0201_Message" xml:space="preserve">
+    <value>'{0}.{1}' requires [SpoExportExclude] and [SpoAuditExclude] or [SpoSecretFieldExemption] with a non-empty reason</value>
   </data>
 </root>

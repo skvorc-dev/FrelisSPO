@@ -1,4 +1,5 @@
 using System.Globalization;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
@@ -405,6 +406,8 @@ internal sealed class EntityInfo
             Collation = member.Collation,
             CollationIgnoresCase = member.CollationIgnoresCase,
             EnumFormat = member.EnumFormat,
+            ExportExclude = owner.ExportExclude || member.ExportExclude,
+            AuditTreatment = owner.AuditTreatment == SpoAuditTreatment.Exclude ? owner.AuditTreatment : member.AuditTreatment,
         };
     }
 

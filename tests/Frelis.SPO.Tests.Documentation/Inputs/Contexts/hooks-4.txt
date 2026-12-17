@@ -1,0 +1,15 @@
+
+public class HookedInvoice : SPOBaseObject
+{
+    public string Number { get; set; } = "";
+    private void Notify(string number) { }
+    // block current
+}
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+
+    }
+}

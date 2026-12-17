@@ -1,0 +1,11 @@
+
+
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+var row = new { Id = SpoViewKey.Of(3, "north") };
+// block current
+    }
+}

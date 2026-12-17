@@ -30,6 +30,19 @@ The tested subset runs on SQLite and PostgreSQL (see [PostgreSQL](site/postgresq
 ## A first look
 
 ```csharp
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Provider.SQLite;
+
+var definition = new SpoModelBuilder().AddModule<InvoiceModule>().Define();
+await using var factory = SpoDataLayers.Create(d => d.Default(definition, o => o.UseSqlite("Data Source=invoices.db")));
+using var space = factory.CreateObjectSpace();                 // one factory per application
+var invoice = space.CreateObject<Invoice>();
+invoice.Number = "2026-001";
+space.CommitChanges();                                         // or await CommitChangesAsync()
+
 [SpoEntity("0193a5c2-7e41-7b3c-9f1e-2d4c8a6b1e05")]
 public partial class Invoice : SPOBaseObject                  // one base class, one entity model
 {
@@ -53,12 +66,10 @@ public partial class Invoice : SPOBaseObject                  // one base class,
     protected override void AfterConstruction() => Total = 0m; // lifecycle hooks
 }
 
-var definition = new SpoModelBuilder().AddModule<InvoiceModule>().Define();
-await using var factory = SpoDataLayers.Create(d => d.Default(definition, o => o.UseSqlite(connectionString)));
-using var space = factory.CreateObjectSpace();                 // one factory per application
-var invoice = space.CreateObject<Invoice>();
-invoice.Number = "2026-001";
-space.CommitChanges();                                         // or await CommitChangesAsync()
+public sealed class InvoiceModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Invoice.SpoMetadata];
+}
 ```
 
 Data layers, configuration from `appsettings.json` and the generic host are experimental

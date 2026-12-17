@@ -32,6 +32,7 @@
     <Project Path="tests/Frelis.SPO.Tests.PostgreSQL/Frelis.SPO.Tests.PostgreSQL.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.SqlServer/Frelis.SPO.Tests.SqlServer.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Generators/Frelis.SPO.Tests.Generators.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Documentation/Frelis.SPO.Tests.Documentation.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Security/Frelis.SPO.Tests.Security.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Hosting/Frelis.SPO.Tests.Hosting.csproj" />
   </Folder>

@@ -1,0 +1,388 @@
+namespace DocsExamples;
+
+public enum InvoiceStatus { Draft, Open, Paid, Expired, Overdue }
+public enum OrderStatus { Open, Closed, Draft, Paid }
+
+[SpoEntity("f0113dbe-791a-5c5b-a81f-887183de789e")]
+public partial class Account : SPOBaseObject
+{
+    [SpoField(101)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(1)] public decimal Balance { get => field; set => SetPropertyValue(nameof(Balance), ref field, value); }
+    [SpoField(2)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+}
+
+[SpoEntity("01940b17-0b83-5219-aacb-bc118aaa89d5")]
+public partial class AuditNote : SPOBaseObject
+{
+    [SpoField(101)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(1)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
+    [SpoField(2)] public string Description { get => field; set => SetPropertyValue(nameof(Description), ref field, value); } = "";
+}
+
+[SpoEntity("8628dc5e-0a95-5f8b-9b39-8c1feca14972")]
+public partial class Category : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("32ae8c48-658d-5865-907d-633969a17f01")]
+public partial class Country : SPOBaseObject
+{
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    public Region Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = null!;
+}
+
+[SpoEntity("f7d3cc90-a0ed-5415-805b-12e5c53756b7")]
+public partial class Customer : SPOBaseObject
+{
+    [SpoField(101)] public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+    [SpoField(102)] public Guid? PreferredShipper { get => field; set => SetPropertyValue(nameof(PreferredShipper), ref field, value); }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(3)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    public Country Country { get => field; set => SetPropertyValue(nameof(Country), ref field, value); } = null!;
+    [SpoField(5)] public decimal Credit { get => field; set => SetPropertyValue(nameof(Credit), ref field, value); }
+    [SpoField(6)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
+    public SpoCollection<Order> Orders => GetCollection<Order>(nameof(Orders));
+}
+
+[SpoEntity("1cd6a23b-b936-5a4f-bedc-35d582ebd5c1")]
+public partial class Invoice : SPOBaseObject
+{
+    [SpoField(101)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
+    [SpoField(102)] public bool IsArchived { get => field; set => SetPropertyValue(nameof(IsArchived), ref field, value); }
+    [SpoField(103)] public Guid OrderId { get => field; set => SetPropertyValue(nameof(OrderId), ref field, value); }
+    [SpoField(104)] public Guid CustomerId { get => field; set => SetPropertyValue(nameof(CustomerId), ref field, value); }
+    [SpoField(105)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
+    [SpoField(2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(4)] public decimal UnitCost { get => field; set => SetPropertyValue(nameof(UnitCost), ref field, value); }
+    [SpoField(5)] public bool Open { get => field; set => SetPropertyValue(nameof(Open), ref field, value); }
+    [SpoField(6)] public bool Paid { get => field; set => SetPropertyValue(nameof(Paid), ref field, value); }
+    [SpoField(7)] public DateOnly Date { get => field; set => SetPropertyValue(nameof(Date), ref field, value); }
+    [SpoField(8)] public DateOnly DueDate { get => field; set => SetPropertyValue(nameof(DueDate), ref field, value); }
+    [SpoField(9)] public string OwnerUserId { get => field; set => SetPropertyValue(nameof(OwnerUserId), ref field, value); } = "";
+    public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
+    [SpoField(11)] public InvoiceStatus Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+}
+
+[SpoEntity("c0feafd9-c80c-5023-96ee-8051bf5b4245")]
+public partial class InvoiceLine : SPOBaseObject
+{
+    public Invoice Invoice { get => field; set => SetPropertyValue(nameof(Invoice), ref field, value); } = null!;
+    [SpoField(1)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(2)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(3)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+    [SpoField(4)] public string Description { get => field; set => SetPropertyValue(nameof(Description), ref field, value); } = "";
+}
+
+[SpoEntity("41099d67-f5f4-5bb6-a0c4-6b4657400c88")]
+public partial class Item : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+}
+
+[SpoEntity("4af59b30-d005-5901-885e-c0a85916c149")]
+public partial class LogLine : SPOBaseObject
+{
+    [SpoField(101)] public DateTime At { get => field; set => SetPropertyValue(nameof(At), ref field, value); }
+    [SpoField(1)] public string Text { get => field; set => SetPropertyValue(nameof(Text), ref field, value); } = "";
+    [SpoField(2)] public string Message { get => field; set => SetPropertyValue(nameof(Message), ref field, value); } = "";
+}
+
+[SpoEntity("4320c896-c292-5964-a4e4-34575575f83e")]
+public partial class Order : SPOBaseObject
+{
+    [SpoField(101)] public DateTime OrderedAt { get => field; set => SetPropertyValue(nameof(OrderedAt), ref field, value); }
+    [SpoField(102)] public DateTime Placed { get => field; set => SetPropertyValue(nameof(Placed), ref field, value); }
+    [SpoField(103)] public int Units { get => field; set => SetPropertyValue(nameof(Units), ref field, value); }
+    public SpoCollection<Tag> Tags => GetCollection<Tag>(nameof(Tags));
+    [SpoField(1)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(3)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(4)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(5)] public int Tier { get => field; set => SetPropertyValue(nameof(Tier), ref field, value); }
+    [SpoField(6)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
+    [SpoField(8)] public Guid CustomerId { get => field; set => SetPropertyValue(nameof(CustomerId), ref field, value); }
+    [SpoField(9)] public OrderStatus Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
+    public SpoCollection<OrderLine> Lines => GetCollection<OrderLine>(nameof(Lines));
+}
+
+[SpoEntity("cd4c960d-c7da-5ba5-8677-d9bfe47624c6")]
+public partial class OrderLine : SPOBaseObject
+{
+    public OrderLine() { }
+    public OrderLine(int number, string? customerName) => Name = customerName ?? "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public decimal Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+    [SpoField(3)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+    [SpoField(4)] public int Units { get => field; set => SetPropertyValue(nameof(Units), ref field, value); }
+    public Order Order { get => field; set => SetPropertyValue(nameof(Order), ref field, value); } = null!;
+}
+
+[SpoEntity("4fb57e87-8e5b-5657-9871-7e2dd966a150")]
+public partial class Owner : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    public SpoCollection<Item> Items => GetCollection<Item>(nameof(Items));
+}
+
+[SpoEntity("6278c8a7-cd69-510a-b30b-0e9198a3d150")]
+public partial class Person : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string DisplayName { get => field; set => SetPropertyValue(nameof(DisplayName), ref field, value); } = "";
+    [SpoField(3)] public string FirstName { get => field; set => SetPropertyValue(nameof(FirstName), ref field, value); } = "";
+    [SpoField(4)] public string LastName { get => field; set => SetPropertyValue(nameof(LastName), ref field, value); } = "";
+}
+
+[SpoEntity("db114ef5-d0a8-5085-8b79-70f0032bcecd")]
+public partial class Product : SPOBaseObject
+{
+    [SpoField(101)] public Tier Level { get => field; set => SetPropertyValue(nameof(Level), ref field, value); }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(2)] public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+    [SpoField(3)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(4)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
+    [SpoField(5)] public int? Rating { get => field; set => SetPropertyValue(nameof(Rating), ref field, value); }
+    [SpoField(6)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
+    [SpoField(7)] public DateTime SeenAt { get => field; set => SetPropertyValue(nameof(SeenAt), ref field, value); }
+    public UnitOfMeasure UnitOfMeasure { get => field; set => SetPropertyValue(nameof(UnitOfMeasure), ref field, value); } = null!;
+}
+
+[SpoEntity("62e52806-4f4c-5cd0-affe-48b40514e16c")]
+public partial class Region : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoNonPersistent]
+public partial class ReportRow : SPOLiteObject<Guid>
+{
+    [SpoField(1)] public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("016d5372-517b-5c3a-8d15-996d4d7708ef")]
+public partial class Sale : SPOBaseObject
+{
+    [SpoField(1)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(2)] public int Qty { get => field; set => SetPropertyValue(nameof(Qty), ref field, value); }
+    [SpoField(3)] public DateOnly Due { get => field; set => SetPropertyValue(nameof(Due), ref field, value); }
+}
+
+[SpoEntity("30a5aa04-0043-5bf1-9661-4f5fc4fb4d21")]
+public partial class Shipment : SPOBaseObject
+{
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    public Shipper Shipper { get => field; set => SetPropertyValue(nameof(Shipper), ref field, value); } = null!;
+}
+
+[SpoEntity("bba33a7c-993d-57bb-bc86-c53b0f314337")]
+public partial class Shipper : SPOBaseObject
+{
+    [SpoField(101)] public string Carrier { get => field; set => SetPropertyValue(nameof(Carrier), ref field, value); } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("66d926ec-d7df-5c10-a584-8515d647d717")]
+public partial class Stock : SPOBaseObject
+{
+    [SpoField(1)] public int Reserved { get => field; set => SetPropertyValue(nameof(Reserved), ref field, value); }
+    [SpoField(2)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+}
+
+[SpoEntity("e87b4247-1c4a-5f04-8a0a-1a0c131ffdee")]
+public partial class StockItem : SPOBaseObject
+{
+    [SpoField(1)] public int Available { get => field; set => SetPropertyValue(nameof(Available), ref field, value); }
+    [SpoField(2)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+    [SpoField(3)] public int Stock { get => field; set => SetPropertyValue(nameof(Stock), ref field, value); }
+    [SpoField(4)] public int Reserved { get => field; set => SetPropertyValue(nameof(Reserved), ref field, value); }
+}
+
+[SpoEntity("44196f96-2065-5fb3-89c2-9b47711b1436")]
+public partial class UnitOfMeasure : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("67e1162c-c9e5-56b8-9aac-9f9015d1bc47")]
+public partial class User : SPOBaseObject
+{
+    [SpoField(1)] public string Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); } = "";
+    [SpoField(2)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoField(3)] public string DisplayName { get => field; set => SetPropertyValue(nameof(DisplayName), ref field, value); } = "";
+    [SpoField(4)] public string FirstName { get => field; set => SetPropertyValue(nameof(FirstName), ref field, value); } = "";
+    [SpoField(5)] public string LastName { get => field; set => SetPropertyValue(nameof(LastName), ref field, value); } = "";
+}
+
+[SpoEntity("d6c10b6c-73d8-53cd-b63a-433c6941a793")]
+public partial class ValueRecord : SPOBaseObject
+{
+    [SpoField(101)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("aa6e1481-7f43-560c-9b40-0325c2fe47a0")]
+public partial class Word : SPOBaseObject
+{
+    [SpoField(1)] public string Code { get => field; set => SetPropertyValue(nameof(Code), ref field, value); } = "";
+    [SpoField(2)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(3)] public string Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); } = "";
+}
+
+[SpoEntity("7b733411-6d5d-5d84-a3e2-2f546e135ee6")]
+public partial class CtCode : SPOLiteObject<string>
+{
+    [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
+}
+
+public sealed class AppModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Customer.SpoMetadata, Order.SpoMetadata];
+}
+
+public sealed class ArchiveModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Person.SpoMetadata];
+}
+
+public sealed class BaseColumnModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Invoice.SpoMetadata];
+}
+
+public sealed class BillingModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Invoice.SpoMetadata, Customer.SpoMetadata];
+}
+
+public sealed class CrmModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Customer.SpoMetadata];
+}
+
+public sealed class CustomerModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Customer.SpoMetadata];
+}
+
+public sealed class InvoiceModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Invoice.SpoMetadata];
+}
+
+public sealed class SalesModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Invoice.SpoMetadata];
+}
+
+public sealed class ShipmentModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Shipment.SpoMetadata, Shipper.SpoMetadata];
+}
+
+public sealed class ShopModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Customer.SpoMetadata, Order.SpoMetadata];
+}
+
+public sealed class TModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Customer.SpoMetadata];
+}
+
+public sealed class TenantCatalog
+{
+    public SpoProviderSettings SettingsOf(string tenant) => throw new NotImplementedException();
+}
+public interface IReportService
+{
+    Task<IReadOnlyList<(Guid Id, string Name, decimal Total)>> RowsAsync(string? userId, CancellationToken cancellationToken);
+}
+public sealed class ProductCard
+{
+    public SpoImage Photo { get; set; } = null!;
+    public string Title { get; init; } = "";
+    public int? Rating { get; init; }
+}
+
+[SpoEntity("a5a0cbb3-e019-5181-80f1-6f6040c00f73")]
+public partial class Tag : SPOBaseObject
+{
+    [SpoField(2)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("b4298119-a978-530d-99a7-2a7c0986032b")]
+public partial class Project : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("ee5f8d8e-abb6-5ccc-8673-ee0e7ae1eb52")]
+public partial class Member : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("353e48e9-b073-5c6f-8a1b-e4c4aab817d9")]
+public partial class Partner : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("6dfc8302-420e-5935-a0f7-39955e473bf6")]
+public partial class ImportedOrder : SPOLiteObject<string>
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("70eb3273-73f5-5777-a362-0eb00361bebb")]
+public partial class ImportedLine : SPOLiteObject<string>
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+public enum OrderState { Draft, Open, Closed }
+public enum Tier { Basic, Premium }
+public sealed record ProductRow(string Name, int Qty);
+public sealed record RegionTotals(string Region, int Tier, int Count, decimal Total, DateTime Placed);
+public sealed record OrderLimits(string UserId);
+public sealed class OptionalPartFailed : Exception { }
+public interface MyExecutionContext : ISpoExecutionContext { }
+public sealed class PermissionStore
+{
+    public Task<HashSet<string>> ForUserAsync(string id, IReadOnlyList<Guid> companies, CancellationToken cancellationToken) => throw new NotImplementedException();
+}
+public sealed class MySink : ISpoServerChangeSink
+{
+    public void ServerChanged(SpoServerChanges changes) { }
+}
+public sealed class RegionQueryFilter : ISpoQueryFilter
+{
+    public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) => null;
+}
+public sealed class OrderWriteGate : ISpoWriteGate
+{
+    public SpoGateResult Check(SpoChangeEntry entry, ISpoExecutionContext context) => throw new NotImplementedException();
+}
+public sealed class PayrollFieldAccess : ISpoFieldAccess
+{
+    public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) => throw new NotImplementedException();
+}
+public sealed class PolicyCacheInvalidator : ISpoSecurityChangeSink
+{
+    public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types) { }
+}
+
+public static class ExistingCode
+{
+    public static void InsertOrder(SqliteConnection connection, SqliteTransaction transaction, Order order) { }
+}

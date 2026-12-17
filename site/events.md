@@ -16,7 +16,7 @@ space.ObjectSaving += (_, e) =>
     if (e.Object is Invoice { Total: < 0 })
         e.Reject("invoice.total.negative", "The total cannot be negative.", nameof(Invoice.Total));
 };
-space.Committed += (_, e) => log.Info($"{e.Inserted.Count} inserted, {e.Updated.Count} updated, {e.Deleted.Count} deleted");
+space.Committed += (_, e) => log.LogInformation("{Inserted} inserted, {Updated} updated, {Deleted} deleted", e.Inserted.Count, e.Updated.Count, e.Deleted.Count);
 ```
 
 Rules for all events:

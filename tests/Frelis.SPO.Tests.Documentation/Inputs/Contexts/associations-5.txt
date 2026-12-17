@@ -1,0 +1,6 @@
+[SpoEntity("2fbe417e-b05f-4bdb-b6e5-0eb283ef2c89")]
+internal partial class Category : SPOBaseObject
+{
+
+// block current
+}

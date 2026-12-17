@@ -119,6 +119,10 @@ await targetSpace.CommitChangesAsync(cancellationToken);
 
 The target commit protects the copy's name and content with the target subject's key. [Files and images](../site/files.md#encrypted-content)
 
+### Security-field declarations
+
+Application entities deriving from built-in `SpoUser` inherit the internal stamp's export and audit exclusions. Persistent security fields with secret names, and fields explicitly marked `[SpoSecret]`, are checked at build time. Exclusions on a complex value property apply to all its stored member columns. See [Secret-field exclusions](../site/security.md#secret-field-exclusions) for the annotation requirements and reviewed exemptions.
+
 ### What it does not show yet
 
 - Hard delete of an `SPOBaseObject` entity. `Delete` on this entity is a soft delete. The real `DELETE` of an `SPOLiteObject<TKey>` entity is not shown.

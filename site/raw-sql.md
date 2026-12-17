@@ -22,27 +22,14 @@ Raw SQL is an explicit trust boundary: **the SQL text is yours, every value is a
 - Identifiers enter SQL only via `SpoSql.Identifier(name)`, `SpoSql.Table<T>()` and `SpoSql.Column<T>(x => x.Prop)`.
 - **Build-time analyzer (`SPO0077`):** `RawSqlStringAnalyzer` warns whenever a `string` SQL argument to `SqlQuery` is built by string concatenation with a non-constant, `string.Format`, `string.Concat`, or an interpolated string converted to `string`.
 
-### Three wrong examples and their right forms
+### Binding values, identifiers and lists
+
+Use the interpolated overload for input values, `SpoSql.Identifier` or model metadata for names, and a collection hole for a list. The equivalent plain-string forms that concatenate input produce `SPO0077`.
 
 ```csharp
-// WRONG 1: interpolating into a plain string (warns SPO0077; SQL injection!)
-string sql = $"SELECT \"Id\" FROM \"Order\" WHERE \"Code\" = '{code}'";
-var bad1 = space.SqlQuery<int>(sql, SpoSqlParameters.Empty).ToList();
-
-// RIGHT 1: pass the interpolated string directly to SqlQuery<T>
-var ok1 = space.SqlQuery<int>($"SELECT {SpoSql.Column<Order>(o => o.Id)} FROM {SpoSql.Table<Order>()} WHERE {SpoSql.Column<Order>(o => o.Code)} = {code}").ToList();
-
-// WRONG 2: concatenating a dynamic table or column name (warns SPO0077)
-var bad2 = space.SqlQuery<int>("SELECT \"" + col + "\" FROM \"Order\"", SpoSqlParameters.Empty).ToList();
-
-// RIGHT 2: validated identifier via SpoSql.Identifier or model metadata
-var ok2 = space.SqlQuery<int>($"SELECT {SpoSql.Identifier(col)} FROM {SpoSql.Table<Order>()}").ToList();
-
-// WRONG 3: building an IN (...) list by string.Join (warns SPO0077)
-var bad3 = space.SqlQuery<int>("SELECT \"Id\" FROM \"Order\" WHERE \"Id\" IN (" + string.Join(",", ids) + ")", SpoSqlParameters.Empty).ToList();
-
-// RIGHT 3: pass the collection directly as an interpolated hole
-var ok3 = space.SqlQuery<int>($"SELECT {SpoSql.Column<Order>(o => o.Id)} FROM {SpoSql.Table<Order>()} WHERE {SpoSql.Column<Order>(o => o.Id)} IN ({ids})").ToList();
+var byCode = space.SqlQuery<int>($"SELECT {SpoSql.Column<Order>(o => o.Id)} FROM {SpoSql.Table<Order>()} WHERE {SpoSql.Column<Order>(o => o.Code)} = {code}").ToList();
+var values = space.SqlQuery<int>($"SELECT {SpoSql.Identifier(col)} FROM {SpoSql.Table<Order>()}").ToList();
+var matching = space.SqlQuery<int>($"SELECT {SpoSql.Column<Order>(o => o.Id)} FROM {SpoSql.Table<Order>()} WHERE {SpoSql.Column<Order>(o => o.Id)} IN ({ids})").ToList();
 ```
 
 ## Result types (`[SpoSqlResult]`) and scalars

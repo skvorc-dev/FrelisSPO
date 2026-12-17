@@ -1,0 +1,90 @@
+internal abstract class ExampleContext
+{
+    protected ISpoObjectSpace space = null!;
+    protected ISpoObjectSpace anotherSpace = null!;
+    protected ISpoObjectSpace check = null!;
+    protected ISpoObjectSpace child = null!;
+    protected ISpoObjectSpace system = null!;
+    protected ISpoObjectSpaceFactory factory = null!;
+    protected SpoModel model = null!;
+    protected SpoModelDefinition definition = null!;
+    protected SpoModelBuilder builder = null!;
+    protected SpoDataLayersBuilder d = null!;
+    protected SpoDataLayerOptions options = null!;
+    protected ISpoProvider provider = null!;
+    protected SpoSchemaMode mode = SpoSchemaMode.CreateOrCheck;
+    protected SpoMigrationBuilder m = null!;
+    protected SpoNamingConvention convention;
+    protected IReadOnlyList<SpoMigrationRegistration> migrations = [];
+    protected NpgsqlDataSource dataSource = null!;
+    protected NpgsqlDataSource archiveSource = null!;
+    protected IServiceCollection services = null!;
+    protected IConfiguration configuration = null!;
+    protected ISpoSecurity security = null!;
+    protected ISpoExecutionContext context = null!;
+    protected Microsoft.AspNetCore.Http.HttpContext httpContext = null!;
+    protected ClaimsPrincipal principal = null!;
+    protected DocsExamples.TenantCatalog catalog = null!;
+    protected DocsExamples.IReportService service = null!;
+    protected DocsExamples.Customer customer = null!;
+    protected DocsExamples.Customer other = null!;
+    protected DocsExamples.Order order = null!;
+    protected DocsExamples.Invoice invoice = null!;
+    protected DocsExamples.InvoiceLine line = null!;
+    protected DocsExamples.Product product = null!;
+    protected DocsExamples.ProductCard card = null!;
+    protected IQueryable<DocsExamples.Order> orders = null!;
+    protected IQueryable<DocsExamples.Product> selected = null!;
+    protected IQueryable<DocsExamples.Product> query = null!;
+    protected CancellationToken cancellationToken;
+    protected CancellationToken ct;
+    protected DateOnly today;
+    protected DateOnly cutoff;
+    protected DateTime retentionCutoff;
+    protected DateTime when;
+    protected Type entityType = typeof(DocsExamples.Invoice);
+    protected Guid tenantId;
+    protected Guid tenantA;
+    protected Guid tenantB;
+    protected Guid invoiceId;
+    protected Guid remove;
+    protected Guid companyId;
+    protected Guid companyA;
+    protected Guid companyB;
+    protected Guid userId;
+    protected Guid userKey;
+    protected Guid securityStamp;
+    protected Guid customerId;
+    protected Guid id;
+    protected Guid adaId;
+    protected Guid clash;
+    protected Guid keep;
+    protected Guid storedFromSql;
+    protected Guid[] ids = [];
+    protected Stream stream = null!;
+    protected Stream destination = null!;
+    protected string _path = "sample.db";
+    protected string connectionString = "Data Source=doc-example.db";
+    protected string mainConnectionString = "";
+    protected string emptyDatabaseConnectionString = "";
+    protected string baselineSnapshot = "";
+    protected string nextDisplayNumber = "";
+    protected string code = "";
+    protected string col = "";
+    protected string text = "";
+    protected string newStatus = "";
+    protected DocsExamples.InvoiceStatus status;
+    protected Microsoft.Extensions.Logging.ILogger log = null!;
+
+    protected static IEnumerable<string> Names(IEnumerable<DocsExamples.Product> rows) => rows.Select(product => product.Name);
+    protected static void Show(params object?[] values) => Console.WriteLine(string.Join(", ", values));
+    protected static void ShowError(string message) => Console.Error.WriteLine(message);
+    protected static void Log(string message) => Console.WriteLine(message);
+    protected static void Notify(object? value) => Console.WriteLine(value);
+    protected static void Export(object? row) => Console.WriteLine(row);
+    protected static void ConfirmRemoval(object? row) => Console.WriteLine(row);
+    protected static void Validate(object? row) { }
+    protected static void SaveTheOrder(ISpoObjectSpace space) { }
+    protected static void SaveTheOptionalPart(ISpoObjectSpace space) { }
+    protected static void Refresh(IEnumerable<SPOLiteObject> updated) { }
+}

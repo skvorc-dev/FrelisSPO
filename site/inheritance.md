@@ -10,25 +10,25 @@ A persistent class may derive from another persistent class. The attribute `[Spo
 ## Declare a hierarchy
 
 ```csharp
-[SpoEntity("…")]                                              // the root: one table with a type column
+[SpoEntity("c6eb6cdf-d5c1-5dc5-84b3-3c5f47227bbf")]                                              // the root: one table with a type column
 public abstract partial class HqDocument : SPOBaseObject
 {
     [SpoField(1), SpoMaxLength(40)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";
 }
 
-[SpoEntity("…"), SpoMapInheritance(SpoInheritance.ParentTable)]   // Total is a column of the document table
+[SpoEntity("d77dbb94-5098-5ce0-a3e7-9b5ffb3a8a34"), SpoMapInheritance(SpoInheritance.ParentTable)]   // Total is a column of the document table
 public sealed partial class HqInvoice : HqDocument
 {
     [SpoField(2)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
-[SpoEntity("…"), SpoMapInheritance(SpoInheritance.OwnTable)]      // Reason is a column of the table HqCreditNote
+[SpoEntity("ba1dfcae-9249-5935-b502-f1de8b58139f"), SpoMapInheritance(SpoInheritance.OwnTable)]      // Reason is a column of the table HqCreditNote
 public partial class HqCreditNote : HqDocument
 {
     [SpoField(3), SpoMaxLength(40)] public string Reason { get => field; set => SetPropertyValue(nameof(Reason), ref field, value); } = "";
 }
 
-[SpoEntity("…"), SpoMapInheritance(SpoInheritance.ParentTable)]   // Share goes to the nearest ancestor with a table: HqCreditNote
+[SpoEntity("0f069091-24cd-5044-9b01-c2158236cd64"), SpoMapInheritance(SpoInheritance.ParentTable)]   // Share goes to the nearest ancestor with a table: HqCreditNote
 public sealed partial class HqPartialCredit : HqCreditNote
 {
     [SpoField(4)] public int Share { get => field; set => SetPropertyValue(nameof(Share), ref field, value); }

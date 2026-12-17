@@ -32,7 +32,10 @@ public partial class Customer : SPOBaseObject
 [SpoEntity("3c0a1f7e-5b2d-4e8a-9f61-7d2c4b8e0a16")]
 public partial class Order : SPOBaseObject
 {
-    [SpoField(1), SpoAssociation("Order-Customer")] public Customer Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); } = null!;
+    private Customer customer = null!;
+
+    [SpoField(1), SpoAssociation("Order-Customer")]
+    public Customer Customer { get => customer; set => SetPropertyValue(nameof(Customer), ref customer, value); }
 
     [SpoKeyOf(nameof(Customer))] public partial Guid CustomerId { get; }
 }
@@ -109,7 +112,10 @@ second reference. Source: `ReferenceColumnTests.AOneToOneReferenceAllowsOneRowPe
 A class may hold both ends of an association with itself: `Parent` and `Children` under one name.
 
 ```csharp
-[SpoField(2), SpoAssociation("Category-Tree")] public Category? Parent { get => field; set => SetPropertyValue(nameof(Parent), ref field, value); }
+private Category? parent;
+
+[SpoField(2), SpoAssociation("Category-Tree")]
+public Category? Parent { get => parent; set => SetPropertyValue(nameof(Parent), ref parent, value); }
 
 [SpoAssociation("Category-Tree")] public partial SpoCollection<Category> Children { get; }
 ```
@@ -119,11 +125,13 @@ A class may hold both ends of an association with itself: `Parent` and `Children
 Two collections with one association name, one on each class. There is no reference property and no link class.
 
 ```csharp
+[SpoEntity("54971faa-f4d9-4bf3-b6e0-358dd3ed229b")]
 public partial class Post : SPOBaseObject
 {
     [SpoAssociation("Post-Tags")] public partial SpoCollection<Tag> Tags { get; }
 }
 
+[SpoEntity("069118fb-01f3-4981-abfa-15c22b02321b")]
 public partial class Tag : SPOBaseObject
 {
     [SpoAssociation("Post-Tags")] public partial SpoCollection<Post> Posts { get; }

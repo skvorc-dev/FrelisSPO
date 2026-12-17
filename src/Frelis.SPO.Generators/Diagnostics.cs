@@ -201,6 +201,8 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor ColumnDefaultPlacement = Error("SPO0200");
 
+    public static readonly DiagnosticDescriptor SecretFieldExclusions = Error("SPO0201");
+
     public static readonly DiagnosticDescriptor ExistingViewIdentifier = Error("SPO1003");
 
     public static readonly DiagnosticDescriptor ViewDefinition = Error("SPO0102");

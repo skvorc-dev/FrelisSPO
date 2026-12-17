@@ -76,6 +76,23 @@ public sealed class RetentionDiagnosticTests
         }
     }
 
+    [Fact]
+    public void APlainSecurityFieldCanDeclareAnExportExclusionForDerivedSubjects()
+    {
+        var run = GeneratorHarness.Run(Usings + $$"""
+            [SpoEntity("{{Id(1)}}"), SpoSecurityRelevant]
+            public partial class Account : SPOBaseObject
+            {
+                [SpoField(1), SpoExportExclude, SpoAuditExclude] public Guid Stamp { get => field; set => SetPropertyValue(nameof(Stamp), ref field, value); }
+            }
+            [SpoEntity("{{Id(2)}}"), SpoMapInheritance(SpoInheritance.ParentTable), SpoDataSubject]
+            public sealed partial class Person : Account;
+            """);
+
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Contains(run.GeneratedTrees, tree => tree.ToString().Contains("ExportExclude = true", StringComparison.Ordinal));
+    }
+
     [Theory]
     [MemberData(nameof(Ids))]
     public void EveryErrorHasItsOwnTextInFourLanguages(string id)

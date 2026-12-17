@@ -39,10 +39,10 @@ A boolean `[SpoAlias]` property of the class can stand wherever a condition does
 Supported: `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, comparisons with enum values, `HasValue` / `Value` on nullable columns, and `Contains` over a local list ([below](#lists-with-contains)).
 
 ```csharp
-x => x.Qty < 2 || x.Qty > 6
-x => x.Rating.HasValue && x.Rating.Value == 3
-x => !(x.Qty == 3)
-x => x.Level > Tier.Basic
+space.Query<Product>().Where(x => x.Qty < 2 || x.Qty > 6);
+space.Query<Product>().Where(x => x.Rating.HasValue && x.Rating.Value == 3);
+space.Query<Product>().Where(x => !(x.Qty == 3));
+space.Query<Product>().Where(x => x.Level > Tier.Basic);
 ```
 
 Sources: the `Predicates()` theory in `QueryTests`. `WhereMatchesLinqToObjects` compares each predicate's result with
@@ -284,7 +284,7 @@ foreach (var row in space.Query<Invoice>().OrderBy(i => i.Date).ReadOnly().AsEnu
     Export(row);                                              // one open reader, one object at a time
 
 await foreach (var row in space.Query<Invoice>().AsAsyncEnumerable(cancellationToken))
-    ...
+    Export(row);
 ```
 
 Source: `StreamingTests` (SQLite, PostgreSQL, SQL Server), `SqlServerStreamingTests` (SQL Server). Experimental. All three providers read row by row (SQL Server uses `CommandBehavior.SequentialAccess` on `Stream`/`StreamAsync`).
@@ -300,7 +300,7 @@ Source: `StreamingTests` (SQLite, PostgreSQL, SQL Server), `SqlServerStreamingTe
 
 ```csharp
 foreach (var owner in space.Query<Owner>().Include(o => o.Items).OrderBy(o => o.Name).AsEnumerable())   // chunks of 100
-    ...
+    Export(owner);
 foreach (var owner in space.Query<Owner>().OrderBy(o => o.Name).AsEnumerable(chunkSize: 500))
     space.CommitChanges();                                                                         // allowed: the space is idle
 ```
@@ -395,7 +395,7 @@ Source: `SuppliedAuditTimesTests`, which runs on SQLite and PostgreSQL.
 An entity can set its own switches with `[SpoSoftDelete]` and `[SpoVersioning]`. An entity's own value wins over the model's, and a switch it does not name keeps the model's setting:
 
 ```csharp
-[SpoEntity("...")]
+[SpoEntity("86299092-4390-57b4-964d-1c38d128ef6d")]
 [SpoSoftDelete(false)]   // this entity deletes for real; versioning follows the model
 public partial class Gizmo : SPOBaseObject { }
 ```
@@ -407,7 +407,7 @@ The attributes apply to `SPOObject<TKey>` and `SPOBaseObject` entities; on a lit
 A class can declare a rule that hides rows from every read, under a name:
 
 ```csharp
-[SpoEntity("...")]
+[SpoEntity("feaf96e1-7946-5d3f-a052-7cdcd6b083b3")]
 public partial class Product : SPOObject<int>
 {
     [SpoField(1)] public bool Active { get => field; set => SetPropertyValue(nameof(Active), ref field, value); }
