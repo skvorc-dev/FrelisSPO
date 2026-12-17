@@ -33,7 +33,7 @@ public sealed class DocumentationSnippetTests(ITestOutputHelper output)
         var count = 0;
         foreach (var path in Directory.EnumerateFiles(Pages, "*.md", SearchOption.AllDirectories).Order())
         {
-            var relative = Path.GetRelativePath(Pages, path).Replace(Path.DirectorySeparatorChar, '/');
+            var relative = Path.GetRelativePath(Pages, path);
             var snippets = Extract(File.ReadAllLines(path), relative).ToArray();
             foreach (var snippet in snippets)
             {
@@ -42,7 +42,7 @@ public sealed class DocumentationSnippetTests(ITestOutputHelper output)
                 var source = usings + "\nusing DocsExamples;\n" + context + "\nnamespace Snippet\n{\n" + body + "\n}\n";
                 var diagnostics = Compile($"DocumentationSnippet{count}", source, references, Stream.Null);
                 if (diagnostics.Length != 0)
-                    failures.Add($"{relative}:{snippet.Line} (block {snippet.Ordinal})\n  " + string.Join("\n  ", diagnostics));
+                    failures.Add($"{snippet.Path}:{snippet.Line} (block {snippet.Ordinal})\n  " + string.Join("\n  ", diagnostics));
             }
         }
 
@@ -62,6 +62,30 @@ public sealed class DocumentationSnippetTests(ITestOutputHelper output)
         Assert.Equal("     var count = 1;", snippet.Source);
     }
 
+    [Theory]
+    [InlineData("page.md")]
+    [InlineData("folder\\page.md")]
+    public void WrapsCSharpBlocksInWindowsContextFiles(string relative)
+    {
+        var name = Guid.NewGuid().ToString("N");
+        relative = relative.Replace("page", name, StringComparison.Ordinal);
+        var context = Path.Combine(Inputs, "Contexts", $"{name}-1.txt");
+        File.WriteAllText(context, "class Example\r\n{\r\n    // block current\r\n}\r\n");
+        try
+        {
+            var snippet = Assert.Single(Extract(["```csharp", "int number = 1;", "```"], relative));
+            var result = Wrap(snippet, [snippet]);
+            Assert.Contains("class Example", result, StringComparison.Ordinal);
+            Assert.Contains("int number = 1;", result, StringComparison.Ordinal);
+            Assert.Contains(relative.Replace('\\', '/'), result, StringComparison.Ordinal);
+            Assert.DoesNotContain("// block current", result, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(context);
+        }
+    }
+
     private static string[] Compile(string assembly, string source, IEnumerable<MetadataReference> references, Stream output)
     {
         var tree = CSharpSyntaxTree.ParseText(source, Language, "documentation-context.cs");
@@ -76,6 +100,7 @@ public sealed class DocumentationSnippetTests(ITestOutputHelper output)
 
     private static IEnumerable<Snippet> Extract(string[] lines, string relative)
     {
+        relative = relative.Replace('\\', '/');
         var ordinal = 0;
         for (var index = 0; index < lines.Length; index++)
         {
@@ -108,7 +133,7 @@ public sealed class DocumentationSnippetTests(ITestOutputHelper output)
         var contextFile = Path.Combine(Inputs, "Contexts", $"{Path.GetFileNameWithoutExtension(current.Path)}-{current.Ordinal}.txt");
         if (File.Exists(contextFile))
         {
-            var template = File.ReadAllText(contextFile);
+            var template = File.ReadAllText(contextFile).ReplaceLineEndings("\n");
             Assert.Single(BlockMarker.Matches(template), match => match.Groups["index"].Value == "current");
             return BlockMarker.Replace(template, match =>
             {

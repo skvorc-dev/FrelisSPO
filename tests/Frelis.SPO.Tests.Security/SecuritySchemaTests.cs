@@ -315,6 +315,42 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         Assert.Equal("[excluded]", stampValue.NewValue);
     }
 
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ComplexSecretExclusionsCoverEveryMember(bool checkExport)
+    {
+        var model = new SpoModelBuilder().UseSecurity(o => o.UserType<ExportableUser>()).AddModule<ExportableUserModule>()
+            .UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<ExportableUser>();
+        user.UserName = "complex-export-user";
+        user.RecoverySecret = new SecuritySecretValue("synthetic-field-one", "synthetic-field-two", "synthetic-field-three");
+        await space.CommitChangesAsync();
+
+        if (checkExport)
+        {
+            var export = await space.PersonalData.ExportSubjectAsync<ExportableUser>(new SpoKeyValue(user.Id));
+            using var stream = new MemoryStream();
+            await export.WriteJsonAsync(stream);
+            var json = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+            Assert.Contains("complex-export-user", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("synthetic-", json, StringComparison.Ordinal);
+            Assert.DoesNotContain(nameof(ExportableUser.RecoverySecret), json, StringComparison.Ordinal);
+            return;
+        }
+
+        var entries = await space.Audit.Query().ByEntity<ExportableUser>().IncludeValues().ToListAsync();
+        var members = entries.SelectMany(entry => entry.Values)
+            .Where(value => value.FieldName.StartsWith(nameof(ExportableUser.RecoverySecret) + ".", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(3, members.Length);
+        Assert.All(members, member =>
+        {
+            Assert.Equal(SpoAuditTreatment.Exclude, member.Treatment);
+            Assert.Equal("[excluded]", member.NewValue);
+        });
+    }
+
     [ConformanceFact]
     public void ExternalIdentityWithAUserTypeIsAnActivationErrorInEitherOrder()
     {
