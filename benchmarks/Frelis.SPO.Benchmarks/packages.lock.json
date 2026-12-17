@@ -26,6 +26,12 @@
         "resolved": "2.1.100",
         "contentHash": "zKwgGfxkDIVLGU2WIsl57DwTgj17+fa5v0u2eiVMxU92GXN2fRIn2M8QMGtyGFrPSbVOYKgGFxAxEFL6CB9tTw=="
       },
+      "Meziantou.Analyzer": {
+        "type": "Direct",
+        "requested": "[3.0.357, )",
+        "resolved": "3.0.357",
+        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+      },
       "Microsoft.EntityFrameworkCore.Sqlite": {
         "type": "Direct",
         "requested": "[10.0.16, )",
@@ -40,6 +46,12 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "2.1.14",
           "SQLitePCLRaw.core": "2.1.14"
         }
+      },
+      "Roslynator.Analyzers": {
+        "type": "Direct",
+        "requested": "[5.1.0, )",
+        "resolved": "5.1.0",
+        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
       },
       "BenchmarkDotNet.Annotations": {
         "type": "Transitive",
@@ -379,27 +391,27 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.4.3, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.5, )"
         }
       },
       "frelis.spo.provider.postgresql": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.3, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
           "Npgsql": "[10.0.3, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.3, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )"
         }
       },
       "frelis.spo.provider.sqlserver": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.4.3, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
           "Microsoft.Data.SqlClient": "[7.1.2, )"
         }
       },

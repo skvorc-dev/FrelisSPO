@@ -50,6 +50,8 @@ restored into the build.
 | `System.Threading.RateLimiting` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
 | `Microsoft.CodeAnalysis.CSharp` | 5.0.0 | MIT | build only (source generator with `PrivateAssets="all"`; also the generator test project) |
 | `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 5.6.0 | MIT | build only (enforces public API surface for `src/` projects with `PrivateAssets="all"`) |
+| `Roslynator.Analyzers` | 5.1.0 | Apache-2.0 | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
+| `Meziantou.Analyzer` | 3.0.357 | MIT | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
 | `Microsoft.NET.Test.Sdk` | 18.11.0 | MIT | build/test only |
 | `xunit` | 2.9.3 | Apache-2.0 | build/test only |
 | `xunit.runner.visualstudio` | 4.0.1 | Apache-2.0 | build/test only |
