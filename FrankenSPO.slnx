@@ -17,6 +17,7 @@
     <Project Path="samples/SpoExample.Module/SpoExample.Module.csproj" />
     <Project Path="samples/SpoExample.Console/SpoExample.Console.csproj" />
     <Project Path="samples/SpoExample.Migrate/SpoExample.Migrate.csproj" />
+    <Project Path="samples/SpoExample.Onboarding/SpoExample.Onboarding.csproj" />
     <Project Path="samples/MiddleTier/Server/SpoExample.MiddleTier.Server.csproj" />
     <Project Path="samples/MiddleTier/Client/SpoExample.MiddleTier.Client.csproj" />
   </Folder>

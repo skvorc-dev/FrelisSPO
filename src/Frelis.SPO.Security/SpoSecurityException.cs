@@ -30,7 +30,7 @@ public sealed class SpoSecurityException : Exception
     /// <summary>A company is not one the user may use, or is the empty key (card P1.F14.2).</summary>
     public const string CompanyNotAllowed = "SPO1297";
 
-    /// <summary>A built-in user cannot be given a context: unknown, inactive or a stale security stamp. One code and one message for all three (card P1.F14.2).</summary>
+    /// <summary>A built-in user cannot be given a context: unknown, inactive, locked by an administrator or a stale security stamp. One code and message for every case (card P1.F14.2).</summary>
     public const string ContextRefused = "SPO1298";
 
     /// <summary>The security service is used wrongly: a definition without <c>UseSecurity</c>, a built-in model without an ObjectSpace factory, or the call of the other identity mode (card P1.F14.2).</summary>
@@ -83,6 +83,47 @@ public sealed class SpoSecurityException : Exception
 
     internal static SpoSecurityException PasswordConfiguration() =>
         new(PasswordConfigurationInvalid, SecurityMessages.PasswordConfigurationInvalid);
+
+    /// <summary>The user service needs a local, persistent root ObjectSpace of its security model.</summary>
+    public const string UserServiceSpaceRequired = "SPO1371";
+
+    /// <summary>The user must keep at least one primary sign-in factor.</summary>
+    public const string PrimaryFactorRequired = "SPO1372";
+
+    /// <summary>The external login is invalid or already belongs to another user.</summary>
+    public const string ExternalLoginInvalid = "SPO1373";
+
+    /// <summary>Password sign-in is unavailable for this user.</summary>
+    public const string PasswordLoginUnavailable = "SPO1374";
+
+    /// <summary>The password change was refused.</summary>
+    public const string PasswordChangeRefused = "SPO1375";
+
+    /// <summary>The password does not meet the tenant policy.</summary>
+    public const string PasswordRequirementsNotMet = "SPO1376";
+
+    /// <summary>Password processing is busy.</summary>
+    public const string PasswordServiceBusy = "SPO1377";
+
+    internal static SpoSecurityException UserServiceSpace() => new(UserServiceSpaceRequired, SecurityMessages.UserServiceSpaceRequired);
+
+    internal static SpoSecurityException ManagementDenied() => new(SecurityDataDenied, SecurityMessages.SecurityDataDenied);
+
+    internal static SpoSecurityException NeedAdministrator() => new(AdministratorRequired, SecurityMessages.AdministratorRequired);
+
+    internal static SpoSecurityException WrongCompanyMode() => new(CompanyWithoutCompanyMode, SecurityMessages.CompanyWithoutCompanyMode);
+
+    internal static SpoSecurityException PolicyBelowFloor() => new(PasswordPolicyBelowFloor, SecurityMessages.PasswordPolicyBelowFloor);
+
+    internal static SpoSecurityException LoginInvalid() => new(ExternalLoginInvalid, SecurityMessages.ExternalLoginInvalid);
+
+    internal static SpoSecurityException PasswordModeDenied() => new(PasswordLoginUnavailable, SecurityMessages.PasswordLoginUnavailable);
+
+    internal static SpoSecurityException ChangeRefused() => new(PasswordChangeRefused, SecurityMessages.PasswordChangeRefused);
+
+    internal static SpoSecurityException PolicyDenied() => new(PasswordRequirementsNotMet, SecurityMessages.PasswordRequirementsNotMet);
+
+    internal static SpoSecurityException PasswordBusy() => new(PasswordServiceBusy, SecurityMessages.PasswordServiceBusy);
 
     private SpoSecurityException(string code, string message)
         : base(message)

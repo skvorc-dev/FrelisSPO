@@ -114,4 +114,18 @@ internal static class SecurityMessages
     private static string Get(string name) =>
         Resources.GetString(name, CultureInfo.CurrentUICulture)
         ?? throw new InvalidOperationException($"Missing Security resource '{name}'.");
+
+    internal static string UserServiceSpaceRequired => Get(nameof(UserServiceSpaceRequired));
+
+    internal static string PrimaryFactorRequired => Get(nameof(PrimaryFactorRequired));
+
+    internal static string ExternalLoginInvalid => Get(nameof(ExternalLoginInvalid));
+
+    internal static string PasswordLoginUnavailable => Get(nameof(PasswordLoginUnavailable));
+
+    internal static string PasswordChangeRefused => Get(nameof(PasswordChangeRefused));
+
+    internal static string PasswordRequirementsNotMet => Get(nameof(PasswordRequirementsNotMet));
+
+    internal static string PasswordServiceBusy => Get(nameof(PasswordServiceBusy));
 }

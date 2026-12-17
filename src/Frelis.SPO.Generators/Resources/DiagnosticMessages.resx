@@ -1199,6 +1199,6 @@
     <value>Secret field lacks exclusions or exemption</value>
   </data>
   <data name="SPO0201_Message" xml:space="preserve">
-    <value>'{0}.{1}' requires [SpoExportExclude] and [SpoAuditExclude] or [SpoSecretFieldExemption] with a non-empty reason</value>
+    <value>'{0}.{1}' requires export exclusion ([SpoExportExclude] or [SpoGdpr(ExportExclude = true)]) and [SpoAuditExclude] or [SpoSecretFieldExemption] with a non-empty reason</value>
   </data>
 </root>

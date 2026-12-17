@@ -32,7 +32,7 @@ internal static class PasswordSettings
 
     internal static bool CheckCredential(SpoSavingContext save, SpoUser user)
     {
-        if (!save.ExecutionContext.IsSystem)
+        if (!save.ExecutionContext.IsSystem && !PrimaryFactors.IsPrepared(save.Space, user))
         {
             save.Reject(SpoSecurityException.SecurityDataDenied, SecurityMessages.SecurityDataDenied, nameof(SpoUser.PasswordHash));
             return false;
@@ -45,10 +45,16 @@ internal static class PasswordSettings
         return false;
     }
 
-    internal static bool IsCredentialSupported(SecurityRealm? realm, string? hash)
+    // Existing eligible credentials can be verified and rehashed after a configuration upgrade.
+    internal static bool IsValidCredential(SecurityRealm? realm, string? hash) =>
+        hash is not null && CheckHash(realm, hash, requireConfiguredCosts: false);
+
+    // Newly persisted credentials must meet the configured costs. An account may deliberately have no password.
+    internal static bool IsCredentialSupported(SecurityRealm? realm, string? hash) =>
+        hash is null || CheckHash(realm, hash, requireConfiguredCosts: true);
+
+    private static bool CheckHash(SecurityRealm? realm, string hash, bool requireConfiguredCosts)
     {
-        if (hash is null)
-            return true;
         if (realm is not { Passwords: not null })
             return false;
 
@@ -58,7 +64,7 @@ internal static class PasswordSettings
         try
         {
             return PhcString.TryRead(hash, settings, salt, tag, out var memoryKiB, out var passes)
-                && memoryKiB >= settings.MemoryKiB && passes >= settings.Passes;
+                && (!requireConfiguredCosts || memoryKiB >= settings.MemoryKiB && passes >= settings.Passes);
         }
         finally
         {

@@ -211,4 +211,32 @@
     <value>Sažetak lozinke mora poštovati format Argon2id i ograničenja troška modela.</value>
     <comment>Error codes: SPO1358</comment>
   </data>
+  <data name="UserServiceSpaceRequired" xml:space="preserve">
+    <value>Servis za korisnike zahtijeva lokalni trajni korijenski ObjectSpace svojeg sigurnosnog modela.</value>
+    <comment>Error codes: SPO1371</comment>
+  </data>
+  <data name="PrimaryFactorRequired" xml:space="preserve">
+    <value>Korisnik mora zadržati barem jedan primarni čimbenik prijave.</value>
+    <comment>Error codes: SPO1372</comment>
+  </data>
+  <data name="ExternalLoginInvalid" xml:space="preserve">
+    <value>Vanjska prijava nije valjana ili već pripada drugom korisniku.</value>
+    <comment>Error codes: SPO1373</comment>
+  </data>
+  <data name="PasswordLoginUnavailable" xml:space="preserve">
+    <value>Prijava lozinkom nije dostupna za ovog korisnika.</value>
+    <comment>Error codes: SPO1374</comment>
+  </data>
+  <data name="PasswordChangeRefused" xml:space="preserve">
+    <value>Promjena lozinke je odbijena.</value>
+    <comment>Error codes: SPO1375</comment>
+  </data>
+  <data name="PasswordRequirementsNotMet" xml:space="preserve">
+    <value>Lozinka ne ispunjava pravila zakupca.</value>
+    <comment>Error codes: SPO1376</comment>
+  </data>
+  <data name="PasswordServiceBusy" xml:space="preserve">
+    <value>Obrada lozinki je zauzeta. Pokušajte ponovno kasnije.</value>
+    <comment>Error codes: SPO1377</comment>
+  </data>
 </root>

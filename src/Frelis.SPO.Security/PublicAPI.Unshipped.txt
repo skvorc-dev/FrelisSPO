@@ -160,10 +160,48 @@ Frelis.SPO.Security.SpoSecurityOptions.PasswordHashing(int memoryKiB = 65536, in
 const Frelis.SPO.Security.SpoSecurityException.PasswordConfigurationInvalid = "SPO1348" -> string!
 const Frelis.SPO.Security.SpoSecurityException.PasswordHashInvalid = "SPO1358" -> string!
 const Frelis.SPO.Security.SpoSecurityException.PasswordPolicyBelowFloor = "SPO1349" -> string!
-const Frelis.SPO.Security.SpoUser.SpoSlotEnd = 19 -> int
 static Frelis.SPO.Security.SpoPasswordPolicy.Default.get -> Frelis.SPO.Security.SpoPasswordPolicy!
 static Frelis.SPO.Security.SpoSecurityModelBuilderExtensions.UseSecurity(this Frelis.SPO.Core.Model.SpoModelBuilder! builder, Frelis.SPO.Security.SpoPasswordPolicy! policy, System.Action<Frelis.SPO.Security.SpoSecurityOptions!>! configure) -> Frelis.SPO.Core.Model.SpoModelBuilder!
 Frelis.SPO.Security.SpoUser.MustChangePassword.get -> bool?
 Frelis.SPO.Security.SpoUser.MustChangePassword.set -> void
 Frelis.SPO.Security.SpoUser.PasswordHash.get -> string?
 Frelis.SPO.Security.SpoUser.PasswordHash.set -> void
+Frelis.SPO.Security.ISpoUserService
+Frelis.SPO.Security.ISpoUserService.AddExternalLogin(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! provider, string! subjectId) -> void
+Frelis.SPO.Security.ISpoUserService.AddExternalLoginAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! provider, string! subjectId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.AllowCompany(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Guid company) -> void
+Frelis.SPO.Security.ISpoUserService.AllowCompanyAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Guid company, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.AssignRole(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! roleName, System.Guid company) -> void
+Frelis.SPO.Security.ISpoUserService.AssignRoleAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! roleName, System.Guid company, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.ChangePassword(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! currentPassword, string! newPassword) -> void
+Frelis.SPO.Security.ISpoUserService.ChangePasswordAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! currentPassword, string! newPassword, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.CreateUser<TUser>(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, string! userName, string? password = null, bool mustChangePassword = false) -> TUser!
+Frelis.SPO.Security.ISpoUserService.CreateUserAsync<TUser>(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, string! userName, string? password = null, bool mustChangePassword = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TUser!>!
+Frelis.SPO.Security.ISpoUserService.Deactivate(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user) -> void
+Frelis.SPO.Security.ISpoUserService.DeactivateAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.Lock(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user) -> void
+Frelis.SPO.Security.ISpoUserService.LockAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.RemoveLogin(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! provider, string! subjectId) -> void
+Frelis.SPO.Security.ISpoUserService.RemoveLoginAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! provider, string! subjectId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.RemoveRole(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! roleName, System.Guid company) -> void
+Frelis.SPO.Security.ISpoUserService.RemoveRoleAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! roleName, System.Guid company, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.SetPassword(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! password, bool mustChangePassword = false) -> void
+Frelis.SPO.Security.ISpoUserService.SetPasswordAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, string! password, bool mustChangePassword = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.Unlock(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user) -> void
+Frelis.SPO.Security.ISpoUserService.UnlockAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.SpoPasswordLogin
+Frelis.SPO.Security.SpoPasswordLogin.Disabled = 1 -> Frelis.SPO.Security.SpoPasswordLogin
+Frelis.SPO.Security.SpoPasswordLogin.DisabledWhenExternalLinked = 2 -> Frelis.SPO.Security.SpoPasswordLogin
+Frelis.SPO.Security.SpoPasswordLogin.Enabled = 0 -> Frelis.SPO.Security.SpoPasswordLogin
+Frelis.SPO.Security.SpoSecurityOptions.PasswordLogin(Frelis.SPO.Security.SpoPasswordLogin mode) -> Frelis.SPO.Security.SpoSecurityOptions!
+Frelis.SPO.Security.SpoUser.IsLocked.get -> bool?
+Frelis.SPO.Security.SpoUser.IsLocked.set -> void
+const Frelis.SPO.Security.SpoSecurityException.ExternalLoginInvalid = "SPO1373" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasswordChangeRefused = "SPO1375" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasswordLoginUnavailable = "SPO1374" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasswordRequirementsNotMet = "SPO1376" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasswordServiceBusy = "SPO1377" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PrimaryFactorRequired = "SPO1372" -> string!
+const Frelis.SPO.Security.SpoSecurityException.UserServiceSpaceRequired = "SPO1371" -> string!
+const Frelis.SPO.Security.SpoUser.SpoSlotEnd = 20 -> int
+static Frelis.SPO.Security.SpoSecurity.CreateUserService(Frelis.SPO.Core.Model.SpoModelDefinition! definition) -> Frelis.SPO.Security.ISpoUserService!

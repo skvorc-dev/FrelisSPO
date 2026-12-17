@@ -606,9 +606,22 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => _ = loaded.SecurityStamp).Code);
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => space.Query<SpoUser>().Where(u => u.SecurityStamp == targetStamp).ToList()).Code);
 
-            var fieldAccess = new SecurityFieldAccess((SecurityRealm)env.Definition.Options.ContextAdmission!);
-            var mustChange = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.MustChangePassword));
-            Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(SpoUser.SpoMetadata, mustChange, SpoOperation.Update, space.Context, space));
+            var access = new SecurityFieldAccess((SecurityRealm)env.Definition.Options.ContextAdmission!);
+            foreach (var name in new[] { nameof(SpoUserLogin.Provider), nameof(SpoUserLogin.SubjectId), nameof(SpoUserLogin.IdentityKey) })
+            {
+                var field = SpoUserLogin.SpoMetadata.Properties.Single(p => p.ClrName == name);
+                Assert.True(field.ExportExclude);
+                Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
+                Assert.Equal(SpoFieldGrant.Denied, access.Grant(SpoUserLogin.SpoMetadata, field, SpoOperation.Read, space.Context, space));
+            }
+
+            loaded.MustChangePassword = true;
+            var refusal = await Record.ExceptionAsync(() => space.CommitChangesAsync());
+            if (refusal is SpoCommitRejectedException rejected)
+                Assert.Contains(rejected.Rejections, item => item.Code == SpoSecurityException.SecurityDataDenied);
+            else
+                Assert.Equal(SpoSecurityException.SecurityDataDenied, Assert.IsType<SpoAccessDeniedException>(refusal).ReasonCode);
+            space.Rollback();
 
             loaded.DisplayName = "Renamed";
             loaded.IsActive = false;

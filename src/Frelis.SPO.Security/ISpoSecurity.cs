@@ -8,8 +8,8 @@ namespace Frelis.SPO.Security;
 /// application supplies who the user is and calls <see cref="CreateContext"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
 /// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
 /// <see cref="SpoSecurityException"/> (SPO1299).</para>
-/// <para>What it does not do yet: no sign-in (passwords, external logins, second factors and passkeys come after <c>0.1.0-alpha.5</c>),
-/// and no lockout check in <see cref="CreateContextAsync"/> (it joins with the sign-in card).</para>
+/// <para>Built-in context creation checks administrator locks. Password and external sign-in, temporary sign-in lockout,
+/// and additional factors are subsequent cards.</para>
 /// </remarks>
 public interface ISpoSecurity
 {
@@ -28,7 +28,7 @@ public interface ISpoSecurity
     /// <param name="activeCompanyIds">The companies whose rows reads see, or null for the current company only; each must be one the user may use.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The sealed context.</returns>
-    /// <exception cref="SpoSecurityException">The user is unknown, inactive or the stamp is stale (SPO1298, one message for all three, so a caller learns nothing about which users exist); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
+    /// <exception cref="SpoSecurityException">The user is unknown, inactive, locked by an administrator or the stamp is stale (SPO1298, one generic message for all cases); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
     /// <remarks>It reads the user in a system ObjectSpace (reason "security context"), so the data layer must allow one (D-166).</remarks>
     Task<SpoSecurityContext> CreateContextAsync(Guid? tenantId, Guid userKey, Guid securityStamp, Guid? companyId = null,
         IEnumerable<Guid>? activeCompanyIds = null, CancellationToken cancellationToken = default);

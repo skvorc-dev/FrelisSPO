@@ -211,4 +211,32 @@
     <value>The password hash must use the model's supported Argon2id format and cost limits.</value>
     <comment>Error codes: SPO1358</comment>
   </data>
+  <data name="UserServiceSpaceRequired" xml:space="preserve">
+    <value>The user service needs a local, persistent root ObjectSpace of its security model.</value>
+    <comment>Error codes: SPO1371</comment>
+  </data>
+  <data name="PrimaryFactorRequired" xml:space="preserve">
+    <value>The user must keep at least one primary sign-in factor.</value>
+    <comment>Error codes: SPO1372</comment>
+  </data>
+  <data name="ExternalLoginInvalid" xml:space="preserve">
+    <value>The external login is invalid or already belongs to another user.</value>
+    <comment>Error codes: SPO1373</comment>
+  </data>
+  <data name="PasswordLoginUnavailable" xml:space="preserve">
+    <value>Password sign-in is unavailable for this user.</value>
+    <comment>Error codes: SPO1374</comment>
+  </data>
+  <data name="PasswordChangeRefused" xml:space="preserve">
+    <value>The password change was refused.</value>
+    <comment>Error codes: SPO1375</comment>
+  </data>
+  <data name="PasswordRequirementsNotMet" xml:space="preserve">
+    <value>The password does not meet the tenant policy.</value>
+    <comment>Error codes: SPO1376</comment>
+  </data>
+  <data name="PasswordServiceBusy" xml:space="preserve">
+    <value>Password processing is busy. Try again later.</value>
+    <comment>Error codes: SPO1377</comment>
+  </data>
 </root>

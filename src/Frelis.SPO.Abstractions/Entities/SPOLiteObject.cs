@@ -992,8 +992,8 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
         // A tracked object's Id is never empty: the identity map is keyed by it (D-110). An object made with new is never tracked and may hold one.
         if (slot == 0 && owner is not null && IsEmptyKey(value))
             throw new SpoObjectStateException(SpoObjectStateException.IdEmpty, GetType().Name);
-        // A delayed slot that was not read holds no value to compare with: any assignment is a change (card P1.F5e.1).
-        if (SpoValueComparer<T>.Default.Equals(current, value) && !((state & State.DelayedUnloaded) != 0 && SpoIsDelayedUnloaded(slot)))
+        // An unread delayed or withheld slot has no loaded value to compare with: an explicit assignment is a change.
+        if (SpoValueComparer<T>.Default.Equals(current, value) && !SpoIsDelayedUnloaded(slot) && !SpoIsNotGranted(slot))
             return false;
         // The old and new value are boxed only for a class that overrides OnChanging (D-119).
         if ((SpoSetterHooks & SpoHookMask.OnChanging) != 0 && RunsSetterHook(SpoHookMask.OnChanging))

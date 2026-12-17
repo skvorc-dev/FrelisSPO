@@ -63,7 +63,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         {
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
             // Unknown, inactive and stale all end in one answer, and the stamp is compared in fixed time.
-            if (user is null || !user.IsActive || !StampMatches(user.SecurityStamp, securityStamp))
+            if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp))
                 throw SpoSecurityException.ContextDenied();
             allowed = [.. await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false)];
         }
@@ -367,7 +367,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         await using (var space = factory.CreateSystemObjectSpace("security remote", scope))
         {
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
-            if (user is null || !user.IsActive)
+            if (user is null || !user.IsActive || user.IsLocked == true)
                 return default;
             stamp = user.SecurityStamp;
             storedCompanies = await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false);

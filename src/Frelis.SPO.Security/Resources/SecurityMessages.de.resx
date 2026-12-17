@@ -211,4 +211,32 @@
     <value>Der Kennworthash muss das Argon2id-Format und die Kostengrenzen des Modells einhalten.</value>
     <comment>Error codes: SPO1358</comment>
   </data>
+  <data name="UserServiceSpaceRequired" xml:space="preserve">
+    <value>Der Benutzerdienst benötigt einen lokalen persistenten Stamm-ObjectSpace seines Sicherheitsmodells.</value>
+    <comment>Error codes: SPO1371</comment>
+  </data>
+  <data name="PrimaryFactorRequired" xml:space="preserve">
+    <value>Für den Benutzer muss mindestens ein primärer Anmeldefaktor bestehen bleiben.</value>
+    <comment>Error codes: SPO1372</comment>
+  </data>
+  <data name="ExternalLoginInvalid" xml:space="preserve">
+    <value>Die externe Anmeldung ist ungültig oder gehört bereits einem anderen Benutzer.</value>
+    <comment>Error codes: SPO1373</comment>
+  </data>
+  <data name="PasswordLoginUnavailable" xml:space="preserve">
+    <value>Die Anmeldung mit Passwort ist für diesen Benutzer nicht verfügbar.</value>
+    <comment>Error codes: SPO1374</comment>
+  </data>
+  <data name="PasswordChangeRefused" xml:space="preserve">
+    <value>Die Passwortänderung wurde abgelehnt.</value>
+    <comment>Error codes: SPO1375</comment>
+  </data>
+  <data name="PasswordRequirementsNotMet" xml:space="preserve">
+    <value>Das Passwort erfüllt die Richtlinie des Mandanten nicht.</value>
+    <comment>Error codes: SPO1376</comment>
+  </data>
+  <data name="PasswordServiceBusy" xml:space="preserve">
+    <value>Die Passwortverarbeitung ist ausgelastet. Versuchen Sie es später erneut.</value>
+    <comment>Error codes: SPO1377</comment>
+  </data>
 </root>

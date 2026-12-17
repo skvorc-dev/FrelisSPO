@@ -15,7 +15,7 @@ namespace Frelis.SPO.Security;
 /// builder shares the realm, so a context stays valid for every model bound from it.
 /// </remarks>
 internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> codeRoles, IReadOnlyList<CodeProtectedField> codeProtectedFields,
-    TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
+    TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings, SpoPasswordLogin? passwordLoginMode) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
 {
     private const int AccessRead = 1;
     private const int AccessCreate = 2;
@@ -38,6 +38,9 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
     /// <summary>The most compiled permission sets the cache keeps.</summary>
     internal int CacheSize { get; } = cacheSize;
 
+    internal SpoPasswordLogin PasswordLoginMode { get; } = passwordLoginMode
+        ?? (passwordPolicy is null ? SpoPasswordLogin.Disabled : SpoPasswordLogin.Enabled);
+    internal bool EnforcesPrimaryFactors { get; } = passwordPolicy is not null || passwordLoginMode is not null;
     internal SpoPasswordPolicy? PasswordPolicy { get; } = passwordPolicy;
 
     internal PasswordHashSettings PasswordHashSettings { get; } = passwordHashSettings;

@@ -64,6 +64,18 @@ internal static class SecurityVersions
             version.Counter++;
     }
 
+    private sealed record PreparedLock(long Version, bool? Value);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SpoUser, PreparedLock> PreparedLocks = new();
+
+    internal static void PrepareLock(SpoUser user, bool? value)
+    {
+        PreparedLocks.AddOrUpdate(user, new PreparedLock(user.Version, value));
+        user.IsLocked = value;
+    }
+
+    internal static bool IsPreparedLock(SpoUser user) =>
+        PreparedLocks.TryGetValue(user, out var prepared) && prepared.Version == user.Version && prepared.Value == user.IsLocked;
+
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ISpoObjectSpace, Dictionary<Guid, Guid>> StampOnlyTouches = new();
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ISpoObjectSpace, Dictionary<Guid, Guid>> RotatedStamps = new();
 
@@ -147,6 +159,14 @@ internal static class SecurityVersions
     /// (as a side effect of an authorized <see cref="SpoUserRole"/> or <see cref="SpoUserCompany"/> change). Single-use so a later commit on the same space
     /// is never exempted.
     /// </summary>
-    internal static bool ConsumeStampOnlyTouch(ISpoObjectSpace space, SpoUser user) =>
-        StampOnlyTouches.TryGetValue(space, out var touches) && touches.Remove(user.Id, out var expected) && user.SecurityStamp == expected;
+    internal static bool ConsumeStampOnlyTouch(SpoSavingContext save, SpoUser user)
+    {
+        if (!StampOnlyTouches.TryGetValue(save.Space, out var touches)
+            || !touches.Remove(user.Id, out var expected) || user.SecurityStamp != expected)
+            return false;
+        foreach (var name in save.ChangedProperties)
+            if (name != nameof(SpoUser.SecurityStamp))
+                return false;
+        return true;
+    }
 }

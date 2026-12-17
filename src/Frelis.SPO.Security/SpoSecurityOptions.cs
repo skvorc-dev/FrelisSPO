@@ -142,6 +142,19 @@ public sealed class SpoSecurityOptions
         return this;
     }
 
+    internal SpoPasswordLogin? PasswordLoginMode { get; private set; }
+
+    /// <summary>Controls whether built-in users can use passwords alongside other primary factors.</summary>
+    /// <param name="mode">The mode. The password policy overload defaults to <see cref="SpoPasswordLogin.Enabled"/>.</param>
+    /// <returns>These options, for chaining.</returns>
+    public SpoSecurityOptions PasswordLogin(SpoPasswordLogin mode)
+    {
+        if (!Enum.IsDefined(mode))
+            throw SpoSecurityException.PasswordConfiguration();
+        PasswordLoginMode = mode;
+        return this;
+    }
+
     internal PasswordHashSettings PasswordHashSettings { get; private set; } = PasswordHashSettings.Default;
     private bool passwordHashingConfigured;
 
@@ -163,7 +176,10 @@ public sealed class SpoSecurityOptions
             throw SpoSecurityException.ExternalWithBuiltIn("UserType<" + userType.Name + ">()");
         if (IsExternal && (passwordPolicy is not null || passwordHashingConfigured))
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordHashing));
-        if ((passwordHashingConfigured && passwordPolicy is null) || !PasswordHashSettings.IsValid)
+        if (IsExternal && PasswordLoginMode is not null)
+            throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordLogin));
+        if (((passwordHashingConfigured || PasswordLoginMode is SpoPasswordLogin.Enabled or SpoPasswordLogin.DisabledWhenExternalLinked)
+                && passwordPolicy is null) || !PasswordHashSettings.IsValid)
             throw SpoSecurityException.PasswordConfiguration();
         CodeRoles = CheckRoles();
     }

@@ -25,6 +25,7 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
     private static readonly int PasswordHashFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.PasswordHash)).Number;
     private static readonly int MustChangePasswordFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.MustChangePassword)).Number;
     private static readonly int SecurityStampFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.SecurityStamp)).Number;
+    private static readonly int IsLockedFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.IsLocked)).Number;
 
     /// <inheritdoc />
     public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context)
@@ -43,10 +44,18 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
         if (context.IsSystem || Required(field))
             return SpoFieldGrant.Granted;
         // Card P1.F14.24: SpoUser.SecurityStamp is an internal revocation token and is always withheld from non-system reads.
-        if ((field.Number == PasswordHashFieldNumber ||
-            (operation == SpoOperation.Read && field.Number == SecurityStampFieldNumber) ||
-            (operation == SpoOperation.Update && field.Number == MustChangePasswordFieldNumber)) && IsUserType(type))
+        if (type.Id.Value == SpoUserLogin.SpoMetadata.Id.Value && operation == SpoOperation.Read
+            && field.ClrName is nameof(SpoUserLogin.Provider) or nameof(SpoUserLogin.SubjectId) or nameof(SpoUserLogin.IdentityKey))
             return SpoFieldGrant.Denied;
+        if ((field.Number == PasswordHashFieldNumber || field.Number == MustChangePasswordFieldNumber || field.Number == SecurityStampFieldNumber || field.Number == IsLockedFieldNumber)
+            && IsUserType(type))
+        {
+            if (operation == SpoOperation.Read && (field.Number == SecurityStampFieldNumber || field.Number == PasswordHashFieldNumber))
+                return SpoFieldGrant.Denied;
+            // The final local gate permits only the exact credential and flag staged by the user service for this user.
+            if (operation != SpoOperation.Read && (field.Number == PasswordHashFieldNumber || field.Number == MustChangePasswordFieldNumber || field.Number == IsLockedFieldNumber))
+                return space is SpoObjectSpace { IsRemote: false } ? SpoFieldGrant.Granted : SpoFieldGrant.Denied;
+        }
         var access = operation == SpoOperation.Read ? SpoOperations.Read : SpoOperations.Write;
         var id = type.Id.Value;
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)

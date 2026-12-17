@@ -58,6 +58,7 @@
     "bulk_update_delete": "tested",
     "raw_sql_write": "tested",
     "password_policy": "tested",
+    "user_administration": "tested",
     "users_roles_login": "planned",
     "files_images": "tested",
     "list_helpers": "tested",
@@ -243,10 +244,13 @@
     "security_seams": [
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: QueryFilterSeamTests, WriteGateTests, FieldAccessTests, IsolationMatrixTests, SystemObjectSpaceTests, SpoFilterSqlTests, SpoFilterEquivalenceTests",
       "Tests.Generators: SecurityRelevantGeneratorTests",
-      "Tests.Generators: SecretFieldDiagnosticTests verifies compile-time secret-field exclusions, inherited security classes, explicit secret markers, reasoned exemptions and four-language diagnostics",
+      "Tests.Generators: SecretFieldDiagnosticTests verifies compile-time secret-field exclusions, inherited security classes, compiled dependency boundaries, effective GDPR export exclusion, explicit secret markers, reasoned exemptions and four-language diagnostics",
       "SecuritySchemaTests.ComplexSecretExclusionsCoverEveryMember verifies export and audit exclusions on flattened complex values of derived security data subjects; SQLite locally, PostgreSQL and SQL Server in the provider gate.",
       "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecurityQueryFilterTests, SecurityIsolationMatrixTests (the package's query filter by company groups and field access)",
       "A field denied on a class two levels below the class that declares it is withheld through the middle tier as locally: HierarchyFieldAccessTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the test gate)"
+    ],
+    "user_administration": [
+      "UserServiceTests covers the SQLite user lifecycle, scoped permission refusals including administrator assignments, write-only password clearing, login materialization boundaries, account lock preparation, deletion commit authorization, credential redaction and context revocation. FieldAccessMaskTests pins explicit default-value writes to withheld fields. Live PostgreSQL and SQL Server are left to the provider gate."
     ],
     "password_policy": [
       "PasswordHasherTests verifies RFC 9106 and one-lane Argon2id vectors, random salts, bounded work, dummy verification and rehash decisions. PhcStringTests checks minimum and maximum permitted verification costs; SecuritySchemaTests checks configured persistence costs.",

@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Security.Passwords;
@@ -44,6 +45,10 @@ public partial class SpoUser : SPOBaseObject
     [SpoField(7)]
     protected internal bool? MustChangePassword { get => field; set => SetPropertyValue(nameof(MustChangePassword), ref field, value); }
 
+    /// <summary>Whether access was locked by a security administrator. Null means unlocked.</summary>
+    [SpoField(8)]
+    protected internal bool? IsLocked { get => GetPropertyValue(nameof(IsLocked), ref field); set => SetPropertyValue(nameof(IsLocked), ref field, value); }
+
     /// <summary>The comparison form of a user name: Unicode form C, then upper case with the invariant rules (D-89).</summary>
     /// <param name="userName">The name as the application wrote it.</param>
     /// <returns>The form the unique index of the table compares.</returns>
@@ -58,7 +63,10 @@ public partial class SpoUser : SPOBaseObject
             save.Reject(SpoSecurityException.NameBlank, Resources.SecurityMessages.NameBlank, nameof(UserName));
         else
             NormalizedUserName = Normalize(UserName);
-        var passwordChanged = CredentialChanged(save);
+        var passwordChanged = PrimaryFactors.ChangesCredential(save);
+        var lockChanged = false;
+        foreach (var changed in save.ChangedProperties)
+            lockChanged |= changed == nameof(IsLocked);
         if (passwordChanged && !PasswordSettings.CheckCredential(save, this))
             return;
 
@@ -71,7 +79,7 @@ public partial class SpoUser : SPOBaseObject
         {
             if (SecurityVersions.TryReadStamp(this, out var current) && current == Guid.Empty)
                 SecurityStamp = SpoGuid.NewVersion7();
-            if (passwordChanged || save.Original<bool>(nameof(IsActive)) != IsActive)
+            if (passwordChanged || save.Original<bool>(nameof(IsActive)) != IsActive || lockChanged)
                 SecurityVersions.TouchUser(save.Space, this);
         }
     }
@@ -80,29 +88,25 @@ public partial class SpoUser : SPOBaseObject
     protected override void OnSavingServer(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
-        if (PrepareServerCredential(save))
-            SecurityDataRules.OnSaving(save, this);
+        if (!PrepareServerCredential(save))
+            return;
+        SecurityDataRules.OnSaving(save, this);
+        PrimaryFactors.CheckSaved(save, this, async: false).GetAwaiter().GetResult();
     }
 
     /// <inheritdoc />
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
-        if (PrepareServerCredential(save))
-            await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
-    }
-
-    private static bool CredentialChanged(SpoSavingContext save)
-    {
-        foreach (var changed in save.ChangedProperties)
-            if (changed is nameof(PasswordHash) or nameof(MustChangePassword))
-                return true;
-        return false;
+        if (!PrepareServerCredential(save))
+            return;
+        await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
+        await PrimaryFactors.CheckSaved(save, this, async: true).ConfigureAwait(false);
     }
 
     private bool PrepareServerCredential(SpoSavingContext save)
     {
-        if (!CredentialChanged(save))
+        if (!PrimaryFactors.ChangesCredential(save))
             return true;
         if (!PasswordSettings.CheckCredential(save, this))
             return false;

@@ -13,7 +13,7 @@ with `SPO1295`.
 
 ---
 
-[Password policy and hashing](password-policy.md) describes the next built-in credential layer.
+[Password policy and hashing](password-policy.md) and [built-in user administration](user-administration.md) describe the unreleased built-in credential and administration layers.
 
 ## Modes and wiring
 
@@ -142,9 +142,9 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
 
 ### Secret-field exclusions
 
-The generator refuses a persistent `[SpoField]` property on a `[SpoSecurityRelevant]` entity or its descendants when the property name ends in `Hash`, `Secret`, `Token`, `Stamp`, `Key`, `Salt` or `Code` (case-insensitive) without both `[SpoExportExclude]` and `[SpoAuditExclude]`. `SPO0201` also applies to a persistent field explicitly marked `[SpoSecret]`, regardless of its name or class.
+The generator refuses a persistent `[SpoField]` property on a `[SpoSecurityRelevant]` entity or its descendants when the property name ends in `Hash`, `Secret`, `Token`, `Stamp`, `Key`, `Salt` or `Code` (case-insensitive) without export exclusion (`[SpoExportExclude]` or `[SpoGdpr(ExportExclude = true)]`) and `[SpoAuditExclude]`. `SPO0201` also applies to a persistent field explicitly marked `[SpoSecret]`, regardless of its name or class. The generator checks declarations in the current compilation. Inherited fields from compiled dependencies are checked when the declaring library is built.
 
-For example, `SpoUser.SecurityStamp` carries both exclusions so derived data subjects cannot export its value and audit rows omit it. Exclusions on complex value properties also apply to every flattened member column. A reviewed non-secret field with a matching suffix may carry `[SpoSecretFieldExemption("Non-secret configuration digest")]` instead. The reason must be non-empty. An exemption does not change any field access, export or audit behavior. Protected fields with an existing incompatible export contract require explicit review rather than silently bypassing the diagnostic.
+For example, `SpoUser.SecurityStamp` carries both exclusions so derived data subjects cannot export its value and audit rows omit it. Exclusions on complex value properties also apply to every flattened member column. A reviewed non-secret field with a matching suffix may carry `[SpoSecretFieldExemption("Non-secret configuration digest")]` instead. The reason must be non-empty. An exemption does not change any field access, export or audit behavior. For a GDPR-protected field, specify `ExportExclude = true` on `[SpoGdpr]`; combining it with `[SpoExportExclude]` is invalid.
 
 ## Enforcement and "may I" checks
 

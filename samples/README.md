@@ -203,3 +203,7 @@ var accepted = policy.CheckPolicy(generated);
 ```
 
 The configured hashing costs apply to new credentials. Verification of an eligible older credential can request rehashing; a credential below the absolute verification floor requires replacement.
+
+### Onboard the first built-in administrator
+
+Run the [SQLite onboarding sample](SpoExample.Onboarding/README.md) to create the first user with password replacement required and administrative access in each company. Use `ISpoUserService` for authorized credential and account-lock changes; only administrators may alter an administrator's role or company assignments.

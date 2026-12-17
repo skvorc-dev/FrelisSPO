@@ -25,8 +25,8 @@ public sealed partial class SpoMetadataGenerator
         {
             var own = SymbolEqualityComparer.Default.Equals(owner, symbol);
             var sameAssembly = SymbolEqualityComparer.Default.Equals(owner.ContainingAssembly, symbol.ContainingAssembly);
-            // A relevant ancestor in this compilation already checks its hierarchy. An external ancestor may have been built before this rule.
-            if (!own && sameAssembly && (!securityRelevant || IsSecurityRelevantHierarchy(owner)))
+            // A compiled ancestor belongs to its own build. A relevant source ancestor already checks its hierarchy.
+            if (!sameAssembly || (!own && (!securityRelevant || IsSecurityRelevantHierarchy(owner))))
                 break;
 
             foreach (var property in owner.GetMembers().OfType<IPropertySymbol>().Where(p => p is { IsStatic: false, IsIndexer: false }))
@@ -35,7 +35,7 @@ public sealed partial class SpoMetadataGenerator
                 if (NavigationAttribute(property, FieldAttribute) is null)
                     continue;
                 var explicitlySecret = NavigationAttribute(property, SecretAttribute) is not null;
-                if (!own && sameAssembly && explicitlySecret)
+                if (!own && explicitlySecret)
                     continue; // Its declaring class already reports the explicit marker.
                 if (!explicitlySecret && !(securityRelevant && SecretFieldSuffixes.Any(suffix => property.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))))
                     continue;
@@ -43,7 +43,7 @@ public sealed partial class SpoMetadataGenerator
                 var exemption = NavigationAttribute(property, SecretFieldExemptionAttribute);
                 var valid = exemption is not null
                     ? exemption.ConstructorArguments.Length == 1 && exemption.ConstructorArguments[0].Value is string reason && !string.IsNullOrWhiteSpace(reason)
-                    : HasExportExclude(property) && NavigationAttribute(property, AuditExcludeAttribute) is not null;
+                    : (HasExportExclude(property) || ProtectionOf(property)?.ExportExclude == true) && AuditTreatmentOf(property) == AuditTreatmentExclude;
                 if (!valid)
                     diagnostics.Add(new(Diagnostics.SecretFieldExclusions, own ? LocationOf(property, classLocation) : classLocation,
                         Args(displayName, property.Name)));

@@ -66,12 +66,22 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return SpoFilter.False.Equals(rows) ? SpoBulkGateResult.Deny(DenialExplanation.TypeNotGranted) : SpoBulkGateResult.AllowWith(rows);
     }
 
+    private static SpoGateResult CheckAccountLockWrite(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, SpoUser user)
+    {
+        if (change.Operation is not (SpoWriteOperation.Insert or SpoWriteOperation.Update) || !change.IsChanged(nameof(SpoUser.IsLocked)))
+            return SpoGateResult.Allow;
+        if (!context.IsSystem && !SecurityVersions.IsPreparedLock(user))
+            return SpoGateResult.Deny(SpoSecurityException.SecurityDataDenied);
+        var rotated = change.Operation == SpoWriteOperation.Insert ? user.SecurityStamp != Guid.Empty : SecurityVersions.HasRotatedStamp(space, user);
+        return rotated ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.SecurityDataDenied);
+    }
+
     private SpoGateResult CheckCredentialWrite(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, SpoUser user)
     {
         if (change.Operation is not (SpoWriteOperation.Insert or SpoWriteOperation.Update)
             || !(change.IsChanged(nameof(SpoUser.PasswordHash)) || change.IsChanged(nameof(SpoUser.MustChangePassword))))
             return SpoGateResult.Allow;
-        if (!context.IsSystem)
+        if (!context.IsSystem && !PrimaryFactors.IsPrepared(space, user))
             return SpoGateResult.Deny(SpoSecurityException.SecurityDataDenied);
         if (!PasswordSettings.IsCredentialSupported(realm, user.PasswordHash))
             return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
@@ -90,6 +100,8 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         if (change.Object is SpoUser user)
         {
             var validation = CheckCredentialWrite(change, context, space, user);
+            if (validation.IsAllowed)
+                validation = CheckAccountLockWrite(change, context, space, user);
             SecurityVersions.ClearRotatedStamp(space, user);
             if (!validation.IsAllowed)
                 return validation;

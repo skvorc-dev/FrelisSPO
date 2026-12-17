@@ -4,7 +4,7 @@
 Planned, not released yet
 
 The optional Security package provides an Argon2id credential store and a policy for built-in users.
-Built-in sign-in and the user management service are planned separately.
+See [built-in user administration](user-administration.md) for managing credentials. Built-in sign-in is a separate card.
 
 ```csharp
 var policy = new SpoPasswordPolicy(minimumLength: 18);

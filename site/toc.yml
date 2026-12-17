@@ -88,6 +88,8 @@
   href: company-mode.md
 - name: Security
   href: security.md
+- name: Built-in user administration
+  href: user-administration.md
 - name: Security seams
   href: security-seams.md
 - name: Personal-data fields

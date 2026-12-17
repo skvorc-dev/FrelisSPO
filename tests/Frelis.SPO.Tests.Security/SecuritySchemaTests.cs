@@ -43,16 +43,20 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         return factory.CreateSystemObjectSpace("test", tenant is { } t ? SpoTenantScope.ForTenant(t) : default);
     }
 
-    private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations, bool legacyWithoutCredentials = false) : SpoMigration
+    private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations, bool legacyWithoutCredentials = false, bool legacyWithoutUserService = false) : SpoMigration
     {
         protected override void Up(SpoMigrationBuilder m)
         {
             foreach (var o in operations)
             {
+                if (legacyWithoutUserService && o.Table == "spo_user_login")
+                    continue;
                 _ = o.Kind switch
                 {
-                    SpoMigrationOperationKind.CreateTable => m.CreateTable(o.Table, legacyWithoutCredentials
-                        ? o.Columns.Where(c => !IsNewPasswordColumn(o.Table, c.Name)).ToArray() : o.Columns, o.KeyColumns, o.ForeignKeys, o.UniqueKeys),
+                    SpoMigrationOperationKind.CreateTable => m.CreateTable(o.Table, o.Columns.Where(column =>
+                        (!legacyWithoutCredentials || !IsNewPasswordColumn(o.Table, column.Name))
+                        && (!legacyWithoutUserService || o.Table != "spo_user" || column.Name != "IsLocked")).ToArray(),
+                        o.KeyColumns, o.ForeignKeys, o.UniqueKeys),
                     SpoMigrationOperationKind.AddColumn => m.AddColumn(o.Table, o.Column!),
                     SpoMigrationOperationKind.CreateIndex when o.Condition is { } c => m.CreateIndex(o.Table, o.Name!, o.KeyColumns, c),
                     SpoMigrationOperationKind.CreateIndex => m.CreateIndex(o.Table, o.Name!, o.KeyColumns),
@@ -102,14 +106,14 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
     }
 
     [ConformanceFact]
-    public void BuiltInUsersHavePasswordColumnsAndNoSeparateSignInTable()
+    public void BuiltInUsersHavePasswordAndLockColumnsAndExternalLoginTable()
     {
         var names = Build(SecurityCase.BuiltIn).Schema.Tables.Select(t => t.Name).ToArray();
 
         Assert.Equal(TablesOf(SecurityCase.BuiltIn).Order(StringComparer.Ordinal), names.Order(StringComparer.Ordinal));
         Assert.Empty(names.Intersect(SecuritySchemaCases.SignInTables));
         var user = Build(SecurityCase.BuiltIn).Schema.Tables.Single(t => t.Name == "spo_user");
-        Assert.Equal(["Id", "CreatedAt", "ModifiedAt", "Version", "CreatedBy", "ModifiedBy", "CreatedById", "ModifiedById", "UserName", "NormalizedUserName", "DisplayName", "IsActive", "SecurityStamp", "PasswordHash", "MustChangePassword"],
+        Assert.Equal(["Id", "CreatedAt", "ModifiedAt", "Version", "CreatedBy", "ModifiedBy", "CreatedById", "ModifiedById", "UserName", "NormalizedUserName", "DisplayName", "IsActive", "SecurityStamp", "PasswordHash", "MustChangePassword", "IsLocked"],
             user.Columns.Select(c => c.Name));
         Assert.True(user.Columns.Single(c => c.Name == "PasswordHash").IsNullable);
         Assert.True(user.Columns.Single(c => c.Name == "MustChangePassword").IsNullable);
@@ -146,6 +150,30 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         });
         Assert.False(update.LosesData);
         var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutCredentials: true), null, false);
+        ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    [ConformanceFact]
+    public void AddingUserAdministrationScaffoldsAndReplaysOnlyTheLockColumnAndLoginTable()
+    {
+        static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
+        var create = Scaffold(Builder(), null, 1);
+        var previous = JsonNode.Parse(create.Snapshot)!.AsObject();
+        var entities = previous["entities"]!.AsArray();
+        entities.Remove(entities.Single(entity => entity!["table"]!.GetValue<string>() == "spo_user_login"));
+        var user = entities.Single(entity => entity!["table"]!.GetValue<string>() == "spo_user")!;
+        var fields = user["fields"]!.AsArray();
+        fields.Remove(fields.Single(field => field!["column"]!.GetValue<string>() == "IsLocked"));
+        var update = Scaffold(Builder(), previous.ToJsonString(), 2);
+
+        var lockColumn = Assert.Single(update.Operations, operation => operation.Table == "spo_user");
+        Assert.Equal(SpoMigrationOperationKind.AddColumn, lockColumn.Kind);
+        Assert.Equal("IsLocked", lockColumn.Column!.Name);
+        Assert.True(lockColumn.Column.IsNullable);
+        Assert.Contains(update.Operations, operation => operation.Table == "spo_user_login" && operation.Kind == SpoMigrationOperationKind.CreateTable);
+        Assert.All(update.Operations, operation => Assert.Contains(operation.Table, new[] { "spo_user", "spo_user_login" }));
+        Assert.False(update.LosesData);
+        var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutUserService: true), null, false);
         ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
     }
 
@@ -205,9 +233,12 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         using var space = OpenSystem(model);
         var user = space.CreateObject<CredentialInvariantUser>();
         user.UserName = "credential-rotation-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], new byte[32]);
         await space.CommitChangesAsync();
         var previous = user.SecurityStamp;
-        user.CredentialForSaving = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        var replacementSalt = new byte[16];
+        replacementSalt[0] = 1;
+        user.CredentialForSaving = PhcString.Write(65536, 3, replacementSalt, new byte[32]);
         user.DisplayName = "Updated";
         await space.CommitChangesAsync();
         Assert.NotEqual(previous, user.SecurityStamp);
@@ -221,6 +252,7 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         using var space = OpenSystem(model);
         var user = space.CreateObject<CredentialInvariantUser>();
         user.UserName = "credential-validation-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], new byte[32]);
         user.InvalidServerCredential = true;
         var error = await Record.ExceptionAsync(() => space.CommitChangesAsync());
         if (error is SpoCommitRejectedException rejection)
