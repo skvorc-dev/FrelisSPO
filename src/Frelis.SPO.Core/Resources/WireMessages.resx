@@ -72,6 +72,7 @@
   </data>
   <data name="WireMessageInvalid" xml:space="preserve">
     <value>A middle-tier message is malformed or has a member the protocol does not know.</value>
+    <comment>Error codes: SPO1200</comment>
   </data>
   <data name="WireSessionInvalid" xml:space="preserve">
     <value>The session answer of the server does not fit this model or the requested companies.</value>

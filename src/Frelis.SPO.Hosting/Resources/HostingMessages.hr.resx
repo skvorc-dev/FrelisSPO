@@ -60,18 +60,23 @@
   </resheader>
   <data name="UnknownKey" xml:space="preserve">
     <value>Konfiguracijski ključ '{0}' nije poznat (SPO1136). Provjerite kako je napisan: FrankenSPO nikad ne zanemaruje ključ koji ne poznaje.</value>
+    <comment>Error codes: SPO1136</comment>
   </data>
   <data name="RemoteNotAvailable" xml:space="preserve">
     <value>'{0}' traži način rada Remote, koji još nije dostupan (SPO1137). Koristite Direct.</value>
+    <comment>Error codes: SPO1137</comment>
   </data>
   <data name="ValueInvalid" xml:space="preserve">
     <value>Vrijednost od '{0}' ne može se pročitati (SPO1138). Očekivano: {1}. Vrijednost se ovdje ne ponavlja.</value>
+    <comment>Error codes: SPO1138</comment>
   </data>
   <data name="ConnectionStringTwice" xml:space="preserve">
     <value>I '{0}' i '{1}' postavljaju niz za povezivanje (SPO1139). Postavite samo jedan.</value>
+    <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
     <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja.</value>
+    <comment>Error codes: SPO1140</comment>
   </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>Podatkovni sloj '{0}' u konfiguraciji imenuje bazu podataka i u kodu još bira provider. Postavite o.Database = null u akciji configure da biste koristili provider odabran u kodu, ili uklonite provider odabran u kodu.</value>

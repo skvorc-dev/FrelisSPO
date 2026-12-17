@@ -60,12 +60,14 @@
   </resheader>
   <data name="ConnectionHookFailed" xml:space="preserve">
     <value>Der Verbindungs-Hook der Anwendung ist beim Öffnen der SQLite-Verbindung fehlgeschlagen. Die Verbindung wurde geschlossen; die Ausnahme des Hooks ist die innere Ausnahme.</value>
+    <comment>Error codes: SPO1023</comment>
   </data>
   <data name="DatabaseFileNotADatabase" xml:space="preserve">
     <value>Die Datei ist keine SQLite-Datenbank (SPO1194). Sie wurde nicht verändert. Prüfen Sie den Pfad oder stellen Sie die Datenbankdatei aus einer Sicherung wieder her.</value>
   </data>
   <data name="DatabaseFileCorrupt" xml:space="preserve">
     <value>Die Datenbankdatei ist beschädigt (SPO1194). Sie wurde nicht verändert. Stellen Sie die Datenbankdatei aus einer Sicherung wieder her.</value>
+    <comment>Error codes: SPO1194</comment>
   </data>
   <data name="KeyColumnRequired" xml:space="preserve">
     <value>Die Tabelle '{0}' benötigt für diese Operation einen Primärschlüssel.</value>

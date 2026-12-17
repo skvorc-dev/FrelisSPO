@@ -1,14 +1,24 @@
 name: Feature request
 description: Propose a general-purpose capability
 title: "feature: "
+labels: [enhancement]
 body:
   - type: textarea
     id: need
     attributes:
       label: Use case and problem
+      description: Describe the operation your application needs and where the current behavior falls short.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Proposed acceptance criteria and provider impact
+      label: Expected behavior
+      description: Give an example of a successful outcome and name the affected providers or packages if known.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Current workaround
+      description: If you have a workaround, describe its limits.

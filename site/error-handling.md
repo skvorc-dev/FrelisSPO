@@ -3,6 +3,8 @@
 <!-- spo-feature: objectspace_crud -->
 Since `0.1.0-alpha.1`
 
+Look up the cause and how to resolve a code in the [error-code catalog](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
+
 > **Alpha API.** This page shows `0.1.0-alpha.2`.
 
 Frelis SPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages.

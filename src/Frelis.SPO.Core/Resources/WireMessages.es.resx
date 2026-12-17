@@ -72,6 +72,7 @@
   </data>
   <data name="WireMessageInvalid" xml:space="preserve">
     <value>Un mensaje de capa intermedia no es válido o tiene un miembro que el protocolo no conoce.</value>
+    <comment>Error codes: SPO1200</comment>
   </data>
   <data name="WireSessionInvalid" xml:space="preserve">
     <value>La respuesta de sesión del servidor no encaja con este modelo ni con las empresas solicitadas.</value>

@@ -1,12 +1,25 @@
 name: Bug report
-description: Report a reproducible defect
+description: Report a reproducible defect or regression
 title: "bug: "
-labels: []
+labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Use a small example with synthetic data. Review the report and any attachments for credentials,
+        connection strings, private names, personal data and parameter values before submitting.
   - type: textarea
     id: description
     attributes:
-      label: Problem and expected behavior
+      label: Expected and actual behavior
+      description: Include the error code if one is shown.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Frelis SPO version
+      description: Give the package version or commit SHA. For a regression, include the last version that worked if known.
     validations:
       required: true
   - type: input
@@ -23,20 +36,47 @@ body:
         - Linux
         - Windows
         - macOS
-        - other
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: database-provider
+    attributes:
+      label: Database provider
+      options:
+        - SQLite
+        - PostgreSQL
+        - SQL Server
+        - Other or no database
     validations:
       required: true
   - type: input
-    id: database-provider
+    id: database-version
     attributes:
-      label: Database provider and version
-      description: For example SQLite and the Microsoft.Data.Sqlite version. Optional.
-    validations:
-      required: false
+      label: Provider package and database version
+      description: Include both versions when the report involves a database.
   - type: textarea
     id: reproduction
     attributes:
-      label: Reproduction and environment
-      description: Include provider, runtime, relevant version, minimal reproduction; redact secrets.
+      label: Reproduction steps
+      description: Include the setup and the shortest sequence of actions that reproduces the problem.
+      placeholder: |
+        1. Create a fresh database and seed synthetic data.
+        2. Run the operation shown in the model below.
+        3. Observe the reported result.
     validations:
       required: true
+  - type: textarea
+    id: minimal-model
+    attributes:
+      label: Minimal model and operation
+      description: Include the relevant entity and field declarations, module or provider options, and failing call. For issues that need no model, state that here.
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: sql-log
+    attributes:
+      label: Redacted SQL log
+      description: If available, include only the statements for the failing operation, with placeholders in place of parameter values and private identifiers.
+      render: sql

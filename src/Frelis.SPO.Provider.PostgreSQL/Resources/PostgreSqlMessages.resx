@@ -75,8 +75,10 @@
   </data>
   <data name="DatabaseCreateDenied" xml:space="preserve">
     <value>Cannot create PostgreSQL database '{0}' because the login lacks the 'create database' right (SPO1250). Create the database first or grant CREATEDB.</value>
+    <comment>Error codes: SPO1250</comment>
   </data>
   <data name="ApplicationDatabaseNotCreated" xml:space="preserve">
     <value>The PostgreSQL database does not exist, and FrankenSPO cannot create it because the provider uses an application-owned data source (SPO1251): the application owns its database. Create the database first, or pass a connection string to UsePostgreSql.</value>
+    <comment>Error codes: SPO1251</comment>
   </data>
 </root>

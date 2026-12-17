@@ -60,42 +60,54 @@
   </resheader>
   <data name="ServerNotSupported" xml:space="preserve">
     <value>FrankenSPO benötigt SQL Server 2022 (Version 16) oder neuer, Azure SQL-Datenbank oder Azure SQL Managed Instance. Dieser Server meldet Version {0} und Engine-Edition {1}. Verwenden Sie einen unterstützten Server.</value>
+    <comment>Error codes: SPO1095</comment>
   </data>
   <data name="ReadCommittedSnapshotOff" xml:space="preserve">
     <value>READ_COMMITTED_SNAPSHOT ist in dieser Datenbank ausgeschaltet; FrankenSPO benötigt es eingeschaltet. Schalten Sie es mit ALTER DATABASE ... SET READ_COMMITTED_SNAPSHOT ON ein, oder lassen Sie FrankenSPO die Datenbank erstellen.</value>
+    <comment>Error codes: SPO1096</comment>
   </data>
   <data name="SnapshotIsolationOff" xml:space="preserve">
     <value>Snapshot-Isolation ist in dieser Datenbank nicht erlaubt; FrankenSPO benötigt sie. Schalten Sie sie mit ALTER DATABASE ... SET ALLOW_SNAPSHOT_ISOLATION ON ein, oder lassen Sie FrankenSPO die Datenbank erstellen.</value>
+    <comment>Error codes: SPO1097</comment>
   </data>
   <data name="CompatibilityLevelTooLow" xml:space="preserve">
     <value>Der Kompatibilitätsgrad der Datenbank ist {0}; FrankenSPO benötigt 160 oder höher. Erhöhen Sie ihn mit ALTER DATABASE ... SET COMPATIBILITY_LEVEL = 160.</value>
+    <comment>Error codes: SPO1098</comment>
   </data>
   <data name="SessionOptionOff" xml:space="preserve">
     <value>Die Sitzungsoption {0} ist auf dieser Verbindung ausgeschaltet; FrankenSPO benötigt sie eingeschaltet (gefilterte Indizes hängen davon ab). Schalten Sie sie weder im Verbindungs-Hook noch auf einer übergebenen Verbindung aus.</value>
+    <comment>Error codes: SPO1099</comment>
   </data>
   <data name="SessionOptionOn" xml:space="preserve">
     <value>Die Sitzungsoption {0} ist auf dieser Verbindung eingeschaltet; FrankenSPO benötigt sie ausgeschaltet (gefilterte Indizes hängen davon ab). Schalten Sie sie weder im Verbindungs-Hook noch auf einer übergebenen Verbindung ein.</value>
+    <comment>Error codes: SPO1099</comment>
   </data>
   <data name="MultipleActiveResultSets" xml:space="preserve">
     <value>Die Verbindungszeichenfolge schaltet mehrere aktive Resultsets ein; FrankenSPO unterstützt das nicht. Entfernen Sie MultipleActiveResultSets aus der Verbindungszeichenfolge.</value>
+    <comment>Error codes: SPO1100</comment>
   </data>
   <data name="DatabaseCollation" xml:space="preserve">
     <value>Die Sortierung der Datenbank ist '{0}'; FrankenSPO benötigt Latin1_General_100_BIN2. Eine vorhandene Datenbank wird nie geändert: Erstellen Sie eine neue Datenbank mit dieser Sortierung, oder lassen Sie FrankenSPO sie erstellen.</value>
+    <comment>Error codes: SPO1101</comment>
   </data>
   <data name="SchemaActivationLockTimeout" xml:space="preserve">
     <value>Die SQL Server-Schemaaktivierung wurde abgebrochen, weil das Warten auf eine Katalogsperre das Zeitlimit überschritten hat. Die Schemaprüfung wurde nicht abgeschlossen.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>Die Datenbank existiert nicht. FrankenSPO erstellt sie in den Schemamodi CreateOrCheck und Migrate, wenn der Provider eine Verbindungszeichenfolge erhalten hat; andernfalls erstellen Sie sie zuerst.</value>
+    <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">
     <value>Die Verbindungszeichenfolge nennt keine Datenbank; FrankenSPO kann daher keine erstellen. Ergänzen Sie Initial Catalog in der Verbindungszeichenfolge.</value>
+    <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DecimalPrecisionMissing" xml:space="preserve">
     <value>Die Spalte '{1}' der Tabelle '{0}' ist ein decimal ohne deklarierte Genauigkeit, die SQL Server benötigt. Deklarieren Sie sie mit [SpoPrecision(precision, scale)]; die Genauigkeit darf höchstens 28 sein.</value>
+    <comment>Error codes: SPO1103</comment>
   </data>
   <data name="DecimalPrecisionTooLarge" xml:space="preserve">
     <value>Die Spalte '{1}' der Tabelle '{0}' deklariert eine decimal-Genauigkeit von {2}; auf SQL Server darf die Genauigkeit höchstens 28 sein, damit jeder Wert in ein .NET-decimal passt. Verringern Sie sie in [SpoPrecision].</value>
+    <comment>Error codes: SPO1103</comment>
   </data>
   <data name="ConnectionHookFailed" xml:space="preserve">
     <value>Der Verbindungs-Hook der Anwendung ist fehlgeschlagen; die Verbindung wurde geschlossen und nichts wurde darauf ausgeführt.</value>
@@ -114,9 +126,11 @@
   </data>
   <data name="IndexKeyTooLarge" xml:space="preserve">
     <value>Der Schlüssel oder eindeutige Index der Tabelle '{0}' auf ({1}) kann {2} Bytes belegen; SQL Server erlaubt {3}. Eine Textspalte in einem Schlüssel oder Index zählt 900 Bytes (450 Zeichen). Verwenden Sie darin weniger oder kleinere Spalten.</value>
+    <comment>Error codes: SPO1104</comment>
   </data>
   <data name="EnumNameTooLong" xml:space="preserve">
     <value>Die Spalte '{1}' der Tabelle '{0}' speichert ein Enum als Text, und einer seiner Membernamen ist länger als die {2} Zeichen, die die Spalte auf SQL Server aufnimmt. Kürzen Sie den Namen, oder speichern Sie das Enum als Zahl.</value>
+    <comment>Error codes: SPO1106</comment>
   </data>
   <data name="KeyColumnRequired" xml:space="preserve">
     <value>Die Tabelle '{0}' benötigt für diesen Vorgang einen Primärschlüssel.</value>
@@ -132,11 +146,13 @@
   </data>
   <data name="IndexColumnUnbounded" xml:space="preserve">
     <value>Der Index '{0}' der Tabelle '{1}' liegt auf der Textspalte '{2}', die keine Länge hat. SQL Server speichert eine solche Spalte als nvarchar(max) und kann sie nicht indizieren. Geben Sie der Spalte eine Länge oder nehmen Sie sie aus dem Index.</value>
+    <comment>Error codes: SPO1122</comment>
   </data>
   <data name="TransactionDoomed" xml:space="preserve">
     <value>Die SQL-Server-Transaktion ist nicht mehr verwendbar und kann nicht auf einen Sicherungspunkt zurückgesetzt werden.</value>
   </data>
   <data name="AuditTableAppendOnly" xml:space="preserve">
     <value>Eine Audit-Tabelle erlaubt nur das Anfügen (SPO1381): Das Ändern oder Löschen wurde abgelehnt und die Transaktion zurückgerollt.</value>
+    <comment>Error codes: SPO1381</comment>
   </data>
 </root>

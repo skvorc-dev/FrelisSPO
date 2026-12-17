@@ -75,6 +75,12 @@ for neutral in sorted((root / "src").rglob("*.resx")):
             if key not in expected:
                 raise SystemExit(f"{culture.relative_to(root)}: key '{key}' is not in {neutral.name}")
 
+from check_error_catalog import validate_error_catalog
+
+catalog_problems = validate_error_catalog(root)
+if catalog_problems:
+    raise SystemExit("\n".join(catalog_problems))
+
 # Every page under site/ says which tagged build first carries what it describes (D-153, card P1.F9.5b). Under the title: a hidden
 # marker "<!-- spo-feature: key, key -->" naming features (or provider:<key>), then the visible line "Since `<version>`" for the
 # earliest 'since' of those keys, or "Planned, not released yet" when none of them is in a build. The tagged builds are listed here,

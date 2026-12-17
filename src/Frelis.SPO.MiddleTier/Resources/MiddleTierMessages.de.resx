@@ -60,30 +60,38 @@
   </resheader>
   <data name="AuthenticationMissing" xml:space="preserve">
     <value>Die Middle-Tier benötigt ein Authentifizierungsschema: Jede Anfrage muss von einem angemeldeten Benutzer kommen. Fügen Sie die Anmeldung der Anwendung (zum Beispiel AddAuthentication().AddJwtBearer()) vor MapSpoMiddleTier hinzu.</value>
+    <comment>Error codes: SPO1201</comment>
   </data>
   <data name="IdentityMappingMissing" xml:space="preserve">
     <value>Die Middle-Tier benötigt MapIdentity: Es bildet Benutzer, Rollen, Mandant und Firmen einer Anfrage aus dem geprüften Benutzer.</value>
+    <comment>Error codes: SPO1202</comment>
   </data>
   <data name="AnonymousOutsideDevelopment" xml:space="preserve">
     <value>AllowAnonymousInDevelopment wirkt nur in der Umgebung Development; diese Umgebung ist '{0}'.</value>
+    <comment>Error codes: SPO1203</comment>
   </data>
   <data name="ExposedClassUnknown" xml:space="preserve">
     <value>Die freigegebene Klasse '{0}' ist keine Entität des Modells, das die Middle-Tier bereitstellt.</value>
+    <comment>Error codes: SPO1204</comment>
   </data>
   <data name="ExposedSecurityTable" xml:space="preserve">
     <value>Die Middle-Tier gibt '{0}' nicht frei: Die Wurzel ihrer Hierarchie ist eine Sicherheitstabelle, und Sicherheitstabellen werden nie aus der Ferne bereitgestellt.</value>
+    <comment>Error codes: SPO1490</comment>
   </data>
   <data name="MiddleTierNotAdded" xml:space="preserve">
     <value>MapSpoMiddleTier benötigt AddSpoMiddleTier in der Dienstsammlung.</value>
   </data>
   <data name="DefaultLayerMissing" xml:space="preserve">
     <value>Die Middle-Tier stellt die Standard-Datenschicht bereit, und AddSpo hat keine registriert.</value>
+    <comment>Error codes: SPO1205</comment>
   </data>
   <data name="RequestLogMissing" xml:space="preserve">
     <value>Die Middle-Tier braucht für ihre Commit-Route das Anfrageprotokoll: Rufen Sie UseMiddleTierRequestLog() am SpoModelBuilder des bereitgestellten Modells auf, damit dessen Migrationen die Systemtabelle spo_requests anlegen.</value>
+    <comment>Error codes: SPO1224</comment>
   </data>
   <data name="CursorKeysMissing" xml:space="preserve">
     <value>Die Middle-Tier signiert Keyset-Cursor mit den Cursor-Schlüsseln der Datenschicht, und in der Umgebung '{0}' sind keine konfiguriert (der zufällige Schlüssel des Prozesses ließe Cursor auf einer anderen Serverinstanz oder nach einem Neustart scheitern). Rufen Sie UseCursorKeys an SpoHostingOptions oder SpoModelBuilder mit ein bis acht Geheimnissen von 32 bis 1 024 Bytes auf.</value>
+    <comment>Error codes: SPO1229</comment>
   </data>
   <data name="ActionNameInvalid" xml:space="preserve">
     <value>Der Name einer Serveraktion muss mit einem ASCII-Buchstaben beginnen und darf danach höchstens 63 ASCII-Buchstaben, Ziffern, Unterstriche, Punkte oder Bindestriche enthalten.</value>
@@ -93,6 +101,7 @@
   </data>
   <data name="ActionPolicyMissing" xml:space="preserve">
     <value>Die Serveraktion '{0}' hat keine Autorisierungsrichtlinie: Übergeben Sie MapAction den Namen einer ASP.NET-Core-Autorisierungsrichtlinie.</value>
+    <comment>Error codes: SPO1227</comment>
   </data>
   <data name="AuthorizationMissing" xml:space="preserve">
     <value>Die Middle-Tier registriert Serveraktionen, aber keine Autorisierungsdienste sind registriert: Rufen Sie AddAuthorization() auf und fügen Sie die Richtlinien hinzu, die die Aktionen nennen.</value>
@@ -102,6 +111,7 @@
   </data>
   <data name="ActionTypeIsEntity" xml:space="preserve">
     <value>Die Serveraktion '{0}' lehnt den Typ '{1}' ab: Argumente und Ergebnis einer Aktion sind Datentransfertypen, nie eine Entitätsklasse oder ein Typ, der eine enthält.</value>
+    <comment>Error codes: SPO1228</comment>
   </data>
   <data name="ActionTypeUnknown" xml:space="preserve">
     <value>Die Serveraktion '{0}' braucht den Typ '{1}' im JSON-Kontext, der MapAction übergeben wird: Fügen Sie ihn mit [JsonSerializable] hinzu.</value>
@@ -111,14 +121,17 @@
   </data>
   <data name="SecurityServiceMissing" xml:space="preserve">
     <value>Das bereitgestellte Modell verwendet Sicherheit (UseSecurity), aber es wurde kein Sicherheitsdienst dafür erstellt (SPO1370). Erstellen Sie ihn mit SpoSecurity.Create oder registrieren Sie ihn mit AddSpoSecurity, bevor die Middle-Tier gestartet wird.</value>
+    <comment>Error codes: SPO1370</comment>
   </data>
   <data name="ContextItemKeyInvalid" xml:space="preserve">
     <value>Der Schlüssel '{0}' eines Kontexteintrags ist nicht erlaubt (SPO1245): Ein Schlüssel hat 1 bis 128 Zeichen, ist nicht leer und beginnt nicht mit 'spo.'.</value>
+    <comment>Error codes: SPO1245</comment>
   </data>
   <data name="ContextItemTypeRefused" xml:space="preserve">
     <value>Der Kontexteintrag '{0}' kann nicht mit dem Client geteilt werden (SPO1245). Ein geteilter Wert ist bool, int, long, decimal, string, Guid, DateTimeOffset oder DateOnly oder ein HashSet, FrozenSet oder ImmutableHashSet aus string, Guid oder int mit dem Standardvergleich (ordinal), ohne null.</value>
   </data>
   <data name="SharedItemsTooLarge" xml:space="preserve">
     <value>Die geteilten Kontexteinträge überschreiten bei '{0}' eine Grenze (SPO1246): höchstens {1} Einträge und {2} Byte, der Wert von MaxSharedItemBytes.</value>
+    <comment>Error codes: SPO1246</comment>
   </data>
 </root>

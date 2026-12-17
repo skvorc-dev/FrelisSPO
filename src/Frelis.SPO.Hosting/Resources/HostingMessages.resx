@@ -60,18 +60,23 @@
   </resheader>
   <data name="UnknownKey" xml:space="preserve">
     <value>The configuration key '{0}' is not known (SPO1136). Check its spelling: FrankenSPO never ignores a key it does not know.</value>
+    <comment>Error codes: SPO1136</comment>
   </data>
   <data name="RemoteNotAvailable" xml:space="preserve">
     <value>'{0}' asks for Remote mode, which is not available yet (SPO1137). Use Direct.</value>
+    <comment>Error codes: SPO1137</comment>
   </data>
   <data name="ValueInvalid" xml:space="preserve">
     <value>The value of '{0}' cannot be read (SPO1138). Expected: {1}. The value is not repeated here.</value>
+    <comment>Error codes: SPO1138</comment>
   </data>
   <data name="ConnectionStringTwice" xml:space="preserve">
     <value>Both '{0}' and '{1}' set the connection string (SPO1139). Set only one.</value>
+    <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
     <value>The connection string that '{0}' names is not in ConnectionStrings (SPO1140). The name is not repeated here.</value>
+    <comment>Error codes: SPO1140</comment>
   </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>The data layer '{0}' names a database in configuration and also chooses a provider in code. Set o.Database = null in the configure action to use the provider chosen in code, or remove the provider chosen in code.</value>

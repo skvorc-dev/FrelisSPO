@@ -75,8 +75,10 @@
   </data>
   <data name="DatabaseCreateDenied" xml:space="preserve">
     <value>Die PostgreSQL-Datenbank '{0}' konnte nicht erstellt werden, da dem Konto das Recht 'create database' fehlt (SPO1250). Erstellen Sie die Datenbank zuerst oder gewähren Sie CREATEDB.</value>
+    <comment>Error codes: SPO1250</comment>
   </data>
   <data name="ApplicationDatabaseNotCreated" xml:space="preserve">
     <value>Die PostgreSQL-Datenbank existiert nicht, und FrankenSPO kann sie nicht erstellen, da der Provider eine von der Anwendung verwaltete Datenquelle verwendet (SPO1251): Die Anwendung verwaltet ihre Datenbank selbst. Erstellen Sie die Datenbank zuerst oder übergeben Sie eine Verbindungszeichenfolge an UsePostgreSql.</value>
+    <comment>Error codes: SPO1251</comment>
   </data>
 </root>

@@ -60,18 +60,23 @@
   </resheader>
   <data name="UnknownKey" xml:space="preserve">
     <value>La clave de configuración '{0}' no se conoce (SPO1136). Revise cómo está escrita: FrankenSPO nunca ignora una clave que no conoce.</value>
+    <comment>Error codes: SPO1136</comment>
   </data>
   <data name="RemoteNotAvailable" xml:space="preserve">
     <value>'{0}' pide el modo Remote, que aún no está disponible (SPO1137). Use Direct.</value>
+    <comment>Error codes: SPO1137</comment>
   </data>
   <data name="ValueInvalid" xml:space="preserve">
     <value>El valor de '{0}' no se puede leer (SPO1138). Se esperaba: {1}. El valor no se repite aquí.</value>
+    <comment>Error codes: SPO1138</comment>
   </data>
   <data name="ConnectionStringTwice" xml:space="preserve">
     <value>Tanto '{0}' como '{1}' establecen la cadena de conexión (SPO1139). Establezca solo una.</value>
+    <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
     <value>La cadena de conexión que nombra '{0}' no está en ConnectionStrings (SPO1140). El nombre no se repite aquí.</value>
+    <comment>Error codes: SPO1140</comment>
   </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>La capa de datos '{0}' nombra una base de datos en la configuración y además elige un proveedor en el código. Establezca o.Database = null en la acción configure para usar el proveedor elegido en el código, o quite el proveedor elegido en el código.</value>
