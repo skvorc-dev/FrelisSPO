@@ -950,10 +950,10 @@
     <value>[SpoDelayed] en '{0}.{1}', cuyo getter está escrito a mano y no puede cargar el valor; declárela 'partial' sin implementación</value>
   </data>
   <data name="SPO0150_Title" xml:space="preserve">
-    <value>[SpoAlias] en una propiedad que no es de tipo bool</value>
+    <value>Tipo de resultado no admitido para [SpoAlias]</value>
   </data>
   <data name="SPO0150_Message" xml:space="preserve">
-    <value>[SpoAlias] en '{0}.{1}' de tipo '{2}': en esta versión un alias es de tipo 'bool'</value>
+    <value>[SpoAlias] en '{0}.{1}' tiene el tipo '{2}', que no es un tipo de resultado escalar admitido para una sola columna. Las matrices y los tipos de valor complejos no pueden ser resultados de alias.</value>
   </data>
   <data name="SPO0151_Title" xml:space="preserve">
     <value>[SpoAlias] en una propiedad que no es una propiedad de instancia de solo lectura con cuerpo de expresión</value>
@@ -983,7 +983,7 @@
     <value>El alias llama a un método</value>
   </data>
   <data name="SPO0155_Message" xml:space="preserve">
-    <value>El alias '{0}.{1}' llama a '{2}'; un alias no puede llamar a un método en esta versión</value>
+    <value>El alias '{0}.{1}' llama a '{2}', que no es una operación admitida en los alias.</value>
   </data>
   <data name="SPO0156_Title" xml:space="preserve">
     <value>El alias lee un miembro que no es una propiedad de su propia clase</value>

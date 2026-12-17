@@ -60,27 +60,35 @@
   </resheader>
   <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
     <value>UseSecurity con ExternalIdentity() no se puede combinar con {0}: la identidad externa no tiene usuarios integrados, así que una opción para ellos no tiene nada a lo que aplicarse. Quite una de las dos.</value>
+    <comment>Error codes: SPO1291</comment>
   </data>
   <data name="AlreadyConfigured" xml:space="preserve">
     <value>UseSecurity ya se llamó en este generador de modelo. Llámelo una vez y fije todas las opciones en su acción de configuración.</value>
+    <comment>Error codes: SPO1292</comment>
   </data>
   <data name="UserTypeConflict" xml:space="preserve">
     <value>UserType&lt;T&gt;() se llamó con '{0}' y con '{1}': un modelo tiene una clase de usuario.</value>
+    <comment>Error codes: SPO1294</comment>
   </data>
   <data name="CompanyWithoutCompanyMode" xml:space="preserve">
     <value>El modelo no tiene modo de empresa, así que la empresa de esta fila de seguridad debe ser la clave vacía.</value>
+    <comment>Error codes: SPO1293</comment>
   </data>
   <data name="IdentityInvalid" xml:space="preserve">
     <value>La identidad no se puede sellar en un contexto de seguridad (SPO1296): {0} está en blanco, es demasiado largo, es una clave vacía, falta en el modo de inquilino o se dio sin modo de empresa. No se muestra el valor.</value>
+    <comment>Error codes: SPO1296</comment>
   </data>
   <data name="CompanyNotAllowed" xml:space="preserve">
     <value>La empresa no es una de las que este usuario puede usar (SPO1297).</value>
+    <comment>Error codes: SPO1297</comment>
   </data>
   <data name="ContextRefused" xml:space="preserve">
     <value>No se puede emitir un contexto de seguridad para este usuario (SPO1298): el usuario es desconocido o está inactivo, o el sello de seguridad ya no es el actual.</value>
+    <comment>Error codes: SPO1298</comment>
   </data>
   <data name="NoSecurity" xml:space="preserve">
     <value>La definición del modelo no tiene seguridad (SPO1299): llame a UseSecurity en el generador del modelo antes de crear el servicio de seguridad.</value>
+    <comment>Error codes: SPO1299</comment>
   </data>
   <data name="FactoryRequired" xml:space="preserve">
     <value>El servicio de seguridad de un modelo con usuarios integrados necesita la fábrica de ObjectSpace (SPO1299): lee al usuario en un ObjectSpace de sistema.</value>
@@ -93,18 +101,23 @@
   </data>
   <data name="NameBlank" xml:space="preserve">
     <value>El nombre de un usuario o de un rol no puede estar en blanco (SPO1305).</value>
+    <comment>Error codes: SPO1305</comment>
   </data>
   <data name="CodeRoleLocked" xml:space="preserve">
     <value>Un rol definido en código no se puede cambiar ni eliminar mediante datos, y un rol de datos no puede declararse definido en código (SPO1301). Cambie la definición en el código; la siguiente siembra reemplaza la copia del inquilino.</value>
+    <comment>Error codes: SPO1301</comment>
   </data>
   <data name="RoleCycle" xml:space="preserve">
     <value>Esta arista de rol implícito haría que un rol se implique a sí mismo, directamente o a través de otros roles (SPO1302). No se escribió ninguna arista.</value>
+    <comment>Error codes: SPO1302</comment>
   </data>
   <data name="TenantMismatch" xml:space="preserve">
     <value>El inquilino de esta fila de ajustes o versión de seguridad no es el del contexto de ejecución, o se cambió (SPO1304).</value>
+    <comment>Error codes: SPO1304</comment>
   </data>
   <data name="RoleDefinitionInvalid" xml:space="preserve">
     <value>Los roles definidos en código no son válidos (SPO1303): {0}</value>
+    <comment>Error codes: SPO1303</comment>
   </data>
   <data name="RoleNameInvalid" xml:space="preserve">
     <value>un nombre de rol está en blanco o tiene más de 250 caracteres.</value>
@@ -126,18 +139,23 @@
   </data>
   <data name="SecurityDataDenied" xml:space="preserve">
     <value>Los datos de seguridad (usuarios, roles, reglas, concesiones y ajustes) solo los puede cambiar un rol administrativo o la operación 'security.manage' (SPO1306).</value>
+    <comment>Error codes: SPO1306</comment>
   </data>
   <data name="AdministratorRequired" xml:space="preserve">
     <value>Asignar o implicar un rol administrativo, hacer administrativo un rol y conceder 'security.manage' requieren un rol administrativo (SPO1307).</value>
+    <comment>Error codes: SPO1307</comment>
   </data>
   <data name="OperationGrantNameInvalid" xml:space="preserve">
     <value>El nombre de una operación tiene como máximo 128 caracteres de a-z, 0-9, '.', '_' y '-' (SPO1308).</value>
+    <comment>Error codes: SPO1308</comment>
   </data>
   <data name="RuleOperationsRejected" xml:space="preserve">
     <value>Las operaciones de una regla son un conjunto no vacío de operaciones conocidas; una concesión de miembro permite solo lectura y escritura (SPO1309).</value>
+    <comment>Error codes: SPO1309</comment>
   </data>
   <data name="RoleNameCaseConflict" xml:space="preserve">
     <value>Un nombre de rol no puede diferir de otro rol del inquilino solo en mayúsculas y minúsculas (SPO1310).</value>
+    <comment>Error codes: SPO1310</comment>
   </data>
   <data name="RuleOperationsInvalid" xml:space="preserve">
     <value>El rol '{0}' no concede ninguna operación o una desconocida sobre '{1}'.</value>
@@ -168,14 +186,17 @@
   </data>
   <data name="ContextExpired" xml:space="preserve">
     <value>El contexto de seguridad ya no es válido: el usuario fue desactivado o sus datos de seguridad cambiaron. Inicie sesión de nuevo y emita un contexto nuevo (SPO1311).</value>
+    <comment>Error codes: SPO1311</comment>
   </data>
   <data name="RoleEdgeImmutable" xml:space="preserve">
     <value>Una arista de implicación de roles guardada no puede apuntar a otro rol (SPO1303). Elimine la arista y agregue una nueva en su lugar.</value>
   </data>
   <data name="AssignmentUserImmutable" xml:space="preserve">
     <value>Una asignación de rol o vínculo de empresa guardado no puede moverse a otro usuario (SPO1346). Elimine la fila y agregue una nueva en su lugar.</value>
+    <comment>Error codes: SPO1346</comment>
   </data>
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>La fila de versión de seguridad de un inquilino no puede eliminarse, su contador debe ser al menos 1 al insertar y solo puede crecer (SPO1347).</value>
+    <comment>Error codes: SPO1347</comment>
   </data>
 </root>

@@ -60,27 +60,35 @@
   </resheader>
   <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
     <value>UseSecurity mit ExternalIdentity() lässt sich nicht mit {0} kombinieren: Bei externer Identität gibt es keine eingebauten Benutzer, also hat eine Option dafür nichts, worauf sie wirken könnte. Entfernen Sie eines von beiden.</value>
+    <comment>Error codes: SPO1291</comment>
   </data>
   <data name="AlreadyConfigured" xml:space="preserve">
     <value>UseSecurity wurde an diesem Modell-Builder schon aufgerufen. Rufen Sie es einmal auf und setzen Sie alle Optionen in seiner Konfigurationsaktion.</value>
+    <comment>Error codes: SPO1292</comment>
   </data>
   <data name="UserTypeConflict" xml:space="preserve">
     <value>UserType&lt;T&gt;() wurde mit '{0}' und mit '{1}' aufgerufen: Ein Modell hat eine Benutzerklasse.</value>
+    <comment>Error codes: SPO1294</comment>
   </data>
   <data name="CompanyWithoutCompanyMode" xml:space="preserve">
     <value>Das Modell hat keinen Firmenmodus, daher muss die Firma dieser Sicherheitszeile der leere Schlüssel sein.</value>
+    <comment>Error codes: SPO1293</comment>
   </data>
   <data name="IdentityInvalid" xml:space="preserve">
     <value>Die Identität kann nicht zu einem Sicherheitskontext versiegelt werden (SPO1296): {0} ist leer, zu lang, ein leerer Schlüssel, fehlt im Mandantenmodus oder wurde ohne Firmenmodus angegeben. Der Wert wird nicht angezeigt.</value>
+    <comment>Error codes: SPO1296</comment>
   </data>
   <data name="CompanyNotAllowed" xml:space="preserve">
     <value>Die Firma gehört nicht zu den Firmen, die dieser Benutzer verwenden darf (SPO1297).</value>
+    <comment>Error codes: SPO1297</comment>
   </data>
   <data name="ContextRefused" xml:space="preserve">
     <value>Für diesen Benutzer kann kein Sicherheitskontext ausgestellt werden (SPO1298): Der Benutzer ist unbekannt oder inaktiv, oder der Sicherheitsstempel ist nicht mehr aktuell.</value>
+    <comment>Error codes: SPO1298</comment>
   </data>
   <data name="NoSecurity" xml:space="preserve">
     <value>Die Modelldefinition hat keine Sicherheit (SPO1299): Rufen Sie UseSecurity am Modell-Builder auf, bevor Sie den Sicherheitsdienst erstellen.</value>
+    <comment>Error codes: SPO1299</comment>
   </data>
   <data name="FactoryRequired" xml:space="preserve">
     <value>Der Sicherheitsdienst eines Modells mit eingebauten Benutzern braucht die ObjectSpace-Factory (SPO1299): Er liest den Benutzer in einem System-ObjectSpace.</value>
@@ -93,18 +101,23 @@
   </data>
   <data name="NameBlank" xml:space="preserve">
     <value>Der Name eines Benutzers oder einer Rolle darf nicht leer sein (SPO1305).</value>
+    <comment>Error codes: SPO1305</comment>
   </data>
   <data name="CodeRoleLocked" xml:space="preserve">
     <value>Eine im Code definierte Rolle kann nicht über Daten geändert oder gelöscht werden, und eine Datenrolle kann sich nicht als im Code definiert ausgeben (SPO1301). Ändern Sie die Definition im Code; die nächste Aussaat ersetzt die Kopie des Mandanten.</value>
+    <comment>Error codes: SPO1301</comment>
   </data>
   <data name="RoleCycle" xml:space="preserve">
     <value>Diese Kante impliziter Rollen würde eine Rolle sich selbst implizieren lassen, direkt oder über andere Rollen (SPO1302). Es wurde keine Kante geschrieben.</value>
+    <comment>Error codes: SPO1302</comment>
   </data>
   <data name="TenantMismatch" xml:space="preserve">
     <value>Der Mandant dieser Sicherheitseinstellungen oder Versionszeile ist nicht der Mandant des Ausführungskontexts oder wurde geändert (SPO1304).</value>
+    <comment>Error codes: SPO1304</comment>
   </data>
   <data name="RoleDefinitionInvalid" xml:space="preserve">
     <value>Die im Code definierten Rollen sind ungültig (SPO1303): {0}</value>
+    <comment>Error codes: SPO1303</comment>
   </data>
   <data name="RoleNameInvalid" xml:space="preserve">
     <value>ein Rollenname ist leer oder länger als 250 Zeichen.</value>
@@ -126,18 +139,23 @@
   </data>
   <data name="SecurityDataDenied" xml:space="preserve">
     <value>Sicherheitsdaten (Benutzer, Rollen, Regeln, Berechtigungen und Einstellungen) kann nur eine administrative Rolle oder die Operation 'security.manage' ändern (SPO1306).</value>
+    <comment>Error codes: SPO1306</comment>
   </data>
   <data name="AdministratorRequired" xml:space="preserve">
     <value>Eine administrative Rolle zuzuweisen oder zu implizieren, eine Rolle administrativ zu machen und 'security.manage' zu erteilen erfordert eine administrative Rolle (SPO1307).</value>
+    <comment>Error codes: SPO1307</comment>
   </data>
   <data name="OperationGrantNameInvalid" xml:space="preserve">
     <value>Der Name einer Operation hat höchstens 128 Zeichen aus a-z, 0-9, '.', '_' und '-' (SPO1308).</value>
+    <comment>Error codes: SPO1308</comment>
   </data>
   <data name="RuleOperationsRejected" xml:space="preserve">
     <value>Die Operationen einer Regel sind eine nicht leere Menge bekannter Operationen; eine Mitgliedsberechtigung erlaubt nur Lesen und Schreiben (SPO1309).</value>
+    <comment>Error codes: SPO1309</comment>
   </data>
   <data name="RoleNameCaseConflict" xml:space="preserve">
     <value>Ein Rollenname darf sich von einer anderen Rolle des Mandanten nicht nur durch Groß- und Kleinschreibung unterscheiden (SPO1310).</value>
+    <comment>Error codes: SPO1310</comment>
   </data>
   <data name="RuleOperationsInvalid" xml:space="preserve">
     <value>Die Rolle '{0}' gewährt für '{1}' keine oder eine unbekannte Operation.</value>
@@ -168,14 +186,17 @@
   </data>
   <data name="ContextExpired" xml:space="preserve">
     <value>Der Sicherheitskontext ist nicht mehr gültig: Der Benutzer wurde deaktiviert oder seine Sicherheitsdaten haben sich geändert. Melden Sie den Benutzer neu an und stellen Sie einen neuen Kontext aus (SPO1311).</value>
+    <comment>Error codes: SPO1311</comment>
   </data>
   <data name="RoleEdgeImmutable" xml:space="preserve">
     <value>Eine gespeicherte Rollenimplikation kann nicht auf eine andere Rolle umgelenkt werden (SPO1303). Löschen Sie die Kante und legen Sie stattdessen eine neue an.</value>
   </data>
   <data name="AssignmentUserImmutable" xml:space="preserve">
     <value>Eine gespeicherte Rollenzuweisung oder Unternehmenszuordnung kann nicht auf einen anderen Benutzer verschoben werden (SPO1346). Löschen Sie den Eintrag und legen Sie stattdessen einen neuen an.</value>
+    <comment>Error codes: SPO1346</comment>
   </data>
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>Die Sicherheitsversionszeile eines Mandanten kann nicht gelöscht werden, ihr Zähler muss beim Einfügen mindestens 1 sein und darf nur wachsen (SPO1347).</value>
+    <comment>Error codes: SPO1347</comment>
   </data>
 </root>

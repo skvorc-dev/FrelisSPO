@@ -72,6 +72,7 @@
   </data>
   <data name="WireMessageInvalid" xml:space="preserve">
     <value>Poruka srednjeg sloja nije ispravna ili ima član koji protokol ne poznaje.</value>
+    <comment>Error codes: SPO1200</comment>
   </data>
   <data name="WireSessionInvalid" xml:space="preserve">
     <value>Odgovor poslužitelja o sesiji ne odgovara ovom modelu ili traženim tvrtkama.</value>

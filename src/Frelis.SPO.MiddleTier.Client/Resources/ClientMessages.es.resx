@@ -60,15 +60,19 @@
   </resheader>
     <data name="SyncTokenMissing" xml:space="preserve">
     <value>Una llamada síncrona necesita AccessTokenSync: el cliente nunca espera al callback asíncrono del token (SPO1241). Defina AccessTokenSync o use la forma asíncrona.</value>
-  </data>
+      <comment>Error codes: SPO1241</comment>
+    </data>
   <data name="Redirected" xml:space="preserve">
     <value>El servidor respondió con una redirección (HTTP {0}); el cliente no sigue ninguna, para que el token no salga de la dirección base (SPO1242).</value>
+    <comment>Error codes: SPO1242</comment>
   </data>
   <data name="ResponseTooLarge" xml:space="preserve">
     <value>Una respuesta supera el límite de {0} bytes (MaxResponseBytes) y no se leyó (SPO1243).</value>
+    <comment>Error codes: SPO1243</comment>
   </data>
   <data name="Unreachable" xml:space="preserve">
     <value>No se pudo contactar con el servidor o se perdió la conexión antes de recibir respuesta (SPO1244).</value>
+    <comment>Error codes: SPO1244</comment>
   </data>
   <data name="UnexpectedAnswer" xml:space="preserve">
     <value>El servidor respondió HTTP {0} con algo que no es una respuesta del nivel medio (SPO1244).</value>
@@ -78,6 +82,7 @@
   </data>
   <data name="ServerRefused" xml:space="preserve">
     <value>El servidor rechazó la solicitud con {0} (HTTP {1}).</value>
+    <comment>Error codes: SPO1206, SPO1207, SPO1208, SPO1209, SPO1210, SPO1211, SPO1212, SPO1213, SPO1214, SPO1215, SPO1219, SPO1220, SPO1221, SPO1222, SPO1223, SPO1225, SPO1239, SPO1352</comment>
   </data>
   <data name="BaseAddressInvalid" xml:space="preserve">
     <value>La dirección base debe ser una dirección http o https absoluta de la ruta del nivel medio (SPO1240).</value>
@@ -87,6 +92,7 @@
   </data>
   <data name="LimitInvalid" xml:space="preserve">
     <value>MaxResponseBytes y Timeout deben ser positivos y SessionCacheDuration no puede ser negativo (SPO1240).</value>
+    <comment>Error codes: SPO1240</comment>
   </data>
   <data name="HandlerRedirects" xml:space="preserve">
     <value>Un handler suministrado sigue redirecciones (AllowAutoRedirect) y enviaría el token a otra dirección; defina AllowAutoRedirect como false (SPO1240).</value>

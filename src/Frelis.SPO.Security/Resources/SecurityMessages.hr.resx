@@ -60,27 +60,35 @@
   </resheader>
   <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
     <value>UseSecurity s ExternalIdentity() ne može se kombinirati s {0}: vanjski identitet nema ugrađenih korisnika pa opcija za njih nema na što djelovati. Uklonite jedno od to dvoje.</value>
+    <comment>Error codes: SPO1291</comment>
   </data>
   <data name="AlreadyConfigured" xml:space="preserve">
     <value>UseSecurity je već pozvan na ovom graditelju modela. Pozovite ga jednom i postavite sve opcije u njegovoj akciji konfiguracije.</value>
+    <comment>Error codes: SPO1292</comment>
   </data>
   <data name="UserTypeConflict" xml:space="preserve">
     <value>UserType&lt;T&gt;() je pozvan s '{0}' i s '{1}': model ima jednu korisničku klasu.</value>
+    <comment>Error codes: SPO1294</comment>
   </data>
   <data name="CompanyWithoutCompanyMode" xml:space="preserve">
     <value>Model nema način rada s tvrtkama pa tvrtka ovog sigurnosnog retka mora biti prazan ključ.</value>
+    <comment>Error codes: SPO1293</comment>
   </data>
   <data name="IdentityInvalid" xml:space="preserve">
     <value>Identitet se ne može zapečatiti u sigurnosni kontekst (SPO1296): {0} je prazan, predug, prazan ključ, nedostaje u načinu najmoprimca ili je zadan bez načina tvrtke. Vrijednost se ne prikazuje.</value>
+    <comment>Error codes: SPO1296</comment>
   </data>
   <data name="CompanyNotAllowed" xml:space="preserve">
     <value>Tvrtka nije među tvrtkama koje ovaj korisnik smije koristiti (SPO1297).</value>
+    <comment>Error codes: SPO1297</comment>
   </data>
   <data name="ContextRefused" xml:space="preserve">
     <value>Za ovog korisnika se ne može izdati sigurnosni kontekst (SPO1298): korisnik je nepoznat ili neaktivan, ili sigurnosni pečat više nije aktualan.</value>
+    <comment>Error codes: SPO1298</comment>
   </data>
   <data name="NoSecurity" xml:space="preserve">
     <value>Definicija modela nema sigurnost (SPO1299): pozovite UseSecurity na graditelju modela prije izrade sigurnosne usluge.</value>
+    <comment>Error codes: SPO1299</comment>
   </data>
   <data name="FactoryRequired" xml:space="preserve">
     <value>Sigurnosna usluga modela s ugrađenim korisnicima treba tvornicu ObjectSpacea (SPO1299): korisnika čita u sistemskom ObjectSpaceu.</value>
@@ -93,18 +101,23 @@
   </data>
   <data name="NameBlank" xml:space="preserve">
     <value>Naziv korisnika ili uloge ne smije biti prazan (SPO1305).</value>
+    <comment>Error codes: SPO1305</comment>
   </data>
   <data name="CodeRoleLocked" xml:space="preserve">
     <value>Uloga definirana u kodu ne može se mijenjati ni brisati putem podataka, a podatkovna uloga ne može tvrditi da je definirana u kodu (SPO1301). Promijenite definiciju u kodu; sljedeće sijanje zamjenjuje kopiju najmoprimca.</value>
+    <comment>Error codes: SPO1301</comment>
   </data>
   <data name="RoleCycle" xml:space="preserve">
     <value>Ova veza podrazumijevane uloge učinila bi da uloga podrazumijeva samu sebe, izravno ili preko drugih uloga (SPO1302). Nijedna veza nije zapisana.</value>
+    <comment>Error codes: SPO1302</comment>
   </data>
   <data name="TenantMismatch" xml:space="preserve">
     <value>Najmoprimac ovog retka sigurnosnih postavki ili verzije nije najmoprimac izvršnog konteksta ili je promijenjen (SPO1304).</value>
+    <comment>Error codes: SPO1304</comment>
   </data>
   <data name="RoleDefinitionInvalid" xml:space="preserve">
     <value>Uloge definirane u kodu nisu valjane (SPO1303): {0}</value>
+    <comment>Error codes: SPO1303</comment>
   </data>
   <data name="RoleNameInvalid" xml:space="preserve">
     <value>naziv uloge je prazan ili dulji od 250 znakova.</value>
@@ -126,18 +139,23 @@
   </data>
   <data name="SecurityDataDenied" xml:space="preserve">
     <value>Sigurnosne podatke (korisnike, uloge, pravila, dodjele i postavke) može mijenjati samo administrativna uloga ili operacija 'security.manage' (SPO1306).</value>
+    <comment>Error codes: SPO1306</comment>
   </data>
   <data name="AdministratorRequired" xml:space="preserve">
     <value>Dodjela ili implikacija administrativne uloge, pretvaranje uloge u administrativnu i dodjela 'security.manage' zahtijevaju administrativnu ulogu (SPO1307).</value>
+    <comment>Error codes: SPO1307</comment>
   </data>
   <data name="OperationGrantNameInvalid" xml:space="preserve">
     <value>Naziv operacije ima najviše 128 znakova iz a-z, 0-9, '.', '_' i '-' (SPO1308).</value>
+    <comment>Error codes: SPO1308</comment>
   </data>
   <data name="RuleOperationsRejected" xml:space="preserve">
     <value>Operacije pravila su neprazan skup poznatih operacija; dodjela člana dopušta samo čitanje i pisanje (SPO1309).</value>
+    <comment>Error codes: SPO1309</comment>
   </data>
   <data name="RoleNameCaseConflict" xml:space="preserve">
     <value>Naziv uloge ne smije se od druge uloge najmoprimca razlikovati samo po velikim i malim slovima (SPO1310).</value>
+    <comment>Error codes: SPO1310</comment>
   </data>
   <data name="RuleOperationsInvalid" xml:space="preserve">
     <value>Uloga '{0}' ne daje nijednu ili daje nepoznatu operaciju na '{1}'.</value>
@@ -168,14 +186,17 @@
   </data>
   <data name="ContextExpired" xml:space="preserve">
     <value>Sigurnosni kontekst više nije valjan: korisnik je deaktiviran ili su se njegovi sigurnosni podaci promijenili. Ponovno prijavite korisnika i izdajte novi kontekst (SPO1311).</value>
+    <comment>Error codes: SPO1311</comment>
   </data>
   <data name="RoleEdgeImmutable" xml:space="preserve">
     <value>Spremljena veza implikacije uloga ne može se preusmjeriti na drugu ulogu (SPO1303). Umjesto toga izbrišite vezu i dodajte novu.</value>
   </data>
   <data name="AssignmentUserImmutable" xml:space="preserve">
     <value>Spremljena dodjela uloge ili veza poduzeća ne može se premjestiti na drugog korisnika (SPO1346). Umjesto toga izbrišite redak i dodajte novi.</value>
+    <comment>Error codes: SPO1346</comment>
   </data>
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>Redak sigurnosne verzije najmoprimca ne može se izbrisati, njegov brojač mora biti najmanje 1 pri umetanju i smije samo rasti (SPO1347).</value>
+    <comment>Error codes: SPO1347</comment>
   </data>
 </root>

@@ -60,42 +60,54 @@
   </resheader>
   <data name="ServerNotSupported" xml:space="preserve">
     <value>FrankenSPO needs SQL Server 2022 (version 16) or newer, Azure SQL Database or Azure SQL Managed Instance. This server reports version {0} and engine edition {1}. Use a supported server.</value>
+    <comment>Error codes: SPO1095</comment>
   </data>
   <data name="ReadCommittedSnapshotOff" xml:space="preserve">
     <value>READ_COMMITTED_SNAPSHOT is off in this database, and FrankenSPO needs it on. Turn it on with ALTER DATABASE ... SET READ_COMMITTED_SNAPSHOT ON, or let FrankenSPO create the database.</value>
+    <comment>Error codes: SPO1096</comment>
   </data>
   <data name="SnapshotIsolationOff" xml:space="preserve">
     <value>Snapshot isolation is not allowed in this database, and FrankenSPO needs it. Turn it on with ALTER DATABASE ... SET ALLOW_SNAPSHOT_ISOLATION ON, or let FrankenSPO create the database.</value>
+    <comment>Error codes: SPO1097</comment>
   </data>
   <data name="CompatibilityLevelTooLow" xml:space="preserve">
     <value>The database's compatibility level is {0}; FrankenSPO needs 160 or higher. Raise it with ALTER DATABASE ... SET COMPATIBILITY_LEVEL = 160.</value>
+    <comment>Error codes: SPO1098</comment>
   </data>
   <data name="SessionOptionOff" xml:space="preserve">
     <value>The session option {0} is off on this connection, and FrankenSPO needs it on (filtered indexes depend on it). Do not switch it off in the connection hook or on a connection you pass in.</value>
+    <comment>Error codes: SPO1099</comment>
   </data>
   <data name="SessionOptionOn" xml:space="preserve">
     <value>The session option {0} is on on this connection, and FrankenSPO needs it off (filtered indexes depend on it). Do not switch it on in the connection hook or on a connection you pass in.</value>
+    <comment>Error codes: SPO1099</comment>
   </data>
   <data name="MultipleActiveResultSets" xml:space="preserve">
     <value>The connection string turns on multiple active result sets, which FrankenSPO does not support. Remove MultipleActiveResultSets from the connection string.</value>
+    <comment>Error codes: SPO1100</comment>
   </data>
   <data name="DatabaseCollation" xml:space="preserve">
     <value>The database's collation is '{0}'; FrankenSPO needs Latin1_General_100_BIN2. An existing database is never changed: create a new database with that collation, or let FrankenSPO create it.</value>
+    <comment>Error codes: SPO1101</comment>
   </data>
   <data name="SchemaActivationLockTimeout" xml:space="preserve">
     <value>SQL Server schema activation stopped because a catalog lock exceeded the wait limit. The schema check did not complete.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>The database does not exist. FrankenSPO creates it in the schema modes CreateOrCheck and Migrate when the provider was given a connection string; otherwise create it first.</value>
+    <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">
     <value>The connection string names no database, so FrankenSPO cannot create one. Add Initial Catalog to the connection string.</value>
+    <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DecimalPrecisionMissing" xml:space="preserve">
     <value>Column '{1}' of table '{0}' is a decimal without a declared precision, which SQL Server needs. Declare it with [SpoPrecision(precision, scale)]; the precision may be at most 28.</value>
+    <comment>Error codes: SPO1103</comment>
   </data>
   <data name="DecimalPrecisionTooLarge" xml:space="preserve">
     <value>Column '{1}' of table '{0}' declares a decimal precision of {2}; on SQL Server the precision may be at most 28, so that every value fits a .NET decimal. Lower it in [SpoPrecision].</value>
+    <comment>Error codes: SPO1103</comment>
   </data>
   <data name="ConnectionHookFailed" xml:space="preserve">
     <value>The application's connection hook failed; the connection was closed and nothing was run on it.</value>
@@ -114,9 +126,11 @@
   </data>
   <data name="IndexKeyTooLarge" xml:space="preserve">
     <value>The key or unique index of table '{0}' on ({1}) can take {2} bytes; SQL Server allows {3}. A text column in a key or index counts 900 bytes (450 characters). Use fewer or smaller columns in it.</value>
+    <comment>Error codes: SPO1104</comment>
   </data>
   <data name="EnumNameTooLong" xml:space="preserve">
     <value>Column '{1}' of table '{0}' stores an enum as text, and one of its member names is longer than the {2} characters the column takes on SQL Server. Shorten the name, or store the enum as a number.</value>
+    <comment>Error codes: SPO1106</comment>
   </data>
   <data name="KeyColumnRequired" xml:space="preserve">
     <value>Table '{0}' needs a primary key for this operation.</value>
@@ -132,11 +146,13 @@
   </data>
   <data name="IndexColumnUnbounded" xml:space="preserve">
     <value>The index '{0}' of table '{1}' is on the text column '{2}', which has no length. SQL Server stores such a column as nvarchar(max) and cannot index it. Give the column a length, or take it out of the index.</value>
+    <comment>Error codes: SPO1122</comment>
   </data>
   <data name="TransactionDoomed" xml:space="preserve">
     <value>The SQL Server transaction can no longer be used and cannot roll back to a savepoint.</value>
   </data>
   <data name="AuditTableAppendOnly" xml:space="preserve">
     <value>An audit table is append-only (SPO1381): the update or delete was refused and the transaction rolled back.</value>
+    <comment>Error codes: SPO1381</comment>
   </data>
 </root>

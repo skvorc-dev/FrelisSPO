@@ -60,18 +60,23 @@
   </resheader>
   <data name="UnknownKey" xml:space="preserve">
     <value>Der Konfigurationsschlüssel '{0}' ist unbekannt (SPO1136). Prüfen Sie die Schreibweise: FrankenSPO ignoriert nie einen Schlüssel, den es nicht kennt.</value>
+    <comment>Error codes: SPO1136</comment>
   </data>
   <data name="RemoteNotAvailable" xml:space="preserve">
     <value>'{0}' verlangt den Modus Remote, der noch nicht verfügbar ist (SPO1137). Verwenden Sie Direct.</value>
+    <comment>Error codes: SPO1137</comment>
   </data>
   <data name="ValueInvalid" xml:space="preserve">
     <value>Der Wert von '{0}' kann nicht gelesen werden (SPO1138). Erwartet: {1}. Der Wert wird hier nicht wiederholt.</value>
+    <comment>Error codes: SPO1138</comment>
   </data>
   <data name="ConnectionStringTwice" xml:space="preserve">
     <value>Sowohl '{0}' als auch '{1}' setzen die Verbindungszeichenfolge (SPO1139). Setzen Sie nur eines.</value>
+    <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
     <value>Die Verbindungszeichenfolge, die '{0}' nennt, steht nicht in ConnectionStrings (SPO1140). Der Name wird hier nicht wiederholt.</value>
+    <comment>Error codes: SPO1140</comment>
   </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>Die Datenschicht '{0}' nennt in der Konfiguration eine Datenbank und wählt im Code zusätzlich einen Provider. Setzen Sie o.Database = null in der configure-Aktion, um den im Code gewählten Provider zu verwenden, oder entfernen Sie den im Code gewählten Provider.</value>

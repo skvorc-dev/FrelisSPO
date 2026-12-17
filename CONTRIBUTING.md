@@ -2,8 +2,9 @@
 
 Frelis SPO is in initial development, and its public API is not locked yet.
 
-- **Ideas, suggestions and reports are welcome now.** Open an issue for a bug, a question, a documentation gap or a
-  feature idea, using the issue forms. Every issue is read.
+- **Ideas, suggestions and reports are welcome now.** Use the issue forms for bugs, documentation gaps and feature
+  ideas. Ask usage and design questions in [Discussions](https://github.com/skvorc-dev/FrelisSPO/discussions).
+  Every issue is read. See [Support](SUPPORT.md) for what to include in a report.
 - **Pull requests open with the first developer preview** (`10.0.0-preview.1`), once the public API is locked. Until then
   the maintainers build the code themselves, so pull requests from outside contributors are closed with a short note.
   Please describe the change in an issue instead: a good idea in an issue counts just as much.

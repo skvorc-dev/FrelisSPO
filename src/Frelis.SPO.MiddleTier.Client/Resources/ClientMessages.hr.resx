@@ -60,15 +60,19 @@
   </resheader>
     <data name="SyncTokenMissing" xml:space="preserve">
     <value>Sinkroni poziv treba AccessTokenSync: klijent nikad ne čeka asinkroni povratni poziv za token (SPO1241). Postavite AccessTokenSync ili koristite asinkroni oblik.</value>
-  </data>
+      <comment>Error codes: SPO1241</comment>
+    </data>
   <data name="Redirected" xml:space="preserve">
     <value>Poslužitelj je odgovorio preusmjeravanjem (HTTP {0}); klijent ih ne slijedi pa token ostaje na osnovnoj adresi (SPO1242).</value>
+    <comment>Error codes: SPO1242</comment>
   </data>
   <data name="ResponseTooLarge" xml:space="preserve">
     <value>Odgovor je dulji od ograničenja od {0} bajtova (MaxResponseBytes) i nije pročitan (SPO1243).</value>
+    <comment>Error codes: SPO1243</comment>
   </data>
   <data name="Unreachable" xml:space="preserve">
     <value>Poslužitelj nije dostupan ili je veza prekinuta prije odgovora (SPO1244).</value>
+    <comment>Error codes: SPO1244</comment>
   </data>
   <data name="UnexpectedAnswer" xml:space="preserve">
     <value>Poslužitelj je odgovorio HTTP {0} nečim što nije odgovor srednjeg sloja (SPO1244).</value>
@@ -78,6 +82,7 @@
   </data>
   <data name="ServerRefused" xml:space="preserve">
     <value>Poslužitelj je odbio zahtjev s {0} (HTTP {1}).</value>
+    <comment>Error codes: SPO1206, SPO1207, SPO1208, SPO1209, SPO1210, SPO1211, SPO1212, SPO1213, SPO1214, SPO1215, SPO1219, SPO1220, SPO1221, SPO1222, SPO1223, SPO1225, SPO1239, SPO1352</comment>
   </data>
   <data name="BaseAddressInvalid" xml:space="preserve">
     <value>Osnovna adresa mora biti apsolutna http ili https adresa rute srednjeg sloja (SPO1240).</value>
@@ -87,6 +92,7 @@
   </data>
   <data name="LimitInvalid" xml:space="preserve">
     <value>MaxResponseBytes i Timeout moraju biti pozitivni, a SessionCacheDuration ne smije biti negativan (SPO1240).</value>
+    <comment>Error codes: SPO1240</comment>
   </data>
   <data name="HandlerRedirects" xml:space="preserve">
     <value>Predani handler slijedi preusmjeravanja (AllowAutoRedirect) i poslao bi token na drugu adresu; postavite AllowAutoRedirect na false (SPO1240).</value>

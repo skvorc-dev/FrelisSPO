@@ -60,12 +60,14 @@
   </resheader>
   <data name="ConnectionHookFailed" xml:space="preserve">
     <value>El gancho de conexión de la aplicación falló al abrir la conexión SQLite. La conexión se cerró; la excepción del gancho es la excepción interna.</value>
+    <comment>Error codes: SPO1023</comment>
   </data>
   <data name="DatabaseFileNotADatabase" xml:space="preserve">
     <value>El archivo no es una base de datos SQLite (SPO1194). No se modificó. Compruebe la ruta o restaure el archivo de base de datos desde una copia de seguridad.</value>
   </data>
   <data name="DatabaseFileCorrupt" xml:space="preserve">
     <value>El archivo de base de datos está dañado (SPO1194). No se modificó. Restaure el archivo de base de datos desde una copia de seguridad.</value>
+    <comment>Error codes: SPO1194</comment>
   </data>
   <data name="KeyColumnRequired" xml:space="preserve">
     <value>La tabla '{0}' necesita una clave primaria para esta operación.</value>

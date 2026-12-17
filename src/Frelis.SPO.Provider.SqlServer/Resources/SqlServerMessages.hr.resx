@@ -60,42 +60,54 @@
   </resheader>
   <data name="ServerNotSupported" xml:space="preserve">
     <value>FrankenSPO treba SQL Server 2022 (verzija 16) ili noviji, Azure SQL Database ili Azure SQL Managed Instance. Ovaj poslužitelj javlja verziju {0} i izdanje motora {1}. Koristite podržani poslužitelj.</value>
+    <comment>Error codes: SPO1095</comment>
   </data>
   <data name="ReadCommittedSnapshotOff" xml:space="preserve">
     <value>READ_COMMITTED_SNAPSHOT je isključen u ovoj bazi podataka, a FrankenSPO ga treba uključenog. Uključite ga s ALTER DATABASE ... SET READ_COMMITTED_SNAPSHOT ON ili pustite da FrankenSPO stvori bazu podataka.</value>
+    <comment>Error codes: SPO1096</comment>
   </data>
   <data name="SnapshotIsolationOff" xml:space="preserve">
     <value>Snapshot izolacija nije dopuštena u ovoj bazi podataka, a FrankenSPO je treba. Uključite je s ALTER DATABASE ... SET ALLOW_SNAPSHOT_ISOLATION ON ili pustite da FrankenSPO stvori bazu podataka.</value>
+    <comment>Error codes: SPO1097</comment>
   </data>
   <data name="CompatibilityLevelTooLow" xml:space="preserve">
     <value>Razina kompatibilnosti baze podataka je {0}; FrankenSPO treba 160 ili višu. Podignite je s ALTER DATABASE ... SET COMPATIBILITY_LEVEL = 160.</value>
+    <comment>Error codes: SPO1098</comment>
   </data>
   <data name="SessionOptionOff" xml:space="preserve">
     <value>Opcija sesije {0} isključena je na ovoj vezi, a FrankenSPO je treba uključenu (o njoj ovise filtrirani indeksi). Ne isključujte je u hooku veze ni na vezi koju sami predajete.</value>
+    <comment>Error codes: SPO1099</comment>
   </data>
   <data name="SessionOptionOn" xml:space="preserve">
     <value>Opcija sesije {0} uključena je na ovoj vezi, a FrankenSPO je treba isključenu (o njoj ovise filtrirani indeksi). Ne uključujte je u hooku veze ni na vezi koju sami predajete.</value>
+    <comment>Error codes: SPO1099</comment>
   </data>
   <data name="MultipleActiveResultSets" xml:space="preserve">
     <value>Niz veze uključuje više aktivnih skupova rezultata, što FrankenSPO ne podržava. Uklonite MultipleActiveResultSets iz niza veze.</value>
+    <comment>Error codes: SPO1100</comment>
   </data>
   <data name="DatabaseCollation" xml:space="preserve">
     <value>Kolacija baze podataka je '{0}'; FrankenSPO treba Latin1_General_100_BIN2. Postojeća baza podataka nikad se ne mijenja: stvorite novu bazu s tom kolacijom ili pustite da je FrankenSPO stvori.</value>
+    <comment>Error codes: SPO1101</comment>
   </data>
   <data name="SchemaActivationLockTimeout" xml:space="preserve">
     <value>Aktivacija sheme SQL Servera zaustavljena je jer je čekanje na zaključavanje kataloga premašilo dopušteno vrijeme. Provjera sheme nije dovršena.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
     <value>Baza podataka ne postoji. FrankenSPO je stvara u načinima sheme CreateOrCheck i Migrate kad je provider dobio niz veze; inače je prvo stvorite.</value>
+    <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">
     <value>Niz veze ne navodi bazu podataka pa je FrankenSPO ne može stvoriti. Dodajte Initial Catalog u niz veze.</value>
+    <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DecimalPrecisionMissing" xml:space="preserve">
     <value>Stupac '{1}' tablice '{0}' je decimal bez deklarirane preciznosti, koju SQL Server treba. Deklarirajte je s [SpoPrecision(precision, scale)]; preciznost smije biti najviše 28.</value>
+    <comment>Error codes: SPO1103</comment>
   </data>
   <data name="DecimalPrecisionTooLarge" xml:space="preserve">
     <value>Stupac '{1}' tablice '{0}' deklarira decimalnu preciznost {2}; na SQL Serveru preciznost smije biti najviše 28 kako bi svaka vrijednost stala u .NET decimal. Smanjite je u [SpoPrecision].</value>
+    <comment>Error codes: SPO1103</comment>
   </data>
   <data name="ConnectionHookFailed" xml:space="preserve">
     <value>Hook veze aplikacije nije uspio; veza je zatvorena i na njoj ništa nije izvršeno.</value>
@@ -114,9 +126,11 @@
   </data>
   <data name="IndexKeyTooLarge" xml:space="preserve">
     <value>Ključ ili jedinstveni indeks tablice '{0}' na ({1}) može zauzeti {2} bajtova; SQL Server dopušta {3}. Tekstni stupac u ključu ili indeksu broji 900 bajtova (450 znakova). Koristite u njemu manje stupaca ili manje stupce.</value>
+    <comment>Error codes: SPO1104</comment>
   </data>
   <data name="EnumNameTooLong" xml:space="preserve">
     <value>Stupac '{1}' tablice '{0}' sprema enum kao tekst, a jedan od naziva njegovih članova dulji je od {2} znakova koliko stupac prima na SQL Serveru. Skratite naziv ili spremajte enum kao broj.</value>
+    <comment>Error codes: SPO1106</comment>
   </data>
   <data name="KeyColumnRequired" xml:space="preserve">
     <value>Tablica '{0}' za ovu operaciju treba primarni ključ.</value>
@@ -132,11 +146,13 @@
   </data>
   <data name="IndexColumnUnbounded" xml:space="preserve">
     <value>Indeks '{0}' tablice '{1}' nalazi se na tekstnom stupcu '{2}', koji nema duljinu. SQL Server takav stupac pohranjuje kao nvarchar(max) i ne može ga indeksirati. Dajte stupcu duljinu ili ga uklonite iz indeksa.</value>
+    <comment>Error codes: SPO1122</comment>
   </data>
   <data name="TransactionDoomed" xml:space="preserve">
     <value>SQL Server transakcija više se ne može koristiti i ne može se vratiti na točku spremanja.</value>
   </data>
   <data name="AuditTableAppendOnly" xml:space="preserve">
     <value>Revizijska tablica dopušta samo dodavanje (SPO1381): izmjena ili brisanje je odbijeno, a transakcija poništena.</value>
+    <comment>Error codes: SPO1381</comment>
   </data>
 </root>

@@ -63,48 +63,62 @@
   </data>
   <data name="ModelDuplicateEntityId" xml:space="preserve">
     <value>ID {0} is used by more than one entity or view.</value>
+    <comment>Error codes: SPO1002</comment>
   </data>
   <data name="ModelInvalidName" xml:space="preserve">
     <value>The name '{0}' is not a valid SQL identifier for a table, view or column.</value>
+    <comment>Error codes: SPO1003</comment>
   </data>
   <data name="ModelDuplicateTableName" xml:space="preserve">
     <value>More than one table or view uses the database name '{0}'.</value>
+    <comment>Error codes: SPO1005</comment>
   </data>
   <data name="ModelUnsupportedStorageType" xml:space="preserve">
     <value>The type of property '{0}' has no storage type.</value>
+    <comment>Error codes: SPO1006</comment>
   </data>
   <data name="ModelTablePrefixRequired" xml:space="preserve">
     <value>The entity '{0}' has neither a TablePrefix nor an explicit Table, but table prefixes are required.</value>
+    <comment>Error codes: SPO1025</comment>
   </data>
   <data name="ModelRequiredReferenceCycle" xml:space="preserve">
     <value>The required references of these entities form a cycle: {0}. Rows could never be inserted in any order; make one foreign key nullable.</value>
+    <comment>Error codes: SPO1038</comment>
   </data>
   <data name="ObjectSpaceEntityNotInModel" xml:space="preserve">
     <value>The type '{0}' is not an entity of the model, or the model cannot create and key it.</value>
+    <comment>Error codes: SPO1008</comment>
   </data>
   <data name="ObjectSpaceNotQueryable" xml:space="preserve">
     <value>The type '{0}' is not a queryable type of this model.</value>
+    <comment>Error codes: SPO1088</comment>
   </data>
   <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
     <value>Saving '{0}' failed: the row was changed or deleted elsewhere since it was read (SPO1017). Nothing was saved; reload the entity and try again.</value>
+    <comment>Error codes: SPO1017</comment>
   </data>
   <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
     <value>Another '{0}' instance with the same key is already tracked.</value>
   </data>
   <data name="ObjectSpaceConcurrentUse" xml:space="preserve">
     <value>The ObjectSpace was used while another call was running. An ObjectSpace is for one caller at a time.</value>
+    <comment>Error codes: SPO1010</comment>
   </data>
   <data name="ObjectSpaceSyncCallInBrowser" xml:space="preserve">
     <value>A synchronous database call cannot run in a browser. Use {0} and await it.</value>
+    <comment>Error codes: SPO1091</comment>
   </data>
   <data name="ObjectSpaceRetriesNeedCleanObjectSpace" xml:space="preserve">
     <value>A transaction block with Retries needs an ObjectSpace without unsaved changes: a retry discards them. Commit or roll back first, or make the changes inside the block.</value>
+    <comment>Error codes: SPO1117</comment>
   </data>
   <data name="ObjectSpaceLockOutsideTransaction" xml:space="preserve">
     <value>GetForUpdate needs an open transaction: call it inside ExecuteInTransaction or inside OnSavingServer. Outside one the lock would be released before the call returns.</value>
+    <comment>Error codes: SPO1112</comment>
   </data>
   <data name="ObjectSpaceTransactionOptionRefused" xml:space="preserve">
     <value>The option '{0}' cannot be set on this transaction block: the block runs inside another block or inside the application's own transaction, which is already running.</value>
+    <comment>Error codes: SPO1111</comment>
   </data>
   <data name="ObjectSpaceNotAPersistentProperty" xml:space="preserve">
     <value>'{1}' is not a persistent property of '{0}'.</value>
@@ -114,24 +128,30 @@
   </data>
   <data name="ObjectSpaceReloadRowGone" xml:space="preserve">
     <value>The row of this '{0}' no longer exists or is deleted, so it cannot be reloaded. Its changes were dropped and the ObjectSpace no longer tracks it.</value>
+    <comment>Error codes: SPO1092</comment>
   </data>
   <data name="ObjectSpaceReloadNewObject" xml:space="preserve">
     <value>This '{0}' is new and was never committed, so there is no row to reload.</value>
+    <comment>Error codes: SPO1093</comment>
   </data>
   <data name="ObjectSpaceNotDeleted" xml:space="preserve">
     <value>This '{0}' is not deleted: Restore needs an object that was loaded as deleted, Purge one that is deleted or marked for delete. To purge a live object, call Delete first.</value>
+    <comment>Error codes: SPO1094</comment>
   </data>
   <data name="QueryNoSoftDelete" xml:space="preserve">
     <value>'{0}' is not supported for '{1}': the class keeps no soft delete.</value>
   </data>
   <data name="ObjectSpaceNotSaved" xml:space="preserve">
     <value>This '{0}' object was never saved, so there is no row to get it from. Create the object in this ObjectSpace, or commit it in its own first.</value>
+    <comment>Error codes: SPO1090</comment>
   </data>
   <data name="ObjectSpaceRowMissing" xml:space="preserve">
     <value>The row of a '{0}' is missing: it was deleted since it was read, so the save changed no row. Nothing was saved and the object stays tracked; reload it.</value>
+    <comment>Error codes: SPO1021</comment>
   </data>
   <data name="ObjectSpaceNotTracked" xml:space="preserve">
     <value>This '{0}' is not tracked by the ObjectSpace; the call needs an object that was created or loaded here and has not left it.</value>
+    <comment>Error codes: SPO1012</comment>
   </data>
   <data name="QueryNotSupported" xml:space="preserve">
     <value>The query uses '{0}', which is not supported.</value>
@@ -150,132 +170,173 @@
   </data>
   <data name="CommitUncertain" xml:space="preserve">
     <value>The save failed while committing, so it is unknown whether its {0} change(s) were stored (SPO1014). This ObjectSpace can no longer be used; open a new one and check the stored data.</value>
+    <comment>Error codes: SPO1014</comment>
   </data>
   <data name="ObjectSpaceDiscarded" xml:space="preserve">
     <value>This ObjectSpace can no longer be used because the outcome of a save is unknown (SPO1014). Open a new ObjectSpace.</value>
+    <comment>Error codes: SPO1015</comment>
   </data>
   <data name="ModelEnumNameCollision" xml:space="preserve">
     <value>Two members of enum '{0}' would both be stored as '{1}' with the camelCase text format; rename one member or choose the integer format.</value>
+    <comment>Error codes: SPO1020</comment>
   </data>
   <data name="ModelDuplicateColumnName" xml:space="preserve">
     <value>Two properties of table '{0}' map to the column name '{1}'.</value>
+    <comment>Error codes: SPO1016</comment>
   </data>
   <data name="ObjectSpaceKeyMismatch" xml:space="preserve">
     <value>The key does not fit the key of '{0}': it needs one value per key column, of the column's type.</value>
   </data>
   <data name="ModelTooManyColumns" xml:space="preserve">
     <value>The table '{0}' has more columns than the provider accepts parameters in one command ({1}), so a row could not be inserted.</value>
+    <comment>Error codes: SPO1024</comment>
   </data>
   <data name="DateTimeNotUtc" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a DateTime that is not UTC. Convert it to UTC before saving; nothing was written.</value>
+    <comment>Error codes: SPO1007</comment>
   </data>
   <data name="DateTimeOffsetNotRepresentable" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a DateTimeOffset that cannot be stored as UTC: it has a non-zero offset or sub-microsecond ticks. Convert it to UTC without those; nothing was written.</value>
+    <comment>Error codes: SPO1018</comment>
   </data>
   <data name="DateTimeNotRepresentable" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a DateTime with sub-microsecond ticks, which cannot be stored as UTC exactly. Round it to the microsecond before saving; nothing was written.</value>
+    <comment>Error codes: SPO1022</comment>
   </data>
   <data name="EnumValueUnknown" xml:space="preserve">
     <value>Column '{1}' of table '{0}' has an enum value or stored name that matches no member; nothing was written or read.</value>
+    <comment>Error codes: SPO1019</comment>
   </data>
   <data name="MatchTextTooLong" xml:space="preserve">
     <value>The text to match in column '{1}' of table '{0}' is longer than the {2} characters {3} can match. Nothing was sent to the database.</value>
+    <comment>Error codes: SPO1231</comment>
   </data>
   <data name="TextTooLong" xml:space="preserve">
     <value>The text for column '{1}' of table '{0}' is longer than the {2} characters the column takes. Nothing was written.</value>
+    <comment>Error codes: SPO1077</comment>
   </data>
   <data name="TextContainsNul" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a text value containing the NUL character, which the provider cannot store; nothing was written.</value>
+    <comment>Error codes: SPO1026</comment>
   </data>
   <data name="ValueOutsideColumnRange" xml:space="preserve">
     <value>The value is outside the range of column '{1}' in table '{0}'.</value>
+    <comment>Error codes: SPO1506</comment>
   </data>
   <data name="StoredValueInvalid" xml:space="preserve">
     <value>Column '{1}' of table '{0}' holds a stored value that is not valid for its type; the read stopped and nothing was returned.</value>
+    <comment>Error codes: SPO1036</comment>
   </data>
   <data name="TimeOnlyNotRepresentable" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a TimeOnly with sub-microsecond ticks, which PostgreSQL cannot store exactly. Round it to the microsecond before saving; nothing was written.</value>
+    <comment>Error codes: SPO1037</comment>
   </data>
   <data name="ModelConnectionStringRequired" xml:space="preserve">
     <value>The provider '{0}' requires a connection string to open an ObjectSpace.</value>
+    <comment>Error codes: SPO1032</comment>
   </data>
   <data name="ModelConnectionStringNotSupported" xml:space="preserve">
     <value>The provider '{0}' uses its own connection source; call OpenObjectSpace() without a connection string.</value>
   </data>
   <data name="ObjectSpaceLoadNotTracked" xml:space="preserve">
     <value>This '{0}' is not tracked by the ObjectSpace; only entities that were added or loaded here can have a navigation loaded.</value>
+    <comment>Error codes: SPO1035</comment>
   </data>
   <data name="DecimalNotRepresentable" xml:space="preserve">
     <value>Column '{1}' of table '{0}' got a decimal with more fraction or integer digits than its [SpoPrecision] allows. It is never rounded; nothing was written.</value>
+    <comment>Error codes: SPO1039</comment>
   </data>
   <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
     <value>Property '{1}' of entity '{0}' is a decimal stored as a scaled integer, so it needs [SpoPrecision] with a precision of at most 18.</value>
+    <comment>Error codes: SPO1040</comment>
   </data>
   <data name="ModelMigrationDuplicateVersion" xml:space="preserve">
     <value>Stream '{0}' has more than one migration with version {1}; a version is unique within its stream.</value>
+    <comment>Error codes: SPO1044</comment>
   </data>
   <data name="ModelMigrationUnknownStream" xml:space="preserve">
     <value>Migration '{1}' belongs to stream '{0}', which no registered module and not the application owns. Register the module or fix the stream ID.</value>
+    <comment>Error codes: SPO1045</comment>
   </data>
   <data name="ModelMigrationDependencyCycle" xml:space="preserve">
     <value>The dependencies of these migrations form a cycle: {0}. Remove one 'After' dependency.</value>
+    <comment>Error codes: SPO1046</comment>
   </data>
   <data name="ModelMigrationDependencyMissing" xml:space="preserve">
     <value>Migration {0} depends on {1}, which is not registered.</value>
+    <comment>Error codes: SPO1047</comment>
   </data>
   <data name="ModelMigrationDependencyAppliedLater" xml:space="preserve">
     <value>Migration {0} depends on {1}, but that migration would be applied later: its stream comes after in the registration order. Register its module first.</value>
+    <comment>Error codes: SPO1049</comment>
   </data>
   <data name="ModelMigrationDataLossNotAllowed" xml:space="preserve">
     <value>Migration {0} drops a table or column but does not set AllowDataLoss. Set AllowDataLoss = true to confirm that the data may be lost.</value>
+    <comment>Error codes: SPO1048</comment>
   </data>
   <data name="ModelMigrationBaselineInvalid" xml:space="preserve">
     <value>The baseline '{0}' of stream '{1}' is invalid: its snapshot cannot be read, the stream already has a baseline, or the foreign table name is not a valid identifier.</value>
+    <comment>Error codes: SPO1061</comment>
   </data>
   <data name="ObjectSpaceKeyRequired" xml:space="preserve">
     <value>Entity '{0}' needs a key: a string key must not be null or empty. The application assigns the key before it adds the entity.</value>
+    <comment>Error codes: SPO1065</comment>
   </data>
   <data name="ObjectSpaceIdImmutable" xml:space="preserve">
     <value>The Id of a saved '{0}' was changed. An Id never changes after the first commit. Nothing was saved; restore the Id.</value>
+    <comment>Error codes: SPO1069</comment>
   </data>
   <data name="ObjectSpaceIdLinked" xml:space="preserve">
     <value>The Id of a new '{0}' was changed after a tracked object linked to it, and that link still holds the old Id. Nothing was saved; set the Id before linking, or link again.</value>
+    <comment>Error codes: SPO1070</comment>
   </data>
   <data name="ObjectSpaceIdHeldByDeletedRow" xml:space="preserve">
     <value>A new '{0}' has the Id of a soft-deleted row (the exception's Key names the row). Nothing was saved; use another Id.</value>
+    <comment>Error codes: SPO1071</comment>
   </data>
   <data name="NullInNotNull" xml:space="preserve">
     <value>The column '{1}' of table '{0}' holds NULL, but the property is not nullable. Nothing was written.</value>
+    <comment>Error codes: SPO1075</comment>
   </data>
   <data name="ObjectSpaceSavingPassLimit" xml:space="preserve">
     <value>The saving hooks did not settle after {0} passes: hooks keep changing objects whose hook already ran. Nothing was saved.</value>
+    <comment>Error codes: SPO1080</comment>
   </data>
   <data name="ObjectSpaceCommitRejected" xml:space="preserve">
     <value>The commit was rejected by its hooks: {0} rejection(s), the first with code '{1}'. Nothing was saved; see Rejections.</value>
+    <comment>Error codes: SPO1081</comment>
   </data>
   <data name="ObjectSpaceAsyncOnlyHook" xml:space="preserve">
     <value>Entity '{0}' overrides only '{1}Async', which a sync commit cannot call. Nothing was saved; override '{1}' too, or commit with the async method.</value>
+    <comment>Error codes: SPO1082</comment>
   </data>
   <data name="ObjectSpaceHookCallRefused" xml:space="preserve">
     <value>'{0}' cannot be called on this ObjectSpace from '{1}'. The call did nothing.</value>
+    <comment>Error codes: SPO1085</comment>
   </data>
   <data name="ObjectSpaceServerHookChangedOther" xml:space="preserve">
     <value>An 'OnSavingServer' hook changed an object of entity '{0}' that is not its own. The saving hooks did not see that change, so nothing was saved; change other objects in 'OnSaving'.</value>
+    <comment>Error codes: SPO1086</comment>
   </data>
   <data name="ObjectSpaceAfterCommitHooksFailed" xml:space="preserve">
     <value>The changes are committed, but {0} hook(s) that run after the commit ('OnSaved', 'OnDeleted') failed. Do not commit again because of this; see InnerExceptions.</value>
+    <comment>Error codes: SPO1087</comment>
   </data>
   <data name="ObjectSpaceSystemFieldChanged" xml:space="preserve">
     <value>'{1}' of a '{0}' was changed through its setter, but only a save sets it: soft delete goes through Delete, and a created value never changes after the insert. Nothing was saved; set the value back.</value>
+    <comment>Error codes: SPO1083</comment>
   </data>
   <data name="ObjectSpaceSequentialNumberChanged" xml:space="preserve">
     <value>'{1}' of a '{0}' is a sequential number and was set or changed through its setter. Only a save assigns it, and an assigned number never changes. Nothing was saved; set the value back.</value>
+    <comment>Error codes: SPO1124</comment>
   </data>
   <data name="ObjectSpaceSequentialSeriesChanged" xml:space="preserve">
     <value>'{1}' of a '{0}' is a series field of the sequential number '{2}', and that number is assigned, so the field can no longer change. Nothing was saved; set the value back.</value>
+    <comment>Error codes: SPO1125</comment>
   </data>
   <data name="ObjectSpaceSequentialSeriesPast" xml:space="preserve">
     <value>The series of '{1}' of '{0}' is already at or past that number: a stored row has it or a higher one, or the counter is already there. Nothing was changed; a counter only moves upward.</value>
+    <comment>Error codes: SPO1127</comment>
   </data>
   <data name="ObjectSpaceNotSequential" xml:space="preserve">
     <value>'{1}' is not a sequential property of '{0}' in this model.</value>
@@ -285,66 +346,84 @@
   </data>
   <data name="KeyTooLong" xml:space="preserve">
     <value>The key in column '{1}' of table '{0}' is longer than the database can index. Nothing was written; use a shorter key.</value>
+    <comment>Error codes: SPO1084</comment>
   </data>
   <data name="TraceChangesDiscarded" xml:space="preserve">
     <value>An ObjectSpace was disposed with {0} uncommitted change(s), which are discarded: {1}.</value>
   </data>
   <data name="TextTrailingSpace" xml:space="preserve">
     <value>The text for column '{1}' of table '{0}' ends in a space. The column is part of a key, a unique key or a reference, and this database ignores trailing spaces when it compares, so the value could not be told from the one without them. Nothing was written; remove the trailing space.</value>
+    <comment>Error codes: SPO1105</comment>
   </data>
   <data name="ModelAssociationNotPaired" xml:space="preserve">
     <value>The association '{0}' is not a valid pair; its ends are: {1}. An association name is unique in the model and has at most two ends; each end points at the class of the other, and a collection needs its other end on its target class.</value>
+    <comment>Error codes: SPO1107</comment>
   </data>
   <data name="ModelUnknownDataLayer" xml:space="preserve">
     <value>There is no data layer named '{0}' (SPO1129). The named layers are: {1}. The default layer has no name: pass null for it.</value>
+    <comment>Error codes: SPO1129</comment>
   </data>
   <data name="ModelSystemReasonInvalid" xml:space="preserve">
     <value>A system ObjectSpace needs a reason that says why it is needed: not empty and at most {0} characters once control characters are removed and it is trimmed (SPO1130).</value>
+    <comment>Error codes: SPO1130</comment>
   </data>
   <data name="ModelSystemObjectSpaceNotAllowed" xml:space="preserve">
     <value>The data layer '{0}' does not allow system ObjectSpaces (SPO1131): its option AllowSystemObjectSpace is false.</value>
+    <comment>Error codes: SPO1131</comment>
   </data>
   <data name="ModelDataLayerOpenFailed" xml:space="preserve">
     <value>The data layer '{0}' could not open or activate its database through its setting '{1}' (SPO1132); the driver reported {2}. The driver's exception is the inner exception. This message never contains the connection string.</value>
+    <comment>Error codes: SPO1132</comment>
   </data>
   <data name="DefaultDataLayer" xml:space="preserve">
     <value>(default)</value>
   </data>
   <data name="ModelSubsetNotClosed" xml:space="preserve">
     <value>The subset leaves out '{2}', but '{0}' points at it through '{1}' (SPO1128). A subset holds every class its classes point at: add the module of '{2}' to the subset.</value>
+    <comment>Error codes: SPO1128</comment>
   </data>
   <data name="ModelLinkAcrossStreams" xml:space="preserve">
     <value>The many-to-many association '{0}' joins '{1}' and '{2}', which come from modules with different migration streams. Its link table belongs to one stream: declare both classes in the same module, or model the link as a class of its own with two references.</value>
+    <comment>Error codes: SPO1109</comment>
   </data>
   <data name="ObjectSpaceReferencedObject" xml:space="preserve">
     <value>The '{0}' object cannot be deleted for good: objects of these classes still refer to it: {1} (SPO1110). Nothing was saved. Delete them in the same commit or point their references elsewhere; the exception lists up to five keys per class.</value>
+    <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">
     <value>The entity '{0}' declares an index on field {1}, which has no column in this model (a soft-delete or version property while that feature is off, or a field the entity does not have). Remove it from the index.</value>
+    <comment>Error codes: SPO1118</comment>
   </data>
   <data name="ModelIndexNotDeletedWithoutSoftDelete" xml:space="preserve">
     <value>The index '{1}' of the entity '{0}' covers only rows that are not soft-deleted (NotDeleted), but the entity has no soft delete in this model. Remove the condition, or switch soft delete on.</value>
+    <comment>Error codes: SPO1119</comment>
   </data>
   <data name="ModelDuplicateIndexName" xml:space="preserve">
     <value>The index name '{0}' is used twice in the model (table '{1}'). An index name is unique in the database: give one of the indexes another name.</value>
+    <comment>Error codes: SPO1120</comment>
   </data>
   <data name="ModelIndexNotSupported" xml:space="preserve">
     <value>The index '{0}' of table '{1}' is on column '{2}', whose stored form {3} cannot compare and so cannot index. Remove the column from the index, or choose a storage format that compares.</value>
+    <comment>Error codes: SPO1121</comment>
   </data>
   <data name="SeriesKeyTooLong" xml:space="preserve">
     <value>The values of the series fields of the number in column '{1}' of table '{0}' are too long together: the key of a series takes at most {2} characters. Nothing was written; use shorter series values.</value>
+    <comment>Error codes: SPO1123</comment>
   </data>
   <data name="ModelUnknownProviderKey" xml:space="preserve">
     <value>No provider is registered under the key '{0}' (SPO1133). Registered keys: {1}. Reference the provider package from the application or a model library, or choose the provider with UseProvider(factory, settings).</value>
+    <comment>Error codes: SPO1133</comment>
   </data>
   <data name="ModelProviderKeyConflict" xml:space="preserve">
     <value>The provider key '{0}' is already registered by {1}; {2} cannot register it too (SPO1134).</value>
+    <comment>Error codes: SPO1134</comment>
   </data>
   <data name="ModelProviderSettingUnknown" xml:space="preserve">
     <value>The {0} provider does not know the setting '{1}' (SPO1135). Remove it; a provider never ignores a setting it does not know.</value>
   </data>
   <data name="ModelProviderSettingInvalid" xml:space="preserve">
     <value>The {0} provider cannot use the value of its setting '{1}' (SPO1135). The value is not repeated here.</value>
+    <comment>Error codes: SPO1135</comment>
   </data>
   <data name="ModelDataLayerProviderMissing" xml:space="preserve">
     <value>The data layer '{0}' has no provider: choose one, for example with UseSqlite, UsePostgreSql, UseSqlServer or UseProvider.</value>
@@ -357,45 +436,59 @@
   </data>
   <data name="ScaffoldRefused" xml:space="preserve">
     <value>The scaffold has {0} change(s) it cannot express, the first at '{1}'; no file was written.</value>
+    <comment>Error codes: SPO1142</comment>
   </data>
   <data name="ScaffoldSnapshotInvalid" xml:space="preserve">
     <value>The previous snapshot cannot be read: it is not a snapshot of this format, it is inconsistent, or it holds a name that is not a valid identifier.</value>
+    <comment>Error codes: SPO1143</comment>
   </data>
   <data name="ModelTenantModeWithMigrations" xml:space="preserve">
     <value>Tenant mode cannot be combined with these migrations (SPO1148). The migrations of a module stream are given the tenant shape when they are planned, so they cannot hold raw SQL or a tenant or company switch. A module stream cannot have a baseline, and when company mode is on as well, its migrations cannot be combined with an application migration that turns tenant mode on. A provider that cannot switch tenant mode refuses migrations, a baseline, Migrate and RequireCurrent: use CreateOrCheck or CheckOnly there.</value>
+    <comment>Error codes: SPO1148</comment>
   </data>
   <data name="ModelTenantColumnReserved" xml:space="preserve">
     <value>The property '{0}.{1}' maps to the column '{2}', which tenant mode reserves for its hidden tenant column (SPO1149). Give the property another column name.</value>
+    <comment>Error codes: SPO1149</comment>
   </data>
   <data name="UnscopedStatement" xml:space="preserve">
     <value>The statement on the table '{0}' has no row scope (SPO1153): a table in tenant mode is read only through an ObjectSpace, which adds its tenant to every statement.</value>
+    <comment>Error codes: SPO1153</comment>
   </data>
   <data name="NoTenant" xml:space="preserve">
     <value>This ObjectSpace has no tenant (SPO1155): its model is not in tenant mode, or it is a system ObjectSpace.</value>
+    <comment>Error codes: SPO1155</comment>
   </data>
   <data name="ModelReferenceToCompanyOwned" xml:space="preserve">
     <value>The class '{0}' is not company-owned but its reference '{1}' points to the company-owned class '{2}' (SPO1156). A row that every company of the tenant shares cannot refer to a row of one company. Mark '{0}' with [SpoCompanyOwned] or remove the reference.</value>
+    <comment>Error codes: SPO1156</comment>
   </data>
   <data name="ModelLinkAcrossCompanyOwnership" xml:space="preserve">
     <value>The many-to-many association '{1}' of '{0}' joins it with '{2}', and only one of them is company-owned (SPO1157). Mark both classes with [SpoCompanyOwned] or neither.</value>
+    <comment>Error codes: SPO1157</comment>
   </data>
   <data name="ModelCompanyOwnedWithoutCompanyMode" xml:space="preserve">
     <value>The class '{0}' is company-owned ([SpoCompanyOwned]) but the model is not in company mode (SPO1158). Call UseCompanyMode() on the model builder or remove the attribute.</value>
+    <comment>Error codes: SPO1158</comment>
   </data>
   <data name="ModelCompanyModeIncomplete" xml:space="preserve">
     <value>Company mode is not complete in this build (SPO1159, temporary): company mode with a baseline of a module's stream or a company switch in a module's migration is refused, and providers without company-switch support refuse migrations that switch company ownership.</value>
+    <comment>Error codes: SPO1159</comment>
   </data>
   <data name="CompanyNotActive" xml:space="preserve">
     <value>The company is not one of the active companies of this ObjectSpace (SPO1160): a new row of '{0}' can only be put into a company the execution context makes active. Nothing was changed.</value>
+    <comment>Error codes: SPO1160</comment>
   </data>
   <data name="NotCompanyOwned" xml:space="preserve">
     <value>'{0}' is not company-owned (SPO1161): its rows have no company, or the model is not in company mode.</value>
+    <comment>Error codes: SPO1161</comment>
   </data>
   <data name="CompanyOfSavedRow" xml:space="preserve">
     <value>The company of a saved row of '{0}' cannot be changed in this build (SPO1162, temporary): SetCompanyOf works on a new row before its first save. Nothing was changed.</value>
+    <comment>Error codes: SPO1162</comment>
   </data>
   <data name="CompanyOfOwnedRow" xml:space="preserve">
     <value>A row of '{0}' is owned by another row and takes its owner's company (SPO1163): SetCompanyOf is for top-level rows. Nothing was changed.</value>
+    <comment>Error codes: SPO1163</comment>
   </data>
   <data name="FilterColumnNotOnProvider" xml:space="preserve">
     <value>Field '{0}' of type {1} cannot be used in a filter on the {2} provider: its stored form there does not compare correctly in SQL.</value>
@@ -414,45 +507,57 @@
   </data>
   <data name="QueryFilterEntityMismatch" xml:space="preserve">
     <value>The query filter '{0}' answered for '{2}' with a filter built for '{1}' (SPO1164). A filter is matched against the table of the entity it is applied to, so it must be built for that entity. Nothing ran.</value>
+    <comment>Error codes: SPO1164</comment>
   </data>
   <data name="GlobalFilterUnknown" xml:space="preserve">
     <value>The class '{0}' has no global query filter named '{1}' (SPO1165). IgnoreFilter takes the name from [SpoGlobalFilter]. Nothing ran.</value>
+    <comment>Error codes: SPO1165</comment>
   </data>
   <data name="GlobalFilterNotIgnorable" xml:space="preserve">
     <value>The global query filter '{1}' of '{0}' cannot be ignored by a query (SPO1166): it is declared without CanIgnore = true. Nothing ran.</value>
+    <comment>Error codes: SPO1166</comment>
   </data>
   <data name="ModelGlobalFilterInvalid" xml:space="preserve">
     <value>The global query filter '{1}' of '{0}' cannot be used (SPO1167): its property returned null or threw an error, it was built for another class, or the class declares the name twice. The model is not activated.</value>
+    <comment>Error codes: SPO1167</comment>
   </data>
   <data name="FieldAccessRequired" xml:space="preserve">
     <value>A field access denies the field '{1}' of '{0}' (SPO1170): the key, the version and the system fields are always granted, and only a property with a recognized read guard can be withheld. Nothing ran.</value>
+    <comment>Error codes: SPO1170</comment>
   </data>
   <data name="ModelResolvedTargetMissing" xml:space="preserve">
     <value>The resolver of the data layer '{0}' returned no target (SPO1173).</value>
+    <comment>Error codes: SPO1173</comment>
   </data>
   <data name="ModelResolvedTargetOtherKey" xml:space="preserve">
     <value>The resolver of the data layer '{0}' was asked for the target key '{1}' and returned a target for '{2}' (SPO1173).</value>
   </data>
   <data name="ModelResolvedLayersExhausted" xml:space="preserve">
     <value>The data layer '{0}' cannot activate the target key '{1}' (SPO1174): its {2} active targets (MaxResolvedLayers) all have an open ObjectSpace. Dispose ObjectSpaces sooner or raise MaxResolvedLayers.</value>
+    <comment>Error codes: SPO1174</comment>
   </data>
   <data name="ModelTargetKeyRequired" xml:space="preserve">
     <value>The data layer '{0}' is resolved at run time (SPO1175): this call works on one of its databases, so it needs a target key.</value>
+    <comment>Error codes: SPO1175</comment>
   </data>
   <data name="ModelTargetKeyNotResolved" xml:space="preserve">
     <value>The data layer '{0}' is not resolved at run time (SPO1175): it takes no target key.</value>
   </data>
   <data name="ModelSystemScopeInvalid" xml:space="preserve">
     <value>The scope of the system ObjectSpace does not fit data layer '{0}' (SPO1171): a tenant needs tenant mode and companies need company mode. Nothing was created.</value>
+    <comment>Error codes: SPO1171</comment>
   </data>
   <data name="ObjectSpaceAllTenantsReadOnly" xml:space="preserve">
     <value>The all-tenants system ObjectSpace is read-only and holds no objects (SPO1172): only projections and aggregates run. Nothing ran.</value>
+    <comment>Error codes: SPO1172</comment>
   </data>
   <data name="ObjectSpaceNumberAdministrationDenied" xml:space="preserve">
     <value>The administrative number call on '{0}' is not allowed (SPO1176): with tenant mode, company mode or a write gate, only a system ObjectSpace or a call every write gate allows may start, import or check numbers. Nothing was changed.</value>
+    <comment>Error codes: SPO1176</comment>
   </data>
   <data name="ObjectSpaceBulkRefused" xml:space="preserve">
     <value>The bulk call on '{0}' is refused (SPO1177): {1} cannot be honored for a set of rows. Nothing was changed.</value>
+    <comment>Error codes: SPO1177</comment>
   </data>
   <data name="BulkNoAssignment" xml:space="preserve">
     <value>ExecuteUpdate needs at least one Set call.</value>
@@ -462,75 +567,95 @@
   </data>
   <data name="ObjectSpaceBulkRowLimit" xml:space="preserve">
     <value>The bulk call on '{0}' matched {1} rows, more than the limit of {2} (SPO1178). It was rolled back and nothing was changed. Narrow the call, or raise BulkAuditRowLimit on purpose.</value>
+    <comment>Error codes: SPO1178</comment>
   </data>
   <data name="ObjectSpaceRawSqlInvalid" xml:space="preserve">
     <value>The raw SQL call is malformed (SPO1179): {0}. Nothing ran.</value>
+    <comment>Error codes: SPO1179</comment>
   </data>
   <data name="ObjectSpaceRawSqlRefused" xml:space="preserve">
     <value>The raw SQL statement is refused (SPO1180): it would go around {0}. Nothing ran.</value>
+    <comment>Error codes: SPO1180</comment>
   </data>
   <data name="ObjectSpaceRawSqlResult" xml:space="preserve">
     <value>The raw SQL result does not fit the requested type (SPO1181): {0}.</value>
+    <comment>Error codes: SPO1181</comment>
   </data>
   <data name="ObjectSpaceServerChangesUnknown" xml:space="preserve">
     <value>The server changes do not fit this model; nothing was applied (SPO1182): {0}.</value>
+    <comment>Error codes: SPO1182</comment>
   </data>
   <data name="ModelHierarchyParentChanged" xml:space="preserve">
     <value>'{0}' was generated against another version of its parent '{1}' (SPO1184): rebuild the assembly of '{0}'.</value>
+    <comment>Error codes: SPO1184</comment>
   </data>
   <data name="ModelHierarchyIncomplete" xml:space="preserve">
     <value>The hierarchy of '{0}' is incomplete (SPO1185): {1} is not in the model or the subset.</value>
+    <comment>Error codes: SPO1185</comment>
   </data>
   <data name="ModelHierarchyCompanyOwnedDiffers" xml:space="preserve">
     <value>'{0}' and its root class '{1}' differ in [SpoCompanyOwned]; a class of a hierarchy is company-owned exactly when its root is (SPO1192).</value>
+    <comment>Error codes: SPO1192</comment>
   </data>
   <data name="TraceRawUnfiltered" xml:space="preserve">
     <value>A raw SQL read went around the model's row rules because the call accepted it: {0} (statement {1})</value>
   </data>
   <data name="RequiredValueNull" xml:space="preserve">
     <value>'{2}.{3}' cannot be null, but it is stored in the nullable column '{1}' of table '{0}' that other classes share. Nothing was written.</value>
+    <comment>Error codes: SPO1187</comment>
   </data>
   <data name="QueryTypeNotInHierarchy" xml:space="preserve">
     <value>The type '{0}' is no class of the hierarchy of '{1}', so a query of '{1}' cannot filter by it with OfType or is (SPO1189).</value>
+    <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
     <value>A row of table '{0}' names a class that this model does not know in its type column (SPO1188); it is never loaded as another class. A model or data layer with that class wrote it, or the column was changed outside FrankenSPO.</value>
+    <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
     <value>ExecuteUpdate or ExecuteDelete on '{0}', a class of a persistent hierarchy, cannot run as set-based statements over its tables (SPO1190): {1}. Nothing was changed; filter by fields of the root's table or by Id, split the call, or change the objects one by one.</value>
+    <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
     <value>The reference '{0}.{1}' is declared as '{2}', but the row its key points to is an object of class '{3}' (SPO1191). The data is inconsistent: the key was written outside FrankenSPO or by a model with other classes. The object is never loaded as the wrong class and the reference is never read as empty.</value>
+    <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
     <value>The collation '{2}' of column '{1}' in table '{0}' has no native collation on the {3} provider (SPO1237). Use a culture the provider maps, or remove the collation. The model is not activated.</value>
+    <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
     <value>Column '{0}' is ordered by the culture '{1}', which needs FrankenSPO collations; this provider has none (SQLite, PostgreSQL and SQL Server have them) (SPO1235). The order is never sorted on the client, so nothing ran.</value>
+    <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">
     <value>Column '{0}' is ordered by the culture '{1}', whose collation the model does not declare (SPO1236). Declare it with [SpoCollation("{1}")] on a property of the model, or order without the culture. Nothing ran.</value>
+    <comment>Error codes: SPO1236</comment>
   </data>
   <data name="QueryCollationNotDeclaredIgnoreCase" xml:space="preserve">
     <value>Column '{0}' is ordered by the culture '{1}' ignoring case, whose collation the model does not declare (SPO1236). Declare it with [SpoCollation("{1}", IgnoreCase = true)] on a property of the model, or order without the culture. Nothing ran.</value>
   </data>
   <data name="ModelCollationUnavailable" xml:space="preserve">
     <value>The collation '{2}' of column '{1}' in table '{0}' is not available (SPO1232): it is neither 'unicode' nor a known culture name. The model is not activated.</value>
+    <comment>Error codes: SPO1232</comment>
   </data>
   <data name="ModelCollationInvariant" xml:space="preserve">
     <value>The collation '{2}' of column '{1}' in table '{0}' is not available (SPO1232): the process runs with invariant globalization, where every culture compares by code point. Turn invariant globalization off, or remove the collation. The model is not activated.</value>
   </data>
   <data name="ModelCollationNotSupported" xml:space="preserve">
     <value>Column '{1}' in table '{0}' declares a collation, which the {2} provider does not support yet (SPO1233). The model is not activated.</value>
+    <comment>Error codes: SPO1233</comment>
   </data>
   <data name="PagingNeedsOrder" xml:space="preserve">
     <value>A page needs a sort order: call OrderBy before ToPage, so the same rows are on the same page every time (SPO1280). Nothing was queried.</value>
+    <comment>Error codes: SPO1280</comment>
   </data>
   <data name="LookupNoDefaultProperty" xml:space="preserve">
     <value>The class '{0}' declares no default property, so it has no lookup list: put [DefaultProperty] on the class (SPO1281). Nothing was queried.</value>
   </data>
   <data name="LookupDefaultNotText" xml:space="preserve">
     <value>The default property '{1}' of class '{0}' is not a text, so it cannot be the text of a lookup list (SPO1281). Nothing was queried.</value>
+    <comment>Error codes: SPO1281</comment>
   </data>
   <data name="LookupSetReferenceArguments" xml:space="preserve">
     <value>SetReference needs an ObjectSpace of this library and a property access such as x => x.Customer.</value>
@@ -540,21 +665,26 @@
   </data>
   <data name="BatchInconsistent" xml:space="preserve">
     <value>A batch of {1} '{0}' rows failed, yet every one of its rows succeeded when written alone (SPO1290). The save did not continue on a result it cannot explain: nothing was saved and the objects stay tracked. Repeat the save; report this if it keeps happening.</value>
+    <comment>Error codes: SPO1290</comment>
   </data>
   <data name="PagingAfterNeedsOrder" xml:space="preserve">
     <value>A cursor page needs a sort order: call OrderBy before ToPageAfter, so "after this row" means the same thing every time (SPO1280). Nothing was queried.</value>
   </data>
   <data name="CursorInvalid" xml:space="preserve">
     <value>The cursor is not valid: it was changed, cut off, or not issued by this application (SPO1282). Nothing was queried.</value>
+    <comment>Error codes: SPO1282</comment>
   </data>
   <data name="CursorExpired" xml:space="preserve">
     <value>The cursor was issued with a key this application no longer has (SPO1283). Start again from the first page. Nothing was queried.</value>
+    <comment>Error codes: SPO1283</comment>
   </data>
   <data name="CursorNotThisQuery" xml:space="preserve">
     <value>The cursor belongs to another query: its filter, order, class, tenant or company differs (SPO1284). Use it only with the query that issued it. Nothing was queried.</value>
+    <comment>Error codes: SPO1284</comment>
   </data>
   <data name="CursorNotIssuable" xml:space="preserve">
     <value>The next cursor of {0} cannot be issued: the key values of the last row do not fit a cursor of 1024 characters (SPO1285). Sort by shorter keys.</value>
+    <comment>Error codes: SPO1285</comment>
   </data>
   <data name="CursorKeysInvalid" xml:space="preserve">
     <value>The cursor keys are not valid: give 1 to 8 keys of 32 to 1024 bytes each, no two the same.</value>
@@ -564,27 +694,33 @@
   </data>
   <data name="RemoteMemberRefused" xml:space="preserve">
     <value>{0} is not available on a remote ObjectSpace: it needs a database connection or a transaction that stays on the server. Nothing was sent. Use a named server action for work like this.</value>
+    <comment>Error codes: SPO1216</comment>
   </data>
   <data name="RemoteModelHasNoDatabase" xml:space="preserve">
     <value>A remote client model has no database: it cannot open a connection, check or migrate a schema, or export one. Nothing was opened.</value>
   </data>
   <data name="NestedMemberRefused" xml:space="preserve">
     <value>{0} is not available on a nested ObjectSpace in this build: a nested ObjectSpace never writes to the database. Nothing was sent.</value>
+    <comment>Error codes: SPO1300</comment>
   </data>
   <data name="RemoteNotYet" xml:space="preserve">
     <value>{0} is not available on a remote ObjectSpace in this build yet. Nothing was sent.</value>
+    <comment>Error codes: SPO1217</comment>
   </data>
   <data name="RemoteFieldRefused" xml:space="preserve">
     <value>Entry {0} of the change set sets field {1} of {2}: the server sets that field, or the caller may not write it (SPO1218). Nothing was written.</value>
+    <comment>Error codes: SPO1218</comment>
   </data>
   <data name="RemoteSyncCallOnMobile" xml:space="preserve">
     <value>A synchronous call cannot run on this platform. Use {0} and await it.</value>
   </data>
   <data name="ProviderValueOutOfRange" xml:space="preserve">
     <value>The database could not represent a numeric or date value (SPO1262). Nothing was written.</value>
+    <comment>Error codes: SPO1262</comment>
   </data>
   <data name="ValueTooLong" xml:space="preserve">
     <value>A value is longer than its column in the database allows (SPO1261). Nothing was written.</value>
+    <comment>Error codes: SPO1261</comment>
   </data>
   <data name="ValueRefusedByServer" xml:space="preserve">
     <value>The server refused or could not read a value of column '{1}' of table '{0}' ({2}); the code tells why.</value>
@@ -597,6 +733,7 @@
   </data>
   <data name="ModelSubjectPathMissing" xml:space="preserve">
     <value>'{0}.{1}' is personal data without a path of at most three references to a data-subject class. Classes reached: {2}. Referenced classes that are not in the model: {3} (SPO1312).</value>
+    <comment>Error codes: SPO1312</comment>
   </data>
   <data name="ModelSubjectPathSeveral" xml:space="preserve">
     <value>'{0}.{1}' has several paths to a data subject: {2}. Set SubjectVia to the first reference of one of them (SPO1312).</value>
@@ -606,99 +743,127 @@
   </data>
   <data name="ModelProtectedGeneratedKey" xml:space="preserve">
     <value>'{0}' has a protected property and a key the database generates. A protected value is bound to the row key, which is not known at insert; give the class a key the application assigns (SPO1313).</value>
+    <comment>Error codes: SPO1313</comment>
   </data>
   <data name="TextNotUnicode" xml:space="preserve">
     <value>The text for column '{1}' of table '{0}' is not valid Unicode: it holds a surrogate without its pair, so it cannot be encrypted exactly (SPO1317). Nothing was written.</value>
+    <comment>Error codes: SPO1317</comment>
   </data>
   <data name="ModelTenantKeysMissing" xml:space="preserve">
     <value>'{0}.{1}' is protected ([SpoGdpr] or [SpoPrivacy]), but the data layer has no tenant key provider. The model is refused instead of storing values it cannot protect; call UseTenantKeys on the data layer (SPO1333).</value>
+    <comment>Error codes: SPO1333</comment>
   </data>
   <data name="ModelTenantKeysNotConfigured" xml:space="preserve">
     <value>The data layer '{0}' has no tenant key provider or no key table, so it has no tenant keys to create (SPO1333).</value>
   </data>
   <data name="ModelTenantKeysExist" xml:space="preserve">
     <value>Tenant '{0}' has a root key or stored keys already (SPO1334). A root key is never replaced silently: the keys under the old one would be lost. Nothing was changed.</value>
+    <comment>Error codes: SPO1334</comment>
   </data>
   <data name="ModelKeyRotationRefused" xml:space="preserve">
     <value>The new root key of tenant '{0}' is the one the tenant has already (SPO1420). Nothing was changed.</value>
+    <comment>Error codes: SPO1420</comment>
   </data>
   <data name="ObjectSpacePersonalDataNeedsSystemSpace" xml:space="preserve">
     <value>This personal-data operation needs a system ObjectSpace for one tenant and every company (SPO1421): a user's view, a company-limited space or an all-tenants space cannot promise complete results. Nothing was changed.</value>
+    <comment>Error codes: SPO1421</comment>
   </data>
   <data name="ObjectSpaceSubjectNotFound" xml:space="preserve">
     <value>No '{0}' row exists for the requested data subject (SPO1474).</value>
+    <comment>Error codes: SPO1474</comment>
   </data>
   <data name="ObjectSpaceSubjectExportTooLarge" xml:space="preserve">
     <value>The export of '{0}' exceeded the limit of {1} rows (SPO1475). Raise MaxRows or narrow the model.</value>
+    <comment>Error codes: SPO1475</comment>
   </data>
   <data name="ObjectSpaceSubjectExportNeedsStream" xml:space="preserve">
     <value>File content requires the ExportSubject or ExportSubjectAsync overload that takes a destination stream.</value>
+    <comment>Error codes: SPO1483</comment>
   </data>
   <data name="ObjectSpaceSubjectExportFileLimit" xml:space="preserve">
     <value>The subject export for {0} exceeds its file content limit of {1} bytes. No output was written.</value>
+    <comment>Error codes: SPO1484</comment>
   </data>
   <data name="ObjectSpaceSubjectExportNeedsOwnTransaction" xml:space="preserve">
     <value>Exporting a data subject needs its own snapshot transaction (SPO1476): call it outside ExecuteInTransaction and outside an application transaction.</value>
+    <comment>Error codes: SPO1476</comment>
   </data>
   <data name="TraceTenantKeysUnprotected" xml:space="preserve">
     <value>The root keys of the tenants are stored in the database without a server key. A copy of the database reveals the data they protect. Give StoredInDatabase a server key from outside the database.</value>
   </data>
   <data name="ModelProtectedInHierarchy" xml:space="preserve">
     <value>'{0}.{1}' is protected, and its class belongs to an inheritance hierarchy. Protected fields are not supported in a hierarchy yet, so the model is refused instead of storing the value in a way that is not tested (SPO1336).</value>
+    <comment>Error codes: SPO1336</comment>
   </data>
   <data name="ModelPurposeConflict" xml:space="preserve">
     <value>Purpose '{0}' is declared with a different retention or legal basis on '{1}' and '{2}'. Policy rows are keyed by purpose, so every field of a purpose states the same ones (SPO1470).</value>
+    <comment>Error codes: SPO1470</comment>
   </data>
   <data name="ModelPurposeCaseClash" xml:space="preserve">
     <value>Purposes '{0}' and '{1}' differ only by case. Purposes are compared exactly, so the model is refused instead of keeping two policies apart by accident (SPO1471).</value>
+    <comment>Error codes: SPO1471</comment>
   </data>
   <data name="ModelRetentionSourceInvalid" xml:space="preserve">
     <value>'{0}.{1}' counts its retention from '{2}', which is not a stored, unprotected date field (DateOnly, DateTime or DateTimeOffset) of the same class (SPO1472).</value>
+    <comment>Error codes: SPO1472</comment>
   </data>
   <data name="ModelRetentionNeedsSource" xml:space="preserve">
     <value>'{0}.{1}' has a purpose or a retention and the class has no CreatedAt: name a date field of the class with RetentionFrom (SPO1473).</value>
+    <comment>Error codes: SPO1473</comment>
   </data>
   <data name="ObjectSpaceSubjectMissing" xml:space="preserve">
     <value>'{0}.{1}' holds personal data, but the object has no data subject: the reference on the path to the person is empty. Nothing was written (SPO1335). Set the reference, mark the value with Retain, or turn SubjectRequired off in UsePersonalData.</value>
+    <comment>Error codes: SPO1335</comment>
   </data>
   <data name="QueryProtectedField" xml:space="preserve">
     <value>The protected field '{0}' cannot be used in a query: its value is encrypted in the database, so it is never compared, sorted, grouped, summed or filtered, there or in memory (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
   </data>
   <data name="NestedCommitConflict" xml:space="preserve">
     <value>The nested ObjectSpace could not commit into its parent: {0} conflict(s); the first is on '{1}' ({2}). Nothing was merged.</value>
+    <comment>Error codes: SPO1315</comment>
   </data>
   <data name="NestedMergeHandlersFailed" xml:space="preserve">
     <value>The changes are merged into the parent ObjectSpace, but {0} setter hook(s) or handler(s) failed during the merge. Do not commit again because of this; see InnerExceptions.</value>
   </data>
   <data name="ObjectSpaceNonPersistentNotQueryable" xml:space="preserve">
     <value>The type '{0}' is a non-persistent class: nothing of it is stored, so a query, FindObject or ReloadObject has nothing to read. Create it with CreateObject or fill it yourself; GetObjectByKey finds only objects already in this ObjectSpace.</value>
+    <comment>Error codes: SPO1318</comment>
   </data>
   <data name="NonPersistentNoLink" xml:space="preserve">
     <value>This non-persistent ObjectSpace has no linked ObjectSpace, so it has no database to read: it holds only the objects created in it. Query, load or reload nothing from here, or create it with CreateNonPersistentObjectSpace on an ObjectSpace. Nothing was sent.</value>
+    <comment>Error codes: SPO1319</comment>
   </data>
   <data name="NonPersistentLinkDisposed" xml:space="preserve">
     <value>The ObjectSpace this non-persistent ObjectSpace reads through is disposed, so nothing more can be read through it. The objects already here stay usable. Nothing was sent.</value>
+    <comment>Error codes: SPO1320</comment>
   </data>
   <data name="NonPersistentMemberRefused" xml:space="preserve">
     <value>{0} is not available on a non-persistent ObjectSpace: it never writes to the database, takes no locks and assigns no numbers. Nothing was sent.</value>
+    <comment>Error codes: SPO1321</comment>
   </data>
   <data name="QueryLiteralNotExact" xml:space="preserve">
     <value>A value for column '{0}' has no exact SQL text (a number that is not finite, a text with a NUL character or an unpaired surrogate, or a time finer than the column holds); the statement was not rendered.</value>
   </data>
   <data name="ViewDefinitionNotSupported" xml:space="preserve">
     <value>The definition of view '{0}' cannot be translated into a database view: '{1}' is not allowed in a view or is outside the supported query subset.</value>
+    <comment>Error codes: SPO1337</comment>
   </data>
   <data name="ViewCycle" xml:space="preserve">
     <value>View '{0}' is part of a cycle: it reads from itself through other views.</value>
+    <comment>Error codes: SPO1338</comment>
   </data>
   <data name="ViewSourceRestricted" xml:space="preserve">
     <value>View '{0}' reads '{1}', which has a tenant, company or global-filter restriction; rules for views arrive with a later card, so the view is refused instead of leaving the restriction out.</value>
+    <comment>Error codes: SPO1339</comment>
   </data>
   <data name="ViewSourceUnknown" xml:space="preserve">
     <value>View '{0}' reads '{1}', which is neither an entity nor a view of the model.</value>
+    <comment>Error codes: SPO1340</comment>
   </data>
   <data name="ViewProviderCannotRender" xml:space="preserve">
     <value>View '{0}' cannot be created: provider '{1}' renders no SQL, so a view definition cannot be translated.</value>
+    <comment>Error codes: SPO1341</comment>
   </data>
   <data name="ViewIdsNotUnique" xml:space="preserve">
     <value>View '{0}' has {1} Id value(s) that more than one row has. An Id must be unique: cursor paging by Id would skip or repeat rows.</value>
@@ -708,15 +873,19 @@
   </data>
   <data name="ModelDatabaseUnavailable" xml:space="preserve">
     <value>The database of data layer '{0}' did not answer after the first check and {1} retries (SPO1351). Nothing was started. Check that the server is running and reachable; a container or service manager can restart the application.</value>
+    <comment>Error codes: SPO1351</comment>
   </data>
   <data name="ModelAuditSealLagTooShort" xml:space="preserve">
     <value>Audit SealLag ({0}) must be longer than the model's lock wait ({1}) (SPO1380). Increase SealLag or shorten UseLockWait so an in-flight transaction cannot commit behind the sealer.</value>
+    <comment>Error codes: SPO1380</comment>
   </data>
   <data name="AuditImpersonationNotAllowed" xml:space="preserve">
     <value>Acting on behalf of another actor is not allowed (SPO1382): no ISpoAuditAccess is registered or it denied the Impersonate permission. Nothing was saved.</value>
+    <comment>Error codes: SPO1382</comment>
   </data>
   <data name="UnauditedWriteRefused" xml:space="preserve">
     <value>Unaudited write refused for audited tables ({0}) (SPO1383): a bulk statement cannot write one audit entry per row when classes lie below the class or it removes the link rows of an audited association. Change these rows through CommitChanges. Nothing was written.</value>
+    <comment>Error codes: SPO1383</comment>
   </data>
   <data name="RawWriteUnauditedRefused" xml:space="preserve">
     <value>Raw SQL write refused for audited tables ({0}) (SPO1383): the statement writes no per-row audit entries. Name them in SpoSqlWriteOptions.Tables and set AcceptUnaudited with a Reason to accept one RawWrite audit entry instead, or change these rows through CommitChanges. Nothing was written.</value>
@@ -732,42 +901,53 @@
   </data>
   <data name="RawReadTablesRequired" xml:space="preserve">
     <value>A raw SQL read on a model with level Reads auditing must declare its target tables in SpoSqlOptions.Tables (SPO1384). No statement was executed.</value>
+    <comment>Error codes: SPO1384</comment>
   </data>
   <data name="AuditAccessDenied" xml:space="preserve">
     <value>Audit operation '{0}' is denied (SPO1385): no ISpoAuditAccess granted the required permission, or a system ObjectSpace is required.</value>
+    <comment>Error codes: SPO1385</comment>
   </data>
   <data name="AuditNotEnabled" xml:space="preserve">
     <value>Audit trail tables are not enabled for this model or audit level (SPO1386).</value>
+    <comment>Error codes: SPO1386</comment>
   </data>
   <data name="ModelAuditSealKeysRequired" xml:space="preserve">
     <value>Audit sealing requires a tenant key provider (UseTenantKeys), or an explicit opt-out via UseAudit(..., a =&gt; a.NoSeals()) (SPO1387).</value>
+    <comment>Error codes: SPO1387</comment>
   </data>
   <data name="AuditHistoryIncomplete" xml:space="preserve">
     <value>Complete value history is not available for '{0}' at the requested time because its audit level was below Values (SPO1388).</value>
+    <comment>Error codes: SPO1388</comment>
   </data>
   <data name="AuditTextRefusedByServer" xml:space="preserve">
     <value>The server refused the audit reason or correlation id of the commit (SPO1393). Nothing was written.</value>
   </data>
   <data name="AuditTextInvalid" xml:space="preserve">
     <value>{0} must be 1 to {1} characters of text without control characters (SPO1393). The value was not set.</value>
+    <comment>Error codes: SPO1393</comment>
   </data>
   <data name="AuditRevertRefused" xml:space="preserve">
     <value>Revert was refused ({0}) (SPO1389). Nothing was changed.</value>
+    <comment>Error codes: SPO1389</comment>
   </data>
   <data name="ModelDelayedInHierarchy" xml:space="preserve">
     <value>'{0}.{1}' is delayed, and its column has the name of a column of '{2}' in the same inheritance hierarchy that is not delayed. One read of the hierarchy selects both columns, so the delayed one could not be left out alone; give one of them another column name (SPO1452).</value>
+    <comment>Error codes: SPO1452</comment>
   </data>
   <data name="ModelDelayedNotGuarded" xml:space="preserve">
     <value>'{0}.{1}' is delayed, but its getter does not check whether the value is loaded, so nothing could load it. Declare the property 'partial' and let the generator write it (SPO1453).</value>
+    <comment>Error codes: SPO1453</comment>
   </data>
   <data name="ObjectSpaceNotDelayed" xml:space="preserve">
     <value>'{1}' of entity '{0}' is not a delayed property, so LoadDelayed cannot load it. Mark the property with [SpoDelayed], or read it as usual (SPO1451).</value>
+    <comment>Error codes: SPO1451</comment>
   </data>
   <data name="TraceParameterValuesLogged" xml:space="preserve">
     <value>Data layer '{0}' logs parameter values. Logs and spans of this layer can hold data; use it to find a fault, not in normal operation.</value>
   </data>
   <data name="ObjectSpaceParameterValuesNotEnabled" xml:space="preserve">
     <value>Parameter values can be shown only on a data layer that switched on LogParameterValues (SPO1494). Nothing ran.</value>
+    <comment>Error codes: SPO1494</comment>
   </data>
   <data name="TraceRetryAttempt" xml:space="preserve">
     <value>A transient error stopped the {0}. Retry {1} of {2} after {3} ms (error {4}).</value>
@@ -786,96 +966,126 @@
   </data>
   <data name="ModelAliasInvalid" xml:space="preserve">
     <value>Alias '{0}.{1}' is declared wrongly: its expression cannot be built, or it is not a lambda from the class to the alias type (SPO1454). Aliases come from the source generator.</value>
+    <comment>Error codes: SPO1454</comment>
   </data>
   <data name="ModelAliasInputNotStored" xml:space="preserve">
     <value>Alias '{0}.{1}' reads '{2}', which is not a plain stored property of the class: it is missing, protected, delayed, a reference or a complex value (SPO1455). A query would have to calculate it on the client, which is never done.</value>
+    <comment>Error codes: SPO1455</comment>
   </data>
   <data name="ModelAliasNameClash" xml:space="preserve">
     <value>Alias '{0}.{1}' has the name of a stored property or of another alias of the class (SPO1457).</value>
+    <comment>Error codes: SPO1457</comment>
   </data>
   <data name="QueryAliasNotSupportedHere" xml:space="preserve">
     <value>The alias '{0}' is used in {1}, which is not supported yet (SPO1456). In this version an alias is a condition: use it in Where, Any, All, Count or a filter, or write its expression out.</value>
+    <comment>Error codes: SPO1456</comment>
   </data>
   <data name="QueryAliasNotTranslated" xml:space="preserve">
     <value>The alias '{0}' cannot be translated for this provider or this use (SPO1458): {1} Nothing was evaluated on the client.</value>
+    <comment>Error codes: SPO1458</comment>
   </data>
   <data name="ObjectSpaceViewReadOnly" xml:space="preserve">
     <value>'{0}' is a read-only view and does not support {1}. Query the view or load the underlying entity by key instead (SPO1390).</value>
+    <comment>Error codes: SPO1390</comment>
   </data>
   <data name="ViewGroupedCompanyMissing" xml:space="preserve">
     <value>The grouped view '{0}' reads company-owned entity '{1}' without including the company column in its group key and Id (SPO1391).</value>
+    <comment>Error codes: SPO1391</comment>
   </data>
   <data name="TraceViewUnrestricted" xml:space="preserve">
     <value>View '{0}' opted out of row and field rules with [SpoViewUnrestricted]: {1}</value>
   </data>
   <data name="RetentionPurposeInvalid" xml:space="preserve">
     <value>The retention purpose must use ASCII letters, digits and dots and be at most 64 characters. Nothing was written.</value>
+    <comment>Error codes: SPO1477</comment>
   </data>
   <data name="RetentionPolicyExists" xml:space="preserve">
     <value>A retention policy row already exists for purpose '{0}' on {1}. Policy rows are append-only; use a later ValidFrom date.</value>
+    <comment>Error codes: SPO1478</comment>
   </data>
   <data name="RetentionBackdateRequired" xml:space="preserve">
     <value>ValidFrom {0} is in the past and requires a non-empty backdate audit reason. Nothing was written.</value>
+    <comment>Error codes: SPO1479</comment>
   </data>
   <data name="RetentionCompanyModeRequired" xml:space="preserve">
     <value>A company-specific retention policy requires company mode. Pass null for the tenant-wide default row.</value>
+    <comment>Error codes: SPO1480</comment>
   </data>
   <data name="ViewCrossStreamWithoutDependency" xml:space="preserve">
     <value>View '{0}' in stream '{1}' reads a source from stream '{2}' without a declared stream dependency in DependsOnStreams (SPO1392).</value>
+    <comment>Error codes: SPO1392</comment>
   </data>
   <data name="ModelAliasDecimalNotExact" xml:space="preserve">
     <value>Alias '{0}.{1}' uses decimal values on provider '{2}', whose stored decimal format is not exact for SQL arithmetic (SPO1459). Configure SpoDecimalFormat.ScaledInteger or use a provider with native exact decimals.</value>
+    <comment>Error codes: SPO1459</comment>
   </data>
   <data name="ModelDatabaseKeyNotSupported" xml:space="preserve">
     <value>'{0}' has a key the database generates, which the provider '{1}' cannot create. Give the class a key the application assigns, or use SQLite or PostgreSQL (SPO1491).</value>
+    <comment>Error codes: SPO1491</comment>
   </data>
   <data name="ModelDatabaseKeyInTenantMode" xml:space="preserve">
     <value>'{0}' has a key the database generates, in a model in tenant mode. The provider '{1}' generates a value only for a column that is the whole key; give the class a key the application assigns (SPO1492).</value>
+    <comment>Error codes: SPO1492</comment>
   </data>
   <data name="ObjectSpaceGeneratedKeyAssigned" xml:space="preserve">
     <value>The database generates the Id of '{0}'; it cannot be given to CreateObject or set (SPO1495).</value>
+    <comment>Error codes: SPO1495</comment>
   </data>
   <data name="ObjectSpaceKeyPendingNotSupported" xml:space="preserve">
     <value>A new '{0}', whose key the database generates, cannot be created in a nested ObjectSpace (SPO1498).</value>
+    <comment>Error codes: SPO1498</comment>
   </data>
   <data name="ObjectSpaceGeneratedKeyAlreadyTracked" xml:space="preserve">
     <value>The database gave a new '{0}' a key under which this ObjectSpace already tracks an object. Nothing was written (SPO1499).</value>
+    <comment>Error codes: SPO1499</comment>
   </data>
   <data name="ObjectSpaceKeyPendingCycle" xml:space="preserve">
     <value>'{0}' and '{1}' are new and refer to each other through references that cannot be null, and the database generates a key one of them needs: no insert order exists (SPO1500).</value>
+    <comment>Error codes: SPO1500</comment>
   </data>
   <data name="ObjectSpaceKeyPendingTargetNotSaved" xml:space="preserve">
     <value>'{0}' needs the key of a new '{1}' that this commit does not insert in time. Save the new object first (SPO1501).</value>
+    <comment>Error codes: SPO1501</comment>
   </data>
   <data name="ModelDeleteMarkerNotSupported" xml:space="preserve">
     <value>'{0}' has a legacy delete marker, which the provider '{1}' cannot read and write. Use the standard soft-delete columns, or SQLite or PostgreSQL (SPO1502).</value>
+    <comment>Error codes: SPO1502</comment>
   </data>
   <data name="ModelDeleteMarkerMixedAggregation" xml:space="preserve">
     <value>'{0}.{1}' aggregates '{2}', and only one of the two marks its deletes with a legacy marker. A restore could not find what the delete took along: give both the same form (SPO1503).</value>
+    <comment>Error codes: SPO1503</comment>
   </data>
   <data name="ObjectSpaceFileAlreadyOwned" xml:space="preserve">
     <value>The file of class {0} already belongs to another property or object. A file has one owner; upload a new file for the other one.</value>
+    <comment>Error codes: SPO1601</comment>
   </data>
   <data name="ObjectSpaceFileWithoutOwner" xml:space="preserve">
     <value>A new file of class {0} belongs to no object. Assign it to a property before the commit, or delete it.</value>
+    <comment>Error codes: SPO1602</comment>
   </data>
   <data name="FileTooLarge" xml:space="preserve">
     <value>The content is larger than the limit of {0} bytes.</value>
+    <comment>Error codes: SPO1603</comment>
   </data>
   <data name="FileTypeNotAllowed" xml:space="preserve">
     <value>Content of type {0} is not allowed here.</value>
+    <comment>Error codes: SPO1604</comment>
   </data>
   <data name="FileTypeMismatch" xml:space="preserve">
     <value>The file name or the given type does not fit the content, which is {0}.</value>
+    <comment>Error codes: SPO1605</comment>
   </data>
   <data name="FileNotAnImage" xml:space="preserve">
     <value>The content is not an image; it is {0}.</value>
+    <comment>Error codes: SPO1606</comment>
   </data>
   <data name="FileMalformedImage" xml:space="preserve">
     <value>The header of this {0} image cannot be read.</value>
+    <comment>Error codes: SPO1607</comment>
   </data>
   <data name="FileTooManyPixels" xml:space="preserve">
     <value>The image declares more pixels than the limit of {0}.</value>
+    <comment>Error codes: SPO1608</comment>
   </data>
   <data name="FileStoreSPO1609" xml:space="preserve">
     <value>No file store is registered for the value {0}.</value>
@@ -909,6 +1119,7 @@
   </data>
   <data name="ObjectSpaceFileWithoutContent" xml:space="preserve">
     <value>A new file of class {0} has no content. Create it from a stream.</value>
+    <comment>Error codes: SPO1616</comment>
   </data>
   <data name="FileStoreSPO1620" xml:space="preserve">
     <value>The file limit on {0} is wider than the model's limit; an attribute can only narrow.</value>
@@ -933,15 +1144,19 @@
   </data>
   <data name="ObjectSpaceFileMaintenanceRefused" xml:space="preserve">
     <value>{0} needs a system ObjectSpace and runs outside any transaction block.</value>
+    <comment>Error codes: SPO1626</comment>
   </data>
   <data name="FileRefusedByScanner" xml:space="preserve">
     <value>The file scanner refused the content: {0}.</value>
+    <comment>Error codes: SPO1627</comment>
   </data>
   <data name="FileScannerFailed" xml:space="preserve">
     <value>The file scanner failed, so the content is refused.{0}</value>
+    <comment>Error codes: SPO1628</comment>
   </data>
   <data name="ObjectSpaceFileReadRestricted" xml:space="preserve">
     <value>The files of {0} cannot be read directly: the rows or the file property of their owner class {1} are restricted. Read a file through its owner.</value>
+    <comment>Error codes: SPO1631</comment>
   </data>
   <data name="FileStoreSPO1629" xml:space="preserve">
     <value>The class {0} owns files but is not company-owned, while another company-owned class owns files too: in company mode the file tables are company-owned, so all owners of files must be.</value>
@@ -951,59 +1166,80 @@
   </data>
   <data name="ModelTypeTableWithoutGenerator" xml:space="preserve">
     <value>The missing type row could not be added to the type table '{0}': its id column has no generator, or the database refused the insert. Add the row by hand (SPO1508).</value>
+    <comment>Error codes: SPO1508</comment>
   </data>
   <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
     <value>'{0}' cannot use a legacy type column: its type name is not unique in the hierarchy, or it is a data subject or has a protected property (SPO1509).</value>
+    <comment>Error codes: SPO1509</comment>
   </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">
     <value>'{0}' has a legacy lock counter, which the provider '{1}' cannot read and check. Use the standard version column, or SQLite or PostgreSQL (SPO1504).</value>
+    <comment>Error codes: SPO1504</comment>
   </data>
   <data name="ModelNonPersistentSourceTwice" xml:space="preserve">
     <value>The class '{0}' has a source already; register one source per non-persistent class.</value>
   </data>
   <data name="ModelSourceNotNonPersistent" xml:space="preserve">
     <value>A source is registered for '{0}', which is not a [SpoNonPersistent] class of the model's modules. Add its module, or remove the registration.</value>
+    <comment>Error codes: SPO1322</comment>
   </data>
   <data name="ObjectSpaceSourceResultUnusable" xml:space="preserve">
     <value>The source of '{0}' returned something that cannot join this ObjectSpace: null, more objects than Take, an object of another class, without a key, a key twice in one answer, of or referring to another ObjectSpace, or not the key asked for. Return new instances made by CreateItem with their Id set.</value>
+    <comment>Error codes: SPO1323</comment>
   </data>
   <data name="ObjectSpaceSourceAsyncOnly" xml:space="preserve">
     <value>The source of '{0}' answers async calls only; use the async form of the query or lookup.</value>
+    <comment>Error codes: SPO1324</comment>
   </data>
   <data name="ModelSourceRestricted" xml:space="preserve">
     <value>The class '{0}' has a source and declares a restriction the library cannot apply to the source's objects: a global filter, company ownership, a protected property or a data subject. Remove the declaration or the source.</value>
+    <comment>Error codes: SPO1325</comment>
   </data>
   <data name="ObjectSpaceSourceRestricted" xml:space="preserve">
     <value>A query filter or field access of the data layer applies to '{0}', and the library cannot apply it to the objects of a source. The source was not asked.</value>
+    <comment>Error codes: SPO1326</comment>
   </data>
   <data name="ModelFileOwnerDatabaseKey" xml:space="preserve">
     <value>The class {0} has a key the database generates and so cannot have files yet (SPO1632).</value>
+    <comment>Error codes: SPO1632</comment>
   </data>
   <data name="ObjectSpaceCloneSourceRefused" xml:space="preserve">
     <value>A deleted object of '{0}' cannot be cloned.</value>
+    <comment>Error codes: SPO1634</comment>
   </data>
   <data name="ObjectSpaceFileIdTaken" xml:space="preserve">
     <value>A new '{0}' file has the id of a stored file; its content is not written (SPO1645).</value>
+    <comment>Error codes: SPO1645</comment>
   </data>
   <data name="ObjectSpaceCloneKeyRequired" xml:space="preserve">
     <value>Cloning '{0}' requires a valid application-assigned key from SpoCloneOptions.{1} (SPO1635).</value>
+    <comment>Error codes: SPO1635</comment>
   </data>
   <data name="InvalidObjectHandle" xml:space="preserve">
     <value>The object handle is invalid or does not identify a class and key in this model (SPO1633).</value>
+    <comment>Error codes: SPO1633</comment>
   </data>
   <data name="ModelDatabaseValueNotSupported" xml:space="preserve">
     <value>'{0}' has a column the database fills, which the provider '{1}' cannot leave out of its inserts. Use SQLite or PostgreSQL, or remove [SpoDatabaseValue] (SPO1507).</value>
+    <comment>Error codes: SPO1507</comment>
   </data>
   <data name="ModelRecreateFileSchema" xml:space="preserve">
     <value>Recreate this pre-release file database with the current model.</value>
   </data>
   <data name="ModelColumnDefaultInvalid" xml:space="preserve">
     <value>The field '{0}.{1}' cannot use its declared column default on '{2}'. Declare one valid scalar SQL expression on a stored field (SPO1510).</value>
+    <comment>Error codes: SPO1510</comment>
   </data>
   <data name="ModelColumnDefaultMissing" xml:space="preserve">
     <value>The field '{0}.{1}' declares column defaults but has no expression for '{2}' (SPO1510).</value>
   </data>
   <data name="ColumnDefaultDiffers" xml:space="preserve">
     <value>The database default for '{0}.{1}' differs from the model. CheckOnly leaves it unchanged.</value>
+  </data>
+  <data name="SPO1226_Description" xml:space="preserve">
+    <value>The aggregate result is outside the range of its result type.</value>
+  </data>
+  <data name="SPO1350_Description" xml:space="preserve">
+    <value>The database availability check failed.</value>
   </data>
 </root>

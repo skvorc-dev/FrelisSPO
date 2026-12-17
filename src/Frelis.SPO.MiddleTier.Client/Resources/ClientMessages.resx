@@ -60,15 +60,19 @@
   </resheader>
     <data name="SyncTokenMissing" xml:space="preserve">
     <value>A synchronous call needs AccessTokenSync: the client never waits on the asynchronous token callback (SPO1241). Set AccessTokenSync, or use the asynchronous form.</value>
-  </data>
+      <comment>Error codes: SPO1241</comment>
+    </data>
   <data name="Redirected" xml:space="preserve">
     <value>The server answered with a redirect (HTTP {0}); the client follows none, so the token stays at the base address (SPO1242).</value>
+    <comment>Error codes: SPO1242</comment>
   </data>
   <data name="ResponseTooLarge" xml:space="preserve">
     <value>An answer is longer than the limit of {0} bytes (MaxResponseBytes) and was not read (SPO1243).</value>
+    <comment>Error codes: SPO1243</comment>
   </data>
   <data name="Unreachable" xml:space="preserve">
     <value>The server could not be reached, or the connection was lost before an answer arrived (SPO1244).</value>
+    <comment>Error codes: SPO1244</comment>
   </data>
   <data name="UnexpectedAnswer" xml:space="preserve">
     <value>The server answered HTTP {0} with something that is not a middle-tier answer (SPO1244).</value>
@@ -78,6 +82,7 @@
   </data>
   <data name="ServerRefused" xml:space="preserve">
     <value>The server refused the request with {0} (HTTP {1}).</value>
+    <comment>Error codes: SPO1206, SPO1207, SPO1208, SPO1209, SPO1210, SPO1211, SPO1212, SPO1213, SPO1214, SPO1215, SPO1219, SPO1220, SPO1221, SPO1222, SPO1223, SPO1225, SPO1239, SPO1352</comment>
   </data>
   <data name="BaseAddressInvalid" xml:space="preserve">
     <value>The base address must be an absolute http or https address of the middle-tier route (SPO1240).</value>
@@ -87,6 +92,7 @@
   </data>
   <data name="LimitInvalid" xml:space="preserve">
     <value>MaxResponseBytes and Timeout must be positive and SessionCacheDuration must not be negative (SPO1240).</value>
+    <comment>Error codes: SPO1240</comment>
   </data>
   <data name="HandlerRedirects" xml:space="preserve">
     <value>A handler you pass follows redirects (AllowAutoRedirect), which would send the token to another address; set AllowAutoRedirect to false (SPO1240).</value>

@@ -60,12 +60,14 @@
   </resheader>
   <data name="ConnectionHookFailed" xml:space="preserve">
     <value>Kuka veze aplikacije nije uspjela pri otvaranju SQLite veze. Veza je zatvorena; iznimka kuke je unutarnja iznimka.</value>
+    <comment>Error codes: SPO1023</comment>
   </data>
   <data name="DatabaseFileNotADatabase" xml:space="preserve">
     <value>Datoteka nije SQLite baza podataka (SPO1194). Nije promijenjena. Provjerite putanju ili vratite datoteku baze iz sigurnosne kopije.</value>
   </data>
   <data name="DatabaseFileCorrupt" xml:space="preserve">
     <value>Datoteka baze podataka je oštećena (SPO1194). Nije promijenjena. Vratite datoteku baze iz sigurnosne kopije.</value>
+    <comment>Error codes: SPO1194</comment>
   </data>
   <data name="KeyColumnRequired" xml:space="preserve">
     <value>Tablica '{0}' za ovu operaciju zahtijeva primarni ključ.</value>

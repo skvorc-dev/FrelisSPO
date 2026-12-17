@@ -60,27 +60,35 @@
   </resheader>
   <data name="ExternalIdentityWithBuiltInOption" xml:space="preserve">
     <value>UseSecurity with ExternalIdentity() cannot be combined with {0}: external identity has no built-in users, so an option for them has nothing to apply to. Remove one of the two.</value>
+    <comment>Error codes: SPO1291</comment>
   </data>
   <data name="AlreadyConfigured" xml:space="preserve">
     <value>UseSecurity was already called on this model builder. Call it once and set every option in its configure action.</value>
+    <comment>Error codes: SPO1292</comment>
   </data>
   <data name="UserTypeConflict" xml:space="preserve">
     <value>UserType&lt;T&gt;() was called with '{0}' and with '{1}': a model has one user class.</value>
+    <comment>Error codes: SPO1294</comment>
   </data>
   <data name="CompanyWithoutCompanyMode" xml:space="preserve">
     <value>The model has no company mode, so the company of this security row must be the empty key.</value>
+    <comment>Error codes: SPO1293</comment>
   </data>
   <data name="IdentityInvalid" xml:space="preserve">
     <value>The identity cannot be sealed into a security context (SPO1296): {0} is blank, too long, empty, missing for tenant mode, or given without company mode. The value is not shown.</value>
+    <comment>Error codes: SPO1296</comment>
   </data>
   <data name="CompanyNotAllowed" xml:space="preserve">
     <value>The company is not one of the companies this user may use (SPO1297).</value>
+    <comment>Error codes: SPO1297</comment>
   </data>
   <data name="ContextRefused" xml:space="preserve">
     <value>A security context cannot be issued for this user (SPO1298): the user is unknown or inactive, or the security stamp is no longer current.</value>
+    <comment>Error codes: SPO1298</comment>
   </data>
   <data name="NoSecurity" xml:space="preserve">
     <value>The model definition has no security (SPO1299): call UseSecurity on the model builder before making the security service.</value>
+    <comment>Error codes: SPO1299</comment>
   </data>
   <data name="FactoryRequired" xml:space="preserve">
     <value>The security service of a model with built-in users needs the ObjectSpace factory (SPO1299): it reads the user in a system ObjectSpace.</value>
@@ -93,18 +101,23 @@
   </data>
   <data name="NameBlank" xml:space="preserve">
     <value>The name of a user or role must not be blank (SPO1305).</value>
+    <comment>Error codes: SPO1305</comment>
   </data>
   <data name="CodeRoleLocked" xml:space="preserve">
     <value>A role defined in code cannot be changed or deleted through data, and a data role cannot claim to be defined in code (SPO1301). Change the definition in code; the next seeding replaces the tenant's copy.</value>
+    <comment>Error codes: SPO1301</comment>
   </data>
   <data name="RoleCycle" xml:space="preserve">
     <value>This implied-role edge would make a role imply itself, directly or through other roles (SPO1302). No edge was written.</value>
+    <comment>Error codes: SPO1302</comment>
   </data>
   <data name="TenantMismatch" xml:space="preserve">
     <value>The tenant of this security settings or version row is not the tenant of the execution context, or was changed (SPO1304).</value>
+    <comment>Error codes: SPO1304</comment>
   </data>
   <data name="RoleDefinitionInvalid" xml:space="preserve">
     <value>The roles defined in code are not valid (SPO1303): {0}</value>
+    <comment>Error codes: SPO1303</comment>
   </data>
   <data name="RoleNameInvalid" xml:space="preserve">
     <value>a role name is blank or longer than 250 characters.</value>
@@ -126,18 +139,23 @@
   </data>
   <data name="SecurityDataDenied" xml:space="preserve">
     <value>Security data (users, roles, rules, grants and settings) can be changed only with an administrative role or the operation 'security.manage' (SPO1306).</value>
+    <comment>Error codes: SPO1306</comment>
   </data>
   <data name="AdministratorRequired" xml:space="preserve">
     <value>Assigning or implying an administrative role, making a role administrative and granting 'security.manage' need an administrative role (SPO1307).</value>
+    <comment>Error codes: SPO1307</comment>
   </data>
   <data name="OperationGrantNameInvalid" xml:space="preserve">
     <value>The name of an operation has at most 128 characters from a-z, 0-9, '.', '_' and '-' (SPO1308).</value>
+    <comment>Error codes: SPO1308</comment>
   </data>
   <data name="RuleOperationsRejected" xml:space="preserve">
     <value>The operations of a rule are a non-empty set of known operations; a member grant allows read and write only (SPO1309).</value>
+    <comment>Error codes: SPO1309</comment>
   </data>
   <data name="RoleNameCaseConflict" xml:space="preserve">
     <value>A role name cannot differ from another role of the tenant only by upper and lower case (SPO1310).</value>
+    <comment>Error codes: SPO1310</comment>
   </data>
   <data name="RuleOperationsInvalid" xml:space="preserve">
     <value>The role '{0}' grants no operation or an unknown one on '{1}'.</value>
@@ -168,14 +186,17 @@
   </data>
   <data name="ContextExpired" xml:space="preserve">
     <value>The security context is no longer valid: the user was deactivated or the security data of the user changed. Sign the user in again and issue a new context (SPO1311).</value>
+    <comment>Error codes: SPO1311</comment>
   </data>
   <data name="RoleEdgeImmutable" xml:space="preserve">
     <value>A saved implied-role edge cannot be repointed to another role (SPO1303). Delete the edge and add a new one instead.</value>
   </data>
   <data name="AssignmentUserImmutable" xml:space="preserve">
     <value>A saved user assignment or company link cannot be moved to another user (SPO1346). Delete the row and add a new one instead.</value>
+    <comment>Error codes: SPO1346</comment>
   </data>
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>A tenant's security version row cannot be deleted, its counter must be at least 1 on insert, and it can only grow (SPO1347).</value>
+    <comment>Error codes: SPO1347</comment>
   </data>
 </root>
