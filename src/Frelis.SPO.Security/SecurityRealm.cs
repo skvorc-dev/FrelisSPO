@@ -47,6 +47,11 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
 
     internal PasswordHasher? Passwords { get; } = passwordPolicy is null ? null : new PasswordHasher(passwordHashSettings);
 
+    // A built-in realm without password setup still takes a bounded dummy path for password sign-in attempts.
+    private readonly PasswordHasher? dummyPasswordVerifier = !isExternal && passwordPolicy is null ? new PasswordHasher(passwordHashSettings) : null;
+
+    internal PasswordHasher SignInPasswordVerifier => Passwords ?? dummyPasswordVerifier!;
+
 
     /// <summary>The state of the security service made last for this realm (card P1.F14.5); null before <see cref="SpoSecurity.Create"/>.</summary>
     internal SecurityRuntime? Runtime { get; set; }
@@ -74,7 +79,11 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
         Runtime is { } runtime ? runtime.RecheckAsync(space, model, rowLocks, async, cancellationToken) : default;
 
     /// <inheritdoc />
-    public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types) => Runtime?.Changed(tenantId, types);
+    public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types)
+    {
+        if (types.Any(type => !SecurityQueryFilter.IsSignInState(type)))
+            Runtime?.Changed(tenantId, types);
+    }
 
     /// <inheritdoc />
     public bool Admits(ISpoExecutionContext context) => context is SpoSecurityContext sealedContext && ReferenceEquals(sealedContext.Handle.Realm, this);

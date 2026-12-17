@@ -94,6 +94,9 @@ internal static class AuditEntryBuilder
     }
 
     /// <summary>Whether <paramref name="kind"/> is one a bulk statement writes. The kind is stored and hashed with the entry; no caller text can set it.</summary>
+    internal static bool IsAuthenticationEvent(SpoAuditKind kind) =>
+        kind is >= SpoAuditKind.SignIn and <= SpoAuditKind.SecuritySeed;
+
     internal static bool IsBulk(SpoAuditKind kind) => kind is SpoAuditKind.BulkUpdate or SpoAuditKind.BulkDelete or SpoAuditKind.BulkPurge;
 
     internal const string RawWriteTablesPrefix = "raw-write: tables=";

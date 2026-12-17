@@ -155,17 +155,12 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         PrimaryFactors.Prepare(user, hash, false);
     }
 
-    private async ValueTask<string> HashAsync(ISpoObjectSpace space, SpoUser? user, string password, bool async, CancellationToken cancellationToken)
+    internal async ValueTask<string> HashAsync(ISpoObjectSpace space, SpoUser? user, string password, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(password);
-        if (realm.Passwords is not { } hasher || realm.PasswordPolicy is not { } floor
-            || !await PasswordAllowedAsync(space, user, async, cancellationToken).ConfigureAwait(false))
+        if (realm.Passwords is not { } hasher || !await PasswordAllowedAsync(space, user, async, cancellationToken).ConfigureAwait(false))
             throw SpoSecurityException.PasswordModeDenied();
-        var tenant = SecurityVersions.TenantKey(space.Context);
-        SpoSecuritySettings? settings;
-        using (PackageReads.Elevate(space))
-            settings = await FirstAsync(space.Query<SpoSecuritySettings>().Where(row => row.Tenant == tenant), async, cancellationToken).ConfigureAwait(false);
-        var policy = PasswordSettings.Apply(floor, settings) ?? throw SpoSecurityException.PolicyBelowFloor();
+        var policy = await ReadPolicyAsync(space, async, cancellationToken).ConfigureAwait(false);
         if (!policy.CheckPolicy(password))
             throw SpoSecurityException.PolicyDenied();
         var operation = hasher.HashAsync(password, cancellationToken);
@@ -176,6 +171,16 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
             PasswordHashStatus.Busy => throw SpoSecurityException.PasswordBusy(),
             _ => throw SpoSecurityException.PolicyDenied(),
         };
+    }
+
+    internal async ValueTask<SpoPasswordPolicy> ReadPolicyAsync(ISpoObjectSpace space, bool async, CancellationToken cancellationToken)
+    {
+        if (realm.PasswordPolicy is not { } floor)
+            throw SpoSecurityException.PasswordModeDenied();
+        var tenant = SecurityVersions.TenantKey(space.Context);
+        using var elevated = PackageReads.Elevate(space);
+        var settings = await FirstAsync(space.Query<SpoSecuritySettings>().Where(row => row.Tenant == tenant), async, cancellationToken).ConfigureAwait(false);
+        return PasswordSettings.Apply(floor, settings) ?? throw SpoSecurityException.PolicyBelowFloor();
     }
 
     private async ValueTask<bool> PasswordAllowedAsync(ISpoObjectSpace space, SpoUser? user, bool async, CancellationToken cancellationToken) =>

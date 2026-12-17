@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Security.Passwords;
@@ -61,10 +62,18 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     }
 
     /// <inheritdoc />
-    protected override void OnSavingServer(SpoSavingContext save) => SecurityDataRules.OnSaving(save, this);
+    protected override void OnSavingServer(SpoSavingContext save)
+    {
+        SecurityDataRules.OnSaving(save, this);
+        save.Space.Audit.StageSecurityEvent(SpoAuditKind.SettingsChanged, this);
+    }
 
     /// <inheritdoc />
-    protected override ValueTask OnSavingServerAsync(SpoSavingContext save) => SecurityDataRules.OnSavingAsync(save, this);
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
+    {
+        await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
+        save.Space.Audit.StageSecurityEvent(SpoAuditKind.SettingsChanged, this);
+    }
 
     /// <inheritdoc />
     protected override void OnDeleting(SpoDeletingContext delete)
@@ -72,6 +81,8 @@ internal partial class SpoSecuritySettings : SPOBaseObject
         ArgumentNullException.ThrowIfNull(delete);
         SecurityVersions.Raise(delete.Space, delete.ExecutionContext);
         SecurityDataRules.OnDeleting(delete, this);
+        if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+            delete.Space.Audit.StageSecurityEvent(SpoAuditKind.SettingsChanged, this);
     }
 
     /// <inheritdoc />
@@ -80,5 +91,7 @@ internal partial class SpoSecuritySettings : SPOBaseObject
         ArgumentNullException.ThrowIfNull(delete);
         await SecurityVersions.RaiseAsync(delete.Space, delete.ExecutionContext, delete.CancellationToken).ConfigureAwait(false);
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
+        if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+            delete.Space.Audit.StageSecurityEvent(SpoAuditKind.SettingsChanged, this);
     }
 }

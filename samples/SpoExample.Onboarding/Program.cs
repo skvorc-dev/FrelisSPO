@@ -24,16 +24,13 @@ try
     var users = SpoSecurity.CreateUserService(definition);
     await security.SeedRolesAsync(tenantId: null);
 
-    Guid userId;
-    Guid stamp;
+    // The sample uses a disposable database. Real onboarding accepts a provisional password through a trusted channel.
+    var provisionalPassword = policy.GeneratePassword(24);
     await using (var onboarding = factory.CreateSystemObjectSpace("provision the first administrator"))
     {
         if (onboarding.Query<SpoUser>().Any())
             throw new InvalidOperationException("The onboarding database already contains users.");
 
-        // This demo uses a temporary database. For a permanent account, supply the operator's provisional password
-        // through a trusted channel and require replacement. Never write it to the application log.
-        var provisionalPassword = policy.GeneratePassword(24);
         var administrator = await users.CreateUserAsync<SpoUser>(onboarding, "bootstrap", provisionalPassword, mustChangePassword: true);
         foreach (var company in companies)
         {
@@ -41,18 +38,22 @@ try
             await users.AssignRoleAsync(onboarding, administrator, adminRole, company);
         }
         await onboarding.CommitChangesAsync();
-        userId = administrator.Id;
-        stamp = administrator.SecurityStamp;
     }
 
-    // This is a trusted host check of the stored grants after onboarding. Ordinary sign-in is a separate operation.
+    var firstSignIn = await security.SignInWithPasswordAsync(null, "bootstrap", provisionalPassword);
+    if (firstSignIn is not { Status: SpoSignInStatus.PasswordChangeRequired, Pending: { } continuation })
+        throw new InvalidOperationException("The administrator must replace the provisional password.");
+    var completed = await security.CompletePasswordChangeAsync(null, continuation, policy.GeneratePassword(24));
+    if (completed is not { Status: SpoSignInStatus.Succeeded, Context: { } signedIn })
+        throw new InvalidOperationException("The administrator could not complete sign-in.");
+
     foreach (var company in companies)
     {
-        var context = await security.CreateContextAsync(null, userId, stamp, company);
+        var context = signedIn.WithCompany(company);
         if (!await security.HasPermissionAsync(context, "security.manage"))
             throw new InvalidOperationException("The administrator is missing a company grant.");
     }
-    Console.WriteLine($"Created the first user with password replacement required and administrator access in {companies.Length} companies.");
+    Console.WriteLine($"Completed first sign-in and verified administrator access in {companies.Length} companies.");
 }
 finally
 {

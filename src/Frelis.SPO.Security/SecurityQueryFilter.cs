@@ -40,6 +40,9 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
     /// <summary>Whether <paramref name="type"/> is one of the package's security classes, or an application's user class below the built-in user.</summary>
     internal static bool IsSecurityClass(EntityMetadata type) => SecurityIds.Contains(type.Id.Value) || type.Hierarchy?.ParentId.Value == UserId;
 
+    internal static bool IsSignInState(EntityMetadata type) =>
+        type.Id == SpoUserState.SpoMetadata.Id || type.Id == SpoSecurityChallenge.SpoMetadata.Id;
+
     /// <inheritdoc />
     /// <remarks>Without the ObjectSpace there is nothing to read the permissions from: constant false.</remarks>
     public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) => SpoFilter.False;
@@ -53,6 +56,8 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
         if (context.IsSystem)
             return null;
         if (Grant(operation) is not { } grant)
+            return SpoFilter.False;
+        if (IsSignInState(type))
             return SpoFilter.False;
         if (grant != SpoOperations.Read && IsSecurityClass(type))
             return null;
@@ -123,6 +128,8 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
         ArgumentNullException.ThrowIfNull(space);
         if (context.IsSystem)
             return true;
+        if (IsSignInState(type))
+            return false;
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
             return false;
         var id = type.Id.Value;

@@ -24,4 +24,9 @@ CREATE INDEX "ix_spo_user_role_Role" ON "spo_user_role" ("Role");
 CREATE UNIQUE INDEX "ux_spo_user_role_User_Role_Company" ON "spo_user_role" ("User", "Role", "Company");
 CREATE TABLE "spo_user_login" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "CreatedById" BLOB, "ModifiedById" BLOB, "User" BLOB NOT NULL, "Kind" INTEGER NOT NULL, "Provider" TEXT NOT NULL, "SubjectId" TEXT NOT NULL, "IdentityKey" TEXT NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_user_login_User" FOREIGN KEY ("User") REFERENCES "spo_user" ("Id"));
 CREATE INDEX "ix_spo_user_login_User" ON "spo_user_login" ("User");
-CREATE UNIQUE INDEX "ux_spo_user_login_IdentityKey" ON "spo_user_login" ("IdentityKey")
+CREATE UNIQUE INDEX "ux_spo_user_login_IdentityKey" ON "spo_user_login" ("IdentityKey");
+CREATE TABLE "spo_user_state" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "CreatedById" BLOB, "ModifiedById" BLOB, "User" BLOB NOT NULL, "FailedAttempts" INTEGER NOT NULL, "LockedUntilUtc" INTEGER, "LastSignInUtc" INTEGER, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_user_state_User" FOREIGN KEY ("User") REFERENCES "spo_user" ("Id"));
+CREATE UNIQUE INDEX "ux_spo_user_state_User" ON "spo_user_state" ("User");
+CREATE TABLE "spo_security_challenge" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "CreatedById" BLOB, "ModifiedById" BLOB, "User" BLOB NOT NULL, "TokenHash" TEXT NOT NULL, "Purpose" INTEGER NOT NULL, "SecurityStamp" BLOB NOT NULL, "ExpiresUtc" INTEGER NOT NULL, "UsedUtc" INTEGER, "FailedAttempts" INTEGER NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_security_challenge_User" FOREIGN KEY ("User") REFERENCES "spo_user" ("Id"));
+CREATE INDEX "ix_spo_security_challenge_User" ON "spo_security_challenge" ("User");
+CREATE UNIQUE INDEX "ux_spo_security_challenge_TokenHash" ON "spo_security_challenge" ("TokenHash")

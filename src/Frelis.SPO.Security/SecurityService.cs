@@ -63,7 +63,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         {
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
             // Unknown, inactive and stale all end in one answer, and the stamp is compared in fixed time.
-            if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp))
+            if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp)
+                || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
                 throw SpoSecurityException.ContextDenied();
             allowed = [.. await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false)];
         }
@@ -73,6 +74,21 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             context = context.WithCompany(company);
         return activeCompanyIds is null ? context : context.WithActiveCompanies(activeCompanyIds);
     }
+
+    public Task<SpoSignInResult> SignInWithPasswordAsync(Guid? tenantId, string userName, string password, CancellationToken cancellationToken = default) =>
+        CreateSignIn().PasswordAsync(CheckTenant(tenantId), userName, password, cancellationToken);
+
+    public Task<SpoSignInResult> SignInWithExternalAsync(Guid? tenantId, string provider, string subjectId, CancellationToken cancellationToken = default) =>
+        CreateSignIn().ExternalAsync(CheckTenant(tenantId), provider, subjectId, cancellationToken);
+
+    public Task<SpoSignInResult> CompletePasswordChangeAsync(Guid? tenantId, SpoPendingHandle pending, string newPassword,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().CompletePasswordAsync(CheckTenant(tenantId), pending, newPassword, cancellationToken);
+
+    private TimeProvider SignInClock => runtime?.Time ?? definition?.Options.TimeProvider ?? TimeProvider.System;
+
+    private SignInService CreateSignIn() =>
+        realm.IsExternal || factory is null ? throw SpoSecurityException.WrongMode(external: true) : new(this, realm, factory, SignInClock);
 
     public Task SeedRolesAsync(Guid? tenantId, CancellationToken cancellationToken = default)
     {
@@ -367,7 +383,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         await using (var space = factory.CreateSystemObjectSpace("security remote", scope))
         {
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
-            if (user is null || !user.IsActive || user.IsLocked == true)
+            if (user is null || !user.IsActive || user.IsLocked == true
+                || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
                 return default;
             stamp = user.SecurityStamp;
             storedCompanies = await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -416,7 +433,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         }
     }
 
-    private static bool StampMatches(Guid stored, Guid supplied)
+    internal static bool StampMatches(Guid stored, Guid supplied)
     {
         Span<byte> a = stackalloc byte[16];
         Span<byte> b = stackalloc byte[16];

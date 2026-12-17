@@ -1922,6 +1922,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 await CascadeAsync(async, ct); // for what a handler deleted
             }
 
+            stagedSecurityEvents = null;
             // D-78, phase 2: the saving hooks run before the transaction exists. A hook may have set a new object's Id while the
             // ObjectSpace was busy, where the setter does not re-key, so the key rules run once more behind the hooks.
             phase = SpoCommitPhase.Saving;
@@ -2559,6 +2560,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
             // Phase 5 (D-78, D-124): the commit stands, so nothing below may undo what a failed save undoes.
             committed = true;
+            await CommitStagedSecurityEventsAsync(async, pending).ConfigureAwait(false);
             // D-135, card P1.CR.2: the values the database filled are announced now that the commit has accepted its changes.
             // Outside a block they follow the server changes, which are captured from the objects' values first (a handler's change is
             // pending, never part of this commit's entry); inside one nothing is told yet, so they run now and their failures wait.

@@ -727,6 +727,78 @@ internal sealed partial class SpoObjectSpace
             SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct).ConfigureAwait(false);
     }
 
+    internal async ValueTask AuditWriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (!IsSystem)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, Core.Resources.CoreMessages.AuditAccessDenied(nameof(ISpoAudit.WriteSecurityEventAsync)));
+        if (!AuditEntryBuilder.IsAuthenticationEvent(kind))
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (model.AuditTable is null)
+            return;
+        var subject = AuthenticationSubject(kind, about);
+        var conn = await OpenForAuditAsync(true, cancellationToken).ConfigureAwait(false);
+        await AuditWriter.WriteAdminEntryAsync(true, model, conn, block?.Transaction, context, SystemReason, kind,
+            subject.EntityId, subject.EntityName, subject.EntityKey, kind.ToString(), cancellationToken).ConfigureAwait(false);
+    }
+
+    internal void AuditStageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        if (kind is < SpoAuditKind.PasswordChanged or > SpoAuditKind.SettingsChanged)
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        if (model.AuditTable is null)
+            return;
+        if (remote is not null || IsNested || IsNonPersistent || RootSpace.userCode is not (UserCode.Server or UserCode.Passes)
+            || !IsSecurityAuditTrigger(TrackedOf(trigger).Info.Metadata))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, Core.Resources.CoreMessages.AuditAccessDenied(nameof(ISpoAudit.StageSecurityEvent)));
+
+        var subject = AuthenticationSubject(kind, about ?? trigger);
+        var events = stagedSecurityEvents ??= [];
+        if (events.Any(item => ReferenceEquals(item.Trigger, trigger) && item.Event.Kind == kind))
+            return;
+        var correlation = block is null ? (Guid?)null : block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider);
+        events.Add((trigger, new AuditWriter.SecurityEvent(kind, subject.EntityId!.Value, subject.EntityName!, subject.EntityKey,
+            subject.CompanyId, kind.ToString(), correlation)));
+    }
+
+    private AuditCustomEntries.PendingCustom AuthenticationSubject(SpoAuditKind kind, SPOLiteObject? about)
+    {
+        if (about is not null && (about is not SPOLiteObject<Guid>
+            || model.FindEntity(about.GetType()) is not { } info || !IsSecurityAuditTrigger(info.Metadata)))
+            throw new ArgumentException(Core.Resources.CoreMessages.AuditAccessDenied(nameof(ISpoAudit.WriteSecurityEventAsync)), nameof(about));
+        return BuildPendingCustom(kind.ToString(), null, about);
+    }
+
+    private bool IsSecurityAuditTrigger(EntityMetadata metadata)
+    {
+        for (var current = metadata; ;)
+        {
+            if (current.SecurityRelevant)
+                return true;
+            if (current.Hierarchy is not { } hierarchy || model.FindEntity(hierarchy.ParentId.Value) is not { } parent)
+                return false;
+            current = parent.Metadata;
+        }
+    }
+
+    private async ValueTask CommitStagedSecurityEventsAsync(bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written)
+    {
+        if (stagedSecurityEvents is not { } events)
+            return;
+        stagedSecurityEvents = null;
+        foreach (var (trigger, entry) in events)
+        {
+            if (!written.Any(item => ReferenceEquals(item.Tracked.Entity, trigger)))
+                continue;
+            if (block is { } running)
+                (running.Top.CommittedSecurityEvents ??= []).Add(entry);
+            else if (connection is not null)
+                await AuditWriter.WriteSecurityEventAsync(async, model, connection, context, SystemReason, in entry).ConfigureAwait(false);
+        }
+    }
+
     private AuditCustomEntries.PendingCustom BuildPendingCustom(string code, string? message, SPOLiteObject? about)
     {
         Guid? entityId = null;

@@ -13,7 +13,7 @@ with `SPO1295`.
 
 ---
 
-[Password policy and hashing](password-policy.md) and [built-in user administration](user-administration.md) describe the unreleased built-in credential and administration layers.
+[Password policy and hashing](password-policy.md) and [built-in user administration](user-administration.md) describe the unreleased built-in credential and administration layers. The [built-in sign-in](sign-in.md) guide covers the host hand-off and continuation.
 
 ## Modes and wiring
 

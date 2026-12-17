@@ -8,8 +8,8 @@ namespace Frelis.SPO.Security;
 /// application supplies who the user is and calls <see cref="CreateContext"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
 /// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
 /// <see cref="SpoSecurityException"/> (SPO1299).</para>
-/// <para>Built-in context creation checks administrator locks. Password and external sign-in, temporary sign-in lockout,
-/// and additional factors are subsequent cards.</para>
+/// <para>Built-in context creation checks administrator locks and temporary sign-in lockout. Password and host-verified external sign-in
+/// return a sealed context or a continuation for the required next step.</para>
 /// </remarks>
 public interface ISpoSecurity
 {
@@ -28,10 +28,24 @@ public interface ISpoSecurity
     /// <param name="activeCompanyIds">The companies whose rows reads see, or null for the current company only; each must be one the user may use.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The sealed context.</returns>
-    /// <exception cref="SpoSecurityException">The user is unknown, inactive, locked by an administrator or the stamp is stale (SPO1298, one generic message for all cases); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
+    /// <exception cref="SpoSecurityException">The user is unknown, inactive, locked or the stamp is stale (SPO1298, one generic message for all cases); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
     /// <remarks>It reads the user in a system ObjectSpace (reason "security context"), so the data layer must allow one (D-166).</remarks>
     Task<SpoSecurityContext> CreateContextAsync(Guid? tenantId, Guid userKey, Guid securityStamp, Guid? companyId = null,
         IEnumerable<Guid>? activeCompanyIds = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Checks the supplied built-in user name and password, and returns the next sign-in stage.</summary>
+    Task<SpoSignInResult> SignInWithPasswordAsync(Guid? tenantId, string userName, string password, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Signs in using a provider and subject already authenticated by the application.</summary>
+    /// <remarks>The host must verify the provider's assertion before calling. The provider and subject name an already linked built-in user.</remarks>
+    Task<SpoSignInResult> SignInWithExternalAsync(Guid? tenantId, string provider, string subjectId, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Replaces the password using a short-lived sign-in continuation for that user and tenant.</summary>
+    Task<SpoSignInResult> CompletePasswordChangeAsync(Guid? tenantId, SpoPendingHandle pending, string newPassword,
+        CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
 
     /// <summary>Seeds the roles defined in code (<see cref="SpoSecurityOptions.Roles"/>) into one tenant (card P1.F14.3, D-89).</summary>
     /// <param name="tenantId">The tenant; null without tenant mode. In tenant mode it is required, and the empty key is refused (<see cref="SpoSecurityException.IdentityInvalid"/>).</param>

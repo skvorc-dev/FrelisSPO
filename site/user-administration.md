@@ -47,8 +47,7 @@ the `spo.security` stream. It adds a nullable administrator-lock column to `spo_
 the `spo_user_login` table in built-in mode. Rebuild applications with classes derived from
 `SpoUser` to refresh their source-generated metadata.
 
+See [Password policy and hashing](password-policy.md) for password validation and work limits, and [built-in sign-in](sign-in.md) for verifying those credentials.
 `ChangePassword` verifies the current secret for an active, unlocked account and requires tenant-wide user-management authority. It is an administrative operation. The host applies rate limits to its management endpoints; interactive sign-in attempts have their own account counters.
-
-See [Password policy and hashing](password-policy.md) for password validation and work limits.
 
 Login uniqueness checks do not materialize another user's login in the caller's ObjectSpace. Removing an unrelated or absent login is a no-op.

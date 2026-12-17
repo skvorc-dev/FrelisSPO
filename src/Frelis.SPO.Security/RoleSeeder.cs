@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -28,14 +29,18 @@ internal sealed class RoleSeeder(SecurityRealm realm, ISpoObjectSpaceFactory fac
             return;
         await EnsureVersionRowAsync(scope, key, cancellationToken).ConfigureAwait(false);
         using var space = Open(scope);
-        await space.ExecuteInTransactionAsync(async _ =>
+        var seeded = await space.ExecuteInTransactionAsync(async _ =>
         {
             var version = await space.Query<SpoSecurityVersion>().FirstAsync(v => v.Tenant == key, cancellationToken).ConfigureAwait(false);
             // The lock first, the read second: what the other instance wrote is visible from here on.
             await space.GetForUpdateAsync<SpoSecurityVersion>(version.Id, SpoLockMode.Exclusive, null, cancellationToken).ConfigureAwait(false);
             await ApplyAsync(space, cancellationToken).ConfigureAwait(false);
+            var modified = space.IsModified;
             await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
+            return modified;
         }, null, cancellationToken).ConfigureAwait(false);
+        if (seeded)
+            await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SecuritySeed, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     private ISpoObjectSpace Open(SpoTenantScope scope)

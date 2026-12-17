@@ -90,6 +90,8 @@
   href: security.md
 - name: Built-in user administration
   href: user-administration.md
+- name: Built-in sign-in
+  href: sign-in.md
 - name: Security seams
   href: security-seams.md
 - name: Personal-data fields

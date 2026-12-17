@@ -59,6 +59,7 @@
     "raw_sql_write": "tested",
     "password_policy": "tested",
     "user_administration": "tested",
+    "password_external_signin": "tested",
     "users_roles_login": "planned",
     "files_images": "tested",
     "list_helpers": "tested",
@@ -248,6 +249,9 @@
       "SecuritySchemaTests.ComplexSecretExclusionsCoverEveryMember verifies export and audit exclusions on flattened complex values of derived security data subjects; SQLite locally, PostgreSQL and SQL Server in the provider gate.",
       "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecurityQueryFilterTests, SecurityIsolationMatrixTests (the package's query filter by company groups and field access)",
       "A field denied on a class two levels below the class that declares it is withheld through the middle tier as locally: HierarchyFieldAccessTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the test gate)"
+    ],
+    "password_external_signin": [
+      "SignInTests covers password and external identity sign-in, lockout, concurrency, continuation expiry, tenant isolation, stamp-preserving credential upgrades and redacted failure audit events on SQLite. SecurityQueryFilterTests pins the internal sign-in state read grants and exclusions. Live PostgreSQL and SQL Server are left to the provider gate."
     ],
     "user_administration": [
       "UserServiceTests covers the SQLite user lifecycle, scoped permission refusals including administrator assignments, write-only password clearing, login materialization boundaries, account lock preparation, deletion commit authorization, credential redaction and context revocation. FieldAccessMaskTests pins explicit default-value writes to withheld fields. Live PostgreSQL and SQL Server are left to the provider gate."

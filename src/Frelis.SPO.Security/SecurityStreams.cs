@@ -17,5 +17,6 @@ internal static class SecurityStreams
 
     /// <summary>The built-in users, their companies, role assignments and external logins.</summary>
     internal static IEnumerable<EntityMetadata> UserEntities() =>
-        [SpoUser.SpoMetadata, SpoUserCompany.SpoMetadata, SpoUserRole.SpoMetadata, SpoUserLogin.SpoMetadata];
+        [SpoUser.SpoMetadata, SpoUserCompany.SpoMetadata, SpoUserRole.SpoMetadata, SpoUserLogin.SpoMetadata, SpoUserState.SpoMetadata,
+            SpoSecurityChallenge.SpoMetadata];
 }

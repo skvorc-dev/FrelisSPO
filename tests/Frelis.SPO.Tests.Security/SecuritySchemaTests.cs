@@ -43,13 +43,13 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         return factory.CreateSystemObjectSpace("test", tenant is { } t ? SpoTenantScope.ForTenant(t) : default);
     }
 
-    private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations, bool legacyWithoutCredentials = false, bool legacyWithoutUserService = false) : SpoMigration
+    private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations, bool legacyWithoutCredentials = false, bool legacyWithoutUserService = false, bool legacyWithoutSignIn = false) : SpoMigration
     {
         protected override void Up(SpoMigrationBuilder m)
         {
             foreach (var o in operations)
             {
-                if (legacyWithoutUserService && o.Table == "spo_user_login")
+                if ((legacyWithoutUserService && o.Table == "spo_user_login") || (legacyWithoutSignIn && IsSignInTable(o.Table)))
                     continue;
                 _ = o.Kind switch
                 {
@@ -174,6 +174,27 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         Assert.All(update.Operations, operation => Assert.Contains(operation.Table, new[] { "spo_user", "spo_user_login" }));
         Assert.False(update.LosesData);
         var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutUserService: true), null, false);
+        ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    private static bool IsSignInTable(string table) => table is "spo_user_state" or "spo_security_challenge";
+
+    [ConformanceFact]
+    public void TheSignInUpdateCreatesOnlyTheStateAndChallengeTables()
+    {
+        static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
+        var create = Scaffold(Builder(), null, 1);
+        var previous = JsonNode.Parse(create.Snapshot)!.AsObject();
+        var entities = previous["entities"]!.AsArray();
+        for (var index = entities.Count - 1; index >= 0; index--)
+            if (IsSignInTable(entities[index]!["table"]!.GetValue<string>()))
+                entities.RemoveAt(index);
+        var update = Scaffold(Builder(), previous.ToJsonString(), 2);
+
+        Assert.All(update.Operations, operation => Assert.True(IsSignInTable(operation.Table)));
+        Assert.Equal(2, update.Operations.Count(operation => operation.Kind == SpoMigrationOperationKind.CreateTable));
+        Assert.False(update.LosesData);
+        var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutSignIn: true), null, false);
         ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
     }
 

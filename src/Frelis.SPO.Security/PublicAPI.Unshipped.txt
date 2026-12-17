@@ -205,3 +205,20 @@ const Frelis.SPO.Security.SpoSecurityException.PrimaryFactorRequired = "SPO1372"
 const Frelis.SPO.Security.SpoSecurityException.UserServiceSpaceRequired = "SPO1371" -> string!
 const Frelis.SPO.Security.SpoUser.SpoSlotEnd = 20 -> int
 static Frelis.SPO.Security.SpoSecurity.CreateUserService(Frelis.SPO.Core.Model.SpoModelDefinition! definition) -> Frelis.SPO.Security.ISpoUserService!
+Frelis.SPO.Security.ISpoSecurity.CompletePasswordChangeAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! newPassword, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.SignInWithExternalAsync(System.Guid? tenantId, string! provider, string! subjectId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.SignInWithPasswordAsync(System.Guid? tenantId, string! userName, string! password, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.SpoPendingHandle
+Frelis.SPO.Security.SpoPendingHandle.SpoPendingHandle(string! token) -> void
+Frelis.SPO.Security.SpoPendingHandle.Token.get -> string!
+Frelis.SPO.Security.SpoSignInResult
+Frelis.SPO.Security.SpoSignInResult.Context.get -> Frelis.SPO.Security.SpoSecurityContext?
+Frelis.SPO.Security.SpoSignInResult.Pending.get -> Frelis.SPO.Security.SpoPendingHandle?
+Frelis.SPO.Security.SpoSignInResult.Status.get -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus.EnrollmentRequired = 4 -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus.Failed = 0 -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus.LockedOut = 1 -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus.PasswordChangeRequired = 3 -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus.SecondFactorRequired = 2 -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.SpoSignInStatus.Succeeded = 5 -> Frelis.SPO.Security.SpoSignInStatus

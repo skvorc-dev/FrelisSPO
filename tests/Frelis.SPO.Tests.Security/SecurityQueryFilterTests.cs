@@ -606,13 +606,25 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => _ = loaded.SecurityStamp).Code);
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => space.Query<SpoUser>().Where(u => u.SecurityStamp == targetStamp).ToList()).Code);
 
-            var access = new SecurityFieldAccess((SecurityRealm)env.Definition.Options.ContextAdmission!);
+            var realm = (SecurityRealm)env.Definition.Options.ContextAdmission!;
+            var fieldAccess = new SecurityFieldAccess(realm);
+            var queryFilter = new SecurityQueryFilter(realm);
+            var challengeType = SpoSecurityChallenge.SpoMetadata;
+            foreach (var name in new[] { nameof(SpoSecurityChallenge.TokenHash), nameof(SpoSecurityChallenge.SecurityStamp) })
+            {
+                var field = challengeType.Properties.Single(p => p.ClrName == name);
+                Assert.True(field.ExportExclude);
+                Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
+                Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(challengeType, field, SpoOperation.Read, space.Context, space));
+            }
+            Assert.False(queryFilter.GrantsRead(challengeType, space.Context, space));
+            Assert.False(queryFilter.GrantsRead(SpoUserState.SpoMetadata, space.Context, space));
             foreach (var name in new[] { nameof(SpoUserLogin.Provider), nameof(SpoUserLogin.SubjectId), nameof(SpoUserLogin.IdentityKey) })
             {
                 var field = SpoUserLogin.SpoMetadata.Properties.Single(p => p.ClrName == name);
                 Assert.True(field.ExportExclude);
                 Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
-                Assert.Equal(SpoFieldGrant.Denied, access.Grant(SpoUserLogin.SpoMetadata, field, SpoOperation.Read, space.Context, space));
+                Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(SpoUserLogin.SpoMetadata, field, SpoOperation.Read, space.Context, space));
             }
 
             loaded.MustChangePassword = true;

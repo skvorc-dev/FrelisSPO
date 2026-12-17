@@ -4,7 +4,7 @@
 Planned, not released yet
 
 The optional Security package provides an Argon2id credential store and a policy for built-in users.
-See [built-in user administration](user-administration.md) for managing credentials. Built-in sign-in is a separate card.
+See [built-in user administration](user-administration.md) for managing credentials. See [built-in sign-in](sign-in.md) for password verification and lockout.
 
 ```csharp
 var policy = new SpoPasswordPolicy(minimumLength: 18);
@@ -20,7 +20,7 @@ more character classes. Passwords are checked and encoded as their exact Unicode
 
 The default Argon2id cost is 64 MiB with three passes and one lane. Each hash has a fresh 16-byte salt
 and a 32-byte tag. Verification accepts stored costs from 19 MiB and two passes (the [OWASP minimum](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)) up to the configured caps, which default to
-256 MiB and ten passes. Newly stored credentials must meet the configured model costs. A successful verification above the minimum but below the model costs requires a rehash using the verified password. A stored credential below the minimum is refused and requires credential replacement through the application's recovery workflow.
+256 MiB and ten passes. Newly stored credentials must meet the configured model costs. A successful verification above the minimum but below the model costs requires a rehash using the verified password. An eligible cost upgrade happens only after the account checks succeed and retains the existing access stamp without recording a password change. A stored credential below the minimum is refused and requires credential replacement through the application's recovery workflow.
 Hash comparison uses the platform's fixed-time comparison. The verifier performs a dummy
 derivation for unknown, inactive or disabled users.
 

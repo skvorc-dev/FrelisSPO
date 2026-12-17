@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 
@@ -52,14 +53,20 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
     {
         SecurityDataRules.OnSaving(save, this);
         if (User is { } user)
+        {
             PrimaryFactors.CheckLinked(save, user, async: false).GetAwaiter().GetResult();
+            save.Space.Audit.StageSecurityEvent(SpoAuditKind.LoginAdded, this, user);
+        }
     }
 
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
     {
         await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
         if (User is { } user)
+        {
             await PrimaryFactors.CheckLinked(save, user, async: true).ConfigureAwait(false);
+            save.Space.Audit.StageSecurityEvent(SpoAuditKind.LoginAdded, this, user);
+        }
     }
 
     protected override void OnDeleting(SpoDeletingContext delete)
@@ -70,6 +77,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
         {
             PrimaryFactors.CheckRemoval(delete, user, async: false).GetAwaiter().GetResult();
             SecurityVersions.TouchUser(delete.Space, user);
+            if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+                delete.Space.Audit.StageSecurityEvent(SpoAuditKind.LoginRemoved, this, user);
         }
     }
 
@@ -81,6 +90,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
         {
             await PrimaryFactors.CheckRemoval(delete, user, async: true).ConfigureAwait(false);
             SecurityVersions.TouchUser(delete.Space, user);
+            if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+                delete.Space.Audit.StageSecurityEvent(SpoAuditKind.LoginRemoved, this, user);
         }
     }
 }

@@ -63,11 +63,12 @@ public partial class SpoUser : SPOBaseObject
             save.Reject(SpoSecurityException.NameBlank, Resources.SecurityMessages.NameBlank, nameof(UserName));
         else
             NormalizedUserName = Normalize(UserName);
-        var passwordChanged = PrimaryFactors.ChangesCredential(save);
+        var credentialChanged = PrimaryFactors.ChangesCredential(save);
+        var passwordChanged = credentialChanged && !PrimaryFactors.IsPreparedRehash(save.Space, this);
         var lockChanged = false;
         foreach (var changed in save.ChangedProperties)
             lockChanged |= changed == nameof(IsLocked);
-        if (passwordChanged && !PasswordSettings.CheckCredential(save, this))
+        if (credentialChanged && !PasswordSettings.CheckCredential(save, this))
             return;
 
         if (save.IsNew)
@@ -92,6 +93,7 @@ public partial class SpoUser : SPOBaseObject
             return;
         SecurityDataRules.OnSaving(save, this);
         PrimaryFactors.CheckSaved(save, this, async: false).GetAwaiter().GetResult();
+        StageAccessEvents(save);
     }
 
     /// <inheritdoc />
@@ -102,6 +104,23 @@ public partial class SpoUser : SPOBaseObject
             return;
         await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
         await PrimaryFactors.CheckSaved(save, this, async: true).ConfigureAwait(false);
+        StageAccessEvents(save);
+    }
+
+    private void StageAccessEvents(SpoSavingContext save)
+    {
+        if (save.IsNew || save.Space.IsNested || save.Space.IsNonPersistent)
+            return;
+        var audit = save.Space.Audit;
+        if (PrimaryFactors.ChangesCredential(save) && !PrimaryFactors.IsPreparedRehash(save.Space, this) && PasswordHash is not null)
+            audit.StageSecurityEvent(SpoAuditKind.PasswordChanged, this);
+        foreach (var name in save.ChangedProperties)
+        {
+            if (name == nameof(IsLocked) && save.Original<bool?>(nameof(IsLocked)) != IsLocked)
+                audit.StageSecurityEvent(IsLocked == true ? SpoAuditKind.UserLocked : SpoAuditKind.UserUnlocked, this);
+            if (name == nameof(IsActive) && !IsActive && save.Original<bool>(nameof(IsActive)))
+                audit.StageSecurityEvent(SpoAuditKind.UserDeactivated, this);
+        }
     }
 
     private bool PrepareServerCredential(SpoSavingContext save)
@@ -110,7 +129,7 @@ public partial class SpoUser : SPOBaseObject
             return true;
         if (!PasswordSettings.CheckCredential(save, this))
             return false;
-        if (!save.IsNew)
+        if (!save.IsNew && !PrimaryFactors.IsPreparedRehash(save.Space, this))
             SecurityVersions.TouchUser(save.Space, this);
         return true;
     }

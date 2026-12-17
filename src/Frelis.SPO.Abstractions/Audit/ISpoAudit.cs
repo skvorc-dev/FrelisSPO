@@ -109,4 +109,20 @@ public interface ISpoAudit
 
     /// <summary>Async twin of <see cref="WriteNow"/>.</summary>
     Task WriteAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Writes one authentication or user-administration audit event using a system ObjectSpace.</summary>
+    /// <param name="kind">A built-in authentication or user-administration event.</param>
+    /// <param name="about">An optional user or settings object. The event records only its entity and key.</param>
+    /// <param name="cancellationToken">Cancels the write before the audit transaction commits.</param>
+    /// <remarks>The audit configuration controls whether an audit table is available. The operation has no message or credential payload.</remarks>
+    Task WriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about = null, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    /// <summary>Records a user-administration event after the transaction writing the triggering entity commits.</summary>
+    /// <param name="kind">A built-in user-administration event.</param>
+    /// <param name="trigger">The security entity being saved or deleted in this hook.</param>
+    /// <param name="about">The entity and key the audit entry identifies. Defaults to the triggering entity.</param>
+    /// <remarks>Call from a local saving or deleting hook. Discarded changes and failed commits produce no event.</remarks>
+    void StageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about = null) =>
+        throw new NotSupportedException();
 }

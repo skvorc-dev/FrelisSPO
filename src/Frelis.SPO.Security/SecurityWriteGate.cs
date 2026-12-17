@@ -87,8 +87,14 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
             return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
         if (change.Operation == SpoWriteOperation.Insert)
             return user.SecurityStamp != Guid.Empty ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
-        return SecurityVersions.HasRotatedStamp(space, user)
-            ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
+        if (SecurityVersions.HasRotatedStamp(space, user))
+            return SpoGateResult.Allow;
+        // Only a package-prepared, exact system rehash may keep its stamp. Other access changes still require rotation.
+        if (PrimaryFactors.PreservesRehashStamp(space, user)
+            && !change.IsChanged(nameof(SpoUser.MustChangePassword)) && !change.IsChanged(nameof(SpoUser.SecurityStamp))
+            && !change.IsChanged(nameof(SpoUser.IsActive)) && !change.IsChanged(nameof(SpoUser.IsLocked)))
+            return SpoGateResult.Allow;
+        return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
     }
 
     /// <inheritdoc />

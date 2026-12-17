@@ -8,7 +8,7 @@ namespace Frelis.SPO.Security;
 
 internal static class PrimaryFactors
 {
-    private sealed record PreparedCredential(long Version, string? Hash, bool? MustChange);
+    private sealed record PreparedCredential(long Version, string? Hash, bool? MustChange, Guid? RehashStamp = null);
 
     private static readonly ConditionalWeakTable<SpoUser, PreparedCredential> Prepared = new();
     private static readonly ConditionalWeakTable<SpoUser, object> ServiceUsers = new();
@@ -21,6 +21,20 @@ internal static class PrimaryFactors
         user.PasswordHash = hash;
         user.MustChangePassword = mustChange;
     }
+
+    // A verified, transparent cost upgrade changes only the encoded credential, not access or the replacement flag.
+    internal static void PrepareRehash(SpoUser user, string hash)
+    {
+        Prepared.AddOrUpdate(user, new(user.Version, hash, user.MustChangePassword, user.SecurityStamp));
+        user.PasswordHash = hash;
+    }
+
+    internal static bool IsPreparedRehash(ISpoObjectSpace space, SpoUser user) =>
+        space.Context.IsSystem && Prepared.TryGetValue(user, out var expected) && expected.RehashStamp is not null
+        && user.MustChangePassword != true && IsPrepared(space, user);
+
+    internal static bool PreservesRehashStamp(ISpoObjectSpace space, SpoUser user) =>
+        IsPreparedRehash(space, user) && Prepared.TryGetValue(user, out var expected) && expected.RehashStamp == user.SecurityStamp;
 
     // Only the exact values produced by this package for this version can go through a non-system commit.
     internal static bool IsPrepared(ISpoObjectSpace space, SpoUser user) =>
