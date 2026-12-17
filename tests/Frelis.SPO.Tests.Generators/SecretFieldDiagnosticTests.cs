@@ -132,7 +132,7 @@ public sealed class SecretFieldDiagnosticTests
     }
 
     [Fact]
-    public void TheRuleAlsoChecksAnInheritedFieldFromAnotherAssembly()
+    public void AFieldDeclaredInAnotherAssemblyDoesNotTriggerTheRule()
     {
         var reference = GeneratorHarness.NamedReferenceOf("AccountLibrary", Entity(Field("RecoveryCode"), securityRelevant: false));
         var source = Usings + """
@@ -140,7 +140,26 @@ public sealed class SecretFieldDiagnosticTests
             public sealed partial class Person : Account;
             """;
         var run = GeneratorHarness.RunAs("PersonLibrary", [reference], source);
-        Assert.Contains("RecoveryCode", Assert.Single(run.GeneratorDiagnostics, d => d.Id == "SPO0201").GetMessage(), StringComparison.Ordinal);
+        Assert.DoesNotContain(run.GeneratorDiagnostics, d => d.Id == "SPO0201");
+    }
+
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    public void GdprExclusionAndAuditExclusionAreBothRequired(bool exportExclude, bool auditExclude, bool expectedDiagnostic)
+    {
+        var attributes = $", SpoGdpr(ExportExclude = {(exportExclude ? "true" : "false")})";
+        if (auditExclude)
+            attributes += ", SpoAuditExclude";
+        var source = Entity(Field("RecoveryCode", attributes)).Replace(", SpoSecurityRelevant]", ", SpoSecurityRelevant, SpoDataSubject]", StringComparison.Ordinal);
+        var run = GeneratorHarness.Run(source);
+        Assert.Equal(expectedDiagnostic, run.GeneratorDiagnostics.Any(d => d.Id == "SPO0201"));
+        if (!expectedDiagnostic)
+        {
+            Assert.Empty(run.GeneratorDiagnostics);
+            Assert.Empty(run.CompilationErrors);
+        }
     }
 
     [Fact]

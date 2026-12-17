@@ -1199,6 +1199,6 @@
     <value>Tajnom polju nedostaju izuzeća ili obrazložena iznimka</value>
   </data>
   <data name="SPO0201_Message" xml:space="preserve">
-    <value>'{0}.{1}' zahtijeva [SpoExportExclude] i [SpoAuditExclude] ili [SpoSecretFieldExemption] s nepraznim obrazloženjem</value>
+    <value>'{0}.{1}' zahtijeva izuzimanje iz izvoza ([SpoExportExclude] ili [SpoGdpr(ExportExclude = true)]) i [SpoAuditExclude] ili [SpoSecretFieldExemption] s nepraznim obrazloženjem</value>
   </data>
 </root>
