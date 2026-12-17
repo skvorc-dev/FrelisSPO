@@ -199,4 +199,16 @@
     <value>Redak sigurnosne verzije najmoprimca ne može se izbrisati, njegov brojač mora biti najmanje 1 pri umetanju i smije samo rasti (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
   </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Za ugrađeni sigurnosni model postavite pravila za lozinke i podržane troškove Argon2id.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>Pravila za lozinke korisničkog okruženja moraju ispuniti ili pooštriti pravila modela.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>Sažetak lozinke mora poštovati format Argon2id i ograničenja troška modela.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
 </root>

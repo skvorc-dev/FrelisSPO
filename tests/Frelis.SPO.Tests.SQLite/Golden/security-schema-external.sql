@@ -11,7 +11,7 @@ CREATE TABLE "spo_member_grant" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NUL
 CREATE UNIQUE INDEX "ux_spo_member_grant_Role_EntityId_FieldNumber" ON "spo_member_grant" ("Role", "EntityId", "FieldNumber");
 CREATE TABLE "spo_operation_grant" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Role" BLOB NOT NULL, "Operation" TEXT NOT NULL, PRIMARY KEY ("Id"), CONSTRAINT "fk_spo_operation_grant_Role" FOREIGN KEY ("Role") REFERENCES "spo_role" ("Id"));
 CREATE UNIQUE INDEX "ux_spo_operation_grant_Role_Operation" ON "spo_operation_grant" ("Role", "Operation");
-CREATE TABLE "spo_security_settings" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Tenant" BLOB NOT NULL, PRIMARY KEY ("Id"));
+CREATE TABLE "spo_security_settings" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Tenant" BLOB NOT NULL, "PasswordMinimumLength" INTEGER, "PasswordMaximumLength" INTEGER, "PasswordRequireUppercase" INTEGER, "PasswordRequireLowercase" INTEGER, "PasswordRequireDigit" INTEGER, "PasswordRequireSymbol" INTEGER, PRIMARY KEY ("Id"));
 CREATE UNIQUE INDEX "ux_spo_security_settings_Tenant" ON "spo_security_settings" ("Tenant");
 CREATE TABLE "spo_security_version" ("Id" BLOB NOT NULL, "CreatedAt" INTEGER NOT NULL, "ModifiedAt" INTEGER NOT NULL, "Version" INTEGER NOT NULL, "CreatedBy" TEXT, "ModifiedBy" TEXT, "Tenant" BLOB NOT NULL, "Counter" INTEGER NOT NULL, PRIMARY KEY ("Id"));
 CREATE UNIQUE INDEX "ux_spo_security_version_Tenant" ON "spo_security_version" ("Tenant")

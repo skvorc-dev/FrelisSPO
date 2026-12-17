@@ -199,4 +199,16 @@
     <value>La fila de versión de seguridad de un inquilino no puede eliminarse, su contador debe ser al menos 1 al insertar y solo puede crecer (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
   </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Configure una política de contraseñas y costes de Argon2id admitidos para el modelo de seguridad integrado.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>La política de contraseñas del inquilino debe cumplir o reforzar la del modelo.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>El hash de contraseña debe respetar el formato Argon2id y los límites de coste del modelo.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
 </root>

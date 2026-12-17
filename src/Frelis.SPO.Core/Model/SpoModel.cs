@@ -180,6 +180,9 @@ public sealed partial class SpoModel
     /// <summary>The write gates of the data layer (card P1.F10.8), which all have to allow; empty without any.</summary>
     internal IReadOnlyList<ISpoWriteGate> WriteGates { get; init; } = SpoModelDefinition.Settings.NoWriteGates;
 
+    /// <summary>The internal invariant gates that also validate system writes.</summary>
+    internal IReadOnlyList<ISpoWriteGate> SystemWriteGates { get; init; } = SpoModelDefinition.Settings.NoWriteGates;
+
     /// <summary>The field accesses of the data layer (card P1.F10.9), which all have to grant; empty without any.</summary>
     internal IReadOnlyList<ISpoFieldAccess> FieldAccess { get; init; } = SpoModelDefinition.Settings.NoFieldAccess;
 

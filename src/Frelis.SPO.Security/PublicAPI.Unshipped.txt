@@ -21,7 +21,6 @@ const Frelis.SPO.Security.SpoSecurityException.AlreadyConfigured = "SPO1292" -> 
 const Frelis.SPO.Security.SpoSecurityException.CompanyWithoutCompanyMode = "SPO1293" -> string!
 const Frelis.SPO.Security.SpoSecurityException.ExternalIdentityWithBuiltInOption = "SPO1291" -> string!
 const Frelis.SPO.Security.SpoSecurityException.UserTypeConflict = "SPO1294" -> string!
-const Frelis.SPO.Security.SpoUser.SpoSlotEnd = 17 -> int
 override Frelis.SPO.Security.SpoUser.CopyOwn(Frelis.SPO.Abstractions.Entities.SPOLiteObject! source) -> void
 override Frelis.SPO.Security.SpoUser.SlotOf(string! propertyName) -> int
 override Frelis.SPO.Security.SpoUser.SpoSetterHooks.get -> Frelis.SPO.Abstractions.Metadata.SpoHookMask
@@ -147,3 +146,24 @@ const Frelis.SPO.Security.SpoSecurityOperations.PrivacyRestrict = "privacy.restr
 const Frelis.SPO.Security.SpoSecurityOperations.SecurityManage = "security.manage" -> string!
 Frelis.SPO.Security.ISpoSecurity.CanAsync(Frelis.SPO.Security.SpoSecurityContext! context, Frelis.SPO.Security.SpoOperations operation, Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Frelis.SPO.Security.ISpoSecurity.CanAsync(Frelis.SPO.Security.SpoSecurityContext! context, Frelis.SPO.Security.SpoOperations operation, System.Type! entityType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Frelis.SPO.Security.SpoPasswordPolicy
+Frelis.SPO.Security.SpoPasswordPolicy.CheckPolicy(string! password) -> bool
+Frelis.SPO.Security.SpoPasswordPolicy.GeneratePassword(int? length = null) -> string!
+Frelis.SPO.Security.SpoPasswordPolicy.MaximumLength.get -> int
+Frelis.SPO.Security.SpoPasswordPolicy.MinimumLength.get -> int
+Frelis.SPO.Security.SpoPasswordPolicy.RequireDigit.get -> bool
+Frelis.SPO.Security.SpoPasswordPolicy.RequireLowercase.get -> bool
+Frelis.SPO.Security.SpoPasswordPolicy.RequireSymbol.get -> bool
+Frelis.SPO.Security.SpoPasswordPolicy.RequireUppercase.get -> bool
+Frelis.SPO.Security.SpoPasswordPolicy.SpoPasswordPolicy(int minimumLength = 15, int maximumLength = 128, bool requireUppercase = false, bool requireLowercase = false, bool requireDigit = false, bool requireSymbol = false) -> void
+Frelis.SPO.Security.SpoSecurityOptions.PasswordHashing(int memoryKiB = 65536, int passes = 3, int maximumMemoryKiB = 262144, int maximumPasses = 10, int? maxConcurrentPasswordHashes = null) -> Frelis.SPO.Security.SpoSecurityOptions!
+const Frelis.SPO.Security.SpoSecurityException.PasswordConfigurationInvalid = "SPO1348" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasswordHashInvalid = "SPO1358" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasswordPolicyBelowFloor = "SPO1349" -> string!
+const Frelis.SPO.Security.SpoUser.SpoSlotEnd = 19 -> int
+static Frelis.SPO.Security.SpoPasswordPolicy.Default.get -> Frelis.SPO.Security.SpoPasswordPolicy!
+static Frelis.SPO.Security.SpoSecurityModelBuilderExtensions.UseSecurity(this Frelis.SPO.Core.Model.SpoModelBuilder! builder, Frelis.SPO.Security.SpoPasswordPolicy! policy, System.Action<Frelis.SPO.Security.SpoSecurityOptions!>! configure) -> Frelis.SPO.Core.Model.SpoModelBuilder!
+Frelis.SPO.Security.SpoUser.MustChangePassword.get -> bool?
+Frelis.SPO.Security.SpoUser.MustChangePassword.set -> void
+Frelis.SPO.Security.SpoUser.PasswordHash.get -> string?
+Frelis.SPO.Security.SpoUser.PasswordHash.set -> void

@@ -13,6 +13,8 @@ with `SPO1295`.
 
 ---
 
+[Password policy and hashing](password-policy.md) describes the next built-in credential layer.
+
 ## Modes and wiring
 
 Enable security on the model builder with `UseSecurity`:

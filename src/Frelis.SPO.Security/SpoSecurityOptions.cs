@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Security.Resources;
+using Frelis.SPO.Security.Passwords;
 
 namespace Frelis.SPO.Security;
 
@@ -9,8 +10,7 @@ namespace Frelis.SPO.Security;
 /// <para>Experimental (D-64). Without a call to <see cref="ExternalIdentity"/> everything is built in: users, their companies and role
 /// assignments are rows of the model. With it the application supplies who the user is and which roles the user holds, and the model
 /// has the role and rule tables only.</para>
-/// <para>What it does not do yet: no option for passwords, second factors or passkeys; they come with the sign-in cards after
-/// <c>0.1.0-alpha.5</c> and are, like <see cref="UserType{TUser}"/>, refused together with <see cref="ExternalIdentity"/>.</para>
+/// <para>The password policy overload of <c>UseSecurity</c> configures password hashing for built-in users.</para>
 /// </remarks>
 public sealed class SpoSecurityOptions
 {
@@ -142,10 +142,29 @@ public sealed class SpoSecurityOptions
         return this;
     }
 
-    internal void Validate()
+    internal PasswordHashSettings PasswordHashSettings { get; private set; } = PasswordHashSettings.Default;
+    private bool passwordHashingConfigured;
+
+    /// <summary>Sets Argon2id costs, accepted stored-hash ceilings, and the number of hash operations that can run concurrently.</summary>
+    /// <remarks>The defaults are 64 MiB with three passes, stored-hash ceilings of 256 MiB and ten passes, and one concurrent slot per processor.
+    /// Memory consumption scales with the number of active operations and the cost of each hash that is verified.</remarks>
+    public SpoSecurityOptions PasswordHashing(int memoryKiB = 65_536, int passes = 3, int maximumMemoryKiB = 262_144,
+        int maximumPasses = 10, int? maxConcurrentPasswordHashes = null)
+    {
+        PasswordHashSettings = new(memoryKiB, passes, maximumMemoryKiB, maximumPasses,
+            maxConcurrentPasswordHashes ?? Environment.ProcessorCount);
+        passwordHashingConfigured = true;
+        return this;
+    }
+
+    internal void Validate(SpoPasswordPolicy? passwordPolicy)
     {
         if (IsExternal && userType is not null)
             throw SpoSecurityException.ExternalWithBuiltIn("UserType<" + userType.Name + ">()");
+        if (IsExternal && (passwordPolicy is not null || passwordHashingConfigured))
+            throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordHashing));
+        if ((passwordHashingConfigured && passwordPolicy is null) || !PasswordHashSettings.IsValid)
+            throw SpoSecurityException.PasswordConfiguration();
         CodeRoles = CheckRoles();
     }
 

@@ -130,7 +130,12 @@ internal static class SecurityVersions
         TouchUser(space, currentUser);
     }
 
-    /// <summary>Clears the per-commit rotation record for <paramref name="user"/> once server hooks run, so later commits on the same space always rotate again.</summary>
+    /// <summary>Whether the current user stamp was issued by the rotation path in this commit.</summary>
+    internal static bool HasRotatedStamp(ISpoObjectSpace space, SpoUser user) =>
+        RotatedStamps.TryGetValue(space, out var rotated) && rotated.TryGetValue(user.Id, out var stamp)
+        && TryReadStamp(user, out var current) && current == stamp;
+
+    /// <summary>Clears the per-commit rotation record for <paramref name="user"/> after the final write invariant runs, so later commits on the same space always rotate again.</summary>
     internal static void ClearRotatedStamp(ISpoObjectSpace space, SpoUser user)
     {
         if (RotatedStamps.TryGetValue(space, out var rotated))

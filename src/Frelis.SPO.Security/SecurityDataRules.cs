@@ -192,6 +192,8 @@ internal static class SecurityDataRules
                     !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.ImpliedRoleId)) : Guid.Empty);
             case SpoUser user:
                 return !isNew && UserReachesAdministrative(space, user, facts);
+            case SpoSecuritySettings:
+                return true;
             case SpoProtectedField:
                 return isDeleting || !isNew;
             default:

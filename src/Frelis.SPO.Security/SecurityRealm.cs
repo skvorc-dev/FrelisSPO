@@ -2,6 +2,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Remote;
+using Frelis.SPO.Security.Passwords;
 
 namespace Frelis.SPO.Security;
 
@@ -14,7 +15,7 @@ namespace Frelis.SPO.Security;
 /// builder shares the realm, so a context stays valid for every model bound from it.
 /// </remarks>
 internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> codeRoles, IReadOnlyList<CodeProtectedField> codeProtectedFields,
-    TimeSpan refreshInterval, int cacheSize) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
+    TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
 {
     private const int AccessRead = 1;
     private const int AccessCreate = 2;
@@ -36,6 +37,13 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
 
     /// <summary>The most compiled permission sets the cache keeps.</summary>
     internal int CacheSize { get; } = cacheSize;
+
+    internal SpoPasswordPolicy? PasswordPolicy { get; } = passwordPolicy;
+
+    internal PasswordHashSettings PasswordHashSettings { get; } = passwordHashSettings;
+
+    internal PasswordHasher? Passwords { get; } = passwordPolicy is null ? null : new PasswordHasher(passwordHashSettings);
+
 
     /// <summary>The state of the security service made last for this realm (card P1.F14.5); null before <see cref="SpoSecurity.Create"/>.</summary>
     internal SecurityRuntime? Runtime { get; set; }

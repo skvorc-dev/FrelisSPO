@@ -723,6 +723,8 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             QueryFilters = options.QueryFilters,
             QueryFunctions = queryFunctions,
             WriteGates = options.WriteGates,
+            SystemWriteGates = options.WriteGates.Count == 0 ? Settings.NoWriteGates
+                : [.. options.WriteGates.Where(gate => gate is ObjectSpace.ISpoSpaceWriteGate { CheckSystemWrites: true })],
             NonPersistentSources = options.NonPersistentSources,
             FieldAccess = options.FieldAccess,
             AuditAccess = options.AuditAccess,

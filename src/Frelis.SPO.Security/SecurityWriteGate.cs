@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Security.Passwords;
 
 namespace Frelis.SPO.Security;
 
@@ -14,6 +15,9 @@ namespace Frelis.SPO.Security;
 /// </summary>
 internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGate, ISpoSpaceBulkWriteGate
 {
+    /// <inheritdoc />
+    public bool CheckSystemWrites => true;
+
     /// <inheritdoc />
     /// <remarks>Without an ObjectSpace there is no compiled permission knowledge: fail closed.</remarks>
     public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context)
@@ -62,12 +66,34 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return SpoFilter.False.Equals(rows) ? SpoBulkGateResult.Deny(DenialExplanation.TypeNotGranted) : SpoBulkGateResult.AllowWith(rows);
     }
 
+    private SpoGateResult CheckCredentialWrite(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, SpoUser user)
+    {
+        if (change.Operation is not (SpoWriteOperation.Insert or SpoWriteOperation.Update)
+            || !(change.IsChanged(nameof(SpoUser.PasswordHash)) || change.IsChanged(nameof(SpoUser.MustChangePassword))))
+            return SpoGateResult.Allow;
+        if (!context.IsSystem)
+            return SpoGateResult.Deny(SpoSecurityException.SecurityDataDenied);
+        if (!PasswordSettings.IsCredentialSupported(realm, user.PasswordHash))
+            return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
+        if (change.Operation == SpoWriteOperation.Insert)
+            return user.SecurityStamp != Guid.Empty ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
+        return SecurityVersions.HasRotatedStamp(space, user)
+            ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
+    }
+
     /// <inheritdoc />
     public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId, Guid? originalCompanyId)
     {
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(space);
+        if (change.Object is SpoUser user)
+        {
+            var validation = CheckCredentialWrite(change, context, space, user);
+            SecurityVersions.ClearRotatedStamp(space, user);
+            if (!validation.IsAllowed)
+                return validation;
+        }
         if (context.IsSystem)
             return SpoGateResult.Allow;
 

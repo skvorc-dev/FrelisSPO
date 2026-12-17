@@ -16,6 +16,49 @@ public sealed partial class AppUser : SpoUser
     [SpoField(1000), SpoMaxLength(40)] public string? Department { get => field; set => SetPropertyValue(nameof(Department), ref field, value); }
 }
 
+/// <summary>A user subject for checking stored credential export policy.</summary>
+[SpoEntity("913553e2-ca4f-4f20-a65e-f163af3e86b9"), SpoMapInheritance(SpoInheritance.ParentTable), SpoDataSubject]
+public sealed partial class CredentialSubjectUser : SpoUser;
+
+public sealed class CredentialSubjectUserModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [CredentialSubjectUser.SpoMetadata];
+}
+
+/// <summary>A user with application-level saving hooks, to verify the credential invariant at commit.</summary>
+[SpoEntity("913553e2-ca4f-4f20-a65e-f163af3e86ba"), SpoMapInheritance(SpoInheritance.ParentTable)]
+public sealed partial class CredentialInvariantUser : SpoUser
+{
+    internal string? CredentialForSaving { get; set; }
+    internal bool InvalidServerCredential { get; set; }
+
+    protected override void OnSaving(SpoSavingContext save)
+    {
+        base.OnSaving(save);
+        if (CredentialForSaving is { } credential)
+            PasswordHash = credential;
+    }
+
+    protected override void OnSavingServer(SpoSavingContext save)
+    {
+        base.OnSavingServer(save);
+        if (InvalidServerCredential)
+            PasswordHash = "invalid-fixture-credential";
+    }
+
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
+    {
+        await base.OnSavingServerAsync(save);
+        if (InvalidServerCredential)
+            PasswordHash = "invalid-fixture-credential";
+    }
+}
+
+public sealed class CredentialInvariantUserModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [CredentialInvariantUser.SpoMetadata];
+}
+
 [SpoValueType]
 public readonly record struct SecuritySecretValue(
     [property: SpoField(1)] string First,

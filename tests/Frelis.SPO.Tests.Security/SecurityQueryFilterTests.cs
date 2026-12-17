@@ -307,6 +307,61 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
     // ---- security data ----
 
     [ConformanceTheory]
+    [InlineData("insert")]
+    [InlineData("delete")]
+    [InlineData(nameof(SpoSecuritySettings.PasswordMinimumLength))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordMaximumLength))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireUppercase))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireLowercase))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireDigit))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireSymbol))]
+    public async Task DelegatedSecurityManagersCannotChangeTenantSecuritySettings(string change)
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn);
+        if (change != "insert")
+        {
+            using var seed = env.Factory.CreateSystemObjectSpace("test settings policy");
+            var settings = seed.CreateObject<SpoSecuritySettings>();
+            settings.Tenant = Guid.Empty;
+            settings.PasswordMinimumLength = 30;
+            settings.PasswordMaximumLength = 90;
+            settings.PasswordRequireUppercase = true;
+            settings.PasswordRequireLowercase = true;
+            settings.PasswordRequireDigit = true;
+            settings.PasswordRequireSymbol = true;
+            await seed.CommitChangesAsync();
+        }
+        var managerContext = await ActorAsync(env, ["Qf.SecurityManager"], ["Qf.SecurityManager"]);
+        using (var setup = env.Factory.CreateSystemObjectSpace("test delegated tenant manager"))
+        {
+            var user = setup.Query<SpoUser>().Single(u => u.Id == managerContext.UserKey!.Value);
+            var assignment = setup.CreateObject<SpoUserRole>();
+            assignment.User = user;
+            assignment.Role = setup.Query<SpoRole>().Single(r => r.Name == "Qf.SecurityManager");
+            assignment.Company = Guid.Empty;
+            await setup.CommitChangesAsync();
+            managerContext = (await env.Security.CreateContextAsync(null, user.Id, user.SecurityStamp, CompanyA)).WithActiveCompanies([CompanyB]);
+        }
+
+        using var manager = Open(env, managerContext);
+        var target = change == "insert" ? manager.CreateObject<SpoSecuritySettings>() : manager.Query<SpoSecuritySettings>().Single();
+        switch (change)
+        {
+            case "insert": target.Tenant = Guid.Empty; break;
+            case "delete": manager.Delete(target); break;
+            case nameof(SpoSecuritySettings.PasswordMinimumLength): target.PasswordMinimumLength = 16; break;
+            case nameof(SpoSecuritySettings.PasswordMaximumLength): target.PasswordMaximumLength = 120; break;
+            case nameof(SpoSecuritySettings.PasswordRequireUppercase): target.PasswordRequireUppercase = false; break;
+            case nameof(SpoSecuritySettings.PasswordRequireLowercase): target.PasswordRequireLowercase = false; break;
+            case nameof(SpoSecuritySettings.PasswordRequireDigit): target.PasswordRequireDigit = false; break;
+            case nameof(SpoSecuritySettings.PasswordRequireSymbol): target.PasswordRequireSymbol = false; break;
+            default: throw new ArgumentOutOfRangeException(nameof(change));
+        }
+        var result = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => manager.CommitChangesAsync());
+        Assert.Contains(result.Rejections, rejection => rejection.Code == SpoSecurityException.AdministratorRequired);
+    }
+
+    [ConformanceTheory]
     [InlineData(SecurityCase.External)]
     [InlineData(SecurityCase.BuiltIn)]
     public async Task ASecurityManagerWithoutReadRulesChangesSecurityDataAndOthersAreRefused(SecurityCase shape)
@@ -550,6 +605,10 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             var loaded = space.Query<SpoUser>().Single(u => u.Id == targetId);
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => _ = loaded.SecurityStamp).Code);
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => space.Query<SpoUser>().Where(u => u.SecurityStamp == targetStamp).ToList()).Code);
+
+            var fieldAccess = new SecurityFieldAccess((SecurityRealm)env.Definition.Options.ContextAdmission!);
+            var mustChange = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.MustChangePassword));
+            Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(SpoUser.SpoMetadata, mustChange, SpoOperation.Update, space.Context, space));
 
             loaded.DisplayName = "Renamed";
             loaded.IsActive = false;

@@ -72,6 +72,18 @@ public sealed class SpoSecurityException : Exception
     /// <summary>Rejection code (a commit): a tenant's <c>SpoSecurityVersion</c> counter was inserted below 1, decreased, or the row was deleted (card P1.F14.19).</summary>
     public const string SecurityVersionInvalid = "SPO1347";
 
+    /// <summary>The model's password policy or Argon2id options cannot be used.</summary>
+    public const string PasswordConfigurationInvalid = "SPO1348";
+
+    /// <summary>A tenant's password policy is invalid or weaker than the model's policy.</summary>
+    public const string PasswordPolicyBelowFloor = "SPO1349";
+
+    /// <summary>A stored user credential is not valid for the model's configured password hashing.</summary>
+    public const string PasswordHashInvalid = "SPO1358";
+
+    internal static SpoSecurityException PasswordConfiguration() =>
+        new(PasswordConfigurationInvalid, SecurityMessages.PasswordConfigurationInvalid);
+
     private SpoSecurityException(string code, string message)
         : base(message)
     {

@@ -199,4 +199,16 @@
     <value>A tenant's security version row cannot be deleted, its counter must be at least 1 on insert, and it can only grow (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
   </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Configure a password policy and supported Argon2id costs for the built-in security model.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>The tenant password policy must meet or strengthen the model's password policy.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>The password hash must use the model's supported Argon2id format and cost limits.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
 </root>

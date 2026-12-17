@@ -35,6 +35,12 @@ internal static class SecurityMessages
 
     internal static string WrongModeBuiltIn => Get(nameof(WrongModeBuiltIn));
 
+    internal static string PasswordConfigurationInvalid => Get(nameof(PasswordConfigurationInvalid));
+
+    internal static string PasswordPolicyBelowFloor => Get(nameof(PasswordPolicyBelowFloor));
+
+    internal static string PasswordHashInvalid => Get(nameof(PasswordHashInvalid));
+
     internal static string NameBlank => Get(nameof(NameBlank));
 
     internal static string ContextExpired => Get(nameof(ContextExpired));

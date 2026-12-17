@@ -1,6 +1,14 @@
 # Third-party notices and provenance
 
-No third-party source code is vendored yet. Reuse is allowed as adapted source, never as a package (for example the DapperAOT generation approach); each reuse is listed here with its licence. Before adding dependencies or vendoring permitted source code, verify current licenses, record provenance, preserve required notices and document any changes. Never copy proprietary ORM implementations.
+## Adapted source
+
+The optional Security assembly incorporates the portable Argon2id and BLAKE2b implementation from
+[Bouncy Castle C# 2.7.0](https://github.com/bcgit/bc-csharp/tree/4007498b13582d90ee1eda5d9920c324428b98b3),
+licensed under MIT, copyright 2000–2026 The Legion of the Bouncy Castle Inc.
+The original notice is preserved in [LICENSE.txt](src/Frelis.SPO.Security/Passwords/Argon2Port/LICENSE.txt)
+and included in the Security package. The adapted code uses .NET endian and rotation primitives, keeps
+the scalar BLAKE2b path, runs Argon2 lanes synchronously, and clears working buffers, digest state and derived intermediate buffers after use.
+Frelis supplies the PHC parser, cost limits, concurrency controls and password policy.
 
 ## NuGet packages
 

@@ -199,4 +199,16 @@
     <value>Die Sicherheitsversionszeile eines Mandanten kann nicht gelöscht werden, ihr Zähler muss beim Einfügen mindestens 1 sein und darf nur wachsen (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
   </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Konfigurieren Sie für das integrierte Sicherheitsmodell eine Kennwortrichtlinie und unterstützte Argon2id-Kosten.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>Die Kennwortrichtlinie des Mandanten muss die Kennwortrichtlinie des Modells erfüllen oder verschärfen.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>Der Kennworthash muss das Argon2id-Format und die Kostengrenzen des Modells einhalten.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
 </root>

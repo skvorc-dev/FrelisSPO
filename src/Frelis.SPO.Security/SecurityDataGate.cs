@@ -10,7 +10,7 @@ namespace Frelis.SPO.Security;
 /// <para>The decision "who may change security data" for single rows is made by <see cref="SecurityDataRules"/> in the server and delete hooks of the security
 /// classes, inside the commit's transaction and before any gate runs: the rule needs the roles of the tenant, which a gate (it must not call the ObjectSpace)
 /// cannot read. This gate therefore allows single changes and refuses every bulk change of a security class for a context that is not a system
-/// ObjectSpace (a system ObjectSpace does not ask gates), because a bulk statement skips the hooks.</para>
+/// ObjectSpace (a system ObjectSpace does not ask this permission gate), because a bulk statement skips the hooks.</para>
 /// <para>It is registered by <c>UseSecurity</c> ahead of the gates of later cards, so that a type grant is never asked for a change this gate would refuse.</para>
 /// </remarks>
 internal sealed class SecurityDataGate : ISpoWriteGate, ISpoBulkWriteGate
