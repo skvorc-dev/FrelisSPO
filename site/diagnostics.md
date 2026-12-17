@@ -14,11 +14,16 @@ beyond what you already reference: the logger, the tracer and the metrics export
 | Spans | the `ActivitySource` named `Frelis.SPO` | add the source to a tracer: `AddSource(SpoActivities.SourceName)` |
 | Metrics | the `Meter` named `Frelis.SPO` | add the meter to a metrics pipeline: `AddMeter(SpoMetrics.MeterName)` |
 
+A .NET listener can subscribe directly to Frelis SPO spans. In an OpenTelemetry pipeline, register `SpoActivities.SourceName` with `AddSource` and `SpoMetrics.MeterName` with `AddMeter`.
+
 ```csharp
-// With the OpenTelemetry packages of your application:
-builder.Services.AddOpenTelemetry()
-    .WithTracing(tracing => tracing.AddSource(SpoActivities.SourceName))
-    .WithMetrics(metrics => metrics.AddMeter(SpoMetrics.MeterName));
+using var listener = new ActivityListener
+{
+    ShouldListenTo = source => source.Name == SpoActivities.SourceName,
+    Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+    ActivityStopped = activity => Console.WriteLine(activity.DisplayName),
+};
+ActivitySource.AddActivityListener(listener);
 ```
 
 ```json

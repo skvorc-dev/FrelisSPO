@@ -1,0 +1,21 @@
+
+[SpoEntity("dcad90e8-66db-4eb6-82fc-99a5c80783ec")]
+public partial class Invoice : SPOBaseObject
+{
+    // block current
+}
+[SpoEntity("df0dcc74-3a65-47c2-b127-2433d39ca8f5")]
+public partial class InvoiceLine : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("Line-Invoice")]
+    public partial Invoice Invoice { get; set; }
+}
+
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+
+    }
+}

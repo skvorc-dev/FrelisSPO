@@ -67,7 +67,7 @@ restored into the build.
 | `Microsoft.Extensions.FileSystemGlobbing` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
 | `BenchmarkDotNet` | 0.15.8 | MIT | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
 | `Dapper` | 2.1.89 | Apache-2.0 | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
-| `Microsoft.EntityFrameworkCore.Sqlite` | 10.0.14 | MIT | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
+| `Microsoft.EntityFrameworkCore.Sqlite` | 10.0.16 (documentation tests and main benchmarks), 10.0.15 (comparison benchmarks) | MIT | documentation snippet tests and benchmarks only |
 
 ## Adapted source
 

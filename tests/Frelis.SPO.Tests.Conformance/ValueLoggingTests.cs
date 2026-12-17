@@ -65,7 +65,7 @@ public partial class VlExcluded : SPOBaseObject
 public partial class VlSecret : SPOBaseObject
 {
     [SpoField(1), SpoMaxLength(200)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
-    [SpoField(2), SpoMaxLength(200)] public string CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); } = "";
+    [SpoField(2), SpoMaxLength(200), SpoSecretFieldExemption("Synthetic non-secret role fingerprint for value-logging tests.")] public string CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); } = "";
     [SpoField(3)] public int Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 

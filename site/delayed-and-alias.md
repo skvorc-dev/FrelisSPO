@@ -15,6 +15,7 @@ public partial class Scan : SPOLiteObject<int>
 {
     [SpoField(1), SpoMaxLength(40)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
     [SpoField(2), SpoDelayed] public partial byte[]? Image { get; set; }
+    [SpoField(3), SpoDelayed] public partial string? Notes { get; set; }
 }
 ```
 
@@ -38,7 +39,7 @@ Source: `DelayedPropertyTests` (`DlScan`).
 **Queries.** A query may filter and sort on a delayed column (in SQL). A projection that names the column reads it with the row:
 
 ```csharp
-var names = space.Query<Scan>().Where(s => s.Notes == "x").OrderBy(s => s.Notes).Select(s => s.Id).ToList();
+var ids = space.Query<Scan>().Where(s => s.Notes == "x").OrderBy(s => s.Notes).Select(s => s.Id).ToList();
 var images = space.Query<Scan>().Select(s => new { s.Title, s.Image }).ToList();
 ```
 
@@ -118,7 +119,11 @@ The generator reports unsupported expressions at the construct (`SPO0150` to `SP
 [SpoAlias] public int CaptionWidth => Caption.Length;
 [SpoAlias] public int UnitsPerBox => Quantity / 3;
 [SpoAlias] public int RecordedYear => RecordedAt.Year;
+```
 
+The local server collection can sort by the computed value:
+
+```csharp
 using var items = space.CreateServerCollection<Item>(q => q.OrderBy(x => x.UnitsPerBox), pageSize: 50);
 ```
 
@@ -133,7 +138,11 @@ The local server collection uses database offset paging for a computed sort key.
 ```csharp
 [SpoAlias] public int OrderCount => Orders.Count;
 [SpoAlias] public int TotalUnits => Orders.Sum(order => order.Units);
+```
 
+Use the aliases in a query or a saved filter:
+
+```csharp
 var active = space.Query<Customer>().Where(c => c.OrderCount > 0)
     .OrderByDescending(c => c.TotalUnits).Select(c => new { c.Name, c.TotalUnits }).ToList();
 var saved = SpoFilter.Parse<Customer>("OrderCount gt 0");

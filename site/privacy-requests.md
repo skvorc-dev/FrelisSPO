@@ -14,7 +14,7 @@ Every helper below requires a **system ObjectSpace** scoped to a single tenant a
 Personal-data fields declared with `[SpoGdpr]` (see [Personal-data fields](personal-data.md)) can carry `Purpose`, `Retention`, `RetentionFrom`, `LegalBasis`, `Retain`, and `ExportExclude`:
 
 ```csharp
-[SpoEntity("…"), SpoDataSubject, SpoCompanyOwned]
+[SpoEntity("1c9a6c9b-39ae-511c-b6c2-1d2bb64f1821"), SpoDataSubject, SpoCompanyOwned]
 public partial class Customer : SPOBaseObject
 {
     [SpoField(1), SpoGdpr(Purpose = "contact", Retention = "P2Y", RetentionFrom = nameof(ClosedOn),
@@ -63,7 +63,7 @@ Subject P (the person's own row)
 `sys.PersonalData.ExportSubjectAsync<T>(key, options)` / `ExportSubject<T>(key, options)` reads the subject set in **one snapshot transaction** (`RepeatableRead` on PostgreSQL, one read transaction on SQLite; refused inside an open transaction with `SPO1476`, missing subject `SPO1474`, row limit `SPO1475`).
 
 - Ignores global query filters and soft delete (stored = exported); tenant and company scopes always apply.
-- Excludes `[SpoPrivacy]` (confidential), `[SpoExportExclude]` / `ExportExclude = true`, and fields denied for `SpoOperation.Read` by `ISpoFieldAccess`. No tenant or company ids appear in the JSON.
+- Excludes `[SpoPrivacy]` (confidential), `[SpoExportExclude]` / `ExportExclude = true`, and fields denied for `SpoOperation.Read` by `ISpoFieldAccess`. No tenant or company ids appear in the JSON. A subject class derived from `SpoUser` does not export its internal security stamp.
 - `WriteJsonAsync(stream)` / `WriteJson(stream)` streams versioned JSON (`"format": "frelis.spo.subject-export"`, `"version": 1`) with stable ordering and canonical invariant values.
 - For an erased subject, only retained values, keys, references and file metadata are included. Content whose key was destroyed is withheld.
 

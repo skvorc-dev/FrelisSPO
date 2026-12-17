@@ -1,0 +1,24 @@
+
+[SpoEntity("4db5c70b-e478-4db4-b2d0-24bdf65ed513")]
+public partial class Customer : SPOObject<int>
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+[SpoEntity("205052f3-37d1-4f4b-91a6-f29cc4bc2f37")]
+public partial class Invoice : SPOObject<int>
+{
+    [SpoField(1)] public int Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
+    [SpoField(2)] public string Region { get => field; set => SetPropertyValue(nameof(Region), ref field, value); } = "";
+    [SpoField(3), SpoAssociation("Invoice-Customer")] public partial Customer? Customer { get; set; }
+    [SpoKeyOf(nameof(Customer))] public partial int? CustomerId { get; }
+}
+// block 1
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+int invoiceId = 1;
+// block current
+    }
+}

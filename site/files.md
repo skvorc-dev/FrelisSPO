@@ -20,11 +20,17 @@ is kept in.
 ### Encrypted content
 
 ```csharp
-[SpoEntity("…"), SpoDataSubject]
+[SpoEntity("8b6a7ead-48c4-5623-ada4-c65cadd49bc7"), SpoDataSubject]
 public partial class Employee : SPOBaseObject
 {
-    [SpoField(4), SpoAssociation("Employee-Passport"), SpoGdpr] public SpoImage? Passport { get => field; set => SetPropertyValue(nameof(Passport), ref field, value); }  // the employee's key
-    [SpoField(5), SpoAssociation("Employee-Contract"), SpoPrivacy] public SpoFile? Contract { get => field; set => SetPropertyValue(nameof(Contract), ref field, value); } // the privacy key
+    private SpoImage? passport;
+    private SpoFile? contract;
+
+    [SpoField(4), SpoAssociation("Employee-Passport"), SpoGdpr]
+    public SpoImage? Passport { get => passport; set => SetPropertyValue(nameof(Passport), ref passport, value); }  // the employee's key
+
+    [SpoField(5), SpoAssociation("Employee-Contract"), SpoPrivacy]
+    public SpoFile? Contract { get => contract; set => SetPropertyValue(nameof(Contract), ref contract, value); } // the privacy key
 }
 ```
 

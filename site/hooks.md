@@ -10,7 +10,7 @@ SQLite and PostgreSQL. The design, phase by phase, is in the
 [commit pipeline](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/commit-pipeline.md).
 
 ```csharp
-[SpoEntity("…")]
+[SpoEntity("70d602c0-3012-56d8-9456-e2696507d461")]
 public partial class Invoice : SPOBaseObject
 {
     [SpoField(1)] public string Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); } = "";

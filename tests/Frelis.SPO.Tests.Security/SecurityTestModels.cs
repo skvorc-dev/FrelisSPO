@@ -15,6 +15,15 @@ public sealed partial class AppUser : SpoUser
     [SpoField(1000), SpoMaxLength(40)] public string? Department { get => field; set => SetPropertyValue(nameof(Department), ref field, value); }
 }
 
+/// <summary>An application user who is also a data subject.</summary>
+[SpoEntity("9147acb3-7552-4c0c-8a35-3d3c987ee03d"), SpoMapInheritance(SpoInheritance.ParentTable), SpoDataSubject]
+public sealed partial class ExportableUser : SpoUser;
+
+public sealed class ExportableUserModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [ExportableUser.SpoMetadata];
+}
+
 /// <summary>A second user class, only to name twice.</summary>
 [SpoEntity("5c1d7e90-3a4b-4c25-8d6f-0e1a2b3c4d02"), SpoMapInheritance(SpoInheritance.ParentTable)]
 public sealed partial class OtherUser : SpoUser

@@ -63,7 +63,7 @@ catch (SpoUniqueViolationException ex) when (ex.Constraint == "ux_user_email")
     // Handle duplicate email specifically
     Console.WriteLine($"Duplicate user email in table {ex.Table}");
 }
-catch (SpoForeignKeyViolationException ex)
+catch (SpoForeignKeyViolationException)
 {
     // Handle missing referenced entity
     Console.WriteLine($"Referenced parent entity does not exist");
@@ -84,15 +84,19 @@ number), `Constraint` is the index name and `Columns` are its columns on every p
 names with `[SpoIndex(…, Name = "…")]` can keep one table from index name to message:
 
 ```csharp
-private static readonly Dictionary<string, string> Messages = new()
+var messages = new Dictionary<string, string>
 {
     ["ux_customer_email"] = "A customer with this e-mail address already exists.",
     ["ux_customer_code"] = "This customer code is in use.",
 };
 
-catch (SpoUniqueViolationException ex) when (ex.Constraint is { } index && Messages.TryGetValue(index, out var message))
+try
 {
-    ShowError(message);
+    space.CommitChanges();
+}
+catch (SpoUniqueViolationException ex) when (ex.Constraint is { } index && messages.TryGetValue(index, out var message))
+{
+    Console.Error.WriteLine(message);
 }
 ```
 

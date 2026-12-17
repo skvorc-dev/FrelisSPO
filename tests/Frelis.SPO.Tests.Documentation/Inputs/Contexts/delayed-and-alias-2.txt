@@ -1,0 +1,10 @@
+
+// block 1
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+// block current
+    }
+}

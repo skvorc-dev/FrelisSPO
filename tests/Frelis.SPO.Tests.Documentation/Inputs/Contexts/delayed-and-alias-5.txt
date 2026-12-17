@@ -1,0 +1,9 @@
+[SpoEntity("f01f6090-d27d-43e8-90a0-8870e576c856")]
+public partial class Item : SPOObject<int>
+{
+    [SpoField(1)] public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+    [SpoField(2)] public string Suffix { get => field; set => SetPropertyValue(nameof(Suffix), ref field, value); } = "";
+    [SpoField(3)] public int Quantity { get => field; set => SetPropertyValue(nameof(Quantity), ref field, value); }
+    [SpoField(4)] public DateTime RecordedAt { get => field; set => SetPropertyValue(nameof(RecordedAt), ref field, value); }
+    // block current
+}

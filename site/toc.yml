@@ -2,6 +2,8 @@
   href: index.md
 - name: First steps
   href: first-steps.md
+- name: Coming from EF Core
+  href: coming-from-ef-core.md
 - name: Development status
   href: status.md
 - name: Feature comparison

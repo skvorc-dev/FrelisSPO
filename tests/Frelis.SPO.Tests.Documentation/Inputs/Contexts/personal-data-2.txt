@@ -1,0 +1,6 @@
+
+internal partial class Fragment : SPOBaseObject
+{
+    public DateOnly InvoiceDate { get; set; }
+// block current
+}

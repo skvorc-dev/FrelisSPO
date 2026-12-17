@@ -1,0 +1,11 @@
+
+// block 1
+internal class Exercise : ExampleContext
+{
+
+    private async Task RunAsync()
+    {
+var customer = space.CreateObject<VtCustomer>();
+// block current
+    }
+}

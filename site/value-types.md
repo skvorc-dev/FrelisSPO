@@ -25,7 +25,7 @@ public sealed record VtGeo
     [SpoField(2), SpoColumn("Longitude")] public double Lon { get; init; }
 }
 
-[SpoEntity("…")]
+[SpoEntity("1a68da8f-a1d3-5c34-b0b1-51509d889597")]
 public partial class VtCustomer : SPOLiteObject<Guid>
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
@@ -72,8 +72,8 @@ A member is its owner's column, in `Where`, `OrderBy`, `GroupBy` and `Select`, i
 space.Query<VtCustomer>().Where(c => c.ShipTo.City == "Zagreb").OrderBy(c => c.ShipTo.Street).ToList();
 space.Query<VtCustomer>().GroupBy(c => c.ShipTo.City).Select(g => new { City = g.Key, Count = g.Count() }).ToList();
 space.Query<VtCustomer>().Select(c => new { c.Name, c.ShipTo.Street }).ToList();
-SpoFilter.Parse<VtCustomer>("ShipTo.City eq 'Zagreb' and ShipTo.Note eq null")
-space.Query<VtCustomer>().OrderBy("ShipTo.City, Name")
+SpoFilter.Parse<VtCustomer>("ShipTo.City eq 'Zagreb' and ShipTo.Note eq null");
+space.Query<VtCustomer>().OrderBy("ShipTo.City, Name");
 ```
 
 A member of a nullable value is read as `c.BillTo!.Value.City`. The whole value works in a few forms:
@@ -93,6 +93,7 @@ A `[SpoIndex]` names a member by its path as a string, `"ShipTo.City"`; the gene
 ```csharp
 [SpoIndex(nameof(Name), "ShipTo.City", Name = "ix_vt_located_name_city")]
 [SpoIndex("ShipTo.Street", "ShipTo.City", Unique = true, Name = "ux_vt_located_street_city")]
+public partial class VtCustomer;
 ```
 
 A unique violation names the index and its columns, never a value. Source: `ValueTypeIndexTests`.

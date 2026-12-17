@@ -85,11 +85,11 @@ public sealed partial class SpoMetadataGenerator
         return problems;
     }
 
-    /// <summary>Whether <c>[SpoExportExclude]</c> stands where it has no meaning: on a protected or non-persistent property, or on a class that is no data subject.</summary>
+    /// <summary>Whether <c>[SpoExportExclude]</c> stands where it has no meaning. Security hierarchies and explicitly marked secrets can declare the exclusion before an application makes a class a data subject.</summary>
     private static bool ExportExcludeProblem(INamedTypeSymbol symbol, IPropertySymbol property) =>
         NavigationAttribute(property, GdprAttribute) is not null || NavigationAttribute(property, PrivacyAttribute) is not null
         || NavigationAttribute(property, FieldAttribute) is null || NavigationAttribute(property, AssociationAttribute) is not null
-        || (!IsBaseClassType(symbol) && !IsDataSubject(symbol));
+        || (!IsBaseClassType(symbol) && !IsDataSubject(symbol) && !IsSecurityRelevantHierarchy(symbol) && NavigationAttribute(property, SecretAttribute) is null);
 
     private static bool HasExportExclude(IPropertySymbol property) => NavigationAttribute(property, ExportExcludeAttribute) is not null;
 

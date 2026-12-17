@@ -97,7 +97,7 @@ Omit `o.ExternalIdentity()` to store users (`SpoUser`), per-company role assignm
 (`SpoUserCompany`) in the database:
 
 ```csharp
-var context = await security.CreateContextAsync(userId, tenantId, ct);
+var context = await security.CreateContextAsync(tenantId, userKey, securityStamp, cancellationToken: ct);
 context = context.WithCompany(companyA);
 ```
 
@@ -105,7 +105,7 @@ context = context.WithCompany(companyA);
   seals the user's current `SecurityStamp` into the context handle.
 - If `IsActive` becomes `false`, the user's `SecurityStamp` rotates, or a role/company assignment changes, any open context carrying the old
   stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
-- **Trust boundary**: `CreateContextAsync` assumes the caller has already authenticated `userId`. Built-in password/MFA/passkey sign-in is
+- **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password/MFA/passkey sign-in is
   planned for a later milestone.
 
 ### Sealed contexts (`SPO1295`)
@@ -128,7 +128,7 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
 - **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in data (`SpoProtectedField`). Code protections fail closed even
   before seeding and walk the inheritance chain. A protected field requires a `SpoMemberGrant` for `Read` and/or `Write`; otherwise reads
   throw `SpoFieldNotGrantedException` (`SPO1169`) through a guarded getter and writes throw `SpoAccessDeniedException` (`SPO1168`). Use the [guarded getter](security-seams.md#3-field-access-ispofieldaccess) for values that can be withheld. `SpoUser.SecurityStamp` is
-  always withheld from non-system reads.
+  always withheld from non-system reads, omitted from subject exports, and excluded from audit values.
 - **Named operations**: lowercase names (`a-z`, `0-9`, `.`, `_`, `-`, max 128 chars) granted via `AllowOperation(...)` or
   `SpoOperationGrant`, checked via `await security.HasPermissionAsync(context, "invoices.approve", ct)`. Administrative roles hold every
   valid named operation. Built-in names:
@@ -137,6 +137,12 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
   - `privacy.read` — reading privacy-protected audit/personal-data fields.
 
 ---
+
+### Secret-field exclusions
+
+The generator refuses a persistent `[SpoField]` property on a `[SpoSecurityRelevant]` entity or its descendants when the property name ends in `Hash`, `Secret`, `Token`, `Stamp`, `Key`, `Salt` or `Code` (case-insensitive) without both `[SpoExportExclude]` and `[SpoAuditExclude]`. `SPO0201` also applies to a persistent field explicitly marked `[SpoSecret]`, regardless of its name or class.
+
+For example, `SpoUser.SecurityStamp` carries both exclusions so derived data subjects cannot export its value and audit rows omit it. A reviewed non-secret field with a matching suffix may carry `[SpoSecretFieldExemption("Non-secret configuration digest")]` instead. The reason must be non-empty. An exemption does not change any field access, export or audit behavior. Protected fields with an existing incompatible export contract require explicit review rather than silently bypassing the diagnostic.
 
 ## Enforcement and "may I" checks
 

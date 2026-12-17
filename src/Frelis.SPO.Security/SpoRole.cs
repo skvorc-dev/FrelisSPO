@@ -27,7 +27,7 @@ internal partial class SpoRole : SPOBaseObject
     [SpoField(3)] public bool IsCodeDefined { get => field; set => SetPropertyValue(nameof(IsCodeDefined), ref field, value); }
 
     /// <summary>The hash of the code definition of a code-defined role, or null for a role made as data.</summary>
-    [SpoField(4), SpoMaxLength(64)] public string? CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); }
+    [SpoField(4), SpoMaxLength(64), SpoSecretFieldExemption("Non-secret digest of the code-defined role configuration.")] public string? CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); }
 
     /// <inheritdoc />
     protected override void OnSaving(SpoSavingContext save)

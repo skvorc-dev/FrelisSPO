@@ -1,0 +1,10 @@
+
+
+internal class Exercise : ExampleContext
+{
+    protected new WebApplicationBuilder builder = null!;
+    private async Task RunAsync()
+    {
+// block current
+    }
+}

@@ -1,0 +1,21 @@
+[SpoEntity("dca71356-7f6a-4b34-8d55-841414d0b694")]
+public partial class Customer : SPOBaseObject
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+    [SpoAssociation("Customer-Orders")] public partial SpoCollection<Order> Orders { get; }
+    // block 7
+}
+[SpoEntity("ccb597d0-03ca-45f2-8236-2b9c9b50f94d")]
+public partial class Order : SPOBaseObject
+{
+    [SpoField(1)] public int Units { get => field; set => SetPropertyValue(nameof(Units), ref field, value); }
+    [SpoField(2), SpoAssociation("Customer-Orders")] public partial Customer? Customer { get; set; }
+}
+
+internal class Exercise : ExampleContext
+{
+    private async Task RunAsync()
+    {
+        // block current
+    }
+}

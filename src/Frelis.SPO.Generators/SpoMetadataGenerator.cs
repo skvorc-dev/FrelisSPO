@@ -605,6 +605,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
 
         // D-93, card P1.F16.1: what the class's own protection attributes may not stand on.
         AnalyzeProtection(symbol, displayName, classLocation, diagnostics, ct);
+        if (!isNonPersistent)
+            AnalyzeSecretFields(symbol, displayName, classLocation, diagnostics, ct);
         // D-76, card P1.F5e.1: where [SpoDelayed] may stand.
         AnalyzeDelayed(symbol, displayName, classLocation, isBaseClass, diagnostics, ct);
         // D-183 (2), card P1.F5b.9: where [SpoNotVersioned] may stand.

@@ -172,4 +172,5 @@ SPO0197 | Frelis.SPO | Error | An existing view is missing a valid IdColumn
 SPO0198 | Frelis.SPO | Error | An existing view also declares a Define member
 SPO0199 | Frelis.SPO | Warning | A declared default is trusted SQL emitted in schema DDL
 SPO0200 | Frelis.SPO | Error | A declared column default is not on a stored field
+SPO0201 | Frelis.SPO | Error | A secret field requires export and audit exclusions or a reasoned exemption
 SPO1003 | Frelis.SPO | Error | An existing view contains an invalid SQL identifier

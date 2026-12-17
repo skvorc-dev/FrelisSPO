@@ -1,3 +1,5 @@
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
@@ -287,6 +289,30 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         space.CommitChanges();
 
         Assert.Equal("Sales", space.Query<AppUser>().Single().Department);
+    }
+
+    [ConformanceFact]
+    public async Task SubjectExportOmitsTheInternalSecurityStamp()
+    {
+        var model = new SpoModelBuilder().UseSecurity(o => o.UserType<ExportableUser>()).AddModule<ExportableUserModule>()
+            .UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<ExportableUser>();
+        user.UserName = "export-user";
+        await space.CommitChangesAsync();
+
+        var export = await space.PersonalData.ExportSubjectAsync<ExportableUser>(new SpoKeyValue(user.Id));
+        using var stream = new MemoryStream();
+        await export.WriteJsonAsync(stream);
+        var json = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        Assert.Contains("export-user", json, StringComparison.Ordinal);
+        Assert.DoesNotContain(nameof(SpoUser.SecurityStamp), json, StringComparison.Ordinal);
+        Assert.DoesNotContain(user.SecurityStamp.ToString("D"), json, StringComparison.OrdinalIgnoreCase);
+
+        var entries = await space.Audit.Query().ByEntity<ExportableUser>().IncludeValues().ToListAsync();
+        var stampValue = Assert.Single(entries.SelectMany(entry => entry.Values), value => value.FieldNumber == 5);
+        Assert.Equal(SpoAuditTreatment.Exclude, stampValue.Treatment);
+        Assert.Equal("[excluded]", stampValue.NewValue);
     }
 
     [ConformanceFact]

@@ -1,0 +1,6 @@
+[SpoEntity("5cb76484-59de-4e29-a9fb-e28b77dc4995")]
+internal partial class Fragment : SPOBaseObject
+{
+
+// block current
+}

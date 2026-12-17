@@ -14,8 +14,9 @@ int changed = await space.Query<Invoice>()
     .Where(i => i.Status == InvoiceStatus.Draft && i.Date < cutoff)
     .ExecuteUpdateAsync(s => s.Set(i => i.Status, InvoiceStatus.Expired), cancellationToken);
 
+var logCutoff = cutoff.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 int removed = await space.Query<LogLine>()
-    .Where(l => l.At < cutoff)
+    .Where(l => l.At < logCutoff)
     .ExecuteDeleteAsync(cancellationToken);
 ```
 

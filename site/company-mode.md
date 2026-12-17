@@ -16,7 +16,10 @@ Enable company mode on the model builder and mark each owned class with `[SpoCom
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5d04")]
 public partial class Order : SPOLiteObject<int>
 {
-    [SpoField(1), SpoAssociation("Order-Customer")] public Customer? Customer { get => field; set => SetPropertyValue(nameof(Customer), ref field, value); }
+    private Customer? customer;
+
+    [SpoField(1), SpoAssociation("Order-Customer")]
+    public Customer? Customer { get => customer; set => SetPropertyValue(nameof(Customer), ref customer, value); }
     [SpoField(2), SpoSequential] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
 }
 
