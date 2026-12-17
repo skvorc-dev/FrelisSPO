@@ -242,7 +242,7 @@
     "security_seams": [
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: QueryFilterSeamTests, WriteGateTests, FieldAccessTests, IsolationMatrixTests, SystemObjectSpaceTests, SpoFilterSqlTests, SpoFilterEquivalenceTests",
       "Tests.Generators: SecurityRelevantGeneratorTests",
-      "Tests.Generators: SecretFieldDiagnosticTests verifies compile-time secret-field exclusions, inherited security classes, explicit secret markers, reasoned exemptions and four-language diagnostics",
+      "Tests.Generators: SecretFieldDiagnosticTests verifies compile-time secret-field exclusions, inherited security classes, compiled dependency boundaries, effective GDPR export exclusion, explicit secret markers, reasoned exemptions and four-language diagnostics",
       "SecuritySchemaTests.ComplexSecretExclusionsCoverEveryMember verifies export and audit exclusions on flattened complex values of derived security data subjects; SQLite locally, PostgreSQL and SQL Server in the provider gate.",
       "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecurityQueryFilterTests, SecurityIsolationMatrixTests (the package's query filter by company groups and field access)",
       "A field denied on a class two levels below the class that declares it is withheld through the middle tier as locally: HierarchyFieldAccessTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the test gate)"
