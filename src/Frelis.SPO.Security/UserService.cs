@@ -254,12 +254,7 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         if (login is not null)
         {
             if (remove && !space.IsObjectToDelete(login))
-            {
-                var staged = space.IsNewObject(login);
                 space.Delete(login);
-                if (staged)
-                    await PrimaryFactors.RestoreAfterUnlinkAsync(space, user, async, cancellationToken).ConfigureAwait(false);
-            }
             else if (!remove && space.IsObjectToDelete(login))
                 throw SpoSecurityException.LoginInvalid();
             return;
@@ -277,7 +272,7 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         login.SubjectId = subjectId;
         login.IdentityKey = identityKey;
         if (removePassword)
-            await PrimaryFactors.ClearForLinkAsync(space, user, async, cancellationToken).ConfigureAwait(false);
+            PrimaryFactors.Prepare(user, null, null);
     }
 
     private async ValueTask SetAccessAsync(ISpoObjectSpace space, SpoUser user, UserAccess access, bool async, CancellationToken cancellationToken)

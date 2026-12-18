@@ -673,37 +673,7 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
-    public async Task RemovingAStagedLinkPutsBackThePasswordItCleared()
-    {
-        using var setup = Create(SpoPasswordLogin.DisabledWhenExternalLinked);
-        Guid id;
-        using (var space = setup.OpenSystem())
-        {
-            id = setup.Users.CreateUser<SpoUser>(space, "first", FirstPassword, mustChangePassword: true).Id;
-            space.CommitChanges();
-        }
-        string? stored;
-        await using (var read = setup.OpenSystem())
-            stored = read.GetObjectByKey<SpoUser>(id)!.PasswordHash;
-
-        await using (var space = setup.OpenSystem())
-        {
-            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(id));
-            await setup.Users.AddExternalLoginAsync(space, user, "test", "first external");
-            Assert.Null(user.PasswordHash);
-            await setup.Users.RemoveLoginAsync(space, user, "test", "first external");
-            await space.CommitChangesAsync();
-        }
-
-        await using var inspect = setup.OpenSystem();
-        var saved = Assert.IsType<SpoUser>(await inspect.GetObjectByKeyAsync<SpoUser>(id));
-        Assert.Equal(stored, saved.PasswordHash);
-        Assert.True(saved.MustChangePassword);
-        Assert.Empty(inspect.Query<SpoUserLogin>().Where(login => login.UserId == id).ToList());
-    }
-
-    [ConformanceFact]
-    public async Task RemovingOneOfTwoStagedLinksKeepsThePasswordCleared()
+    public async Task RemovingTheOnlyStagedLinkDoesNotRestoreTheClearedPasswordAndTheFinalCheckRefusesTheUser()
     {
         using var setup = Create(SpoPasswordLogin.DisabledWhenExternalLinked);
         Guid id;
@@ -716,15 +686,15 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
         await using (var space = setup.OpenSystem())
         {
             var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(id));
-            await setup.Users.AddExternalLoginAsync(space, user, "test", "one");
-            await setup.Users.AddExternalLoginAsync(space, user, "test", "two");
-            await setup.Users.RemoveLoginAsync(space, user, "test", "one");
-            await space.CommitChangesAsync();
+            await setup.Users.AddExternalLoginAsync(space, user, "test", "first external");
+            await setup.Users.RemoveLoginAsync(space, user, "test", "first external");
+            Assert.Null(user.PasswordHash);
+            var refused = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => space.CommitChangesAsync());
+            Assert.Contains(refused.Rejections, rejection => rejection.Code == SpoSecurityException.PrimaryFactorRequired);
         }
 
         await using var inspect = setup.OpenSystem();
-        Assert.Null(Assert.IsType<SpoUser>(await inspect.GetObjectByKeyAsync<SpoUser>(id)).PasswordHash);
-        Assert.Single(inspect.Query<SpoUserLogin>().Where(login => login.UserId == id).ToList());
+        Assert.NotNull(Assert.IsType<SpoUser>(await inspect.GetObjectByKeyAsync<SpoUser>(id)).PasswordHash);
     }
 
     [ConformanceFact]

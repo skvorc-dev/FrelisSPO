@@ -8,7 +8,7 @@ The application resolves the tenant before calling a sign-in API. The public bro
 
 Only a successful result yields a sealed security context. Pending handles carry authority for a single next step. Their stored lookup uses a digest, and their stage, tenant, lifetime and associated identity are checked. Host-issued cookies and tokens have a separate lifecycle. In company mode the host requests a permitted company scope before using the context. Apply HTTP input and request limits, authenticated and authorized administration, TLS, anti-CSRF checks where appropriate, and logging redaction at every host boundary.
 
-Provider evidence uses the shared security conformance tests on SQLite and offline schema snapshots for SQLite, PostgreSQL and SQL Server. The provider gate must exercise live PostgreSQL and SQL Server, particularly transaction races and external identity comparison. See the [schema snapshot tests](../../tests/Frelis.SPO.Tests.SQLite/Golden/SqliteSecurityGoldenTests.cs) and the [provider fixtures](../../tests).
+Provider evidence uses the shared security conformance tests on SQLite and offline schema snapshots for SQLite, PostgreSQL and SQL Server. The provider gate must exercise live PostgreSQL and SQL Server, particularly transaction races and external identity comparison. See the [security schema tests](../../tests/Frelis.SPO.Tests.Security/SecuritySchemaTests.cs), the [SQLite schema conformance](../../tests/Frelis.SPO.Tests.SQLite/SecuritySchemaConformance.cs) and its [golden DDL tests](../../tests/Frelis.SPO.Tests.SQLite/Golden/SqliteSecurityGoldenTests.cs) and the [provider fixtures](../../tests).
 
 ## Password
 
