@@ -37,4 +37,10 @@ internal sealed partial class SpoSecurityChallenge : SPOBaseObject
 
     [SpoField(7)]
     public int FailedAttempts { get => field; set => SetPropertyValue(nameof(FailedAttempts), ref field, value); }
+
+    [SpoField(8)]
+    public bool? SecondFactorSatisfied { get => field; set => SetPropertyValue(nameof(SecondFactorSatisfied), ref field, value); }
+
+    [SpoField(9)]
+    public bool? VerifiedExternal { get => field; set => SetPropertyValue(nameof(VerifiedExternal), ref field, value); }
 }

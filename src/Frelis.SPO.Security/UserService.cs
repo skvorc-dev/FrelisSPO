@@ -179,7 +179,10 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
             throw SpoSecurityException.PasswordModeDenied();
         var tenant = SecurityVersions.TenantKey(space.Context);
         using var elevated = PackageReads.Elevate(space);
-        var settings = await FirstAsync(space.Query<SpoSecuritySettings>().Where(row => row.Tenant == tenant), async, cancellationToken).ConfigureAwait(false);
+        var settings = (await RuleData.ListAsync(space.Query<SpoSecuritySettings>().Where(row => row.Tenant == tenant)
+            .Select(row => new PasswordSettings.StoredPolicy(row.PasswordMinimumLength, row.PasswordMaximumLength, row.PasswordRequireUppercase,
+                row.PasswordRequireLowercase, row.PasswordRequireDigit, row.PasswordRequireSymbol)), async, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault();
         return PasswordSettings.Apply(floor, settings) ?? throw SpoSecurityException.PolicyBelowFloor();
     }
 
@@ -287,6 +290,8 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
     {
         var local = CheckUser(space, user);
         CheckCompany(local, company);
+        // The caller is authorized before any elevated read, so a denied caller never makes the target role tracked.
+        await SecurityDataRules.RequireAsync(space, user, company, async, cancellationToken).ConfigureAwait(false);
         SpoRole? role = null;
         if (!string.IsNullOrWhiteSpace(roleName) && roleName.Length <= 250)
         {
@@ -294,7 +299,6 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
             var candidates = await RuleData.ListAsync(space.Query<SpoRole>().Where(row => row.Name == roleName), async, cancellationToken).ConfigureAwait(false);
             role = candidates.Find(row => string.Equals(row.Name, roleName, StringComparison.Ordinal));
         }
-        await SecurityDataRules.RequireAsync(space, user, company, async, cancellationToken).ConfigureAwait(false);
         await SecurityDataRules.RequireAsync(space, role, company, async, cancellationToken).ConfigureAwait(false);
         if (role is null || space.IsObjectToDelete(role))
             throw SpoSecurityException.InvalidIdentity(nameof(roleName));

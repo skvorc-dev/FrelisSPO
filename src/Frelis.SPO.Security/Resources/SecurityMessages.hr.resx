@@ -134,6 +134,9 @@
   <data name="SeedNeedsFactory" xml:space="preserve">
     <value>Sijanje uloga treba tvornicu ObjectSpacea (SPO1299): ona zapisuje uloge najmoprimca u sustavnom ObjectSpaceu. Predajte tvornicu u SpoSecurity.Create.</value>
   </data>
+  <data name="RowsExcluded" xml:space="preserve">
+    <value>Rukovatelj događaja Committing isključio je retke koje sigurnosna usluga treba (SPO1299): jedinica je poništena. Rukovatelji sustavnih ObjectSpaceova ne smiju isključivati retke sigurnosnih tablica.</value>
+  </data>
   <data name="TraceRoleUnknown" xml:space="preserve">
     <value>Naziv uloge iz izvršnog konteksta ne odgovara nijednoj ulozi najmoprimca i ne daje ništa: '{0}'.</value>
   </data>
@@ -238,5 +241,13 @@
   <data name="PasswordServiceBusy" xml:space="preserve">
     <value>Obrada lozinki je zauzeta. Pokušajte ponovno kasnije.</value>
     <comment>Error codes: SPO1377</comment>
+  </data>
+  <data name="MfaConfigurationInvalid" xml:space="preserve">
+    <value>Pravila autentifikatora zakupca moraju zadovoljiti konfigurirana sigurnosna pravila.</value>
+    <comment>Error codes: SPO1378</comment>
+  </data>
+  <data name="MfaKeysRequired" xml:space="preserve">
+    <value>Autentifikatori i kodovi za oporavak zahtijevaju davatelja ključa zakupca.</value>
+    <comment>Error codes: SPO1379</comment>
   </data>
 </root>

@@ -105,6 +105,16 @@ public sealed class SpoSecurityException : Exception
     /// <summary>Password processing is busy.</summary>
     public const string PasswordServiceBusy = "SPO1377";
 
+    /// <summary>The tenant authenticator settings are invalid or weaker than the configured floor.</summary>
+    public const string MfaConfigurationInvalid = "SPO1378";
+
+    /// <summary>Built-in authenticators require a tenant key provider.</summary>
+    public const string MfaKeysRequired = "SPO1379";
+
+    internal static SpoSecurityException MfaConfiguration() => new(MfaConfigurationInvalid, SecurityMessages.MfaConfigurationInvalid);
+
+    internal static SpoSecurityException MfaKeys() => new(MfaKeysRequired, SecurityMessages.MfaKeysRequired);
+
     internal static SpoSecurityException UserServiceSpace() => new(UserServiceSpaceRequired, SecurityMessages.UserServiceSpaceRequired);
 
     internal static SpoSecurityException ManagementDenied() => new(SecurityDataDenied, SecurityMessages.SecurityDataDenied);
@@ -155,6 +165,8 @@ public sealed class SpoSecurityException : Exception
         new(ServiceMisuse, external ? SecurityMessages.WrongModeExternal : SecurityMessages.WrongModeBuiltIn);
 
     internal static SpoSecurityException InvalidRoleDefinition(string detail) => new(RoleDefinitionInvalid, SecurityMessages.RoleDefinitionInvalid(detail));
+
+    internal static SpoSecurityException RowsExcluded() => new(ServiceMisuse, SecurityMessages.RowsExcluded);
 
     internal static SpoSecurityException SeedNeedsFactory() => new(ServiceMisuse, SecurityMessages.SeedNeedsFactory);
 

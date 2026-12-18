@@ -77,11 +77,7 @@ restored into the build.
 | `Dapper` | 2.1.89 | Apache-2.0 | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
 | `Microsoft.EntityFrameworkCore.Sqlite` | 10.0.16 (documentation tests and main benchmarks), 10.0.15 (comparison benchmarks) | MIT | documentation snippet tests and benchmarks only |
 
-## Adapted source
-
-No third-party source file is in the repository yet. When one lands, it is listed here with the project, the commit it
-was taken from, its licence, the FrankenSPO file and what was changed; the file itself keeps the original licence and
-copyright notice in its header.
+## Source reviewed for future work
 
 Prepared for the SQL Server provider (the map of every piece is
 [docs/architecture/sql-server-port-map.md](docs/architecture/sql-server-port-map.md)):

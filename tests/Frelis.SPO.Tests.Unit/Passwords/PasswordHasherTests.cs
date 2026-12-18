@@ -112,7 +112,23 @@ public sealed class PasswordHasherTests
         var result = await hasher.VerifyAsync("policy test password", stored, true);
 
         Assert.True(changed);
-        Assert.Equal(new PasswordVerification(PasswordHashStatus.Succeeded, NeedsRehash: true), result);
+        Assert.Equal(new PasswordVerification(PasswordHashStatus.Succeeded, NeedsRehash: true, 32_768, 2), result);
+    }
+
+    [Fact]
+    public async Task ARehashNeverLowersACostDimensionBelowTheStoredOne()
+    {
+        var used = new List<(int Memory, int Passes)>();
+        using var hasher = new PasswordHasher(PasswordHashSettings.Default, derive: (_, _, memory, passes, tag) => used.Add((memory, passes)));
+
+        // Stored: more memory, fewer passes than configured (65536 KiB, 3 passes). Each dimension keeps the larger value.
+        var rehash = await hasher.HashAsync("policy test password", CancellationToken.None, 131_072, 2);
+        var above = await hasher.HashAsync("policy test password", CancellationToken.None, 1_000_000, 99);
+        var plain = await hasher.HashAsync("policy test password");
+
+        Assert.Equal([(131_072, 3), (PasswordHashSettings.DefaultMaximumMemoryKiB, PasswordHashSettings.DefaultMaximumPasses), (65_536, 3)], used);
+        Assert.Contains("m=131072,t=3", rehash.Phc);
+        Assert.All([rehash, above, plain], item => Assert.Equal(PasswordHashStatus.Succeeded, item.Status));
     }
 
     [Fact]
@@ -135,6 +151,7 @@ public sealed class PasswordHasherTests
                 .Select(_ => guard.RunAsync(() => 2, CancellationToken.None).AsTask()).ToArray();
 
             Assert.Equal(4, clock.TimerCount);
+            Assert.Equal(4, clock.CountTimersIn(TimeSpan.FromSeconds(2)));
             Assert.False((await guard.RunAsync(() => 2, CancellationToken.None)).Accepted);
             clock.Advance(TimeSpan.FromMilliseconds(1999));
             Assert.All(waiting, pending => Assert.False(pending.IsCompleted));

@@ -142,6 +142,27 @@ public sealed class SpoSecurityOptions
         return this;
     }
 
+    internal SpoMfaRequirement? MfaRequirement { get; private set; }
+    internal SpoExternalLoginMfa? ExternalMfaMode { get; private set; }
+
+    /// <summary>Sets the model's minimum authenticator requirement. A tenant can apply a stronger rule.</summary>
+    public SpoSecurityOptions RequireMfa(SpoMfaRequirement requirement)
+    {
+        if (!Enum.IsDefined(requirement))
+            throw SpoSecurityException.MfaConfiguration();
+        MfaRequirement = requirement;
+        return this;
+    }
+
+    /// <summary>Controls whether tenant settings can trust a host-verified external login to satisfy MFA.</summary>
+    public SpoSecurityOptions ExternalLoginMfa(SpoExternalLoginMfa mode)
+    {
+        if (!Enum.IsDefined(mode))
+            throw SpoSecurityException.MfaConfiguration();
+        ExternalMfaMode = mode;
+        return this;
+    }
+
     internal SpoPasswordLogin? PasswordLoginMode { get; private set; }
 
     /// <summary>Controls whether built-in users can use passwords alongside other primary factors.</summary>
@@ -176,6 +197,10 @@ public sealed class SpoSecurityOptions
             throw SpoSecurityException.ExternalWithBuiltIn("UserType<" + userType.Name + ">()");
         if (IsExternal && (passwordPolicy is not null || passwordHashingConfigured))
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordHashing));
+        if (IsExternal && MfaRequirement is not null)
+            throw SpoSecurityException.ExternalWithBuiltIn(nameof(RequireMfa));
+        if (IsExternal && ExternalMfaMode is not null)
+            throw SpoSecurityException.ExternalWithBuiltIn(nameof(ExternalLoginMfa));
         if (IsExternal && PasswordLoginMode is not null)
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordLogin));
         if (((passwordHashingConfigured || PasswordLoginMode is SpoPasswordLogin.Enabled or SpoPasswordLogin.DisabledWhenExternalLinked)

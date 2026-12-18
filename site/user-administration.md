@@ -19,7 +19,8 @@ access changes. Use the user service for administrator lock and unlock operation
 
 Create a user with a password that meets the tenant policy, or link a verified external
 identity in the same ObjectSpace before committing. A commit that would leave a user
-without a primary factor fails with `SPO1372`. When replacing the only external login,
+without a primary factor fails with `SPO1372` when the user was created through the user service
+or when your model configures a password policy or `PasswordLogin` mode; a user created by other code is not checked at creation. When replacing the only external login,
 stage the replacement and removal in a single commit.
 
 Configure `PasswordLogin` with one of these modes.
@@ -51,3 +52,5 @@ See [Password policy and hashing](password-policy.md) for password validation an
 `ChangePassword` verifies the current secret for an active, unlocked account and requires tenant-wide user-management authority. It is an administrative operation. The host applies rate limits to its management endpoints; interactive sign-in attempts have their own account counters.
 
 Login uniqueness checks do not materialize another user's login in the caller's ObjectSpace. Removing an unrelated or absent login is a no-op.
+
+Account-lock changes also require the per-user commit invariant. System bulk assignment of the administrator-lock field is refused.

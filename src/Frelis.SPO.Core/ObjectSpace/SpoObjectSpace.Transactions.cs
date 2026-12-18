@@ -137,9 +137,6 @@ internal sealed partial class SpoObjectSpace
 
         /// <summary>The security-relevant types the bulk calls of this layer changed: the sinks hear of them when the block's transaction commits, and of none of them when it does not.</summary>
         public List<EntityMetadata>? SecurityTypes { get; set; }
-
-        /// <summary>Administration audit events whose writes stand only if this layer commits.</summary>
-        public List<Audit.AuditWriter.SecurityEvent>? CommittedSecurityEvents { get; set; }
     }
 
     private sealed class TransactionScope(int attempt, SpoIsolationLevel? isolation) : ISpoTransactionScope
@@ -368,9 +365,6 @@ internal sealed partial class SpoObjectSpace
             // D-92, card P1.F15.5: write deferred security audit events on the same connection now that the block's transaction has ended.
             if (running?.SecurityAudits is { Count: > 0 } deferredAudits && connection is not null && !disposed)
                 await Audit.AuditWriter.WriteSecurityEventsAsync(async, model, connection, context, SystemReason, deferredAudits).ConfigureAwait(false);
-            if (!failed && running?.Top.CommittedSecurityEvents is { Count: > 0 } committedEvents && connection is not null && !disposed)
-                foreach (var entry in committedEvents)
-                    await Audit.AuditWriter.WriteSecurityEventAsync(async, model, connection, context, SystemReason, in entry).ConfigureAwait(false);
             // One outcome event for the block (D-79), unless a commit inside it already reported this very failure.
             if (ended is not null && !disposed && !ReferenceEquals(ended, running?.Reported))
                 RaiseBlockOutcome(ended, cancelled);
@@ -798,8 +792,6 @@ internal sealed partial class SpoObjectSpace
             foreach (var type in security)
                 if (!(outer.SecurityTypes ??= []).Contains(type))
                     outer.SecurityTypes.Add(type);
-        if (inner.CommittedSecurityEvents is { } securityEvents)
-            (outer.CommittedSecurityEvents ??= []).AddRange(securityEvents);
     }
 
     // The block committed: its rows stand. An inserted object is a saved one, a deleted object leaves the ObjectSpace, and what a

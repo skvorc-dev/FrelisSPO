@@ -12,7 +12,7 @@ internal enum PasswordHashStatus
 }
 
 internal readonly record struct PasswordHashResult(PasswordHashStatus Status, string? Phc = null);
-internal readonly record struct PasswordVerification(PasswordHashStatus Status, bool NeedsRehash = false);
+internal readonly record struct PasswordVerification(PasswordHashStatus Status, bool NeedsRehash = false, int StoredMemoryKiB = 0, int StoredPasses = 0);
 
 internal sealed class PasswordHasher(PasswordHashSettings settings, TimeProvider? clock = null,
     Action<byte[], byte[], int, int, byte[]>? derive = null) : IDisposable
@@ -20,12 +20,16 @@ internal sealed class PasswordHasher(PasswordHashSettings settings, TimeProvider
     private static readonly byte[] DummySalt = RandomNumberGenerator.GetBytes(PhcString.SaltLength);
     private readonly HashGuard guard = new(settings.Concurrency, clock);
 
-    internal async ValueTask<PasswordHashResult> HashAsync(string password, CancellationToken cancellationToken = default)
+    /// <summary>Hashes with the configured costs; a rehash passes the stored costs as floors, so it never lowers either dimension.</summary>
+    internal async ValueTask<PasswordHashResult> HashAsync(string password, CancellationToken cancellationToken = default,
+        int floorMemoryKiB = 0, int floorPasses = 0)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!SpoPasswordPolicy.CanEncode(password))
             return new(PasswordHashStatus.Rejected);
-        var (accepted, value) = await guard.RunAsync(() => Hash(password), cancellationToken).ConfigureAwait(false);
+        var (accepted, value) = await guard.RunAsync(() => Hash(password,
+            Math.Min(Math.Max(settings.MemoryKiB, floorMemoryKiB), settings.MaximumMemoryKiB),
+            Math.Min(Math.Max(settings.Passes, floorPasses), settings.MaximumPasses)), cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         return accepted ? new(PasswordHashStatus.Succeeded, value) : new(PasswordHashStatus.Busy);
     }
@@ -38,15 +42,15 @@ internal sealed class PasswordHasher(PasswordHashSettings settings, TimeProvider
         return accepted ? value : new(PasswordHashStatus.Busy);
     }
 
-    private string Hash(string password)
+    private string Hash(string password, int memoryKiB, int passes)
     {
         var passwordBytes = Encoding.UTF8.GetBytes(password);
         var salt = RandomNumberGenerator.GetBytes(PhcString.SaltLength);
         var tag = new byte[PhcString.TagLength];
         try
         {
-            Derive(passwordBytes, salt, settings.MemoryKiB, settings.Passes, tag);
-            return PhcString.Write(settings.MemoryKiB, settings.Passes, salt, tag);
+            Derive(passwordBytes, salt, memoryKiB, passes, tag);
+            return PhcString.Write(memoryKiB, passes, salt, tag);
         }
         finally
         {
@@ -71,7 +75,9 @@ internal sealed class PasswordHasher(PasswordHashSettings settings, TimeProvider
                 usable ? passes : settings.Passes, actual);
             var matches = CryptographicOperations.FixedTimeEquals(actual, expected);
             return matches && usable
-                ? new(PasswordHashStatus.Succeeded, memoryKiB < settings.MemoryKiB || passes < settings.Passes)
+                ? (memoryKiB < settings.MemoryKiB || passes < settings.Passes
+                    ? new(PasswordHashStatus.Succeeded, true, memoryKiB, passes)
+                    : new(PasswordHashStatus.Succeeded))
                 : new(PasswordHashStatus.Rejected);
         }
         finally

@@ -112,8 +112,6 @@ public partial class SpoUser : SPOBaseObject
         if (save.IsNew || save.Space.IsNested || save.Space.IsNonPersistent)
             return;
         var audit = save.Space.Audit;
-        if (PrimaryFactors.ChangesCredential(save) && !PrimaryFactors.IsPreparedRehash(save.Space, this) && PasswordHash is not null)
-            audit.StageSecurityEvent(SpoAuditKind.PasswordChanged, this);
         foreach (var name in save.ChangedProperties)
         {
             if (name == nameof(IsLocked) && save.Original<bool?>(nameof(IsLocked)) != IsLocked)
@@ -135,8 +133,16 @@ public partial class SpoUser : SPOBaseObject
     }
 
     /// <inheritdoc />
-    protected override void OnDeleting(SpoDeletingContext delete) => SecurityDataRules.OnDeleting(delete, this);
+    protected override void OnDeleting(SpoDeletingContext delete)
+    {
+        SecurityDataRules.OnDeleting(delete, this);
+        SecurityDataRules.DeleteSignInRowsAsync(delete.Space, this, false, default).AsTask().GetAwaiter().GetResult();
+    }
 
     /// <inheritdoc />
-    protected override ValueTask OnDeletingAsync(SpoDeletingContext delete) => SecurityDataRules.OnDeletingAsync(delete, this);
+    protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
+    {
+        await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
+        await SecurityDataRules.DeleteSignInRowsAsync(delete.Space, this, true, delete.CancellationToken).ConfigureAwait(false);
+    }
 }

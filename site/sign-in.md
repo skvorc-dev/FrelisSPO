@@ -8,7 +8,7 @@ Configure [password policy and hashing](password-policy.md) for a built-in model
 validate its assertion in the host and pass its verified provider and subject to
 `SignInWithExternalAsync`. The external identity must already be linked to a built-in user
 through [user administration](user-administration.md). A new external identity goes through
-the application's onboarding flow.
+the application's onboarding flow. The host supplies the submitted user name and password, and obtains a replacement password when required.
 
 ```csharp
 var result = await security.SignInWithPasswordAsync(tenantId, userName, password, cancellationToken);
@@ -25,8 +25,8 @@ if (result.Status == SpoSignInStatus.Succeeded)
 ```
 
 Outside company mode, use the returned context directly. Token or cookie issuance belongs to
-the host. The first-factor sequence reserves the second-factor stage before password replacement
-and enrollment. Authenticator, recovery-code and passkey enrollment are separate features.
+the host. The first-factor sequence checks the [authenticator or recovery code](authenticator.md) before
+password replacement and enrollment when the user has an enrolled factor.
 
 ## Lockout and continuations
 
@@ -53,8 +53,12 @@ The host owns the HTTP authentication endpoints, resolves the tenant and must ap
 When audit storage is configured, the authentication log records the stable event kind and, when
 known, the user's key. Failed password-change continuations, busy verification and attempts blocked by
 lockout are recorded as generic sign-in failures; the lockout event itself records entry into lockout.
-The log excludes supplied names for unknown users, password contents, provider subject values and continuation tokens. A security administration event is written after its
-triggering commit succeeds.
+The log excludes supplied names for unknown users, password contents, provider subject values and continuation tokens. A security administration event (password changed, administrator lock, login removed,
+settings changed, seeding) is written in the same transaction as its change: a failed event write rolls the change back, and a commit that
+fails or is rolled back by an outer transaction leaves no event. Events about an answer, a rejected sign-in or entry into lockout, are best
+effort: a failed write never replaces the answer, and a committed `Succeeded` or `LockedOut` result is returned even when its event could not
+be written. The last-sign-in time is stamped once the context was issued. Handlers of `Committing` on system ObjectSpaces must not
+exclude security rows; a sign-in unit whose rows were not written is rolled back with `SPO1299`. Deleting a user deletes its sign-in state and continuations in the same commit.
 
 Upgrade older built-in models with the additive schema update in `spo.security`. It creates
 `spo_user_state` for lockout and last successful sign-in, and `spo_security_challenge` for continuations.

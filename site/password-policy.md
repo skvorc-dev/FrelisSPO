@@ -20,7 +20,7 @@ more character classes. Passwords are checked and encoded as their exact Unicode
 
 The default Argon2id cost is 64 MiB with three passes and one lane. Each hash has a fresh 16-byte salt
 and a 32-byte tag. Verification accepts stored costs from 19 MiB and two passes (the [OWASP minimum](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)) up to the configured caps, which default to
-256 MiB and ten passes. Newly stored credentials must meet the configured model costs. A successful verification above the minimum but below the model costs requires a rehash using the verified password. An eligible cost upgrade happens only after the account checks succeed and retains the existing access stamp without recording a password change. A stored credential below the minimum is refused and requires credential replacement through the application's recovery workflow.
+256 MiB and ten passes. Newly stored credentials must meet the configured model costs. An authorized update of the password-replacement flag can retain an unchanged credential within the verification bounds. A successful verification above the minimum but below the model costs requires a rehash using the verified password. An eligible cost upgrade happens only after the account checks succeed and retains the existing access stamp without recording a password change. A rehash never lowers a cost: each of memory and passes becomes the larger of the stored and the configured value. A stored credential below the minimum is refused and requires credential replacement through the application's recovery workflow.
 Hash comparison uses the platform's fixed-time comparison. The verifier performs a dummy
 derivation for unknown, inactive or disabled users.
 
@@ -32,4 +32,8 @@ Use `PasswordHashing` to fit those costs and the concurrency limits to the appli
 
 Credential and policy fields are additive in the security schema. Scaffold an upgrade against
 the previous schema snapshot and rebuild assemblies that derive from SpoUser. Password hashes are restricted to the security package and system
-ObjectSpaces and excluded from subject exports, audit values and statement traces. Credential-required flags are writable only from system ObjectSpaces. The server validates credential changes and access-stamp rotation after application saving hooks, before writing the row.
+ObjectSpaces and excluded from subject exports, audit values and statement traces. Credential-required flags are writable only from system ObjectSpaces. The server validates credential changes and access-stamp rotation after application saving hooks, before writing the row, and stages the credential-change audit event on that final state.
+
+Take a consistent database backup before the additive migration. An earlier binary in `CreateOrCheck` mode rejects the additional columns during schema validation. To roll back, restore the pre-upgrade backup and use the matching application build. `CheckOnly` can tolerate extra nullable or defaulted columns and tables, but it does not prove that the older binary enforces the newer credential policy. See [Existing databases](existing-databases.md).
+
+Credential, replacement-flag and access-stamp changes require per-user validation; bulk assignment of these fields is refused even by a system ObjectSpace.

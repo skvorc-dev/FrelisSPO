@@ -129,4 +129,13 @@ public enum SpoAuditKind
 
     /// <summary>Security roles were seeded.</summary>
     SecuritySeed = 41,
+
+    /// <summary>A built-in recovery code was consumed.</summary>
+    RecoveryCodeUsed = 42,
+
+    /// <summary>New built-in recovery codes replaced the previous set.</summary>
+    RecoveryCodesRegenerated = 43,
+
+    /// <summary>A user's authenticator enrollment was confirmed.</summary>
+    MfaEnrolled = 44,
 }

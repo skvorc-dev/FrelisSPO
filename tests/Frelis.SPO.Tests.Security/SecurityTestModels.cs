@@ -31,6 +31,7 @@ public sealed partial class CredentialInvariantUser : SpoUser
 {
     internal string? CredentialForSaving { get; set; }
     internal bool InvalidServerCredential { get; set; }
+    internal string? CredentialForServerSaving { get; set; }
 
     protected override void OnSaving(SpoSavingContext save)
     {
@@ -44,6 +45,8 @@ public sealed partial class CredentialInvariantUser : SpoUser
         base.OnSavingServer(save);
         if (InvalidServerCredential)
             PasswordHash = "invalid-fixture-credential";
+        else if (CredentialForServerSaving is { } credential)
+            PasswordHash = credential;
     }
 
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
@@ -51,6 +54,8 @@ public sealed partial class CredentialInvariantUser : SpoUser
         await base.OnSavingServerAsync(save);
         if (InvalidServerCredential)
             PasswordHash = "invalid-fixture-credential";
+        else if (CredentialForServerSaving is { } credential)
+            PasswordHash = credential;
     }
 }
 
@@ -243,10 +248,10 @@ public static class SecuritySchemaCases
     ];
 
     /// <summary>The built-in user and external-login tables.</summary>
-    public static readonly string[] UserTables = ["spo_user", "spo_user_company", "spo_user_role", "spo_user_login", "spo_user_state", "spo_security_challenge"];
+    public static readonly string[] UserTables = ["spo_user", "spo_user_company", "spo_user_role", "spo_user_login", "spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code"];
 
     /// <summary>The tables that come with the sign-in cards after <c>0.1.0-alpha.5</c> and must not exist yet.</summary>
-    public static readonly string[] SignInTables = ["spo_login_state"];
+    public static readonly string[] SignInTables = ["spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code"];
 
     /// <summary>A model builder with security in the given shape and, when asked, tenant and company mode and more security options.</summary>
     public static SpoModelBuilder Builder(SecurityCase shape, bool tenantMode = false, bool companyMode = false, Action<SpoSecurityOptions>? configure = null)

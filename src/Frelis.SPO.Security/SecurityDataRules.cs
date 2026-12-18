@@ -84,6 +84,26 @@ internal static class SecurityDataRules
         Report(delete, verdict);
     }
 
+    // The sign-in state and the continuations of a user belong to the user and no administrator sees them: they go in the same commit,
+    // so the reference guard still stops a delete that other, application rows refer to.
+    internal static async ValueTask DeleteSignInRowsAsync(ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
+    {
+        var userId = user.Id;
+        List<SpoUserState> states;
+        List<SpoSecurityChallenge> challenges;
+        using (PackageReads.Elevate(space))
+        {
+            states = await RuleData.ListAsync(space.Query<SpoUserState>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
+            challenges = await RuleData.ListAsync(space.Query<SpoSecurityChallenge>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
+        }
+        foreach (var row in states)
+            if (!space.IsObjectToDelete(row))
+                space.Delete(row);
+        foreach (var row in challenges)
+            if (!space.IsObjectToDelete(row))
+                space.Delete(row);
+    }
+
     // Deletion staging runs before the transaction. Re-evaluate the authorized rows after the commit has pinned the tenant's version.
     internal static async ValueTask RecheckDeletionsAsync(ISpoObjectSpace space, bool async, CancellationToken cancellationToken)
     {

@@ -187,6 +187,56 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task PasswordPolicyReadDoesNotMaterializeSettingsInTheCallerSpace()
+    {
+        using var setup = Create();
+        var admin = await CreateActor(setup, "policy-admin", "Test.Admin");
+        using (var seed = setup.OpenSystem())
+        {
+            seed.CreateObject<SpoSecuritySettings>().Tenant = Guid.Empty;
+            seed.CommitChanges();
+        }
+        await using var space = setup.Open(await setup.Context(admin));
+        var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(admin.Id));
+        var settingsLoaded = 0;
+        space.ObjectLoaded += (_, args) => { if (args.Object is SpoSecuritySettings) settingsLoaded++; };
+        await setup.Users.SetPasswordAsync(space, user, FirstPassword);
+        Assert.Equal(0, settingsLoaded);
+    }
+
+    [ConformanceFact]
+    public async Task PasswordPolicyReadsTheCommittedConfiguration()
+    {
+        using var setup = Create();
+        var admin = await CreateActor(setup, "policy-admin", "Test.Admin");
+        using (var seed = setup.OpenSystem())
+        {
+            seed.CreateObject<SpoSecuritySettings>().Tenant = Guid.Empty;
+            seed.CommitChanges();
+        }
+        await using var space = setup.Open(await setup.Context(admin));
+        var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(admin.Id));
+        var settings = space.Query<SpoSecuritySettings>().Single();
+        settings.PasswordMinimumLength = 100;
+        await setup.Users.SetPasswordAsync(space, user, FirstPassword);
+        space.Rollback();
+    }
+
+    [ConformanceFact]
+    public async Task DeniedRoleAssignmentDoesNotMaterializeTheTargetRole()
+    {
+        using var setup = Create();
+        var reader = await CreateActor(setup, "reader", "Test.Reader");
+        await using var space = setup.Open(await setup.Context(reader));
+        var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(reader.Id));
+        var roleLoads = 0;
+        space.ObjectLoaded += (_, args) => { if (args.Object is SpoRole) roleLoads++; };
+        Assert.Equal(SpoSecurityException.SecurityDataDenied,
+            (await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Users.AssignRoleAsync(space, user, "Test.Reader", Guid.Empty))).Code);
+        Assert.Equal(0, roleLoads);
+    }
+
+    [ConformanceFact]
     public async Task AReaderCannotStageAnyUserServiceOperation()
     {
         using var setup = Create();

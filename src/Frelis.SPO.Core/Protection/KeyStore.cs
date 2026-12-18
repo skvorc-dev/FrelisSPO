@@ -74,7 +74,8 @@ internal sealed class KeyStore
 
         /// <summary>A purpose key of a company, or of the tenant when <paramref name="companyId"/> is empty (company mode off, or a row of no company).</summary>
         public static Slot Purpose(KeyKind kind, Guid companyId) =>
-            kind is KeyKind.Privacy or KeyKind.Retention or KeyKind.Unattributed or KeyKind.Search
+            (kind is KeyKind.Privacy or KeyKind.Retention or KeyKind.Unattributed or KeyKind.Search
+                || (kind == KeyKind.Security && companyId == Guid.Empty))
                 ? new(kind, companyId == Guid.Empty ? string.Empty : companyId.ToString("D"), companyId)
                 : throw new ArgumentException("Not a purpose key.", nameof(kind));
 

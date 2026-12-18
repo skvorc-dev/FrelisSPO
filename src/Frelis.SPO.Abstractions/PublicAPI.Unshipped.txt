@@ -2688,3 +2688,6 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.SettingsChanged = 40 -> Frelis.SPO.Ab
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.SecuritySeed = 41 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.ISpoAudit.WriteSecurityEventAsync(Frelis.SPO.Abstractions.Audit.SpoAuditKind kind, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Frelis.SPO.Abstractions.Audit.ISpoAudit.StageSecurityEvent(Frelis.SPO.Abstractions.Audit.SpoAuditKind kind, Frelis.SPO.Abstractions.Entities.SPOLiteObject! trigger, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null) -> void
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodeUsed = 42 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodesRegenerated = 43 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.MfaEnrolled = 44 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind

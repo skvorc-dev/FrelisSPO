@@ -315,6 +315,8 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
     [InlineData(nameof(SpoSecuritySettings.PasswordRequireLowercase))]
     [InlineData(nameof(SpoSecuritySettings.PasswordRequireDigit))]
     [InlineData(nameof(SpoSecuritySettings.PasswordRequireSymbol))]
+    [InlineData(nameof(SpoSecuritySettings.MfaRequirement))]
+    [InlineData(nameof(SpoSecuritySettings.ExternalLoginSatisfiesMfa))]
     public async Task DelegatedSecurityManagersCannotChangeTenantSecuritySettings(string change)
     {
         using var env = await MakeAsync(SecurityCase.BuiltIn);
@@ -329,6 +331,8 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             settings.PasswordRequireLowercase = true;
             settings.PasswordRequireDigit = true;
             settings.PasswordRequireSymbol = true;
+            settings.MfaRequirement = SpoMfaRequirement.Off;
+            settings.ExternalLoginSatisfiesMfa = false;
             await seed.CommitChangesAsync();
         }
         var managerContext = await ActorAsync(env, ["Qf.SecurityManager"], ["Qf.SecurityManager"]);
@@ -355,6 +359,8 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             case nameof(SpoSecuritySettings.PasswordRequireLowercase): target.PasswordRequireLowercase = false; break;
             case nameof(SpoSecuritySettings.PasswordRequireDigit): target.PasswordRequireDigit = false; break;
             case nameof(SpoSecuritySettings.PasswordRequireSymbol): target.PasswordRequireSymbol = false; break;
+            case nameof(SpoSecuritySettings.MfaRequirement): target.MfaRequirement = null; break;
+            case nameof(SpoSecuritySettings.ExternalLoginSatisfiesMfa): target.ExternalLoginSatisfiesMfa = true; break;
             default: throw new ArgumentOutOfRangeException(nameof(change));
         }
         var result = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => manager.CommitChangesAsync());
@@ -619,6 +625,21 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             }
             Assert.False(queryFilter.GrantsRead(challengeType, space.Context, space));
             Assert.False(queryFilter.GrantsRead(SpoUserState.SpoMetadata, space.Context, space));
+            foreach (var (type, names) in new[]
+            {
+                (SpoLoginState.SpoMetadata, new[] { nameof(SpoLoginState.KeyId), nameof(SpoLoginState.EncryptedSecret), nameof(SpoLoginState.EnrollmentStamp) }),
+                (SpoRecoveryCode.SpoMetadata, new[] { nameof(SpoRecoveryCode.KeyId), nameof(SpoRecoveryCode.Digest) }),
+            })
+            {
+                Assert.False(queryFilter.GrantsRead(type, space.Context, space));
+                foreach (var name in names)
+                {
+                    var field = type.Properties.Single(p => p.ClrName == name);
+                    Assert.True(field.ExportExclude);
+                    Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
+                    Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(type, field, SpoOperation.Read, space.Context, space));
+                }
+            }
             foreach (var name in new[] { nameof(SpoUserLogin.Provider), nameof(SpoUserLogin.SubjectId), nameof(SpoUserLogin.IdentityKey) })
             {
                 var field = SpoUserLogin.SpoMetadata.Properties.Single(p => p.ClrName == name);

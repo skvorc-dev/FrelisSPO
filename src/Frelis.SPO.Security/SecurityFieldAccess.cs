@@ -46,6 +46,12 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
         if (type.Id == SpoSecurityChallenge.SpoMetadata.Id
             && field.ClrName is nameof(SpoSecurityChallenge.TokenHash) or nameof(SpoSecurityChallenge.SecurityStamp))
             return SpoFieldGrant.Denied;
+        if (type.Id == SpoLoginState.SpoMetadata.Id
+            && field.ClrName is nameof(SpoLoginState.KeyId) or nameof(SpoLoginState.EncryptedSecret) or nameof(SpoLoginState.EnrollmentStamp))
+            return SpoFieldGrant.Denied;
+        if (type.Id == SpoRecoveryCode.SpoMetadata.Id
+            && field.ClrName is nameof(SpoRecoveryCode.KeyId) or nameof(SpoRecoveryCode.Digest))
+            return SpoFieldGrant.Denied;
         // Card P1.F14.24: SpoUser.SecurityStamp is an internal revocation token and is always withheld from non-system reads.
         if (type.Id.Value == SpoUserLogin.SpoMetadata.Id.Value && operation == SpoOperation.Read
             && field.ClrName is nameof(SpoUserLogin.Provider) or nameof(SpoUserLogin.SubjectId) or nameof(SpoUserLogin.IdentityKey))

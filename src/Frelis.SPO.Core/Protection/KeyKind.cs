@@ -20,4 +20,7 @@ internal enum KeyKind
 
     /// <summary>The personal values of one data subject. Destroying it erases them.</summary>
     Person = 6,
+
+    /// <summary>Tenant-wide credentials for authenticator and recovery verification.</summary>
+    Security = 7,
 }

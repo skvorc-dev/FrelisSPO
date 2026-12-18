@@ -92,6 +92,8 @@
   href: user-administration.md
 - name: Built-in sign-in
   href: sign-in.md
+- name: Authenticator and recovery codes
+  href: authenticator.md
 - name: Security seams
   href: security-seams.md
 - name: Personal-data fields

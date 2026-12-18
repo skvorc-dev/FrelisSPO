@@ -11,7 +11,15 @@ internal static class PasswordSettings
     internal static SecurityRealm? RealmOf(ISpoObjectSpace space) =>
         (space as SpoObjectSpace)?.Model.ContextAdmission as SecurityRealm;
 
-    internal static SpoPasswordPolicy? Apply(SpoPasswordPolicy floor, SpoSecuritySettings? stored)
+    /// <summary>The committed policy columns of a tenant's settings row, read as a projection so no tracked settings object is made.</summary>
+    internal sealed record StoredPolicy(int? PasswordMinimumLength, int? PasswordMaximumLength, bool? PasswordRequireUppercase,
+        bool? PasswordRequireLowercase, bool? PasswordRequireDigit, bool? PasswordRequireSymbol);
+
+    internal static SpoPasswordPolicy? Apply(SpoPasswordPolicy floor, SpoSecuritySettings? stored) =>
+        Apply(floor, stored is null ? null : new StoredPolicy(stored.PasswordMinimumLength, stored.PasswordMaximumLength,
+            stored.PasswordRequireUppercase, stored.PasswordRequireLowercase, stored.PasswordRequireDigit, stored.PasswordRequireSymbol));
+
+    internal static SpoPasswordPolicy? Apply(SpoPasswordPolicy floor, StoredPolicy? stored)
     {
         if (stored is null)
             return floor;
@@ -38,7 +46,10 @@ internal static class PasswordSettings
             return false;
         }
 
-        if (IsCredentialSupported(RealmOf(save.Space), user.PasswordHash))
+        var writesHash = save.IsNew;
+        foreach (var changed in save.ChangedProperties)
+            writesHash |= changed == nameof(SpoUser.PasswordHash);
+        if (IsCredentialSupported(RealmOf(save.Space), user.PasswordHash, writesHash))
             return true;
 
         save.Reject(SpoSecurityException.PasswordHashInvalid, SecurityMessages.PasswordHashInvalid, nameof(SpoUser.PasswordHash));
@@ -49,9 +60,9 @@ internal static class PasswordSettings
     internal static bool IsValidCredential(SecurityRealm? realm, string? hash) =>
         hash is not null && CheckHash(realm, hash, requireConfiguredCosts: false);
 
-    // Newly persisted credentials must meet the configured costs. An account may deliberately have no password.
-    internal static bool IsCredentialSupported(SecurityRealm? realm, string? hash) =>
-        hash is null || CheckHash(realm, hash, requireConfiguredCosts: true);
+    // A new hash must meet the configured costs; a retained hash need only be verifiable.
+    internal static bool IsCredentialSupported(SecurityRealm? realm, string? hash, bool requireConfiguredCosts) =>
+        hash is null || CheckHash(realm, hash, requireConfiguredCosts);
 
     private static bool CheckHash(SecurityRealm? realm, string hash, bool requireConfiguredCosts)
     {

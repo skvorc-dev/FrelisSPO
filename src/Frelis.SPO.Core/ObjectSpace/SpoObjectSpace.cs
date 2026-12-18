@@ -2388,6 +2388,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     // D-92, cards P1.F15.3/4/6/15: write audit entries (objects, values, many-to-many links, custom entries) in the save's transaction before COMMIT.
                     if (model.AuditTable is not null && (pending.Count > 0 || writtenLinks is { Count: > 0 } || Core.Audit.AuditCustomEntries.HasPending(this)))
                         await WriteAuditChangesAsync(async, transaction, pending, writtenLinks, running is not null, ct);
+                    // The typed security events of the changes just written go in the same transaction: a failed write fails the save and
+                    // rolls the change back with it, and a rolled-back block leaves no event.
+                    if (stagedSecurityEvents is not null)
+                        await WriteStagedSecurityEventsAsync(async, transaction, pending, ct);
                     // Card P1.F26.6: a server apply builds its answer and runs its pre-commit callback here, inside the transaction.
                     if (serverApply is not null && running is null)
                         await BeforeServerApplyCommitAsync(async, pending, transaction, ct);
@@ -2560,7 +2564,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
             // Phase 5 (D-78, D-124): the commit stands, so nothing below may undo what a failed save undoes.
             committed = true;
-            await CommitStagedSecurityEventsAsync(async, pending).ConfigureAwait(false);
+            stagedSecurityEvents = null; // written with the save, inside its transaction
             // D-135, card P1.CR.2: the values the database filled are announced now that the commit has accepted its changes.
             // Outside a block they follow the server changes, which are captured from the objects' values first (a handler's change is
             // pending, never part of this commit's entry); inside one nothing is told yet, so they run now and their failures wait.

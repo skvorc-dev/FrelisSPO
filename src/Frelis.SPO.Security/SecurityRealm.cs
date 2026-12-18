@@ -15,7 +15,8 @@ namespace Frelis.SPO.Security;
 /// builder shares the realm, so a context stays valid for every model bound from it.
 /// </remarks>
 internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> codeRoles, IReadOnlyList<CodeProtectedField> codeProtectedFields,
-    TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings, SpoPasswordLogin? passwordLoginMode) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
+    TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings, SpoPasswordLogin? passwordLoginMode,
+    SpoMfaRequirement? mfaRequirement, SpoExternalLoginMfa? externalMfa) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
 {
     private const int AccessRead = 1;
     private const int AccessCreate = 2;
@@ -38,6 +39,19 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
     /// <summary>The most compiled permission sets the cache keeps.</summary>
     internal int CacheSize { get; } = cacheSize;
 
+    internal SpoMfaRequirement MfaRequirement { get; } = mfaRequirement ?? SpoMfaRequirement.Off;
+
+    internal SpoExternalLoginMfa ExternalMfaMode { get; } = externalMfa ?? SpoExternalLoginMfa.TenantChooses;
+
+    public bool ConfigureSecurityKeys(bool hasTenantKeyProvider)
+    {
+        if (IsExternal)
+            return false;
+        if (!hasTenantKeyProvider && MfaRequirement != SpoMfaRequirement.Off)
+            throw SpoSecurityException.MfaKeys();
+        return hasTenantKeyProvider;
+    }
+
     internal SpoPasswordLogin PasswordLoginMode { get; } = passwordLoginMode
         ?? (passwordPolicy is null ? SpoPasswordLogin.Disabled : SpoPasswordLogin.Enabled);
     internal bool EnforcesPrimaryFactors { get; } = passwordPolicy is not null || passwordLoginMode is not null;
@@ -45,7 +59,7 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
 
     internal PasswordHashSettings PasswordHashSettings { get; } = passwordHashSettings;
 
-    internal PasswordHasher? Passwords { get; } = passwordPolicy is null ? null : new PasswordHasher(passwordHashSettings);
+    internal PasswordHasher? Passwords { get; set; } = passwordPolicy is null ? null : new PasswordHasher(passwordHashSettings);
 
     // A built-in realm without password setup still takes a bounded dummy path for password sign-in attempts.
     private readonly PasswordHasher? dummyPasswordVerifier = !isExternal && passwordPolicy is null ? new PasswordHasher(passwordHashSettings) : null;
@@ -68,6 +82,10 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
         Service is { } service
             ? service.SealRemoteAsync(userId, tenantId, roles, allowedCompanies, selectedCompanies, allowEmptyCompany, cancellationToken)
             : ValueTask.FromResult(default(SpoRemoteSealResult));
+
+    /// <inheritdoc />
+    public ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken) =>
+        Service is { } service ? service.CanReadLockedOutcomeAsync(userId, tenantId, cancellationToken) : ValueTask.FromResult(false);
 
     /// <inheritdoc />
     public ValueTask RefreshAsync(ISpoObjectSpace space, SpoModel model, bool async, CancellationToken cancellationToken) =>

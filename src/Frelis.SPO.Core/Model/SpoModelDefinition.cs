@@ -484,7 +484,10 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         }
         // D-93, card P1.F16.3a: a model with a protected field (or audit sealing with a key provider) has the key table; FrankenSPO's own stream creates it, in front of every other
         // stream. Two first uses of one key meet at a savepoint, so the provider has to have them.
-        var hasKeys = options.WithKeyTable || compiled.HasProtectedProperties || (HasAuditTables && !options.AuditOptions.SealsDisabled && options.TenantKeyProvider is not null);
+        var hasSecurityKeys = provider is not Remote.SpoRemoteProvider
+            && options.ContextAdmission?.ConfigureSecurityKeys(options.TenantKeyProvider is not null) == true;
+        var hasKeys = hasSecurityKeys || options.WithKeyTable || compiled.HasProtectedProperties
+            || (HasAuditTables && !options.AuditOptions.SealsDisabled && options.TenantKeyProvider is not null);
         if (hasKeys)
         {
             if (!provider.Capabilities.Contains(SpoCapability.Savepoints))

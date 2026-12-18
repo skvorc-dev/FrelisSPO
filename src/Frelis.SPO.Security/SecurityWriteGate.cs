@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -29,6 +30,11 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return Deny(change.Operation, change.Type, change.Object, null, context.CurrentCompanyId, null, context, DenialExplanation.NoPermissions);
     }
 
+    private static bool IsCredentialBulkUpdate(SpoBulkChange change) =>
+        change.Operation == SpoWriteOperation.Update
+        && (change.Type.Id == SpoUser.SpoMetadata.Id || change.Type.Hierarchy?.RootId == SpoUser.SpoMetadata.Id)
+        && change.SetFields.Any(name => name is nameof(SpoUser.PasswordHash) or nameof(SpoUser.MustChangePassword) or nameof(SpoUser.SecurityStamp) or nameof(SpoUser.IsLocked));
+
     /// <inheritdoc />
     /// <remarks>Without an ObjectSpace there is no compiled permission knowledge: a purge, which needs the purge grant, is refused.</remarks>
     public SpoBulkGateResult CheckBulk(SpoBulkChange change, ISpoExecutionContext context)
@@ -36,7 +42,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(context);
         if (context.IsSystem)
-            return SpoBulkGateResult.Allow;
+            return IsCredentialBulkUpdate(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
         if (SecurityQueryFilter.IsSecurityClass(change.Type) || change.Operation == SpoWriteOperation.Purge)
             return SpoBulkGateResult.Deny(SecurityQueryFilter.IsSecurityClass(change.Type) ? DenialExplanation.HookBypassed : DenialExplanation.NoPermissions);
         return SpoBulkGateResult.Allow;
@@ -44,7 +50,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
 
     /// <inheritdoc />
     /// <remarks>
-    /// Security classes cannot be changed in bulk by a non-system ObjectSpace (their hooks refuse it too). For ordinary classes,
+    /// Credential fields require per-user validation even for system ObjectSpaces. Security classes cannot be changed in bulk by a non-system ObjectSpace. For ordinary classes,
     /// <see cref="SecurityQueryFilter"/> and <see cref="SecurityFieldAccess"/> enforce the per-company write and delete grants and the
     /// protected-field grants in SQL on the bulk statement. The query filter knows no purge, so a purge gets the rows of the purge grant here,
     /// as an extra filter, and is refused when no active company grants it.
@@ -55,7 +61,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(space);
         if (context.IsSystem)
-            return SpoBulkGateResult.Allow;
+            return IsCredentialBulkUpdate(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
         if (SecurityQueryFilter.IsSecurityClass(change.Type))
             return SpoBulkGateResult.Deny(DenialExplanation.HookBypassed);
         if (change.Operation != SpoWriteOperation.Purge)
@@ -83,18 +89,27 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
             return SpoGateResult.Allow;
         if (!context.IsSystem && !PrimaryFactors.IsPrepared(space, user))
             return SpoGateResult.Deny(SpoSecurityException.SecurityDataDenied);
-        if (!PasswordSettings.IsCredentialSupported(realm, user.PasswordHash))
+        var writesHash = change.Operation == SpoWriteOperation.Insert || change.IsChanged(nameof(SpoUser.PasswordHash));
+        if (!PasswordSettings.IsCredentialSupported(realm, user.PasswordHash, writesHash))
             return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
         if (change.Operation == SpoWriteOperation.Insert)
             return user.SecurityStamp != Guid.Empty ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
-        if (SecurityVersions.HasRotatedStamp(space, user))
-            return SpoGateResult.Allow;
         // Only a package-prepared, exact system rehash may keep its stamp. Other access changes still require rotation.
         if (PrimaryFactors.PreservesRehashStamp(space, user)
             && !change.IsChanged(nameof(SpoUser.MustChangePassword)) && !change.IsChanged(nameof(SpoUser.SecurityStamp))
             && !change.IsChanged(nameof(SpoUser.IsActive)) && !change.IsChanged(nameof(SpoUser.IsLocked)))
             return SpoGateResult.Allow;
-        return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
+        // The authorized final credential may have been assigned by the derived server hook after its base call.
+        if (!SecurityVersions.HasRotatedStamp(space, user) && context.IsSystem
+            && (!writesHash || (user.PasswordHash is not null && realm.PasswordLoginMode != SpoPasswordLogin.Disabled
+                && (realm.PasswordLoginMode != SpoPasswordLogin.DisabledWhenExternalLinked
+                    || !PrimaryFactors.HasExternalAsync(space, user, async: false, default).GetAwaiter().GetResult()))))
+            SecurityVersions.TouchUser(space, user);
+        if (!SecurityVersions.HasRotatedStamp(space, user))
+            return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
+        if (!PrimaryFactors.IsPreparedRehash(space, user) && user.PasswordHash is not null)
+            space.Audit.StageSecurityEvent(SpoAuditKind.PasswordChanged, user);
+        return SpoGateResult.Allow;
     }
 
     /// <inheritdoc />
@@ -108,6 +123,8 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
             var validation = CheckCredentialWrite(change, context, space, user);
             if (validation.IsAllowed)
                 validation = CheckAccountLockWrite(change, context, space, user);
+            if (validation.IsAllowed && SecurityVersions.HasRotatedStamp(space, user))
+                SecurityVersions.MarkValidatedStamp(space, user);
             SecurityVersions.ClearRotatedStamp(space, user);
             if (!validation.IsAllowed)
                 return validation;

@@ -142,10 +142,24 @@ internal static class SecurityVersions
         TouchUser(space, currentUser);
     }
 
-    /// <summary>Whether the current user stamp was issued by the rotation path in this commit.</summary>
+    /// <summary>
+    /// Whether the current user stamp was issued by the rotation path in this commit, or was validated by the write gate in an earlier attempt of the
+    /// same commit (a transient failure retries the server attempt, and the gate runs again on the same, still unsaved, row).
+    /// </summary>
     internal static bool HasRotatedStamp(ISpoObjectSpace space, SpoUser user) =>
-        RotatedStamps.TryGetValue(space, out var rotated) && rotated.TryGetValue(user.Id, out var stamp)
-        && TryReadStamp(user, out var current) && current == stamp;
+        (RotatedStamps.TryGetValue(space, out var rotated) && rotated.TryGetValue(user.Id, out var stamp)
+            && TryReadStamp(user, out var current) && current == stamp)
+        || (ValidatedStamps.TryGetValue(space, out var validated) && validated.TryGetValue(user.Id, out var seen)
+            && TryReadStamp(user, out var now) && seen.Stamp == now && seen.Version == user.Version);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ISpoObjectSpace, Dictionary<Guid, (Guid Stamp, long Version)>> ValidatedStamps = new();
+
+    /// <summary>Remembers the stamp the gate accepted for the unsaved row; it is void once the row's version moves on (a saved commit) or the stamp changes.</summary>
+    internal static void MarkValidatedStamp(ISpoObjectSpace space, SpoUser user)
+    {
+        if (TryReadStamp(user, out var stamp))
+            ValidatedStamps.GetOrCreateValue(space)[user.Id] = (stamp, user.Version);
+    }
 
     /// <summary>Clears the per-commit rotation record for <paramref name="user"/> after the final write invariant runs, so later commits on the same space always rotate again.</summary>
     internal static void ClearRotatedStamp(ISpoObjectSpace space, SpoUser user)

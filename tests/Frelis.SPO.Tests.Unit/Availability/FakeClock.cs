@@ -77,10 +77,13 @@ internal sealed class FakeClock : TimeProvider
     }
 
     /// <summary>Whether a timer is due exactly <paramref name="span"/> from now.</summary>
-    public bool HasTimerIn(TimeSpan span)
+    public bool HasTimerIn(TimeSpan span) => CountTimersIn(span) > 0;
+
+    /// <summary>The number of timers due exactly <paramref name="span"/> from now.</summary>
+    public int CountTimersIn(TimeSpan span)
     {
         lock (gate)
-            return timers.Exists(t => t.Due == now + span);
+            return timers.Count(t => t.Due == now + span);
     }
 
     /// <summary>Moves the clock by <paramref name="span"/> and fires, in order, every timer that falls due.</summary>

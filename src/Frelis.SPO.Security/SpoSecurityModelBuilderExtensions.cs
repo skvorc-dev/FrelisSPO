@@ -52,7 +52,8 @@ public static class SpoSecurityModelBuilderExtensions
         options.Validate(policy);
         Configured.Add(builder, options);
         // D-177: every context an ObjectSpace of this model takes is sealed by the model's security service, so the model asks the realm.
-        var realm = new SecurityRealm(options.IsExternal, options.CodeRoles, options.CodeProtectedFields, options.RefreshInterval, options.CacheSize, policy, options.PasswordHashSettings, options.PasswordLoginMode);
+        var realm = new SecurityRealm(options.IsExternal, options.CodeRoles, options.CodeProtectedFields, options.RefreshInterval, options.CacheSize, policy, options.PasswordHashSettings, options.PasswordLoginMode,
+            options.MfaRequirement, options.ExternalMfaMode);
         builder.UseContextAdmission(realm);
         // D-89, card P1.F14.5: a change of security data made through this instance drops the cached permissions at once (the realm is the sink).
         builder.UseSecurityChangeSink(realm);

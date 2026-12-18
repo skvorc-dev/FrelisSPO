@@ -5,8 +5,25 @@ using Frelis.SPO.Security.Passwords;
 
 namespace Frelis.SPO.Security;
 
-internal sealed class SignInService(SecurityService service, SecurityRealm realm, ISpoObjectSpaceFactory factory, TimeProvider clock, PasswordHasher? passwordVerifier = null)
+internal sealed partial class SignInService
 {
+    private readonly SecurityService service;
+    private readonly SecurityRealm realm;
+    private readonly ISpoObjectSpaceFactory factory;
+    private readonly TimeProvider clock;
+    private readonly SecondFactorService secondFactors;
+    private readonly PasswordHasher? passwordVerifier;
+
+    internal SignInService(SecurityService service, SecurityRealm realm, ISpoObjectSpaceFactory factory, TimeProvider clock, PasswordHasher? passwordVerifier = null)
+    {
+        this.service = service;
+        this.realm = realm;
+        this.factory = factory;
+        this.clock = clock;
+        this.passwordVerifier = passwordVerifier;
+        secondFactors = new SecondFactorService(realm);
+    }
+
     internal const int MaximumFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     private static readonly SpoSignInResult Failed = new(SpoSignInStatus.Failed);
@@ -15,7 +32,9 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
     private sealed record Candidate(Guid Id, Guid Stamp, bool Active, string? Hash);
     private sealed record ExternalCandidate(Guid UserId, string Provider, string Subject);
     private sealed record ExternalAccount(Guid Id, Guid Stamp, bool Active);
-    private sealed record Outcome(SpoSignInStatus Status, SpoUser? User = null, SpoPendingHandle? Pending = null);
+    private sealed record Rehash(string Password, int MemoryKiB, int Passes);
+    private sealed record Outcome(SpoSignInStatus Status, SpoUser? User = null, SpoPendingHandle? Pending = null,
+        SpoSignInFailureReason Reason = SpoSignInFailureReason.None);
 
     internal async Task<SpoSignInResult> PasswordAsync(Guid? tenant, string userName, string password, CancellationToken cancellationToken)
     {
@@ -40,7 +59,7 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
             return Failed;
         }
 
-        var outcome = await FinishFirstFactorAsync(space, candidate, verification.NeedsRehash ? password : null, cancellationToken).ConfigureAwait(false);
+        var outcome = await FinishFirstFactorAsync(space, candidate, verification.NeedsRehash ? new Rehash(password, verification.StoredMemoryKiB, verification.StoredPasses) : null, cancellationToken).ConfigureAwait(false);
         return await ToResultAsync(space, tenant, outcome, cancellationToken).ConfigureAwait(false);
     }
 
@@ -108,17 +127,24 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
             if (current is null)
                 return new Outcome(SpoSignInStatus.Failed);
             var activePolicy = await users.ReadPolicyAsync(space, true, cancellationToken).ConfigureAwait(false);
+            // Expiry is judged when the challenge is changed, not at the start of the unit: the policy read above can take a while.
+            var mutation = Now();
             if (!activePolicy.CheckPolicy(newPassword))
             {
-                await ChallengeStore.RejectAsync(space, current, now, cancellationToken).ConfigureAwait(false);
+                await ChallengeStore.RejectAsync(space, current, mutation, cancellationToken).ConfigureAwait(false);
                 return new Outcome(SpoSignInStatus.Failed);
             }
-            if (!await ChallengeStore.UseAsync(space, current, now, cancellationToken).ConfigureAwait(false))
+            var verifiedExternal = current.VerifiedExternal == true;
+            var previouslySatisfied = current.SecondFactorSatisfied == true;
+            var factors = await secondFactors.DecideAsync(space, user, verifiedExternal, previouslySatisfied, cancellationToken).ConfigureAwait(false);
+            if (!await ChallengeStore.UseAsync(space, current, mutation, cancellationToken).ConfigureAwait(false))
                 return new Outcome(SpoSignInStatus.Failed);
-            PrimaryFactors.Prepare(user, encoded, false);
-            MarkSuccess(space, user, state, now);
-            await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
-            return new Outcome(SpoSignInStatus.Succeeded, user);
+            if (!factors.SecondFactorRequired)
+            {
+                PrimaryFactors.Prepare(user, encoded, false);
+                SecurityVersions.TouchUser(space, user);
+            }
+            return await ContinueAsync(space, user, state, factors, verifiedExternal, previouslySatisfied, mutation, cancellationToken).ConfigureAwait(false);
         }, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return await ToResultAsync(space, tenant, outcome, cancellationToken).ConfigureAwait(false);
@@ -128,7 +154,7 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
     {
         if (candidate is null)
         {
-            await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SignInFailed, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await AuditAsync(space, SpoAuditKind.SignInFailed, null, committed: false, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -142,22 +168,30 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
             var now = Now();
             if (IsLocked(user!, state, now))
                 return (User: user, EnteredLockout: false);
-            state ??= MakeState(space, user!);
-            // An expired lock starts a fresh count. During a lock neither the count nor its end moves.
-            var failed = state.LockedUntilUtc is not null ? 1 : Math.Clamp(state.FailedAttempts, 0, MaximumFailedAttempts - 1) + 1;
-            var locked = failed >= MaximumFailedAttempts;
-            state.FailedAttempts = failed;
-            state.LockedUntilUtc = locked ? now.Add(LockoutDuration) : null;
-            await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
+            var locked = CountFailure(space, user!, state, now);
+            await CommitRequiredAsync(space, cancellationToken).ConfigureAwait(false);
             return (User: user, EnteredLockout: locked);
         }, cancellationToken: cancellationToken).ConfigureAwait(false);
 
+        // The lockout is committed: its event cannot fail the call, and the answer stays the fixed failure.
         if (result.EnteredLockout)
-            await space.Audit.WriteSecurityEventAsync(SpoAuditKind.LockedOut, result.User, cancellationToken).ConfigureAwait(false);
-        await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SignInFailed, result.User, cancellationToken).ConfigureAwait(false);
+            await AuditAsync(space, SpoAuditKind.LockedOut, result.User, committed: true, cancellationToken).ConfigureAwait(false);
+        await AuditAsync(space, SpoAuditKind.SignInFailed, result.User, committed: result.EnteredLockout, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Outcome> FinishFirstFactorAsync(ISpoObjectSpace space, Candidate candidate, string? passwordToRehash, CancellationToken cancellationToken,
+    // Called with the user's row locked in the transaction recording the corresponding refusal.
+    private static bool CountFailure(ISpoObjectSpace space, SpoUser user, SpoUserState? state, DateTime now)
+    {
+        state ??= MakeState(space, user);
+        // An expired lock starts a fresh count. During a lock neither the count nor its end moves.
+        var failed = state.LockedUntilUtc is not null ? 1 : Math.Clamp(state.FailedAttempts, 0, MaximumFailedAttempts - 1) + 1;
+        var locked = failed >= MaximumFailedAttempts;
+        state.FailedAttempts = failed;
+        state.LockedUntilUtc = locked ? now.Add(LockoutDuration) : null;
+        return locked;
+    }
+
+    private async Task<Outcome> FinishFirstFactorAsync(ISpoObjectSpace space, Candidate candidate, Rehash? passwordToRehash, CancellationToken cancellationToken,
         string? externalKey = null)
     {
         return await space.ExecuteInTransactionAsync(async _ =>
@@ -179,31 +213,40 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
             if (IsLocked(user!, state, now))
                 return new Outcome(SpoSignInStatus.LockedOut, user);
 
-            var next = NextStage(secondFactorRequired: false, needsPasswordChange: user!.MustChangePassword == true, enrollmentRequired: false);
-            if (next != SpoSignInStatus.Succeeded)
+            var verifiedExternal = externalKey is not null;
+            var factors = await secondFactors.DecideAsync(space, user!, verifiedExternal, false, cancellationToken).ConfigureAwait(false);
+            if (NextStage(factors.SecondFactorRequired, user!.MustChangePassword == true, factors.EnrollmentRequired) == SpoSignInStatus.Succeeded
+                && passwordToRehash is not null && string.Equals(user.PasswordHash, candidate.Hash, StringComparison.Ordinal))
             {
-                var purpose = next switch
-                {
-                    SpoSignInStatus.SecondFactorRequired => ChallengePurpose.SecondFactor,
-                    SpoSignInStatus.EnrollmentRequired => ChallengePurpose.Enrollment,
-                    _ => ChallengePurpose.PasswordChange,
-                };
-                var pending = await ChallengeStore.IssueAsync(space, user, purpose, now, cancellationToken).ConfigureAwait(false);
-                await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
-                return new Outcome(next, user, pending);
-            }
-
-            // The account checks and the credential recheck are under the user lock. Another successful rehash may already have upgraded this hash.
-            if (passwordToRehash is not null && string.Equals(user.PasswordHash, candidate.Hash, StringComparison.Ordinal))
-            {
-                var upgraded = await (passwordVerifier ?? realm.SignInPasswordVerifier).HashAsync(passwordToRehash, cancellationToken).ConfigureAwait(false);
+                var upgraded = await (passwordVerifier ?? realm.SignInPasswordVerifier).HashAsync(passwordToRehash.Password, cancellationToken,
+                    passwordToRehash.MemoryKiB, passwordToRehash.Passes).ConfigureAwait(false);
                 if (upgraded is { Status: PasswordHashStatus.Succeeded, Phc: { } replacement })
                     PrimaryFactors.PrepareRehash(user, replacement);
             }
-            MarkSuccess(space, user, state, now);
-            await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
-            return new Outcome(SpoSignInStatus.Succeeded, user);
+            return await ContinueAsync(space, user, state, factors, verifiedExternal, false, now, cancellationToken).ConfigureAwait(false);
         }, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<Outcome> ContinueAsync(ISpoObjectSpace space, SpoUser user, SpoUserState? state, SecondFactorService.Requirement factors,
+        bool verifiedExternal, bool verifiedAuthenticator, DateTime now, CancellationToken cancellationToken)
+    {
+        var next = NextStage(factors.SecondFactorRequired, user.MustChangePassword == true, factors.EnrollmentRequired);
+        if (next == SpoSignInStatus.Succeeded)
+        {
+            MarkSuccess(space, user, state);
+            await CommitRequiredAsync(space, cancellationToken).ConfigureAwait(false);
+            return new Outcome(next, user);
+        }
+
+        var purpose = next switch
+        {
+            SpoSignInStatus.SecondFactorRequired => ChallengePurpose.SecondFactor,
+            SpoSignInStatus.EnrollmentRequired => ChallengePurpose.Enrollment,
+            _ => ChallengePurpose.PasswordChange,
+        };
+        var pending = await ChallengeStore.IssueAsync(space, user, purpose, now, cancellationToken, verifiedAuthenticator, verifiedExternal).ConfigureAwait(false);
+        await CommitRequiredAsync(space, cancellationToken).ConfigureAwait(false);
+        return new Outcome(next, user, pending);
     }
 
     private async Task<SpoSignInResult> ToResultAsync(ISpoObjectSpace space, Guid? tenant, Outcome outcome, CancellationToken cancellationToken)
@@ -211,9 +254,10 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
         switch (outcome.Status)
         {
             case SpoSignInStatus.Failed:
-                return await FailAsync(space, cancellationToken, outcome.User).ConfigureAwait(false);
+                await AuditAsync(space, SpoAuditKind.SignInFailed, outcome.User, committed: false, cancellationToken).ConfigureAwait(false);
+                return outcome.Reason == SpoSignInFailureReason.None ? Failed : new(outcome.Status, failureReason: outcome.Reason);
             case SpoSignInStatus.LockedOut:
-                await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SignInFailed, outcome.User, cancellationToken).ConfigureAwait(false);
+                await AuditAsync(space, SpoAuditKind.SignInFailed, outcome.User, committed: true, cancellationToken).ConfigureAwait(false);
                 return Locked;
             case SpoSignInStatus.Succeeded:
                 var user = outcome.User!;
@@ -226,7 +270,9 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
                 {
                     return await FailAsync(space, cancellationToken, user).ConfigureAwait(false);
                 }
-                await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SignIn, user, cancellationToken).ConfigureAwait(false);
+                // The sign-in state is committed and the context issued: neither the stamp nor its event can turn the result into an exception.
+                await StampSignInAsync(space, user.Id, cancellationToken).ConfigureAwait(false);
+                await AuditAsync(space, SpoAuditKind.SignIn, user, committed: true, cancellationToken).ConfigureAwait(false);
                 return new(SpoSignInStatus.Succeeded, context);
             default:
                 return new(outcome.Status, pending: outcome.Pending);
@@ -235,8 +281,71 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
 
     private static async Task<SpoSignInResult> FailAsync(ISpoObjectSpace space, CancellationToken cancellationToken, SpoUser? user = null)
     {
-        await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SignInFailed, user, cancellationToken).ConfigureAwait(false);
+        await AuditAsync(space, SpoAuditKind.SignInFailed, user, committed: false, cancellationToken).ConfigureAwait(false);
         return Failed;
+    }
+
+    // Authentication events of the answer, not of a change: a failed write is best effort and never replaces the answer. Once something
+    // committed (committed: true) not even the caller's cancellation does, because the result is the only account of it.
+    private static async Task AuditAsync(ISpoObjectSpace space, SpoAuditKind kind, SpoUser? about, bool committed, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await space.Audit.WriteSecurityEventAsync(kind, about, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!committed)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // best effort by design, see above
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
+
+    // The sign-in time is taken when the context was issued: a refused context leaves it where it was.
+    private async Task StampSignInAsync(ISpoObjectSpace space, Guid userId, CancellationToken cancellationToken)
+    {
+        var now = Now();
+        try
+        {
+            await space.Query<SpoUserState>().Where(state => state.UserId == userId)
+                .ExecuteUpdateAsync(set => set.Set(state => state.LastSignInUtc, (DateTime?)now), cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // the committed sign-in stands; only its informational timestamp is lost
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
+
+    // A host Committing handler may exclude rows of this unit; a unit whose required rows were not written must not stand. Inside the
+    // unit's transaction a commit only writes, so the rows are read back from it rather than asked of the ObjectSpace's flags.
+    private static async Task CommitRequiredAsync(ISpoObjectSpace space, CancellationToken cancellationToken)
+    {
+        var states = new List<SpoUserState>();
+        var challenges = new List<SpoSecurityChallenge>();
+        foreach (var item in space.ModifiedObjects)
+            if (item is SpoUserState state)
+                states.Add(state);
+            else if (item is SpoSecurityChallenge challenge && space.IsNewObject(challenge))
+                challenges.Add(challenge);
+        await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var state in states)
+        {
+            var id = state.Id;
+            var stored = await space.Query<SpoUserState>().Where(row => row.Id == id)
+                .Select(row => new { row.FailedAttempts, row.LockedUntilUtc }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            if (stored is null || stored.FailedAttempts != state.FailedAttempts || stored.LockedUntilUtc != state.LockedUntilUtc)
+                throw SpoSecurityException.RowsExcluded();
+        }
+        foreach (var challenge in challenges)
+        {
+            var id = challenge.Id;
+            if (!await space.Query<SpoSecurityChallenge>().Where(row => row.Id == id).AnyAsync(cancellationToken).ConfigureAwait(false))
+                throw SpoSecurityException.RowsExcluded();
+        }
     }
 
     private Task<SpoUser?> RejectContinuationAsync(ISpoObjectSpace space, ChallengeStore.Pending pending, CancellationToken cancellationToken) =>
@@ -291,12 +400,11 @@ internal sealed class SignInService(SecurityService service, SecurityRealm realm
         return state;
     }
 
-    private static void MarkSuccess(ISpoObjectSpace space, SpoUser user, SpoUserState? state, DateTime now)
+    private static void MarkSuccess(ISpoObjectSpace space, SpoUser user, SpoUserState? state)
     {
         state ??= MakeState(space, user);
         state.FailedAttempts = 0;
         state.LockedUntilUtc = null;
-        state.LastSignInUtc = now;
     }
 
     private ISpoObjectSpace Open(Guid? tenant) =>

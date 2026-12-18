@@ -67,6 +67,8 @@ internal static class SecurityMessages
 
     internal static string SeedNeedsFactory => Get(nameof(SeedNeedsFactory));
 
+    internal static string RowsExcluded => Get(nameof(RowsExcluded));
+
     internal static string TraceRoleUnknown(string name) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(TraceRoleUnknown)), name);
 
@@ -128,4 +130,8 @@ internal static class SecurityMessages
     internal static string PasswordRequirementsNotMet => Get(nameof(PasswordRequirementsNotMet));
 
     internal static string PasswordServiceBusy => Get(nameof(PasswordServiceBusy));
+
+    internal static string MfaConfigurationInvalid => Get(nameof(MfaConfigurationInvalid));
+
+    internal static string MfaKeysRequired => Get(nameof(MfaKeysRequired));
 }

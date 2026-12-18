@@ -754,14 +754,17 @@ internal sealed partial class SpoObjectSpace
             || !IsSecurityAuditTrigger(TrackedOf(trigger).Info.Metadata))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, Core.Resources.CoreMessages.AuditAccessDenied(nameof(ISpoAudit.StageSecurityEvent)));
 
-        var subject = AuthenticationSubject(kind, about ?? trigger);
+        var subject = about ?? trigger;
+        AuthenticationSubject(kind, subject); // refuses a subject that is not a security object, at the staging call
         var events = stagedSecurityEvents ??= [];
-        if (events.Any(item => ReferenceEquals(item.Trigger, trigger) && item.Event.Kind == kind))
+        if (events.Any(item => ReferenceEquals(item.Trigger, trigger) && item.Kind == kind))
             return;
-        var correlation = block is null ? (Guid?)null : block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider);
-        events.Add((trigger, new AuditWriter.SecurityEvent(kind, subject.EntityId!.Value, subject.EntityName!, subject.EntityKey,
-            subject.CompanyId, kind.ToString(), correlation)));
+        // The subject is kept as an object: its key is read when the event is written, behind the statements of the save, so a
+        // key the database generates is the committed one.
+        events.Add(new StagedSecurityEvent(trigger, subject, kind));
     }
+
+    private readonly record struct StagedSecurityEvent(SPOLiteObject Trigger, SPOLiteObject Subject, SpoAuditKind Kind);
 
     private AuditCustomEntries.PendingCustom AuthenticationSubject(SpoAuditKind kind, SPOLiteObject? about)
     {
@@ -783,19 +786,19 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private async ValueTask CommitStagedSecurityEventsAsync(bool async, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written)
+    private async ValueTask WriteStagedSecurityEventsAsync(bool async, ISpoTransaction transaction, List<(Tracked Tracked, long? Version, SpoChangeOperation Operation)> written, CancellationToken ct)
     {
-        if (stagedSecurityEvents is not { } events)
+        if (stagedSecurityEvents is not { } events || connection is null)
             return;
-        stagedSecurityEvents = null;
-        foreach (var (trigger, entry) in events)
+        var correlation = block is null ? (Guid?)null : block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider);
+        foreach (var (trigger, about, kind) in events)
         {
             if (!written.Any(item => ReferenceEquals(item.Tracked.Entity, trigger)))
                 continue;
-            if (block is { } running)
-                (running.Top.CommittedSecurityEvents ??= []).Add(entry);
-            else if (connection is not null)
-                await AuditWriter.WriteSecurityEventAsync(async, model, connection, context, SystemReason, in entry).ConfigureAwait(false);
+            var subject = AuthenticationSubject(kind, about);
+            var entry = new AuditWriter.SecurityEvent(kind, subject.EntityId!.Value, subject.EntityName!, subject.EntityKey,
+                subject.CompanyId, kind.ToString(), correlation);
+            await AuditWriter.WriteSecurityEventInTransactionAsync(async, model, connection, transaction, context, SystemReason, entry, ct).ConfigureAwait(false);
         }
     }
 

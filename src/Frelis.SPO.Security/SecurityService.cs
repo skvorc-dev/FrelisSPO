@@ -85,6 +85,28 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         CancellationToken cancellationToken = default) =>
         CreateSignIn().CompletePasswordAsync(CheckTenant(tenantId), pending, newPassword, cancellationToken);
 
+    public Task<SpoAuthenticatorEnrollment> BeginTotpEnrollmentAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        CreateSignIn().BeginEnrollmentAsync(context, cancellationToken);
+
+    public Task<SpoAuthenticatorEnrollment> BeginRequiredTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().BeginEnrollmentAsync(CheckTenant(tenantId), pending, cancellationToken);
+
+    public Task<SpoSignInResult> ConfirmTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending, string code,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().CompleteSecondFactorAsync(CheckTenant(tenantId), pending, code, SignInService.FactorMethod.Enrollment, cancellationToken);
+
+    public Task<SpoSignInResult> CompleteWithTotpAsync(Guid? tenantId, SpoPendingHandle pending, string code,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().CompleteSecondFactorAsync(CheckTenant(tenantId), pending, code, SignInService.FactorMethod.Totp, cancellationToken);
+
+    public Task<SpoSignInResult> CompleteWithRecoveryCodeAsync(Guid? tenantId, SpoPendingHandle pending, string code,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().CompleteSecondFactorAsync(CheckTenant(tenantId), pending, code, SignInService.FactorMethod.Recovery, cancellationToken);
+
+    public Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        CreateSignIn().RegenerateRecoveryAsync(context, cancellationToken);
+
     private TimeProvider SignInClock => runtime?.Time ?? definition?.Options.TimeProvider ?? TimeProvider.System;
 
     private SignInService CreateSignIn() =>
@@ -360,6 +382,32 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         {
             return default;
         }
+    }
+
+    internal async ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken)
+    {
+        if (realm.IsExternal || factory is null || !Guid.TryParse(userId, out var userKey) || userKey == Guid.Empty)
+            return false;
+        Guid? tenant;
+        try
+        {
+            tenant = CheckTenant(tenantMode ? tenantId : null);
+        }
+        catch (SpoSecurityException)
+        {
+            return false;
+        }
+        var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
+        await using var space = factory.CreateSystemObjectSpace("security outcome status", scope);
+        // An administrator lock or a password lock that is still running: settling earlier work needs no execution context, and the
+        // lock keeps refusing every new one.
+        var account = await space.Query<SpoUser>().Where(user => user.Id == userKey && user.IsActive)
+            .Select(user => new { user.IsLocked }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (account is null)
+            return false;
+        return account.IsLocked == true
+            || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false),
+                SignInClock.GetUtcNow().UtcDateTime);
     }
 
     private async Task<Core.Model.SpoRemoteSealResult> SealRemoteBuiltInAsync(string userId, Guid? tenantId,

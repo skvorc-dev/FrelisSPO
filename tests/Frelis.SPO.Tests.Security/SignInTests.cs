@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Diagnostics;
@@ -34,10 +36,15 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         public void Dispose() => Factory.Dispose();
     }
 
-    private Setup Create(Clock clock, bool audit = false, RecordingTrace? trace = null, bool tenant = false, int passes = 3)
+    private Setup Create(Clock clock, bool audit = false, RecordingTrace? trace = null, bool tenant = false, int passes = 3, bool roles = false, int memoryKiB = 65_536)
     {
         var builder = new SpoModelBuilder().UseTimeProvider(clock)
-            .UseSecurity(SpoPasswordPolicy.Default, options => options.PasswordHashing(passes: passes, maxConcurrentPasswordHashes: 2));
+            .UseSecurity(SpoPasswordPolicy.Default, options =>
+            {
+                options.PasswordHashing(memoryKiB: memoryKiB, passes: passes, maxConcurrentPasswordHashes: 2);
+                if (roles)
+                    options.Roles(r => r.Add("Test.Clerk"));
+            });
         if (audit)
             builder.UseAudit(SpoAuditLevel.Security, options => options.NoSeals());
         if (trace is not null)
@@ -251,8 +258,25 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
             Assert.NotEqual(handle.Token, persisted.TokenHash);
         }
 
-        var attempts = await Task.WhenAll(publisher.Security.CompletePasswordChangeAsync(null, handle, NewPassword),
-            consumer.Security.CompletePasswordChangeAsync(null, new SpoPendingHandle(handle.Token), NewPassword));
+        // Both instances hold the unused challenge before either may go on to consume it: each stops when it derives the new hash,
+        // which happens after the challenge was found and before the unit that consumes it starts.
+        using var rendezvous = new Barrier(2);
+        var armed = true;
+        foreach (var instance in new[] { publisher, consumer })
+        {
+            var settings = instance.Realm.PasswordHashSettings;
+            instance.Realm.Passwords = new PasswordHasher(settings, derive: (password, salt, memory, passes, tag) =>
+            {
+                if (Volatile.Read(ref armed))
+                    Assert.True(rendezvous.SignalAndWait(TimeSpan.FromSeconds(30)));
+                var generator = new Argon2BytesGenerator();
+                generator.Init(new Argon2Parameters(memory, passes, 1, salt));
+                generator.GenerateBytes(password, tag);
+            });
+        }
+        var attempts = await Task.WhenAll(Task.Run(() => publisher.Security.CompletePasswordChangeAsync(null, handle, NewPassword)),
+            Task.Run(() => consumer.Security.CompletePasswordChangeAsync(null, new SpoPendingHandle(handle.Token), NewPassword)));
+        Volatile.Write(ref armed, false);
         Assert.Single(attempts, result => result.Status == SpoSignInStatus.Succeeded);
         Assert.Single(attempts, result => result.Status == SpoSignInStatus.Failed);
         Assert.Equal(SpoSignInStatus.Failed, (await consumer.Security.CompletePasswordChangeAsync(null, handle, NewPassword)).Status);
@@ -288,6 +312,236 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
             await manage.CommitChangesAsync();
         }
         Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasswordChangeAsync(null, stale, NewPassword)).Status);
+    }
+
+    // The audit tables are gone, so every audit write fails; nothing else about the database changes.
+    private void DropAuditTables()
+    {
+        foreach (var table in new[] { "spo_audit_read_key", "spo_audit_read", "spo_audit_seal", "spo_audit_value" })
+            try
+            {
+                Db.Execute($"DROP TABLE \"{table}\"");
+            }
+            catch (Exception)
+            {
+                // Not every audit configuration creates every table.
+            }
+        Db.Execute("DROP TABLE \"spo_audit\"");
+    }
+
+    /// <summary>Wraps a factory so a test can reach each system ObjectSpace a service creates, for example to add a Committing handler.</summary>
+    public class FactoryProbe : DispatchProxy
+    {
+        internal ISpoObjectSpaceFactory Inner { get; set; } = null!;
+
+        internal Action<ISpoObjectSpace>? OnSystemSpace { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            try
+            {
+                var result = targetMethod!.Invoke(Inner, args);
+                if (targetMethod.Name == nameof(ISpoObjectSpaceFactory.CreateSystemObjectSpace) && result is ISpoObjectSpace space)
+                    OnSystemSpace?.Invoke(space);
+                return result;
+            }
+            catch (TargetInvocationException failure)
+            {
+                ExceptionDispatchInfo.Capture(failure.InnerException!).Throw();
+                throw;
+            }
+        }
+    }
+
+    private static ISpoObjectSpaceFactory Probe(ISpoObjectSpaceFactory inner, Action<ISpoObjectSpace> onSystemSpace)
+    {
+        var probe = DispatchProxy.Create<ISpoObjectSpaceFactory, FactoryProbe>();
+        var typed = (FactoryProbe)(object)probe;
+        typed.Inner = inner;
+        typed.OnSystemSpace = onSystemSpace;
+        return probe;
+    }
+
+    private sealed class SkewClock(Clock inner) : TimeProvider
+    {
+        private int calls;
+
+        /// <summary>The call, counted from one, from which time runs ten minutes ahead; zero for never.</summary>
+        internal int JumpAt { get; set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            var number = Interlocked.Increment(ref calls);
+            return inner.GetUtcNow().AddMinutes(JumpAt != 0 && number >= JumpAt ? 10 : 0);
+        }
+    }
+
+    [ConformanceFact]
+    public async Task ATypedEventThatCannotBeWrittenRollsItsChangeBack()
+    {
+        using var setup = Create(new Clock(), audit: true);
+        var member = await FormUserAsync(setup);
+        DropAuditTables();
+        await using (var manage = setup.Open())
+        {
+            var user = Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(member.Id));
+            await setup.Users.LockAsync(manage, user);
+            await Assert.ThrowsAnyAsync<Exception>(() => manage.CommitChangesAsync());
+        }
+        await using var check = setup.Open();
+        Assert.NotEqual(true, Assert.IsType<SpoUser>(await check.GetObjectByKeyAsync<SpoUser>(member.Id)).IsLocked);
+    }
+
+    [ConformanceFact]
+    public async Task ASecuritySeedEventThatCannotBeWrittenLeavesTheRolesUnseeded()
+    {
+        using var setup = Create(new Clock(), audit: true, roles: true);
+        await using (var prepare = setup.Open())
+            await prepare.GetObjectByKeyAsync<SpoUser>(Guid.Empty);
+        DropAuditTables();
+        await Assert.ThrowsAnyAsync<Exception>(() => setup.Security.SeedRolesAsync(null));
+        await using var check = setup.Open();
+        Assert.Empty(check.Query<SpoRole>().ToList());
+    }
+
+    [ConformanceFact]
+    public async Task AFailedSignInEventKeepsTheCommittedSucceededAndLockedResults()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock, audit: true);
+        await FormUserAsync(setup);
+        var other = await FormUserAsync(setup, name: "other");
+        await using (var manage = setup.Open())
+        {
+            await setup.Users.LockAsync(manage, Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(other.Id)));
+            await manage.CommitChangesAsync();
+        }
+        DropAuditTables();
+
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, "other", InitialPassword)).Status);
+        for (var attempt = 0; attempt < SignInService.MaximumFailedAttempts; attempt++)
+            Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", "wrong password 999")).Status);
+    }
+
+    [ConformanceFact]
+    public async Task ARehashKeepsTheLargerMemoryCostOfTheStoredHash()
+    {
+        var clock = new Clock();
+        // The stored hash has more memory than the model asks for now, and fewer passes.
+        using var original = Create(clock, memoryKiB: 98_304);
+        var member = await FormUserAsync(original);
+
+        using var upgraded = Create(clock, passes: 4);
+        Assert.Equal(SpoSignInStatus.Succeeded, (await upgraded.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        await using var inspect = upgraded.Open();
+        Assert.Contains("m=98304,t=4,", inspect.GetObjectByKey<SpoUser>(member.Id)!.PasswordHash!, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public async Task ARefusedContextAfterAPasswordChangeDoesNotAdvanceTheLastSignIn()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        var member = await FormUserAsync(setup, mustChange: true);
+        var handle = Assert.IsType<SpoPendingHandle>((await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Pending);
+        var deactivated = false;
+        var factory = Probe(setup.Factory, space => space.Committed += (_, _) =>
+        {
+            if (deactivated)
+                return;
+            deactivated = true;
+            using var other = setup.Open();
+            setup.Users.DeactivateAsync(other, other.GetObjectByKey<SpoUser>(member.Id)!).GetAwaiter().GetResult();
+            other.CommitChanges();
+        });
+        var signIn = new SignInService((SecurityService)setup.Security, setup.Realm, factory, clock);
+
+        var result = await signIn.CompletePasswordAsync(null, handle, NewPassword, default);
+
+        Assert.Equal(SpoSignInStatus.Failed, result.Status);
+        await using var inspect = setup.Open();
+        var state = inspect.Query<SpoUserState>().Where(item => item.UserId == member.Id).ToList();
+        Assert.All(state, item => Assert.Null(item.LastSignInUtc));
+    }
+
+    [ConformanceFact]
+    public async Task APasswordChangeIsRefusedWhenTheContinuationExpiresDuringTheUnit()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        await FormUserAsync(setup, mustChange: true);
+        var handle = Assert.IsType<SpoPendingHandle>((await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Pending);
+        // Calls of the service's own clock: 1 finds the continuation, 2 starts the unit, 3 is the moment the challenge changes.
+        var skewed = new SkewClock(clock) { JumpAt = 3 };
+        var signIn = new SignInService((SecurityService)setup.Security, setup.Realm, setup.Factory, skewed);
+
+        Assert.Equal(SpoSignInStatus.Failed, (await signIn.CompletePasswordAsync(null, handle, NewPassword, default)).Status);
+
+        await using var inspect = setup.Open();
+        Assert.Null(inspect.Query<SpoSecurityChallenge>().Single().UsedUtc);
+    }
+
+    [ConformanceFact]
+    public async Task ATemporaryPasswordLockStillAllowsTheStatusOnlyOutcomeLookup()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        var member = await FormUserAsync(setup);
+        var key = member.Id.ToString("D");
+        Assert.False(await setup.Realm.CanReadLockedOutcomeAsync(key, null, default));
+        for (var attempt = 0; attempt < SignInService.MaximumFailedAttempts; attempt++)
+            await setup.Security.SignInWithPasswordAsync(null, "member", "wrong password 999");
+
+        Assert.True(await setup.Realm.CanReadLockedOutcomeAsync(key, null, default));
+        clock.Advance(TimeSpan.FromMinutes(16));
+        Assert.False(await setup.Realm.CanReadLockedOutcomeAsync(key, null, default));
+    }
+
+    [ConformanceFact]
+    public async Task DeletingAUserRemovesItsSignInStateAndChallenges()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        var member = await FormUserAsync(setup, mustChange: true);
+        Assert.Equal(SpoSignInStatus.PasswordChangeRequired, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", "wrong password 999")).Status);
+        await using (var check = setup.Open())
+        {
+            Assert.Single(check.Query<SpoUserState>().ToList());
+            Assert.Single(check.Query<SpoSecurityChallenge>().ToList());
+        }
+
+        await using (var manage = setup.Open())
+        {
+            manage.Delete(manage.GetObjectByKey<SpoUser>(member.Id)!);
+            await manage.CommitChangesAsync();
+        }
+
+        await using var inspect = setup.Open();
+        Assert.Empty(inspect.Query<SpoUser>().ToList());
+        Assert.Empty(inspect.Query<SpoUserState>().ToList());
+        Assert.Empty(inspect.Query<SpoSecurityChallenge>().ToList());
+    }
+
+    [ConformanceFact]
+    public async Task ACommittingHandlerThatKeepsSecurityRowsBackFailsTheSignIn()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        await FormUserAsync(setup);
+        var factory = Probe(setup.Factory, space => space.Committing += (_, args) =>
+        {
+            foreach (var row in args.Pending.OfType<SpoUserState>().ToArray())
+                args.Exclude(row);
+        });
+        var signIn = new SignInService((SecurityService)setup.Security, setup.Realm, factory, clock);
+
+        var failure = await Assert.ThrowsAsync<SpoSecurityException>(() => signIn.PasswordAsync(null, "member", InitialPassword, default));
+
+        Assert.Equal(SpoSecurityException.ServiceMisuse, failure.Code);
+        await using var inspect = setup.Open();
+        Assert.Empty(inspect.Query<SpoUserState>().ToList());
     }
 
     [ConformanceFact]

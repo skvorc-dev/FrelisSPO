@@ -222,3 +222,29 @@ Frelis.SPO.Security.SpoSignInStatus.LockedOut = 1 -> Frelis.SPO.Security.SpoSign
 Frelis.SPO.Security.SpoSignInStatus.PasswordChangeRequired = 3 -> Frelis.SPO.Security.SpoSignInStatus
 Frelis.SPO.Security.SpoSignInStatus.SecondFactorRequired = 2 -> Frelis.SPO.Security.SpoSignInStatus
 Frelis.SPO.Security.SpoSignInStatus.Succeeded = 5 -> Frelis.SPO.Security.SpoSignInStatus
+Frelis.SPO.Security.ISpoSecurity.BeginRequiredTotpEnrollmentAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoAuthenticatorEnrollment!>!
+Frelis.SPO.Security.ISpoSecurity.BeginTotpEnrollmentAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoAuthenticatorEnrollment!>!
+Frelis.SPO.Security.ISpoSecurity.CompleteWithRecoveryCodeAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.CompleteWithTotpAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.ConfirmTotpEnrollmentAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.RegenerateRecoveryCodesAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+Frelis.SPO.Security.SpoAuthenticatorEnrollment
+Frelis.SPO.Security.SpoAuthenticatorEnrollment.ExpiresUtc.get -> System.DateTime
+Frelis.SPO.Security.SpoAuthenticatorEnrollment.Pending.get -> Frelis.SPO.Security.SpoPendingHandle!
+Frelis.SPO.Security.SpoAuthenticatorEnrollment.Secret.get -> string!
+Frelis.SPO.Security.SpoExternalLoginMfa
+Frelis.SPO.Security.SpoExternalLoginMfa.Never = 1 -> Frelis.SPO.Security.SpoExternalLoginMfa
+Frelis.SPO.Security.SpoExternalLoginMfa.TenantChooses = 0 -> Frelis.SPO.Security.SpoExternalLoginMfa
+Frelis.SPO.Security.SpoMfaRequirement
+Frelis.SPO.Security.SpoMfaRequirement.Off = 0 -> Frelis.SPO.Security.SpoMfaRequirement
+Frelis.SPO.Security.SpoMfaRequirement.Optional = 1 -> Frelis.SPO.Security.SpoMfaRequirement
+Frelis.SPO.Security.SpoMfaRequirement.Required = 3 -> Frelis.SPO.Security.SpoMfaRequirement
+Frelis.SPO.Security.SpoMfaRequirement.RequiredForAdmins = 2 -> Frelis.SPO.Security.SpoMfaRequirement
+Frelis.SPO.Security.SpoSecurityOptions.ExternalLoginMfa(Frelis.SPO.Security.SpoExternalLoginMfa mode) -> Frelis.SPO.Security.SpoSecurityOptions!
+Frelis.SPO.Security.SpoSecurityOptions.RequireMfa(Frelis.SPO.Security.SpoMfaRequirement requirement) -> Frelis.SPO.Security.SpoSecurityOptions!
+Frelis.SPO.Security.SpoSignInFailureReason
+Frelis.SPO.Security.SpoSignInFailureReason.KeyUnavailable = 1 -> Frelis.SPO.Security.SpoSignInFailureReason
+Frelis.SPO.Security.SpoSignInFailureReason.None = 0 -> Frelis.SPO.Security.SpoSignInFailureReason
+Frelis.SPO.Security.SpoSignInResult.FailureReason.get -> Frelis.SPO.Security.SpoSignInFailureReason
+const Frelis.SPO.Security.SpoSecurityException.MfaConfigurationInvalid = "SPO1378" -> string!
+const Frelis.SPO.Security.SpoSecurityException.MfaKeysRequired = "SPO1379" -> string!

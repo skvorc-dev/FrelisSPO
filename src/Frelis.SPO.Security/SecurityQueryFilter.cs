@@ -41,7 +41,8 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
     internal static bool IsSecurityClass(EntityMetadata type) => SecurityIds.Contains(type.Id.Value) || type.Hierarchy?.ParentId.Value == UserId;
 
     internal static bool IsSignInState(EntityMetadata type) =>
-        type.Id == SpoUserState.SpoMetadata.Id || type.Id == SpoSecurityChallenge.SpoMetadata.Id;
+        type.Id == SpoUserState.SpoMetadata.Id || type.Id == SpoSecurityChallenge.SpoMetadata.Id
+        || type.Id == SpoLoginState.SpoMetadata.Id || type.Id == SpoRecoveryCode.SpoMetadata.Id;
 
     /// <inheritdoc />
     /// <remarks>Without the ObjectSpace there is nothing to read the permissions from: constant false.</remarks>

@@ -7,14 +7,14 @@ namespace Frelis.SPO.Security;
 internal static class ChallengeStore
 {
     internal const int MaximumAttempts = 5;
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
     private const int TokenSize = 32;
 
-    internal sealed record Pending(Guid Id, Guid UserId, Guid Stamp, int FailedAttempts);
+    internal sealed record Pending(Guid Id, Guid UserId, Guid Stamp, int FailedAttempts, bool? SecondFactorSatisfied, bool? VerifiedExternal, DateTime ExpiresUtc);
 
     // Called with this user's row locked. One outstanding challenge per purpose keeps the live set bounded.
     internal static async Task<SpoPendingHandle> IssueAsync(ISpoObjectSpace space, SpoUser user, ChallengePurpose purpose, DateTime now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool secondFactorSatisfied = false, bool verifiedExternal = false, DateTime? deadline = null)
     {
         await space.Query<SpoSecurityChallenge>()
             .Where(item => item.UserId == user.Id && (item.Purpose == purpose || item.ExpiresUtc <= now || item.UsedUtc != null))
@@ -25,8 +25,12 @@ internal static class ChallengeStore
         entry.User = user;
         entry.SecurityStamp = user.SecurityStamp;
         entry.Purpose = purpose;
-        entry.ExpiresUtc = now.Add(Lifetime);
+        entry.ExpiresUtc = deadline is { } limit && limit < now.Add(Lifetime) ? limit : now.Add(Lifetime);
         entry.TokenHash = token.Hash;
+        if (secondFactorSatisfied)
+            entry.SecondFactorSatisfied = true;
+        if (verifiedExternal)
+            entry.VerifiedExternal = true;
         return new(token.Text);
     }
 
@@ -38,7 +42,7 @@ internal static class ChallengeStore
         return await space.Query<SpoSecurityChallenge>()
             .Where(entry => entry.TokenHash == hash && entry.Purpose == purpose && entry.UsedUtc == null
                 && entry.ExpiresUtc > now && entry.FailedAttempts < MaximumAttempts)
-            .Select(entry => new Pending(entry.Id, entry.UserId, entry.SecurityStamp, entry.FailedAttempts))
+            .Select(entry => new Pending(entry.Id, entry.UserId, entry.SecurityStamp, entry.FailedAttempts, entry.SecondFactorSatisfied, entry.VerifiedExternal, entry.ExpiresUtc))
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -46,7 +50,7 @@ internal static class ChallengeStore
         space.Query<SpoSecurityChallenge>()
             .Where(entry => entry.Id == pending.Id && entry.SecurityStamp == pending.Stamp && entry.UsedUtc == null
                 && entry.ExpiresUtc > now && entry.FailedAttempts < MaximumAttempts)
-            .Select(entry => new Pending(entry.Id, entry.UserId, entry.SecurityStamp, entry.FailedAttempts))
+            .Select(entry => new Pending(entry.Id, entry.UserId, entry.SecurityStamp, entry.FailedAttempts, entry.SecondFactorSatisfied, entry.VerifiedExternal, entry.ExpiresUtc))
             .FirstOrDefaultAsync(cancellationToken);
 
     internal static async Task<bool> UseAsync(ISpoObjectSpace space, Pending pending, DateTime now, CancellationToken cancellationToken) =>

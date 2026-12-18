@@ -19,7 +19,7 @@ internal sealed partial class SpoObjectSpace
         public List<Action<List<Exception>>>? MergeNotes;
         public bool DeferReferenceCollectionMoves;
         public int? CommitMarker;
-        public List<(SPOLiteObject Trigger, Audit.AuditWriter.SecurityEvent Event)>? StagedSecurityEvents;
+        public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
     }
 
@@ -115,7 +115,7 @@ internal sealed partial class SpoObjectSpace
     }
 
     // Authentication audit events are allocated only when a security hook actually stages one.
-    private List<(SPOLiteObject Trigger, Audit.AuditWriter.SecurityEvent Event)>? stagedSecurityEvents
+    private List<StagedSecurityEvent>? stagedSecurityEvents
     {
         get => rare?.StagedSecurityEvents;
         set

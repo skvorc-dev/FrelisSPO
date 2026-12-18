@@ -47,6 +47,31 @@ public interface ISpoSecurity
         CancellationToken cancellationToken = default) =>
         Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
 
+    /// <summary>Starts authenticator enrollment for the signed-in user of this context.</summary>
+    Task<SpoAuthenticatorEnrollment> BeginTotpEnrollmentAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoAuthenticatorEnrollment>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Starts authenticator enrollment after sign-in requires it.</summary>
+    Task<SpoAuthenticatorEnrollment> BeginRequiredTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending,
+        CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoAuthenticatorEnrollment>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Confirms enrollment by accepting the first authenticator code and continues sign-in.</summary>
+    Task<SpoSignInResult> ConfirmTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Verifies an authenticator code for a pending second factor.</summary>
+    Task<SpoSignInResult> CompleteWithTotpAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Consumes a recovery code for a pending second factor.</summary>
+    Task<SpoSignInResult> CompleteWithRecoveryCodeAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Replaces all recovery codes for the signed-in user. Keep the returned codes private.</summary>
+    Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<IReadOnlyList<string>>(SpoSecurityException.WrongMode(external: true));
+
     /// <summary>Seeds the roles defined in code (<see cref="SpoSecurityOptions.Roles"/>) into one tenant (card P1.F14.3, D-89).</summary>
     /// <param name="tenantId">The tenant; null without tenant mode. In tenant mode it is required, and the empty key is refused (<see cref="SpoSecurityException.IdentityInvalid"/>).</param>
     /// <param name="cancellationToken">Cancels the call before the write transaction commits.</param>

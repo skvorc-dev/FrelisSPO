@@ -34,6 +34,30 @@ internal partial class SpoSecuritySettings : SPOBaseObject
 
     [SpoField(7)] public bool? PasswordRequireSymbol { get => field; set => SetPropertyValue(nameof(PasswordRequireSymbol), ref field, value); }
 
+    [SpoField(8)] public SpoMfaRequirement? MfaRequirement { get => field; set => SetPropertyValue(nameof(MfaRequirement), ref field, value); }
+
+    [SpoField(9)] public bool? ExternalLoginSatisfiesMfa { get => field; set => SetPropertyValue(nameof(ExternalLoginSatisfiesMfa), ref field, value); }
+
+    private bool CheckMfa(SpoSavingContext save)
+    {
+        if (PasswordSettings.RealmOf(save.Space) is not { } realm)
+            return true;
+        var configured = MfaRequirement ?? realm.MfaRequirement;
+        if (!Enum.IsDefined(configured) || configured < realm.MfaRequirement
+            || (ExternalLoginSatisfiesMfa == true && realm.ExternalMfaMode == SpoExternalLoginMfa.Never)
+            || (realm.IsExternal && (MfaRequirement is not null || ExternalLoginSatisfiesMfa is not null)))
+        {
+            save.Reject(SpoSecurityException.MfaConfigurationInvalid, SecurityMessages.MfaConfigurationInvalid);
+            return false;
+        }
+        if (configured != SpoMfaRequirement.Off && save.Space is not Frelis.SPO.Core.ObjectSpace.SpoObjectSpace { TenantKeyChain: not null })
+        {
+            save.Reject(SpoSecurityException.MfaKeysRequired, SecurityMessages.MfaKeysRequired);
+            return false;
+        }
+        return true;
+    }
+
     private bool CheckPasswordPolicy(SpoSavingContext save)
     {
         var floor = PasswordSettings.RealmOf(save.Space)?.PasswordPolicy ?? SpoPasswordPolicy.Default;
@@ -48,7 +72,7 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     {
         ArgumentNullException.ThrowIfNull(save);
         RoleRules.CheckTenantRow(save, Tenant, nameof(Tenant));
-        if (CheckPasswordPolicy(save))
+        if (CheckPasswordPolicy(save) & CheckMfa(save))
             SecurityVersions.Raise(save.Space, save.ExecutionContext);
     }
 
@@ -57,7 +81,7 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     {
         ArgumentNullException.ThrowIfNull(save);
         RoleRules.CheckTenantRow(save, Tenant, nameof(Tenant));
-        if (CheckPasswordPolicy(save))
+        if (CheckPasswordPolicy(save) & CheckMfa(save))
             await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
     }
 
