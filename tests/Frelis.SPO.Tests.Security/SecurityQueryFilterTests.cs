@@ -616,7 +616,7 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             var fieldAccess = new SecurityFieldAccess(realm);
             var queryFilter = new SecurityQueryFilter(realm);
             var challengeType = SpoSecurityChallenge.SpoMetadata;
-            foreach (var name in new[] { nameof(SpoSecurityChallenge.TokenHash), nameof(SpoSecurityChallenge.SecurityStamp) })
+            foreach (var name in new[] { nameof(SpoSecurityChallenge.TokenHash), nameof(SpoSecurityChallenge.SecurityStamp), nameof(SpoSecurityChallenge.PasskeyOptionsJson), nameof(SpoSecurityChallenge.SourceBucketHash) })
             {
                 var field = challengeType.Properties.Single(p => p.ClrName == name);
                 Assert.True(field.ExportExclude);
@@ -629,6 +629,7 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             {
                 (SpoLoginState.SpoMetadata, new[] { nameof(SpoLoginState.KeyId), nameof(SpoLoginState.EncryptedSecret), nameof(SpoLoginState.EnrollmentStamp) }),
                 (SpoRecoveryCode.SpoMetadata, new[] { nameof(SpoRecoveryCode.KeyId), nameof(SpoRecoveryCode.Digest) }),
+                (SpoPasskey.SpoMetadata, new[] { nameof(SpoPasskey.CredentialDigest), nameof(SpoPasskey.CredentialId), nameof(SpoPasskey.PublicKey) }),
             })
             {
                 Assert.False(queryFilter.GrantsRead(type, space.Context, space));

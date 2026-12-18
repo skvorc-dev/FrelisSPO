@@ -14,10 +14,35 @@ Frelis supplies the PHC parser, cost limits, concurrency controls and password p
 
 Licences were read from the `.nuspec` of each package on nuget.org. Versions are the ones in the project files;
 the `SQLitePCLRaw.*` packages are transitive through `Microsoft.Data.Sqlite` and are listed with the version
-restored into the build.
+restored into the build. The optional Security package includes its exact runtime dependency versions from its lock file. The declared MIT and ISC licenses of those dependencies were checked for additional usage restrictions; none were found.
 
 | Package | Version | Licence (SPDX) | Use |
 |---------|---------|----------------|-----|
+| `Fido2` | 4.3.3 | MIT | runtime (optional Security package, WebAuthn verification) |
+| `Fido2.Models` | 4.3.3 | MIT | runtime (transitive through Fido2) |
+| `NSec.Cryptography` | 26.4.0 | MIT | runtime (Security minimum for a patched native cryptography dependency) |
+| `libsodium` | 1.0.22 | ISC | runtime (transitive native library through NSec.Cryptography) |
+| `System.Formats.Cbor` | 9.0.24 | MIT | runtime (transitive through Fido2) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.16 | MIT | runtime (optional Security package) |
+| `Microsoft.NET.ILLink.Tasks` | 10.0.16 | MIT | build only (Security trimming analyzer) |
+| `Microsoft.Bcl.Memory` | 9.0.14 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Bcl.TimeProvider` | 8.0.1 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Configuration.Binder` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Diagnostics` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Diagnostics.Abstractions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Http` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Logging` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Options` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Options.ConfigurationExtensions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Primitives` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.Abstractions` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.JsonWebTokens` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.Logging` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.Tokens` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Configuration` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Configuration.Abstractions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.DependencyInjection` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Logging.Abstractions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
 | `Microsoft.Data.Sqlite` | 10.0.14 | MIT | runtime (SQLite provider) |
 | `SQLitePCLRaw.bundle_e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
 | `SQLitePCLRaw.core` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
@@ -77,7 +102,10 @@ restored into the build.
 | `Dapper` | 2.1.89 | Apache-2.0 | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
 | `Microsoft.EntityFrameworkCore.Sqlite` | 10.0.16 (documentation tests and main benchmarks), 10.0.15 (comparison benchmarks) | MIT | documentation snippet tests and benchmarks only |
 
-## Source reviewed for future work
+See the [security dependency review](docs/architecture/security-dependencies.md) for the passkey verifier
+review and its transitive dependency graph.
+
+## Planned source ports
 
 Prepared for the SQL Server provider (the map of every piece is
 [docs/architecture/sql-server-port-map.md](docs/architecture/sql-server-port-map.md)):

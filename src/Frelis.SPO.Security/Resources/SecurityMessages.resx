@@ -250,4 +250,12 @@
     <value>Authenticators and recovery codes require a tenant key provider.</value>
     <comment>Error codes: SPO1379</comment>
   </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Passkeys require a valid relying-party DNS name and exact HTTPS origins (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>There are too many active passkey sign-in requests for this tenant (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
+  </data>
 </root>

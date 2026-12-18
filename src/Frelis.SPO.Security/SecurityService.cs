@@ -64,7 +64,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
             // Unknown, inactive and stale all end in one answer, and the stamp is compared in fixed time.
             if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp)
-                || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
+                || SignInService.IsTemporarilyLocked(
+                    await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
                 throw SpoSecurityException.ContextDenied();
             allowed = [.. await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false)];
         }
@@ -106,6 +107,26 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
 
     public Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         CreateSignIn().RegenerateRecoveryAsync(context, cancellationToken);
+
+    public Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        CreateSignIn().BeginPasskeyRegistrationAsync(context, cancellationToken);
+
+    public Task<SpoPasskeyRequest> BeginRequiredPasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
+        CreateSignIn().BeginRequiredPasskeyRegistrationAsync(CheckTenant(tenantId), pending, cancellationToken);
+
+    public Task<SpoSignInResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().CompletePasskeyRegistrationAsync(CheckTenant(tenantId), pending, responseJson, cancellationToken);
+
+    public Task<SpoPasskeyRequest> BeginPasskeySignInAsync(Guid? tenantId, string sourceKey, CancellationToken cancellationToken = default) =>
+        CreateSignIn().BeginPasskeySignInAsync(CheckTenant(tenantId), sourceKey, cancellationToken);
+
+    public Task<SpoPasskeyRequest> BeginPasskeySecondFactorAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
+        CreateSignIn().BeginPasskeySecondFactorAsync(CheckTenant(tenantId), pending, cancellationToken);
+
+    public Task<SpoSignInResult> CompletePasskeySignInAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson,
+        CancellationToken cancellationToken = default) =>
+        CreateSignIn().CompletePasskeySignInAsync(CheckTenant(tenantId), pending, responseJson, cancellationToken);
 
     private TimeProvider SignInClock => runtime?.Time ?? definition?.Options.TimeProvider ?? TimeProvider.System;
 

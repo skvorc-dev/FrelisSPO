@@ -16,7 +16,7 @@ namespace Frelis.SPO.Security;
 /// </remarks>
 internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> codeRoles, IReadOnlyList<CodeProtectedField> codeProtectedFields,
     TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings, SpoPasswordLogin? passwordLoginMode,
-    SpoMfaRequirement? mfaRequirement, SpoExternalLoginMfa? externalMfa) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
+    SpoMfaRequirement? mfaRequirement, SpoExternalLoginMfa? externalMfa, PasskeyOptions? passkeys, bool removePasswordOnPasskey) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
 {
     private const int AccessRead = 1;
     private const int AccessCreate = 2;
@@ -42,6 +42,9 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
     internal SpoMfaRequirement MfaRequirement { get; } = mfaRequirement ?? SpoMfaRequirement.Off;
 
     internal SpoExternalLoginMfa ExternalMfaMode { get; } = externalMfa ?? SpoExternalLoginMfa.TenantChooses;
+
+    internal PasskeyOptions? Passkeys { get; } = passkeys;
+    internal bool RemovePasswordOnPasskey { get; } = removePasswordOnPasskey;
 
     public bool ConfigureSecurityKeys(bool hasTenantKeyProvider)
     {

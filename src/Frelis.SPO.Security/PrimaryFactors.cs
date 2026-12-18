@@ -80,6 +80,28 @@ internal static class PrimaryFactors
         return stored.Any(id => !removed.Contains(id));
     }
 
+    private static async ValueTask<bool> HasPasskeyAsync(ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
+    {
+        if (PasswordSettings.RealmOf(space)?.Passkeys is null)
+            return false;
+        HashSet<Guid> removed = [];
+        foreach (var passkey in space.ModifiedObjects.OfType<SpoPasskey>())
+        {
+            if (passkey.UserId != user.Id)
+                continue;
+            if (space.IsObjectToDelete(passkey))
+                removed.Add(passkey.Id);
+            else if (space.IsNewObject(passkey))
+                return true;
+        }
+        if (space.IsNewObject(user))
+            return false;
+        using var elevated = PackageReads.Elevate(space);
+        var stored = await RuleData.ListAsync(space.Query<SpoPasskey>().Where(row => row.UserId == user.Id).Select(row => row.Id),
+            async, cancellationToken).ConfigureAwait(false);
+        return stored.Any(id => !removed.Contains(id));
+    }
+
     internal static async ValueTask CheckSaved(SpoSavingContext save, SpoUser user, bool async)
     {
         if (PasswordSettings.RealmOf(save.Space) is not { IsExternal: false } realm || save.Space.IsObjectToDelete(user))
@@ -108,7 +130,7 @@ internal static class PrimaryFactors
         var hasExternal = await HasExternalAsync(save.Space, user, async, save.CancellationToken).ConfigureAwait(false);
         if (hash is not null && hasExternal && realm.PasswordLoginMode == SpoPasswordLogin.DisabledWhenExternalLinked)
             save.Reject(SpoSecurityException.PasswordLoginUnavailable, SecurityMessages.PasswordLoginUnavailable);
-        else if (hash is null && !hasExternal)
+        else if (hash is null && !hasExternal && !await HasPasskeyAsync(save.Space, user, async, save.CancellationToken).ConfigureAwait(false))
             save.Reject(SpoSecurityException.PrimaryFactorRequired, SecurityMessages.PrimaryFactorRequired);
     }
 
@@ -123,7 +145,8 @@ internal static class PrimaryFactors
             if (PasswordSettings.IsValidCredential(realm, hash))
                 return;
         }
-        if (!await HasExternalAsync(delete.Space, user, async, delete.CancellationToken).ConfigureAwait(false))
+        if (!await HasExternalAsync(delete.Space, user, async, delete.CancellationToken).ConfigureAwait(false)
+            && !await HasPasskeyAsync(delete.Space, user, async, delete.CancellationToken).ConfigureAwait(false))
             delete.Reject(SpoSecurityException.PrimaryFactorRequired, SecurityMessages.PrimaryFactorRequired);
     }
 

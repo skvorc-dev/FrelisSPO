@@ -61,6 +61,7 @@
     "user_administration": "tested",
     "password_external_signin": "tested",
     "authenticator_recovery": "tested",
+    "passkey_sign_in": "tested",
     "users_roles_login": "planned",
     "files_images": "tested",
     "list_helpers": "tested",
@@ -254,6 +255,9 @@
     "authenticator_recovery": [
       "TotpTests verifies the SHA-1 vectors and replay window, and RecoveryCodeTests verifies normalization, key binding and authenticated secret encryption.",
       "SecondFactorTests covers SQLite enrollment with a fixed deadline, role and tenant policy, key outage, lockout, per-code salted Argon2id recovery verifiers, recovery races and credential redaction. SecurityQueryFilterTests verifies administrator-only MFA settings and export, audit and read exclusions for factor state. Live PostgreSQL and SQL Server are left to the provider gate."
+    ],
+    "passkey_sign_in": [
+      "PasskeyTests covers WebAuthn registration, discoverable and second-factor sign-in, parser refusal, lockout and required password replacement, source and tenant challenge limits, clone detection, concurrent consumption and audit redaction on SQLite. SecurityQueryFilterTests covers credential and challenge metadata read and export or audit exclusions. The PostgreSQL and SQL Server conformance wrappers are left to the live provider gate."
     ],
     "password_external_signin": [
       "SignInTests covers password and external identity sign-in, lockout, concurrency, continuation expiry, tenant isolation, stamp-preserving credential upgrades and redacted failure audit events on SQLite. SecurityQueryFilterTests pins the internal sign-in state read grants and exclusions. Live PostgreSQL and SQL Server are left to the provider gate."

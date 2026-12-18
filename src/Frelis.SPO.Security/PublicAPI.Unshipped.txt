@@ -248,3 +248,16 @@ Frelis.SPO.Security.SpoSignInFailureReason.None = 0 -> Frelis.SPO.Security.SpoSi
 Frelis.SPO.Security.SpoSignInResult.FailureReason.get -> Frelis.SPO.Security.SpoSignInFailureReason
 const Frelis.SPO.Security.SpoSecurityException.MfaConfigurationInvalid = "SPO1378" -> string!
 const Frelis.SPO.Security.SpoSecurityException.MfaKeysRequired = "SPO1379" -> string!
+Frelis.SPO.Security.ISpoSecurity.BeginPasskeyRegistrationAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
+Frelis.SPO.Security.ISpoSecurity.BeginPasskeySecondFactorAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
+Frelis.SPO.Security.ISpoSecurity.BeginPasskeySignInAsync(System.Guid? tenantId, string! sourceKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
+Frelis.SPO.Security.ISpoSecurity.BeginRequiredPasskeyRegistrationAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
+Frelis.SPO.Security.ISpoSecurity.CompletePasskeyRegistrationAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! responseJson, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.CompletePasskeySignInAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! responseJson, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.SpoPasskeyRequest
+Frelis.SPO.Security.SpoPasskeyRequest.OptionsJson.get -> string!
+Frelis.SPO.Security.SpoPasskeyRequest.Pending.get -> Frelis.SPO.Security.SpoPendingHandle!
+Frelis.SPO.Security.SpoSecurityOptions.Passkeys(string! relyingPartyId, params string![]! origins) -> Frelis.SPO.Security.SpoSecurityOptions!
+Frelis.SPO.Security.SpoSecurityOptions.RemovePasswordOnPasskey() -> Frelis.SPO.Security.SpoSecurityOptions!
+const Frelis.SPO.Security.SpoSecurityException.PasskeyChallengesFull = "SPO1424" -> string!
+const Frelis.SPO.Security.SpoSecurityException.PasskeyConfigurationInvalid = "SPO1423" -> string!

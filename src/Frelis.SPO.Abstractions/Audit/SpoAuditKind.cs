@@ -138,4 +138,10 @@ public enum SpoAuditKind
 
     /// <summary>A user's authenticator enrollment was confirmed.</summary>
     MfaEnrolled = 44,
+
+    /// <summary>A WebAuthn credential was registered for a built-in user.</summary>
+    PasskeyRegistered = 45,
+
+    /// <summary>A verified WebAuthn signature did not advance a supported signature counter.</summary>
+    PasskeyCloneSuspected = 46,
 }

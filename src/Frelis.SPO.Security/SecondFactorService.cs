@@ -32,7 +32,8 @@ internal sealed class SecondFactorService(SecurityRealm realm)
 
         var enrolled = await space.Query<SpoLoginState>().Where(row => row.UserId == user.Id && row.ConfirmedUtc != null)
             .AnyAsync(ct).ConfigureAwait(false);
-        if (enrolled)
+        if (enrolled || (realm.Passkeys is not null && await space.Query<SpoPasskey>().Where(row => row.UserId == user.Id)
+                .AnyAsync(ct).ConfigureAwait(false)))
             return new(true, false);
         var required = policy.Requirement == SpoMfaRequirement.Required
             || (policy.Requirement == SpoMfaRequirement.RequiredForAdmins && await IsAdministratorAsync(space, user.Id, ct).ConfigureAwait(false));
@@ -73,7 +74,7 @@ internal sealed class SecondFactorService(SecurityRealm realm)
         state.EnrollmentExpiresUtc = deadline is { } limit && limit < expiry ? limit : expiry;
         state.LastAcceptedStep = null;
         var pending = await ChallengeStore.IssueAsync(space, user, ChallengePurpose.Enrollment, now, ct,
-            secondFactorSatisfied, verifiedExternal, state.EnrollmentExpiresUtc).ConfigureAwait(false);
+            secondFactorSatisfied, verifiedExternal, deadline: state.EnrollmentExpiresUtc).ConfigureAwait(false);
         return new(setup, state.EnrollmentExpiresUtc, pending);
     }
 

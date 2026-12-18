@@ -47,3 +47,5 @@ The schema update in `spo.security` adds `spo_login_state` and `spo_recovery_cod
 nullable tenant policy and continuation columns. The tenant key chain creates the wrapped
 security purpose key when enrollment first needs it. The audit trail records enrollment,
 recovery-code regeneration and recovery-code use without credential values.
+
+See [passkeys](passkeys.md) for a WebAuthn factor and discoverable sign-in.

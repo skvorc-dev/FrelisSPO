@@ -113,6 +113,18 @@ public sealed class SpoSecurityException : Exception
 
     internal static SpoSecurityException MfaConfiguration() => new(MfaConfigurationInvalid, SecurityMessages.MfaConfigurationInvalid);
 
+    /// <summary>Passkeys require a relying party and valid HTTPS origins.</summary>
+    public const string PasskeyConfigurationInvalid = "SPO1423";
+
+    /// <summary>The tenant has reached the limit of active discoverable passkey challenges.</summary>
+    public const string PasskeyChallengesFull = "SPO1424";
+
+    internal static SpoSecurityException PasskeyConfiguration() =>
+        new(PasskeyConfigurationInvalid, SecurityMessages.PasskeyConfigurationInvalid);
+
+    internal static SpoSecurityException PasskeyBusy() =>
+        new(PasskeyChallengesFull, SecurityMessages.PasskeyChallengesFull);
+
     internal static SpoSecurityException MfaKeys() => new(MfaKeysRequired, SecurityMessages.MfaKeysRequired);
 
     internal static SpoSecurityException UserServiceSpace() => new(UserServiceSpaceRequired, SecurityMessages.UserServiceSpaceRequired);

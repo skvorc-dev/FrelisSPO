@@ -180,10 +180,10 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
     }
 
-    private static bool IsSignInTable(string table) => table is "spo_user_state" or "spo_security_challenge";
+    private static bool IsSignInTable(string table) => table is "spo_user_state" or "spo_security_challenge" or "spo_passkey";
 
     [ConformanceFact]
-    public void TheSignInUpdateCreatesOnlyTheStateAndChallengeTables()
+    public void TheSignInUpdateReplaysTheStateChallengeAndPasskeyTables()
     {
         static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
         var create = Scaffold(Builder(), null, 1);
@@ -195,7 +195,10 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         var update = Scaffold(Builder(), previous.ToJsonString(), 2);
 
         Assert.All(update.Operations, operation => Assert.True(IsSignInTable(operation.Table)));
-        Assert.Equal(2, update.Operations.Count(operation => operation.Kind == SpoMigrationOperationKind.CreateTable));
+        Assert.Equal(3, update.Operations.Count(operation => operation.Kind == SpoMigrationOperationKind.CreateTable));
+        var challenges = Assert.Single(update.Operations, operation =>
+            operation.Table == "spo_security_challenge" && operation.Kind == SpoMigrationOperationKind.CreateTable);
+        Assert.True(Assert.Single(challenges.Columns, column => column.Name == "User").IsNullable);
         Assert.False(update.LosesData);
         var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutSignIn: true), null, false);
         ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));

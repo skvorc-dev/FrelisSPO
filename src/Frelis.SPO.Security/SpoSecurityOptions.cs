@@ -142,6 +142,27 @@ public sealed class SpoSecurityOptions
         return this;
     }
 
+    internal PasskeyOptions? PasskeySettings { get; private set; }
+    internal bool RemovePasswordAfterPasskey { get; private set; }
+
+    /// <summary>Enables passkeys for the relying party and its exact HTTPS origins.</summary>
+    /// <param name="relyingPartyId">The DNS name of the WebAuthn relying party.</param>
+    /// <param name="origins">The HTTPS origins allowed to complete WebAuthn ceremonies.</param>
+    /// <returns>These options, for chaining.</returns>
+    public SpoSecurityOptions Passkeys(string relyingPartyId, params string[] origins)
+    {
+        PasskeySettings = PasskeyOptions.Parse(relyingPartyId, origins);
+        return this;
+    }
+
+    /// <summary>Removes the stored password after that user successfully registers a passkey.</summary>
+    /// <returns>These options, for chaining.</returns>
+    public SpoSecurityOptions RemovePasswordOnPasskey()
+    {
+        RemovePasswordAfterPasskey = true;
+        return this;
+    }
+
     internal SpoMfaRequirement? MfaRequirement { get; private set; }
     internal SpoExternalLoginMfa? ExternalMfaMode { get; private set; }
 
@@ -197,6 +218,10 @@ public sealed class SpoSecurityOptions
             throw SpoSecurityException.ExternalWithBuiltIn("UserType<" + userType.Name + ">()");
         if (IsExternal && (passwordPolicy is not null || passwordHashingConfigured))
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordHashing));
+        if (IsExternal && (PasskeySettings is not null || RemovePasswordAfterPasskey))
+            throw SpoSecurityException.ExternalWithBuiltIn(nameof(Passkeys));
+        if (RemovePasswordAfterPasskey && PasskeySettings is null)
+            throw SpoSecurityException.PasskeyConfiguration();
         if (IsExternal && MfaRequirement is not null)
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(RequireMfa));
         if (IsExternal && ExternalMfaMode is not null)

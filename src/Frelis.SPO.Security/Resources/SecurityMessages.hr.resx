@@ -250,4 +250,12 @@
     <value>Autentifikatori i kodovi za oporavak zahtijevaju davatelja ključa zakupca.</value>
     <comment>Error codes: SPO1379</comment>
   </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Pristupni ključevi zahtijevaju valjan DNS naziv pouzdajuće strane i točna HTTPS izvorišta (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovog klijenta (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
+  </data>
 </root>

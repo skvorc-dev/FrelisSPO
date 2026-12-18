@@ -33,3 +33,5 @@ if (result.Context is { } confirmed)
 
 Show the recovery codes once through the same private UI. Later sign-ins with this
 authenticator require `CompleteWithTotpAsync` or `CompleteWithRecoveryCodeAsync`.
+
+For a browser-hosted sign-in after onboarding, see the [passkey guide](../../site/passkeys.md) for relying-party configuration and enrollment.

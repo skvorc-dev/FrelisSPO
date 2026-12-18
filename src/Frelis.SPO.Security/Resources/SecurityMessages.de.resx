@@ -250,4 +250,12 @@
     <value>Authenticators und Wiederherstellungscodes benötigen einen Mandantenschlüsselanbieter.</value>
     <comment>Error codes: SPO1379</comment>
   </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Passkeys erfordern einen gültigen DNS-Namen der vertrauenden Seite und exakte HTTPS-Ursprünge (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>Für diesen Mandanten sind zu viele Passkey-Anmeldeanfragen aktiv (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
+  </data>
 </root>

@@ -44,7 +44,10 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
         if (context.IsSystem || Required(field))
             return SpoFieldGrant.Granted;
         if (type.Id == SpoSecurityChallenge.SpoMetadata.Id
-            && field.ClrName is nameof(SpoSecurityChallenge.TokenHash) or nameof(SpoSecurityChallenge.SecurityStamp))
+            && field.ClrName is nameof(SpoSecurityChallenge.TokenHash) or nameof(SpoSecurityChallenge.SecurityStamp) or nameof(SpoSecurityChallenge.PasskeyOptionsJson) or nameof(SpoSecurityChallenge.SourceBucketHash))
+            return SpoFieldGrant.Denied;
+        if (type.Id == SpoPasskey.SpoMetadata.Id
+            && field.ClrName is nameof(SpoPasskey.CredentialDigest) or nameof(SpoPasskey.CredentialId) or nameof(SpoPasskey.PublicKey))
             return SpoFieldGrant.Denied;
         if (type.Id == SpoLoginState.SpoMetadata.Id
             && field.ClrName is nameof(SpoLoginState.KeyId) or nameof(SpoLoginState.EncryptedSecret) or nameof(SpoLoginState.EnrollmentStamp))

@@ -26,7 +26,8 @@ if (result.Status == SpoSignInStatus.Succeeded)
 
 Outside company mode, use the returned context directly. Token or cookie issuance belongs to
 the host. The first-factor sequence checks the [authenticator or recovery code](authenticator.md) before
-password replacement and enrollment when the user has an enrolled factor.
+password replacement and enrollment when the user has an enrolled factor. A [passkey](passkeys.md)
+can satisfy the second-factor continuation or sign in independently.
 
 ## Lockout and continuations
 

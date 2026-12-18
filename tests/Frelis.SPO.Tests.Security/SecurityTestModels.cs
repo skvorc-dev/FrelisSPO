@@ -248,10 +248,10 @@ public static class SecuritySchemaCases
     ];
 
     /// <summary>The built-in user and external-login tables.</summary>
-    public static readonly string[] UserTables = ["spo_user", "spo_user_company", "spo_user_role", "spo_user_login", "spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code"];
+    public static readonly string[] UserTables = ["spo_user", "spo_user_company", "spo_user_role", "spo_user_login", "spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code", "spo_passkey"];
 
     /// <summary>The tables that come with the sign-in cards after <c>0.1.0-alpha.5</c> and must not exist yet.</summary>
-    public static readonly string[] SignInTables = ["spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code"];
+    public static readonly string[] SignInTables = ["spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code", "spo_passkey"];
 
     /// <summary>A model builder with security in the given shape and, when asked, tenant and company mode and more security options.</summary>
     public static SpoModelBuilder Builder(SecurityCase shape, bool tenantMode = false, bool companyMode = false, Action<SpoSecurityOptions>? configure = null)

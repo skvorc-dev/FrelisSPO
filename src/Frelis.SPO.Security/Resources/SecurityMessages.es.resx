@@ -250,4 +250,12 @@
     <value>Los autenticadores y los códigos de recuperación requieren un proveedor de claves del inquilino.</value>
     <comment>Error codes: SPO1379</comment>
   </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Las llaves de acceso requieren un nombre DNS válido de la parte de confianza y orígenes HTTPS exactos (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>Hay demasiadas solicitudes activas de inicio de sesión con llave de acceso para este inquilino (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
+  </data>
 </root>
