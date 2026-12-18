@@ -96,4 +96,52 @@ public enum SpoAuditKind
     /// the rows affected and a hash of the statement text, never a value. The row values and keys changed are not recorded.
     /// </summary>
     RawWrite = 30,
+
+    /// <summary>A built-in sign-in succeeded.</summary>
+    SignIn = 31,
+
+    /// <summary>A built-in sign-in failed.</summary>
+    SignInFailed = 32,
+
+    /// <summary>A user reached the sign-in failure limit.</summary>
+    LockedOut = 33,
+
+    /// <summary>A built-in user credential was replaced.</summary>
+    PasswordChanged = 34,
+
+    /// <summary>An identity was linked to a built-in user.</summary>
+    LoginAdded = 35,
+
+    /// <summary>An identity link of a built-in user was removed.</summary>
+    LoginRemoved = 36,
+
+    /// <summary>A built-in user was locked by an administrator.</summary>
+    UserLocked = 37,
+
+    /// <summary>An administrator lock on a built-in user was cleared.</summary>
+    UserUnlocked = 38,
+
+    /// <summary>A built-in user was deactivated.</summary>
+    UserDeactivated = 39,
+
+    /// <summary>Built-in security settings changed.</summary>
+    SettingsChanged = 40,
+
+    /// <summary>Security roles were seeded.</summary>
+    SecuritySeed = 41,
+
+    /// <summary>A built-in recovery code was consumed.</summary>
+    RecoveryCodeUsed = 42,
+
+    /// <summary>New built-in recovery codes replaced the previous set.</summary>
+    RecoveryCodesRegenerated = 43,
+
+    /// <summary>A user's authenticator enrollment was confirmed.</summary>
+    MfaEnrolled = 44,
+
+    /// <summary>A WebAuthn credential was registered for a built-in user.</summary>
+    PasskeyRegistered = 45,
+
+    /// <summary>A verified WebAuthn signature did not advance a supported signature counter.</summary>
+    PasskeyCloneSuspected = 46,
 }

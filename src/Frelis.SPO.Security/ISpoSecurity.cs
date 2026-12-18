@@ -8,8 +8,8 @@ namespace Frelis.SPO.Security;
 /// application supplies who the user is and calls <see cref="CreateContext"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
 /// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
 /// <see cref="SpoSecurityException"/> (SPO1299).</para>
-/// <para>What it does not do yet: no sign-in (passwords, external logins, second factors and passkeys come after <c>0.1.0-alpha.5</c>),
-/// and no lockout check in <see cref="CreateContextAsync"/> (it joins with the sign-in card).</para>
+/// <para>Built-in context creation checks administrator locks and temporary sign-in lockout. Password and host-verified external sign-in
+/// return a sealed context or a continuation for the required next step.</para>
 /// </remarks>
 public interface ISpoSecurity
 {
@@ -28,10 +28,74 @@ public interface ISpoSecurity
     /// <param name="activeCompanyIds">The companies whose rows reads see, or null for the current company only; each must be one the user may use.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The sealed context.</returns>
-    /// <exception cref="SpoSecurityException">The user is unknown, inactive or the stamp is stale (SPO1298, one message for all three, so a caller learns nothing about which users exist); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
+    /// <exception cref="SpoSecurityException">The user is unknown, inactive, locked or the stamp is stale (SPO1298, one generic message for all cases); a company is not allowed (SPO1297); the tenant is missing (SPO1296); or the model has an external identity (SPO1299).</exception>
     /// <remarks>It reads the user in a system ObjectSpace (reason "security context"), so the data layer must allow one (D-166).</remarks>
     Task<SpoSecurityContext> CreateContextAsync(Guid? tenantId, Guid userKey, Guid securityStamp, Guid? companyId = null,
         IEnumerable<Guid>? activeCompanyIds = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Checks the supplied built-in user name and password, and returns the next sign-in stage.</summary>
+    Task<SpoSignInResult> SignInWithPasswordAsync(Guid? tenantId, string userName, string password, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Signs in using a provider and subject already authenticated by the application.</summary>
+    /// <remarks>The host must verify the provider's assertion before calling. The provider and subject name an already linked built-in user.</remarks>
+    Task<SpoSignInResult> SignInWithExternalAsync(Guid? tenantId, string provider, string subjectId, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Replaces the password using a short-lived sign-in continuation for that user and tenant.</summary>
+    Task<SpoSignInResult> CompletePasswordChangeAsync(Guid? tenantId, SpoPendingHandle pending, string newPassword,
+        CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Starts authenticator enrollment for the signed-in user of this context.</summary>
+    Task<SpoAuthenticatorEnrollment> BeginTotpEnrollmentAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoAuthenticatorEnrollment>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Starts authenticator enrollment after sign-in requires it.</summary>
+    Task<SpoAuthenticatorEnrollment> BeginRequiredTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending,
+        CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoAuthenticatorEnrollment>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Confirms enrollment by accepting the first authenticator code and continues sign-in.</summary>
+    Task<SpoSignInResult> ConfirmTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Verifies an authenticator code for a pending second factor.</summary>
+    Task<SpoSignInResult> CompleteWithTotpAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Consumes a recovery code for a pending second factor.</summary>
+    Task<SpoSignInResult> CompleteWithRecoveryCodeAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Replaces all recovery codes for the signed-in user. Keep the returned codes private.</summary>
+    Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<IReadOnlyList<string>>(SpoSecurityException.WrongMode(external: true));
+
+    /// <summary>Starts registration of a passkey for the user in this sealed context.</summary>
+    Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
+
+    /// <summary>Starts passkey registration from a sign-in that requires enrollment.</summary>
+    Task<SpoPasskeyRequest> BeginRequiredPasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
+
+    /// <summary>Completes registration in the tenant that issued the request. Success returns a context with the new security stamp.</summary>
+    Task<SpoSignInResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
+
+    /// <summary>Starts a discoverable passkey sign-in for the tenant.</summary>
+    /// <remarks>The source key is a stable opaque identifier supplied by the trusted host for request limiting.</remarks>
+    Task<SpoPasskeyRequest> BeginPasskeySignInAsync(Guid? tenantId, string sourceKey, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
+
+    /// <summary>Starts a passkey assertion from a sign-in that requires a second factor.</summary>
+    Task<SpoPasskeyRequest> BeginPasskeySecondFactorAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
+
+    /// <summary>Completes a discoverable or second-factor passkey assertion in the tenant that issued the request.</summary>
+    Task<SpoSignInResult> CompletePasskeySignInAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Seeds the roles defined in code (<see cref="SpoSecurityOptions.Roles"/>) into one tenant (card P1.F14.3, D-89).</summary>
     /// <param name="tenantId">The tenant; null without tenant mode. In tenant mode it is required, and the empty key is refused (<see cref="SpoSecurityException.IdentityInvalid"/>).</param>

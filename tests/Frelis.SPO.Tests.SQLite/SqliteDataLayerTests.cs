@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Provider.SQLite;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
@@ -52,6 +53,49 @@ public sealed class SqliteDataLayerTests
 
         // The factory owned the database: with its anchor closed, the same name opens a new, empty database.
         Assert.Equal(0, Tables(connectionString));
+    }
+
+    // The first open of a layer checks the schema under the write lock. A lock another connection holds past the busy timeout is a lock
+    // timeout (SPO1113, retry), not "the database cannot be opened" (SPO1132); the next open works once the lock is gone.
+    [Fact]
+    public async Task AWriteLockHeldDuringTheFirstOpenIsALockTimeoutAndNotAnOpenFailure()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"spo-lock-{Guid.NewGuid():N}.db");
+        var connectionString = $"Data Source={path};Pooling=False;Default Timeout=1";
+        try
+        {
+            var provider = new SqliteProvider(o => o.BusyTimeout(TimeSpan.FromMilliseconds(300)));
+            using (var seed = SpoDataLayers.Create(d => d.Default(Definition(), provider, connectionString)))
+            {
+                using var space = seed.CreateObjectSpace();
+                Assert.Empty(space.Query<IncRegion>().ToList());
+            }
+
+            using var factory = SpoDataLayers.Create(d => d.Default(Definition(), new SqliteProvider(o => o.BusyTimeout(TimeSpan.FromMilliseconds(300))), connectionString));
+            using (var holder = new SqliteConnection(connectionString))
+            {
+                holder.Open();
+                using (var begin = holder.CreateCommand())
+                {
+                    begin.CommandText = "BEGIN IMMEDIATE";
+                    begin.ExecuteNonQuery();
+                }
+
+                await using var blocked = factory.CreateObjectSpace();
+                var error = await Assert.ThrowsAsync<Abstractions.Exceptions.SpoLockTimeoutException>(
+                    async () => await blocked.Query<IncRegion>().ToListAsync());
+                Assert.IsType<SqliteException>(error.InnerException);
+            }
+
+            await using var free = factory.CreateObjectSpace();
+            Assert.Empty(await free.Query<IncRegion>().ToListAsync());
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in new[] { path, path + "-wal", path + "-shm" })
+                File.Delete(file);
+        }
     }
 
     private sealed class OnlyRegion(string name) : Abstractions.ObjectSpace.ISpoQueryFilter

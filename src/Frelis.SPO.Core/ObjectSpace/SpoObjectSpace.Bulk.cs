@@ -125,7 +125,7 @@ internal sealed partial class SpoObjectSpace
         if (!withoutHooks && classes.Any(c => (c.Metadata.Hooks & (delete ? RemoveHooks : SaveHooks)) != 0))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(name, "hooks"));
         // A gate that cannot answer for a set refuses the call; one that can is asked in AskBulkGates.
-        if (!IsSystem && model.WriteGates.Any(static g => g is not ISpoBulkWriteGate))
+        if ((IsSystem ? model.SystemWriteGates : model.WriteGates).Any(static g => g is not ISpoBulkWriteGate))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(name, "write gate"));
         // Card P1.F5d.4: a set statement would leave the content of the files it removes behind.
         if (delete && model.FileContents.Count > 0 && classes.Any(static c => Files.FileOwnership.IsFile(c.Metadata.Hierarchy?.RootId ?? c.Metadata.Id)))
@@ -143,14 +143,15 @@ internal sealed partial class SpoObjectSpace
     // Every registered bulk gate is asked; the first denial is the access error, the extra filters are ANDed behind the statement's filter.
     private SpoPredicate? AskBulkGates(EntityInfo info, SpoWriteOperation operation, List<BulkAssignment>? sets, SpoPredicate? where)
     {
-        if (IsSystem || model.WriteGates.Count == 0)
+        var gates = IsSystem ? model.SystemWriteGates : model.WriteGates;
+        if (gates.Count == 0)
             return where;
         var fields = sets is null ? [] : sets.Select(a => info.PropertyAt(info.Table.Columns.ToList().FindIndex(c => c.Name == a.Column)).ClrName).ToList();
         var change = new SpoBulkChange(info.Metadata, operation, fields, sets is null || sets.All(static a => a.Value is BulkConstant));
         var outer = BeginUserCode(UserCode.Server, "ISpoBulkWriteGate.CheckBulk");
         try
         {
-            foreach (var gate in model.WriteGates.OfType<ISpoBulkWriteGate>())
+            foreach (var gate in gates.OfType<ISpoBulkWriteGate>())
             {
                 var answer = gate is ISpoSpaceBulkWriteGate withSpace ? withSpace.CheckBulk(change, Context, this) : gate.CheckBulk(change, Context);
                 if (!answer.IsAllowed)

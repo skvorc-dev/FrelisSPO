@@ -38,6 +38,12 @@ internal interface ISpoContextAdmission
     /// <param name="cancellationToken">The commit's token.</param>
     ValueTask RecheckAsync(ISpoObjectSpace space, SpoModel model, bool rowLocks, bool async, CancellationToken cancellationToken) => default;
 
+    /// <summary>
+    /// Validates and requests a tenant key chain for local authentication storage. With <paramref name="schemaOnly"/> (the scaffolder) nothing is refused for
+    /// a missing provider: the answer is whether the key tables belong to the schema.
+    /// </summary>
+    bool ConfigureSecurityKeys(bool hasTenantKeyProvider, bool schemaOnly = false) => false;
+
     /// <summary>Whether the security service has been created for this model's realm (card P1.F14.15).</summary>
     bool HasService => false;
 
@@ -49,6 +55,9 @@ internal interface ISpoContextAdmission
     ValueTask<SpoRemoteSealResult> SealRemoteAsync(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
         IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
         CancellationToken cancellationToken) => ValueTask.FromResult(default(SpoRemoteSealResult));
+
+    /// <summary>Permits only a durable outcome status lookup (no rows) by an active identity that is administrator-locked or under a running temporary password lock. No execution context is issued.</summary>
+    ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 }
 
 /// <summary>Result of sealing a mapped middle-tier identity through <see cref="ISpoContextAdmission.SealRemoteAsync"/> (card P1.F14.15).</summary>

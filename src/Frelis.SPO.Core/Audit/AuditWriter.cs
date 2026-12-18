@@ -47,7 +47,8 @@ internal static class AuditWriter
         CancellationToken cancellationToken,
         IReadOnlyList<AuditCustomEntries.PendingCustom>? customEntries = null,
         string? commitReason = null,
-        string? commitCorrelationId = null)
+        string? commitCorrelationId = null,
+        Guid? saveTransactionId = null)
     {
         var hasCustom = customEntries is { Count: > 0 };
         if (model.AuditTable is not { } table || (changes.Count == 0 && (links is null || links.Count == 0) && !hasCustom))
@@ -86,7 +87,7 @@ internal static class AuditWriter
 
         var now = model.TimeProvider.GetUtcNow();
         var occurredAtUtc = WholeMicroseconds(now);
-        var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);
+        var transactionId = saveTransactionId ?? SpoGuid.NewVersion7(model.TimeProvider, now);
         var tenantId = context?.TenantId ?? Guid.Empty;
         var actor = AuditEntryBuilder.ActorOf(context, systemReason);
         // Card P1.F26.47: what the ObjectSpace was given for its commits wins over the context's item and a block's id.
@@ -327,7 +328,9 @@ internal static class AuditWriter
         string? EntityKey,
         Guid? CompanyId,
         string? ReasonCode,
-        Guid? BlockCorrelationId);
+        Guid? BlockCorrelationId,
+        Guid? TransactionId = null,
+        string? CommitCorrelationId = null);
 
     /// <summary>
     /// Writes one security audit event on <paramref name="connection"/> after the save/block transaction has ended (card P1.F15.5).
@@ -370,61 +373,7 @@ internal static class AuditWriter
                     : connection.BeginTransaction();
 
                 for (var i = 0; i < events.Count; i++)
-                {
-                    var ev = events[i];
-                    var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
-                    var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);
-                    var correlationId = AuditEntryBuilder.CorrelationOf(context, ev.BlockCorrelationId);
-                    var reason = AuditEntryBuilder.Sanitize(ev.ReasonCode, AuditTables.ReasonLength);
-
-                    var canonicalInput = new AuditCanonicalWriter.EntryInput(
-                        model.TenantMode,
-                        tenantId,
-                        entryId,
-                        model.CompanyMode ? ev.CompanyId : null,
-                        occurredAtUtc,
-                        null,
-                        actor,
-                        null,
-                        null,
-                        ev.Kind,
-                        ev.EntityId,
-                        ev.EntityName,
-                        ev.EntityKey,
-                        null,
-                        null,
-                        null,
-                        transactionId,
-                        correlationId,
-                        null,
-                        reason,
-                        clientInfo);
-                    var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
-
-                    var row = AuditEntryBuilder.BuildRow(
-                        model.TenantMode,
-                        model.CompanyMode,
-                        tenantId,
-                        entryId,
-                        ev.CompanyId,
-                        occurredAtUtc,
-                        actor,
-                        ev.Kind,
-                        ev.EntityId,
-                        ev.EntityName,
-                        ev.EntityKey,
-                        null,
-                        entryHash,
-                        transactionId,
-                        correlationId,
-                        reason,
-                        clientInfo);
-
-                    if (async)
-                        await connection.InsertAsync(tx, table, row, CancellationToken.None).ConfigureAwait(false);
-                    else
-                        connection.Insert(tx, table, row);
-                }
+                    await InsertSecurityEventAsync(async, model, table, connection, tx, tenantId, actor, clientInfo, occurredAtUtc, now, context, events[i], CancellationToken.None).ConfigureAwait(false);
 
                 if (async)
                     await tx.CommitAsync(CancellationToken.None).ConfigureAwait(false);
@@ -446,6 +395,98 @@ internal static class AuditWriter
         {
             model.Trace?.Error(Frelis.SPO.Core.Diagnostics.SpoTraceEvent.CommandFailed, null, ex.GetType());
         }
+    }
+
+    /// <summary>
+    /// Writes one typed administration event inside <paramref name="transaction"/>, the transaction of the change it records. Unlike the
+    /// events of a failed save, a write failure is not swallowed: it fails the save and the change rolls back with the event.
+    /// </summary>
+    internal static async ValueTask WriteSecurityEventInTransactionAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoTransaction transaction,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        SecurityEvent ev,
+        CancellationToken cancellationToken)
+    {
+        if (model.AuditTable is not { } table)
+            return;
+        var now = model.TimeProvider.GetUtcNow();
+        await InsertSecurityEventAsync(async, model, table, connection, transaction, context?.TenantId ?? Guid.Empty,
+            AuditEntryBuilder.ActorOf(context, systemReason), AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo),
+            WholeMicroseconds(now), now, context, ev, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask InsertSecurityEventAsync(
+        bool async,
+        SpoModel model,
+        Frelis.SPO.Abstractions.Schema.SchemaTable table,
+        ISpoConnection connection,
+        ISpoTransaction tx,
+        Guid tenantId,
+        string actor,
+        string? clientInfo,
+        DateTime occurredAtUtc,
+        DateTimeOffset now,
+        ISpoExecutionContext? context,
+        SecurityEvent ev,
+        CancellationToken cancellationToken)
+    {
+        var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
+        // A typed event written with its change shares the save's transaction id; a standalone event keeps its own.
+        var transactionId = ev.TransactionId ?? SpoGuid.NewVersion7(model.TimeProvider, now);
+        var correlationId = ev.CommitCorrelationId ?? AuditEntryBuilder.CorrelationOf(context, ev.BlockCorrelationId);
+        var reason = AuditEntryBuilder.Sanitize(ev.ReasonCode, AuditTables.ReasonLength);
+
+        var canonicalInput = new AuditCanonicalWriter.EntryInput(
+            model.TenantMode,
+            tenantId,
+            entryId,
+            model.CompanyMode ? ev.CompanyId : null,
+            occurredAtUtc,
+            null,
+            actor,
+            null,
+            null,
+            ev.Kind,
+            ev.EntityId,
+            ev.EntityName,
+            ev.EntityKey,
+            null,
+            null,
+            null,
+            transactionId,
+            correlationId,
+            null,
+            reason,
+            clientInfo);
+        var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
+
+        var row = AuditEntryBuilder.BuildRow(
+            model.TenantMode,
+            model.CompanyMode,
+            tenantId,
+            entryId,
+            ev.CompanyId,
+            occurredAtUtc,
+            actor,
+            ev.Kind,
+            ev.EntityId,
+            ev.EntityName,
+            ev.EntityKey,
+            null,
+            entryHash,
+            transactionId,
+            correlationId,
+            reason,
+            clientInfo);
+
+        if (async)
+            await connection.InsertAsync(tx, table, row, cancellationToken).ConfigureAwait(false);
+        else
+            connection.Insert(tx, table, row);
     }
 
     /// <summary>

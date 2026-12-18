@@ -134,6 +134,9 @@
   <data name="SeedNeedsFactory" xml:space="preserve">
     <value>Das Aussäen von Rollen braucht die ObjectSpace-Factory (SPO1299): sie schreibt die Rollen des Mandanten in einem System-ObjectSpace. Übergeben Sie die Factory an SpoSecurity.Create.</value>
   </data>
+  <data name="RowsExcluded" xml:space="preserve">
+    <value>Ein Committing-Handler hat Zeilen ausgeschlossen, die der Sicherheitsdienst braucht (SPO1299): die Einheit wurde zurückgerollt. Handler von System-ObjectSpaces dürfen die Zeilen der Sicherheitstabellen nicht ausschließen.</value>
+  </data>
   <data name="TraceRoleUnknown" xml:space="preserve">
     <value>Ein Rollenname des Ausführungskontexts passt zu keiner Rolle des Mandanten und gewährt nichts: '{0}'.</value>
   </data>
@@ -198,5 +201,64 @@
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>Die Sicherheitsversionszeile eines Mandanten kann nicht gelöscht werden, ihr Zähler muss beim Einfügen mindestens 1 sein und darf nur wachsen (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
+  </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Konfigurieren Sie für das integrierte Sicherheitsmodell eine Kennwortrichtlinie und unterstützte Argon2id-Kosten.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>Die Kennwortrichtlinie des Mandanten muss die Kennwortrichtlinie des Modells erfüllen oder verschärfen.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>Der Kennworthash muss das Argon2id-Format und die Kostengrenzen des Modells einhalten.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
+  <data name="UserServiceSpaceRequired" xml:space="preserve">
+    <value>Der Benutzerdienst benötigt einen lokalen persistenten Stamm-ObjectSpace seines Sicherheitsmodells.</value>
+    <comment>Error codes: SPO1371</comment>
+  </data>
+  <data name="PrimaryFactorRequired" xml:space="preserve">
+    <value>Für den Benutzer muss mindestens ein primärer Anmeldefaktor bestehen bleiben.</value>
+    <comment>Error codes: SPO1372</comment>
+  </data>
+  <data name="ExternalLoginInvalid" xml:space="preserve">
+    <value>Die externe Anmeldung ist ungültig oder gehört bereits einem anderen Benutzer.</value>
+    <comment>Error codes: SPO1373</comment>
+  </data>
+  <data name="PasswordLoginUnavailable" xml:space="preserve">
+    <value>Die Anmeldung mit Passwort ist für diesen Benutzer nicht verfügbar.</value>
+    <comment>Error codes: SPO1374</comment>
+  </data>
+  <data name="PasswordChangeRefused" xml:space="preserve">
+    <value>Die Passwortänderung wurde abgelehnt.</value>
+    <comment>Error codes: SPO1375</comment>
+  </data>
+  <data name="PasswordRequirementsNotMet" xml:space="preserve">
+    <value>Das Passwort erfüllt die Richtlinie des Mandanten nicht.</value>
+    <comment>Error codes: SPO1376</comment>
+  </data>
+  <data name="PasswordServiceBusy" xml:space="preserve">
+    <value>Die Passwortverarbeitung ist ausgelastet. Versuchen Sie es später erneut.</value>
+    <comment>Error codes: SPO1377</comment>
+  </data>
+  <data name="MfaConfigurationInvalid" xml:space="preserve">
+    <value>Die Authenticator-Richtlinie des Mandanten muss die konfigurierte Sicherheitsrichtlinie erfüllen.</value>
+    <comment>Error codes: SPO1378</comment>
+  </data>
+  <data name="MfaKeysRequired" xml:space="preserve">
+    <value>Authenticators und Wiederherstellungscodes benötigen einen Mandantenschlüsselanbieter.</value>
+    <comment>Error codes: SPO1379</comment>
+  </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Passkeys erfordern einen gültigen DNS-Namen der vertrauenden Seite und exakte HTTPS-Ursprünge (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeySourceKeyTooLong" xml:space="preserve">
+    <value>Der Quellschlüssel des Hosts ist zu lang.</value>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>Für diese Quelle oder diesen Mandanten sind zu viele Passkey-Anmeldeanfragen aktiv (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
   </data>
 </root>

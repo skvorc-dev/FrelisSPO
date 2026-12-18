@@ -697,12 +697,10 @@ public sealed class ClientCommitOutcomeTests
         Assert.False(space.IsNewObject(order));
     }
 
-    // Card P1.F26.36: the outcome answers per entry and is decoded as a commit answer, so an entry index out of range, a duplicate index, a missing
-    // answer per entry, a row of another key or an unnamed created row is refused (SPO1200) before an object is touched.
+    // Card P1.F26.36: the outcome answers per entry and is decoded as a commit answer, so an entry index out of range, a duplicate index, a row of another key or an unnamed created row is refused (SPO1200) before an object is touched.
     [Theory]
     [InlineData("out-of-range")]
     [InlineData("duplicate")]
-    [InlineData("missing")]
     [InlineData("wrong-key")]
     [InlineData("unnamed-created")]
     public async Task AMalformedOutcomeIsRefusedBeforeTheObjectIsTouched(string fault)
@@ -726,7 +724,6 @@ public sealed class ClientCommitOutcomeTests
             {
                 "out-of-range" => outcome with { Entries = [entry with { Index = 1 }] },
                 "duplicate" => outcome with { Entries = [entry, entry] },
-                "missing" => outcome with { Entries = null, Created = null },
                 "wrong-key" => outcome with { Entries = [entry with { Row = entry.Row! with { Key = Frelis.SPO.Core.Remote.SpoWireValue.From(Guid.CreateVersion7()) } }] },
                 _ => outcome with { Created = [entry.Row! with { Entity = null }] },
             };
@@ -798,6 +795,32 @@ public sealed class ClientCommitOutcomeTests
         });
 
         Assert.Equal(SpoCommitOutcome.Committed, await factory.GetCommitOutcomeAsync(Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public async Task AStatusOnlyReceiptForALostCommitAnswerIsAnUncertainCommitWithTheOriginalRequestId()
+    {
+        var (host, handler, provider, factory) = await StartAsync();
+        await using var _ = host;
+        await using var __ = provider;
+        var space = await factory.CreateObjectSpaceAsync();
+        space.CreateObject<ClOrder>().Name = "locked caller";
+        var statusOnly = Frelis.SPO.Core.Remote.SpoWireJson.Write(new Frelis.SPO.Core.Remote.SpoRemoteOutcome { Status = Frelis.SPO.Core.Remote.SpoRemoteOutcomeStatus.Committed },
+            Frelis.SPO.Core.Remote.SpoWireJsonContext.Default.SpoRemoteOutcome);
+        handler.After = (route, response) => route == "commit" ? throw new HttpRequestException("answer lost") : response;
+        handler.Before = (route, _, _) => ValueTask.FromResult(route != "outcome" ? null : new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(statusOnly) { Headers = { ContentType = new("application/json") } },
+        });
+
+        var uncertain = await Assert.ThrowsAsync<SpoCommitUncertainException>(() => space.CommitChangesAsync());
+
+        var requestId = Assert.IsType<Guid>(uncertain.RequestId);
+        Assert.Equal(7, requestId.Version);
+        await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.CommitChangesAsync()); // discarded
+        await space.DisposeAsync();
+        handler.Before = null;
+        Assert.Equal(SpoCommitOutcome.Committed, await factory.GetCommitOutcomeAsync(requestId));
     }
 
     // ---- card P1.F26.24: the request id of the next commit after one that did not happen, and after one whose outcome is unknown ----

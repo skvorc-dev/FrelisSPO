@@ -1922,6 +1922,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 await CascadeAsync(async, ct); // for what a handler deleted
             }
 
+            stagedSecurityEvents = null;
             // D-78, phase 2: the saving hooks run before the transaction exists. A hook may have set a new object's Id while the
             // ObjectSpace was busy, where the setter does not re-key, so the key rules run once more behind the hooks.
             phase = SpoCommitPhase.Saving;
@@ -2384,9 +2385,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
                     // The last point where cancellation is observed; once the commit has started it runs to its end (D-29).
                     Checkpoint(ct);
+                    // One transaction id per save: the typed security events written below share it with the change entries above.
+                    var saveTransactionId = stagedSecurityEvents is not null && model.AuditTable is not null ? SpoGuid.NewVersion7(model.TimeProvider) : (Guid?)null;
                     // D-92, cards P1.F15.3/4/6/15: write audit entries (objects, values, many-to-many links, custom entries) in the save's transaction before COMMIT.
                     if (model.AuditTable is not null && (pending.Count > 0 || writtenLinks is { Count: > 0 } || Core.Audit.AuditCustomEntries.HasPending(this)))
-                        await WriteAuditChangesAsync(async, transaction, pending, writtenLinks, running is not null, ct);
+                        await WriteAuditChangesAsync(async, transaction, pending, writtenLinks, running is not null, saveTransactionId, ct);
+                    // The typed security events of the changes just written go in the same transaction: a failed write fails the save and
+                    // rolls the change back with it, and a rolled-back block leaves no event.
+                    if (stagedSecurityEvents is not null)
+                        await WriteStagedSecurityEventsAsync(async, transaction, pending, saveTransactionId, ct);
                     // Card P1.F26.6: a server apply builds its answer and runs its pre-commit callback here, inside the transaction.
                     if (serverApply is not null && running is null)
                         await BeforeServerApplyCommitAsync(async, pending, transaction, ct);
@@ -2559,6 +2566,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
             // Phase 5 (D-78, D-124): the commit stands, so nothing below may undo what a failed save undoes.
             committed = true;
+            stagedSecurityEvents = null; // written with the save, inside its transaction
             // D-135, card P1.CR.2: the values the database filled are announced now that the commit has accepted its changes.
             // Outside a block they follow the server changes, which are captured from the objects' values first (a handler's change is
             // pending, never part of this commit's entry); inside one nothing is told yet, so they run now and their failures wait.

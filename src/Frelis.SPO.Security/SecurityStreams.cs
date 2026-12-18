@@ -15,7 +15,8 @@ internal static class SecurityStreams
         SpoOperationGrant.SpoMetadata, SpoSecuritySettings.SpoMetadata, SpoSecurityVersion.SpoMetadata,
     ];
 
-    /// <summary>The user tables of built-in mode before the sign-in cards: users, their companies and their role assignments.</summary>
+    /// <summary>The built-in users, their companies, role assignments and external logins.</summary>
     internal static IEnumerable<EntityMetadata> UserEntities() =>
-        [SpoUser.SpoMetadata, SpoUserCompany.SpoMetadata, SpoUserRole.SpoMetadata];
+        [SpoUser.SpoMetadata, SpoUserCompany.SpoMetadata, SpoUserRole.SpoMetadata, SpoUserLogin.SpoMetadata, SpoUserState.SpoMetadata,
+            SpoSecurityChallenge.SpoMetadata, SpoLoginState.SpoMetadata, SpoRecoveryCode.SpoMetadata, SpoPasskey.SpoMetadata];
 }

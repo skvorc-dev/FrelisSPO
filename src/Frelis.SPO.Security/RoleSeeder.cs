@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -34,8 +35,25 @@ internal sealed class RoleSeeder(SecurityRealm realm, ISpoObjectSpaceFactory fac
             // The lock first, the read second: what the other instance wrote is visible from here on.
             await space.GetForUpdateAsync<SpoSecurityVersion>(version.Id, SpoLockMode.Exclusive, null, cancellationToken).ConfigureAwait(false);
             await ApplyAsync(space, cancellationToken).ConfigureAwait(false);
+            var modified = space.IsModified;
             await space.CommitChangesAsync(cancellationToken).ConfigureAwait(false);
+            // A host Committing handler may have kept rows back: seeding half the roles must not stand.
+            if (modified)
+                await RequireRolesAsync(space, cancellationToken).ConfigureAwait(false);
+            // In the seed's own transaction: a failed event write undoes the roles, so a later seed finds them missing and writes both again.
+            if (modified)
+                await space.Audit.WriteSecurityEventAsync(SpoAuditKind.SecuritySeed, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return modified;
         }, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RequireRolesAsync(ISpoObjectSpace space, CancellationToken cancellationToken)
+    {
+        var stored = await space.Query<SpoRole>().Where(role => role.IsCodeDefined).Select(role => new { role.Name, role.CodeHash }).ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var code in realm.CodeRoles)
+            if (!stored.Any(role => string.Equals(role.Name, code.Name, StringComparison.Ordinal) && string.Equals(role.CodeHash, code.Hash, StringComparison.Ordinal)))
+                throw SpoSecurityException.RowsExcluded();
     }
 
     private ISpoObjectSpace Open(SpoTenantScope scope)

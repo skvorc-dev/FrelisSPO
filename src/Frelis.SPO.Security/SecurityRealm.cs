@@ -2,6 +2,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Remote;
+using Frelis.SPO.Security.Passwords;
 
 namespace Frelis.SPO.Security;
 
@@ -14,7 +15,8 @@ namespace Frelis.SPO.Security;
 /// builder shares the realm, so a context stays valid for every model bound from it.
 /// </remarks>
 internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> codeRoles, IReadOnlyList<CodeProtectedField> codeProtectedFields,
-    TimeSpan refreshInterval, int cacheSize) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
+    TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings, SpoPasswordLogin? passwordLoginMode,
+    SpoMfaRequirement? mfaRequirement, SpoExternalLoginMfa? externalMfa, PasskeyOptions? passkeys, bool removePasswordOnPasskey) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
 {
     private const int AccessRead = 1;
     private const int AccessCreate = 2;
@@ -37,6 +39,40 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
     /// <summary>The most compiled permission sets the cache keeps.</summary>
     internal int CacheSize { get; } = cacheSize;
 
+    internal SpoMfaRequirement MfaRequirement { get; } = mfaRequirement ?? SpoMfaRequirement.Off;
+
+    internal SpoExternalLoginMfa ExternalMfaMode { get; } = externalMfa ?? SpoExternalLoginMfa.TenantChooses;
+
+    internal PasskeyOptions? Passkeys { get; } = passkeys;
+    internal bool RemovePasswordOnPasskey { get; } = removePasswordOnPasskey;
+
+    public bool ConfigureSecurityKeys(bool hasTenantKeyProvider, bool schemaOnly = false)
+    {
+        if (IsExternal)
+            return false;
+        // A scaffold reads the schema, not the runtime: the tables a required factor needs stay in it, and the missing provider is refused at activation.
+        if (schemaOnly)
+            return hasTenantKeyProvider || MfaRequirement != SpoMfaRequirement.Off;
+        if (!hasTenantKeyProvider && MfaRequirement != SpoMfaRequirement.Off)
+            throw SpoSecurityException.MfaKeys();
+        return hasTenantKeyProvider;
+    }
+
+    internal SpoPasswordLogin PasswordLoginMode { get; } = passwordLoginMode
+        ?? (passwordPolicy is null ? SpoPasswordLogin.Disabled : SpoPasswordLogin.Enabled);
+    internal bool EnforcesPrimaryFactors { get; } = passwordPolicy is not null || passwordLoginMode is not null;
+    internal SpoPasswordPolicy? PasswordPolicy { get; } = passwordPolicy;
+
+    internal PasswordHashSettings PasswordHashSettings { get; } = passwordHashSettings;
+
+    internal PasswordHasher? Passwords { get; set; } = passwordPolicy is null ? null : new PasswordHasher(passwordHashSettings);
+
+    // A built-in realm without password setup still takes a bounded dummy path for password sign-in attempts.
+    private readonly PasswordHasher? dummyPasswordVerifier = !isExternal && passwordPolicy is null ? new PasswordHasher(passwordHashSettings) : null;
+
+    internal PasswordHasher SignInPasswordVerifier => Passwords ?? dummyPasswordVerifier!;
+
+
     /// <summary>The state of the security service made last for this realm (card P1.F14.5); null before <see cref="SpoSecurity.Create"/>.</summary>
     internal SecurityRuntime? Runtime { get; set; }
 
@@ -54,6 +90,10 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
             : ValueTask.FromResult(default(SpoRemoteSealResult));
 
     /// <inheritdoc />
+    public ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken) =>
+        Service is { } service ? service.CanReadLockedOutcomeAsync(userId, tenantId, cancellationToken) : ValueTask.FromResult(false);
+
+    /// <inheritdoc />
     public ValueTask RefreshAsync(ISpoObjectSpace space, SpoModel model, bool async, CancellationToken cancellationToken) =>
         // No runtime means no service was made, so nothing can read the rules: the ObjectSpace holds no knowledge, and what asks for it grants nothing.
         Runtime is { } runtime ? runtime.RefreshAsync(space, async, cancellationToken) : default;
@@ -63,7 +103,11 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
         Runtime is { } runtime ? runtime.RecheckAsync(space, model, rowLocks, async, cancellationToken) : default;
 
     /// <inheritdoc />
-    public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types) => Runtime?.Changed(tenantId, types);
+    public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types)
+    {
+        if (types.Any(type => !SecurityQueryFilter.IsSignInState(type)))
+            Runtime?.Changed(tenantId, types);
+    }
 
     /// <inheritdoc />
     public bool Admits(ISpoExecutionContext context) => context is SpoSecurityContext sealedContext && ReferenceEquals(sealedContext.Handle.Realm, this);

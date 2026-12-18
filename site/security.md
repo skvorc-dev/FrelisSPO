@@ -9,9 +9,12 @@ with `SPO1295`.
 
 > **Experimental.** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
 > operations, sealed contexts, audit access, and middle-tier integration in both **external identity mode** and **built-in mode**.
-> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is **planned and not yet available**.
+> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is new and experimental in
+> `0.1.0-alpha.6`, tested on SQLite; PostgreSQL and SQL Server conformance of these tests belongs to the live provider gate.
 
 ---
+
+[Password policy and hashing](password-policy.md) and [built-in user administration](user-administration.md) describe the built-in credential and administration layers. The [built-in sign-in](sign-in.md) guide covers the host hand-off and continuation. Configure [authenticator and recovery codes](authenticator.md) when the tenant requires a second factor. The [passkey guide](passkeys.md) covers discoverable sign-in and WebAuthn enrollment.
 
 ## Modes and wiring
 
@@ -105,8 +108,8 @@ context = context.WithCompany(companyA);
   seals the user's current `SecurityStamp` into the context handle.
 - If `IsActive` becomes `false`, the user's `SecurityStamp` rotates, or a role/company assignment changes, any open context carrying the old
   stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
-- **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password/MFA/passkey sign-in is
-  planned for a later milestone.
+- **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
+  sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
 
 ### Sealed contexts (`SPO1295`)
 
@@ -140,9 +143,9 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
 
 ### Secret-field exclusions
 
-The generator refuses a persistent `[SpoField]` property on a `[SpoSecurityRelevant]` entity or its descendants when the property name ends in `Hash`, `Secret`, `Token`, `Stamp`, `Key`, `Salt` or `Code` (case-insensitive) without export exclusion (`[SpoExportExclude]` or `[SpoGdpr(ExportExclude = true)]`) and `[SpoAuditExclude]`. `SPO0201` also applies to a persistent field explicitly marked `[SpoSecret]`, regardless of its name or class. The generator checks declarations in the current compilation. Inherited fields from compiled dependencies are checked when the declaring library is built.
+The generator refuses a persistent `[SpoField]` property on a `[SpoSecurityRelevant]` entity or its descendants when the property name ends in `Hash`, `Secret`, `Token`, `Stamp`, `Key`, `Salt` or `Code` (case-insensitive) without export exclusion (`[SpoExportExclude]`) and `[SpoAuditExclude]`. On a class without a persistent parent, `[SpoGdpr(ExportExclude = true)]` is accepted instead of `[SpoExportExclude]`; a derived class and its inherited fields need `[SpoExportExclude]`, because model activation refuses `[SpoGdpr]` on any class of an inheritance hierarchy (`SPO1336`). `SPO0201` also applies to a persistent field explicitly marked `[SpoSecret]`, regardless of its name or class. An ordinary compiled ancestor is checked where security relevance is introduced: the generator checks its inherited fields in the build of the class that becomes security-relevant. An ancestor that is already security-relevant was checked in its own build.
 
-For example, `SpoUser.SecurityStamp` carries both exclusions so derived data subjects cannot export its value and audit rows omit it. Exclusions on complex value properties also apply to every flattened member column. A reviewed non-secret field with a matching suffix may carry `[SpoSecretFieldExemption("Non-secret configuration digest")]` instead. The reason must be non-empty. An exemption does not change any field access, export or audit behavior. For a GDPR-protected field, specify `ExportExclude = true` on `[SpoGdpr]`; combining it with `[SpoExportExclude]` is invalid.
+For example, `SpoUser.SecurityStamp` carries both exclusions so derived data subjects cannot export its value and audit rows omit it. Exclusions on complex value properties also apply to every flattened member column. A reviewed non-secret field with a matching suffix may carry `[SpoSecretFieldExemption("Non-secret configuration digest")]` instead. The reason must be non-empty. For an inherited non-secret field, put `[SpoSecretFieldExemption(nameof(RecoveryCode), "Reviewed non-secret application code")]` on the derived class where security relevance is introduced. To protect a real inherited secret, add the runtime exclusions in its declaring library and rebuild it. An exemption does not change any field access, export or audit behavior. For a GDPR-protected field on a class outside an inheritance hierarchy, specify `ExportExclude = true` on `[SpoGdpr]`; combining it with `[SpoExportExclude]` is invalid.
 
 ## Enforcement and "may I" checks
 

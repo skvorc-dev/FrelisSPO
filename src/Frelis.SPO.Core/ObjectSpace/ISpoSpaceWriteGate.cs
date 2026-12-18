@@ -12,6 +12,9 @@ namespace Frelis.SPO.Core.ObjectSpace;
 /// </remarks>
 internal interface ISpoSpaceWriteGate : ISpoWriteGate
 {
+    /// <summary>Whether this internal gate also validates data invariants for system writes.</summary>
+    bool CheckSystemWrites => false;
+
     /// <summary>
     /// Whether <paramref name="change"/> is allowed in <paramref name="context"/> for <paramref name="space"/>.
     /// </summary>

@@ -46,7 +46,7 @@ public static class SpoMigrationScaffolder
             throw new ArgumentException("The provider cannot write a migration script.", nameof(provider));
 
         // Migrations name tables without the application prefix (D-56), so the model is compared as it is without one.
-        var model = definition.Bind(provider, definition.Options with { TablePrefix = null, RequireTablePrefix = false });
+        var model = definition.Bind(provider, definition.Options with { TablePrefix = null, RequireTablePrefix = false, SchemaOnly = true });
         var next = new StreamSnapshot(options.Stream, model.Snapshot.Entities, model.Snapshot.Links)
         {
             TenantMode = model.Snapshot.TenantMode,
@@ -57,7 +57,7 @@ public static class SpoMigrationScaffolder
         // D-88, P1.F10.3b-1: a migration that turns tenant mode on writes every other change in the plain shape and switches last, so
         // its new link tables come from the model as it is without the mode.
         var schema = next.TenantMode && !previous.TenantMode
-            ? definition.Bind(provider, definition.Options with { TablePrefix = null, RequireTablePrefix = false, TenantMode = false }).Schema
+            ? definition.Bind(provider, definition.Options with { TablePrefix = null, RequireTablePrefix = false, TenantMode = false, SchemaOnly = true }).Schema
             : model.Schema;
         var diff = new MigrationDiff(definition, schema, previous, next, provider.Name, provider.MaxIdentifierLength,
             Schema.SchemaBuilder.TenantColumn(definition.Options.NamingConvention, provider.MaxIdentifierLength),

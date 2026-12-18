@@ -35,6 +35,12 @@ internal static class SecurityMessages
 
     internal static string WrongModeBuiltIn => Get(nameof(WrongModeBuiltIn));
 
+    internal static string PasswordConfigurationInvalid => Get(nameof(PasswordConfigurationInvalid));
+
+    internal static string PasswordPolicyBelowFloor => Get(nameof(PasswordPolicyBelowFloor));
+
+    internal static string PasswordHashInvalid => Get(nameof(PasswordHashInvalid));
+
     internal static string NameBlank => Get(nameof(NameBlank));
 
     internal static string ContextExpired => Get(nameof(ContextExpired));
@@ -60,6 +66,8 @@ internal static class SecurityMessages
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(RoleImpliesCycle)), role);
 
     internal static string SeedNeedsFactory => Get(nameof(SeedNeedsFactory));
+
+    internal static string RowsExcluded => Get(nameof(RowsExcluded));
 
     internal static string TraceRoleUnknown(string name) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(TraceRoleUnknown)), name);
@@ -108,4 +116,28 @@ internal static class SecurityMessages
     private static string Get(string name) =>
         Resources.GetString(name, CultureInfo.CurrentUICulture)
         ?? throw new InvalidOperationException($"Missing Security resource '{name}'.");
+
+    internal static string UserServiceSpaceRequired => Get(nameof(UserServiceSpaceRequired));
+
+    internal static string PrimaryFactorRequired => Get(nameof(PrimaryFactorRequired));
+
+    internal static string ExternalLoginInvalid => Get(nameof(ExternalLoginInvalid));
+
+    internal static string PasswordLoginUnavailable => Get(nameof(PasswordLoginUnavailable));
+
+    internal static string PasswordChangeRefused => Get(nameof(PasswordChangeRefused));
+
+    internal static string PasswordRequirementsNotMet => Get(nameof(PasswordRequirementsNotMet));
+
+    internal static string PasswordServiceBusy => Get(nameof(PasswordServiceBusy));
+
+    internal static string MfaConfigurationInvalid => Get(nameof(MfaConfigurationInvalid));
+
+    internal static string PasskeyConfigurationInvalid => Get(nameof(PasskeyConfigurationInvalid));
+
+    internal static string PasskeySourceKeyTooLong => Get(nameof(PasskeySourceKeyTooLong));
+
+    internal static string PasskeyChallengesFull => Get(nameof(PasskeyChallengesFull));
+
+    internal static string MfaKeysRequired => Get(nameof(MfaKeysRequired));
 }

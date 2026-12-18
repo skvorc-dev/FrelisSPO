@@ -1199,6 +1199,6 @@
     <value>Campo secreto sin exclusiones ni exención</value>
   </data>
   <data name="SPO0201_Message" xml:space="preserve">
-    <value>'{0}.{1}' requiere la exclusión de exportación ([SpoExportExclude] o [SpoGdpr(ExportExclude = true)]) y [SpoAuditExclude] o [SpoSecretFieldExemption] con una justificación no vacía</value>
+    <value>'{0}.{1}' requiere la exclusión de exportación ([SpoExportExclude] o [SpoGdpr(ExportExclude = true)] en una clase fuera de una jerarquía de herencia) y [SpoAuditExclude] o [SpoSecretFieldExemption] con una justificación no vacía</value>
   </data>
 </root>

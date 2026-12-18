@@ -10,7 +10,7 @@ namespace Frelis.SPO.Core.Data;
 /// A connection that does not implement this interface, or has no identity, is checked at every open.
 /// </para>
 /// <para>
-/// <see cref="ReadSchemaToken"/> is read only when the model checks at every open (<c>SpoModelBuilder.CheckSchemaOnEveryOpen()</c>).
+/// <see cref="ReadSchemaToken"/> is read when the model or the provider's connection checks at every open.
 /// Two equal tokens must mean the same database with a schema that has not changed in between: the model skips the schema check for a
 /// token it has already checked with the same schema mode. A token that changes forces a new check. A provider with a built-in schema
 /// change counter returns it (SQLite: <c>schema_version</c>, with a hash of the model tables' definitions). A provider without one
@@ -21,6 +21,9 @@ namespace Frelis.SPO.Core.Data;
 /// </remarks>
 internal interface ISpoSchemaToken
 {
+    /// <summary>Whether this connection uses a schema token on every open by default.</summary>
+    bool UsesSchemaTokenByDefault => false;
+
     /// <summary>
     /// The identity of the connection's database, without running a statement, or <see langword="null"/> when a successful check in
     /// <paramref name="mode"/> must not be remembered.

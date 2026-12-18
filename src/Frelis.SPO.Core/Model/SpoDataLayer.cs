@@ -8,6 +8,7 @@ using Frelis.SPO.Core.Availability;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Resources;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.Model;
 
@@ -191,7 +192,7 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
         var connection = OpenRaw();
         try
         {
-            Wrap(() =>
+            WrapActivation(connection, () =>
             {
                 if (IsActivated)
                 {
@@ -250,7 +251,7 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
             }
             catch (Exception ex) when (IsDriverException(ex))
             {
-                throw OpenFailed(ex);
+                throw LockTimeoutOf(connection, ex) ?? OpenFailed(ex);
             }
             Availability.ReportSuccess();
             return connection;
@@ -414,6 +415,23 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
             {
                 throw OpenFailed(ex);
             }
+        }
+    }
+
+    // The first open of a layer checks the schema, which on SQLite takes the write lock. Another connection holding it past the busy timeout is
+    // a lock timeout (SPO1113, a retry usually succeeds), not a database that cannot be opened.
+    private static Exception? LockTimeoutOf(ISpoConnection connection, Exception ex) =>
+        (connection as ISqlDialectProvider)?.Dialect.MapLockError(ex) is SpoLockTimeoutException timeout ? timeout : null;
+
+    private void WrapActivation(ISpoConnection connection, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (IsDriverException(ex))
+        {
+            throw LockTimeoutOf(connection, ex) ?? OpenFailed(ex);
         }
     }
 

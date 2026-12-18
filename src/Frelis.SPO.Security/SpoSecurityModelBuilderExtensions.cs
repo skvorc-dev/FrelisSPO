@@ -27,7 +27,21 @@ public static class SpoSecurityModelBuilderExtensions
     /// What the tables mean, who may change them and how sign-in works come with the cards after this one.</para>
     /// </remarks>
     /// <exception cref="SpoSecurityException">The options are not valid, or the builder already has security.</exception>
-    public static SpoModelBuilder UseSecurity(this SpoModelBuilder builder, Action<SpoSecurityOptions> configure)
+    public static SpoModelBuilder UseSecurity(this SpoModelBuilder builder, Action<SpoSecurityOptions> configure) =>
+        Configure(builder, null, configure);
+
+    /// <summary>Adds built-in security tables and the code-level password policy for this model.</summary>
+    /// <param name="builder">The model builder.</param>
+    /// <param name="policy">The minimum password policy enforced for every tenant.</param>
+    /// <param name="configure">The model's built-in security options.</param>
+    /// <returns>The builder, for chaining.</returns>
+    public static SpoModelBuilder UseSecurity(this SpoModelBuilder builder, SpoPasswordPolicy policy, Action<SpoSecurityOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        return Configure(builder, policy, configure);
+    }
+
+    private static SpoModelBuilder Configure(SpoModelBuilder builder, SpoPasswordPolicy? policy, Action<SpoSecurityOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);
@@ -35,10 +49,11 @@ public static class SpoSecurityModelBuilderExtensions
             throw SpoSecurityException.Twice();
         var options = new SpoSecurityOptions();
         configure(options);
-        options.Validate();
+        options.Validate(policy);
         Configured.Add(builder, options);
         // D-177: every context an ObjectSpace of this model takes is sealed by the model's security service, so the model asks the realm.
-        var realm = new SecurityRealm(options.IsExternal, options.CodeRoles, options.CodeProtectedFields, options.RefreshInterval, options.CacheSize);
+        var realm = new SecurityRealm(options.IsExternal, options.CodeRoles, options.CodeProtectedFields, options.RefreshInterval, options.CacheSize, policy, options.PasswordHashSettings, options.PasswordLoginMode,
+            options.MfaRequirement, options.ExternalMfaMode, options.PasskeySettings, options.RemovePasswordAfterPasskey);
         builder.UseContextAdmission(realm);
         // D-89, card P1.F14.5: a change of security data made through this instance drops the cached permissions at once (the realm is the sink).
         builder.UseSecurityChangeSink(realm);

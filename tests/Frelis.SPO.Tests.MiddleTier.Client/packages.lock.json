@@ -146,32 +146,32 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.6, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.6, )"
         }
       },
       "frelis.spo.middletier": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
-          "Frelis.SPO.Hosting": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.6, )",
+          "Frelis.SPO.Hosting": "[0.1.0-alpha.6, )"
         }
       },
       "frelis.spo.middletier.client": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.6, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.6, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )"
         }
       },

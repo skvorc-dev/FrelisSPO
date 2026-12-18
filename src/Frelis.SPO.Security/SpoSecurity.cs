@@ -6,6 +6,19 @@ namespace Frelis.SPO.Security;
 /// <summary>Makes the security service of a model that called <c>UseSecurity</c> (D-149, D-177, card P1.F14.2).</summary>
 public static class SpoSecurity
 {
+    /// <summary>Creates the user administration service for a built-in security model.</summary>
+    /// <param name="definition">The model definition that created the supplied ObjectSpaces.</param>
+    /// <returns>The user administration service for that model.</returns>
+    public static ISpoUserService CreateUserService(SpoModelDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (definition.Options.ContextAdmission is not SecurityRealm realm)
+            throw SpoSecurityException.NoSecurity();
+        if (realm.IsExternal)
+            throw SpoSecurityException.WrongMode(external: true);
+        return new UserService(realm);
+    }
+
     /// <summary>Makes the security service of the model <paramref name="definition"/> describes.</summary>
     /// <param name="definition">The definition of a model whose builder called <c>UseSecurity</c>; every model bound from it takes the contexts of this service.</param>
     /// <param name="factory">The ObjectSpace factory of the application. Required for built-in users, whose <see cref="ISpoSecurity.CreateContextAsync"/> reads them

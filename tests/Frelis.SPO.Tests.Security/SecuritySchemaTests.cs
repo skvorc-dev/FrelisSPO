@@ -1,12 +1,16 @@
+using System.Text.Json.Nodes;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Security;
+using Frelis.SPO.Security.Passwords;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
@@ -40,15 +44,22 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         return factory.CreateSystemObjectSpace("test", tenant is { } t ? SpoTenantScope.ForTenant(t) : default);
     }
 
-    private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations) : SpoMigration
+    private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations, bool legacyWithoutCredentials = false, bool legacyWithoutUserService = false, bool legacyWithoutSignIn = false, bool legacyWithoutMfa = false) : SpoMigration
     {
         protected override void Up(SpoMigrationBuilder m)
         {
             foreach (var o in operations)
             {
+                if ((legacyWithoutUserService && o.Table == "spo_user_login") || (legacyWithoutSignIn && IsSignInTable(o.Table))
+                    || (legacyWithoutMfa && IsMfaTable(o.Table)))
+                    continue;
                 _ = o.Kind switch
                 {
-                    SpoMigrationOperationKind.CreateTable => m.CreateTable(o.Table, o.Columns, o.KeyColumns, o.ForeignKeys, o.UniqueKeys),
+                    SpoMigrationOperationKind.CreateTable => m.CreateTable(o.Table, o.Columns.Where(column =>
+                        (!legacyWithoutCredentials || !IsNewPasswordColumn(o.Table, column.Name))
+                        && (!legacyWithoutUserService || o.Table != "spo_user" || column.Name != "IsLocked")
+                        && (!legacyWithoutMfa || !IsMfaColumn(o.Table, column.Name))).ToArray(),
+                        o.KeyColumns, o.ForeignKeys, o.UniqueKeys),
                     SpoMigrationOperationKind.AddColumn => m.AddColumn(o.Table, o.Column!),
                     SpoMigrationOperationKind.CreateIndex when o.Condition is { } c => m.CreateIndex(o.Table, o.Name!, o.KeyColumns, c),
                     SpoMigrationOperationKind.CreateIndex => m.CreateIndex(o.Table, o.Name!, o.KeyColumns),
@@ -98,16 +109,385 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
     }
 
     [ConformanceFact]
-    public void BuiltInUsersAddTheUserTablesAndNoSignInTableBeforeAlpha5()
+    public void BuiltInUsersHavePasswordAndLockColumnsAndExternalLoginTable()
     {
         var names = Build(SecurityCase.BuiltIn).Schema.Tables.Select(t => t.Name).ToArray();
 
         Assert.Equal(TablesOf(SecurityCase.BuiltIn).Order(StringComparer.Ordinal), names.Order(StringComparer.Ordinal));
-        Assert.Empty(names.Intersect(SecuritySchemaCases.SignInTables));
+        Assert.All(SecuritySchemaCases.SignInTables, table => Assert.Contains(table, names));
         var user = Build(SecurityCase.BuiltIn).Schema.Tables.Single(t => t.Name == "spo_user");
-        Assert.Equal(["Id", "CreatedAt", "ModifiedAt", "Version", "CreatedBy", "ModifiedBy", "CreatedById", "ModifiedById", "UserName", "NormalizedUserName", "DisplayName", "IsActive", "SecurityStamp"],
+        Assert.Equal(["Id", "CreatedAt", "ModifiedAt", "Version", "CreatedBy", "ModifiedBy", "CreatedById", "ModifiedById", "UserName", "NormalizedUserName", "DisplayName", "IsActive", "SecurityStamp", "PasswordHash", "MustChangePassword", "IsLocked"],
             user.Columns.Select(c => c.Name));
-        Assert.DoesNotContain(user.Columns, c => c.Name.Contains("Password", StringComparison.OrdinalIgnoreCase));
+        Assert.True(user.Columns.Single(c => c.Name == "PasswordHash").IsNullable);
+        Assert.True(user.Columns.Single(c => c.Name == "MustChangePassword").IsNullable);
+    }
+
+    private static bool IsNewPasswordColumn(string table, string column) => table switch
+    {
+        "spo_user" => column is "PasswordHash" or "MustChangePassword",
+        "spo_security_settings" => column.StartsWith("Password", StringComparison.Ordinal),
+        _ => false,
+    };
+
+    [ConformanceFact]
+    public void AddingPasswordStorageScaffoldsAndReplaysOnlyAdditiveColumns()
+    {
+        static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
+        var create = Scaffold(Builder(), null, 1);
+        var previous = JsonNode.Parse(create.Snapshot)!.AsObject();
+        foreach (var item in previous["entities"]!.AsArray())
+        {
+            var table = item!["table"]!.GetValue<string>();
+            var fields = item["fields"]!.AsArray();
+            for (var index = fields.Count - 1; index >= 0; index--)
+                if (IsNewPasswordColumn(table, fields[index]!["column"]!.GetValue<string>()))
+                    fields.RemoveAt(index);
+        }
+        var update = Scaffold(Builder(), previous.ToJsonString(), 2);
+
+        Assert.Equal(8, update.Operations.Count);
+        Assert.All(update.Operations, operation =>
+        {
+            Assert.Equal(SpoMigrationOperationKind.AddColumn, operation.Kind);
+            Assert.True(IsNewPasswordColumn(operation.Table, operation.Column!.Name));
+        });
+        Assert.False(update.LosesData);
+        var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutCredentials: true), null, false);
+        ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    [ConformanceFact]
+    public void AddingUserAdministrationScaffoldsAndReplaysOnlyTheLockColumnAndLoginTable()
+    {
+        static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
+        var create = Scaffold(Builder(), null, 1);
+        var previous = JsonNode.Parse(create.Snapshot)!.AsObject();
+        var entities = previous["entities"]!.AsArray();
+        entities.Remove(entities.Single(entity => entity!["table"]!.GetValue<string>() == "spo_user_login"));
+        var user = entities.Single(entity => entity!["table"]!.GetValue<string>() == "spo_user")!;
+        var fields = user["fields"]!.AsArray();
+        fields.Remove(fields.Single(field => field!["column"]!.GetValue<string>() == "IsLocked"));
+        var update = Scaffold(Builder(), previous.ToJsonString(), 2);
+
+        var lockColumn = Assert.Single(update.Operations, operation => operation.Table == "spo_user");
+        Assert.Equal(SpoMigrationOperationKind.AddColumn, lockColumn.Kind);
+        Assert.Equal("IsLocked", lockColumn.Column!.Name);
+        Assert.True(lockColumn.Column.IsNullable);
+        Assert.Contains(update.Operations, operation => operation.Table == "spo_user_login" && operation.Kind == SpoMigrationOperationKind.CreateTable);
+        Assert.All(update.Operations, operation => Assert.Contains(operation.Table, new[] { "spo_user", "spo_user_login" }));
+        Assert.False(update.LosesData);
+        var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutUserService: true), null, false);
+        ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    private static bool IsSignInTable(string table) => table is "spo_user_state" or "spo_security_challenge" or "spo_passkey";
+
+    [ConformanceFact]
+    public void TheSignInUpdateReplaysTheStateChallengeAndPasskeyTables()
+    {
+        static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
+        var create = Scaffold(Builder(), null, 1);
+        var previous = JsonNode.Parse(create.Snapshot)!.AsObject();
+        var entities = previous["entities"]!.AsArray();
+        for (var index = entities.Count - 1; index >= 0; index--)
+            if (IsSignInTable(entities[index]!["table"]!.GetValue<string>()))
+                entities.RemoveAt(index);
+        var update = Scaffold(Builder(), previous.ToJsonString(), 2);
+
+        Assert.All(update.Operations, operation => Assert.True(IsSignInTable(operation.Table)));
+        Assert.Equal(3, update.Operations.Count(operation => operation.Kind == SpoMigrationOperationKind.CreateTable));
+        var challenges = Assert.Single(update.Operations, operation =>
+            operation.Table == "spo_security_challenge" && operation.Kind == SpoMigrationOperationKind.CreateTable);
+        Assert.True(Assert.Single(challenges.Columns, column => column.Name == "User").IsNullable);
+        Assert.False(update.LosesData);
+        var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutSignIn: true), null, false);
+        ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    private static bool IsMfaTable(string table) => table is "spo_login_state" or "spo_recovery_code";
+
+    private static bool IsMfaColumn(string table, string column) => table switch
+    {
+        "spo_security_settings" => column is "MfaRequirement" or "ExternalLoginSatisfiesMfa",
+        "spo_security_challenge" => column is "SecondFactorSatisfied" or "VerifiedExternal",
+        _ => false,
+    };
+
+    [ConformanceFact]
+    public void TheMfaUpdateScaffoldsAndReplaysTheNewTablesAndNullableColumns()
+    {
+        static SpoModelBuilder Builder() => new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { });
+        var create = Scaffold(Builder(), null, 1);
+        var previous = JsonNode.Parse(create.Snapshot)!.AsObject();
+        var entities = previous["entities"]!.AsArray();
+        for (var index = entities.Count - 1; index >= 0; index--)
+        {
+            var entity = entities[index]!;
+            var table = entity["table"]!.GetValue<string>();
+            if (IsMfaTable(table))
+            {
+                entities.RemoveAt(index);
+                continue;
+            }
+
+            var fields = entity["fields"]!.AsArray();
+            for (var field = fields.Count - 1; field >= 0; field--)
+                if (IsMfaColumn(table, fields[field]!["column"]!.GetValue<string>()))
+                    fields.RemoveAt(field);
+        }
+
+        var update = Scaffold(Builder(), previous.ToJsonString(), 2);
+        Assert.Equal(2, update.Operations.Count(operation => operation.Kind == SpoMigrationOperationKind.CreateTable));
+        var columns = update.Operations.Where(operation => operation.Kind == SpoMigrationOperationKind.AddColumn).ToArray();
+        Assert.Equal(4, columns.Length);
+        Assert.All(columns, operation =>
+        {
+            Assert.True(IsMfaColumn(operation.Table, operation.Column!.Name));
+            Assert.True(operation.Column.IsNullable);
+        });
+        Assert.False(update.LosesData);
+        var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutMfa: true), null, false);
+        ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    [ConformanceFact]
+    public async Task AStrongerTenantPasswordPolicyPersistsAndAWeakerPolicyIsRefused()
+    {
+        var policy = new SpoPasswordPolicy(minimumLength: 18, requireDigit: true);
+        var model = new SpoModelBuilder().UseSecurity(policy, _ => { }).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var settings = space.CreateObject<SpoSecuritySettings>();
+        settings.Tenant = Guid.Empty;
+        settings.PasswordMinimumLength = 21;
+        settings.PasswordRequireSymbol = true;
+        await space.CommitChangesAsync();
+        Assert.True(space.Query<SpoSecurityVersion>().Single().Counter >= 1);
+        var id = settings.Id;
+
+        settings.PasswordRequireDigit = false;
+#pragma warning disable SPO0090 // Exercise two successive settings changes through the same ObjectSpace.
+        var error = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => space.CommitChangesAsync());
+#pragma warning restore SPO0090
+        Assert.Contains(error.Rejections, item => item.Code == SpoSecurityException.PasswordPolicyBelowFloor);
+        space.Rollback();
+        using var check = OpenSystem(model);
+        var stored = await check.GetObjectByKeyAsync<SpoSecuritySettings>(id);
+        Assert.NotNull(stored);
+        Assert.Equal(21, stored.PasswordMinimumLength);
+        Assert.True(stored.PasswordRequireSymbol);
+        Assert.Null(stored.PasswordRequireDigit);
+    }
+
+    [ConformanceFact]
+    public async Task CredentialSubjectExportOmitsTheStoredCredential()
+    {
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, o => o.UserType<CredentialSubjectUser>())
+            .AddModule<CredentialSubjectUserModule>().Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<CredentialSubjectUser>();
+        user.UserName = "credential-export-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        await space.CommitChangesAsync();
+
+        var export = await space.PersonalData.ExportSubjectAsync<CredentialSubjectUser>(new SpoKeyValue(user.Id));
+        using var output = new MemoryStream();
+        await export.WriteJsonAsync(output);
+        var json = System.Text.Encoding.UTF8.GetString(output.ToArray());
+        Assert.Contains("credential-export-test", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("PasswordHash", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("$argon2id$", json, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public async Task CredentialChangedDuringSavingRotatesTheAccessStamp()
+    {
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, o => o.UserType<CredentialInvariantUser>())
+            .AddModule<CredentialInvariantUserModule>().Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<CredentialInvariantUser>();
+        user.UserName = "credential-rotation-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        await space.CommitChangesAsync();
+        var previous = user.SecurityStamp;
+        var replacementSalt = new byte[16];
+        replacementSalt[0] = 1;
+        user.CredentialForSaving = PhcString.Write(65536, 3, replacementSalt, new byte[32]);
+        user.DisplayName = "Updated";
+        await space.CommitChangesAsync();
+        Assert.NotEqual(previous, user.SecurityStamp);
+    }
+
+    [ConformanceFact]
+    public async Task TheFinalCredentialInvariantAlsoAppliesToSystemCommits()
+    {
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, o => o.UserType<CredentialInvariantUser>())
+            .AddModule<CredentialInvariantUserModule>().Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<CredentialInvariantUser>();
+        user.UserName = "credential-validation-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        user.InvalidServerCredential = true;
+        var error = await Record.ExceptionAsync(() => space.CommitChangesAsync());
+        if (error is SpoCommitRejectedException rejection)
+            Assert.Contains(rejection.Rejections, item => item.Code == SpoSecurityException.PasswordHashInvalid);
+        else
+            Assert.Equal(SpoSecurityException.PasswordHashInvalid, Assert.IsType<SpoAccessDeniedException>(error).ReasonCode);
+        using var check = OpenSystem(model);
+        Assert.Empty(check.Query<CredentialInvariantUser>().ToList());
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FlagOnlyChangeAcceptsAnExistingVerifiableCredential(bool async)
+    {
+        var previousModel = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default,
+            options => options.PasswordHashing()).Build(NewProvider());
+        var encoded = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        Guid initialStamp;
+        using (var setup = OpenSystem(previousModel))
+        {
+            var user = setup.CreateObject<SpoUser>();
+            user.UserName = "flag-policy-test";
+            user.PasswordHash = encoded;
+            await setup.CommitChangesAsync();
+            initialStamp = user.SecurityStamp;
+        }
+
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, options => options.PasswordHashing(memoryKiB: 98304, passes: 4)).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var existing = space.Query<SpoUser>().Single();
+        existing.MustChangePassword = true;
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+        using var check = OpenSystem(model);
+        var persisted = check.Query<SpoUser>().Single();
+        Assert.Equal(encoded, persisted.PasswordHash);
+        Assert.True(persisted.MustChangePassword);
+        Assert.NotEqual(initialStamp, persisted.SecurityStamp);
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CredentialChangedDuringServerSavingRotatesTheAccessStamp(bool async)
+    {
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, o => o.UserType<CredentialInvariantUser>())
+            .AddModule<CredentialInvariantUserModule>().UseAudit(SpoAuditLevel.Security, audit => audit.NoSeals()).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<CredentialInvariantUser>();
+        user.UserName = "late-credential-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], Enumerable.Repeat((byte)1, 32).ToArray());
+        await space.CommitChangesAsync();
+        var previous = user.SecurityStamp;
+        var encoded = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        user.CredentialForServerSaving = encoded;
+        user.DisplayName = "Updated";
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+        using var check = OpenSystem(model);
+        var persisted = check.Query<CredentialInvariantUser>().Single();
+        Assert.Equal(encoded, persisted.PasswordHash);
+        Assert.NotEqual(previous, persisted.SecurityStamp);
+        Assert.Single(await check.Audit.Query().ToListAsync(), entry => entry.Kind == SpoAuditKind.PasswordChanged);
+    }
+
+    [ConformanceTheory]
+    [InlineData(nameof(SpoUser.PasswordHash))]
+    [InlineData(nameof(SpoUser.MustChangePassword))]
+    [InlineData(nameof(SpoUser.SecurityStamp))]
+    [InlineData(nameof(SpoUser.IsLocked))]
+    public void CredentialFieldsCannotBeChangedBySystemBulkUpdate(string field)
+    {
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { }).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<SpoUser>();
+        user.UserName = "bulk-credential-test";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], Enumerable.Repeat((byte)1, 32).ToArray());
+        space.CommitChanges();
+        var query = space.Query<SpoUser>().WithoutHooks();
+        var error = Assert.Throws<SpoAccessDeniedException>(() => _ = field switch
+        {
+            nameof(SpoUser.PasswordHash) => query.ExecuteUpdate(s => s.Set(u => u.PasswordHash, PhcString.Write(65536, 3, new byte[16], new byte[32]))),
+            nameof(SpoUser.MustChangePassword) => query.ExecuteUpdate(s => s.Set(u => u.MustChangePassword, (bool?)true)),
+            nameof(SpoUser.IsLocked) => query.ExecuteUpdate(s => s.Set(u => u.IsLocked, (bool?)true)),
+            _ => query.ExecuteUpdate(s => s.Set(u => u.SecurityStamp, Guid.NewGuid())),
+        });
+        Assert.Equal(DenialExplanation.HookBypassed, error.ReasonCode);
+    }
+
+    [ConformanceFact]
+    public async Task StoredCredentialMustMeetTheModelHashingCosts()
+    {
+        var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { }).Build(NewProvider());
+        using var space = OpenSystem(model);
+        var user = space.CreateObject<SpoUser>();
+        user.UserName = "credential-cost-test";
+        user.PasswordHash = PhcString.Write(19456, 2, new byte[16], new byte[32]);
+        var error = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => space.CommitChangesAsync());
+        Assert.Contains(error.Rejections, rejection => rejection.Code == SpoSecurityException.PasswordHashInvalid);
+    }
+
+    [ConformanceFact]
+    public async Task CredentialContentsStayOutOfAuditTraceValuesAndRejectionMessages()
+    {
+        const string marker = "password-marker-9U5Q";
+        var trace = new RecordingTrace();
+        var definition = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, _ => { }).UseTrace(trace)
+            .UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options =>
+            {
+                options.AllowSystemObjectSpace = true;
+                options.LogParameterValues();
+            }));
+        var realm = Assert.IsType<SecurityRealm>(definition.Options.ContextAdmission);
+        var encoded = await realm.Passwords!.HashAsync(marker);
+        var hash = Assert.IsType<string>(encoded.Phc);
+        using var space = factory.CreateSystemObjectSpace("test credential protection");
+        var user = space.CreateObject<SpoUser>();
+        user.UserName = "audit-user";
+        user.PasswordHash = hash;
+        user.MustChangePassword = true;
+        await space.CommitChangesAsync();
+        Assert.Equal(hash, space.Query<SpoUser>().Single().PasswordHash);
+
+        var statements = trace.Entries.Where(entry => entry.Command?.Sql.Contains("PasswordHash", StringComparison.Ordinal) == true).ToArray();
+        Assert.NotEmpty(statements);
+        Assert.Contains(statements.SelectMany(entry => entry.Command!.Parameters), parameter => parameter.Value == "<redacted>");
+        Assert.All(trace.Entries, entry =>
+        {
+            Assert.DoesNotContain(marker, entry.AllText, StringComparison.Ordinal);
+            Assert.DoesNotContain(hash, entry.AllText, StringComparison.Ordinal);
+            foreach (var parameter in entry.Command?.Parameters ?? [])
+            {
+                Assert.DoesNotContain(marker, parameter.Value ?? "", StringComparison.Ordinal);
+                Assert.DoesNotContain(hash, parameter.Value ?? "", StringComparison.Ordinal);
+            }
+        });
+
+        var entries = await space.Audit.Query().ByEntity<SpoUser>().IncludeValues().ToListAsync();
+        Assert.NotEmpty(entries);
+        var passwordValue = Assert.Single(entries.SelectMany(entry => entry.Values), value => value.FieldNumber == 6);
+        Assert.Equal(SpoAuditTreatment.Exclude, passwordValue.Treatment);
+        Assert.Equal("[excluded]", passwordValue.NewValue);
+        var excludedRows = Db.Scalar("""
+            SELECT COUNT(*) FROM "spo_audit_value"
+            WHERE "field_name" = 'PasswordHash' AND "old_value" IS NULL AND "new_value" IS NULL
+              AND "old_hint" IS NULL AND "new_hint" IS NULL
+            """);
+        Assert.Equal(1L, Convert.ToInt64(excludedRows, System.Globalization.CultureInfo.InvariantCulture));
+        user.PasswordHash = marker;
+#pragma warning disable SPO0090 // Exercise an invalid credential update after the successful insert.
+        var rejected = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => space.CommitChangesAsync());
+#pragma warning restore SPO0090
+        Assert.Contains(rejected.Rejections, item => item.Code == SpoSecurityException.PasswordHashInvalid);
+        Assert.DoesNotContain(marker, rejected.ToString(), StringComparison.Ordinal);
     }
 
     [ConformanceFact]

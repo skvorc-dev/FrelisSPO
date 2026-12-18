@@ -65,6 +65,8 @@ internal sealed partial class SecurityRuntime
                 stamp = user!.Stamp; // Safe: CheckNotExpired throws for a missing user.
             }
 
+            await SecurityDataRules.RecheckDeletionsAsync(space, async, cancellationToken).ConfigureAwait(false);
+
             // No knowledge (it was never refreshed in this runtime) counts as stale: the gates must never see "nothing known" for a sealed context.
             if (KnowledgeOf(space) is { } knowledge && knowledge.Version == stored)
                 return;

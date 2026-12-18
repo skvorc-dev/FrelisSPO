@@ -95,6 +95,18 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
         }
     }
 
+    private sealed class CommitCaptureHandler(HttpMessageHandler inner, Action<Guid> capture) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri?.AbsolutePath.EndsWith("/commit", StringComparison.Ordinal) == true
+                && request.Headers.TryGetValues(SpoWireProtocol.RequestHeader, out var values)
+                && Guid.TryParse(values.Single(), out var id))
+                capture(id);
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
     private sealed class SecurityHost(WebApplication app, SpoModelDefinition definition, ISpoSecurity security, ManualClock clock,
         Dictionary<string, SpoRemoteIdentity> tokens) : IAsyncDisposable
     {
@@ -112,13 +124,14 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
 
         public ISpoObjectSpaceFactory ServerFactory => app.Services.GetRequiredService<ISpoObjectSpaceFactory>();
 
-        public SpoMiddleTierObjectSpaceFactory ClientFactory(string token)
+        public SpoMiddleTierObjectSpaceFactory ClientFactory(string token, Action<Guid>? captureCommit = null)
         {
             var services = new ServiceCollection();
             services.AddSpoMiddleTierClient(definition, o =>
             {
                 o.BaseAddress = new Uri("https://server.test/spo/");
-                o.Handler = app.GetTestServer().CreateHandler();
+                var handler = app.GetTestServer().CreateHandler();
+                o.Handler = captureCommit is null ? handler : new CommitCaptureHandler(handler, captureCommit);
                 o.AccessToken = (_, _) => ValueTask.FromResult<string?>(token);
                 o.AccessTokenSync = _ => token;
             });
@@ -351,6 +364,60 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
         host.Clock.Advance(TimeSpan.FromSeconds(6));
         await using (var after = await host.OpenClientAsync("dyn"))
             Assert.Equal(2, await Frelis.SPO.Core.Query.SpoQueryableExtensions.CountAsync(after.Query<RsDoc>()));
+    }
+
+    [ConformanceFact]
+    public async Task AdministratorLockedUserCanRecoverOnlyAnExistingOwnCommitOutcome()
+    {
+        await using var host = await StartHostAsync(external: false);
+        Guid userId, otherId;
+        using (var sys = host.ServerFactory.CreateSystemObjectSpace("seed-users", SpoTenantScope.ForTenant(TenantA)))
+        {
+            var user = sys.CreateObject<SpoUser>();
+            user.UserName = "outcome-user";
+            user.IsActive = true;
+            var company = sys.CreateObject<SpoUserCompany>();
+            (company.User, company.Company) = (user, CompanyA);
+            var role = sys.CreateObject<SpoUserRole>();
+            (role.User, role.Role, role.Company) = (user, sys.Query<SpoRole>().Single(r => r.Name == "Rs.Manager"), CompanyA);
+            var other = sys.CreateObject<SpoUser>();
+            other.UserName = "another-outcome-user";
+            other.IsActive = true;
+            other.IsLocked = true;
+            await sys.CommitChangesAsync();
+            userId = user.Id;
+            otherId = other.Id;
+        }
+        host.Tokens["outcome-user"] = new SpoRemoteIdentity
+        {
+            UserId = userId.ToString("D", CultureInfo.InvariantCulture), TenantId = TenantA, AllowedCompanyIds = [CompanyA],
+        };
+        host.Tokens["other-outcome-user"] = new SpoRemoteIdentity
+        {
+            UserId = otherId.ToString("D", CultureInfo.InvariantCulture), TenantId = TenantA, AllowedCompanyIds = [CompanyA],
+        };
+        Guid requestId = default;
+        var client = host.ClientFactory("outcome-user", id => requestId = id);
+        await using (var space = await client.CreateObjectSpaceAsync(new SpoMiddleTierObjectSpaceOptions { CompanyIds = [CompanyA] }))
+        {
+            var document = await space.Query<RsDoc>().Where(d => d.Title == "small").SingleAsync();
+            document.Title = "outcome-committed";
+            await space.CommitChangesAsync();
+        }
+        Assert.NotEqual(Guid.Empty, requestId);
+        using (var sys = host.ServerFactory.CreateSystemObjectSpace("lock-user", SpoTenantScope.ForTenant(TenantA)))
+        {
+            sys.GetObjectByKey<SpoUser>(userId)!.IsLocked = true;
+            await sys.CommitChangesAsync();
+        }
+
+        Assert.Equal(SpoCommitOutcome.Committed, await client.GetCommitOutcomeAsync(requestId));
+        var unrelated = await Assert.ThrowsAnyAsync<Exception>(() => host.ClientFactory("other-outcome-user").GetCommitOutcomeAsync(requestId).AsTask());
+        Assert.Contains("SPO1207", unrelated.Message, StringComparison.Ordinal);
+        var unavailable = await Assert.ThrowsAnyAsync<Exception>(() => client.GetCommitOutcomeAsync(Guid.CreateVersion7()).AsTask());
+        Assert.Contains("SPO1207", unavailable.Message, StringComparison.Ordinal);
+        var refusal = await Assert.ThrowsAnyAsync<Exception>(() => host.OpenClientAsync("outcome-user").AsTask());
+        Assert.Contains("SPO1207", refusal.Message, StringComparison.Ordinal);
     }
 
     [ConformanceFact]

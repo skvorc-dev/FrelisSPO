@@ -12,7 +12,7 @@ When new features are implemented, verified examples and provider/version capabi
 
 ## What works today
 
-On SQLite and PostgreSQL, from source: source-generated metadata, ObjectSpace create/read/update/delete and soft delete, transactions with rollback and uncertain-commit reporting, optimistic concurrency, a LINQ query subset (including joins, projections and scalar aggregates), associations, migrations, storage formats, column and table mapping, `CheckOnly`, and parameterized SQL with injection regression tests. Not yet: stored procedures, built-in sign-in, composite keys and web endpoints (WebAPI, planned after `10.0.0-preview.1`). Each tested feature names its proving test classes in the manifest.
+On SQLite and PostgreSQL, from source: source-generated metadata, ObjectSpace create/read/update/delete and soft delete, transactions with rollback and uncertain-commit reporting, optimistic concurrency, a LINQ query subset (including joins, projections and scalar aggregates), associations, migrations, storage formats, column and table mapping, `CheckOnly`, and parameterized SQL with injection regression tests. Not yet: stored procedures, composite keys and web endpoints (WebAPI, planned after `10.0.0-preview.1`). Each tested feature names its proving test classes in the manifest.
 
 In `0.1.0-alpha.4.1`: [inheritance mapping](inheritance.md), [complex value types](value-types.md), list helpers, [collations](text-comparison.md) and batched writes, all experimental. In `0.1.0-alpha.4.2`: the [middle tier](middle-tier.md), experimental.
 

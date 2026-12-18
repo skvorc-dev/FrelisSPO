@@ -17,6 +17,11 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
   </ItemGroup>
+  <ItemGroup Label="Shipped: security (P1.F14.12)">
+    <PackageVersion Include="Fido2" Version="4.3.3" />
+    <!-- The Fido2 default minimum resolves a libsodium version that predates the Ed25519 fixes. -->
+    <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
+  </ItemGroup>
   <ItemGroup Label="Build time only">
     <!-- D-25: the generator references the Roslyn version of the first .NET 10 band. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />

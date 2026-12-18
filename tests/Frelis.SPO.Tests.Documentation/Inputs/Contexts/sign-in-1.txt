@@ -1,0 +1,7 @@
+internal class Exercise : ExampleContext
+{
+    private async Task RunAsync(string userName, string password, string replacementPassword)
+    {
+// block current
+    }
+}

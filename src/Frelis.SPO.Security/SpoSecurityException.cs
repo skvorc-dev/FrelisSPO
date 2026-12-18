@@ -16,8 +16,9 @@ public sealed class SpoSecurityException : Exception
     public const string AlreadyConfigured = "SPO1292";
 
     /// <summary>
-    /// A row of the security tables carries a company value without company mode: every company value is the empty key then. The code of
-    /// the rejection that the commit reports; it is no exception of this type.
+    /// A company value is given without company mode: every company value is the empty key then. It is the code of the rejection a commit
+    /// reports for a security row that carries a company value, and the code of the <see cref="SpoSecurityException"/> a company check
+    /// throws when a nonempty company is passed to a model without company mode.
     /// </summary>
     public const string CompanyWithoutCompanyMode = "SPO1293";
 
@@ -30,7 +31,7 @@ public sealed class SpoSecurityException : Exception
     /// <summary>A company is not one the user may use, or is the empty key (card P1.F14.2).</summary>
     public const string CompanyNotAllowed = "SPO1297";
 
-    /// <summary>A built-in user cannot be given a context: unknown, inactive or a stale security stamp. One code and one message for all three (card P1.F14.2).</summary>
+    /// <summary>A built-in user cannot be given a context: unknown, inactive, locked by an administrator or a stale security stamp. One code and message for every case (card P1.F14.2).</summary>
     public const string ContextRefused = "SPO1298";
 
     /// <summary>The security service is used wrongly: a definition without <c>UseSecurity</c>, a built-in model without an ObjectSpace factory, or the call of the other identity mode (card P1.F14.2).</summary>
@@ -72,6 +73,81 @@ public sealed class SpoSecurityException : Exception
     /// <summary>Rejection code (a commit): a tenant's <c>SpoSecurityVersion</c> counter was inserted below 1, decreased, or the row was deleted (card P1.F14.19).</summary>
     public const string SecurityVersionInvalid = "SPO1347";
 
+    /// <summary>The model's password policy or Argon2id options cannot be used.</summary>
+    public const string PasswordConfigurationInvalid = "SPO1348";
+
+    /// <summary>A tenant's password policy is invalid or weaker than the model's policy.</summary>
+    public const string PasswordPolicyBelowFloor = "SPO1349";
+
+    /// <summary>A stored user credential is not valid for the model's configured password hashing.</summary>
+    public const string PasswordHashInvalid = "SPO1358";
+
+    internal static SpoSecurityException PasswordConfiguration() =>
+        new(PasswordConfigurationInvalid, SecurityMessages.PasswordConfigurationInvalid);
+
+    /// <summary>The user service needs a local, persistent root ObjectSpace of its security model.</summary>
+    public const string UserServiceSpaceRequired = "SPO1371";
+
+    /// <summary>The user must keep at least one primary sign-in factor.</summary>
+    public const string PrimaryFactorRequired = "SPO1372";
+
+    /// <summary>The external login is invalid or already belongs to another user.</summary>
+    public const string ExternalLoginInvalid = "SPO1373";
+
+    /// <summary>Password sign-in is unavailable for this user.</summary>
+    public const string PasswordLoginUnavailable = "SPO1374";
+
+    /// <summary>The password change was refused.</summary>
+    public const string PasswordChangeRefused = "SPO1375";
+
+    /// <summary>The password does not meet the tenant policy.</summary>
+    public const string PasswordRequirementsNotMet = "SPO1376";
+
+    /// <summary>Password processing is busy.</summary>
+    public const string PasswordServiceBusy = "SPO1377";
+
+    /// <summary>The tenant authenticator settings are invalid or weaker than the configured floor.</summary>
+    public const string MfaConfigurationInvalid = "SPO1378";
+
+    /// <summary>Built-in authenticators require a tenant key provider.</summary>
+    public const string MfaKeysRequired = "SPO1379";
+
+    internal static SpoSecurityException MfaConfiguration() => new(MfaConfigurationInvalid, SecurityMessages.MfaConfigurationInvalid);
+
+    /// <summary>Passkeys require a relying party and valid HTTPS origins.</summary>
+    public const string PasskeyConfigurationInvalid = "SPO1423";
+
+    /// <summary>The source or the tenant has reached the limit of active discoverable passkey challenges.</summary>
+    public const string PasskeyChallengesFull = "SPO1424";
+
+    internal static SpoSecurityException PasskeyConfiguration() =>
+        new(PasskeyConfigurationInvalid, SecurityMessages.PasskeyConfigurationInvalid);
+
+    internal static SpoSecurityException PasskeyBusy() =>
+        new(PasskeyChallengesFull, SecurityMessages.PasskeyChallengesFull);
+
+    internal static SpoSecurityException MfaKeys() => new(MfaKeysRequired, SecurityMessages.MfaKeysRequired);
+
+    internal static SpoSecurityException UserServiceSpace() => new(UserServiceSpaceRequired, SecurityMessages.UserServiceSpaceRequired);
+
+    internal static SpoSecurityException ManagementDenied() => new(SecurityDataDenied, SecurityMessages.SecurityDataDenied);
+
+    internal static SpoSecurityException NeedAdministrator() => new(AdministratorRequired, SecurityMessages.AdministratorRequired);
+
+    internal static SpoSecurityException WrongCompanyMode() => new(CompanyWithoutCompanyMode, SecurityMessages.CompanyWithoutCompanyMode);
+
+    internal static SpoSecurityException PolicyBelowFloor() => new(PasswordPolicyBelowFloor, SecurityMessages.PasswordPolicyBelowFloor);
+
+    internal static SpoSecurityException LoginInvalid() => new(ExternalLoginInvalid, SecurityMessages.ExternalLoginInvalid);
+
+    internal static SpoSecurityException PasswordModeDenied() => new(PasswordLoginUnavailable, SecurityMessages.PasswordLoginUnavailable);
+
+    internal static SpoSecurityException ChangeRefused() => new(PasswordChangeRefused, SecurityMessages.PasswordChangeRefused);
+
+    internal static SpoSecurityException PolicyDenied() => new(PasswordRequirementsNotMet, SecurityMessages.PasswordRequirementsNotMet);
+
+    internal static SpoSecurityException PasswordBusy() => new(PasswordServiceBusy, SecurityMessages.PasswordServiceBusy);
+
     private SpoSecurityException(string code, string message)
         : base(message)
     {
@@ -102,6 +178,8 @@ public sealed class SpoSecurityException : Exception
         new(ServiceMisuse, external ? SecurityMessages.WrongModeExternal : SecurityMessages.WrongModeBuiltIn);
 
     internal static SpoSecurityException InvalidRoleDefinition(string detail) => new(RoleDefinitionInvalid, SecurityMessages.RoleDefinitionInvalid(detail));
+
+    internal static SpoSecurityException RowsExcluded() => new(ServiceMisuse, SecurityMessages.RowsExcluded);
 
     internal static SpoSecurityException SeedNeedsFactory() => new(ServiceMisuse, SecurityMessages.SeedNeedsFactory);
 

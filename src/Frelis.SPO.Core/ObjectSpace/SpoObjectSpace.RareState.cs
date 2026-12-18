@@ -19,6 +19,7 @@ internal sealed partial class SpoObjectSpace
         public List<Action<List<Exception>>>? MergeNotes;
         public bool DeferReferenceCollectionMoves;
         public int? CommitMarker;
+        public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
     }
 
@@ -110,6 +111,17 @@ internal sealed partial class SpoObjectSpace
         {
             if (value is not null || rare is not null)
                 (rare ??= new()).GeneratedKeys = value;
+        }
+    }
+
+    // Authentication audit events are allocated only when a security hook actually stages one.
+    private List<StagedSecurityEvent>? stagedSecurityEvents
+    {
+        get => rare?.StagedSecurityEvents;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).StagedSecurityEvents = value;
         }
     }
 

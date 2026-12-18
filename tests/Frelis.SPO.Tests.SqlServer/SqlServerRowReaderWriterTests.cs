@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Data;
 using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Data;
@@ -371,22 +372,37 @@ public sealed class SqlServerRowReaderWriterTests(SqlServerFixture fixture) : IC
         using var connection = new SqlConnection(db.ConnectionString);
         connection.Open();
 
-        foreach (var value in new[] { "a", new string('b', 400), "ccc" })
-        {
-            using var command = connection.CreateCommand();
-            command.CommandText = $"SELECT COUNT(*) FROM {table} WHERE [Code] = @p0";
-            var parameter = SqlServerParameters.Create("@p0", Table.Columns[7], CodeLength);
-            parameter.Value = value;
-            command.Parameters.Add(parameter);
-            Assert.Equal(0, command.ExecuteScalar());
-        }
-
         using var plans = connection.CreateCommand();
         plans.CommandText =
             "SELECT COUNT(*) FROM sys.dm_exec_query_stats s CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t " +
             "WHERE t.text LIKE N'%' + @marker + N'%' AND t.text NOT LIKE N'%dm_exec_query_stats%'";
         plans.Parameters.Add(new SqlParameter("@marker", SqlDbType.NVarChar, 100) { Value = marker });
-        // One plan, not one per string length: the parameter's declared size is the column's, never the value's.
-        Assert.Equal(1, plans.ExecuteScalar());
+
+        // The plan cache belongs to the whole server: parallel tests or memory pressure can evict the plan before it is counted. So the declared
+        // size is checked directly (it decides the plan: one per size would be one per length), and the count must be exactly one whenever
+        // the plan is still there; an evicted plan is run again, and a count above one is never acceptable.
+        var sizes = new HashSet<int>();
+        var observed = false;
+        for (var attempt = 0; attempt < 5 && !observed; attempt++)
+        {
+            foreach (var value in new[] { "a", new string('b', 400), "ccc" })
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = $"SELECT COUNT(*) FROM {table} WHERE [Code] = @p0";
+                var parameter = SqlServerParameters.Create("@p0", Table.Columns[7], CodeLength);
+                parameter.Value = value;
+                command.Parameters.Add(parameter);
+                Assert.Equal(0, command.ExecuteScalar());
+                sizes.Add(parameter.Size);
+            }
+
+            // One plan, not one per string length: the parameter's declared size is the column's, never the value's.
+            var count = Convert.ToInt32(plans.ExecuteScalar(), CultureInfo.InvariantCulture);
+            Assert.InRange(count, 0, 1);
+            observed = count == 1;
+        }
+
+        Assert.Single(sizes);
+        Assert.True(observed, "The server's plan cache never showed the statement's plan in five runs of three.");
     }
 }

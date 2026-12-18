@@ -25,7 +25,7 @@ The tested subset runs on SQLite and PostgreSQL (see [PostgreSQL](site/postgresq
 
 **Experimental, in `0.1.0-alpha.4.2`:** the [middle tier](site/middle-tier.md), a remote ObjectSpace over HTTP and JSON (`Frelis.SPO.MiddleTier` and `Frelis.SPO.MiddleTier.Client`, in this repository). It works for reads, commits and named server actions on the tested paths; it is not complete and its API may change.
 
-**Not yet:** a stable release or NuGet package; stored procedures; built-in sign-in (passwords and second factors); composite keys; scaffolding classes from an existing database; web endpoints (OData, GraphQL; planned after `10.0.0-preview.1`) and a middle tier that is complete (see its [limits](site/middle-tier.md)).
+**Not yet:** a stable release or NuGet package; stored procedures; composite keys; scaffolding classes from an existing database; web endpoints (OData, GraphQL; planned after `10.0.0-preview.1`) and a middle tier that is complete (see its [limits](site/middle-tier.md)).
 
 ## A first look
 
@@ -81,12 +81,12 @@ In the tagged builds since `0.1.0-alpha.3`: transaction blocks, row locks, typed
 [inheritance mapping](site/inheritance.md) and [complex value types](site/value-types.md) (since `0.1.0-alpha.4.1`), all experimental.
 
 On the main branch only, experimental: [files and images](site/files.md) with protected names and content, the [nested](site/nested.md) and
-[non-persistent](site/non-persistent.md) ObjectSpace, [views](site/views.md), [users, roles and rules](site/security.md),
+[non-persistent](site/non-persistent.md) ObjectSpace, [views](site/views.md), [users, roles, rules and built-in sign-in](site/security.md),
 the [audit trail](site/audit.md), [encrypted personal-data fields](site/personal-data.md) and
 [privacy requests](site/privacy-requests.md). A [SQL Server](site/sql-server.md) provider is in development.
 
 The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
-in the [release notes](docs/release-notes/0.1.0-alpha.5.md).
+in the [release notes](docs/release-notes/0.1.0-alpha.6.md).
 
 ## Development
 

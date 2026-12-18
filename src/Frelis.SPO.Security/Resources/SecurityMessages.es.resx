@@ -134,6 +134,9 @@
   <data name="SeedNeedsFactory" xml:space="preserve">
     <value>La siembra de roles necesita la fábrica de ObjectSpace (SPO1299): escribe los roles del inquilino en un ObjectSpace del sistema. Pase la fábrica a SpoSecurity.Create.</value>
   </data>
+  <data name="RowsExcluded" xml:space="preserve">
+    <value>Un controlador de Committing excluyó filas que el servicio de seguridad necesita (SPO1299): la unidad se revirtió. Los controladores de ObjectSpaces del sistema no deben excluir las filas de las tablas de seguridad.</value>
+  </data>
   <data name="TraceRoleUnknown" xml:space="preserve">
     <value>Un nombre de rol del contexto de ejecución no coincide con ningún rol del inquilino y no concede nada: '{0}'.</value>
   </data>
@@ -198,5 +201,64 @@
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>La fila de versión de seguridad de un inquilino no puede eliminarse, su contador debe ser al menos 1 al insertar y solo puede crecer (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
+  </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Configure una política de contraseñas y costes de Argon2id admitidos para el modelo de seguridad integrado.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>La política de contraseñas del inquilino debe cumplir o reforzar la del modelo.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>El hash de contraseña debe respetar el formato Argon2id y los límites de coste del modelo.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
+  <data name="UserServiceSpaceRequired" xml:space="preserve">
+    <value>El servicio de usuarios requiere un ObjectSpace raíz, local y persistente, de su modelo de seguridad.</value>
+    <comment>Error codes: SPO1371</comment>
+  </data>
+  <data name="PrimaryFactorRequired" xml:space="preserve">
+    <value>El usuario debe conservar al menos un factor de inicio de sesión primario.</value>
+    <comment>Error codes: SPO1372</comment>
+  </data>
+  <data name="ExternalLoginInvalid" xml:space="preserve">
+    <value>El inicio de sesión externo no es válido o ya pertenece a otro usuario.</value>
+    <comment>Error codes: SPO1373</comment>
+  </data>
+  <data name="PasswordLoginUnavailable" xml:space="preserve">
+    <value>El inicio de sesión con contraseña no está disponible para este usuario.</value>
+    <comment>Error codes: SPO1374</comment>
+  </data>
+  <data name="PasswordChangeRefused" xml:space="preserve">
+    <value>Se rechazó el cambio de contraseña.</value>
+    <comment>Error codes: SPO1375</comment>
+  </data>
+  <data name="PasswordRequirementsNotMet" xml:space="preserve">
+    <value>La contraseña no cumple la política del inquilino.</value>
+    <comment>Error codes: SPO1376</comment>
+  </data>
+  <data name="PasswordServiceBusy" xml:space="preserve">
+    <value>El procesamiento de contraseñas está ocupado. Vuelva a intentarlo más tarde.</value>
+    <comment>Error codes: SPO1377</comment>
+  </data>
+  <data name="MfaConfigurationInvalid" xml:space="preserve">
+    <value>La política de autenticación del inquilino debe cumplir la política de seguridad configurada.</value>
+    <comment>Error codes: SPO1378</comment>
+  </data>
+  <data name="MfaKeysRequired" xml:space="preserve">
+    <value>Los autenticadores y los códigos de recuperación requieren un proveedor de claves del inquilino.</value>
+    <comment>Error codes: SPO1379</comment>
+  </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Las llaves de acceso requieren un nombre DNS válido de la parte de confianza y orígenes HTTPS exactos (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeySourceKeyTooLong" xml:space="preserve">
+    <value>La clave de origen del host es demasiado larga.</value>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>Hay demasiadas solicitudes activas de inicio de sesión con llave de acceso para este origen o este inquilino (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
   </data>
 </root>

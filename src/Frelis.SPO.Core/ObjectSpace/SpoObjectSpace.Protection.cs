@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Protection;
@@ -72,6 +73,27 @@ internal sealed partial class SpoObjectSpace
         {
             Leave(nested);
         }
+    }
+
+    /// <summary>Opens the security purpose key within an authenticated package operation's system transaction.</summary>
+    internal Task<UnwrappedKey> OpenSecurityPurposeKeyAsync(Guid? keyId, CancellationToken cancellationToken)
+    {
+        if (!IsSystem)
+            throw new InvalidOperationException("The security key is available only in a system ObjectSpace.");
+        if (TenantKeyChain is null)
+            throw new SpoTenantKeyUnavailableException(KeyTenant);
+
+        return RunInBlockOnKeyChainAsync(async (chain, connection, transaction, savepoint, tenant, ct) =>
+        {
+            if (keyId is null)
+                return await chain.GetActiveKeyAsync(true, connection, transaction, savepoint, RunningKeys(), tenant,
+                    KeyStore.Slot.Purpose(KeyKind.Security, Guid.Empty), ct).ConfigureAwait(false);
+            var unwrapped = await chain.GetKeyAsync(true, connection, tenant, keyId.Value, ct).ConfigureAwait(false);
+            if (!unwrapped.IsDestroyed && unwrapped.Kind == KeyKind.Security)
+                return unwrapped;
+            unwrapped.Dispose();
+            throw new SpoTenantKeyUnavailableException(tenant);
+        }, cancellationToken);
     }
 
     /// <summary>Runs <paramref name="work"/> on the model's key chain for a read that needs no transaction (a key named by a stored value).</summary>
