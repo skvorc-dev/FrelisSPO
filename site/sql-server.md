@@ -1,11 +1,11 @@
 # SQL Server
 
 <!-- spo-feature: provider:sqlserver -->
-Planned, not released yet
+Since `0.1.0-alpha.6`
 
-> **In development, not released.** The SQL Server provider is being built. It is not part of any build yet, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `planned`: **planned means unavailable.** This page describes what is built so far and what is still missing.
+> **Experimental.** The SQL Server provider is in the package `Frelis.SPO.Provider.SqlServer`, in the tagged builds since `0.1.0-alpha.6`, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `experimental`: it is tested against a real server, but it is younger than SQLite and PostgreSQL and its API may change. See the [known limits](#known-limits).
 
-**Status: in development.** Built so far: the connection and the transaction, the activation checks, the creation of a missing database, schema creation and the schema check, migrations, reading and writing objects, and the typed constraint errors. The behaviour below is covered by `tests/Frelis.SPO.Tests.SqlServer`, which runs against a real SQL Server 2022. The first half of the shared conformance suites has its SQL Server wrappers (`SqlServerConformance.cs`); the rest follows. See [what is not built yet](#not-built-yet).
+**Status: experimental.** Built: the connection and the transaction, the activation checks, the creation of a missing database, schema creation and the schema check, migrations, reading and writing objects, and the typed constraint errors. The behaviour below is covered by `tests/Frelis.SPO.Tests.SqlServer`, which runs against a real SQL Server 2022. The shared conformance suites run on SQL Server through their wrappers in the test gate. See the [known limits](#known-limits).
 
 The provider is the package `Frelis.SPO.Provider.SqlServer`, on the driver [Microsoft.Data.SqlClient](https://learn.microsoft.com/sql/connect/ado-net/introduction-microsoft-data-sqlclient-namespace).
 
@@ -155,11 +155,10 @@ The database store writes a file as ordered rows of up to 1 MiB. The reader uses
 piece and closes the reader between pulls. Protected fields use binary storage. A unique index on a searchable field
 filters out null hashes so erased rows can coexist. [File storage and reads](files.md#reading-copying-and-deleting)
 
-## Not built yet
+## Known limits
 
 - Automatic retry outside transaction blocks.
 - Security seeding and version re-check locks (not built yet).
 - Database-generated keys and the other legacy column forms, and the audit guard.
-- A released package. Until the whole suite is green on SQL Server, the provider stays `planned` in `features.json`.
 
 Sources: `SqlServerActivationTests`, `SqlServerActivationRuleTests`, `SqlServerIndexSizeTests`, `SqlServerGuidOrderTests`, `SqlServerRowReaderWriterTests`, `SqlServerDialectTests`, `SqlServerGoldenSqlTests`, `SqlServerSchemaDdlTests`, `SqlServerCheckOnlyTests`, `SqlServerMigrationOperationTests`, `SqlServerConstraintMapTests`, `SqlServerConstraintViolationTests`, `SqlServerInjectionTests`, `SqlServerConnectionHookInjectionTests`, `SqlServerKeyListTests`, `SqlServerStreamingTests`, `SqlServerCounterXactAbortTests`, `SqlServerSequentialRaceTests`, `SqlServerIsolationTests`, `SqlServerRowLockTests`, `SqlServerLockErrorMapTests`, `SqlServerErrorMapTests`, `SqlServerTransientDialectTests`, `SqlServerErrorTests`, `SqlServerInnerCommitTests`.

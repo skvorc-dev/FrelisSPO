@@ -2,7 +2,7 @@
 
 **In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases, and the alpha API still changes from build to build.
 
-The tested subset runs on SQLite and PostgreSQL. A [SQL Server](sql-server.md) provider is being built and is not available yet. There is no production-ready or published package. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested`, `implemented` or `experimental` there is not available.
+The tested subset runs on SQLite and PostgreSQL. An experimental [SQL Server](sql-server.md) provider ships in the `0.1.0-alpha.6` pre-release, with [known limits](sql-server.md#known-limits). There is no production-ready or published package. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested`, `implemented` or `experimental` there is not available.
 
 This documentation site does not imply a released package, server, SDK or usable API.
 

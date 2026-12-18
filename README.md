@@ -17,15 +17,67 @@ It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 
 
 > **In development, no stable release yet:** both proofs of concept (SQLite, PostgreSQL) are done and Frelis SPO is in development toward its first developer preview. Development builds are GitHub pre-releases only; nothing is on NuGet and nothing is production-ready. See [verified feature declarations](docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested` or `implemented` there is not available.
 
+## Try it
+
+The packages are on the [0.1.0-alpha.6 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.6), not on NuGet.
+
+```bash
+# download the .nupkg files from the release into ./frelis-packages, then:
+dotnet nuget add source ./frelis-packages -n frelis-local
+dotnet new console -n TryFrelis && cd TryFrelis
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.6
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.6
+```
+
+The source generator ships inside `Frelis.SPO.Core` as an analyzer, so there is nothing else to install. Paste the
+[first look](#a-first-look) below into `Program.cs`, or start from the [samples](samples/README.md) (SQLite and PostgreSQL;
+[getting started](site/first-steps.md)). It needs .NET 10.
+
 ## What works today, and what does not
 
-The tested subset runs on SQLite and PostgreSQL (see [PostgreSQL](site/postgresql.md)), from source in this repository; each item is proven by the tests named in [features.json](docs/compatibility/features.json). A [SQL Server](site/sql-server.md) provider is being built; it is not complete and not available yet.
+Everything below is proven by the tests named in [features.json](docs/compatibility/features.json), on SQLite and
+PostgreSQL ([PostgreSQL](site/postgresql.md)), and all of it is alpha: the API may change.
 
-**Works today (tested, current alpha API):** source-generated metadata for the three base classes (`SPOLiteObject<TKey>`, `SPOObject<TKey>`, `SPOBaseObject`); persistent properties whose setter calls `SetPropertyValue` (with a backing field or the C# `field` keyword, or without one; [guide](site/tracking.md)), so changes are noticed in the setter and a save writes only the changed columns, and generated typed row readers and writers on SQLite and PostgreSQL; the ObjectSpace API (`CreateObject`, `GetObjectByKey`, `FindObject`, `Query`, `Delete`, `CommitChanges`, `Rollback`, `ReloadObject`, `Refresh`, `Restore`, `Purge`, state readers; soft delete with `IncludeDeleted()` and `OnlyDeleted()`; read-only queries; sync and async forms with cancellation per call; [guide](site/objectspace.md)); ObjectSpace events on the commit phases and for changes and state ([guide](site/events.md)); a readable trace of every statement without values; one transaction per `CommitChanges` with rollback and uncertain-commit reporting; optimistic concurrency with a version column; a LINQ query subset (`Where`, `OrderBy`, `Skip`/`Take`, `First`/`Single`/`Count`, projections into records, `Sum`/`Min`/`Max`/`Average`, `Join` on keys to a DTO); associations (references, collections, one-to-one, many-to-many) with lazy and batched loading, `Include`, `Load`, save order and foreign keys ([guide](site/associations.md)); typed constraint-violation exceptions; storage formats for `Guid`, `DateTime`, `DateTimeOffset` and enums; column and table name mapping; `CheckOnly` against an existing schema; `DateOnly`/`TimeOnly`; `Guid`, `string`, `int` and `long` keys; schema migrations in C# (authoring, history, runner, adoption of existing databases); lifecycle hooks on the entity (`AfterConstruction`, load, saving passes with collected rejections, `OnSavingServer` inside the transaction, `OnDeleting`, `OnSaved`/`OnDeleted` after the commit; experimental API, [guide](site/hooks.md)); parameterized SQL with injection regression tests.
+- **Modelling and tracking:** source-generated metadata for the three base classes (`SPOLiteObject<TKey>`, `SPOObject<TKey>`,
+  `SPOBaseObject`); tracked setters that write only the changed columns ([guide](site/tracking.md)); `Guid`, `string`, `int` and
+  `long` keys; associations (references, collections, one-to-one, many-to-many) with lazy and batched loading and `Include`
+  ([guide](site/associations.md)); [inheritance](site/inheritance.md) and [complex value types](site/value-types.md); column and
+  table name mapping; lifecycle hooks ([guide](site/hooks.md)); schema migrations in C#; `CheckOnly` against an existing schema.
+- **ObjectSpace and queries:** `CreateObject`, `GetObjectByKey`, `FindObject`, `Query`, `Delete`, `CommitChanges`, `Rollback`,
+  `Refresh`, soft delete, sync and async forms with cancellation ([guide](site/objectspace.md)); ObjectSpace events
+  ([guide](site/events.md)); a LINQ subset (`Where`, `OrderBy`, `Skip`/`Take`, `First`/`Single`/`Count`, projections, aggregates,
+  `Join` to a DTO); a readable trace of every statement without values.
+- **Transactions and locks:** one transaction per `CommitChanges` with rollback and uncertain-commit reporting; optimistic
+  concurrency; transaction blocks, row locks, typed lock errors and an opt-in retry ([guide](site/transactions.md));
+  gap-free [sequential numbers](site/sequential-numbers.md); typed constraint-violation exceptions.
+- **Providers:** SQLite and PostgreSQL ([PostgreSQL](site/postgresql.md)); SQL Server is experimental (see below).
+- **Security:** [users, roles and rules](site/security.md), [tenant](site/tenant-mode.md) and [company mode](site/company-mode.md),
+  [built-in sign-in](site/sign-in.md) with Argon2id passwords, [authenticator and recovery codes](site/authenticator.md) and
+  [passkeys](site/passkeys.md) (optional `Frelis.SPO.Security` and `Frelis.SPO.Security.AspNetCore` packages; the host keeps
+  the login endpoint and the session); every SQL value is a parameter, with injection regression tests.
+- **Audit and privacy:** the [audit trail](site/audit.md), [encrypted personal-data fields](site/personal-data.md) and
+  [privacy requests](site/privacy-requests.md).
+- **Files and views:** [files and images](site/files.md), [views](site/views.md), the [nested](site/nested.md) and
+  [non-persistent](site/non-persistent.md) ObjectSpace.
+- **Middle tier (experimental):** the [middle tier](site/middle-tier.md), a remote ObjectSpace over HTTP and JSON
+  (`Frelis.SPO.MiddleTier` and `Frelis.SPO.MiddleTier.Client`, since `0.1.0-alpha.4.2`). It works for reads, commits and named
+  server actions on the tested paths; it is not complete and its API may change.
 
-**Experimental, in `0.1.0-alpha.4.2`:** the [middle tier](site/middle-tier.md), a remote ObjectSpace over HTTP and JSON (`Frelis.SPO.MiddleTier` and `Frelis.SPO.MiddleTier.Client`, in this repository). It works for reads, commits and named server actions on the tested paths; it is not complete and its API may change.
+Features first shipped in these builds: transaction blocks, row locks, sequential numbers, tenant and company mode and security
+seams in `0.1.0-alpha.3`; inheritance and complex value types in `0.1.0-alpha.4.1`; the middle tier in `0.1.0-alpha.4.2`;
+users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`; built-in sign-in in `0.1.0-alpha.6`.
 
-**Not yet:** a stable release or NuGet package; stored procedures; composite keys; scaffolding classes from an existing database; web endpoints (OData, GraphQL; planned after `10.0.0-preview.1`) and a middle tier that is complete (see its [limits](site/middle-tier.md)).
+### SQL Server
+
+`Frelis.SPO.Provider.SqlServer` ships in `0.1.0-alpha.6` as an **experimental** provider: the shared conformance suites run on a
+real SQL Server in the test gate, but it is younger than SQLite and PostgreSQL and its API may change. Known limits (for
+example no database-generated keys and no automatic retry outside transaction blocks): [SQL Server](site/sql-server.md#known-limits).
+
+### Not yet
+
+A stable release or NuGet package; stored procedures; composite keys; scaffolding classes from an existing database; web
+endpoints (OData, GraphQL; planned after `10.0.0-preview.1`); a middle tier that is complete (see its
+[limits](site/middle-tier.md)).
 
 ## A first look
 
@@ -75,16 +127,6 @@ public sealed class InvoiceModule : ISpoModule
 Data layers, configuration from `appsettings.json` and the generic host are experimental
 ([data layers](site/data-layers.md), [configuration](site/configuration.md)).
 
-In the tagged builds since `0.1.0-alpha.3`: transaction blocks, row locks, typed lock errors and an opt-in retry
-([guide](site/transactions.md)), gap-free [sequential numbers](site/sequential-numbers.md),
-[tenant](site/tenant-mode.md) and [company mode](site/company-mode.md), [security seams](site/security-seams.md), and
-[inheritance mapping](site/inheritance.md) and [complex value types](site/value-types.md) (since `0.1.0-alpha.4.1`), all experimental.
-
-On the main branch only, experimental: [files and images](site/files.md) with protected names and content, the [nested](site/nested.md) and
-[non-persistent](site/non-persistent.md) ObjectSpace, [views](site/views.md), [users, roles, rules and built-in sign-in](site/security.md),
-the [audit trail](site/audit.md), [encrypted personal-data fields](site/personal-data.md) and
-[privacy requests](site/privacy-requests.md). A [SQL Server](site/sql-server.md) provider is in development.
-
 The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
 in the [release notes](docs/release-notes/0.1.0-alpha.6.md).
 
@@ -99,7 +141,7 @@ Read [architecture](docs/architecture/OVERVIEW.md), [roadmap](docs/ROADMAP.md), 
 
 - **Middle tier (experimental, in this repository).** Two packages, `Frelis.SPO.MiddleTier` (the ASP.NET Core server) and
   `Frelis.SPO.MiddleTier.Client` (a remote ObjectSpace over HTTP and JSON), let a .NET client use the ObjectSpace API without a
-  database connection. It is experimental and part of the `0.1.0-alpha.4.2` pre-release, not of an earlier build; the API may
+  database connection. It is experimental and has been part of the pre-releases since `0.1.0-alpha.4.2`; the API may
   change. What it does and cannot do: [middle tier](site/middle-tier.md); sample: [samples/MiddleTier](samples/MiddleTier/README.md).
 - Frelis SPO WebAPI — planned (OData and GraphQL, after `10.0.0-preview.1`), in this repository like the middle tier. Planned means unavailable.
 
