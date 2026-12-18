@@ -135,6 +135,8 @@ internal static class SecurityMessages
 
     internal static string PasskeyConfigurationInvalid => Get(nameof(PasskeyConfigurationInvalid));
 
+    internal static string PasskeySourceKeyTooLong => Get(nameof(PasskeySourceKeyTooLong));
+
     internal static string PasskeyChallengesFull => Get(nameof(PasskeyChallengesFull));
 
     internal static string MfaKeysRequired => Get(nameof(MfaKeysRequired));

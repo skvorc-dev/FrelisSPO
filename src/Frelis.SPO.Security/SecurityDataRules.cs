@@ -62,26 +62,29 @@ internal static class SecurityDataRules
         Report(save, verdict);
     }
 
-    internal static void OnDeleting(SpoDeletingContext delete, SPOLiteObject target)
+    // Returns whether the deletion stands: a denied one must not go on to stage dependent deletions.
+    internal static bool OnDeleting(SpoDeletingContext delete, SPOLiteObject target)
     {
         if (!Applies(delete.ExecutionContext))
-            return;
+            return true;
         var facts = Load(delete.Space, delete.ExecutionContext, target);
         var verdict = Decide(delete.Space, delete.ExecutionContext, target, isDeleting: true, facts);
         if (verdict == Verdict.Allowed)
             MarkVerified(delete.Space, target);
         Report(delete, verdict);
+        return verdict == Verdict.Allowed;
     }
 
-    internal static async ValueTask OnDeletingAsync(SpoDeletingContext delete, SPOLiteObject target)
+    internal static async ValueTask<bool> OnDeletingAsync(SpoDeletingContext delete, SPOLiteObject target)
     {
         if (!Applies(delete.ExecutionContext))
-            return;
+            return true;
         var facts = await LoadAsync(delete.Space, delete.ExecutionContext, target, delete.CancellationToken).ConfigureAwait(false);
         var verdict = Decide(delete.Space, delete.ExecutionContext, target, isDeleting: true, facts);
         if (verdict == Verdict.Allowed)
             MarkVerified(delete.Space, target);
         Report(delete, verdict);
+        return verdict == Verdict.Allowed;
     }
 
     // The sign-in state and the continuations of a user belong to the user and no administrator sees them: they go in the same commit,

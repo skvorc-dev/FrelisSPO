@@ -107,6 +107,15 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         await SecurityDataRules.RequireAsync(space, null, Guid.Empty, async, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(userName) || userName.Length > 250)
             throw SpoSecurityException.InvalidIdentity(nameof(userName));
+        // The save normalizes the name, which refuses malformed UTF-16: refuse it here, before the hash is paid for and an object is tracked.
+        try
+        {
+            _ = SpoUser.Normalize(userName);
+        }
+        catch (ArgumentException)
+        {
+            throw SpoSecurityException.InvalidIdentity(nameof(userName));
+        }
         if (password is null && mustChangePassword)
             throw SpoSecurityException.ChangeRefused();
 

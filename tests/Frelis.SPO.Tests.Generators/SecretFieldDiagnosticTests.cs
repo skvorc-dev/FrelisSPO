@@ -132,11 +132,41 @@ public sealed class SecretFieldDiagnosticTests
     }
 
     [Fact]
-    public void AFieldDeclaredInAnotherAssemblyDoesNotTriggerTheRule()
+    public void ACompiledOrdinaryAncestorBecomesSubjectToTheRule()
     {
         var reference = GeneratorHarness.NamedReferenceOf("AccountLibrary", Entity(Field("RecoveryCode"), securityRelevant: false));
         var source = Usings + """
             [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3c02"), SpoMapInheritance(SpoInheritance.ParentTable), SpoSecurityRelevant]
+            public sealed partial class Person : Account;
+            """;
+        var run = GeneratorHarness.RunAs("PersonLibrary", [reference], source);
+        Assert.Contains("RecoveryCode", Assert.Single(run.GeneratorDiagnostics, d => d.Id == "SPO0201").GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("RecoveryCode", "Reviewed non-secret application code", false)]
+    [InlineData("DifferentCode", "Reviewed non-secret application code", true)]
+    [InlineData("RecoveryCode", " ", true)]
+    public void AnInheritedFieldCanBeExplicitlyExemptedWhereSecurityIsIntroduced(string name, string reason, bool expectedDiagnostic)
+    {
+        var reference = GeneratorHarness.NamedReferenceOf("AccountLibrary", Entity(Field("RecoveryCode"), securityRelevant: false));
+        var source = Usings + $$"""
+            [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3c02"), SpoMapInheritance(SpoInheritance.ParentTable), SpoSecurityRelevant]
+            [SpoSecretFieldExemption("{{name}}", "{{reason}}")]
+            public sealed partial class Person : Account;
+            """;
+        var run = GeneratorHarness.RunAs("PersonLibrary", [reference], source);
+        Assert.Equal(expectedDiagnostic, run.GeneratorDiagnostics.Any(d => d.Id == "SPO0201"));
+        if (!expectedDiagnostic)
+            Assert.Empty(run.CompilationErrors);
+    }
+
+    [Fact]
+    public void ACompiledSecurityAncestorHasAlreadyCheckedItsFields()
+    {
+        var reference = GeneratorHarness.NamedReferenceOf("AccountLibrary", Entity(Field("RecoveryCode", ", SpoExportExclude, SpoAuditExclude")));
+        var source = Usings + """
+            [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3c02"), SpoMapInheritance(SpoInheritance.ParentTable)]
             public sealed partial class Person : Account;
             """;
         var run = GeneratorHarness.RunAs("PersonLibrary", [reference], source);
@@ -160,6 +190,19 @@ public sealed class SecretFieldDiagnosticTests
             Assert.Empty(run.GeneratorDiagnostics);
             Assert.Empty(run.CompilationErrors);
         }
+    }
+
+    [Fact]
+    public void AGdprExportExclusionDoesNotSatisfyTheRuleOnADerivedClass()
+    {
+        var source = Entity("") + $$"""
+            [SpoEntity("3f2504e0-4f89-11d3-9a0c-0305e82c3c02"), SpoMapInheritance(SpoInheritance.ParentTable), SpoDataSubject]
+            public sealed partial class Person : Account
+            {
+                {{Field("AccessToken", ", SpoGdpr(ExportExclude = true), SpoAuditExclude", 1000)}}
+            }
+            """;
+        Assert.Contains("AccessToken", Required(source).GetMessage(), StringComparison.Ordinal);
     }
 
     [Fact]

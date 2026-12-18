@@ -254,8 +254,11 @@
     <value>Pristupni ključevi zahtijevaju valjan DNS naziv pouzdajuće strane i točna HTTPS izvorišta (SPO1423).</value>
     <comment>Error codes: SPO1423</comment>
   </data>
+  <data name="PasskeySourceKeyTooLong" xml:space="preserve">
+    <value>Izvorni ključ domaćina je predugačak.</value>
+  </data>
   <data name="PasskeyChallengesFull" xml:space="preserve">
-    <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovog klijenta (SPO1424).</value>
+    <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovaj izvor ili ovog klijenta (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
 </root>

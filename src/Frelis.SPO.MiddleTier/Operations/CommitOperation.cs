@@ -176,6 +176,17 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
     {
         var asked = ((SpoRemoteOutcomeRequest)request.Body).RequestId;
         var key = RequestLog.KeyOf(request, asked);
+        if (request.OutcomeStatusOnly)
+        {
+            // The caller was authenticated and authorized for its own existing marker only. Do not replay rows or create markers here.
+            var factory = request.Http.RequestServices.GetRequiredService<ISpoObjectSpaceFactory>();
+            var scope = request.Identity.TenantId is { } tenant ? SpoTenantScope.ForTenant(tenant) : default;
+            await using var statusSpace = factory.CreateSystemObjectSpace("locked request outcome status", scope);
+            var existing = await RequestLog.ReadAsync((SpoObjectSpace)statusSpace, key, ct).ConfigureAwait(false);
+            if (existing is null)
+                throw RemoteError.Of(StatusCodes.Status403Forbidden, RemoteErrorCodes.IdentityRefused);
+            return WriteOutcome(new SpoRemoteOutcome { Status = existing.Void ? SpoRemoteOutcomeStatus.NotCommitted : SpoRemoteOutcomeStatus.Committed });
+        }
         var space = ReadOperations.SpaceOf(request, allowlist);
         var marker = await RequestLog.ReadAsync(space, key, ct).ConfigureAwait(false);
         if (marker is null)

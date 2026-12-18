@@ -254,8 +254,11 @@
     <value>Passkeys require a valid relying-party DNS name and exact HTTPS origins (SPO1423).</value>
     <comment>Error codes: SPO1423</comment>
   </data>
+  <data name="PasskeySourceKeyTooLong" xml:space="preserve">
+    <value>The host source key is too long.</value>
+  </data>
   <data name="PasskeyChallengesFull" xml:space="preserve">
-    <value>There are too many active passkey sign-in requests for this tenant (SPO1424).</value>
+    <value>There are too many active passkey sign-in requests for this source or this tenant (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
 </root>

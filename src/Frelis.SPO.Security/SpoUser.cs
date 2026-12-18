@@ -114,7 +114,7 @@ public partial class SpoUser : SPOBaseObject
         var audit = save.Space.Audit;
         foreach (var name in save.ChangedProperties)
         {
-            if (name == nameof(IsLocked) && save.Original<bool?>(nameof(IsLocked)) != IsLocked)
+            if (name == nameof(IsLocked) && (save.Original<bool?>(nameof(IsLocked)) == true) != (IsLocked == true))
                 audit.StageSecurityEvent(IsLocked == true ? SpoAuditKind.UserLocked : SpoAuditKind.UserUnlocked, this);
             if (name == nameof(IsActive) && !IsActive && save.Original<bool>(nameof(IsActive)))
                 audit.StageSecurityEvent(SpoAuditKind.UserDeactivated, this);
@@ -135,14 +135,14 @@ public partial class SpoUser : SPOBaseObject
     /// <inheritdoc />
     protected override void OnDeleting(SpoDeletingContext delete)
     {
-        SecurityDataRules.OnDeleting(delete, this);
-        SecurityDataRules.DeleteSignInRowsAsync(delete.Space, this, false, default).AsTask().GetAwaiter().GetResult();
+        if (SecurityDataRules.OnDeleting(delete, this))
+            SecurityDataRules.DeleteSignInRowsAsync(delete.Space, this, false, default).AsTask().GetAwaiter().GetResult();
     }
 
     /// <inheritdoc />
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
-        await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
-        await SecurityDataRules.DeleteSignInRowsAsync(delete.Space, this, true, delete.CancellationToken).ConfigureAwait(false);
+        if (await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false))
+            await SecurityDataRules.DeleteSignInRowsAsync(delete.Space, this, true, delete.CancellationToken).ConfigureAwait(false);
     }
 }

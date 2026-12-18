@@ -5,7 +5,7 @@ Since `0.1.0-alpha.3`
 
 > **Alpha API.** This page shows `main`: the security seams are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
 
-Frelis SPO enforces row filtering, write authorization and field-level access inside the ObjectSpace and SQL pipeline through three pluggable interfaces. Applications or security modules register them on `SpoDataLayerOptions`. For the built-in roles, row-level rules, protected fields and named operations package built on these seams, see [Security](security.md) (built-in sign-in remains planned).
+Frelis SPO enforces row filtering, write authorization and field-level access inside the ObjectSpace and SQL pipeline through three pluggable interfaces. Applications or security modules register them on `SpoDataLayerOptions`. For the built-in roles, row-level rules, protected fields and named operations package built on these seams, see [Security](security.md) (built-in sign-in is described in [Built-in sign-in](sign-in.md)).
 
 ```csharp
 var factory = SpoDataLayers.Create(d => d.Default(definition, o => o

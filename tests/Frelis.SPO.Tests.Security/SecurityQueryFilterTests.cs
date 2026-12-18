@@ -307,6 +307,67 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
     // ---- security data ----
 
     [ConformanceTheory]
+    [InlineData("insert")]
+    [InlineData("delete")]
+    [InlineData(nameof(SpoSecuritySettings.PasswordMinimumLength))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordMaximumLength))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireUppercase))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireLowercase))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireDigit))]
+    [InlineData(nameof(SpoSecuritySettings.PasswordRequireSymbol))]
+    [InlineData(nameof(SpoSecuritySettings.MfaRequirement))]
+    [InlineData(nameof(SpoSecuritySettings.ExternalLoginSatisfiesMfa))]
+    public async Task DelegatedSecurityManagersCannotChangeTenantSecuritySettings(string change)
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn);
+        if (change != "insert")
+        {
+            using var seed = env.Factory.CreateSystemObjectSpace("test settings policy");
+            var settings = seed.CreateObject<SpoSecuritySettings>();
+            settings.Tenant = Guid.Empty;
+            settings.PasswordMinimumLength = 30;
+            settings.PasswordMaximumLength = 90;
+            settings.PasswordRequireUppercase = true;
+            settings.PasswordRequireLowercase = true;
+            settings.PasswordRequireDigit = true;
+            settings.PasswordRequireSymbol = true;
+            settings.MfaRequirement = SpoMfaRequirement.Off;
+            settings.ExternalLoginSatisfiesMfa = false;
+            await seed.CommitChangesAsync();
+        }
+        var managerContext = await ActorAsync(env, ["Qf.SecurityManager"], ["Qf.SecurityManager"]);
+        using (var setup = env.Factory.CreateSystemObjectSpace("test delegated tenant manager"))
+        {
+            var user = setup.Query<SpoUser>().Single(u => u.Id == managerContext.UserKey!.Value);
+            var assignment = setup.CreateObject<SpoUserRole>();
+            assignment.User = user;
+            assignment.Role = setup.Query<SpoRole>().Single(r => r.Name == "Qf.SecurityManager");
+            assignment.Company = Guid.Empty;
+            await setup.CommitChangesAsync();
+            managerContext = (await env.Security.CreateContextAsync(null, user.Id, user.SecurityStamp, CompanyA)).WithActiveCompanies([CompanyB]);
+        }
+
+        using var manager = Open(env, managerContext);
+        var target = change == "insert" ? manager.CreateObject<SpoSecuritySettings>() : manager.Query<SpoSecuritySettings>().Single();
+        switch (change)
+        {
+            case "insert": target.Tenant = Guid.Empty; break;
+            case "delete": manager.Delete(target); break;
+            case nameof(SpoSecuritySettings.PasswordMinimumLength): target.PasswordMinimumLength = 16; break;
+            case nameof(SpoSecuritySettings.PasswordMaximumLength): target.PasswordMaximumLength = 120; break;
+            case nameof(SpoSecuritySettings.PasswordRequireUppercase): target.PasswordRequireUppercase = false; break;
+            case nameof(SpoSecuritySettings.PasswordRequireLowercase): target.PasswordRequireLowercase = false; break;
+            case nameof(SpoSecuritySettings.PasswordRequireDigit): target.PasswordRequireDigit = false; break;
+            case nameof(SpoSecuritySettings.PasswordRequireSymbol): target.PasswordRequireSymbol = false; break;
+            case nameof(SpoSecuritySettings.MfaRequirement): target.MfaRequirement = null; break;
+            case nameof(SpoSecuritySettings.ExternalLoginSatisfiesMfa): target.ExternalLoginSatisfiesMfa = true; break;
+            default: throw new ArgumentOutOfRangeException(nameof(change));
+        }
+        var result = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => manager.CommitChangesAsync());
+        Assert.Contains(result.Rejections, rejection => rejection.Code == SpoSecurityException.AdministratorRequired);
+    }
+
+    [ConformanceTheory]
     [InlineData(SecurityCase.External)]
     [InlineData(SecurityCase.BuiltIn)]
     public async Task ASecurityManagerWithoutReadRulesChangesSecurityDataAndOthersAreRefused(SecurityCase shape)
@@ -550,6 +611,51 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             var loaded = space.Query<SpoUser>().Single(u => u.Id == targetId);
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => _ = loaded.SecurityStamp).Code);
             Assert.Equal("SPO1169", Assert.Throws<SpoFieldNotGrantedException>(() => space.Query<SpoUser>().Where(u => u.SecurityStamp == targetStamp).ToList()).Code);
+
+            var realm = (SecurityRealm)env.Definition.Options.ContextAdmission!;
+            var fieldAccess = new SecurityFieldAccess(realm);
+            var queryFilter = new SecurityQueryFilter(realm);
+            var challengeType = SpoSecurityChallenge.SpoMetadata;
+            foreach (var name in new[] { nameof(SpoSecurityChallenge.TokenHash), nameof(SpoSecurityChallenge.SecurityStamp), nameof(SpoSecurityChallenge.PasskeyOptionsJson), nameof(SpoSecurityChallenge.SourceBucketHash) })
+            {
+                var field = challengeType.Properties.Single(p => p.ClrName == name);
+                Assert.True(field.ExportExclude);
+                Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
+                Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(challengeType, field, SpoOperation.Read, space.Context, space));
+            }
+            Assert.False(queryFilter.GrantsRead(challengeType, space.Context, space));
+            Assert.False(queryFilter.GrantsRead(SpoUserState.SpoMetadata, space.Context, space));
+            foreach (var (type, names) in new[]
+            {
+                (SpoLoginState.SpoMetadata, new[] { nameof(SpoLoginState.KeyId), nameof(SpoLoginState.EncryptedSecret), nameof(SpoLoginState.EnrollmentStamp) }),
+                (SpoRecoveryCode.SpoMetadata, new[] { nameof(SpoRecoveryCode.KeyId), nameof(SpoRecoveryCode.Digest) }),
+                (SpoPasskey.SpoMetadata, new[] { nameof(SpoPasskey.CredentialDigest), nameof(SpoPasskey.CredentialId), nameof(SpoPasskey.PublicKey) }),
+            })
+            {
+                Assert.False(queryFilter.GrantsRead(type, space.Context, space));
+                foreach (var name in names)
+                {
+                    var field = type.Properties.Single(p => p.ClrName == name);
+                    Assert.True(field.ExportExclude);
+                    Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
+                    Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(type, field, SpoOperation.Read, space.Context, space));
+                }
+            }
+            foreach (var name in new[] { nameof(SpoUserLogin.Provider), nameof(SpoUserLogin.SubjectId), nameof(SpoUserLogin.IdentityKey) })
+            {
+                var field = SpoUserLogin.SpoMetadata.Properties.Single(p => p.ClrName == name);
+                Assert.True(field.ExportExclude);
+                Assert.Equal(Frelis.SPO.Abstractions.Audit.SpoAuditTreatment.Exclude, field.AuditTreatment);
+                Assert.Equal(SpoFieldGrant.Denied, fieldAccess.Grant(SpoUserLogin.SpoMetadata, field, SpoOperation.Read, space.Context, space));
+            }
+
+            loaded.MustChangePassword = true;
+            var refusal = await Record.ExceptionAsync(() => space.CommitChangesAsync());
+            if (refusal is SpoCommitRejectedException rejected)
+                Assert.Contains(rejected.Rejections, item => item.Code == SpoSecurityException.SecurityDataDenied);
+            else
+                Assert.Equal(SpoSecurityException.SecurityDataDenied, Assert.IsType<SpoAccessDeniedException>(refusal).ReasonCode);
+            space.Rollback();
 
             loaded.DisplayName = "Renamed";
             loaded.IsActive = false;

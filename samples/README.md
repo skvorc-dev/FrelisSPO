@@ -186,3 +186,24 @@ To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a co
 
 The console sample opens a hand-written schema in `CheckOnly` mode. For an existing schema with different catalog
 types, compare the modeled fields with the [accepted existing column types](../site/existing-databases.md#accepted-types-for-existing-columns).
+
+### Configure a built-in password policy
+
+This unreleased example configures the Security package's password policy and hashing limits.
+Applications can use these policy methods to validate and generate passwords as part of their own workflow.
+
+```csharp
+var policy = new SpoPasswordPolicy(minimumLength: 18, requireDigit: true);
+var definition = new SpoModelBuilder()
+    .UseSecurity(policy, options => options.PasswordHashing(maxConcurrentPasswordHashes: 2))
+    .Define();
+
+var generated = policy.GeneratePassword();
+var accepted = policy.CheckPolicy(generated);
+```
+
+The configured hashing costs apply to new credentials. Verification of an eligible older credential can request rehashing; a credential below the absolute verification floor requires replacement.
+
+### Onboard the first built-in administrator
+
+Run the [SQLite onboarding sample](SpoExample.Onboarding/README.md) to create the first user with password replacement required and administrative access in each company. Use `ISpoUserService` for authorized credential and account-lock changes; only administrators may alter an administrator's role or company assignments.

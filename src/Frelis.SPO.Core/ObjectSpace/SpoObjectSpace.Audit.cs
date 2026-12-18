@@ -799,7 +799,7 @@ internal sealed partial class SpoObjectSpace
                 continue;
             var subject = AuthenticationSubject(kind, about);
             var entry = new AuditWriter.SecurityEvent(kind, subject.EntityId!.Value, subject.EntityName!, subject.EntityKey,
-                subject.CompanyId, kind.ToString(), correlation, saveTransactionId);
+                subject.CompanyId, kind.ToString(), correlation, saveTransactionId, AuditCorrelationId);
             await AuditWriter.WriteSecurityEventInTransactionAsync(async, model, connection, transaction, context, SystemReason, entry, ct).ConfigureAwait(false);
         }
     }

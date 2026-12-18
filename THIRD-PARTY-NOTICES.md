@@ -1,15 +1,48 @@
 # Third-party notices and provenance
 
-No third-party source code is vendored yet. Reuse is allowed as adapted source, never as a package (for example the DapperAOT generation approach); each reuse is listed here with its licence. Before adding dependencies or vendoring permitted source code, verify current licenses, record provenance, preserve required notices and document any changes. Never copy proprietary ORM implementations.
+## Adapted source
+
+The optional Security assembly incorporates the portable Argon2id and BLAKE2b implementation from
+[Bouncy Castle C# 2.7.0](https://github.com/bcgit/bc-csharp/tree/4007498b13582d90ee1eda5d9920c324428b98b3),
+licensed under MIT, copyright 2000–2026 The Legion of the Bouncy Castle Inc.
+The original notice is preserved in [LICENSE.txt](src/Frelis.SPO.Security/Passwords/Argon2Port/LICENSE.txt)
+and included in the Security package. The adapted code uses .NET endian and rotation primitives, keeps
+the scalar BLAKE2b path, runs Argon2 lanes synchronously, and clears working buffers, digest state and derived intermediate buffers after use.
+Frelis supplies the PHC parser, cost limits, concurrency controls and password policy.
 
 ## NuGet packages
 
 Licences were read from the `.nuspec` of each package on nuget.org. Versions are the ones in the project files;
 the `SQLitePCLRaw.*` packages are transitive through `Microsoft.Data.Sqlite` and are listed with the version
-restored into the build.
+restored into the build. The optional Security package lists the versions resolved for the Security build from its lock file; they are not versions fixed for consuming applications, whose own lock files show what they resolve. The declared MIT and ISC licenses of those dependencies were checked for use restrictions; none were found.
 
 | Package | Version | Licence (SPDX) | Use |
 |---------|---------|----------------|-----|
+| `Fido2` | 4.3.3 | MIT | runtime (optional Security package, WebAuthn verification) |
+| `Fido2.Models` | 4.3.3 | MIT | runtime (transitive through Fido2) |
+| `NSec.Cryptography` | 26.4.0 | MIT | runtime (Security minimum for a patched native cryptography dependency) |
+| `libsodium` | 1.0.22 | ISC | runtime (transitive native library through NSec.Cryptography) |
+| `System.Formats.Cbor` | 9.0.24 | MIT | runtime (transitive through Fido2) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.16 | MIT | runtime (optional Security package) |
+| `Microsoft.NET.ILLink.Tasks` | 10.0.16 | MIT | build only (Security trimming analyzer) |
+| `Microsoft.Bcl.Memory` | 9.0.14 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Bcl.TimeProvider` | 8.0.1 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Configuration.Binder` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Diagnostics` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Diagnostics.Abstractions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Http` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Logging` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Options` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Options.ConfigurationExtensions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Primitives` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.Abstractions` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.JsonWebTokens` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.Logging` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.IdentityModel.Tokens` | 8.2.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Configuration` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Configuration.Abstractions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.DependencyInjection` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
+| `Microsoft.Extensions.Logging.Abstractions` | 9.0.0 | MIT | runtime (transitive through Fido2 in Security package) |
 | `Microsoft.Data.Sqlite` | 10.0.14 | MIT | runtime (SQLite provider) |
 | `SQLitePCLRaw.bundle_e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
 | `SQLitePCLRaw.core` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
@@ -69,11 +102,10 @@ restored into the build.
 | `Dapper` | 2.1.89 | Apache-2.0 | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |
 | `Microsoft.EntityFrameworkCore.Sqlite` | 10.0.16 (documentation tests and main benchmarks), 10.0.15 (comparison benchmarks) | MIT | documentation snippet tests and benchmarks only |
 
-## Adapted source
+See the [security dependency review](docs/architecture/security-dependencies.md) for the passkey verifier
+review and its transitive dependency graph.
 
-No third-party source file is in the repository yet. When one lands, it is listed here with the project, the commit it
-was taken from, its licence, the FrankenSPO file and what was changed; the file itself keeps the original licence and
-copyright notice in its header.
+## Planned source ports
 
 Prepared for the SQL Server provider (the map of every piece is
 [docs/architecture/sql-server-port-map.md](docs/architecture/sql-server-port-map.md)):

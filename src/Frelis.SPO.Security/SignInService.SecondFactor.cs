@@ -18,7 +18,7 @@ internal sealed partial class SignInService
     {
         var (userId, stamp) = ContextUser(context);
         await using var space = Open(context.TenantId);
-        return await AtKeyBoundaryAsync(() => space.ExecuteInTransactionAsync(async _ =>
+        return await AtKeyBoundaryAsync(() => CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, userId, stamp, ct).ConfigureAwait(false);
             var result = await secondFactors.BeginAsync(space, user, Now(), ct).ConfigureAwait(false);
@@ -33,7 +33,7 @@ internal sealed partial class SignInService
         await using var space = Open(tenant);
         var found = await ChallengeStore.FindAsync(space, handle, ChallengePurpose.Enrollment, Now(), ct).ConfigureAwait(false)
             ?? throw SpoSecurityException.ContextDenied();
-        return await AtKeyBoundaryAsync(() => space.ExecuteInTransactionAsync(async _ =>
+        return await AtKeyBoundaryAsync(() => CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, found.UserId, found.Stamp, ct).ConfigureAwait(false);
             var now = Now();
@@ -42,6 +42,9 @@ internal sealed partial class SignInService
                 throw SpoSecurityException.ContextDenied();
             var enrollment = await secondFactors.BeginAsync(space, user, now, ct, current.ExpiresUtc,
                 current.SecondFactorSatisfied == true, current.VerifiedExternal == true).ConfigureAwait(false);
+            // The setup is asynchronous: the deadline of the parent is judged again, at the time of commit, so neither the consumption nor the setup stands.
+            if (current.ExpiresUtc <= Now())
+                throw SpoSecurityException.ContextDenied();
             await CommitRequiredAsync(space, ct).ConfigureAwait(false);
             return enrollment;
         }, cancellationToken: ct)).ConfigureAwait(false);
@@ -51,7 +54,7 @@ internal sealed partial class SignInService
     {
         var (userId, stamp) = ContextUser(context);
         await using var space = Open(context.TenantId);
-        return await AtKeyBoundaryAsync(() => space.ExecuteInTransactionAsync(async _ =>
+        return await AtKeyBoundaryAsync(() => CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, userId, stamp, ct).ConfigureAwait(false);
             var codes = await secondFactors.RegenerateAsync(space, user, ct).ConfigureAwait(false);
@@ -75,7 +78,7 @@ internal sealed partial class SignInService
         (Outcome Result, bool EnteredLockout) attempt;
         try
         {
-            attempt = await space.ExecuteInTransactionAsync(async _ =>
+            attempt = await CommittedAsync(space, async _ =>
             {
                 var user = await LockUserAsync(space, found.UserId, ct).ConfigureAwait(false);
                 if (!Usable(user, found.Stamp))

@@ -52,7 +52,8 @@ internal static class PrimaryFactors
 
     internal static async ValueTask<string?> PasswordOfAsync(ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
     {
-        if (space.IsNewObject(user) || IsPrepared(space, user))
+        // A system caller may assign the credential directly, which the package never prepared: its staged value is the one that will be stored.
+        if (space.IsNewObject(user) || IsPrepared(space, user) || (space.Context.IsSystem && space.IsModifiedObject(user)))
             return user.PasswordHash;
         using var elevated = PackageReads.Elevate(space);
         var rows = await RuleData.ListAsync(space.Query<SpoUser>().Where(candidate => candidate.Id == user.Id).Select(candidate => candidate.PasswordHash),

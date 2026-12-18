@@ -74,28 +74,28 @@ public interface ISpoSecurity
 
     /// <summary>Starts registration of a passkey for the user in this sealed context.</summary>
     Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
 
     /// <summary>Starts passkey registration from a sign-in that requires enrollment.</summary>
     Task<SpoPasskeyRequest> BeginRequiredPasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
 
     /// <summary>Completes registration in the tenant that issued the request. Success returns a context with the new security stamp.</summary>
     Task<SpoSignInResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Starts a discoverable passkey sign-in for the tenant.</summary>
     /// <remarks>The source key is a stable opaque identifier supplied by the trusted host for request limiting.</remarks>
     Task<SpoPasskeyRequest> BeginPasskeySignInAsync(Guid? tenantId, string sourceKey, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
 
     /// <summary>Starts a passkey assertion from a sign-in that requires a second factor.</summary>
     Task<SpoPasskeyRequest> BeginPasskeySecondFactorAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
 
     /// <summary>Completes a discoverable or second-factor passkey assertion in the tenant that issued the request.</summary>
     Task<SpoSignInResult> CompletePasskeySignInAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Seeds the roles defined in code (<see cref="SpoSecurityOptions.Roles"/>) into one tenant (card P1.F14.3, D-89).</summary>
     /// <param name="tenantId">The tenant; null without tenant mode. In tenant mode it is required, and the empty key is refused (<see cref="SpoSecurityException.IdentityInvalid"/>).</param>

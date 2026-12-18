@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Entities;
@@ -118,12 +119,16 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         return string.IsNullOrEmpty(file) ? null : file;
     }
 
-    // Read only when the model checks at every open (D-117, opt-in since D-122). The file's full path, SQLite's schema_version (raised
+    // Direct and application-owned memory opens keep the full check. A data-layer lease keeps its physical database alive.
+    public bool UsesSchemaTokenByDefault =>
+        Pooled is not null && OwnsConnection && ApplicationTransaction is null && string.IsNullOrEmpty(connection.DataSource);
+
+    // File tokens are read only when the model checks at every open (D-117, opt-in since D-122). The file's full path, SQLite's schema_version (raised
     // on every schema change by any connection or tool) and a hash of what
     // sqlite_schema holds for the model's tables and views. The version alone does not identify the content: a file replaced by a restore or
     // a redeploy can have the same path and the same version with other tables. One statement reads all three.
-    // No token, so the full check at every open: an in-memory or temporary database (no file name), and RequireCurrent and Migrate,
-    // which read the migration history rows that neither the version nor the table definitions show.
+    // A pooled memory lease also has a token when the catalog covers all the checks. RequireCurrent and Migrate still read the
+    // migration history rows, which the catalog cannot describe.
     public string? ReadSchemaToken(SchemaModel model, SpoSchemaMode mode)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -131,21 +136,23 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
             return null;
         var file = connection.DataSource;
         if (string.IsNullOrEmpty(file))
+            return UsesSchemaTokenByDefault && !HasVersionedCollations(model) ? ReadMemorySchemaToken() : null;
+        // A direct PRAGMA statement: the table-valued pragma_* functions can be shadowed by a user table or view of the same name.
+        // Without a schema version there is no evidence, so no token and the full check runs.
+        if (ReadMainSchemaVersion() is not { } version)
             return null;
         using var command = connection.CreateCommand();
         command.Transaction = CurrentInner;
         command.CommandText = SchemaTokenSql;
         using var reader = command.ExecuteReader();
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
-        long version = 0;
         while (reader.Read())
         {
-            version = reader.GetInt64(0);
-            if (reader.IsDBNull(1) || !IsModelTable(model, reader.GetString(1)))
+            if (reader.IsDBNull(0) || !IsModelTable(model, reader.GetString(0)))
                 continue;
             // Name and definition, each with its length, so two rows cannot run into each other.
-            Append(hash, reader.GetString(1));
-            Append(hash, reader.IsDBNull(2) ? string.Empty : reader.GetString(2));
+            Append(hash, reader.GetString(0));
+            Append(hash, reader.IsDBNull(1) ? string.Empty : reader.GetString(1));
         }
 
         Span<byte> digest = stackalloc byte[32];
@@ -153,11 +160,94 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         return string.Concat(file, "|", version.ToString(System.Globalization.CultureInfo.InvariantCulture), "|", Convert.ToHexString(digest));
     }
 
-    // Every table and view row of sqlite_schema next to the schema version; a database without tables still returns the version. The views
+    // PRAGMA main.schema_version as a statement of its own. Exactly one non-null integer row is accepted; anything else is no evidence.
+    private long? ReadMainSchemaVersion()
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = CurrentInner;
+        command.CommandText = "PRAGMA main.schema_version";
+        using var reader = command.ExecuteReader();
+        if (!reader.Read() || reader.IsDBNull(0))
+            return null;
+        long version;
+        try { version = reader.GetInt64(0); }
+        catch (InvalidCastException) { return null; }
+        return reader.Read() ? null : version;
+    }
+
+    // True when TEMP objects or an attached database exist, or when the database list cannot be read as expected.
+    private bool HasTempOrAttachedSchema()
+    {
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = CurrentInner;
+            command.CommandText = "SELECT EXISTS(SELECT 1 FROM main.sqlite_schema WHERE 0) OR EXISTS(SELECT 1 FROM sqlite_temp_schema)";
+            if (command.ExecuteScalar() is not long temp || temp != 0)
+                return true;
+        }
+
+        using var list = connection.CreateCommand();
+        list.Transaction = CurrentInner;
+        list.CommandText = "PRAGMA database_list";
+        using var reader = list.ExecuteReader();
+        var sawMain = false;
+        while (reader.Read())
+        {
+            if (reader.FieldCount < 2 || reader.IsDBNull(1))
+                return true;
+            var name = reader.GetString(1);
+            if (string.Equals(name, "main", StringComparison.Ordinal))
+                sawMain = true;
+            else if (!string.Equals(name, "temp", StringComparison.Ordinal))
+                return true;
+        }
+
+        return !sawMain;
+    }
+
+    private static bool HasVersionedCollations(SchemaModel model) =>
+        model.Tables.Any(static table => table.Columns.Any(
+            static column => column is { StorageType: SpoStorageType.String, Collation: not null }));
+
+    // A replaced native handle receives a new token even if the driver reuses the same managed connection.
+    private static readonly ConditionalWeakTable<SQLitePCL.sqlite3, string> MemoryIdentities = new();
+
+    private string? ReadMemorySchemaToken()
+    {
+        if (connection.Handle is not { } handle)
+            return null;
+
+        // Keep the full check when TEMP objects or attached schemas can affect name resolution. The version and the database list
+        // are direct PRAGMA statements, because the table-valued pragma_* functions can be shadowed by a user table or view.
+        // Missing or unexpected evidence gives no token.
+        if (HasTempOrAttachedSchema() || ReadMainSchemaVersion() is not { } version)
+            return null;
+        using var command = connection.CreateCommand();
+        command.Transaction = CurrentInner;
+        // Include index definitions as well as tables and views so a reset schema_version cannot hide DDL.
+        command.CommandText = "SELECT type, name, rootpage, sql FROM main.sqlite_schema WHERE type IN ('table', 'index', 'view') ORDER BY type, name";
+        using var reader = command.ExecuteReader();
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        Span<byte> page = stackalloc byte[sizeof(long)];
+        while (reader.Read())
+        {
+            Append(hash, reader.GetString(0));
+            Append(hash, reader.GetString(1));
+            System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(page, reader.IsDBNull(2) ? -1 : reader.GetInt64(2));
+            hash.AppendData(page);
+            Append(hash, reader.IsDBNull(3) ? string.Empty : reader.GetString(3));
+        }
+
+        Span<byte> digest = stackalloc byte[32];
+        hash.GetHashAndReset(digest);
+        var identity = MemoryIdentities.GetValue(handle, static _ => "sqlite-memory:" + SpoGuid.NewVersion7().ToString("N"));
+        return string.Concat(identity, "|", version.ToString(System.Globalization.CultureInfo.InvariantCulture), "|", Convert.ToHexString(digest));
+    }
+
+    // Every table and view row of sqlite_schema; the schema version is read apart as a PRAGMA statement. The views
     // take part because the check compares them (card P1.F19.5b): a replaced file with the same version and tables but another view is checked again.
     private const string SchemaTokenSql =
-        "SELECT v.schema_version, s.name, s.sql FROM pragma_schema_version v " +
-        "LEFT JOIN sqlite_schema s ON s.type IN ('table', 'view') ORDER BY s.name";
+        "SELECT name, sql FROM main.sqlite_schema WHERE type IN ('table', 'view') ORDER BY name";
 
     // SQLite compares table and view names without regard to ASCII case.
     private static bool IsModelTable(SchemaModel model, string name)

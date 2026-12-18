@@ -41,4 +41,19 @@ public sealed class FieldAccessMaskTests
         item.SpoSetNotGranted(null);
         Assert.False(item.SpoIsNotGranted(slot, original: true));
     }
+    [Fact]
+    public void ExplicitDefaultAssignmentsToWithheldFieldsAreTracked()
+    {
+        var item = new LiteLabel();
+        var slot = item.SpoSlotOf(nameof(LiteLabel.Text));
+        item.SpoSetNotGranted([1UL << slot]);
+        Assert.Throws<SpoFieldNotGrantedException>(() => _ = item.Text);
+
+        item.Text = null;
+        Assert.Null(item.Text);
+        Assert.True(item.SpoIsChanged(slot));
+        Assert.False(item.SpoIsNotGranted(slot));
+        Assert.True(item.SpoIsNotGranted(slot, original: true));
+    }
+
 }
