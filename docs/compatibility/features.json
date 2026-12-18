@@ -111,6 +111,7 @@
       "Tests.Hosting: AddSpoTests, ConfigurationReaderTests (every key, the unknown-key rule, connection strings never in messages), ScopedObjectSpaceTests, StartupCheckTests, LoggerTraceTests",
       "In-process request lifetime: ClientRoundTripTests and RemoteBarrierTests assert that the server disposes the request ObjectSpace before the response completion callbacks run",
       "Provider factories and keys: SpoProviderRegistryTests (Tests.Unit), ProviderRegistryGenerationTests (Tests.Generators), SqliteDataLayerTests, PostgreSqlDataLayerOwnershipTests, SqlServerDataLayerChoiceTests",
+      "SQLite pooled memory validation: SchemaCheckOnceTests covers warm physical reuse, fresh handles, unpooled and temporary-schema fallback, and refusal after catalog changes on sync and async opens.",
       "PostgreSQL preparation: PostgreSqlAutoPrepareTests (owned layer defaults, explicit opt-out, application-owned data source settings and the model open overload); PostgreSqlPooledGetByKeyTests in the provider gate checks session reset and prepared statement reuse across fresh ObjectSpaces"
     ],
     "persistent_properties": [
