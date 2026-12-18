@@ -93,6 +93,9 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
     {
         internal (string Name, bool IgnoreCase)? DefaultCollation { get; init; }
 
+        /// <summary>Whether the model is bound only to read its schema (the migration scaffolder): requirements that belong to running, such as a tenant key provider, are not checked.</summary>
+        internal bool SchemaOnly { get; init; }
+
         internal IReadOnlyDictionary<string, Query.SpoQueryFunctionRegistration> QueryFunctions { get; init; } =
             Query.SpoQueryFunctionRegistration.Empty;
 
@@ -484,7 +487,10 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         }
         // D-93, card P1.F16.3a: a model with a protected field (or audit sealing with a key provider) has the key table; FrankenSPO's own stream creates it, in front of every other
         // stream. Two first uses of one key meet at a savepoint, so the provider has to have them.
-        var hasKeys = options.WithKeyTable || compiled.HasProtectedProperties || (HasAuditTables && !options.AuditOptions.SealsDisabled && options.TenantKeyProvider is not null);
+        var hasSecurityKeys = provider is not Remote.SpoRemoteProvider
+            && options.ContextAdmission?.ConfigureSecurityKeys(options.TenantKeyProvider is not null, options.SchemaOnly) == true;
+        var hasKeys = hasSecurityKeys || options.WithKeyTable || compiled.HasProtectedProperties
+            || (HasAuditTables && !options.AuditOptions.SealsDisabled && options.TenantKeyProvider is not null);
         if (hasKeys)
         {
             if (!provider.Capabilities.Contains(SpoCapability.Savepoints))
@@ -723,6 +729,8 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             QueryFilters = options.QueryFilters,
             QueryFunctions = queryFunctions,
             WriteGates = options.WriteGates,
+            SystemWriteGates = options.WriteGates.Count == 0 ? Settings.NoWriteGates
+                : [.. options.WriteGates.Where(gate => gate is ObjectSpace.ISpoSpaceWriteGate { CheckSystemWrites: true })],
             NonPersistentSources = options.NonPersistentSources,
             FieldAccess = options.FieldAccess,
             AuditAccess = options.AuditAccess,

@@ -15,7 +15,7 @@ public static class SecurityServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="ISpoSecurity"/> (from the default data layer's <see cref="SpoModelDefinition"/> and
-    /// <see cref="ISpoObjectSpaceFactory"/>) and <see cref="ISpoAuditAccess"/> (<see cref="SecurityAuditAccess"/>).
+    /// <see cref="ISpoObjectSpaceFactory"/>) and <see cref="ISpoAuditAccess"/> (<see cref="SecurityAuditAccess"/>) and the built-in user service (<see cref="ISpoUserService"/>).
     /// </summary>
     /// <param name="services">The service collection on which <c>AddSpo</c> registered the default data layer.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
@@ -28,6 +28,8 @@ public static class SecurityServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<ISpoSecurity>(sp =>
             SpoSecurity.Create(sp.GetRequiredService<SpoModelDefinition>(), sp.GetRequiredService<ISpoObjectSpaceFactory>()));
+        services.TryAddSingleton<ISpoUserService>(sp =>
+            SpoSecurity.CreateUserService(sp.GetRequiredService<SpoModelDefinition>()));
         services.TryAddSingleton<ISpoAuditAccess>(sp =>
             new SecurityAuditAccess(sp.GetRequiredService<ISpoSecurity>()));
         return services;

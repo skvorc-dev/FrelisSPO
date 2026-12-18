@@ -211,18 +211,18 @@ internal sealed partial class SecurityRuntime
         return tenants.AddOrUpdate(tenantKey, seen, (_, old) => old.Value > seen.Value ? old with { ReadAt = seen.ReadAt } : seen);
     }
 
-    private sealed record UserRow(Guid Stamp, bool Active);
+    private sealed record UserRow(Guid Stamp, bool Active, bool? Locked);
 
     private async ValueTask<UserObserved?> ReadUserAsync(ISpoObjectSpace reader, Guid tenantKey, Guid user, bool async, CancellationToken cancellationToken)
     {
-        var rows = await RuleData.ListAsync(reader.Query<SpoUser>().Where(u => u.Id == user).Select(u => new UserRow(u.SecurityStamp, u.IsActive)), async, cancellationToken)
+        var rows = await RuleData.ListAsync(reader.Query<SpoUser>().Where(u => u.Id == user).Select(u => new UserRow(u.SecurityStamp, u.IsActive, u.IsLocked)), async, cancellationToken)
             .ConfigureAwait(false);
         if (rows.Count == 0)
         {
             users.TryRemove((tenantKey, user), out _);
             return null;
         }
-        var seen = new UserObserved(rows[0].Stamp, rows[0].Active, Now());
+        var seen = new UserObserved(rows[0].Stamp, rows[0].Active && rows[0].Locked != true, Now());
         users[(tenantKey, user)] = seen;
         return seen;
     }

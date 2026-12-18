@@ -1193,6 +1193,8 @@ Frelis.SPO.Abstractions.Metadata.SpoSecretAttribute
 Frelis.SPO.Abstractions.Metadata.SpoSecretAttribute.SpoSecretAttribute() -> void
 Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute
 Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute.SpoSecretFieldExemptionAttribute(string! reason) -> void
+Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute.SpoSecretFieldExemptionAttribute(string! fieldName, string! reason) -> void
+Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute.FieldName.get -> string?
 Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute.Reason.get -> string!
 Frelis.SPO.Abstractions.Metadata.SpoGdprAttribute.ExportExclude.get -> bool
 Frelis.SPO.Abstractions.Metadata.SpoGdprAttribute.ExportExclude.set -> void
@@ -2675,3 +2677,21 @@ Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.get -> Freli
 Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.init -> void
 Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.ChangeColumnDefault = 21 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
 Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.ChangeColumnDefault(string! table, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn! column, string? schema = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.SignIn = 31 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.SignInFailed = 32 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.LockedOut = 33 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasswordChanged = 34 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.LoginAdded = 35 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.LoginRemoved = 36 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.UserLocked = 37 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.UserUnlocked = 38 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.UserDeactivated = 39 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.SettingsChanged = 40 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.SecuritySeed = 41 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.ISpoAudit.WriteSecurityEventAsync(Frelis.SPO.Abstractions.Audit.SpoAuditKind kind, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.Audit.ISpoAudit.StageSecurityEvent(Frelis.SPO.Abstractions.Audit.SpoAuditKind kind, Frelis.SPO.Abstractions.Entities.SPOLiteObject! trigger, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null) -> void
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodeUsed = 42 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodesRegenerated = 43 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.MfaEnrolled = 44 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyCloneSuspected = 46 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRegistered = 45 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind

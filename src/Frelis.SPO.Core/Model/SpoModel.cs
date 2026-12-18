@@ -180,6 +180,9 @@ public sealed partial class SpoModel
     /// <summary>The write gates of the data layer (card P1.F10.8), which all have to allow; empty without any.</summary>
     internal IReadOnlyList<ISpoWriteGate> WriteGates { get; init; } = SpoModelDefinition.Settings.NoWriteGates;
 
+    /// <summary>The internal invariant gates that also validate system writes.</summary>
+    internal IReadOnlyList<ISpoWriteGate> SystemWriteGates { get; init; } = SpoModelDefinition.Settings.NoWriteGates;
+
     /// <summary>The field accesses of the data layer (card P1.F10.9), which all have to grant; empty without any.</summary>
     internal IReadOnlyList<ISpoFieldAccess> FieldAccess { get; init; } = SpoModelDefinition.Settings.NoFieldAccess;
 
@@ -1279,7 +1282,7 @@ public sealed partial class SpoModel
     private void EnsureSchemaOnce(ISpoConnection connection, SpoSchemaMode mode)
     {
         var tokens = connection as ISpoSchemaToken;
-        if (ChecksAtEveryOpen)
+        if (UsesSchemaToken(tokens))
         {
             EnsureSchemaByToken(connection, tokens, mode);
             return;
@@ -1293,7 +1296,13 @@ public sealed partial class SpoModel
             Remember(connection, database, mode);
     }
 
-    // The per-open check (D-117, opt-in since D-122): a provider token that was seen around a successful check with the same mode skips
+    // The pooled memory token covers catalog state. Type registries still need their data read on each open.
+    private bool UsesSchemaToken(ISpoSchemaToken? tokens) =>
+        tokens?.UsesSchemaTokenByDefault == true
+            ? TypeTable is null && LegacyTypeHierarchies.Count == 0
+            : ChecksAtEveryOpen;
+
+    // The per-open check (D-117, opt-in since D-122 for file and server databases): a provider token that was seen around a successful check with the same mode skips
     // the full check. The token is recorded only when it is the same before and after the check: a change by another session during the
     // check, or the schema this open created or migrated, is checked again at the next open instead of being trusted unseen (fail closed).
     private void EnsureSchemaByToken(ISpoConnection connection, ISpoSchemaToken? tokens, SpoSchemaMode mode)
@@ -1312,7 +1321,7 @@ public sealed partial class SpoModel
     private async Task EnsureSchemaOnceAsync(ISpoConnection connection, SpoSchemaMode mode, CancellationToken cancellationToken)
     {
         var tokens = connection as ISpoSchemaToken;
-        if (ChecksAtEveryOpen)
+        if (UsesSchemaToken(tokens))
         {
             var before = tokens?.ReadSchemaToken(schema, mode);
             if (before is not null && UseCheckedSchema(connection, before, mode))

@@ -33,7 +33,7 @@ internal sealed partial class SpoObjectSpace
     /// operation on the values the object was loaded with, and an update on its new values too (in memory); in company mode a new
     /// top-level row needs an active company and an owned row its owner's company; a reference the commit sets must point to a row the
     /// context can read through the registered query filters: a target this commit creates is evaluated in memory, existing targets are counted with one statement per target
-    /// class. A system ObjectSpace skips the gates and the rules of the query filters, never the company rules.
+    /// class. A system ObjectSpace skips public permission gates and the rules of the query filters, never company rules or internal gates that validate system-write invariants.
     /// </remarks>
     private async ValueTask CheckWritesAsync(bool async, ISpoTransaction transaction, CancellationToken ct)
     {
@@ -49,7 +49,7 @@ internal sealed partial class SpoObjectSpace
             linked = LinkedEnds();
             await CheckRestrictedSubjectsAsync(async, transaction, linked, ct);
         }
-        var gates = IsSystem ? [] : model.WriteGates;
+        var gates = IsSystem ? model.SystemWriteGates : model.WriteGates;
         var seam = IsSystem ? null : rowScope.Seam;
         if (gates.Count == 0 && seam is null && !model.CompanyMode && rowScope.Grants is null)
             return;
@@ -186,7 +186,7 @@ internal sealed partial class SpoObjectSpace
         var (entity, info) = (tracked.Entity, tracked.Info);
         Guid? companyId = null;
         Guid? originalCompanyId = null;
-        if (model.CompanyMode && info.Table.CompanyColumn is not null)
+        if (!IsSystem && model.CompanyMode && info.Table.CompanyColumn is not null)
         {
             var resolved = await CompanyOfAsync(async, info, entity, 0, ct);
             if (operation == SpoWriteOperation.Insert)

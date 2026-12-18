@@ -22,7 +22,10 @@ namespace Frelis.SPO.Security;
 internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldAccess
 {
     private static readonly Guid UserId = SpoUser.SpoMetadata.Id.Value;
+    private static readonly int PasswordHashFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.PasswordHash)).Number;
+    private static readonly int MustChangePasswordFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.MustChangePassword)).Number;
     private static readonly int SecurityStampFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.SecurityStamp)).Number;
+    private static readonly int IsLockedFieldNumber = SpoUser.SpoMetadata.Properties.Single(p => p.ClrName == nameof(SpoUser.IsLocked)).Number;
 
     /// <inheritdoc />
     public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context)
@@ -40,9 +43,31 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
         ArgumentNullException.ThrowIfNull(space);
         if (context.IsSystem || Required(field))
             return SpoFieldGrant.Granted;
-        // Card P1.F14.24: SpoUser.SecurityStamp is an internal revocation token and is always withheld from non-system reads.
-        if (operation == SpoOperation.Read && IsSecurityStamp(type, field))
+        if (type.Id == SpoSecurityChallenge.SpoMetadata.Id
+            && field.ClrName is nameof(SpoSecurityChallenge.TokenHash) or nameof(SpoSecurityChallenge.SecurityStamp) or nameof(SpoSecurityChallenge.PasskeyOptionsJson) or nameof(SpoSecurityChallenge.SourceBucketHash))
             return SpoFieldGrant.Denied;
+        if (type.Id == SpoPasskey.SpoMetadata.Id
+            && field.ClrName is nameof(SpoPasskey.CredentialDigest) or nameof(SpoPasskey.CredentialId) or nameof(SpoPasskey.PublicKey))
+            return SpoFieldGrant.Denied;
+        if (type.Id == SpoLoginState.SpoMetadata.Id
+            && field.ClrName is nameof(SpoLoginState.KeyId) or nameof(SpoLoginState.EncryptedSecret) or nameof(SpoLoginState.EnrollmentStamp))
+            return SpoFieldGrant.Denied;
+        if (type.Id == SpoRecoveryCode.SpoMetadata.Id
+            && field.ClrName is nameof(SpoRecoveryCode.KeyId) or nameof(SpoRecoveryCode.Digest))
+            return SpoFieldGrant.Denied;
+        // Card P1.F14.24: SpoUser.SecurityStamp is an internal revocation token and is always withheld from non-system reads.
+        if (type.Id.Value == SpoUserLogin.SpoMetadata.Id.Value && operation == SpoOperation.Read
+            && field.ClrName is nameof(SpoUserLogin.Provider) or nameof(SpoUserLogin.SubjectId) or nameof(SpoUserLogin.IdentityKey))
+            return SpoFieldGrant.Denied;
+        if ((field.Number == PasswordHashFieldNumber || field.Number == MustChangePasswordFieldNumber || field.Number == SecurityStampFieldNumber || field.Number == IsLockedFieldNumber)
+            && IsUserType(type))
+        {
+            if (operation == SpoOperation.Read && (field.Number == SecurityStampFieldNumber || field.Number == PasswordHashFieldNumber))
+                return SpoFieldGrant.Denied;
+            // The final local gate permits only the exact credential and flag staged by the user service for this user.
+            if (operation != SpoOperation.Read && (field.Number == PasswordHashFieldNumber || field.Number == MustChangePasswordFieldNumber || field.Number == IsLockedFieldNumber))
+                return space is SpoObjectSpace { IsRemote: false } ? SpoFieldGrant.Granted : SpoFieldGrant.Denied;
+        }
         var access = operation == SpoOperation.Read ? SpoOperations.Read : SpoOperations.Write;
         var id = type.Id.Value;
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
@@ -74,11 +99,9 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
     // The key (Id, D-110) and the system fields of the base classes (numbers above 1000000, the version among them) are what a save needs.
     private static bool Required(PropertyMetadata field) => field.Number > 1_000_000 || string.Equals(field.ClrName, "Id", StringComparison.Ordinal);
 
-    private bool IsSecurityStamp(EntityMetadata type, PropertyMetadata field) =>
-        field.Number == SecurityStampFieldNumber
-        && (type.Id.Value == UserId
-            || type.Hierarchy?.ParentId.Value == UserId
-            || (realm.Runtime is { } runtime && runtime.Model.AncestorsOrSelf(type.Id.Value).Contains(UserId)));
+    private bool IsUserType(EntityMetadata type) =>
+        type.Id.Value == UserId || type.Hierarchy?.ParentId.Value == UserId
+        || (realm.Runtime is { } runtime && runtime.Model.AncestorsOrSelf(type.Id.Value).Contains(UserId));
 
     private bool ProtectedInCode(EntityMetadata type, PropertyMetadata field)
     {

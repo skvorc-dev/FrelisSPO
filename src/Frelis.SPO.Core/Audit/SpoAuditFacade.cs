@@ -69,6 +69,12 @@ internal sealed class SpoAuditFacade(SpoObjectSpace space) : ISpoAudit
     public Task WriteAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default) =>
         space.AuditWriteNowAsync(true, code, message, about, cancellationToken).AsTask();
 
+    public Task WriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about = null, CancellationToken cancellationToken = default) =>
+        space.AuditWriteSecurityEventAsync(kind, about, cancellationToken).AsTask();
+
+    public void StageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about = null) =>
+        space.AuditStageSecurityEvent(kind, trigger, about);
+
     private sealed class CoreAuditQuery(SpoObjectSpace space) : SpoAuditQuery
     {
         private string? actor;

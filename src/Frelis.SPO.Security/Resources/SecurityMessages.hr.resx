@@ -134,6 +134,9 @@
   <data name="SeedNeedsFactory" xml:space="preserve">
     <value>Sijanje uloga treba tvornicu ObjectSpacea (SPO1299): ona zapisuje uloge najmoprimca u sustavnom ObjectSpaceu. Predajte tvornicu u SpoSecurity.Create.</value>
   </data>
+  <data name="RowsExcluded" xml:space="preserve">
+    <value>Rukovatelj događaja Committing isključio je retke koje sigurnosna usluga treba (SPO1299): jedinica je poništena. Rukovatelji sustavnih ObjectSpaceova ne smiju isključivati retke sigurnosnih tablica.</value>
+  </data>
   <data name="TraceRoleUnknown" xml:space="preserve">
     <value>Naziv uloge iz izvršnog konteksta ne odgovara nijednoj ulozi najmoprimca i ne daje ništa: '{0}'.</value>
   </data>
@@ -198,5 +201,61 @@
   <data name="SecurityVersionInvalid" xml:space="preserve">
     <value>Redak sigurnosne verzije najmoprimca ne može se izbrisati, njegov brojač mora biti najmanje 1 pri umetanju i smije samo rasti (SPO1347).</value>
     <comment>Error codes: SPO1347</comment>
+  </data>
+  <data name="PasswordConfigurationInvalid" xml:space="preserve">
+    <value>Za ugrađeni sigurnosni model postavite pravila za lozinke i podržane troškove Argon2id.</value>
+    <comment>Error codes: SPO1348</comment>
+  </data>
+  <data name="PasswordPolicyBelowFloor" xml:space="preserve">
+    <value>Pravila za lozinke korisničkog okruženja moraju ispuniti ili pooštriti pravila modela.</value>
+    <comment>Error codes: SPO1349</comment>
+  </data>
+  <data name="PasswordHashInvalid" xml:space="preserve">
+    <value>Sažetak lozinke mora poštovati format Argon2id i ograničenja troška modela.</value>
+    <comment>Error codes: SPO1358</comment>
+  </data>
+  <data name="UserServiceSpaceRequired" xml:space="preserve">
+    <value>Servis za korisnike zahtijeva lokalni trajni korijenski ObjectSpace svojeg sigurnosnog modela.</value>
+    <comment>Error codes: SPO1371</comment>
+  </data>
+  <data name="PrimaryFactorRequired" xml:space="preserve">
+    <value>Korisnik mora zadržati barem jedan primarni čimbenik prijave.</value>
+    <comment>Error codes: SPO1372</comment>
+  </data>
+  <data name="ExternalLoginInvalid" xml:space="preserve">
+    <value>Vanjska prijava nije valjana ili već pripada drugom korisniku.</value>
+    <comment>Error codes: SPO1373</comment>
+  </data>
+  <data name="PasswordLoginUnavailable" xml:space="preserve">
+    <value>Prijava lozinkom nije dostupna za ovog korisnika.</value>
+    <comment>Error codes: SPO1374</comment>
+  </data>
+  <data name="PasswordChangeRefused" xml:space="preserve">
+    <value>Promjena lozinke je odbijena.</value>
+    <comment>Error codes: SPO1375</comment>
+  </data>
+  <data name="PasswordRequirementsNotMet" xml:space="preserve">
+    <value>Lozinka ne ispunjava pravila zakupca.</value>
+    <comment>Error codes: SPO1376</comment>
+  </data>
+  <data name="PasswordServiceBusy" xml:space="preserve">
+    <value>Obrada lozinki je zauzeta. Pokušajte ponovno kasnije.</value>
+    <comment>Error codes: SPO1377</comment>
+  </data>
+  <data name="MfaConfigurationInvalid" xml:space="preserve">
+    <value>Pravila autentifikatora zakupca moraju zadovoljiti konfigurirana sigurnosna pravila.</value>
+    <comment>Error codes: SPO1378</comment>
+  </data>
+  <data name="MfaKeysRequired" xml:space="preserve">
+    <value>Autentifikatori i kodovi za oporavak zahtijevaju davatelja ključa zakupca.</value>
+    <comment>Error codes: SPO1379</comment>
+  </data>
+  <data name="PasskeyConfigurationInvalid" xml:space="preserve">
+    <value>Pristupni ključevi zahtijevaju valjan DNS naziv pouzdajuće strane i točna HTTPS izvorišta (SPO1423).</value>
+    <comment>Error codes: SPO1423</comment>
+  </data>
+  <data name="PasskeyChallengesFull" xml:space="preserve">
+    <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovog klijenta (SPO1424).</value>
+    <comment>Error codes: SPO1424</comment>
   </data>
 </root>
