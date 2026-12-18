@@ -594,4 +594,36 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         using var read = setup.Open(tenant);
         Assert.Single(read.Query<SpoSecurityChallenge>().ToList());
     }
+
+    [ConformanceFact]
+    public async Task ARegistrationThatCompletesTheSignInClearsTheFailedAttemptsInTheSameUnit()
+    {
+        using var setup = Create(new Clock());
+        using var authenticator = new SoftwareAuthenticator();
+        var id = await AddUser(setup);
+        var signIn = await setup.Security.SignInWithPasswordAsync(null, UserName, Password);
+        var request = await setup.Security.BeginPasskeyRegistrationAsync(Assert.IsType<SpoSecurityContext>(signIn.Context));
+        await using (var write = setup.Open())
+        {
+            write.Query<SpoUserState>().Single(row => row.UserId == id).FailedAttempts = 3;
+            await write.CommitChangesAsync();
+        }
+
+        var result = await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, authenticator.Register(request, Origin));
+
+        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
+        await using var read = setup.Open();
+        Assert.Equal(0, read.Query<SpoUserState>().Single(row => row.UserId == id).FailedAttempts);
+    }
+
+    [ConformanceFact]
+    public async Task AnOverlongSourceKeyIsRefusedWithTheLocalizedMessage()
+    {
+        using var setup = Create(new Clock());
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => setup.Security.BeginPasskeySignInAsync(null, new string('s', 257)));
+
+        Assert.Equal("sourceKey", refused.ParamName);
+        Assert.StartsWith(Frelis.SPO.Security.Resources.SecurityMessages.PasskeySourceKeyTooLong, refused.Message, StringComparison.Ordinal);
+    }
 }

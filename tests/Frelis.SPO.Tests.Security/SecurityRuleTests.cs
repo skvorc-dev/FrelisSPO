@@ -1039,15 +1039,22 @@ public abstract class SecurityRuleTests(ProviderFixture fixture) : ConformanceTe
             userId = user.Id;
         }
 
-        // Direct writes to the sign-in state stay denied for a manager.
+        // Direct writes to the sign-in state stay denied for a manager. The target has no state row, so a uniqueness failure cannot stand in for the denial.
+        Guid stateless;
+        using (var setup = SystemSpace(env))
+        {
+            var other = setup.CreateObject<SpoUser>();
+            other.UserName = "u-without-state";
+            other.IsActive = true;
+            await setup.CommitChangesAsync();
+            stateless = other.Id;
+        }
         using (var direct = Open(env, await ActorAsync(env, "Test.Manager")))
         {
-            Assert.ThrowsAny<Exception>(() =>
-            {
-                var forged = direct.CreateObject<SpoUserState>();
-                forged.User = direct.GetObjectByKey<SpoUser>(userId)!;
-                direct.CommitChanges();
-            });
+            var forged = direct.CreateObject<SpoUserState>();
+            forged.User = direct.GetObjectByKey<SpoUser>(stateless)!;
+            var denied = Assert.Throws<SpoAccessDeniedException>(() => direct.CommitChanges());
+            Assert.Equal("spo.security.hook-bypassed", denied.ReasonCode);
         }
 
         using (var space = Open(env, await ActorAsync(env, "Test.Manager")))

@@ -9,11 +9,12 @@ with `SPO1295`.
 
 > **Experimental.** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
 > operations, sealed contexts, audit access, and middle-tier integration in both **external identity mode** and **built-in mode**.
-> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is **planned and not yet available**.
+> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is new and experimental in
+> `0.1.0-alpha.6`, tested on SQLite; PostgreSQL and SQL Server conformance of these tests belongs to the live provider gate.
 
 ---
 
-[Password policy and hashing](password-policy.md) and [built-in user administration](user-administration.md) describe the unreleased built-in credential and administration layers. The [built-in sign-in](sign-in.md) guide covers the host hand-off and continuation. Configure [authenticator and recovery codes](authenticator.md) when the tenant requires a second factor. The [passkey guide](passkeys.md) covers discoverable sign-in and WebAuthn enrollment.
+[Password policy and hashing](password-policy.md) and [built-in user administration](user-administration.md) describe the built-in credential and administration layers. The [built-in sign-in](sign-in.md) guide covers the host hand-off and continuation. Configure [authenticator and recovery codes](authenticator.md) when the tenant requires a second factor. The [passkey guide](passkeys.md) covers discoverable sign-in and WebAuthn enrollment.
 
 ## Modes and wiring
 
@@ -107,8 +108,8 @@ context = context.WithCompany(companyA);
   seals the user's current `SecurityStamp` into the context handle.
 - If `IsActive` becomes `false`, the user's `SecurityStamp` rotates, or a role/company assignment changes, any open context carrying the old
   stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
-- **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password/MFA/passkey sign-in is
-  planned for a later milestone.
+- **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
+  sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
 
 ### Sealed contexts (`SPO1295`)
 

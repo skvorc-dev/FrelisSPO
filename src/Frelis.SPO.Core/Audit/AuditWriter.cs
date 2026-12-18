@@ -329,7 +329,8 @@ internal static class AuditWriter
         Guid? CompanyId,
         string? ReasonCode,
         Guid? BlockCorrelationId,
-        Guid? TransactionId = null);
+        Guid? TransactionId = null,
+        string? CommitCorrelationId = null);
 
     /// <summary>
     /// Writes one security audit event on <paramref name="connection"/> after the save/block transaction has ended (card P1.F15.5).
@@ -436,7 +437,7 @@ internal static class AuditWriter
         var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
         // A typed event written with its change shares the save's transaction id; a standalone event keeps its own.
         var transactionId = ev.TransactionId ?? SpoGuid.NewVersion7(model.TimeProvider, now);
-        var correlationId = AuditEntryBuilder.CorrelationOf(context, ev.BlockCorrelationId);
+        var correlationId = ev.CommitCorrelationId ?? AuditEntryBuilder.CorrelationOf(context, ev.BlockCorrelationId);
         var reason = AuditEntryBuilder.Sanitize(ev.ReasonCode, AuditTables.ReasonLength);
 
         var canonicalInput = new AuditCanonicalWriter.EntryInput(

@@ -1,7 +1,7 @@
 # Authenticator and recovery codes
 
 <!-- spo-feature: authenticator_recovery -->
-Planned, not released yet
+Since `0.1.0-alpha.6`
 
 Call `RequireMfa` in the built-in security model. Configure a tenant key provider on the bound
 data layer with `UseTenantKeys` when enabling authenticators or recovery codes. Tenants may

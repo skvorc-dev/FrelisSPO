@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Security.Passwords;
 
@@ -112,7 +113,7 @@ internal sealed partial class SignInService
             return await FailAsync(space, cancellationToken).ConfigureAwait(false);
         }
 
-        var outcome = await space.ExecuteInTransactionAsync(async _ =>
+        var outcome = await CommittedAsync(space, async _ =>
         {
             var user = await LockUserAsync(space, pending.UserId, cancellationToken).ConfigureAwait(false);
             if (!Usable(user, pending.Stamp))
@@ -160,7 +161,7 @@ internal sealed partial class SignInService
             return;
         }
 
-        var result = await space.ExecuteInTransactionAsync(async _ =>
+        var result = await CommittedAsync(space, async _ =>
         {
             var user = await LockUserAsync(space, candidate.Id, cancellationToken).ConfigureAwait(false);
             if (!count || !Usable(user, candidate.Stamp))
@@ -196,7 +197,7 @@ internal sealed partial class SignInService
     private async Task<Outcome> FinishFirstFactorAsync(ISpoObjectSpace space, Candidate candidate, Rehash? passwordToRehash, CancellationToken cancellationToken,
         string? externalKey = null)
     {
-        return await space.ExecuteInTransactionAsync(async _ =>
+        return await CommittedAsync(space, async _ =>
         {
             var user = await LockUserAsync(space, candidate.Id, cancellationToken).ConfigureAwait(false);
             if (!Usable(user, candidate.Stamp))
@@ -266,6 +267,9 @@ internal sealed partial class SignInService
             case SpoSignInStatus.Succeeded:
                 var user = outcome.User!;
                 SpoSecurityContext context;
+                // The unit is committed, so its handles are consumed and the caller's cancellation can no longer turn the success into an exception that
+                // a retry cannot repair. The account and stamp recheck of CreateContextAsync still runs.
+                cancellationToken = CancellationToken.None;
                 try
                 {
                     context = await service.CreateContextAsync(tenant, user.Id, user.SecurityStamp, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -314,7 +318,8 @@ internal sealed partial class SignInService
         var now = Now();
         try
         {
-            await space.Query<SpoUserState>().Where(state => state.UserId == userId)
+            // Monotonic: a concurrent sign-in that already stored a newer time keeps it, and a zero-row update is fine.
+            await space.Query<SpoUserState>().Where(state => state.UserId == userId && (state.LastSignInUtc == null || state.LastSignInUtc < now))
                 .ExecuteUpdateAsync(set => set.Set(state => state.LastSignInUtc, (DateTime?)now), cancellationToken).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // the committed sign-in stands; only its informational timestamp is lost
@@ -413,8 +418,33 @@ internal sealed partial class SignInService
         }
     }
 
+    // A SpoAfterCommitException means the transaction itself committed and only an after-commit hook threw. The block's value is then the
+    // committed answer: it is returned, never turned into an error that a caller would retry or take for a rollback. Any other exception,
+    // and one thrown before the block finished, keeps its meaning.
+    private static async Task<T> CommittedAsync<T>(ISpoObjectSpace space, Func<ISpoTransactionScope, Task<T>> block,
+        SpoTransactionOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        T value = default!; // read only after finished is set
+        var finished = false;
+        try
+        {
+            return await space.ExecuteInTransactionAsync(async scope =>
+            {
+                finished = false;
+                var result = await block(scope).ConfigureAwait(false);
+                value = result;
+                finished = true;
+                return result;
+            }, options, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SpoAfterCommitException) when (finished)
+        {
+            return value;
+        }
+    }
+
     private Task<SpoUser?> RejectContinuationAsync(ISpoObjectSpace space, ChallengeStore.Pending pending, CancellationToken cancellationToken) =>
-        space.ExecuteInTransactionAsync(async _ =>
+        CommittedAsync(space, async _ =>
         {
             var user = await LockUserAsync(space, pending.UserId, cancellationToken).ConfigureAwait(false);
             if (!Usable(user, pending.Stamp))

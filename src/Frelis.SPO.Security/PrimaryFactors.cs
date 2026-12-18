@@ -13,6 +13,45 @@ internal static class PrimaryFactors
     private static readonly ConditionalWeakTable<SpoUser, PreparedCredential> Prepared = new();
     private static readonly ConditionalWeakTable<SpoUser, object> ServiceUsers = new();
 
+    private sealed record ClearedCredential(string Hash, bool? MustChange);
+
+    private static readonly ConditionalWeakTable<SpoUser, ClearedCredential> Cleared = new();
+
+    // Linking an external login clears the password when the realm turns password login off for linked users. The credential is kept
+    // so that removing that staged link again, before the commit, puts back exactly what the link took.
+    private sealed record StoredCredential(string? Hash, bool? MustChange);
+
+    // The stored values are read like PasswordOfAsync does, because the caller may be denied the fields themselves.
+    internal static async ValueTask ClearForLinkAsync(ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
+    {
+        StoredCredential? original;
+        if (space.IsNewObject(user) || IsPrepared(space, user))
+            original = new(user.PasswordHash, user.MustChangePassword);
+        else
+        {
+            using var elevated = PackageReads.Elevate(space);
+            var rows = await RuleData.ListAsync(space.Query<SpoUser>().Where(candidate => candidate.Id == user.Id)
+                .Select(candidate => new StoredCredential(candidate.PasswordHash, candidate.MustChangePassword)), async, cancellationToken).ConfigureAwait(false);
+            original = rows.Count == 0 ? null : rows[0];
+        }
+        if (original?.Hash is { } hash)
+            Cleared.AddOrUpdate(user, new(hash, original.MustChange));
+        Prepare(user, null, null);
+    }
+
+    // Only the clear made by a link is reversed: a password set after it stays, and a link that is still staged keeps the clear.
+    internal static async ValueTask RestoreAfterUnlinkAsync(ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
+    {
+        if (!Cleared.TryGetValue(user, out var original))
+            return;
+        if (await HasExternalAsync(space, user, async, cancellationToken).ConfigureAwait(false))
+            return;
+        Cleared.Remove(user);
+        // The clear is still the last prepared credential: a password set after the link was staged (prepared again) is kept.
+        if (Prepared.TryGetValue(user, out var last) && last.Hash is null)
+            Prepare(user, original.Hash, original.MustChange);
+    }
+
     internal static void Created(SpoUser user) => ServiceUsers.GetOrCreateValue(user);
 
     internal static void Prepare(SpoUser user, string? hash, bool? mustChange)
@@ -52,7 +91,8 @@ internal static class PrimaryFactors
 
     internal static async ValueTask<string?> PasswordOfAsync(ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
     {
-        if (space.IsNewObject(user) || IsPrepared(space, user))
+        // A system caller may assign the credential directly, which the package never prepared: its staged value is the one that will be stored.
+        if (space.IsNewObject(user) || IsPrepared(space, user) || (space.Context.IsSystem && space.IsModifiedObject(user)))
             return user.PasswordHash;
         using var elevated = PackageReads.Elevate(space);
         var rows = await RuleData.ListAsync(space.Query<SpoUser>().Where(candidate => candidate.Id == user.Id).Select(candidate => candidate.PasswordHash),

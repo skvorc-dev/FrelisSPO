@@ -216,10 +216,14 @@ public sealed class SpoSecurityOptions
     {
         if (IsExternal && userType is not null)
             throw SpoSecurityException.ExternalWithBuiltIn("UserType<" + userType.Name + ">()");
-        if (IsExternal && (passwordPolicy is not null || passwordHashingConfigured))
+        if (IsExternal && passwordHashingConfigured)
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(PasswordHashing));
-        if (IsExternal && (PasskeySettings is not null || RemovePasswordAfterPasskey))
+        if (IsExternal && passwordPolicy is not null)
+            throw SpoSecurityException.ExternalWithBuiltIn("UseSecurity(SpoPasswordPolicy, ...)");
+        if (IsExternal && PasskeySettings is not null)
             throw SpoSecurityException.ExternalWithBuiltIn(nameof(Passkeys));
+        if (IsExternal && RemovePasswordAfterPasskey)
+            throw SpoSecurityException.ExternalWithBuiltIn(nameof(RemovePasswordOnPasskey));
         if (RemovePasswordAfterPasskey && PasskeySettings is null)
             throw SpoSecurityException.PasskeyConfiguration();
         if (IsExternal && MfaRequirement is not null)

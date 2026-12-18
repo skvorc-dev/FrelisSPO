@@ -254,8 +254,11 @@
     <value>Passkeys erfordern einen gültigen DNS-Namen der vertrauenden Seite und exakte HTTPS-Ursprünge (SPO1423).</value>
     <comment>Error codes: SPO1423</comment>
   </data>
+  <data name="PasskeySourceKeyTooLong" xml:space="preserve">
+    <value>Der Quellschlüssel des Hosts ist zu lang.</value>
+  </data>
   <data name="PasskeyChallengesFull" xml:space="preserve">
-    <value>Für diesen Mandanten sind zu viele Passkey-Anmeldeanfragen aktiv (SPO1424).</value>
+    <value>Für diese Quelle oder diesen Mandanten sind zu viele Passkey-Anmeldeanfragen aktiv (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
 </root>

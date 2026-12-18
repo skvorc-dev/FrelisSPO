@@ -56,7 +56,7 @@ internal interface ISpoContextAdmission
         IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
         CancellationToken cancellationToken) => ValueTask.FromResult(default(SpoRemoteSealResult));
 
-    /// <summary>Permits only a durable outcome status lookup by an active administrator-locked identity. No execution context is issued.</summary>
+    /// <summary>Permits only a durable outcome status lookup (no rows) by an active identity that is administrator-locked or under a running temporary password lock. No execution context is issued.</summary>
     ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 }
 

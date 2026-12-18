@@ -3,6 +3,7 @@ using System.Text;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Security.Resources;
 
 namespace Frelis.SPO.Security;
 
@@ -15,7 +16,7 @@ internal sealed partial class SignInService
         var verifier = PasskeyVerifier();
         var (userId, stamp) = ContextUser(context);
         await using var space = Open(context.TenantId);
-        return await space.ExecuteInTransactionAsync(async _ =>
+        return await CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, userId, stamp, ct).ConfigureAwait(false);
             return await IssuePasskeyRegistrationAsync(space, verifier, user, null, ct).ConfigureAwait(false);
@@ -29,7 +30,7 @@ internal sealed partial class SignInService
         await using var space = Open(tenant);
         var found = await ChallengeStore.FindAsync(space, handle, ChallengePurpose.Enrollment, Now(), ct).ConfigureAwait(false)
             ?? throw SpoSecurityException.ContextDenied();
-        return await space.ExecuteInTransactionAsync(async _ =>
+        return await CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, found.UserId, found.Stamp, ct).ConfigureAwait(false);
             var active = await ChallengeStore.RefreshAsync(space, found, Now(), ct).ConfigureAwait(false)
@@ -64,11 +65,14 @@ internal sealed partial class SignInService
         SpoUser? registered;
         try
         {
-            registered = await space.ExecuteInTransactionAsync(async _ =>
+            registered = await CommittedAsync(space, async _ =>
             {
                 var user = await LockUserAsync(space, found.UserId, ct).ConfigureAwait(false);
                 var now = Now();
-                if (!Usable(user, found.Stamp) || IsLocked(user!, await StateOfAsync(space, found.UserId, ct).ConfigureAwait(false), now))
+                if (!Usable(user, found.Stamp))
+                    return null;
+                var state = await StateOfAsync(space, found.UserId, ct).ConfigureAwait(false);
+                if (IsLocked(user!, state, now))
                     return null;
                 var current = await ChallengeStore.RefreshAsync(space, found, now, ct).ConfigureAwait(false);
                 if (current?.OptionsJson is not { } json)
@@ -102,6 +106,8 @@ internal sealed partial class SignInService
                 if (realm.RemovePasswordOnPasskey && user!.PasswordHash is not null)
                     PrimaryFactors.Prepare(user, null, null);
                 SecurityVersions.TouchUser(space, user);
+                // The registration completes a sign-in: like every other success it clears the failed attempts, in the same unit.
+                MarkSuccess(space, user!, state);
                 // The credential, the stamp, the password removal and the consumed handles stand together or not at all. The typed
                 // PasskeyRegistered event is staged by the credential's saving hook and is part of this transaction.
                 await CommitRequiredAsync(space, ct).ConfigureAwait(false);
@@ -116,7 +122,7 @@ internal sealed partial class SignInService
         {
             // The failed insertion rolled back the first transaction. Record the same refusal in a clean transaction.
             await using var retry = Open(tenant);
-            await retry.ExecuteInTransactionAsync(async _ =>
+            await CommittedAsync(retry, async _ =>
             {
                 var user = await LockUserAsync(retry, found.UserId, ct).ConfigureAwait(false);
                 if (!Usable(user, found.Stamp))
@@ -141,7 +147,7 @@ internal sealed partial class SignInService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceKey);
         if (sourceKey.Length > 256)
-            throw new ArgumentException("The host source key is too long.", nameof(sourceKey));
+            throw new ArgumentException(SecurityMessages.PasskeySourceKeyTooLong, nameof(sourceKey));
         var sourceBytes = Encoding.UTF8.GetBytes(sourceKey);
         string sourceBucketHash;
         try
@@ -154,7 +160,7 @@ internal sealed partial class SignInService
         }
         var verifier = PasskeyVerifier();
         await using var space = Open(tenant);
-        return await space.ExecuteInTransactionAsync(async _ =>
+        return await CommittedAsync(space, async _ =>
         {
             var options = verifier.CreateAssertionOptions();
             var handle = await ChallengeStore.IssueDiscoverableAsync(space, Now(), options, sourceBucketHash, ct).ConfigureAwait(false);
@@ -171,7 +177,7 @@ internal sealed partial class SignInService
         var found = await ChallengeStore.FindAsync(space, pending, ChallengePurpose.SecondFactor, Now(), ct).ConfigureAwait(false)
             ?? throw SpoSecurityException.ContextDenied();
 
-        return await space.ExecuteInTransactionAsync(async _ =>
+        return await CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, found.UserId, found.Stamp, ct).ConfigureAwait(false);
             var now = Now();
@@ -206,7 +212,7 @@ internal sealed partial class SignInService
         (Outcome Result, PasskeyService.Check Check, bool EnteredLockout) attempt;
         try
         {
-            attempt = await space.ExecuteInTransactionAsync(async _ =>
+            attempt = await CommittedAsync(space, async _ =>
             {
                 var check = PasskeyService.Check.Rejected;
                 var candidate = assertion is null ? null : await PasskeyService.FindAsync(space, assertion.RawId, ct).ConfigureAwait(false);

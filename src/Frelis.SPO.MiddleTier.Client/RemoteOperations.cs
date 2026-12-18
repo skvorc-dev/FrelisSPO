@@ -127,9 +127,13 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
                 throw cancellationToken.IsCancellationRequested ? new OperationCanceledException(cancellationToken) : SpoMiddleTierClientException.NotDone();
             // Card P1.F26.36: the server answers per entry, as a repeat of the commit; the ObjectSpace decodes it as every commit answer, so a
             // malformed one is SPO1200 before any object is touched. A committed request with entries and no answer per entry is malformed too.
+            // A status-only receipt (a locked caller may read the status of its own marker, never its rows) says the commit is durable but cannot
+            // give the answer: the commit is uncertain for this ObjectSpace, which keeps the request ID and is discarded. Rows are never replayed.
+            if (outcome.Entries is null && changes.Entries.Count > 0)
+                throw new SpoRemoteCommitLostException(lost);
             return new SpoRemoteCommitAnswer
             {
-                Entries = outcome.Entries ?? (changes.Entries.Count == 0 ? [] : throw SpoWireException.MessageInvalid()),
+                Entries = outcome.Entries ?? [],
                 Created = outcome.Created,
             };
         }

@@ -1,7 +1,7 @@
 # Password policy and hashing
 
 <!-- spo-feature: password_policy -->
-Planned, not released yet
+Since `0.1.0-alpha.6`
 
 The optional Security package provides an Argon2id credential store and a policy for built-in users.
 See [built-in user administration](user-administration.md) for managing credentials. See [built-in sign-in](sign-in.md) for password verification and lockout.

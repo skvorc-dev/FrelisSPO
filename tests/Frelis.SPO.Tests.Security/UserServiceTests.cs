@@ -214,11 +214,17 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
             seed.CreateObject<SpoSecuritySettings>().Tenant = Guid.Empty;
             seed.CommitChanges();
         }
+        using (var seed = setup.OpenSystem())
+        {
+            seed.Query<SpoSecuritySettings>().Single().PasswordMinimumLength = 40;
+            seed.CommitChanges();
+        }
         await using var space = setup.Open(await setup.Context(admin));
         var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(admin.Id));
-        var settings = space.Query<SpoSecuritySettings>().Single();
-        settings.PasswordMinimumLength = 100;
-        await setup.Users.SetPasswordAsync(space, user, FirstPassword);
+        // The uncommitted, lower minimum must not count: the stored one of 40 characters does.
+        space.Query<SpoSecuritySettings>().Single().PasswordMinimumLength = 1;
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Users.SetPasswordAsync(space, user, FirstPassword));
+        await setup.Users.SetPasswordAsync(space, user, "a considerably longer replacement password for the committed minimum 7349");
         space.Rollback();
     }
 
@@ -664,5 +670,122 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(companyB, change.Query<SpoUserRole>().Single().Company);
         Assert.Equal(2, change.Query<SpoUserCompany>().Count());
         _ = await setup.Context(Identity(member), company: companyB);
+    }
+
+    [ConformanceFact]
+    public async Task RemovingAStagedLinkPutsBackThePasswordItCleared()
+    {
+        using var setup = Create(SpoPasswordLogin.DisabledWhenExternalLinked);
+        Guid id;
+        using (var space = setup.OpenSystem())
+        {
+            id = setup.Users.CreateUser<SpoUser>(space, "first", FirstPassword, mustChangePassword: true).Id;
+            space.CommitChanges();
+        }
+        string? stored;
+        await using (var read = setup.OpenSystem())
+            stored = read.GetObjectByKey<SpoUser>(id)!.PasswordHash;
+
+        await using (var space = setup.OpenSystem())
+        {
+            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(id));
+            await setup.Users.AddExternalLoginAsync(space, user, "test", "first external");
+            Assert.Null(user.PasswordHash);
+            await setup.Users.RemoveLoginAsync(space, user, "test", "first external");
+            await space.CommitChangesAsync();
+        }
+
+        await using var inspect = setup.OpenSystem();
+        var saved = Assert.IsType<SpoUser>(await inspect.GetObjectByKeyAsync<SpoUser>(id));
+        Assert.Equal(stored, saved.PasswordHash);
+        Assert.True(saved.MustChangePassword);
+        Assert.Empty(inspect.Query<SpoUserLogin>().Where(login => login.UserId == id).ToList());
+    }
+
+    [ConformanceFact]
+    public async Task RemovingOneOfTwoStagedLinksKeepsThePasswordCleared()
+    {
+        using var setup = Create(SpoPasswordLogin.DisabledWhenExternalLinked);
+        Guid id;
+        using (var space = setup.OpenSystem())
+        {
+            id = setup.Users.CreateUser<SpoUser>(space, "first", FirstPassword).Id;
+            space.CommitChanges();
+        }
+
+        await using (var space = setup.OpenSystem())
+        {
+            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(id));
+            await setup.Users.AddExternalLoginAsync(space, user, "test", "one");
+            await setup.Users.AddExternalLoginAsync(space, user, "test", "two");
+            await setup.Users.RemoveLoginAsync(space, user, "test", "one");
+            await space.CommitChangesAsync();
+        }
+
+        await using var inspect = setup.OpenSystem();
+        Assert.Null(Assert.IsType<SpoUser>(await inspect.GetObjectByKeyAsync<SpoUser>(id)).PasswordHash);
+        Assert.Single(inspect.Query<SpoUserLogin>().Where(login => login.UserId == id).ToList());
+    }
+
+    [ConformanceFact]
+    public async Task AUserNameThatCannotBeNormalizedIsRefusedBeforeAnythingIsTracked()
+    {
+        using var setup = Create();
+        await using var space = setup.OpenSystem();
+
+        var refused = await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Users.CreateUserAsync<SpoUser>(space, "broken\uD800name", FirstPassword));
+
+        Assert.Equal(SpoSecurityException.IdentityInvalid, refused.Code);
+        Assert.False(space.IsModified);
+        Assert.NotNull(await setup.Users.CreateUserAsync<SpoUser>(space, "valid \u00e9\U0001F600 name", FirstPassword));
+    }
+
+    [ConformanceFact]
+    public async Task ASystemCallerThatClearsThePasswordDirectlyMayLinkAnExternalLoginInTheSameUnit()
+    {
+        using var setup = Create(SpoPasswordLogin.DisabledWhenExternalLinked);
+        Guid id;
+        using (var space = setup.OpenSystem())
+        {
+            id = setup.Users.CreateUser<SpoUser>(space, "first", FirstPassword).Id;
+            space.CommitChanges();
+        }
+
+        await using (var space = setup.OpenSystem())
+        {
+            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(id));
+            user.PasswordHash = null;
+            var login = space.CreateObject<SpoUserLogin>();
+            login.User = user;
+            login.Kind = LoginKind.External;
+            login.Provider = "test";
+            login.SubjectId = "direct";
+            Assert.True(ExternalLoginKey.TryCreate("test", "direct", out var key));
+            login.IdentityKey = key;
+            await space.CommitChangesAsync();
+        }
+
+        await using var inspect = setup.OpenSystem();
+        Assert.Null(Assert.IsType<SpoUser>(await inspect.GetObjectByKeyAsync<SpoUser>(id)).PasswordHash);
+    }
+
+    [ConformanceFact]
+    public async Task ADeniedUserDeletionDoesNotStageTheDeletionOfTheSignInRows()
+    {
+        using var setup = Create();
+        var reader = await CreateActor(setup, "reader", "Test.Reader");
+        Guid targetId;
+        using (var seed = setup.OpenSystem())
+        {
+            targetId = setup.Users.CreateUser<SpoUser>(seed, "target", FirstPassword).Id;
+            seed.CommitChanges();
+        }
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "target", FirstPassword)).Status);
+
+        await using var space = setup.Open(await setup.Context(reader));
+        space.Delete(Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(targetId)));
+        await Assert.ThrowsAnyAsync<Exception>(() => space.CommitChangesAsync());
+
+        Assert.DoesNotContain(space.ModifiedObjects, item => item is SpoUserState or SpoSecurityChallenge);
     }
 }

@@ -26,7 +26,13 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
     {
         private DateTimeOffset now = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
 
-        public override DateTimeOffset GetUtcNow() => now;
+        private int calls;
+
+        /// <summary>The call, counted from one, from which time runs two hours ahead; zero for never.</summary>
+        internal int JumpAt { get; set; }
+
+        public override DateTimeOffset GetUtcNow() =>
+            now.AddHours(JumpAt != 0 && Interlocked.Increment(ref calls) >= JumpAt ? 2 : 0);
 
         internal void Advance(TimeSpan interval) => now = now.Add(interval);
     }
@@ -280,16 +286,23 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         await using (var read = setup.Open())
             before = [.. read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).Select(row => row.Id).ToList().Order()];
         Assert.Equal(10, before.Count);
+        // A fresh context is made before the audit tables go, so the regeneration is refused for its event and not for a stale context.
+        var first = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.SecondFactorRequired);
+        var fresh = await setup.Security.CompleteWithRecoveryCodeAsync(null, first, codes[1]);
+        Assert.Equal(SpoSignInStatus.Succeeded, fresh.Status);
+        var freshContext = Assert.IsType<SpoSecurityContext>(fresh.Context);
+        await using (var read = setup.Open())
+            before = [.. read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).Select(row => row.Id).ToList().Order()];
         var pending = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.SecondFactorRequired);
         DropAuditTables();
 
-        await Assert.ThrowsAnyAsync<Exception>(() => setup.Security.RegenerateRecoveryCodesAsync(context));
+        await Assert.ThrowsAnyAsync<Exception>(() => setup.Security.RegenerateRecoveryCodesAsync(freshContext));
         await Assert.ThrowsAnyAsync<Exception>(() => setup.Security.CompleteWithRecoveryCodeAsync(null, pending, codes[0]));
 
         await using var inspect = setup.Open();
         var rows = inspect.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).ToList();
         Assert.Equal(before, rows.Select(row => row.Id).Order().ToList());
-        Assert.All(rows, row => Assert.Null(row.UsedUtc));
+        Assert.Single(rows, row => row.UsedUtc is not null); // only the code that made the fresh context
     }
 
     [ConformanceFact]
@@ -564,5 +577,53 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         {
             CryptographicOperations.ZeroMemory(secret);
         }
+    }
+
+    [ConformanceFact]
+    public async Task AnEnrollmentThatExpiresWhileItIsSetUpStoresNeitherTheSetupNorTheConsumption()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, SpoMfaRequirement.Required);
+        var memberId = await AddUser(setup, "member");
+        var signedIn = await setup.Security.SignInWithPasswordAsync(null, "member", Password);
+        Assert.Equal(SpoSignInStatus.EnrollmentRequired, signedIn.Status);
+        // Calls of the service's clock: 1 finds the continuation, 2 and 3 are taken inside the unit, 4 is the check before the commit.
+        clock.JumpAt = 4;
+
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.BeginRequiredTotpEnrollmentAsync(null, signedIn.Pending!));
+
+        clock.JumpAt = 0;
+        await using var inspect = setup.Open();
+        Assert.Empty(inspect.Query<SpoLoginState>().Where(row => row.UserId == memberId).ToList());
+        Assert.All(inspect.Query<SpoSecurityChallenge>().Where(row => row.UserId == memberId).ToList(), row => Assert.Null(row.UsedUtc));
+    }
+
+    [ConformanceFact]
+    public async Task RecoveryCodeRegenerationReturnsItsCodesWhenAnAfterCommitHandlerFails()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        var fail = false;
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional, onSystemSpace: space => space.Committed += (_, _) =>
+        {
+            if (fail)
+                throw new InvalidOperationException("handler of the host");
+        });
+        var memberId = await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        List<Guid> before;
+        await using (var read = setup.Open())
+            before = [.. read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).Select(row => row.Id).ToList()];
+        fail = true;
+
+        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+
+        fail = false;
+        Assert.Equal(10, codes.Count);
+        await using var inspect = setup.Open();
+        var after = inspect.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).Select(row => row.Id).ToList();
+        Assert.Equal(10, after.Count);
+        Assert.Empty(after.Intersect(before));
     }
 }

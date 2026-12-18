@@ -16,8 +16,9 @@ public sealed class SpoSecurityException : Exception
     public const string AlreadyConfigured = "SPO1292";
 
     /// <summary>
-    /// A row of the security tables carries a company value without company mode: every company value is the empty key then. The code of
-    /// the rejection that the commit reports; it is no exception of this type.
+    /// A company value is given without company mode: every company value is the empty key then. It is the code of the rejection a commit
+    /// reports for a security row that carries a company value, and the code of the <see cref="SpoSecurityException"/> a company check
+    /// throws when a nonempty company is passed to a model without company mode.
     /// </summary>
     public const string CompanyWithoutCompanyMode = "SPO1293";
 
@@ -116,7 +117,7 @@ public sealed class SpoSecurityException : Exception
     /// <summary>Passkeys require a relying party and valid HTTPS origins.</summary>
     public const string PasskeyConfigurationInvalid = "SPO1423";
 
-    /// <summary>The tenant has reached the limit of active discoverable passkey challenges.</summary>
+    /// <summary>The source or the tenant has reached the limit of active discoverable passkey challenges.</summary>
     public const string PasskeyChallengesFull = "SPO1424";
 
     internal static SpoSecurityException PasskeyConfiguration() =>

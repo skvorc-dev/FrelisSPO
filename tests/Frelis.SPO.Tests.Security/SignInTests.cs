@@ -655,4 +655,89 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         Assert.Equal(SpoSignInStatus.EnrollmentRequired, SignInService.NextStage(false, false, true));
         Assert.Equal(SpoSignInStatus.Succeeded, SignInService.NextStage(false, false, false));
     }
+
+    [ConformanceFact]
+    public async Task ASignInNeverMovesTheLastSignInTimeBackwards()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        await FormUserAsync(setup);
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        var newer = clock.GetUtcNow().UtcDateTime.AddDays(1);
+        await using (var write = setup.Open())
+        {
+            write.Query<SpoUserState>().Single().LastSignInUtc = newer;
+            await write.CommitChangesAsync();
+        }
+
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+
+        await using var read = setup.Open();
+        Assert.Equal(newer, read.Query<SpoUserState>().Single().LastSignInUtc);
+    }
+
+    [ConformanceFact]
+    public async Task ACancellationAfterTheCommitDoesNotTurnTheSignInIntoAnException()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        await FormUserAsync(setup);
+        using var cancellation = new CancellationTokenSource();
+        var factory = Probe(setup.Factory, space => space.Committed += (_, _) => cancellation.Cancel());
+        var signIn = new SignInService((SecurityService)setup.Security, setup.Realm, factory, clock);
+
+        var result = await signIn.PasswordAsync(null, "member", InitialPassword, cancellation.Token);
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
+        Assert.NotNull(result.Context);
+    }
+
+    [ConformanceFact]
+    public async Task AFailingAfterCommitHandlerDoesNotTurnACommittedFailureCountIntoAnException()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        var member = await FormUserAsync(setup);
+        var factory = Probe(setup.Factory, space => space.Committed += (_, _) => throw new InvalidOperationException("handler of the host"));
+        var signIn = new SignInService((SecurityService)setup.Security, setup.Realm, factory, clock);
+
+        var result = await signIn.PasswordAsync(null, "member", InitialPassword, default);
+
+        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
+        await using var read = setup.Open();
+        Assert.Equal(clock.GetUtcNow().UtcDateTime, read.Query<SpoUserState>().Single(row => row.UserId == member.Id).LastSignInUtc);
+    }
+
+    [ConformanceFact]
+    public async Task TheUserLockedEventTakesTheExplicitAuditCorrelationId()
+    {
+        using var setup = Create(new Clock(), audit: true);
+        var member = await FormUserAsync(setup);
+        await using (var manage = setup.Open())
+        {
+            manage.AuditCorrelationId = "batch-7";
+            await setup.Users.LockAsync(manage, Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(member.Id)));
+            await manage.CommitChangesAsync();
+        }
+
+        await using var read = setup.Open();
+        var locked = Assert.Single(await read.Audit.Query().ToListAsync(), entry => entry.Kind == SpoAuditKind.UserLocked);
+        Assert.Equal("batch-7", locked.CorrelationId);
+    }
+
+    [ConformanceFact]
+    public async Task ChangingTheLockFromNothingToFalseIsNotAnUnlock()
+    {
+        using var setup = Create(new Clock(), audit: true);
+        var member = await FormUserAsync(setup);
+        await using (var manage = setup.Open())
+        {
+            Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(member.Id)).IsLocked = false;
+            await manage.CommitChangesAsync();
+        }
+
+        await using var read = setup.Open();
+        Assert.DoesNotContain(await read.Audit.Query().ToListAsync(), entry => entry.Kind is SpoAuditKind.UserUnlocked or SpoAuditKind.UserLocked);
+    }
 }

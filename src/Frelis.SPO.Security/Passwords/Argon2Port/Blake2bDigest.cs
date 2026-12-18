@@ -40,14 +40,9 @@ namespace Frelis.SPO.Security.Passwords.Argon2Port
     /// produces digests of any size between 1 and 64 bytes.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// BLAKE2b offers a built-in keying mechanism to be used directly for authentication ("Prefix-MAC") rather than an
-    /// HMAC construction.
-    /// </para>
-    /// <para>
-    /// BLAKE2b offers built-in support for a salt for randomized hashing and a personal string for defining a unique
-    /// hash function for each application.
-    /// </para>
+    /// This adaptation supports unkeyed hashing only, with a configurable digest length: it has no key, salt or
+    /// personalization input, which the Argon2 construction does not need. <see cref="Reset"/> and the
+    /// <c>DoFinal</c> overloads return the digest to its initial state for the same digest length.
     /// </remarks>
     internal sealed class Blake2bDigest : IDisposable
     {
@@ -191,8 +186,7 @@ namespace Frelis.SPO.Security.Passwords.Argon2Port
 
         /// <summary>Close the digest, producing the final digest value.</summary>
         /// <remarks>
-        ///  The <see cref="DoFinal(byte[], int)"/> call leaves the digest reset.
-        ///  Key, salt and personal string remain.
+        ///  The <see cref="DoFinal(byte[], int)"/> call leaves the digest reset to its initial state.
         /// </remarks>
         /// <param name="output">The byte array the digest is to be copied into.</param>
         /// <param name="outOffset">The offset into the byte array the digest is to start at.</param>
@@ -206,8 +200,7 @@ namespace Frelis.SPO.Security.Passwords.Argon2Port
 
         /// <summary>Close the digest, producing the final digest value.</summary>
         /// <remarks>
-        ///  The <see cref="DoFinal(Span{byte})"/> call leaves the digest reset.
-        ///  Key, salt and personal string remain.
+        ///  The <see cref="DoFinal(Span{byte})"/> call leaves the digest reset to its initial state.
         /// </remarks>
         /// <param name="output">The span the digest is to be copied into.</param>
         /// <returns>The number of bytes written.</returns>
@@ -241,8 +234,7 @@ namespace Frelis.SPO.Security.Passwords.Argon2Port
         }
 
         /// <summary>
-        /// Reset the digest back to it's initial state.
-        /// The key, the salt and the personalization will remain for further computations.
+        /// Resets the digest back to its initial state for the same digest length.
         /// </summary>
         public void Reset()
         {

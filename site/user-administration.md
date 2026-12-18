@@ -1,7 +1,7 @@
 # Built-in user administration
 
 <!-- spo-feature: user_administration -->
-Planned, not released yet
+Since `0.1.0-alpha.6`
 
 `ISpoUserService` stages changes to built-in users in a local, persistent root ObjectSpace.
 Use `SpoSecurity.CreateUserService(definition)` or resolve it after `AddSpoSecurity()`.
