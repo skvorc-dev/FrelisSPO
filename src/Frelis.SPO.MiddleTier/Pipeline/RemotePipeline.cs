@@ -47,7 +47,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         try
         {
             var request = await AcceptAsync(http, route, timeout.Token).ConfigureAwait(false);
-            http.RequestServices.GetRequiredService<SpoScopeOverride>().Set(request.Context, timeout.Token);
+            if (!request.OutcomeStatusOnly)
+                http.RequestServices.GetRequiredService<SpoScopeOverride>().Set(request.Context, timeout.Token);
             if (route == RemoteRoute.File)
             {
                 await files.DownloadAsync(request, timeout.Token).ConfigureAwait(false);
@@ -56,7 +57,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             var operation = route == RemoteRoute.Upload ? files.UploadAsync
                 : operations.Find(route) ?? throw RemoteError.Of(StatusCodes.Status501NotImplemented, RemoteErrorCodes.OperationNotAvailable);
             var answer = await operation(request, timeout.Token).ConfigureAwait(false);
-            if (definition.Options.ContextAdmission is Core.Model.ISpoPermissionSnapshotProvider snapshots
+            if (!request.OutcomeStatusOnly && definition.Options.ContextAdmission is Core.Model.ISpoPermissionSnapshotProvider snapshots
                 && snapshots.ObservedSecurityVersion(request.Context) is { } securityVersion)
                 http.Response.Headers[SpoWireProtocol.SecurityVersionHeader] = securityVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
             http.Response.StatusCode = StatusCodes.Status200OK;
@@ -167,13 +168,23 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         // gets the one no company has (as the purge does), under which no application row is visible.
         var selected = route == RemoteRoute.Outcome && companies.Length == 0 && definition.Options.CompanyMode ? [Operations.RequestLog.PurgeScope] : companies;
         ISpoExecutionContext context;
+        var outcomeStatusOnly = false;
         if (definition.Options.ContextAdmission is { } admission)
         {
             var sealedResult = await admission.SealRemoteAsync(identity.UserId!, identity.TenantId, identity.Roles,
                 identity.AllowedCompanyIds, selected, allowEmptyCompany: route == RemoteRoute.Outcome && companies.Length == 0, cancellationToken).ConfigureAwait(false);
             if (sealedResult.CompanyNotAllowed)
                 throw RemoteError.Of(StatusCodes.Status403Forbidden, RemoteErrorCodes.CompanyNotAllowed);
-            context = sealedResult.Context ?? throw RemoteError.Of(StatusCodes.Status403Forbidden, RemoteErrorCodes.IdentityRefused);
+            if (sealedResult.Context is { } sealedContext)
+                context = sealedContext;
+            else if (route == RemoteRoute.Outcome && await admission.CanReadLockedOutcomeAsync(identity.UserId!, identity.TenantId, cancellationToken).ConfigureAwait(false))
+            {
+                // No sealed execution context or scoped application ObjectSpace is issued for this status-only operation.
+                outcomeStatusOnly = true;
+                context = Context(identity, selected);
+            }
+            else
+                throw RemoteError.Of(StatusCodes.Status403Forbidden, RemoteErrorCodes.IdentityRefused);
         }
         else
         {
@@ -208,14 +219,14 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         // Card P1.F26.45: the items come after every check, so a refused request never runs the application's function. The outcome route without a
         // company in company mode reads no row and is the way to settle a lost commit, so it does not depend on the function.
         IReadOnlyList<SpoRemoteItem>? shared = null;
-        if (options.ContextItems is { } enrich && !(route == RemoteRoute.Outcome && definition.Options.CompanyMode && companies.Length == 0))
+        if (!outcomeStatusOnly && options.ContextItems is { } enrich && !(route == RemoteRoute.Outcome && definition.Options.CompanyMode && companies.Length == 0))
         {
             (var items, shared) = await ItemsAsync(http, enrich, identity, companies, context, options.MaxSharedItemBytes, cancellationToken)
                 .ConfigureAwait(false);
             if (items.Count > 0)
                 context = WithItems(context, identity, companies, items);
         }
-        return new RemoteRequest(http, route, action, requestId, identity, context, companies, body, hash, shared);
+        return new RemoteRequest(http, route, action, requestId, identity, context, companies, body, hash, shared, outcomeStatusOnly);
     }
 
     // The function runs in a scope of its own, whose ObjectSpace has the caller's context without items: what it resolves there can never become

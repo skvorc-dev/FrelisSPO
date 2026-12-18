@@ -73,6 +73,7 @@ flowchart TB
 | The rules every query obeys | [Query and security contract](query-security.md) | Available |
 | Execution context | [Execution context](execution-context.md) | Available |
 | Seams, tenant and company mode, global filters, users and roles | [Security and tenancy](security-and-tenancy.md) | Experimental; built-in sign-in planned |
+| Dependency review for optional built-in sign-in | [Security dependencies](security-dependencies.md) | Experimental |
 | Audit trail, personal-data encryption, request helpers | [Audit and personal data](audit-and-personal-data.md) | Experimental |
 | Files and images | [Files](files.md) | Experimental |
 | Statement and query cache, batching, benchmarks, speed gate | [Caching and speed](performance.md) | Typed readers, caches, batches and the speed gate available |

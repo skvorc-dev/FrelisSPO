@@ -57,6 +57,11 @@
     "raw_sql_read": "tested",
     "bulk_update_delete": "tested",
     "raw_sql_write": "tested",
+    "password_policy": "tested",
+    "user_administration": "tested",
+    "password_external_signin": "tested",
+    "authenticator_recovery": "tested",
+    "passkey_sign_in": "tested",
     "users_roles_login": "planned",
     "files_images": "tested",
     "list_helpers": "tested",
@@ -111,6 +116,7 @@
       "Tests.Hosting: AddSpoTests, ConfigurationReaderTests (every key, the unknown-key rule, connection strings never in messages), ScopedObjectSpaceTests, StartupCheckTests, LoggerTraceTests",
       "In-process request lifetime: ClientRoundTripTests and RemoteBarrierTests assert that the server disposes the request ObjectSpace before the response completion callbacks run",
       "Provider factories and keys: SpoProviderRegistryTests (Tests.Unit), ProviderRegistryGenerationTests (Tests.Generators), SqliteDataLayerTests, PostgreSqlDataLayerOwnershipTests, SqlServerDataLayerChoiceTests",
+      "SQLite pooled memory validation: SchemaCheckOnceTests covers warm physical reuse, fresh handles, unpooled and temporary-schema fallback, and refusal after catalog changes on sync and async opens.",
       "PostgreSQL preparation: PostgreSqlAutoPrepareTests (owned layer defaults, explicit opt-out, application-owned data source settings and the model open overload); PostgreSqlPooledGetByKeyTests in the provider gate checks session reset and prepared statement reuse across fresh ObjectSpaces"
     ],
     "persistent_properties": [
@@ -242,14 +248,33 @@
     "security_seams": [
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: QueryFilterSeamTests, WriteGateTests, FieldAccessTests, IsolationMatrixTests, SystemObjectSpaceTests, SpoFilterSqlTests, SpoFilterEquivalenceTests",
       "Tests.Generators: SecurityRelevantGeneratorTests",
-      "Tests.Generators: SecretFieldDiagnosticTests verifies compile-time secret-field exclusions, inherited security classes, compiled dependency boundaries, effective GDPR export exclusion, explicit secret markers, reasoned exemptions and four-language diagnostics",
+      "Tests.Generators: SecretFieldDiagnosticTests verifies compile-time secret-field exclusions, inherited security classes, compiled dependency boundaries and the transition from ordinary to security-relevant inheritance, effective GDPR export exclusion, explicit secret markers, reasoned exemptions and four-language diagnostics",
       "SecuritySchemaTests.ComplexSecretExclusionsCoverEveryMember verifies export and audit exclusions on flattened complex values of derived security data subjects; SQLite locally, PostgreSQL and SQL Server in the provider gate.",
       "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecurityQueryFilterTests, SecurityIsolationMatrixTests (the package's query filter by company groups and field access)",
       "A field denied on a class two levels below the class that declares it is withheld through the middle tier as locally: HierarchyFieldAccessTests (Tests.Conformance, run on SQLite local and middle-tier remote; the PostgreSQL and SQL Server wrappers run in the test gate)"
     ],
+    "authenticator_recovery": [
+      "TotpTests verifies the SHA-1 vectors and replay window, and RecoveryCodeTests verifies normalization, key binding and authenticated secret encryption.",
+      "SecondFactorTests covers SQLite enrollment with a fixed deadline, role and tenant policy, key outage, lockout, per-code salted Argon2id recovery verifiers, recovery races and credential redaction. SecurityQueryFilterTests verifies administrator-only MFA settings and export, audit and read exclusions for factor state. Live PostgreSQL and SQL Server are left to the provider gate."
+    ],
+    "passkey_sign_in": [
+      "PasskeyTests covers WebAuthn registration, discoverable and second-factor sign-in, parser refusal, lockout and required password replacement, source and tenant challenge limits, clone detection, concurrent consumption and audit redaction on SQLite. SecurityQueryFilterTests covers credential and challenge metadata read and export or audit exclusions. The PostgreSQL and SQL Server conformance wrappers are left to the live provider gate."
+    ],
+    "password_external_signin": [
+      "SignInTests covers password and external identity sign-in, lockout, concurrency, continuation expiry, tenant isolation, stamp-preserving credential upgrades and redacted failure audit events on SQLite. SecurityQueryFilterTests pins the internal sign-in state read grants and exclusions. Live PostgreSQL and SQL Server are left to the provider gate."
+    ],
+    "user_administration": [
+      "UserServiceTests covers the SQLite user lifecycle, scoped permission refusals including administrator assignments, write-only password clearing, login materialization boundaries, account lock preparation, deletion commit authorization, credential redaction and context revocation. FieldAccessMaskTests pins explicit default-value writes to withheld fields. Live PostgreSQL and SQL Server are left to the provider gate."
+    ],
+    "password_policy": [
+      "PasswordHasherTests verifies RFC 9106 and one-lane Argon2id vectors, random salts, bounded work, dummy verification and rehash decisions. PhcStringTests checks minimum and maximum permitted verification costs; SecuritySchemaTests checks configured persistence costs, authorization-preserving flag-only changes, final server-hook credential validation and stamp rotation, and system bulk-assignment refusal.",
+      "PhcStringTests pins canonical PHC encoding and bounded parsing. PasswordPolicyTests verifies the model floor and generation.",
+      "SecuritySchemaTests covers additive credential storage, tenant policy settings and hashed credential redaction through SQLite. PostgreSQL and SQL Server run in the provider gate."
+    ],
     "security_rules": [
       "Tests.Security, run on SQLite, PostgreSQL and SQL Server: SecuritySchemaTests, SecurityContextTests, UserAndRoleTests and RoleSeedingConcurrencyTests, SecurityRuleTests, PermissionRefreshTests and CommitRecheckTests, SecurityQueryFilterTests and SecurityIsolationMatrixTests, SecurityWriteGateTests",
       "Tests.Conformance: QueryFilterSeamTests and RemoteCommitHardeningTests",
+      "SecurityQueryFilterTests.DelegatedSecurityManagersCannotChangeTenantSecuritySettings covers administrator-only password policy changes and settings creation/deletion. SQLite locally; provider gate includes PostgreSQL and SQL Server.",
       "SecuritySchemaTests verifies that an application-defined user data subject omits its security stamp from export and records no stamp value in audit. SQLite locally, PostgreSQL and SQL Server in the provider gate"
     ],
     "tenant_company_mode": [

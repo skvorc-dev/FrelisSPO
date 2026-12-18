@@ -63,6 +63,11 @@ The SQLite provider keeps its connections open between ObjectSpaces, in a data l
 page [Shipping an application on SQLite](shipping-sqlite-apps.md#connection-lifetime) says what that means for deleting or replacing the
 file, for the connection hook and for `Pooling=False`.
 
+A pooled in-memory connection that has already passed schema validation can use one catalog check on
+reuse. A new physical connection starts with a full check. Changes to the catalog force a full check,
+as do unpooled or application-owned in-memory connections and checks that need migration, type or
+collation records. The same rules apply to synchronous and asynchronous opens.
+
 ## Activation
 
 Creating the factory binds each definition to its provider and checks the provider's limits and capabilities. It does no database

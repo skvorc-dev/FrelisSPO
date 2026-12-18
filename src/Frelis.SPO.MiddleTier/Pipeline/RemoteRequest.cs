@@ -19,4 +19,5 @@ internal sealed record RemoteRequest(
     IReadOnlyList<Guid> CompanyIds,
     object Body,
     string? BodyHash = null,
-    IReadOnlyList<SpoRemoteItem>? SharedItems = null);
+    IReadOnlyList<SpoRemoteItem>? SharedItems = null,
+    bool OutcomeStatusOnly = false);

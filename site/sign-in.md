@@ -1,0 +1,72 @@
+# Built-in sign-in
+
+<!-- spo-feature: password_external_signin -->
+Planned, not released yet
+
+Configure [password policy and hashing](password-policy.md) for a built-in model, then use
+`ISpoSecurity.SignInWithPasswordAsync` to validate a password. For an external provider,
+validate its assertion in the host and pass its verified provider and subject to
+`SignInWithExternalAsync`. The external identity must already be linked to a built-in user
+through [user administration](user-administration.md). A new external identity goes through
+the application's onboarding flow. The host supplies the submitted user name and password, and obtains a replacement password when required.
+
+```csharp
+var result = await security.SignInWithPasswordAsync(tenantId, userName, password, cancellationToken);
+if (result.Status == SpoSignInStatus.PasswordChangeRequired)
+{
+    result = await security.CompletePasswordChangeAsync(
+        tenantId, result.Pending!, replacementPassword, cancellationToken);
+}
+if (result.Status == SpoSignInStatus.Succeeded)
+{
+    var context = result.Context!.WithCompany(companyId);
+    // Open a company-scoped ObjectSpace using this context.
+}
+```
+
+Outside company mode, use the returned context directly. Token or cookie issuance belongs to
+the host. The first-factor sequence checks the [authenticator or recovery code](authenticator.md) before
+password replacement and enrollment when the user has an enrolled factor. A [passkey](passkeys.md)
+can satisfy the second-factor continuation or sign in independently.
+
+`SecondFactorRequired` does not always mean an authenticator code. With passkeys enabled, a user who has a passkey but no
+confirmed authenticator and no recovery codes receives it too, and only the [passkey continuation](passkeys.md)
+(`BeginPasskeySecondFactorAsync`, then `CompletePasskeySignInAsync`) can finish that sign-in. A host that implements only the
+authenticator and recovery-code actions cannot sign such a user in, and repeated wrong-factor submissions spend continuation
+attempts and advance the account lockout. Implement the passkey continuation before enabling passkeys, including passkey-only
+enrollment.
+
+## Lockout and continuations
+
+The fifth qualifying password failure locks access for 15 minutes. A correct password receives
+`LockedOut` during that period. A wrong password receives the same `Failed` result as an unknown
+identity and leaves the existing deadline intact. Password verification uses bounded Argon2id work
+and a fixed-time tag comparison. An eligible credential cost upgrade happens only after the account checks succeed and does not revoke existing sessions or log a password change. A qualifying failure is persisted in its own short transaction
+after the response status has been selected.
+
+A password-change continuation is tenant-bound, tied to the user's security stamp and expires
+after five minutes. It is consumed once across instances. Five rejected password replacements
+use it up. Treat its token as a credential. The database stores only its hash. The internal challenge hash and access stamp are excluded from export and audit values; sign-in state and challenges have no non-system read grant. An administrator
+lock, deactivation or stamp rotation makes the continuation unusable.
+
+Use `CreateContextAsync` only from a server that has independently verified a credential and its
+stamp. It refuses unknown, inactive or locked users, stale stamps, and disallowed companies.
+
+## Host request limits
+
+The host owns the HTTP authentication endpoints, resolves the tenant and must apply per-source request limits across password, external sign-in and continuation requests, independently of the submitted user name. Keep HTTP request bodies out of logs. The package bounds credential work and applies per-account lockout; it does not receive a verified client source address. Unknown and known failed identities share the same public failure status and bounded password work, but the account state and audit operations can take different time.
+
+## Auditing and migration
+
+When audit storage is configured, the authentication log records the stable event kind and, when
+known, the user's key. Failed password-change continuations, busy verification and attempts blocked by
+lockout are recorded as generic sign-in failures; the lockout event itself records entry into lockout.
+The log excludes supplied names for unknown users, password contents, provider subject values and continuation tokens. A security administration event (password changed, administrator lock, login removed,
+settings changed, seeding) is written in the same transaction as its change: a failed event write rolls the change back, and a commit that
+fails or is rolled back by an outer transaction leaves no event. Events about an answer, a rejected sign-in or entry into lockout, are best
+effort: a failed write never replaces the answer, and a committed `Succeeded` or `LockedOut` result is returned even when its event could not
+be written. The last-sign-in time is stamped once the context was issued. Handlers of `Committing` on system ObjectSpaces must not
+exclude security rows; a sign-in unit whose rows were not written is rolled back with `SPO1299`. Deleting a user deletes its sign-in state and continuations in the same commit.
+
+Upgrade older built-in models with the additive schema update in `spo.security`. It creates
+`spo_user_state` for lockout and last successful sign-in, and `spo_security_challenge` for continuations.

@@ -1,14 +1,14 @@
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Provider.SQLite;
 using Xunit;
 
 namespace Frelis.SPO.Tests.SQLite;
 
-// D-122: a model checks a file database at its first open and then runs no schema statement on it; an in-memory database is checked at
-// every open. With CheckSchemaOnEveryOpen (D-117) every open reads SQLite's schema_version, which any schema change raises, and a hash
-// of the model tables' definitions.
+// D-122: a model checks a file database at its first open and then runs no schema statement on it. Connections without a stable
+// database identity keep the full check. A pooled memory lease or CheckSchemaOnEveryOpen can use a versioned catalog token.
 public sealed class SchemaCheckOnceTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"spo-check-once-{Guid.NewGuid():N}.db");
@@ -69,7 +69,7 @@ public sealed class SchemaCheckOnceTests : IDisposable
         using (model.OpenObjectSpace(ConnectionString)) { }
 
         // The token statement, and not the full check, which lists the tables and describes each one.
-        Assert.Contains(statements, s => s.Contains("pragma_schema_version", StringComparison.Ordinal));
+        Assert.Contains(statements, s => s.Contains("schema_version", StringComparison.Ordinal));
         Assert.DoesNotContain(statements, s => s.Contains("table_info", StringComparison.Ordinal) || s.Contains("table_xinfo", StringComparison.Ordinal));
     }
 
@@ -169,6 +169,79 @@ public sealed class SchemaCheckOnceTests : IDisposable
 
         Assert.Throws<SpoSchemaMismatchException>(() => model.OpenObjectSpace(connectionString));
     }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void MemoryLayerReusesOnlyACheckedPhysicalHandleWithAKnownCatalog(bool pooling, bool withTempTable)
+    {
+        var statements = new List<string>();
+        var provider = new SqliteProvider(options => options.PoolConnections(pooling).OnConnectionOpened(connection =>
+        {
+            if (withTempTable)
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "CREATE TEMP TABLE extra (id INTEGER)";
+                command.ExecuteNonQuery();
+            }
+            SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => statements.Add(sql.utf8_to_string()), null);
+        }));
+        var definition = new SpoModelBuilder().AddModule<AccountModule>().Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider, "Data Source=:memory:"));
+        for (var i = 0; i < 2; i++)
+            using (var warm = factory.CreateObjectSpace())
+                Assert.Equal(0, warm.Query<Account>().Count());
+
+        statements.Clear();
+        using var held = factory.CreateObjectSpace();
+        Assert.Equal(0, held.Query<Account>().Count());
+        if (!pooling || withTempTable)
+        {
+            Assert.Contains(statements, ReadsTableColumns);
+            return;
+        }
+
+        Assert.Contains(statements, sql => sql.Contains("schema_version", StringComparison.Ordinal));
+        Assert.DoesNotContain(statements, ReadsTableColumns);
+
+        statements.Clear();
+        using var second = factory.CreateObjectSpace();
+        Assert.Equal(0, second.Query<Account>().Count());
+        Assert.Contains(statements, ReadsTableColumns);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PooledMemoryLayerRefusesChangedColumnsEvenWithTheOldSchemaVersion(bool useAsync)
+    {
+        var name = $"Data Source=spo-checked-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var definition = new SpoModelBuilder().AddModule<AccountModule>().Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, new SqliteProvider(), name));
+        for (var i = 0; i < 3; i++)
+            using (var warm = factory.CreateObjectSpace())
+                Assert.Equal(0, warm.Query<Account>().Count());
+
+        using var external = new SqliteConnection(name + ";Pooling=False");
+        external.Open();
+        using var command = external.CreateCommand();
+        command.CommandText = "PRAGMA schema_version";
+        var version = (long)command.ExecuteScalar()!;
+        command.CommandText = FormattableString.Invariant($"ALTER TABLE Account ADD COLUMN Extra INTEGER; PRAGMA schema_version = {version}");
+        command.ExecuteNonQuery();
+        command.CommandText = "PRAGMA schema_version";
+        Assert.Equal(version, (long)command.ExecuteScalar()!);
+
+        using var next = factory.CreateObjectSpace();
+        var error = useAsync
+            ? await Assert.ThrowsAsync<SpoSchemaMismatchException>(() => next.Query<Account>().CountAsync())
+            : Assert.Throws<SpoSchemaMismatchException>(() => next.Query<Account>().Count());
+        Assert.Contains(error.Differences, item => item.Table == "Account" && item.Column == "Extra");
+    }
+
+    private static bool ReadsTableColumns(string sql) =>
+        sql.Contains("table_xinfo", StringComparison.OrdinalIgnoreCase) || sql.Contains("table_info", StringComparison.OrdinalIgnoreCase);
 
     [Fact]
     public void AnApplicationsInMemoryConnectionIsCheckedAtEveryOpenByDefault()
@@ -311,6 +384,47 @@ public sealed class SchemaCheckOnceTests : IDisposable
 
         var error = Assert.Throws<SpoSchemaMismatchException>(() => model.OpenObjectSpace(ConnectionString));
         Assert.Contains(error.Differences, d => d.Kind == SpoSchemaMismatchKind.ExtraColumn);
+    }
+
+    [Fact]
+    public void UserTableNamedLikeThePragmaSourceDoesNotHideASchemaChange()
+    {
+        // An empty user table with the pragma function's name must not turn the token into a constant that skips the check.
+        using var model = Model();
+        using (model.OpenObjectSpace(ConnectionString)) { }
+        Run("CREATE TABLE \"pragma_schema_version\" (\"schema_version\" INTEGER)");
+        using (model.OpenObjectSpace(ConnectionString)) { }
+        using (model.OpenObjectSpace(ConnectionString)) { }
+
+        Run("ALTER TABLE \"Account\" ADD COLUMN \"Extra\" INTEGER NOT NULL DEFAULT 0");
+
+        var error = Assert.Throws<SpoSchemaMismatchException>(() => model.OpenObjectSpace(ConnectionString));
+        Assert.Contains(error.Differences, d => d.Kind == SpoSchemaMismatchKind.ExtraColumn);
+    }
+
+    [Fact]
+    public async Task UserTableNamedLikeThePragmaSourceDoesNotHideAChangeInAPooledMemoryDatabase()
+    {
+        var name = $"Data Source=spo-shadow-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        using var external = new SqliteConnection(name + ";Pooling=False");
+        external.Open();
+        using var command = external.CreateCommand();
+        var definition = new SpoModelBuilder().AddModule<AccountModule>().Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, new SqliteProvider(), name));
+        using (var first = factory.CreateObjectSpace())
+            Assert.Equal(0, first.Query<Account>().Count());
+        command.CommandText = "CREATE TABLE pragma_schema_version (schema_version INTEGER); CREATE TABLE pragma_database_list (name TEXT)";
+        command.ExecuteNonQuery();
+        for (var i = 0; i < 3; i++)
+            using (var warm = factory.CreateObjectSpace())
+                Assert.Equal(0, warm.Query<Account>().Count());
+
+        command.CommandText = "ALTER TABLE Account ADD COLUMN Extra INTEGER";
+        command.ExecuteNonQuery();
+
+        using var next = factory.CreateObjectSpace();
+        var error = await Assert.ThrowsAsync<SpoSchemaMismatchException>(() => next.Query<Account>().CountAsync());
+        Assert.Contains(error.Differences, item => item.Table == "Account" && item.Column == "Extra");
     }
 
     [Fact]

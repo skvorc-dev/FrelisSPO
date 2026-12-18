@@ -1013,6 +1013,56 @@ public abstract class SecurityRuleTests(ProviderFixture fixture) : ConformanceTe
     }
 
     [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AManagerDeletingAUserRemovesItsSignInStateAndChallengesButCannotWriteThemDirectly(bool asyncCommit)
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn, tenantMode: true);
+        Guid userId;
+        using (var setup = SystemSpace(env))
+        {
+            var user = setup.CreateObject<SpoUser>();
+            user.UserName = "u-signed-in";
+            user.IsActive = true;
+            var state = setup.CreateObject<SpoUserState>();
+            state.User = user;
+            state.FailedAttempts = 2;
+            var challenge = setup.CreateObject<SpoSecurityChallenge>();
+            challenge.User = user;
+            challenge.SecurityStamp = Guid.CreateVersion7();
+            challenge.Purpose = ChallengePurpose.SecondFactor;
+            var expires = DateTime.UtcNow.AddMinutes(5);
+            // PostgreSQL and SQL Server store microseconds; sub-microsecond ticks are refused on write.
+            challenge.ExpiresUtc = new DateTime(expires.Ticks - (expires.Ticks % 10), DateTimeKind.Utc);
+            challenge.TokenHash = new string('A', 64);
+            await setup.CommitChangesAsync();
+            userId = user.Id;
+        }
+
+        // Direct writes to the sign-in state stay denied for a manager.
+        using (var direct = Open(env, await ActorAsync(env, "Test.Manager")))
+        {
+            Assert.ThrowsAny<Exception>(() =>
+            {
+                var forged = direct.CreateObject<SpoUserState>();
+                forged.User = direct.GetObjectByKey<SpoUser>(userId)!;
+                direct.CommitChanges();
+            });
+        }
+
+        using (var space = Open(env, await ActorAsync(env, "Test.Manager")))
+        {
+            space.Delete(space.Query<SpoUser>().Single(u => u.Id == userId));
+            await CommitAsync(space, asyncCommit);
+        }
+
+        using var inspect = SystemSpace(env);
+        Assert.Empty(inspect.Query<SpoUser>().Where(u => u.Id == userId).ToList());
+        Assert.Empty(inspect.Query<SpoUserState>().ToList());
+        Assert.Empty(inspect.Query<SpoSecurityChallenge>().Where(c => c.UserId == userId).ToList());
+    }
+
+    [ConformanceTheory]
     [InlineData(SecurityCase.External, true)]
     [InlineData(SecurityCase.External, false)]
     [InlineData(SecurityCase.BuiltIn, true)]

@@ -16,6 +16,54 @@ public sealed partial class AppUser : SpoUser
     [SpoField(1000), SpoMaxLength(40)] public string? Department { get => field; set => SetPropertyValue(nameof(Department), ref field, value); }
 }
 
+/// <summary>A user subject for checking stored credential export policy.</summary>
+[SpoEntity("913553e2-ca4f-4f20-a65e-f163af3e86b9"), SpoMapInheritance(SpoInheritance.ParentTable), SpoDataSubject]
+public sealed partial class CredentialSubjectUser : SpoUser;
+
+public sealed class CredentialSubjectUserModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [CredentialSubjectUser.SpoMetadata];
+}
+
+/// <summary>A user with application-level saving hooks, to verify the credential invariant at commit.</summary>
+[SpoEntity("913553e2-ca4f-4f20-a65e-f163af3e86ba"), SpoMapInheritance(SpoInheritance.ParentTable)]
+public sealed partial class CredentialInvariantUser : SpoUser
+{
+    internal string? CredentialForSaving { get; set; }
+    internal bool InvalidServerCredential { get; set; }
+    internal string? CredentialForServerSaving { get; set; }
+
+    protected override void OnSaving(SpoSavingContext save)
+    {
+        base.OnSaving(save);
+        if (CredentialForSaving is { } credential)
+            PasswordHash = credential;
+    }
+
+    protected override void OnSavingServer(SpoSavingContext save)
+    {
+        base.OnSavingServer(save);
+        if (InvalidServerCredential)
+            PasswordHash = "invalid-fixture-credential";
+        else if (CredentialForServerSaving is { } credential)
+            PasswordHash = credential;
+    }
+
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
+    {
+        await base.OnSavingServerAsync(save);
+        if (InvalidServerCredential)
+            PasswordHash = "invalid-fixture-credential";
+        else if (CredentialForServerSaving is { } credential)
+            PasswordHash = credential;
+    }
+}
+
+public sealed class CredentialInvariantUserModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [CredentialInvariantUser.SpoMetadata];
+}
+
 [SpoValueType]
 public readonly record struct SecuritySecretValue(
     [property: SpoField(1)] string First,
@@ -199,11 +247,11 @@ public static class SecuritySchemaCases
         "spo_security_settings", "spo_security_version",
     ];
 
-    /// <summary>The tables only built-in mode adds before the sign-in cards.</summary>
-    public static readonly string[] UserTables = ["spo_user", "spo_user_company", "spo_user_role"];
+    /// <summary>The built-in user and external-login tables.</summary>
+    public static readonly string[] UserTables = ["spo_user", "spo_user_company", "spo_user_role", "spo_user_login", "spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code", "spo_passkey"];
 
     /// <summary>The tables that come with the sign-in cards after <c>0.1.0-alpha.5</c> and must not exist yet.</summary>
-    public static readonly string[] SignInTables = ["spo_user_login", "spo_user_state", "spo_login_state", "spo_security_challenge"];
+    public static readonly string[] SignInTables = ["spo_user_state", "spo_security_challenge", "spo_login_state", "spo_recovery_code", "spo_passkey"];
 
     /// <summary>A model builder with security in the given shape and, when asked, tenant and company mode and more security options.</summary>
     public static SpoModelBuilder Builder(SecurityCase shape, bool tenantMode = false, bool companyMode = false, Action<SpoSecurityOptions>? configure = null)
