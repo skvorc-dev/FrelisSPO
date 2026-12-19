@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Resources;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
@@ -39,20 +40,20 @@ internal sealed partial class SpoObjectSpace
     /// The targets of one call form one load group (card P1.F5c.4b), so their own lazy loads batch too.
     /// </summary>
     private async Task<List<object>> LoadAssociationAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo declaredTarget, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo declaredTarget, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool cacheRender = false)
     {
         if (owners.Count == 0)
             return [];
         var target = KeyedLoad.RowType(declaredTarget);
         var loaded = association.Kind == AssociationKind.Reference
-            ? await LoadReferenceTargetsAsync(async, ownerInfo, association, target, owners, ct)
-            : await LoadCollectionItemsAsync(async, ownerInfo, association, target, owners, includeDeleted, ct);
+            ? await LoadReferenceTargetsAsync(async, ownerInfo, association, target, owners, ct, cacheRender)
+            : await LoadCollectionItemsAsync(async, ownerInfo, association, target, owners, includeDeleted, ct, cacheRender);
         NoteIncluded(loaded); // D-180: the objects an include tree loads are filled after it
         return loaded;
     }
 
     private async Task<List<object>> LoadReferenceTargetsAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, CancellationToken ct)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, CancellationToken ct, bool cacheRender)
     {
         // The key each owner's reference holds in memory, through the generated delegate of the reference's field; null when it is empty.
         var number = association.ForeignKeyFieldNumbers[0];
@@ -62,7 +63,7 @@ internal sealed partial class SpoObjectSpace
         // One target is an object loaded on its own; more are the list their own lazy loads batch over.
         var group = keys.Count > 1 ? GroupFor(target, keys.Count) : null;
         var rows = await ReadByKeysAsync(async, target, target.Table.Columns[target.KeyColumns[0]].Name, keys, hideDeleted: false, ct, group,
-            cause: new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name));
+            cause: new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name), cacheRender: cacheRender);
         group?.Close();
         var found = rows.OfType<object>().ToDictionary(e => target.KeyOf(e).ValueAt(0));
         // D-84: a reference declared as a class below a root reads only that class's rows; a key that found none may point at a row of
@@ -110,7 +111,7 @@ internal sealed partial class SpoObjectSpace
     }
 
     private async Task<List<object>> LoadCollectionItemsAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool cacheRender)
     {
         // A collection whose other end is a collection (many-to-many) loads through its link table.
         if (association.ForeignKeyFieldNumbers.Count == 0)
@@ -126,7 +127,7 @@ internal sealed partial class SpoObjectSpace
         var loaded = GroupFor(target, owners.Count == 1 ? 4 : DefaultLoadCapacity);
         var rows = ownerKeys.Count == 0
             ? []
-            : await ReadByKeysAsync(async, target, column, ownerKeys, hideDeleted: !includeDeleted, ct, loaded, ownerInfo, association);
+            : await ReadByKeysAsync(async, target, column, ownerKeys, hideDeleted: !includeDeleted, ct, loaded, ownerInfo, association, cacheRender: cacheRender);
 
         // Membership is decided by the key each child's reference holds in memory, not by the row: a child that was moved to another
         // owner and not yet committed appears only under its new owner. Row order (primary key) first, then the children the rows did
@@ -204,7 +205,7 @@ internal sealed partial class SpoObjectSpace
     /// </summary>
     private async Task<List<object?>> ReadByKeysAsync(
         bool async, EntityInfo target, string column, IReadOnlyList<object> keys, bool hideDeleted, CancellationToken ct, LoadGroup? group,
-        EntityInfo? ownerInfo = null, AssociationMetadata? association = null, Diagnostics.SpoTraceOperation traceAs = Diagnostics.SpoTraceOperation.Load, StatementCause? cause = null)
+        EntityInfo? ownerInfo = null, AssociationMetadata? association = null, Diagnostics.SpoTraceOperation traceAs = Diagnostics.SpoTraceOperation.Load, StatementCause? cause = null, bool cacheRender = false)
     {
         if (remote is not null)
             return await ReadByKeysRemoteAsync(async, target, keys, hideDeleted, ct, group, ownerInfo, association);
@@ -222,16 +223,31 @@ internal sealed partial class SpoObjectSpace
             Checkpoint(ct); // a statement boundary (D-81)
             // Card P1.F5e.3: a repeated statement of a load names the association it serves.
             TraceAs(traceAs, target, cause ?? (association is null || ownerInfo is null ? null : new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name)));
-            SpoPredicate where = new SpoKeyInPredicate([column], [.. keys.Skip(start).Take(perBatch).Select(k => (IReadOnlyList<object>)[k])]);
-            if (rest is not null)
-                where = new SpoAndPredicate(where, rest);
+            var membership = new SpoKeyInPredicate([column], [.. keys.Skip(start).Take(perBatch).Select(k => (IReadOnlyList<object>)[k])]);
+            SpoPredicate where = rest is null ? membership : new SpoAndPredicate(membership, rest);
             // A local load has no budget.
             var query = new SpoQuery(target.Table, where, [new SpoOrdering(target.Table.PrimaryKey[0], false)], null, serverRowBudget?.Take);
+            if (cacheRender)
+                query = CacheIncludeLoad(query, target, column, membership.Keys.Count, hideDeleted);
             var loaded = await LoadEntitiesAsync(async, target, query, ct, group);
             serverRowBudget?.Spend(loaded.Count);
             rows.AddRange(loaded);
         }
         return rows;
+    }
+
+    private SpoQuery CacheIncludeLoad(SpoQuery query, EntityInfo target, string column, int count, bool hideDeleted)
+    {
+        if (model.StatementCache is not { } cache || target.Table.ReadAs is not null || target.Table.Shape is not null)
+            return query;
+        var schema = target.Table.Columns.First(c => c.Name == column);
+        var bucket = KeyListBuckets.Shape(Dialect, schema, count);
+        if (!TryPlanKey("include-load:", column + ":" + bucket + ":" + hideDeleted, target, out var key))
+            return query;
+        // A render slot contains only the structural template. The scope and owner keys belong to this execution.
+        var entry = cache.TryGet(StatementPartition.Queries, key)
+            ?? cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], NewRenderSlot(cache)));
+        return query with { Render = (SpoRenderSlot)entry.Binding! };
     }
 
     /// <summary>

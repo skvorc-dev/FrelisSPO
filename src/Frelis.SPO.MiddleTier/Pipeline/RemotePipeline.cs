@@ -172,7 +172,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         if (definition.Options.ContextAdmission is { } admission)
         {
             var sealedResult = await admission.SealRemoteAsync(identity.UserId!, identity.TenantId, identity.Roles,
-                identity.AllowedCompanyIds, selected, allowEmptyCompany: route == RemoteRoute.Outcome && companies.Length == 0, cancellationToken).ConfigureAwait(false);
+                identity.AllowedCompanyIds, selected, allowEmptyCompany: route == RemoteRoute.Outcome && companies.Length == 0, identity.SecurityStamp, cancellationToken).ConfigureAwait(false);
             if (sealedResult.CompanyNotAllowed)
                 throw RemoteError.Of(StatusCodes.Status403Forbidden, RemoteErrorCodes.CompanyNotAllowed);
             if (sealedResult.Context is { } sealedContext)

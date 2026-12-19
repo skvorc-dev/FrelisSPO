@@ -33,7 +33,7 @@ internal static partial class SqliteTenantSwitch
     private const string Provider = "SQLite";
     private static readonly SqliteDialect Dialect = SqliteDialect.Instance;
 
-    public static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? companyColumn = null)
+    public static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? companyColumn = null, Action<string>? write = null)
     {
         var enable = operation.Kind == SpoMigrationOperationKind.EnableTenantMode;
         var kind = operation.Kind.ToString();
@@ -66,15 +66,24 @@ internal static partial class SqliteTenantSwitch
             if (enable && Same(table.Name, sequence))
             {
                 var hasCompany = companyColumn is not null && table.Columns.Exists(c => Same(c.Name, companyColumn));
-                if (LongerThan(connection, transaction, table.Name, SequenceTable.Key, SeriesKey.MaxLengthFor(true, hasCompany)))
+                var tooLong = LongerThanSql(table.Name, SequenceTable.Key, SeriesKey.MaxLengthFor(true, hasCompany));
+                if (write is not null)
+                    CheckNoRows(write, tooLong);
+                else if (Scalar(connection, transaction, tooLong, null) is not null)
                     throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, Provider, kind, table.Name, SequenceTable.Key);
             }
-            if (!enable && TenantCount(connection, transaction, table.Name, tenant) > 1)
-                throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.MultipleTenants, Provider, kind, table.Name);
+            if (!enable)
+            {
+                var multipleTenants = $"SELECT 0 FROM (SELECT DISTINCT {Q(tenant)} FROM {Q(table.Name)} LIMIT 1 OFFSET 1)";
+                if (write is not null)
+                    CheckNoRows(write, multipleTenants);
+                else if (Scalar(connection, transaction, multipleTenants, null) is not null)
+                    throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.MultipleTenants, Provider, kind, table.Name);
+            }
         }
 
         var targets = tables.ConvertAll(table => enable ? Enable(table, tenant, operation, byName, kind) : Disable(table, tenant, byName, kind));
-        Rebuild(connection, transaction, tables.ConvertAll(static t => t.Name), targets, "spo_tenant_switch_", kind);
+        Rebuild(connection, transaction, tables.ConvertAll(static t => t.Name), targets, "spo_tenant_switch_", kind, write);
     }
 
     /// <summary>
@@ -83,7 +92,7 @@ internal static partial class SqliteTenantSwitch
     /// </summary>
     /// <param name="temporary">The start of the temporary names: a name no application table has, in the prefix-free system namespace of FrankenSPO.</param>
     internal static void Rebuild(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<string> tables, IReadOnlyList<Target> targets,
-        string temporary, string kind)
+        string temporary, string kind, Action<string>? write = null)
     {
         string Temporary(int position) => temporary + position.ToString(CultureInfo.InvariantCulture);
         // Dropping a table drops its triggers and the rebuild does not write them again: refused before anything changes.
@@ -99,32 +108,39 @@ internal static partial class SqliteTenantSwitch
                 views.Add(reader.GetString(0));
         }
         views.RemoveAll(view => !Reads(connection, transaction, view));
+        var scripting = write is not null;
+        write ??= sql => Execute(connection, transaction, sql);
         for (var i = 0; i < targets.Count; i++)
         {
-            Execute(connection, transaction, targets[i].Create(Temporary(i)));
-            Execute(connection, transaction, targets[i].Copy(Temporary(i)));
+            write(targets[i].Create(Temporary(i)));
+            write(targets[i].Copy(Temporary(i)));
         }
         foreach (var table in tables)
-            Execute(connection, transaction, $"DROP TABLE {Q(table)}");
+            write($"DROP TABLE {Q(table)}");
         // A view that reads a rebuilt table (an application's own, which no migration drops) names a table that does not exist between
         // the drop and the rename; the rename would refuse it. The legacy mode skips that check, and the view reads the new table by name.
         var legacy = Convert.ToInt64(Scalar(connection, transaction, "PRAGMA legacy_alter_table", null), CultureInfo.InvariantCulture);
-        Execute(connection, transaction, "PRAGMA legacy_alter_table = ON");
+        write("PRAGMA legacy_alter_table = ON");
         try
         {
             for (var i = 0; i < targets.Count; i++)
-                Execute(connection, transaction, $"ALTER TABLE {Q(Temporary(i))} RENAME TO {Q(targets[i].Name)}");
+                write($"ALTER TABLE {Q(Temporary(i))} RENAME TO {Q(targets[i].Name)}");
         }
         finally
         {
-            Execute(connection, transaction, $"PRAGMA legacy_alter_table = {(legacy != 0 ? "ON" : "OFF")}");
+            write($"PRAGMA legacy_alter_table = {(legacy != 0 ? "ON" : "OFF")}");
+        }
+        foreach (var target in targets)
+        {
+            if (target.Sequence is { } sequence)
+                RestoreSequence(connection, transaction, target.Name, sequence);
         }
         foreach (var target in targets)
             foreach (var (name, sql) in target.Indexes)
             {
                 try
                 {
-                    Execute(connection, transaction, sql);
+                    write(sql);
                 }
                 catch (SqliteException ex) when (ex.SqliteErrorCode == ConstraintError)
                 {
@@ -133,8 +149,24 @@ internal static partial class SqliteTenantSwitch
             }
         // After the indexes: a view may name one (INDEXED BY) and reads only once it is back.
         foreach (var view in views)
-            if (!Reads(connection, transaction, view))
+        {
+            if (scripting)
+                write($"SELECT * FROM {QuoteCatalogName(view)} LIMIT 0");
+            else if (!Reads(connection, transaction, view))
                 throw NotConvertible(kind, tables.Count > 0 ? tables[0] : view, view);
+        }
+    }
+
+    private static void RestoreSequence(SqliteConnection connection, SqliteTransaction transaction, string table, long sequence)
+    {
+        using var update = Command(connection, transaction, "UPDATE sqlite_sequence SET seq = max(seq, $seq) WHERE name = $t", table);
+        update.Parameters.AddWithValue("$seq", sequence);
+        if (update.ExecuteNonQuery() != 0)
+            return;
+
+        using var insert = Command(connection, transaction, "INSERT INTO sqlite_sequence (name, seq) VALUES ($t, $seq)", table);
+        insert.Parameters.AddWithValue("$seq", sequence);
+        insert.ExecuteNonQuery();
     }
 
     // A name read from the catalog is not an application name: it may hold a space or a quote, so it is escaped, not validated.
@@ -239,13 +271,18 @@ internal static partial class SqliteTenantSwitch
         return (name, text.ToString());
     }
 
-    internal static CatalogTable Read(SqliteConnection connection, SqliteTransaction transaction, string table, string kind)
+    internal static CatalogTable Read(SqliteConnection connection, SqliteTransaction transaction, string table, string kind,
+        bool allowGeneratedKey = false)
     {
         var sql = Scalar(connection, transaction, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = $t", table) as string ?? string.Empty;
         // FrankenSPO writes none of these; a table that has one would lose it in the rebuild, so the switch refuses it. Its own
         // collations (D-154) are read per column below and written again, so only another collation is refused.
-        if (Unsupported().Match(Unquoted(OwnCollation().Replace(sql, " "))) is { Success: true } part)
-            throw NotConvertible(kind, table, part.Value.ToUpperInvariant());
+        var tableDefinition = Unquoted(OwnCollation().Replace(sql, " "));
+        var autoIncrement = allowGeneratedKey && AutoIncrement().IsMatch(tableDefinition)
+            && !tableDefinition.Contains("--", StringComparison.Ordinal) && !tableDefinition.Contains("/*", StringComparison.Ordinal);
+        foreach (Match part in Unsupported().Matches(tableDefinition))
+            if (!autoIncrement || !Same(part.Value, "AUTOINCREMENT"))
+                throw NotConvertible(kind, table, part.Value.ToUpperInvariant());
 
         var columns = new List<(int Position, CatalogColumn Column)>();
         var key = new List<(int Position, string Name)>();
@@ -272,6 +309,17 @@ internal static partial class SqliteTenantSwitch
         }
         if (key.Count == 0)
             throw NotConvertible(kind, table, table);
+        string? generatedKey = null;
+        long? sequence = null;
+        if (autoIncrement)
+        {
+            if (key.Count != 1 || !columns.Any(c => Same(c.Column.Name, key[0].Name) && Same(c.Column.Type, "INTEGER")
+                && c.Column.Default is null && c.Column.Collation is null))
+                throw NotConvertible(kind, table, "AUTOINCREMENT");
+            generatedKey = key[0].Name;
+            if (Scalar(connection, transaction, "SELECT seq FROM sqlite_sequence WHERE name = $t", table) is long prior)
+                sequence = prior;
+        }
         // The rebuild copies rows and builds indexes in these collations, so the connection gets them even when no model declared them;
         // SQLite takes a collation only while no statement is active.
         foreach (var collation in collations)
@@ -361,7 +409,7 @@ internal static partial class SqliteTenantSwitch
         }
 
         return new CatalogTable(table, [.. columns.OrderBy(static c => c.Position).Select(static c => c.Column)],
-            [.. key.OrderBy(static k => k.Position).Select(static k => k.Name)], foreignKeys.ConvertAll(static f => f.Key), uniques, indexes);
+            [.. key.OrderBy(static k => k.Position).Select(static k => k.Name)], foreignKeys.ConvertAll(static f => f.Key), uniques, indexes) { GeneratedKey = generatedKey, Sequence = sequence };
     }
 
     // A column's FrankenSPO collation (D-154) as SQLite keeps it, or null for the default; the name is validated before it reaches SQL.
@@ -380,11 +428,15 @@ internal static partial class SqliteTenantSwitch
     // The declaration without its quoted names and literals, so a keyword inside a name or a default does not count.
     private static string Unquoted(string sql) => QuotedPart().Replace(sql, " ");
 
-    internal static bool LongerThan(SqliteConnection connection, SqliteTransaction transaction, string table, string column, int length) =>
-        Scalar(connection, transaction, $"SELECT 1 FROM {Q(table)} WHERE length({Q(column)}) > {length.ToString(CultureInfo.InvariantCulture)} LIMIT 1", null) is not null;
+    internal static string LongerThanSql(string table, string column, int length) =>
+        $"SELECT 0 FROM {Q(table)} WHERE length({Q(column)}) > {length.ToString(CultureInfo.InvariantCulture)} LIMIT 1";
 
-    private static long TenantCount(SqliteConnection connection, SqliteTransaction transaction, string table, string tenant) =>
-        Convert.ToInt64(Scalar(connection, transaction, $"SELECT COUNT(*) FROM (SELECT DISTINCT {Q(tenant)} FROM {Q(table)} LIMIT 2)", null), CultureInfo.InvariantCulture);
+    internal static void CheckNoRows(Action<string> write, string select)
+    {
+        write("CREATE TEMP TABLE \"spo_script_guard\" (\"ok\" INTEGER CHECK (\"ok\" = 1))");
+        write($"INSERT OR ROLLBACK INTO \"spo_script_guard\" SELECT 0 FROM ({select}) LIMIT 1");
+        write("DROP TABLE \"spo_script_guard\"");
+    }
 
     internal static bool HasColumn(SqliteConnection connection, SqliteTransaction transaction, string table, string column)
     {
@@ -446,6 +498,9 @@ internal static partial class SqliteTenantSwitch
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_ ]*(\([0-9]+(\s*,\s*[0-9]+)?\))?$|^$", RegexOptions.CultureInvariant)]
     private static partial Regex PlainType();
 
+    [GeneratedRegex(@"\bPRIMARY\s+KEY\s+AUTOINCREMENT\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex AutoIncrement();
+
     [GeneratedRegex(@"\b(CHECK|COLLATE|AUTOINCREMENT|GENERATED|WITHOUT|STRICT|ON\s+DELETE|ON\s+UPDATE|ON\s+CONFLICT|DEFERRABLE)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Unsupported();
 
@@ -470,15 +525,30 @@ internal static partial class SqliteTenantSwitch
     internal sealed record CatalogIndex(string Name, IReadOnlyList<string> Columns, bool Unique, string? Condition);
 
     internal sealed record CatalogTable(string Name, List<CatalogColumn> Columns, IReadOnlyList<string> PrimaryKey, List<CatalogForeignKey> ForeignKeys,
-        List<List<string>> Uniques, List<CatalogIndex> Indexes);
+        List<List<string>> Uniques, List<CatalogIndex> Indexes)
+    {
+        internal string? GeneratedKey { get; init; }
+        internal long? Sequence { get; init; }
+    }
 
     internal sealed record Target(string Name, IReadOnlyList<string> Columns, IReadOnlyList<string> PrimaryKey,
         List<(string[] Columns, string Table, string[] Referenced)> ForeignKeys, List<string[]> Uniques, List<(string Name, string Sql)> Indexes,
         IReadOnlyList<string> Into, IReadOnlyList<string> Select)
     {
+        internal string? GeneratedKey { get; init; }
+        internal long? Sequence { get; init; }
+
         public string Create(string temporary)
         {
-            var parts = new List<string>(Columns) { $"PRIMARY KEY ({string.Join(", ", PrimaryKey.Select(Q))})" };
+            var parts = new List<string>(Columns);
+            if (GeneratedKey is { } generatedKey)
+            {
+                var prefix = Q(generatedKey) + " ";
+                var index = parts.FindIndex(part => part.StartsWith(prefix, StringComparison.Ordinal));
+                parts[index] += " PRIMARY KEY AUTOINCREMENT";
+            }
+            else
+                parts.Add($"PRIMARY KEY ({string.Join(", ", PrimaryKey.Select(Q))})");
             parts.AddRange(Uniques.Select(u => $"UNIQUE ({string.Join(", ", u.Select(Q))})"));
             // Named by the convention of the final table (P1.F10.2), and referring to the final names, which the rename keeps.
             parts.AddRange(ForeignKeys.Select(fk =>

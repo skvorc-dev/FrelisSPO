@@ -520,4 +520,8 @@
   <data name="ViewKeyTextInvalid" xml:space="preserve">
     <value>Tekst ključa grupiranog pogleda nije valjan ili ne odgovara traženim vrstama dijelova (SPO1505).</value>
   </data>
+  <data name="MigrationScriptUnavailable" xml:space="preserve">
+    <value>Migracijsku skriptu nije moguće izraditi jer ovi koraci nemaju skriptu za konfiguriranog davatelja: {0}.</value>
+    <comment>Error codes: SPO1646</comment>
+  </data>
 </root>

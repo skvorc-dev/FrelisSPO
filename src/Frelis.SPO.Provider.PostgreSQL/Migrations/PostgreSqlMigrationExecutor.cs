@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Npgsql;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
@@ -146,9 +145,7 @@ internal static class PostgreSqlMigrationExecutor
 
     // PostgreSQL refuses DROP COLUMN on some of these with an opaque error, and drops others silently; refusing first gives a code and a reason.
     // From version 18 a NOT NULL is a row of pg_constraint (contype 'n') too; it goes with its column, so it is no reason to refuse.
-    private static void RefuseKeyColumn(NpgsqlConnection connection, NpgsqlTransaction transaction, string table, string column)
-    {
-        const string sql = """
+    internal const string KeyColumnSql = """
             SELECT 1 FROM pg_attribute a
             JOIN pg_class c ON c.oid = a.attrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -157,9 +154,12 @@ internal static class PostgreSqlMigrationExecutor
                 OR EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype <> 'n' AND a.attnum = ANY (k.conkey))
                 OR EXISTS (SELECT 1 FROM pg_constraint k WHERE k.confrelid = c.oid AND a.attnum = ANY (k.confkey)))
             """;
+
+    private static void RefuseKeyColumn(NpgsqlConnection connection, NpgsqlTransaction transaction, string table, string column)
+    {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = sql;
+        command.CommandText = KeyColumnSql;
         command.Parameters.AddWithValue("t", QualifiedName.Bare(table));
         command.Parameters.Add(new NpgsqlParameter("s", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)QualifiedName.SchemaOf(table) ?? DBNull.Value });
         command.Parameters.AddWithValue("c", column);
@@ -178,13 +178,11 @@ internal static class PostgreSqlMigrationExecutor
         {
             if (!IsParameterName(name))
                 throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.ValueNotRenderable, Provider, nameof(SpoMigrationOperationKind.Sql), null, name);
-            // Rewrites only the placeholders the caller named; the name is a validated identifier, so the pattern is exact.
-            sql = Regex.Replace(sql, "\\$" + Regex.Escape(name) + "(?![A-Za-z0-9_])", "@" + name);
             parameters.Add(new NpgsqlParameter(name, Convert(name, value)));
         }
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = sql;
+        command.CommandText = MigrationScriptParameters.ForServerCommand(sql, operation.Parameters.Keys, postgreSql: true);
         command.Parameters.AddRange(parameters.ToArray());
         command.ExecuteNonQuery();
     }

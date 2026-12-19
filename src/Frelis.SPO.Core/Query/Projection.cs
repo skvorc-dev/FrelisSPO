@@ -1,6 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
-using System.Reflection;
 using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
@@ -12,36 +10,34 @@ namespace Frelis.SPO.Core.Query;
 /// <summary>A <c>Select</c> into a single column, an anonymous type, or a type built by constructor or object initializer (S-05).</summary>
 /// <remarks>
 /// Only entity columns may appear, each used directly as a constructor argument or member value (or lifted to its nullable type).
-/// Everything else is rejected, so no part of the projection is evaluated on the client. The result is compiled once from the user's own
-/// expression with each column read by ordinal from <see cref="ISpoRowReader"/> (P1.F6a.5) or from a boxed row; it never touches the identity map or the entity's property delegates.
+/// The selector binds to database columns. The result is constructed from ordinal reads on <see cref="ISpoRowReader"/>
+/// or a boxed row without materializing the entity or adding the result to the identity map.
 /// </remarks>
 internal sealed class Projection
 {
-    private static readonly MethodInfo IsNullMethod = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.IsNull))!;
-    private static readonly MethodInfo GetEnumMethod = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetEnum))!;
-
-    private static readonly Dictionary<Type, MethodInfo> ReaderMethods = new()
+    private static readonly Dictionary<Type, (Func<ISpoRowReader, int, object?> Read, object? Default)> ReaderMethods = new()
     {
-        [typeof(Guid)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetGuid))!,
-        [typeof(short)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetInt16))!,
-        [typeof(int)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetInt32))!,
-        [typeof(long)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetInt64))!,
-        [typeof(double)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetDouble))!,
-        [typeof(float)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetSingle))!,
-        [typeof(decimal)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetDecimal))!,
-        [typeof(bool)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetBoolean))!,
-        [typeof(byte)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetByte))!,
-        [typeof(DateTime)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetDateTime))!,
-        [typeof(DateTimeOffset)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetDateTimeOffset))!,
-        [typeof(DateOnly)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetDateOnly))!,
-        [typeof(TimeOnly)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetTimeOnly))!,
-        [typeof(string)] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetString))!,
-        [typeof(byte[])] = typeof(ISpoRowReader).GetMethod(nameof(ISpoRowReader.GetBytes))!,
+        [typeof(Guid)] = (static (row, slot) => row.GetGuid(slot), default(Guid)),
+        [typeof(short)] = (static (row, slot) => row.GetInt16(slot), default(short)),
+        [typeof(int)] = (static (row, slot) => row.GetInt32(slot), default(int)),
+        [typeof(long)] = (static (row, slot) => row.GetInt64(slot), default(long)),
+        [typeof(double)] = (static (row, slot) => row.GetDouble(slot), default(double)),
+        [typeof(float)] = (static (row, slot) => row.GetSingle(slot), default(float)),
+        [typeof(decimal)] = (static (row, slot) => row.GetDecimal(slot), default(decimal)),
+        [typeof(bool)] = (static (row, slot) => row.GetBoolean(slot), default(bool)),
+        [typeof(byte)] = (static (row, slot) => row.GetByte(slot), default(byte)),
+        [typeof(DateTime)] = (static (row, slot) => row.GetDateTime(slot), default(DateTime)),
+        [typeof(DateTimeOffset)] = (static (row, slot) => row.GetDateTimeOffset(slot), default(DateTimeOffset)),
+        [typeof(DateOnly)] = (static (row, slot) => row.GetDateOnly(slot), default(DateOnly)),
+        [typeof(TimeOnly)] = (static (row, slot) => row.GetTimeOnly(slot), default(TimeOnly)),
+        [typeof(string)] = (static (row, slot) => row.GetString(slot), null),
+        [typeof(byte[])] = (static (row, slot) => row.GetBytes(slot), null),
     };
 
     private readonly Func<object?[], object?> construct;
     private readonly Func<object?, object?>[] convert;
-    private readonly TypedReader? readRow;
+    private readonly Func<ISpoRowReader, object?>? readRow;
+    private Delegate? typedReader;
 
     private Projection(
         IReadOnlyList<string> columns,
@@ -49,7 +45,7 @@ internal sealed class Projection
         int[] ordinals,
         Func<object?, object?>[] convert,
         Func<object?[], object?> construct,
-        TypedReader? readRow)
+        Func<ISpoRowReader, object?>? readRow)
     {
         Columns = columns;
         SchemaColumns = schemaColumns;
@@ -80,8 +76,17 @@ internal sealed class Projection
     /// <summary>The ordinals <c>0..Columns.Count - 1</c> for typed row reader bindings (P1.F6a.5).</summary>
     public int[] Ordinals { get; }
 
-    /// <summary>The compiled typed row reader for this projection, or null when a projected property has no typed getter (P1.F6a.5, P1.F6a.6).</summary>
-    public Func<ISpoRowReader, T>? Reader<T>() => readRow?.Get<T>();
+    /// <summary>The typed row reader, or null when a projected property has no typed getter (P1.F6a.5, P1.F6a.6).</summary>
+    public Func<ISpoRowReader, T>? Reader<T>()
+    {
+        if (readRow is not { } read)
+            return null;
+        if (typedReader is Func<ISpoRowReader, T> cached)
+            return cached;
+        Func<ISpoRowReader, T> created = row => (T)read(row)!;
+        typedReader = created;
+        return created;
+    }
 
     /// <summary>Builds the result from one boxed row carrying <see cref="Columns"/>.</summary>
     public object? Build(IReadOnlyList<object?> row)
@@ -92,7 +97,7 @@ internal sealed class Projection
         return construct(values);
     }
 
-    /// <summary>Parses a selector, compiling it once per shape of the selector for each entity (S-35).</summary>
+    /// <summary>Parses a selector, binding it once per shape of the selector for each entity (S-35).</summary>
     /// <remarks>A field read through references (<c>x.Customer.Name</c>, card P1.F18.2) needs <paramref name="joins"/> and
     /// <paramref name="findEntity"/>; it must be read as a nullable type, since a missing reference reads as null.</remarks>
     public static Projection Parse(LambdaExpression lambda, EntityInfo info, List<SpoReferenceJoin>? joins = null, Func<Type, EntityInfo?>? findEntity = null, QueryTranslator? translator = null)
@@ -123,7 +128,7 @@ internal sealed class Projection
     /// <summary>
     /// Parses the result selector of a <c>Join</c> over one or more joins (card P1.F18.29): the same rules as a <c>Select</c>, over the columns of
     /// every side, each side one parameter of <paramref name="sides"/>. The row carries each side's columns in side order. A side that a left join
-    /// may leave empty is read only into types that take null (a nullable value type or a reference type), else SPO1013. Compiled per query.
+    /// may leave empty is read only into types that take null (a nullable value type or a reference type), else SPO1013. Bound per query.
     /// </summary>
     public static Projection ParseJoin(Expression body, (ParameterExpression Parameter, EntityInfo Info, bool Nullable)[] sides, out IReadOnlyList<string>[] sideColumns)
     {
@@ -132,7 +137,7 @@ internal sealed class Projection
         return projection.With([.. sides.Skip(1).Select(static s => s.Info)]);
     }
 
-    // A copy with another set of joined classes; the compiled parts are shared.
+    // A copy with another set of joined classes; the bound readers are shared.
     private Projection With(IReadOnlyList<EntityInfo> joined) => new(Columns, SchemaColumns, Ordinals, convert, construct, readRow)
     {
         Joins = Joins,
@@ -154,18 +159,15 @@ internal sealed class Projection
         var hasExpressions = false;
         sideNames = names;
         var converters = sources.Select(_ => new List<Func<object?, object?>>()).ToArray();
-        var values = Expression.Parameter(typeof(object?[]), "values");
-        var rowReader = Expression.Parameter(typeof(ISpoRowReader), "reader");
 
         // The columns of every side are collected first; the second pass then knows where each side's columns start in the row.
         var final = false;
-        var fromReader = false;
         var canReadTyped = true;
         // The column the last Column(...) call read, for the members of an object initializer (card P1.F19.2); null when it read several.
         string? current = null;
         var memberColumns = new List<(string Member, string? Column)>();
 
-        Expression Column(Expression e)
+        ColumnReader Column(Expression e)
         {
             if (translator is not null && sources.Length == 1
                 && (translator.ChildTotal(e, sources[0].Parameter) as SpoValueExpression ?? translator.ComputedExpression(e, sources[0].Parameter)) is { } computed)
@@ -174,7 +176,7 @@ internal sealed class Projection
             // SpoFilterContext.RowTenant (card P1.F10.10): the hidden tenant column of the stored table, read as a Guid.
             if (e is MemberExpression { Expression: null, Member: var marker } && marker.DeclaringType == typeof(Frelis.SPO.Abstractions.Query.SpoFilterContext)
                 && marker.Name == nameof(Frelis.SPO.Abstractions.Query.SpoFilterContext.RowTenant))
-                return RowTenant(e);
+                return RowTenant();
             if (sources.Length == 1 && ReferencePaths.TrySplit(e, sources[0].Parameter, out var references, out var targetMember))
                 return PathColumn(e, references, targetMember);
             var side = -1;
@@ -184,7 +186,7 @@ internal sealed class Projection
                 member = operand;
             // x.ShipTo.City (card P1.F2b.12): a member column of a complex value type, named Owner.Member like its column property.
             if (sources.Length == 1 && QueryTranslator.ValuePathOf(member, sources[0].Parameter) is { } valuePath)
-                return ReadColumn(0, valuePath, e.Type, e);
+                return ReadColumn(0, valuePath, e.Type);
             // x.ShipTo: the whole value, built from its member columns; a nullable one is null when all of them are.
             if (member is MemberExpression { Expression: { } valueHolder, Member: var valueMember } && QueryTranslator.IsValueType(member.Type))
             {
@@ -192,7 +194,7 @@ internal sealed class Projection
                 if (valueSide >= 0 && nullable is not null && nullable[valueSide])
                     throw SpoQueryNotSupportedException.ForValueType(valueMember.Name); // an empty side would build a value from NULL members
                 if (valueSide >= 0)
-                    return WholeValue(valueSide, valueMember.Name, e.Type, e);
+                    return WholeValue(valueSide, valueMember.Name);
             }
             // x.Reference.Id reads the reference's own column, as its key property does: nothing is joined (D-83).
             if (member is MemberExpression { Member.Name: "Id", Expression: MemberExpression { Expression: ParameterExpression } reference }
@@ -210,10 +212,10 @@ internal sealed class Projection
                     throw SpoQueryNotSupportedException.ForOperator(m.Name);
                 canReadTyped = false; // the typed reader trusts the column's own nullability; the boxed row reads a NULL as null
             }
-            return ReadColumn(side, m.Name, e.Type, e);
+            return ReadColumn(side, m.Name, e.Type);
         }
 
-        Expression ReadComputed(Type resultType, SpoValueExpression computed)
+        ColumnReader ReadComputed(Type resultType, SpoValueExpression computed)
         {
             var schema = Sql.SqlRenderer.SchemaOfExpression(sources[0].Info.Table, computed);
             if (schema.StorageType != QueryTranslator.StorageTypeOf(resultType)
@@ -232,10 +234,10 @@ internal sealed class Projection
             current = names[0][position];
             hasExpressions = true;
             canReadTyped = false;
-            return Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(final ? position : 0)), resultType);
+            return new(ProjectionMaterializer.ReadSlot(position, resultType));
         }
 
-        Expression WholeValue(int side, string propertyName, Type resultType, Expression e)
+        ColumnReader WholeValue(int side, string propertyName)
         {
             var info = sources[side].Info;
             var owner = info.Metadata.Properties.FirstOrDefault(p => p.ValueType is not null && p.ClrName == propertyName);
@@ -243,16 +245,21 @@ internal sealed class Projection
             if (owner is null || type?.Create is not { } create || info.ValueTypeColumns(propertyName) is not { } columns)
                 throw SpoQueryNotSupportedException.ForValueType(propertyName);
             // Every member is read boxed, so a null of a nullable value type is told from a default member.
-            var parts = new List<Expression>();
+            var parts = new ColumnReader[columns.Length];
             for (var i = 0; i < columns.Length; i++)
-                parts.Add(ReadColumn(side, info.PropertyAt(columns[i]).ClrName, typeof(object), e, boxed: true));
+                parts[i] = ReadColumn(side, info.PropertyAt(columns[i]).ClrName, typeof(object), boxed: true);
             current = null;
-            var build = Expression.Call(BuildValueMethod, Expression.Constant(create), Expression.Constant(owner.IsNullable), ObjectArray(parts));
-            return Expression.Convert(build, resultType);
+            if (!final)
+                return default;
+            var boxed = ProjectionMaterializer.ReadWholeValue<object?[]>([.. parts.Select(static part => part.Boxed!)], create, owner.IsNullable);
+            var typed = canReadTyped
+                ? ProjectionMaterializer.ReadWholeValue<ISpoRowReader>([.. parts.Select(static part => part.Typed!)], create, owner.IsNullable)
+                : null;
+            return new(boxed, typed);
         }
 
         // The member column read as <type>, once per name and side; boxed, as object (a member of a complex value type).
-        Expression ReadColumn(int side, string columnProperty, Type type, Expression e, bool boxed = false)
+        ColumnReader ReadColumn(int side, string columnProperty, Type type, bool boxed = false)
         {
             var info = sources[side].Info;
             var index = info.FindColumn(columnProperty);
@@ -277,13 +284,10 @@ internal sealed class Projection
                     var u = Nullable.GetUnderlyingType(type) ?? type;
                     converters[side].Add(u.IsEnum ? v => v is null ? null : Enum.ToObject(u, v) : v => v);
                 }
-                var aliasSlot = final ? aliasPos : 0;
-                var aliasVal = Expression.ArrayIndex(values, Expression.Constant(aliasSlot));
-                return boxed ? aliasVal : Expression.Convert(aliasVal, type);
+                return new(ProjectionMaterializer.ReadSlot(aliasPos, type));
             }
             if (index < 0)
                 throw SpoQueryNotSupportedException.ForOperator(columnProperty);
-            var m = (Name: columnProperty, Type: type);
             var schemaColumn = info.Table.Columns[index];
             var property = info.PropertyAt(index);
             // D-93, card P1.F16.4: a projection reads columns by ordinal, with no key to open a protected value with.
@@ -292,7 +296,7 @@ internal sealed class Projection
             // A reference's column holds a key: it is read as that key (x.Reference.Id or the key property), never as the target object,
             // which would have to be loaded (D-83).
             if (!boxed && property.ReferencedType is not null && (Nullable.GetUnderlyingType(type) ?? type) != property.ClrType)
-                throw SpoQueryNotSupportedException.ForOperator(m.Name);
+                throw SpoQueryNotSupportedException.ForOperator(columnProperty);
             var name = schemaColumn.Name;
             current = sources.Length == 1 ? name : null;
             var position = names[side].IndexOf(name);
@@ -305,22 +309,22 @@ internal sealed class Projection
                 // The boxed row carries the stored integer of an enum; give the result the enum itself.
                 var enumType = property.EnumUnderlyingType is not null ? property.ClrType : null;
                 converters[side].Add(enumType is null ? v => v : v => v is null ? null : Enum.ToObject(enumType, v));
-                if (property.EnumUnderlyingType is null && !ReaderMethods.ContainsKey(property.ClrType))
+                // The provider's boxed read already decodes text and integer enums. Use it without
+                // constructing a closed GetEnum<T> method from a runtime type.
+                if (enumType is not null || !ReaderMethods.ContainsKey(property.ClrType))
                     canReadTyped = false;
             }
-            var offset = 0;
+            if (!final)
+                return default;
+            var slot = position;
             for (var earlier = 0; earlier < side; earlier++)
-                offset += names[earlier].Count;
-            var slot = final ? offset + position : 0;
-            if (fromReader)
-                return ReadFromReader(rowReader, slot, property, type);
-            var value = Expression.ArrayIndex(values, Expression.Constant(slot));
-            return boxed ? value : Expression.Convert(value, type);
+                slot += names[earlier].Count;
+            return new(ProjectionMaterializer.ReadSlot(slot, type), canReadTyped ? ReadFromReader(slot, property, type) : null);
         }
 
         // Card P1.F18.2: a field through references, from the query's LEFT JOIN; a missing reference reads as null, so the result type
         // must take null, and a reference object itself is never read (it would have to be loaded).
-        Expression PathColumn(Expression e, List<string> references, string member)
+        ColumnReader PathColumn(Expression e, List<string> references, string member)
         {
             if (e.Type.IsValueType && Nullable.GetUnderlyingType(e.Type) is null)
                 throw SpoQueryNotSupportedException.ForOperator(member);
@@ -339,10 +343,10 @@ internal sealed class Projection
                 converters[0].Add(enumType is null ? v => v : v => v is null ? null : Enum.ToObject(enumType, v));
                 canReadTyped = false; // the typed reader reads the base row's slots; a joined column goes through the boxed row
             }
-            return Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(final ? position : 0)), e.Type);
+            return new(ProjectionMaterializer.ReadSlot(position, e.Type));
         }
 
-        Expression RowTenant(Expression e)
+        ColumnReader RowTenant()
         {
             if (sources.Length != 1 || sources[0].Info.Table.StoredTable is not { TenantColumn: { } tenant } stored)
                 throw SpoQueryNotSupportedException.ForOperator(nameof(Frelis.SPO.Abstractions.Query.SpoFilterContext.RowTenant));
@@ -355,47 +359,40 @@ internal sealed class Projection
                 exprLists[0].Add(null);
                 converters[0].Add(v => v);
             }
-            var slot = final ? position : 0;
-            return fromReader
-                ? Expression.Call(rowReader, ReaderMethods[typeof(Guid)], Expression.Constant(slot))
-                : Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(slot)), typeof(Guid));
+            return new(ProjectionMaterializer.ReadSlot(position, typeof(Guid)), row => row.GetGuid(position));
         }
 
-        NewExpression Create(NewExpression n)
+        void ReadShape(Expression expression)
         {
-            if (n.Constructor is null)
-                throw SpoQueryNotSupportedException.ForOperator("Select");
-            var arguments = n.Arguments.Select(Column).ToList();
-            return n.Update(arguments); // the user's own constructor and members, so nothing new for trimming
-        }
-
-        Expression BuildBody() => lambdaBody switch
-        {
-            NewExpression n => Create(n),
-            MemberInitExpression init => Expression.MemberInit(Create(init.NewExpression), init.Bindings.Select(b =>
+            if (expression is NewExpression creation)
             {
-                if (b is not MemberAssignment a)
-                    throw SpoQueryNotSupportedException.ForOperator("Select");
-                current = null;
-                var value = Column(a.Expression);
-                if (!final)
-                    memberColumns.Add((a.Member.Name, current));
-                return Expression.Bind(a.Member, value);
-            })),
-            var other => Column(other),
-        };
-        _ = BuildBody();
-        if (names.Sum(n => n.Count) == 0)
-            throw SpoQueryNotSupportedException.ForOperator("Select");
-        final = true;
-        var body = BuildBody();
-        var construct = Expression.Lambda<Func<object?[], object?>>(Expression.Convert(body, typeof(object)), values).Compile();
-        TypedReader? readRow = null;
-        if (canReadTyped)
-        {
-            fromReader = true;
-            readRow = new TypedReader(BuildBody(), rowReader);
+                if (creation.Constructor is null)
+                    throw SpoQueryNotSupportedException.ForOperator(nameof(Queryable.Select));
+                foreach (var argument in creation.Arguments)
+                    _ = Column(argument);
+            }
+            else if (expression is MemberInitExpression initializer)
+            {
+                ReadShape(initializer.NewExpression);
+                foreach (var binding in initializer.Bindings)
+                {
+                    if (binding is not MemberAssignment assignment)
+                        throw SpoQueryNotSupportedException.ForOperator(nameof(Queryable.Select));
+                    current = null;
+                    _ = Column(assignment.Expression);
+                    memberColumns.Add((assignment.Member.Name, current));
+                }
+            }
+            else
+                _ = Column(expression);
         }
+
+        ReadShape(lambdaBody);
+        if (names.Sum(n => n.Count) == 0)
+            throw SpoQueryNotSupportedException.ForOperator(nameof(Queryable.Select));
+        final = true;
+        var construct = ProjectionMaterializer.Bind<object?[]>(lambdaBody, expression => Column(expression).Boxed!);
+        var readRow = canReadTyped ? ProjectionMaterializer.Bind<ISpoRowReader>(lambdaBody, expression => Column(expression).Typed!) : null;
         var schemaColumns = schemas.SelectMany(s => s).ToArray();
         var ordinals = Enumerable.Range(0, schemaColumns.Length).ToArray();
         var allExpressions = hasExpressions ? exprLists.SelectMany(e => e).ToArray() : null;
@@ -407,46 +404,14 @@ internal sealed class Projection
         };
     }
 
-    // Compiled on first use, where the caller names the result type: Expression.Lambda<Func<ISpoRowReader, T>> needs no runtime-made
-    // delegate type (MakeGenericType over a value type is not safe under native AOT). Two threads may both compile; either result serves.
-    private sealed class TypedReader(Expression body, ParameterExpression reader)
+    private readonly record struct ColumnReader(Func<object?[], object?>? Boxed, Func<ISpoRowReader, object?>? Typed = null);
+
+    private static Func<ISpoRowReader, object?> ReadFromReader(int slot, PropertyMetadata property, Type targetType)
     {
-        private Delegate? compiled;
-
-        public Func<ISpoRowReader, T> Get<T>()
-        {
-            if (compiled is Func<ISpoRowReader, T> read)
-                return read;
-            read = Expression.Lambda<Func<ISpoRowReader, T>>(body, reader).Compile();
-            compiled = read;
-            return read;
-        }
-    }
-
-    private static readonly MethodInfo BuildValueMethod = new Func<Func<object?[], object>, bool, object?[], object?>(BuildValue).Method;
-
-    // An object[] of the parts: the element type is object, whose array type every application has, so nothing is made at run time.
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "The array element type is object; object[] always exists in native code.")]
-    private static NewArrayExpression ObjectArray(List<Expression> parts) => Expression.NewArrayInit(typeof(object), parts);
-
-    /// <summary>The value of a complex value type from its member values; null for a nullable value type whose members are all null.</summary>
-    private static object? BuildValue(Func<object?[], object> create, bool nullable, object?[] parts) =>
-        nullable && Array.TrueForAll(parts, static part => part is null) ? null : create(parts);
-
-    private static Expression ReadFromReader(ParameterExpression reader, int slot, PropertyMetadata property, Type targetType)
-    {
-        var slotConstant = Expression.Constant(slot);
-        var getter = property.EnumUnderlyingType is not null ? GetEnum(property.ClrType) : ReaderMethods[property.ClrType];
-        Expression read = Expression.Call(reader, getter, slotConstant);
-        if (read.Type != targetType)
-            read = Expression.Convert(read, targetType);
+        var getter = ReaderMethods[property.ClrType];
+        var nullValue = targetType.IsValueType && Nullable.GetUnderlyingType(targetType) is null ? getter.Default : null;
         return property.IsNullable
-            ? Expression.Condition(Expression.Call(reader, IsNullMethod, slotConstant), Expression.Default(targetType), read)
-            : read;
+            ? row => row.IsNull(slot) ? nullValue : getter.Read(row, slot)
+            : row => getter.Read(row, slot);
     }
-
-    // ISpoRowReader.GetEnum<TEnum> for an enum property of the model.
-    [UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "GetEnum's TEnum carries no DynamicallyAccessedMembers annotation.")]
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "The enum is a stored property's type; the generated row reader of its class calls GetEnum<TEnum> for it, so the instantiation is compiled.")]
-    private static MethodInfo GetEnum(Type enumType) => GetEnumMethod.MakeGenericMethod(enumType);
 }

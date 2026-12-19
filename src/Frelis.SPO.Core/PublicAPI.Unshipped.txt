@@ -89,6 +89,7 @@ Frelis.SPO.Core.Diagnostics.SpoTraceEvent.FirstRow = 1001 -> Frelis.SPO.Core.Dia
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.RawUnfiltered = 2100 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.SecurityRoleUnknown = 2200 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.SecurityRuleBroken = 2201 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+Frelis.SPO.Core.Diagnostics.SpoTraceEvent.SecurityChangeSinkFailed = 2202 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.TenantKeysUnprotected = 2300 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.TraceFailed = 1900 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
 Frelis.SPO.Core.Diagnostics.SpoTraceOperation

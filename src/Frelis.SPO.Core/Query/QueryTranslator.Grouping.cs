@@ -414,36 +414,17 @@ internal sealed partial class QueryTranslator
             return new GroupShape(outputs, members, null, static _ => throw new InvalidOperationException()) { KeyParts = keyParts };
 
         var readers = leaves.Select(l => Reader(l.Value, l.Original.Type, offsets[l.Value.Output.Name])).ToArray();
-        var values = Expression.Parameter(typeof(object?[]), "values");
         var slot = 0;
-        Expression Replace(Expression e) => Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(slot++)), e.Type);
-
-        // Rebuilt in the same traversal order as the leaves were collected.
-        Expression body = lambda.Body switch
-        {
-            NewExpression n => RebuildNew(n, Replace),
-            MemberInitExpression init => Expression.MemberInit(RebuildNew(init.NewExpression, Replace),
-                init.Bindings.Select(b => Expression.Bind(b.Member, Replace(((MemberAssignment)b).Expression)))),
-            var other => Replace(other),
-        };
-        var construct = Expression.Lambda<Func<object?[], object?>>(Expression.Convert(body, typeof(object)), values).Compile();
+        var construct = ProjectionMaterializer.Bind<object?[]>(lambda.Body, expression => ProjectionMaterializer.ReadSlot(slot++, expression.Type));
         object? Build(IReadOnlyList<object?> row)
         {
-            var result = new object?[readers.Length];
-            for (var i = 0; i < result.Length; i++)
-                result[i] = readers[i](row);
-            var built = construct(result);
+            var values = new object?[readers.Length];
+            for (var index = 0; index < values.Length; index++)
+                values[index] = readers[index](row);
+            var built = construct(values);
             return withCount ? new TotalsResult(built, (long)row[countOffset]!) : built;
         }
         return new GroupShape(outputs, members, lambda.Body is NewExpression or MemberInitExpression ? null : leaves[0].Value, Build);
-    }
-
-    private static NewExpression RebuildNew(NewExpression n, Func<Expression, Expression> replace)
-    {
-        if (n.Constructor is null)
-            throw SpoQueryNotSupportedException.ForOperator(nameof(Queryable.Select));
-        var arguments = n.Arguments.Select(replace).ToList();
-        return n.Update(arguments); // the user's own constructor and members, so nothing new for trimming
     }
 
     // The CLR value of one output from a row: the stored value turned into what LINQ-to-objects would return for the same call.

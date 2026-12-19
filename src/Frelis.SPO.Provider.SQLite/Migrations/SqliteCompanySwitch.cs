@@ -33,16 +33,16 @@ internal static class SqliteCompanySwitch
     private static readonly SqliteDialect Dialect = SqliteDialect.Instance;
 
     /// <param name="tenantColumn">The tenant column of a model in tenant mode, or null; a table has the company column behind it when it has it.</param>
-    public static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? tenantColumn)
+    public static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? tenantColumn, Action<string>? write = null)
     {
-        var context = new Context(connection, transaction, operation, tablePrefix ?? string.Empty, tenantColumn);
+        var context = new Context(connection, transaction, operation, tablePrefix ?? string.Empty, tenantColumn, write);
         if (operation.Kind is SpoMigrationOperationKind.EnableCompanyMode or SpoMigrationOperationKind.DisableCompanyMode)
             context.SwitchCounterTable(operation.Kind == SpoMigrationOperationKind.EnableCompanyMode);
         else
             context.Switch(operation.Kind == SpoMigrationOperationKind.MarkCompanyOwned);
     }
 
-    private sealed class Context(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string prefix, string? tenantColumn)
+    private sealed class Context(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string prefix, string? tenantColumn, Action<string>? write)
     {
         private readonly string kind = operation.Kind.ToString();
         private readonly string company = operation.Name!;
@@ -61,7 +61,7 @@ internal static class SqliteCompanySwitch
                 Check(name, name, kind);
                 if (!Exists(connection, transaction, name))
                     throw NotConvertible(kind, name, name);
-                var table = Read(connection, transaction, name, kind);
+                var table = Read(connection, transaction, name, kind, allowGeneratedKey: true);
                 if (HasCompany(table) == mark)
                     throw NotConvertible(kind, name, company);
                 tables.Add(table);
@@ -74,7 +74,7 @@ internal static class SqliteCompanySwitch
             foreach (var name in TablesReferring(entityTables, names))
             {
                 Check(name, name, kind);
-                var table = Read(connection, transaction, name, kind);
+                var table = Read(connection, transaction, name, kind, allowGeneratedKey: true);
                 if (!HasCompany(table))
                     throw NotConvertible(kind, name, table.ForeignKeys.First(k => entityTables.Contains(k.Table)).Columns[0]);
                 others.Add(table);
@@ -99,7 +99,7 @@ internal static class SqliteCompanySwitch
 
             if (operation.EntityIds.Count > 0 && Exists(connection, transaction, sequence))
                 MoveCounters(mark);
-            Rebuild(connection, transaction, [.. tables.Select(static t => t.Name), .. others.Select(static t => t.Name)], targets, "spo_company_switch_", kind);
+            Rebuild(connection, transaction, [.. tables.Select(static t => t.Name), .. others.Select(static t => t.Name)], targets, "spo_company_switch_", kind, write);
         }
 
         public void SwitchCounterTable(bool enable)
@@ -112,15 +112,21 @@ internal static class SqliteCompanySwitch
             if (enable)
             {
                 var maxLength = SeriesKey.MaxLengthFor(TenantOf(table) is not null, companyMode: true);
-                if (LongerThan(connection, transaction, sequence, SequenceTable.Key, maxLength))
+                var tooLong = LongerThanSql(sequence, SequenceTable.Key, maxLength);
+                if (write is not null)
+                    CheckNoRows(write, tooLong);
+                else if (Scalar(connection, transaction, tooLong, null) is not null)
                     throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, "SQLite", kind, sequence, SequenceTable.Key);
-                Rebuild(connection, transaction, [sequence], [Mark(table, true, static _ => false, NoCompany(sequence))], "spo_company_switch_", kind);
+                Rebuild(connection, transaction, [sequence], [Mark(table, true, static _ => false, NoCompany(sequence))], "spo_company_switch_", kind, write);
                 return;
             }
             // Only counters of shared classes may be there; a counter with a company belongs to a class that is still company-owned.
-            if (Scalar(connection, transaction, $"SELECT 1 FROM {Q(sequence)} WHERE {Q(company)} <> {NoCompany(sequence)} LIMIT 1", null) is not null)
+            var ownedCounters = $"SELECT 0 FROM {Q(sequence)} WHERE {Q(company)} <> {NoCompany(sequence)} LIMIT 1";
+            if (write is not null)
+                CheckNoRows(write, ownedCounters);
+            else if (Scalar(connection, transaction, ownedCounters, null) is not null)
                 throw NotConvertible(kind, sequence, company);
-            Rebuild(connection, transaction, [sequence], [Unmark(table, static _ => false)], "spo_company_switch_", kind);
+            Rebuild(connection, transaction, [sequence], [Unmark(table, static _ => false)], "spo_company_switch_", kind, write);
         }
 
         // The listed table in the company shape; a link table's key leads with the company too.
@@ -142,7 +148,8 @@ internal static class SqliteCompanySwitch
                 ReferenceOf(index, references) is { } reference ? reference.Columns : Insert(table, index.Columns)));
             var copied = table.Columns.Select(c => Q(c.Name)).ToList();
             return new Target(table.Name, columns, key, [.. references.Select(static r => (r.Columns, r.fk.Table, r.Referenced))], uniques, indexes,
-                [Q(company), .. copied], [value ?? Literal(operation.ExistingRowsCompany!.Value, table.Name), .. copied]);
+                [Q(company), .. copied], [value ?? Literal(operation.ExistingRowsCompany!.Value, table.Name), .. copied])
+            { GeneratedKey = table.GeneratedKey, Sequence = table.Sequence };
         }
 
         // The listed table without the company column. The company key ([tenant,] company, key) goes; a reference to a table that stays
@@ -161,7 +168,8 @@ internal static class SqliteCompanySwitch
             });
             var indexes = table.Indexes.ConvertAll(index => Index(table, index, Remove(index.Columns)));
             var copied = kept.Select(c => Q(c.Name)).ToList();
-            return new Target(table.Name, [.. kept.Select(Definition)], key, foreignKeys, uniques, indexes, copied, copied);
+            return new Target(table.Name, [.. kept.Select(Definition)], key, foreignKeys, uniques, indexes, copied, copied)
+            { GeneratedKey = table.GeneratedKey, Sequence = table.Sequence };
         }
 
         // A company-owned table outside the lists: only its references to the listed tables, and their plain indexes, change.
@@ -174,7 +182,8 @@ internal static class SqliteCompanySwitch
                 ReferenceOf(index, references) is { } reference ? reference.Columns : index.Columns.ToArray()));
             var copied = table.Columns.Select(c => Q(c.Name)).ToList();
             return new Target(table.Name, [.. table.Columns.Select(Definition)], [.. table.PrimaryKey],
-                [.. references.Select(static r => (r.Columns, r.fk.Table, r.Referenced))], [.. table.Uniques.Select(static u => u.ToArray())], indexes, copied, copied);
+                [.. references.Select(static r => (r.Columns, r.fk.Table, r.Referenced))], [.. table.Uniques.Select(static u => u.ToArray())], indexes, copied, copied)
+            { GeneratedKey = table.GeneratedKey, Sequence = table.Sequence };
         }
 
         // Marking moves the classes' counters from no company to the given one. Unmarking keeps one row per series with its highest next
@@ -188,7 +197,7 @@ internal static class SqliteCompanySwitch
             var filter = $"{Q(SequenceTable.EntityId)} IN ({entities})";
             if (mark)
             {
-                Execute(connection, transaction,
+                Write(
                     $"UPDATE {Q(sequence)} SET {Q(company)} = {Literal(operation.ExistingRowsCompany!.Value, sequence)} WHERE {filter} AND {Q(company)} = {none}");
                 return;
             }
@@ -196,12 +205,20 @@ internal static class SqliteCompanySwitch
             var columns = table.Columns.Select(static c => c.Name).ToList();
             var series = columns.Where(c => !Same(c, company) && !Same(c, SequenceTable.NextValue)).Select(Q).ToList();
             var values = columns.Select(c => Same(c, company) ? none : Same(c, SequenceTable.NextValue) ? $"MAX({Q(c)})" : Q(c));
-            Execute(connection, transaction,
+            Write(
                 $"INSERT INTO {Q(sequence)} ({string.Join(", ", columns.Select(Q))}) SELECT {string.Join(", ", values)} FROM {Q(sequence)} " +
                 $"WHERE {filter} AND {Q(company)} <> {none} GROUP BY {string.Join(", ", series)} " +
                 $"ON CONFLICT ({string.Join(", ", table.PrimaryKey.Select(Q))}) DO UPDATE SET {Q(SequenceTable.NextValue)} = " +
                 $"max({Q(sequence)}.{Q(SequenceTable.NextValue)}, excluded.{Q(SequenceTable.NextValue)})");
-            Execute(connection, transaction, $"DELETE FROM {Q(sequence)} WHERE {filter} AND {Q(company)} <> {none}");
+            Write($"DELETE FROM {Q(sequence)} WHERE {filter} AND {Q(company)} <> {none}");
+        }
+
+        private void Write(string sql)
+        {
+            if (write is null)
+                Execute(connection, transaction, sql);
+            else
+                write(sql);
         }
 
         // Every table but the switched ones whose foreign key refers to one of the listed entity tables, in catalog order.

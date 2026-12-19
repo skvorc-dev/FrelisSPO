@@ -11,6 +11,9 @@ public sealed record SpoMigrationColumn(string Name, SpoStorageType StorageType,
     /// <summary>The storage format that applies to the type (GUID, date-time, offset, decimal, text enum), by name; null when none applies.</summary>
     public string? Format { get; init; }
 
+    /// <summary>Whether the database generates this integral primary-key column when a row is inserted.</summary>
+    public bool IsGenerated { get; init; }
+
     /// <summary>The decimal precision, or null.</summary>
     public int? Precision { get; init; }
 

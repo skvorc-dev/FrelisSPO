@@ -302,26 +302,28 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     /// Renders the query, or binds it to the SQL template of its cached plan (card P1.F6.15): the plan's first rendering makes the template, and a
     /// later query that fits it takes the text and fills the parameters from its own values, with no rendering. A query that does not fit is rendered.
     /// </summary>
-    public SqlStatement Select(SpoQuery query)
+    public SqlStatement Select(SpoQuery query) => SelectWithTemplate(query, count: false);
+
+    private SqlStatement SelectWithTemplate(SpoQuery query, bool count)
     {
         if (existingColumns is { NeedsCustomStatements: true } || query.Render is not { } slot)
-            return SelectCold(query);
+            return count ? CountCold(query) : SelectCold(query);
         foreach (var known in slot.Templates)
         {
-            if (known is SelectTemplate template && template.TryBind(this, query, toStored, out var bound))
+            if (known is SelectTemplate template && template.TryBind(this, query, toStored, count, out var bound))
             {
-                if (slot.Verify && !SelectTemplate.Same(bound, SelectCold(query)))
+                if (slot.Verify && !SelectTemplate.Same(bound, count ? CountCold(query) : SelectCold(query)))
                     throw new StatementCacheMismatchException();
                 slot.Note(true);
                 return bound;
             }
         }
-        var rendered = SelectCold(query);
+        var rendered = count ? CountCold(query) : SelectCold(query);
         slot.Note(false);
         if (slot.CanLearn)
         {
             // Another ObjectSpace's scope of the same plan gives another template, up to a few; a shape that cannot be made one counts as a failure.
-            if (SelectTemplate.TryLearn(this, dialect, toStored, query, rendered) is { } learned)
+            if (SelectTemplate.TryLearn(this, dialect, toStored, query, rendered, count) is { } learned)
                 slot.Add(learned);
             else
                 slot.NoteFailed();
@@ -452,7 +454,9 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         : predicate;
 
     /// <summary>Renders <c>COUNT(*)</c> over the rows the query selects, after Skip and Take.</summary>
-    public SqlStatement Count(SpoQuery query)
+    public SqlStatement Count(SpoQuery query) => SelectWithTemplate(query, count: true);
+
+    private SqlStatement CountCold(SpoQuery query)
     {
         return Fitted(fit =>
         {
@@ -668,7 +672,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     }
 
     // D-135, card P1.F20.2a: a column the database generates is left out of the insert and read back by the same statement, so nothing can
-    // change it between. SQLite and PostgreSQL share the form; SQL Server cannot activate a model with such a column (SPO1491).
+    // change it between.
     private SqlStatement InsertWithDatabaseColumns(Statement statement, SchemaTable table, IReadOnlyList<object> stored)
     {
         var written = new List<string>(table.Columns.Count);
@@ -681,8 +685,8 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             markers.Add(statement.AddParameter(stored[i], table.Columns[i]));
         }
         var values = written.Count == 0 ? "DEFAULT VALUES" : $"({string.Join(", ", written)}) VALUES ({string.Join(", ", markers)})";
-        var returned = string.Join(", ", table.Columns.Where(static c => c.IsGenerated).Select(c => dialect.QuoteIdentifier(c.Name)));
-        var returning = returned.Length == 0 ? string.Empty : $" RETURNING {returned}";
+        var returned = table.Columns.Where(static c => c.IsGenerated).ToArray();
+        var returning = returned.Length == 0 ? string.Empty : dialect.InsertReturning(returned);
         return statement.Finish($"INSERT INTO {dialect.QuoteTable(table.Name)} {values}{returning}");
     }
 

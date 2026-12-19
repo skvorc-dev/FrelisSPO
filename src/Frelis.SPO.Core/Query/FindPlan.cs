@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Text;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.ObjectSpace;
@@ -21,46 +22,89 @@ internal sealed record FindSlot(SpoPredicate Node, SchemaColumn Column, bool IsE
 /// </remarks>
 internal sealed class FindPlan
 {
+    private readonly record struct Slot(int Index, SchemaColumn Column, bool IsEnum);
+
     private readonly SpoPredicate template;
-    private readonly FindSlot[] slots;
-    private readonly Dictionary<SpoPredicate, int> slotOf;
+    private readonly Dictionary<SpoPredicate, Slot> slotOf;
 
-    /// <summary>The slot that keeps the SQL template of the statement a query made from this plan renders (card P1.F6.15); null when none is attached.</summary>
-    public Frelis.SPO.Abstractions.Query.SpoRenderSlot? Render { get; init; }
-
-    public FindPlan(SpoPredicate template, List<FindSlot> slots)
+    private FindPlan(SpoPredicate template, Dictionary<SpoPredicate, Slot> slotOf, IReadOnlyList<SpoReferenceJoin>? references, SpoRenderSlot render)
     {
         this.template = template;
-        this.slots = [.. slots];
-        // By reference: two slots may hold equal nodes (records compare by value), and each must take its own value.
-        slotOf = new Dictionary<SpoPredicate, int>(ReferenceEqualityComparer.Instance);
-        for (var i = 0; i < this.slots.Length; i++)
-            slotOf[this.slots[i].Node] = i;
+        this.slotOf = slotOf;
+        References = references ?? [];
+        Render = render;
     }
 
-    public int SlotCount => slots.Length;
+    /// <summary>The slot that keeps the SQL template of the statement made from this plan.</summary>
+    public SpoRenderSlot Render { get; }
+
+    /// <summary>The path joins before ObjectSpace scopes are applied.</summary>
+    public IReadOnlyList<SpoReferenceJoin> References { get; }
+
+    /// <summary>Makes a value-free copy of the translated predicate, or returns null for an unsupported node.</summary>
+    public static FindPlan? TryCreate(SpoPredicate predicate, List<FindSlot> slots, IReadOnlyList<SpoReferenceJoin>? references, SpoRenderSlot render)
+    {
+        // The intermediate map is discarded. Only sanitized node identities and their slot indices reach the cache.
+        var source = new Dictionary<SpoPredicate, Slot>(slots.Count, ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < slots.Count; i++)
+            if (!source.TryAdd(slots[i].Node, new Slot(i, slots[i].Column, slots[i].IsEnum)))
+                return null;
+        var binding = new Dictionary<SpoPredicate, Slot>(slots.Count, ReferenceEqualityComparer.Instance);
+        var clean = Strip(predicate, source, binding);
+        return clean is not null && source.Count == 0 ? new FindPlan(clean, binding, references, render) : null;
+    }
+
+    private static SpoPredicate? Strip(SpoPredicate node, Dictionary<SpoPredicate, Slot> source, Dictionary<SpoPredicate, Slot> binding)
+    {
+        if (source.Remove(node, out var slot))
+        {
+            var clean = node switch
+            {
+                SpoComparisonPredicate comparison => comparison with { Value = null! },
+                SpoStringMatchPredicate match => match with { Text = string.Empty },
+                SpoKeyInPredicate list => list with { Keys = [] },
+                SpoNullCheckPredicate or SpoConstantPredicate => node,
+                _ => null,
+            };
+            if (clean is not null)
+                binding.Add(clean, slot);
+            return clean;
+        }
+
+        return node switch
+        {
+            SpoAndPredicate andNode when Strip(andNode.Left, source, binding) is { } left
+                && Strip(andNode.Right, source, binding) is { } right => new SpoAndPredicate(left, right),
+            SpoOrPredicate orNode when Strip(orNode.Left, source, binding) is { } left
+                && Strip(orNode.Right, source, binding) is { } right => new SpoOrPredicate(left, right),
+            SpoNotPredicate notNode when Strip(notNode.Operand, source, binding) is { } operand => new SpoNotPredicate(operand),
+            SpoNullCheckPredicate or SpoConstantPredicate or SpoColumnComparisonPredicate => node,
+            // A bare Boolean column and the soft-delete switch are structural. Explicit comparisons to an operand have slots.
+            SpoComparisonPredicate { Operator: SpoComparisonOperator.Equal, Value: bool } => node,
+            _ => null,
+        };
+    }
 
     /// <summary>The predicate for one execution: the template with this execution's values, each checked as the translator checks it.</summary>
     public SpoPredicate Build(List<object?> values) => Rebuild(template, values);
 
     private SpoPredicate Rebuild(SpoPredicate node, List<object?> values)
     {
-        if (slotOf.TryGetValue(node, out var index))
+        if (slotOf.TryGetValue(node, out var slot))
         {
-            var slot = slots[index];
             switch (node)
             {
                 case SpoComparisonPredicate comparison:
                     // Safe: the key holds the null state of every value, so a plan with a comparison here never meets a null value.
-                    return comparison with { Value = QueryTranslator.ComparisonValue(slot.Column, slot.IsEnum, values[index])! };
+                    return comparison with { Value = QueryTranslator.ComparisonValue(slot.Column, slot.IsEnum, values[slot.Index])! };
                 case SpoStringMatchPredicate match:
                     // Safe: the scan refuses a text that is not a string before a plan is looked up.
-                    return match with { Text = (string)values[index]! };
+                    return match with { Text = (string)values[slot.Index]! };
                 case SpoKeyInPredicate keyIn:
                     // A filter's constant list (card P1.F18.5b); the shape key holds its size, so the SQL text stays the plan's.
                     return keyIn with
                     {
-                        Keys = [.. ((IReadOnlyList<object>)values[index]!).Select(v => (IReadOnlyList<object>)[QueryTranslator.ComparisonValue(slot.Column, slot.IsEnum, v)!])],
+                        Keys = [.. ((IReadOnlyList<object>)values[slot.Index]!).Select(v => (IReadOnlyList<object>)[QueryTranslator.ComparisonValue(slot.Column, slot.IsEnum, v)!])],
                     };
                 default:
                     return node; // a null value: the node is the null check or the constant it turned into
@@ -78,7 +122,7 @@ internal sealed class FindPlan
 }
 
 /// <summary>What one scan of a <c>FindObject</c> predicate found: the shape key, the values in reading order, and a key-only comparison.</summary>
-internal sealed class FindShape
+internal sealed class FindShape(Func<Type, EntityInfo?>? findEntity = null)
 {
     private readonly StringBuilder key = new();
 
@@ -98,15 +142,15 @@ internal sealed class FindShape
     /// Scans a predicate. False when its key cannot be built (a part outside the supported subset): the caller then translates it
     /// each time, and the translator reports what is not supported.
     /// </summary>
-    public static bool TryScan(LambdaExpression predicate, EntityInfo info, out FindShape shape)
+    public static bool TryScan(LambdaExpression predicate, EntityInfo info, out FindShape shape, Func<Type, EntityInfo?>? findEntity = null)
     {
-        shape = new FindShape();
+        shape = new FindShape(findEntity);
         var x = predicate.Parameters[0];
         if (!shape.Scan(predicate.Body, x, info))
             return false;
         if (predicate.Body is BinaryExpression { NodeType: ExpressionType.Equal } equal && shape.Values.Count == 1 && shape.Values[0] is { } value
             && info.KeyColumns.Count == 1
-            && ColumnOf(QueryTranslator.MemberOf(equal.Left, x) is null ? equal.Right : equal.Left, x, info) == info.KeyColumns[0])
+            && shape.ColumnOf(QueryTranslator.MemberOf(equal.Left, x) is null ? equal.Right : equal.Left, x, info)?.RootIndex == info.KeyColumns[0])
             shape.KeyValue = value;
         return true;
     }
@@ -117,16 +161,31 @@ internal sealed class FindShape
     /// <summary>Adds a structural marker (an operator, an ordering, a flag) to the key.</summary>
     internal void Mark(string text) => key.Append(text);
 
-    // The column index behind x.Prop; -1 when the expression is not a member of x, -2 when the member is not a column.
-    private static int ColumnOf(Expression e, ParameterExpression x, EntityInfo info)
+    internal readonly record struct ColumnShape(SchemaColumn Schema, PropertyMetadata? Property, string Key, int? RootIndex);
+
+    internal ColumnShape? ColumnOf(Expression expression, ParameterExpression parameter, EntityInfo info)
     {
-        if (QueryTranslator.MemberOf(e, x) is not { } member)
-            return -1;
-        var index = info.FindColumn(member);
-        // A searchable field is translated cold (its constant is hashed with a key, so no plan may keep it); any other protected field is refused.
-        if (index >= 0 && info.IsProtectedColumn(index))
-            return info.PropertyAt(index).Protection is { Searchable: true } ? -2 : throw SpoQueryNotSupportedException.ForProtected(member);
-        return index >= 0 ? index : -2;
+        if (QueryTranslator.MemberOf(expression, parameter) is { } member)
+        {
+            var index = info.FindColumn(member);
+            if (index < 0 || info.IsProtectedColumn(index))
+                return null; // Protected and alias operations belong to the cold translator.
+            return new ColumnShape(info.Table.Columns[index], info.PropertyAt(index), member, index);
+        }
+        if (findEntity is null || !ReferencePaths.TrySplit(expression, parameter, out var references, out var leaf))
+            return null;
+        try
+        {
+            List<SpoReferenceJoin> joins = [];
+            var (schema, property) = ReferencePaths.Resolve(info, references, leaf, findEntity, joins);
+            // A model fixes the tenant and company modes of every joined entity. The path names and the reached tables identify those entities.
+            var path = string.Join('.', references) + "." + leaf;
+            return new ColumnShape(schema, property, path + "/" + string.Join('/', joins.Select(static join => (join.HierarchyTarget ?? join.Table).Name)), null);
+        }
+        catch (SpoQueryNotSupportedException)
+        {
+            return null; // Let the cold translator report the first refusal in its ordinary evaluation order.
+        }
     }
 
     // Mirrors QueryTranslator.Predicate case by case, in the same order, and reads the values in the same order.
@@ -149,10 +208,8 @@ internal sealed class FindShape
                 return Comparison(b, x, info);
             case MethodCallExpression { Method.DeclaringType: var type } call when type == typeof(string):
                 return StringMatch(call, x, info);
-            case MemberExpression { Member.Name: "HasValue" } m when ColumnOf(m.Expression!, x, info) is var column && column != -1:
-                if (column < 0)
-                    return false;
-                key.Append("H:").Append(column).Append(';');
+            case MemberExpression { Member.Name: "HasValue", Expression: { } nullable } when ColumnOf(nullable, x, info) is { } column:
+                key.Append("H:").Append(column.Key).Append(';');
                 return true;
             case var _ when !QueryTranslator.Uses(e, x) && e.Type == typeof(bool):
                 // A folded boolean is part of the structure: true and false give different predicates.
@@ -161,8 +218,8 @@ internal sealed class FindShape
                     return false;
                 key.Append((bool)folded! ? "B1;" : "B0;");
                 return true;
-            case var _ when ColumnOf(e, x, info) is var column && column >= 0 && info.Table.Columns[column].StorageType == SpoStorageType.Boolean:
-                key.Append("T:").Append(column).Append(';');
+            case var _ when ColumnOf(e, x, info) is { Schema.StorageType: SpoStorageType.Boolean } column:
+                key.Append("T:").Append(column.Key).Append(';');
                 return true;
             default:
                 return false;
@@ -185,33 +242,30 @@ internal sealed class FindShape
     {
         var left = ColumnOf(b.Left, x, info);
         var right = ColumnOf(b.Right, x, info);
-        if (left == -2 || right == -2 || (left >= 0 && right >= 0))
+        if (left is not null && right is not null)
             return false;
-        if (left < 0 && right < 0)
+        if ((left ?? right) is not { } field)
         {
             if (QueryTranslator.Uses(b, x))
                 return false;
-            // Safe: a comparison of two entity-free sides has type bool, never null.
             if (!Tape.TryScan(b, out var decided))
                 return false;
             key.Append((bool)decided! ? "B1;" : "B0;");
             return true;
         }
 
-        var operand = left >= 0 ? b.Right : b.Left;
-        if (QueryTranslator.Uses(operand, x))
+        var operand = left is not null ? b.Right : b.Left;
+        if (QueryTranslator.Uses(operand, x) || !Tape.TryScan(operand, out var value))
             return false;
-        if (!Tape.TryScan(operand, out var value))
-            return false;
-        // x.Reference == entity: the entity's Id is the value (D-83). Anything else with an entity is left to the translator, which refuses it.
+        // x.Reference == entity: the entity's Id is the value (D-83).
         if (value is Frelis.SPO.Abstractions.Entities.SPOLiteObject target)
         {
-            if (info.PropertyAt(left >= 0 ? left : right).ReferencedType is null || b.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual))
+            if (field.Property?.ReferencedType is null || b.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual))
                 return false;
             value = target.SpoKeyObject;
         }
-        // The operator, which side the column is on, the column, and whether the value is null (a null compares with IS NULL).
-        key.Append('C').Append((int)b.NodeType).Append(left >= 0 ? 'l' : 'r').Append(left >= 0 ? left : right).Append(value is null ? 'N' : 'V').Append(';');
+        key.Append('C').Append((int)b.NodeType).Append(left is not null ? 'l' : 'r').Append(field.Key)
+            .Append(value is null ? "N;" : "V;");
         Values.Add(value);
         return true;
     }
@@ -235,11 +289,11 @@ internal sealed class FindShape
             return false;
         // Safe: 'supported' checked that the call has an object.
         var column = ColumnOf(call.Object!, x, info);
-        if (column < 0 || QueryTranslator.Uses(call.Arguments[0], x) || info.Table.Columns[column].StorageType != SpoStorageType.String)
+        if (column is not { Schema.StorageType: SpoStorageType.String } field || QueryTranslator.Uses(call.Arguments[0], x))
             return false;
         if (!Tape.TryScan(call.Arguments[0], out var raw) || raw is not string text)
             return false;
-        key.Append('S').Append(call.Method.Name[0]).Append(column).Append(';');
+        key.Append('S').Append(call.Method.Name[0]).Append(field.Key).Append(';');
         Values.Add(text);
         return true;
     }

@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Frelis SPO PostgreSQL provider (Npgsql). In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.PostgreSQL" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tooling" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />

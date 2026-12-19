@@ -121,6 +121,9 @@ internal static class AbstractionsMessages
     internal static string MigrationRun(SpoMigrationRunKind kind, string stream, long version, string name) =>
         string.Format(CultureInfo.CurrentUICulture, Get("MigrationRun" + kind), stream, version, name);
 
+    internal static string MigrationScriptUnavailable(string steps) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(MigrationScriptUnavailable)), steps);
+
     internal static string UpdateError(Updates.SpoUpdateErrorKind kind, string module, string id, string phase) =>
         string.Format(CultureInfo.CurrentUICulture, Get("UpdateError" + kind), module, id, phase);
 

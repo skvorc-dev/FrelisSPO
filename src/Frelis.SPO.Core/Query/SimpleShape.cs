@@ -1,13 +1,14 @@
 using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.Query;
 
 /// <summary>
 /// What one scan of a simple query found (card P1.F6b.3, D-118 (2)): the shape key, the filter values in the order the translator reads
 /// them, and the <c>Skip</c> and <c>Take</c> counts. A simple query is one entity with <c>Where</c>, optional <c>OrderBy</c>, <c>Skip</c> and
-/// <c>Take</c>, the soft-delete and read-only switches and a terminal; anything else is not a simple shape and is translated each time.
+/// <c>Take</c>, includes and reference paths, the soft-delete and read-only switches and a terminal. Projections, groups, explicit joins and aggregates are translated separately.
 /// </summary>
 /// <remarks>
 /// The scan mirrors <see cref="QueryTranslator"/> operator by operator, root first, and reads every value through the
@@ -18,7 +19,16 @@ namespace Frelis.SPO.Core.Query;
 /// </remarks>
 internal sealed class SimpleShape
 {
-    private SimpleShape(FindShape filters) => Filters = filters;
+    private readonly Func<Type, EntityInfo?> findEntity;
+    private readonly ISqlDialect? dialect;
+    private EntityInfo? lastInclude;
+
+    private SimpleShape(Func<Type, EntityInfo?> findEntity, ISqlDialect? dialect)
+    {
+        this.findEntity = findEntity;
+        this.dialect = dialect;
+        Filters = new FindShape(findEntity);
+    }
 
     /// <summary>The filter scan: its key holds the whole shape, its values are the comparison and string-match values in reading order.</summary>
     public FindShape Filters { get; }
@@ -37,9 +47,9 @@ internal sealed class SimpleShape
     public string Key => Filters.Key;
 
     /// <summary>Scans a query expression; false when it is not a simple shape (the caller translates it as it always did).</summary>
-    public static bool TryScan(Expression expression, EntityInfo info, out SimpleShape shape)
+    public static bool TryScan(Expression expression, EntityInfo info, Func<Type, EntityInfo?> findEntity, ISqlDialect? dialect, out SimpleShape shape)
     {
-        shape = new SimpleShape(new FindShape());
+        shape = new SimpleShape(findEntity, dialect);
         var paged = false;
         // A query that ends at its root (ToList) has no call at the top.
         return shape.Walk(expression, info, ref paged);
@@ -66,6 +76,15 @@ internal sealed class SimpleShape
         {
             switch (name)
             {
+                case nameof(SpoQueryableExtensions.Include) or nameof(SpoQueryableExtensions.ThenInclude):
+                    return Include(call, info, name == nameof(SpoQueryableExtensions.ThenInclude));
+                case nameof(SpoQueryableExtensions.Where) when !paged && call.Arguments.Count == 2:
+                    if (call.Arguments[1] is not ConstantExpression { Value: SpoFilter filter }
+                        || FilterRenderer.Scan(filter, info, dialect, findEntity) is not { } parsed)
+                        return false;
+                    Filters.Mark("F" + parsed.Key.Length + ":" + parsed.Key);
+                    Filters.Values.AddRange(parsed.Values);
+                    return true;
                 case nameof(SpoQueryableExtensions.IncludeDeleted) when call.Arguments.Count == 1 && info.HasSoftDelete:
                     Filters.Mark("ID;");
                     return true;
@@ -76,7 +95,7 @@ internal sealed class SimpleShape
                     Filters.Mark("RO;");
                     return true;
                 default:
-                    return false; // Include, ThenInclude, IgnoreFilter and anything else
+                    return false; // IgnoreFilter and other operators keep their ordinary translation.
             }
         }
         if (declaring != typeof(Queryable))
@@ -122,11 +141,24 @@ internal sealed class SimpleShape
     {
         if ((call.Arguments[1] as UnaryExpression)?.Operand is not LambdaExpression { Parameters.Count: 1 } lambda)
             return false;
-        var member = QueryTranslator.MemberOf(lambda.Body, lambda.Parameters[0]);
-        var column = member is null ? -1 : info.FindColumn(member);
-        if (column < 0)
-            return false; // the translator reports what is not an orderable column
-        Filters.Mark("O" + name + column + ";");
+        if (Filters.ColumnOf(lambda.Body, lambda.Parameters[0], info) is not { } column)
+            return false;
+        Filters.Mark("O" + name + ":" + column.Key + ";");
+        return true;
+    }
+
+    private bool Include(MethodCallExpression call, EntityInfo info, bool thenInclude)
+    {
+        var owner = thenInclude ? lastInclude : info;
+        if (owner is null || call.Arguments.Count != 2
+            || (call.Arguments[1] as UnaryExpression)?.Operand is not LambdaExpression { Parameters.Count: 1 } selector
+            || selector.Body is not MemberExpression { Member: System.Reflection.PropertyInfo property, Expression: var receiver }
+            || receiver != selector.Parameters[0]
+            || owner.Metadata.Associations.FirstOrDefault(a => a.Name == property.Name) is not { } association
+            || findEntity(association.TargetClrType) is not { } target)
+            return false;
+        Filters.Mark((thenInclude ? "TI:" : "I:") + owner.Metadata.Id.Value + ":" + association.Name + ":" + target.Metadata.Id.Value + ";");
+        lastInclude = target;
         return true;
     }
 

@@ -162,6 +162,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(migrations.Combine(assemblyName), static (spc, input) => EmitMigrations(spc, (input.Left, input.Right)));
 
         InitializeProviderRegistry(context);
+        InitializeProjections(context);
         InitializeSqlResults(context);
         InitializeIdRegistry(context, assemblyName);
 

@@ -310,7 +310,7 @@ internal sealed partial class SpoObjectSpace
         foreach (var node in nodes)
         {
             string[] path = [.. prefix, node.Association.Name];
-            var loaded = await LoadAssociationAsync(async, node.OwnerInfo, node.Association, node.TargetInfo, roots, includeDeleted, ct);
+            var loaded = await LoadAssociationAsync(async, node.OwnerInfo, node.Association, node.TargetInfo, roots, includeDeleted, ct, cacheRender: true);
             var level = new ServerRowsBuilder();
             await AddRowsAsync(async, node.TargetInfo, loaded, level, ct);
             rows.Included.Add(new SpoRemoteIncluded

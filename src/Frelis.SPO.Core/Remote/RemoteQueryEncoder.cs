@@ -96,16 +96,6 @@ internal static class RemoteQueryEncoder
         _ => true,
     };
 
-    private static readonly MethodInfo BuildValueMethod = new Func<Func<object?[], object>, bool, object?[], object?>(BuildValue).Method;
-
-    // An object[] of the parts: the element type is object, whose array type every application has, so nothing is made at run time.
-    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "The array element type is object; object[] always exists in native code.")]
-    private static NewArrayExpression ObjectArray(List<Expression> parts) => Expression.NewArrayInit(typeof(object), parts);
-
-    /// <summary>The value of a complex value type from its member values; null for a nullable value type whose members are all null.</summary>
-    private static object? BuildValue(Func<object?[], object> create, bool nullable, object?[] parts) =>
-        nullable && Array.TrueForAll(parts, static part => part is null) ? null : create(parts);
-
     private static SpoObjectSpaceException Refused(string member) =>
         new(SpoObjectSpaceException.RemoteRefused, CoreMessages.RemoteMemberRefused(member));
 
@@ -669,9 +659,7 @@ internal static class RemoteQueryEncoder
         {
             var columns = new List<RemoteProjectionColumn>();
             var x = lambda.Parameters[0];
-            var values = Expression.Parameter(typeof(object?[]), "values");
-
-            Expression Read(Expression e)
+            Func<object?[], object?> Read(Expression e)
             {
                 // SpoFilterContext.RowTenant reads a hidden column of the stored table: never remote.
                 if (e is MemberExpression { Expression: null, Member.DeclaringType: var marker } && marker == typeof(SpoFilterContext))
@@ -700,7 +688,7 @@ internal static class RemoteQueryEncoder
                         slot = columns.Count;
                         columns.Add(new RemoteProjectionColumn([], null, computed, wireType));
                     }
-                    return Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(slot)), e.Type);
+                    return ProjectionMaterializer.ReadSlot(slot, e.Type);
                 }
                 // x.Rating.Value would unbox a null on the client: refused as the local projection refuses it (card P1.F26.23). A member read through
                 // Value (x.BillTo.Value.City) is a column and stays.
@@ -717,7 +705,7 @@ internal static class RemoteQueryEncoder
                     at = columns.Count;
                     columns.Add(new RemoteProjectionColumn(column.Path, column.Property));
                 }
-                return Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(at)), e.Type);
+                return ProjectionMaterializer.ReadSlot(at, e.Type);
             }
 
             int Slot(PropertyMetadata property)
@@ -733,7 +721,7 @@ internal static class RemoteQueryEncoder
 
             // x.ShipTo (card P1.F26.23): the whole value, built from its member columns as a local Select builds it; a nullable one is null when all
             // of them are.
-            Expression? WholeValue(Expression e)
+            Func<object?[], object?>? WholeValue(Expression e)
             {
                 var read = e is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var lifted } && Nullable.GetUnderlyingType(e.Type) == lifted.Type ? lifted : e;
                 if (read is not MemberExpression { Expression: var owner, Member: PropertyInfo member } || owner != x || !QueryTranslator.IsValueType(read.Type))
@@ -741,29 +729,13 @@ internal static class RemoteQueryEncoder
                 var property = info.Metadata.Properties.FirstOrDefault(p => p.ValueType is not null && p.ClrName == member.Name);
                 if (property?.ValueType?.Create is not { } create || info.ValueTypeColumns(member.Name) is not { Length: > 0 } members)
                     throw SpoQueryNotSupportedException.ForValueType(member.Name);
-                var parts = members.Select(column => (Expression)Expression.ArrayIndex(values, Expression.Constant(Slot(info.PropertyAt(column))))).ToList();
-                return Expression.Convert(Expression.Call(BuildValueMethod, Expression.Constant(create), Expression.Constant(property.IsNullable), ObjectArray(parts)), e.Type);
+                var readers = members.Select(column => ProjectionMaterializer.ReadSlot(Slot(info.PropertyAt(column)), typeof(object))).ToArray();
+                return ProjectionMaterializer.ReadWholeValue(readers, create, property.IsNullable);
             }
 
-            NewExpression Create(NewExpression n)
-            {
-                if (n.Constructor is null)
-                    throw SpoQueryNotSupportedException.ForOperator("Select");
-                var arguments = n.Arguments.Select(Read).ToList();
-                return n.Update(arguments); // the user's own constructor and members, so nothing new for trimming
-            }
-
-            Expression body = lambda.Body switch
-            {
-                NewExpression n => Create(n),
-                MemberInitExpression init => Expression.MemberInit(Create(init.NewExpression), init.Bindings.Select(b => b is MemberAssignment a
-                    ? Expression.Bind(a.Member, Read(a.Expression))
-                    : throw SpoQueryNotSupportedException.ForOperator("Select"))),
-                var other => Read(other),
-            };
+            var build = ProjectionMaterializer.Bind<object?[]>(lambda.Body, Read);
             if (columns.Count == 0)
-                throw SpoQueryNotSupportedException.ForOperator("Select");
-            var build = Expression.Lambda<Func<object?[], object?>>(Expression.Convert(body, typeof(object)), values).Compile();
+                throw SpoQueryNotSupportedException.ForOperator(nameof(Queryable.Select));
             return new RemoteProjection(columns, build);
         }
     }

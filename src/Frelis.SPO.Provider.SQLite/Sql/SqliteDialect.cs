@@ -324,8 +324,14 @@ internal sealed class SqliteDialect : ISqlDialect
     /// The foreign keys of one table, one row per column: the constraint's number, the referred table, the column and the referred
     /// column, in key order (card P1.F10.3a). The table name is a parameter.
     /// </summary>
-    public string DescribeForeignKeys(string tableMarker) =>
-        $"SELECT id, \"table\", \"from\", \"to\" FROM pragma_foreign_key_list({tableMarker}) ORDER BY id, seq";
+    public string DescribeForeignKeys(string tableMarker) => ForeignKeyColumns(tableMarker, catalog: false);
+
+    internal static string ForeignKeyColumns(string tableMarker, bool catalog) =>
+        "SELECT id, \"table\", \"from\", \"to\"" + (catalog ? ", on_update, on_delete" : string.Empty) +
+        $" FROM pragma_foreign_key_list({tableMarker}) ORDER BY id, seq";
+
+    internal static string DescribeCatalogColumns(string tableMarker) =>
+        $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, hidden, dflt_value FROM pragma_table_xinfo({tableMarker}) WHERE hidden <> 1";
 
     public string ListTables() => "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_'";
 
