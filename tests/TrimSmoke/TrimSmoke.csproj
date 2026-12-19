@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Package consumer outside the solution. A fresh local pack supplies the FrankenSPO packages. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Frelis.SPO.Core" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Hosting" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Provider.PostgreSQL" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+  </ItemGroup>
+</Project>

@@ -9,6 +9,7 @@
 2100 RawUnfiltered
 2200 SecurityRoleUnknown
 2201 SecurityRuleBroken
+2202 SecurityChangeSinkFailed
 2300 TenantKeysUnprotected
 2400 RepeatedStatement
 2401 SlowStatement

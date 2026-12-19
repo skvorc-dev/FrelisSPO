@@ -133,7 +133,9 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         var request = signIn.Status == SpoSignInStatus.EnrollmentRequired
             ? await setup.Security.BeginRequiredPasskeyRegistrationAsync(tenant, signIn.Pending!)
             : await setup.Security.BeginPasskeyRegistrationAsync(Assert.IsType<SpoSecurityContext>(signIn.Context));
-        var result = await setup.Security.CompletePasskeyRegistrationAsync(tenant, request.Pending, authenticator.Register(request, Origin, counter));
+        var registration = await setup.Security.CompletePasskeyRegistrationAsync(tenant, request.Pending, authenticator.Register(request, Origin, counter));
+        Assert.True(registration.Registered);
+        var result = registration.SignIn;
         Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
         return (Assert.IsType<SpoSecurityContext>(result.Context), request);
     }
@@ -169,7 +171,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
 
         var (context, registration) = await RegisterAsync(setup, authenticator, counter: 1);
         Assert.Equal(id, context.UserKey);
-        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasskeyRegistrationAsync(null, registration.Pending, "{}")).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasskeyRegistrationAsync(null, registration.Pending, "{}")).SignIn.Status);
 
         var next = await setup.Security.BeginPasskeyRegistrationAsync(context);
         using var nextOptions = JsonDocument.Parse(next.OptionsJson);
@@ -177,7 +179,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         Assert.Equal(authenticator.CredentialId, existing.GetProperty("id").GetString());
         Assert.Equal("none", nextOptions.RootElement.GetProperty("attestation").GetString());
         Assert.Equal(SpoSignInStatus.Failed,
-            (await setup.Security.CompletePasskeyRegistrationAsync(null, next.Pending, authenticator.Register(next, Origin))).Status);
+            (await setup.Security.CompletePasskeyRegistrationAsync(null, next.Pending, authenticator.Register(next, Origin))).SignIn.Status);
 
         var password = await setup.Security.SignInWithPasswordAsync(null, UserName, Password);
         Assert.Equal(SpoSignInStatus.SecondFactorRequired, password.Status);
@@ -349,7 +351,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         var registration = await setup.Security.BeginPasskeyRegistrationAsync(Assert.IsType<SpoSecurityContext>(signIn.Context));
         var malformedAttestation = JsonNode.Parse(authenticator.Register(registration, Origin))!;
         malformedAttestation["response"]!["attestationObject"] = "AQID";
-        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasskeyRegistrationAsync(null, registration.Pending, malformedAttestation.ToJsonString())).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasskeyRegistrationAsync(null, registration.Pending, malformedAttestation.ToJsonString())).SignIn.Status);
         // Use a fresh enrolled fixture for the local assertion parser checks.
         using var enrolled = new SoftwareAuthenticator();
         await RegisterAsync(setup, enrolled);
@@ -403,7 +405,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
             exclude.Clear();
             if (excluded == typeof(SpoUser))
                 Assert.Equal(SpoSignInStatus.Succeeded,
-                    (await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, authenticator.Register(request, Origin))).Status);
+                    (await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, authenticator.Register(request, Origin))).SignIn.Status);
         }
     }
 
@@ -507,7 +509,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         // The deadline passes between the check before the verification and the consumption after it.
         clock.JumpAtRead = clock.Reads + JumpRead;
         clock.Jump = TimeSpan.FromMinutes(30);
-        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, response)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, response)).SignIn.Status);
         await using var inspect = setup.Open();
         Assert.Empty(inspect.Query<SpoPasskey>().ToList());
         Assert.NotNull(inspect.Query<SpoUser>().Single().PasswordHash);
@@ -611,9 +613,77 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
 
         var result = await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, authenticator.Register(request, Origin));
 
-        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
+        Assert.True(result.Registered);
+        Assert.Equal(SpoSignInStatus.Succeeded, result.SignIn.Status);
         await using var read = setup.Open();
         Assert.Equal(0, read.Query<SpoUserState>().Single(row => row.UserId == id).FailedAttempts);
+    }
+
+    [ConformanceFact]
+    public async Task ARegistrationReportsTheStoredCredentialAndTheGrantedSession()
+    {
+        using var setup = Create(new Clock());
+        using var authenticator = new SoftwareAuthenticator();
+        await AddUser(setup);
+        var signIn = await setup.Security.SignInWithPasswordAsync(null, UserName, Password);
+        var request = await setup.Security.BeginPasskeyRegistrationAsync(Assert.IsType<SpoSecurityContext>(signIn.Context));
+
+        var result = await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, authenticator.Register(request, Origin));
+
+        Assert.True(result.Registered);
+        Assert.Equal(SpoSignInStatus.Succeeded, result.SignIn.Status);
+        Assert.NotNull(result.SignIn.Context);
+        await using var read = setup.Open();
+        Assert.Single(read.Query<SpoPasskey>().ToList());
+    }
+
+    [ConformanceFact]
+    public async Task ARegistrationStaysRegisteredWhenTheSessionIsRefusedAfterTheCommit()
+    {
+        var opened = 0;
+        var deactivateAt = 0;
+        Setup? created = null;
+        using var setup = Create(new Clock(), onSystemSpace: _ =>
+        {
+            // The context check opens the next system ObjectSpace after the registration's own: the account goes away in between.
+            if (++opened != deactivateAt)
+                return;
+            using var write = created!.Open();
+            write.Query<SpoUser>().Single().IsActive = false;
+            write.CommitChangesAsync().GetAwaiter().GetResult();
+        });
+        created = setup;
+        using var authenticator = new SoftwareAuthenticator();
+        await AddUser(setup);
+        var signIn = await setup.Security.SignInWithPasswordAsync(null, UserName, Password);
+        var request = await setup.Security.BeginPasskeyRegistrationAsync(Assert.IsType<SpoSecurityContext>(signIn.Context));
+        var response = authenticator.Register(request, Origin);
+        deactivateAt = opened + 2;
+
+        var result = await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, response);
+
+        Assert.True(result.Registered);
+        Assert.Equal(SpoSignInStatus.Failed, result.SignIn.Status);
+        Assert.Equal(SpoSignInFailureReason.SessionRefused, result.SignIn.FailureReason);
+        Assert.Null(result.SignIn.Context);
+        await using var read = setup.Open();
+        Assert.Single(read.Query<SpoPasskey>().ToList());
+    }
+
+    [ConformanceFact]
+    public async Task ARegistrationThatCouldNotBeCommittedReportsNothingStored()
+    {
+        using var setup = Create(new Clock());
+        await AddUser(setup);
+        var signIn = await setup.Security.SignInWithPasswordAsync(null, UserName, Password);
+        var request = await setup.Security.BeginPasskeyRegistrationAsync(Assert.IsType<SpoSecurityContext>(signIn.Context));
+
+        var result = await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, "{}");
+
+        Assert.False(result.Registered);
+        Assert.Equal(SpoSignInStatus.Failed, result.SignIn.Status);
+        await using var read = setup.Open();
+        Assert.Empty(read.Query<SpoPasskey>().ToList());
     }
 
     [ConformanceFact]

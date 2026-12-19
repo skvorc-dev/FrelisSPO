@@ -1,12 +1,20 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Remote;
+using Frelis.SPO.Tests.Unit.Entities;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Unit.Remote;
+
+[SpoEntity("8ef41ad5-4c65-441a-a111-e5d7c7122019")]
+public partial class FingerprintOrder : SPOBaseObject
+{
+    [SpoField(7)] public TrackedShip? Destination { get => field; set => SetPropertyValue(ref field, value); }
+}
 
 public sealed class WireContractTests
 {
@@ -462,6 +470,40 @@ public sealed class WireContractTests
 
         Assert.Equal(expected.ReplaceLineEndings("\n"), SpoModelFingerprint.CanonicalText(Model()));
         Assert.Equal("93fcd3b92a42dbafbd46930be7ecebbc29c3f936f3d7d377a4ad685a692464eb", SpoModelFingerprint.Compute(Model()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FingerprintPinsGeneratedBaseFieldsAndComplexValueMembers(bool actorIds)
+    {
+        const string model = """
+            E 8ef41ad5-4c65-441a-a111-e5d7c7122019 soft=- version=- softx=1 versionx=1 company=0 type=- key=1000001
+            P 7 value null
+            V 1073748993 String notnull
+            V 1073748994 String notnull
+            P 1000001 Guid notnull
+            P 1000002 DateTime notnull
+            P 1000003 DateTime notnull
+            P 1000004 Boolean notnull
+            P 1000005 DateTime null
+            P 1000006 Int64 notnull
+            P 1000007 String null
+            P 1000008 String null
+            P 1000009 String null
+
+            """;
+        const string actors = """
+            P 1000013 Guid null
+            P 1000014 Guid null
+            P 1000015 Guid null
+
+            """;
+        var expected = "spo-model-fingerprint/2\nM tenant=0 company=0" + (actorIds ? " actors=1\n" : "\n")
+            + model.ReplaceLineEndings("\n") + (actorIds ? actors.ReplaceLineEndings("\n") : "");
+        var settings = SpoModelFingerprint.ModelSettings.Default with { ActorIds = actorIds };
+
+        Assert.Equal(expected, SpoModelFingerprint.CanonicalText([FingerprintOrder.SpoMetadata], settings));
     }
 
     [Fact]

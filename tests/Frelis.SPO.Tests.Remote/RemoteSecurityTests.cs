@@ -370,7 +370,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
     public async Task AdministratorLockedUserCanRecoverOnlyAnExistingOwnCommitOutcome()
     {
         await using var host = await StartHostAsync(external: false);
-        Guid userId, otherId;
+        Guid userId, otherId, userStamp, otherStamp;
         using (var sys = host.ServerFactory.CreateSystemObjectSpace("seed-users", SpoTenantScope.ForTenant(TenantA)))
         {
             var user = sys.CreateObject<SpoUser>();
@@ -385,16 +385,16 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             other.IsActive = true;
             other.IsLocked = true;
             await sys.CommitChangesAsync();
-            userId = user.Id;
-            otherId = other.Id;
+            (userId, userStamp) = (user.Id, user.SecurityStamp);
+            (otherId, otherStamp) = (other.Id, other.SecurityStamp);
         }
         host.Tokens["outcome-user"] = new SpoRemoteIdentity
         {
-            UserId = userId.ToString("D", CultureInfo.InvariantCulture), TenantId = TenantA, AllowedCompanyIds = [CompanyA],
+            UserId = userId.ToString("D", CultureInfo.InvariantCulture), SecurityStamp = userStamp, TenantId = TenantA, AllowedCompanyIds = [CompanyA],
         };
         host.Tokens["other-outcome-user"] = new SpoRemoteIdentity
         {
-            UserId = otherId.ToString("D", CultureInfo.InvariantCulture), TenantId = TenantA, AllowedCompanyIds = [CompanyA],
+            UserId = otherId.ToString("D", CultureInfo.InvariantCulture), SecurityStamp = otherStamp, TenantId = TenantA, AllowedCompanyIds = [CompanyA],
         };
         Guid requestId = default;
         var client = host.ClientFactory("outcome-user", id => requestId = id);
@@ -411,6 +411,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             await sys.CommitChangesAsync();
         }
 
+        // The lock rotated the stamp, so this token's stamp is stale; the status-only outcome read does not check it, a new session does.
         Assert.Equal(SpoCommitOutcome.Committed, await client.GetCommitOutcomeAsync(requestId));
         var unrelated = await Assert.ThrowsAnyAsync<Exception>(() => host.ClientFactory("other-outcome-user").GetCommitOutcomeAsync(requestId).AsTask());
         Assert.Contains("SPO1207", unrelated.Message, StringComparison.Ordinal);
@@ -425,7 +426,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
     {
         await using var host = await StartHostAsync(external: false);
 
-        Guid activeId, inactiveId;
+        Guid activeId, inactiveId, activeStamp, inactiveStamp;
         using (var sys = host.ServerFactory.CreateSystemObjectSpace("seed-users", SpoTenantScope.ForTenant(TenantA)))
         {
             var clerkRole = sys.Query<SpoRole>().Single(r => r.Name == "Rs.Clerk");
@@ -448,14 +449,15 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             (assignInactive.User, assignInactive.Role, assignInactive.Company) = (inactive, mgrRole, CompanyA);
 
             await sys.CommitChangesAsync();
-            activeId = active.Id;
-            inactiveId = inactive.Id;
+            (activeId, activeStamp) = (active.Id, active.SecurityStamp);
+            (inactiveId, inactiveStamp) = (inactive.Id, inactive.SecurityStamp);
         }
 
         // Mapped identity tries to escalate by claiming "Rs.Manager", but built-in mode ignores mapped roles and uses stored Rs.Clerk!
         host.Tokens["active"] = new SpoRemoteIdentity
         {
             UserId = activeId.ToString("D", CultureInfo.InvariantCulture),
+            SecurityStamp = activeStamp,
             TenantId = TenantA,
             Roles = ["Rs.Manager"],
             AllowedCompanyIds = [CompanyA],
@@ -463,6 +465,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
         host.Tokens["inactive"] = new SpoRemoteIdentity
         {
             UserId = inactiveId.ToString("D", CultureInfo.InvariantCulture),
+            SecurityStamp = inactiveStamp,
             TenantId = TenantA,
             Roles = ["Rs.Manager"],
             AllowedCompanyIds = [CompanyA],
@@ -478,6 +481,42 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
 
         var ex = await Assert.ThrowsAnyAsync<Exception>(() => host.OpenClientAsync("inactive").AsTask());
         Assert.Contains("SPO1207", ex.Message, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInModeRefusesAMissingOrStaleSecurityStampAndExternalModeIgnoresIt()
+    {
+        await using var host = await StartHostAsync(external: false);
+        Guid userId, stamp;
+        using (var sys = host.ServerFactory.CreateSystemObjectSpace("seed-users", SpoTenantScope.ForTenant(TenantA)))
+        {
+            var user = sys.CreateObject<SpoUser>();
+            user.UserName = "stamp-clerk";
+            user.IsActive = true;
+            var company = sys.CreateObject<SpoUserCompany>();
+            (company.User, company.Company) = (user, CompanyA);
+            var role = sys.CreateObject<SpoUserRole>();
+            (role.User, role.Role, role.Company) = (user, sys.Query<SpoRole>().Single(r => r.Name == "Rs.Clerk"), CompanyA);
+            await sys.CommitChangesAsync();
+            (userId, stamp) = (user.Id, user.SecurityStamp);
+        }
+        var id = userId.ToString("D", CultureInfo.InvariantCulture);
+        host.Tokens["fresh"] = new SpoRemoteIdentity { UserId = id, SecurityStamp = stamp, TenantId = TenantA, AllowedCompanyIds = [CompanyA] };
+        host.Tokens["missing"] = new SpoRemoteIdentity { UserId = id, TenantId = TenantA, AllowedCompanyIds = [CompanyA] };
+
+        await using (var space = await host.OpenClientAsync("fresh"))
+            Assert.Equal("small", Assert.Single(await Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync(space.Query<RsDoc>())).Title);
+        var missing = await Assert.ThrowsAnyAsync<Exception>(() => host.OpenClientAsync("missing").AsTask());
+        Assert.Contains("SPO1207", missing.Message, StringComparison.Ordinal);
+
+        // A stamp rotation (password change, sign-out everywhere) ends every token issued before it.
+        using (var sys = host.ServerFactory.CreateSystemObjectSpace("rotate-stamp", SpoTenantScope.ForTenant(TenantA)))
+        {
+            sys.GetObjectByKey<SpoUser>(userId)!.SecurityStamp = Guid.CreateVersion7();
+            await sys.CommitChangesAsync();
+        }
+        var stale = await Assert.ThrowsAnyAsync<Exception>(() => host.OpenClientAsync("fresh").AsTask());
+        Assert.Contains("SPO1207", stale.Message, StringComparison.Ordinal);
     }
 
     [ConformanceTheory]
@@ -506,6 +545,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             }, RsActionJsonContext.Default, "AnyAuth");
         });
         var user = "u-external";
+        Guid? stamp = null;
         if (!external)
         {
             using var sys = host.ServerFactory.CreateSystemObjectSpace("seed-users", SpoTenantScope.ForTenant(TenantA));
@@ -517,8 +557,9 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             (assign.User, assign.Role, assign.Company) = (stored, sys.Query<SpoRole>().Single(r => r.Name == "Rs.Clerk"), CompanyA);
             await sys.CommitChangesAsync();
             user = stored.Id.ToString("D", CultureInfo.InvariantCulture);
+            stamp = stored.SecurityStamp;
         }
-        host.Tokens["items"] = new SpoRemoteIdentity { UserId = user, TenantId = TenantA, Roles = ["Rs.Clerk"], AllowedCompanyIds = [CompanyA] };
+        host.Tokens["items"] = new SpoRemoteIdentity { UserId = user, SecurityStamp = stamp, TenantId = TenantA, Roles = ["Rs.Clerk"], AllowedCompanyIds = [CompanyA] };
 
         // The sealed context with items still passes the model's admission on reads, the permissions route and actions.
         await using (var space = await host.OpenClientAsync("items"))

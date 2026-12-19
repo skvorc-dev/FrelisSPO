@@ -86,6 +86,45 @@ public sealed partial class SqlRendererTests
         Assert.Contains("\"t_r1\".\"Country\" IS NULL", on, StringComparison.Ordinal);
     }
 
+    private sealed record BoundValue(SchemaColumn Column, object Value, string Table);
+
+    [Fact]
+    public void ATemplateBindsTheExactPathColumnAndTheCurrentScopeAfterPaging()
+    {
+        var renderer = new SqlRenderer(new NumberedDialect(), (column, value, table) => new BoundValue(column, value!, table));
+        var renders = new List<bool>();
+        var render = new SpoRenderSlot(false, renders.Add);
+
+        SpoQuery Query(string customer, string region, int take) => new(Orders,
+            new SpoComparisonPredicate("Customer.Name", SpoComparisonOperator.Equal, customer),
+            [new SpoOrdering("Customer.Country.Name", false)], 1, take)
+        {
+            Alias = "t",
+            References =
+            [
+                TwoLevels[0] with { On = new SpoComparisonPredicate("Name", SpoComparisonOperator.NotEqual, customer + "-other") },
+                TwoLevels[1] with { On = new SpoComparisonPredicate("Name", SpoComparisonOperator.Equal, region) },
+            ],
+            Render = render,
+        };
+
+        _ = renderer.Select(Query("ann", "west", 3));
+        _ = renderer.Count(Query("ann", "west", 3));
+        var warmed = Query("bob", "north", 5);
+        var selected = renderer.Select(warmed);
+        var counted = renderer.Count(warmed);
+        Assert.True(SelectTemplate.Same(renderer.Select(warmed with { Render = null }), selected));
+        Assert.True(SelectTemplate.Same(renderer.Count(warmed with { Render = null }), counted));
+        Assert.Equal([false, false, true, true], renders);
+        Assert.Equal(new BoundValue(Customers.Columns[1] with { IsNullable = true }, "bob", Orders.Name),
+            Assert.IsType<BoundValue>(selected.Parameters[0]));
+        Assert.Equal(new BoundValue(Countries.Columns[1], "north", Countries.Name),
+            Assert.IsType<BoundValue>(selected.Parameters[^1]));
+
+        var unscoped = warmed with { References = [warmed.References![0] with { Scoped = false }, warmed.References[1]] };
+        Assert.Equal(SpoObjectSpaceException.UnscopedStatement, Assert.Throws<SpoObjectSpaceException>(() => renderer.Select(unscoped)).Code);
+    }
+
     [Fact]
     public void AJoinThatDidNotPassTheRowScopeIsRefusedEvenOnAPlainTable()
     {

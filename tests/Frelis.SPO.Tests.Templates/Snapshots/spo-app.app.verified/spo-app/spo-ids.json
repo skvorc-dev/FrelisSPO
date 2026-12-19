@@ -1,0 +1,4 @@
+﻿{"version":1,"records":[
+{"kind":"entity","id":"00000000-0000-4000-8000-000000000000","class":"Example.Sales_Order.Note","assembly":"Example.Sales-Order","status":"active","created":null},
+{"kind":"field","owner":"Example.Sales_Order.Note","root":"Example.Sales_Order.Note","rootAssembly":"Example.Sales-Order","number":1,"name":"Text","status":"active","retired":null}
+]}
