@@ -11,8 +11,7 @@ explains what makes the calls fast and what is not done yet.
 Each data layer keeps one statement cache (`StatementCacheSize`, 1 024 shapes per partition; 0 switches it off).
 
 - **Get by key** of an entity read through its generated row code: the SQL text, in tenant and company mode too.
-- **Queries with simple filters and sorts, `FindObject` and saved filters:** the translation of the expression, and the SQL text it renders to.
-  Keyset pages reuse their SQL text across cursor values.
+- **Entity queries and `FindObject`:** eligible filters and sorts reuse their translation and SQL text. This includes saved filters, reference paths, `Include` and `ThenInclude` loads, `ToPage` with a count, and server-mode pages. Each execution binds its own filter, scope, keys and page size. Keyset pages reuse their SQL text across cursor values.
 
 The key of an entry is a **shape**, never a value: the operation, the entity, the modes, the lengths of lists, the form of the filter. It is
 compared in full on a hit (a hash only picks the bucket), and the tenant, the companies, the keys and the values of a filter are parameters
@@ -20,9 +19,9 @@ of every call, never part of a cached text. A shape that cannot be keyed complet
 counted as uncacheable; it is never cached under a coarser key. The test suites run in a verify mode that renders every hit a second time
 and fails on any difference.
 
-**Not cached:** queries with a projection, an include, a group, a join or an aggregate are translated and rendered every time (the compiled
-reader of a projection shape is kept, so it is compiled once); a get by key behind a query filter renders its statement every time; a bare
-`Query<T>().ToList()` has nothing to translate.
+Projections, groups, explicit joins and aggregates still take the ordinary translation path. A get by key behind a query filter renders its
+statement on each call. The same applies to filters that read context values, query a searchable protected field or use an unsupported
+predicate shape. Bare `Query<T>().ToList()` has no translation to cache.
 
 PostgreSQL also prepares repeated statements on the server (see [PostgreSQL](postgresql.md#automatic-statement-preparation)).
 

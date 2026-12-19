@@ -41,15 +41,15 @@ definition, so two layers of one definition always describe the same tables. A l
 ## The statement cache
 
 Each data layer keeps one statement cache. It holds the SQL text of **`GetObjectByKey`** on the typed row path (an entity read through its
-generated row code, with no query filter on it) and the translations of **simple queries, `FindObject` and saved filters** with the SQL they
-render to: the second read of a shape, in any ObjectSpace of the layer, is not translated or rendered again. It is automatic, bounded, and
+generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. This includes reference paths, keyed include loads, offset pages with a total count, and server-mode pages. It is automatic, bounded, and
 safe by construction ([Speed](performance.md#what-is-cached-and-why-a-hit-cannot-be-wrong)):
 
-- **What is cached is a shape, never a value.** The key holds the operation, the entity, whether tenant and company mode are on and the
-  exact length of the company list, the filter pipeline's shape and the field-access mask. The key is compared in full on a hit; the
-  hash only picks the bucket, so a hash collision is a miss. The key and the tenant are bound as parameters on every call.
-- **A shape that cannot be keyed is rendered as before** and counted, never cached under a coarser key. A get by key behind a query filter,
-  and a query with a projection, an include, a group, a join or an aggregate, are such shapes today.
+- **Cached plans hold structure.** The translation key covers the operation, entity, dialect and scope modes. The renderer checks the
+  current scope's shape, including company-list buckets and withheld columns. Each execution binds its own filter values, tenant and
+  keys. A hit requires the full key to match.
+- **Other shapes take ordinary translation.** The cache counts queries with a projection, group, explicit join or aggregate and
+  get-by-key calls behind a query filter. Filters with searchable protected fields or context values also bind through the ordinary
+  translator.
 - **Size:** `SpoDataLayerOptions.StatementCacheSize` is the number of shapes kept per partition (default 1 024; 0 switches the cache
   off and every read renders as it did before). It is exact least-recently-used per shard.
 - **A migration run clears it.** Every `Migrate`, `ApplyMigrations` and `Adopt` starts the layer's cache empty.

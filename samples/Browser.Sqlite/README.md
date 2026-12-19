@@ -18,13 +18,15 @@ The SQLite provider brings in SQLitePCLRaw's native archive as a `NativeFileRefe
 ## What the checks exercise
 
 - The SQLite provider opens its native driver, refuses an invalid foreign key, and reads the SQLite version.
-- The in-memory case creates and commits three rows, loads a row by key in a second ObjectSpace, updates it, filters and sorts committed rows in SQL, deletes a row, and verifies the remaining rows from a fresh ObjectSpace. It uses the async commit, key-lookup and query APIs. Creation and deletion are in-memory tracking operations.
+- The shared platform case creates a temporary database and commits three rows. It filters and sorts committed rows in SQL,
+  checks a named projection and the second page, updates and deletes a row, then verifies the committed rows from a fresh
+  ObjectSpace. It uses the async commit, key-lookup and query APIs. The public workflow compares its checksum with the Android fixture.
 - The sync probe verifies the existing `SPO1091` browser refusal independently on commit, key lookup and LINQ enumeration. It also checks that the refused commit wrote no row.
 - The persistence probe closes its unpooled SQLite connection, copies the database file to the origin private file system (OPFS), reloads the same page, restores the bytes into WebAssembly's file system, and reads the previously committed row. The OPFS API stores the snapshot, and SQLite uses its ordinary file system inside WebAssembly. [Origin private file system](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/getDirectory)
 
 The SQLite driver executes its ADO.NET async methods synchronously. The async probe verifies the ObjectSpace API path. [Microsoft.Data.Sqlite async behavior](https://learn.microsoft.com/dotnet/standard/data/sqlite/async)
 
-The browser script fails when an in-memory check fails or when a saved snapshot fails verification after reload. It reports an unavailable OPFS probe separately.
+The browser script fails when a database check fails or when a saved snapshot fails verification after reload. It reports an unavailable OPFS probe separately.
 
 ## Observed results
 
