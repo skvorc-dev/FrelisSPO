@@ -12,17 +12,23 @@
     <Project Path="src/Frelis.SPO.Security.AspNetCore/Frelis.SPO.Security.AspNetCore.csproj" />
     <Project Path="src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
     <Project Path="src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj" />
+    <Project Path="src/Frelis.SPO.Tooling/Frelis.SPO.Tooling.csproj" />
+  </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/Frelis.SPO.Templates.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/SpoExample.Module/SpoExample.Module.csproj" />
     <Project Path="samples/SpoExample.Console/SpoExample.Console.csproj" />
     <Project Path="samples/SpoExample.Migrate/SpoExample.Migrate.csproj" />
+    <Project Path="samples/SpoExample.Scaffold/SpoExample.Scaffold.csproj" />
     <Project Path="samples/SpoExample.Onboarding/SpoExample.Onboarding.csproj" />
     <Project Path="samples/MiddleTier/Server/SpoExample.MiddleTier.Server.csproj" />
     <Project Path="samples/MiddleTier/Client/SpoExample.MiddleTier.Client.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Frelis.SPO.Tests.Unit/Frelis.SPO.Tests.Unit.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Templates/Frelis.SPO.Tests.Templates.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Benchmarks/Frelis.SPO.Tests.Benchmarks.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Remote/Frelis.SPO.Tests.Remote.csproj" />
@@ -36,6 +42,7 @@
     <Project Path="tests/Frelis.SPO.Tests.Documentation/Frelis.SPO.Tests.Documentation.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Security/Frelis.SPO.Tests.Security.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Hosting/Frelis.SPO.Tests.Hosting.csproj" />
+    <Project Path="tests/Frelis.SPO.Tests.Tooling/Frelis.SPO.Tests.Tooling.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Frelis.SPO.Benchmarks/Frelis.SPO.Benchmarks.csproj" />

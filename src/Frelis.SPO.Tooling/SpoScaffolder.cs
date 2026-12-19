@@ -1,0 +1,260 @@
+using Frelis.SPO.Abstractions.Schema;
+
+namespace Frelis.SPO.Tooling;
+
+/// <summary>Generates attributed entity source from a catalog of an existing database.</summary>
+public static class SpoScaffolder
+{
+    /// <summary>Generates source, an identifier registry and a report without writing any files.</summary>
+    public static ScaffoldResult Generate(CatalogModel catalog, ScaffoldOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        options ??= new ScaffoldOptions();
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.Namespace);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.ModuleName);
+        if (!options.Namespace.Split('.').All(NamingRules.IsCSharpName) || !NamingRules.IsCSharpName(options.ModuleName))
+            throw new ArgumentException("The generated namespace and module name must use valid C# identifiers.", nameof(options));
+        if (!Enum.IsDefined(options.UnmappedColumns))
+            throw new ArgumentOutOfRangeException(nameof(options), "Unknown unmapped-column behavior.");
+        ArgumentNullException.ThrowIfNull(options.SystemColumns);
+        if (options.AssemblyName is { } assembly)
+            ArgumentException.ThrowIfNullOrWhiteSpace(assembly);
+
+        var registry = new ScaffoldRegistry(options.ExistingRegistryJson, options.AssemblyName ?? options.Namespace);
+        var planner = new Planner(options);
+        foreach (var table in catalog.Tables)
+            planner.Add(table);
+        foreach (var view in catalog.Views)
+            planner.Issue(view.Schema, view.Name, null, "Views do not generate entity classes.");
+        planner.MapRelationships();
+        planner.MapIndexes();
+
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var entities = planner.Entities.Where(static entity => !entity.Skipped).ToArray();
+        foreach (var entity in entities)
+        {
+            var fullName = options.Namespace + "." + entity.Name;
+            var id = registry.Entity(fullName);
+            var fields = registry.Fields(fullName, entity.Fields.Select(static field => field.Name));
+            files.Add(entity.Name + ".cs", EntitySourceWriter.Entity(options, entity, id, fields));
+        }
+        files.Add(options.ModuleName + ".cs", EntitySourceWriter.Module(options, entities));
+        return new ScaffoldResult(files, registry.ToJson(), new ScaffoldReport(planner.Report()));
+    }
+
+    private sealed class Planner(ScaffoldOptions options)
+    {
+        private readonly HashSet<string> names = NamingRules.FileNames(options.ModuleName);
+        private readonly Dictionary<(string Schema, string Table), EntityScaffoldPlan> tables = [];
+        private readonly HashSet<(string Schema, string Table, string? Column, string Reason)> issues = [];
+
+        internal IEnumerable<EntityScaffoldPlan> Entities => tables.Values;
+
+        internal void Add(CatalogTable table)
+        {
+            if (!NamingRules.IsSqlName(table.Name) || table.Schema != options.DefaultSchema && !NamingRules.IsSqlName(table.Schema))
+            {
+                Issue(table.Schema, table.Name, null, "The table or schema name is unsupported by the runtime SQL identifier rules.");
+                return;
+            }
+            if (table.PrimaryKey.Count != 1)
+            {
+                Issue(table.Schema, table.Name, null, table.PrimaryKey.Count == 0 ? "The table has no primary key." : "A composite primary key cannot be mapped.");
+                return;
+            }
+
+            var keyName = table.PrimaryKey[0];
+            var key = table.Columns.FirstOrDefault(column => column.Name == keyName);
+            if (key is null || key.IsNullable || !NamingRules.IsSqlName(keyName) ||
+                key.StorageType is not (SpoStorageType.Guid or SpoStorageType.String or SpoStorageType.Int32 or SpoStorageType.Int64))
+            {
+                Issue(table.Schema, table.Name, keyName, "The primary key needs a supported, non-nullable column and SQL identifier.");
+                return;
+            }
+            if (key.KeyGeneration != CatalogKeyGeneration.None && key.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64))
+            {
+                Issue(table.Schema, table.Name, keyName, "Database-generated keys require an integer column.");
+                return;
+            }
+
+            var name = NamingRules.Unique(NamingRules.Member(table.UnprefixedName, "Entity"), names);
+            var system = SystemScaffoldPlan.Match(table, options.SystemColumns);
+            var entity = new EntityScaffoldPlan(table, name, key, ClrType(key.StorageType) ?? throw new InvalidOperationException(), system);
+            tables.Add((table.Schema, table.Name), entity);
+            system?.AddMembers(entity.Members);
+
+            foreach (var column in table.Columns)
+            {
+                if (entity.Members.ContainsKey(column.Name))
+                    continue;
+
+                var type = ClrType(column.StorageType);
+                if (!NamingRules.IsSqlName(column.Name))
+                    Omit(entity, column.Name, "The runtime refuses the database column identifier.");
+                else if (type is null)
+                    Omit(entity, column.Name, $"Unsupported native type {column.NativeType}.");
+                else if (column.IsComputed || column.KeyGeneration != CatalogKeyGeneration.None)
+                    Omit(entity, column.Name, "A database-generated non-key column needs an explicit mapping.");
+                else if (column.MaxLength is <= 0 or > 1073741823 ||
+                    column.Precision is < 1 or > 29 || column.Scale is < 0 or > 28 ||
+                    column.Precision.HasValue && column.Scale > column.Precision)
+                    Omit(entity, column.Name, "The declared length or precision exceeds the supported attribute range.");
+                else
+                {
+                    var member = NamingRules.Unique(NamingRules.Member(column.Name, "Field"), entity.Names);
+                    entity.Fields.Add(new FieldScaffoldPlan(column, member, type));
+                    entity.Members.Add(column.Name, member);
+                    if (column.DefaultSql is not null)
+                        Issue(table.Schema, table.Name, column.Name, "The database default remains in the existing schema and needs an explicit model declaration to be reproduced.");
+                }
+            }
+        }
+
+        internal void MapRelationships()
+        {
+            // Removing a table can invalidate references from earlier tables. Propagate skips before generating any code.
+            bool changed;
+            var firstPass = true;
+            do
+            {
+                changed = false;
+                foreach (var entity in Entities.Where(entity => firstPass || !entity.Skipped))
+                {
+                    var alreadySkipped = entity.Skipped;
+                    var used = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var foreign in entity.Table.ForeignKeys)
+                    {
+                        var overlapping = foreign.Columns.Any(column => !used.Add(column));
+                        var problem = overlapping ? "The column participates in multiple foreign keys." : RelationshipProblem(entity, foreign);
+                        if (problem is null)
+                            continue;
+                        foreach (var column in foreign.Columns)
+                            Omit(entity, column, problem);
+                    }
+                    changed |= !alreadySkipped && entity.Skipped;
+                }
+                firstPass = false;
+            }
+            while (changed);
+
+            foreach (var entity in Entities.Where(static entity => !entity.Skipped))
+            {
+                entity.Fields.RemoveAll(field => entity.Omissions.ContainsKey(field.Column.Name));
+                foreach (var foreign in entity.Table.ForeignKeys)
+                {
+                    if (foreign.Columns.Count != 1 || entity.Omissions.ContainsKey(foreign.Columns[0]) ||
+                        entity.Fields.FirstOrDefault(field => field.Column.Name == foreign.Columns[0]) is not { } field ||
+                        Target(foreign) is not { Skipped: false } target)
+                        continue;
+
+                    var unique = entity.Table.Indexes.Any(index => index.IsUnique && index.PredicateSql is null
+                        && index.Columns.Count == 1 && index.Columns[0].Name == field.Column.Name);
+                    var collection = options.IncludeInverseCollections ? NamingRules.Unique(entity.Name + "Items", target.Names) : null;
+                    var association = new AssociationScaffoldPlan(entity.Name + "." + field.Name, entity, target, collection, unique);
+                    field.Association = association;
+                    if (collection is not null)
+                        target.Inverse.Add(association);
+                }
+            }
+        }
+
+        private string? RelationshipProblem(EntityScaffoldPlan entity, CatalogForeignKey key)
+        {
+            if (key.Columns.Count != 1 || key.ReferencedColumns.Count != 1)
+                return "A composite foreign key cannot be mapped to one reference.";
+            if (entity.Fields.FirstOrDefault(field => field.Column.Name == key.Columns[0]) is not { } field)
+                return "The foreign key does not use a mappable persistent field.";
+            if (Target(key) is not { Skipped: false } target)
+                return "The referenced table is outside the generated model.";
+            if (key.ReferencedColumns[0] != target.Key.Name || field.ClrType != target.KeyType)
+                return "The foreign key does not target a compatible primary key.";
+            if (key.OnUpdate is not ("NO ACTION" or "RESTRICT") || key.OnDelete is not ("NO ACTION" or "RESTRICT"))
+                return "The foreign key action needs an explicit mapping.";
+            return null;
+        }
+
+        private EntityScaffoldPlan? Target(CatalogForeignKey key)
+        {
+            if (tables.TryGetValue((key.ReferencedSchema, key.ReferencedTable), out var entity))
+                return entity;
+            if (key.ReferencedSchema == "main" && options.DefaultSchema == "main")
+                return Entities.FirstOrDefault(candidate => candidate.Table.Schema == "main"
+                    && string.Equals(candidate.Table.Name, key.ReferencedTable, StringComparison.OrdinalIgnoreCase));
+            return null;
+        }
+
+        internal void MapIndexes()
+        {
+            foreach (var entity in Entities.Where(static entity => !entity.Skipped))
+                foreach (var index in entity.Table.Indexes)
+                {
+                    var properties = new List<string>();
+                    var notDeleted = index.PredicateSql is not null && MatchesSoftDelete(entity, index.PredicateSql);
+                    if (NamingRules.IsSqlName(index.Name) && !index.Name.StartsWith("sqlite_autoindex_", StringComparison.OrdinalIgnoreCase)
+                        && (index.PredicateSql is null || notDeleted))
+                    {
+                        foreach (var entry in index.Columns)
+                        {
+                            if (entry.Name is not { } column || entry.IsDescending || entry.IsIncluded ||
+                                entity.Omissions.ContainsKey(column) || !entity.Members.TryGetValue(column, out var property) ||
+                                properties.Contains(property, StringComparer.Ordinal))
+                                break;
+                            properties.Add(property);
+                        }
+                    }
+
+                    if (properties.Count == index.Columns.Count && properties.Count != 0)
+                        entity.Indexes.Add(new IndexScaffoldPlan(index, properties, notDeleted));
+                    else
+                        Issue(entity.Table.Schema, entity.Table.Name, null, $"Index {index.Name} needs an explicit index mapping.");
+                }
+        }
+
+        private static bool MatchesSoftDelete(EntityScaffoldPlan entity, string predicate)
+        {
+            if (entity.System is not { SoftDelete: true, LegacyDelete: false } system)
+                return false;
+            var name = system.Names.IsDeleted;
+            var condition = predicate.Trim();
+            while (condition.StartsWith('(') && condition.EndsWith(')'))
+                condition = condition[1..^1].Trim();
+            var quoted = """ + name + """;
+            return new[] { name, quoted }.Any(identifier =>
+                string.Equals(condition, identifier + " = 0", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(condition, identifier + " = false", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(condition, "NOT " + identifier, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void Omit(EntityScaffoldPlan entity, string column, string reason)
+        {
+            Issue(entity.Table.Schema, entity.Table.Name, column, reason);
+            entity.Omissions.TryAdd(column, reason);
+            if (options.UnmappedColumns == ScaffoldUnmappedColumnBehavior.SkipTable)
+                entity.Skipped = true;
+        }
+
+        internal void Issue(string schema, string table, string? column, string reason) => issues.Add((schema, table, column, reason));
+
+        internal ScaffoldIssue[] Report() => issues.OrderBy(static value => value.Schema, StringComparer.Ordinal)
+            .ThenBy(static value => value.Table, StringComparer.Ordinal).ThenBy(static value => value.Column, StringComparer.Ordinal)
+            .ThenBy(static value => value.Reason, StringComparer.Ordinal)
+            .Select(static value => new ScaffoldIssue(value.Schema, value.Table, value.Column, value.Reason)).ToArray();
+    }
+
+    private static string? ClrType(SpoStorageType? type) => type switch
+    {
+        SpoStorageType.Boolean => "bool",
+        SpoStorageType.Int32 => "int",
+        SpoStorageType.Int64 => "long",
+        SpoStorageType.Decimal => "decimal",
+        SpoStorageType.Double => "double",
+        SpoStorageType.String => "string",
+        SpoStorageType.Guid => "Guid",
+        SpoStorageType.DateTime => "DateTime",
+        SpoStorageType.DateTimeOffset => "DateTimeOffset",
+        SpoStorageType.Binary => "byte[]",
+        SpoStorageType.DateOnly => "DateOnly",
+        SpoStorageType.TimeOnly => "TimeOnly",
+        _ => null,
+    };
+}

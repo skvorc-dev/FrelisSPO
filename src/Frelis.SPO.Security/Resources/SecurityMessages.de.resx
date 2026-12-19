@@ -184,6 +184,9 @@
   <data name="TraceRuleBroken" xml:space="preserve">
     <value>Eine Regel gewährt nichts: {0} in {1} (Rolle '{2}').</value>
   </data>
+  <data name="TraceChangeSinkFailed" xml:space="preserve">
+    <value>Ein Nach-Commit-Hook oder eine Sicherheits-Änderungssenke ist fehlgeschlagen ({0}: {1}). Die Sicherheitsänderung ist festgeschrieben und wurde nicht wiederholt; den Zustand der Senke selbst beheben.</value>
+  </data>
   <data name="RulesNeedFactory" xml:space="preserve">
     <value>Das Lesen der Regeln eines Mandanten braucht die ObjectSpace-Factory (SPO1299): Sie liest sie in einem System-ObjectSpace. Übergeben Sie die Factory an SpoSecurity.Create.</value>
   </data>

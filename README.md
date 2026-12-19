@@ -15,15 +15,16 @@
 **Frelis SPO** by Skvorc Dev is an early-stage, MIT-licensed, modular, general-purpose .NET object-relational mapping project.
 It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 with C# 14) and does not support older .NET versions or .NET Framework.
 
-> **In development, no stable release yet:** both proofs of concept (SQLite, PostgreSQL) are done and Frelis SPO is in development toward its first developer preview. Development builds are GitHub pre-releases only; nothing is on NuGet and nothing is production-ready. See [verified feature declarations](docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested` or `implemented` there is not available.
+> **In development, no stable release yet:** both proofs of concept (SQLite, PostgreSQL) are done and Frelis SPO is in development toward its first developer preview. Development builds are GitHub pre-releases only; nothing is on NuGet and nothing is production-ready. See [verified feature declarations](docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything marked `planned`, or not listed there, is not available; `experimental` features (SQL Server, the middle tier) ship in the pre-release but may change.
 
 ## Try it
 
 The packages are on the [0.1.0-alpha.6 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.6), not on NuGet.
 
 ```bash
+# Create the project outside any clone of this repository: its nuget.config allows nuget.org only.
 # download the .nupkg files from the release into ./frelis-packages, then:
-dotnet nuget add source ./frelis-packages -n frelis-local
+dotnet nuget add source "$PWD/frelis-packages" -n frelis-local
 dotnet new console -n TryFrelis && cd TryFrelis
 dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.6
 dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.6
@@ -36,7 +37,8 @@ The source generator ships inside `Frelis.SPO.Core` as an analyzer, so there is 
 ## What works today, and what does not
 
 Everything below is proven by the tests named in [features.json](docs/compatibility/features.json), on SQLite and
-PostgreSQL ([PostgreSQL](site/postgresql.md)), and all of it is alpha: the API may change.
+PostgreSQL ([PostgreSQL](site/postgresql.md)), and all of it is alpha: the API may change. Exception: the nested and
+non-persistent ObjectSpace tests run on SQLite only; their PostgreSQL and SQL Server wrappers compile but were not run.
 
 - **Modelling and tracking:** source-generated metadata for the three base classes (`SPOLiteObject<TKey>`, `SPOObject<TKey>`,
   `SPOBaseObject`); tracked setters that write only the changed columns ([guide](site/tracking.md)); `Guid`, `string`, `int` and
@@ -72,6 +74,10 @@ users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`
 `Frelis.SPO.Provider.SqlServer` ships in `0.1.0-alpha.6` as an **experimental** provider: the shared conformance suites run on a
 real SQL Server in the test gate, but it is younger than SQLite and PostgreSQL and its API may change. Known limits (for
 example no database-generated keys and no automatic retry outside transaction blocks): [SQL Server](site/sql-server.md#known-limits).
+
+### Speed
+
+See [benchmarks](site/benchmarks.md) (SQLite, BenchmarkDotNet, with the scenarios where we are slower).
 
 ### Not yet
 

@@ -47,7 +47,7 @@ internal static partial class SqlServerTenantSwitch
     /// <param name="tablePrefix">The application prefix.</param>
     /// <param name="model">The model the migrations lead to, for the declared lengths when the mode is turned off; null keeps none.</param>
     public static void Run(SqlConnection connection, SqlTransaction transaction, SpoMigrationOperation operation, SqlServerDialect dialect, string? tablePrefix,
-        SchemaModel? model)
+        SchemaModel? model, Action<string>? write = null)
     {
         var enable = operation.Kind == SpoMigrationOperationKind.EnableTenantMode;
         var kind = operation.Kind.ToString();
@@ -103,28 +103,40 @@ internal static partial class SqlServerTenantSwitch
             if (enable)
             {
                 foreach (var (_, column, length) in lengths.Where(l => Names.Equals(l.Table, table.Name) && l.Length < l.Column.Length))
-                    if (context.HasRow($"SELECT TOP (1) 1 FROM {dialect.QuoteTable(table.Name)} WHERE DATALENGTH({dialect.QuoteIdentifier(column.Name)}) > {N(2 * length)}"))
+                {
+                    var tooLong = $"SELECT TOP (1) 1 FROM {dialect.QuoteTable(table.Name)} WHERE DATALENGTH({dialect.QuoteIdentifier(column.Name)}) > {N(2 * length)}";
+                    if (write is not null)
+                        CheckNoRows(write, tooLong, "A key exceeds the tenant limit.");
+                    else if (context.HasRow(tooLong))
                         throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, Provider, kind, table.Name, column.Name);
+                }
             }
-            else if (context.Count($"SELECT COUNT(*) FROM (SELECT DISTINCT TOP (2) {dialect.QuoteIdentifier(tenant)} AS t FROM {dialect.QuoteTable(table.Name)}) s") > 1)
-                throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.MultipleTenants, Provider, kind, table.Name);
+            else
+            {
+                var multipleTenants = $"SELECT 1 FROM (SELECT DISTINCT TOP (2) {dialect.QuoteIdentifier(tenant)} AS t FROM {dialect.QuoteTable(table.Name)}) s HAVING COUNT(*) > 1";
+                if (write is not null)
+                    CheckNoRows(write, multipleTenants, "A table contains multiple tenants.");
+                else if (context.HasRow(multipleTenants))
+                    throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.MultipleTenants, Provider, kind, table.Name);
+            }
         }
 
         string T(string table) => dialect.QuoteTable(table);
         string Q(string name) => dialect.QuoteIdentifier(name);
         string List(IEnumerable<string> names) => string.Join(", ", names.Select(Q));
 
+        write ??= context.Execute;
         foreach (var target in targets)
             foreach (var key in target.Before.ForeignKeys)
-                context.Execute($"ALTER TABLE {T(target.Before.Name)} DROP CONSTRAINT {Q(key.Name)}");
+                write($"ALTER TABLE {T(target.Before.Name)} DROP CONSTRAINT {Q(key.Name)}");
         foreach (var target in targets)
         {
             var table = target.Before.Name;
             foreach (var index in target.Before.Indexes)
-                context.Execute($"DROP INDEX {Q(index.Name)} ON {T(table)}");
+                write($"DROP INDEX {Q(index.Name)} ON {T(table)}");
             foreach (var unique in target.Before.Uniques)
-                context.Execute($"ALTER TABLE {T(table)} DROP CONSTRAINT {Q(unique.Name)}");
-            context.Execute($"ALTER TABLE {T(table)} DROP CONSTRAINT {Q(target.Before.PrimaryKey.Name)}");
+                write($"ALTER TABLE {T(table)} DROP CONSTRAINT {Q(unique.Name)}");
+            write($"ALTER TABLE {T(table)} DROP CONSTRAINT {Q(target.Before.PrimaryKey.Name)}");
         }
 
         var renderer = new SqlServerMigrationRenderer(dialect, null);
@@ -135,37 +147,37 @@ internal static partial class SqlServerTenantSwitch
             {
                 var column = new SpoMigrationColumn(tenant, SpoStorageType.Guid, false) { Format = operation.GuidFormat, DefaultValue = operation.ExistingRowsTenant!.Value };
                 foreach (var sql in renderer.Render(new SpoMigrationOperation(SpoMigrationOperationKind.AddColumn, table) { Column = column }))
-                    context.Execute(sql);
+                    write(sql);
                 // The default filled the rows that are there; a created table in tenant mode has none.
-                context.Execute($"ALTER TABLE {T(table)} DROP CONSTRAINT {Q(SqlServerDialect.ConstraintName("df", table, [tenant]))}");
+                write($"ALTER TABLE {T(table)} DROP CONSTRAINT {Q(SqlServerDialect.ConstraintName("df", table, [tenant]))}");
             }
             else
             {
                 foreach (var sql in renderer.Render(new SpoMigrationOperation(SpoMigrationOperationKind.DropColumn, table) { Name = tenant }))
-                    context.Execute(sql);
+                    write(sql);
             }
         }
         // ALTER COLUMN states the whole column again: type, the column's own collation and its nullability.
         foreach (var (table, column, length) in lengths)
-            context.Execute($"ALTER TABLE {T(table)} ALTER COLUMN {Q(column.Name)} nvarchar({N(length)}) COLLATE {ValidatedCollation(column.Collation, table, column.Name, kind)} {(column.Nullable ? "NULL" : "NOT NULL")}");
+            write($"ALTER TABLE {T(table)} ALTER COLUMN {Q(column.Name)} nvarchar({N(length)}) COLLATE {ValidatedCollation(column.Collation, table, column.Name, kind)} {(column.Nullable ? "NULL" : "NOT NULL")}");
 
         foreach (var target in targets)
         {
             var table = target.Before.Name;
             var key = target.PrimaryKey;
-            context.Execute($"ALTER TABLE {T(table)} ADD CONSTRAINT {Q(key.Name)} PRIMARY KEY {(key.Clustered ? "CLUSTERED" : "NONCLUSTERED")} ({List(key.Columns)})");
+            write($"ALTER TABLE {T(table)} ADD CONSTRAINT {Q(key.Name)} PRIMARY KEY {(key.Clustered ? "CLUSTERED" : "NONCLUSTERED")} ({List(key.Columns)})");
             foreach (var (before, after) in target.Uniques)
-                context.Execute($"ALTER TABLE {T(table)} ADD CONSTRAINT {Q(Rename(table, before.Name, before.Columns, after.Columns, true))} " +
+                write($"ALTER TABLE {T(table)} ADD CONSTRAINT {Q(Rename(table, before.Name, before.Columns, after.Columns, true))} " +
                     $"UNIQUE {(after.Clustered ? "CLUSTERED" : "NONCLUSTERED")} ({List(after.Columns)})");
             foreach (var (before, after) in target.Indexes)
-                context.Execute($"CREATE {(after.Unique ? "UNIQUE " : string.Empty)}{(after.Clustered ? "CLUSTERED" : "NONCLUSTERED")} INDEX " +
+                write($"CREATE {(after.Unique ? "UNIQUE " : string.Empty)}{(after.Clustered ? "CLUSTERED" : "NONCLUSTERED")} INDEX " +
                     $"{Q(Rename(table, before.Name, before.Columns, after.Columns, before.Unique))} ON {T(table)} ({List(after.Columns)})" +
                     (after.Condition is null ? string.Empty : " WHERE " + after.Condition));
         }
         // Named by the convention (P1.F10.2); adding a foreign key checks every row.
         foreach (var target in targets)
             foreach (var key in target.ForeignKeys)
-                context.Execute($"ALTER TABLE {T(target.Before.Name)} ADD CONSTRAINT {Q(SqlServerDialect.ConstraintName("fk", target.Before.Name, key.Columns))} " +
+                write($"ALTER TABLE {T(target.Before.Name)} ADD CONSTRAINT {Q(SqlServerDialect.ConstraintName("fk", target.Before.Name, key.Columns))} " +
                     $"FOREIGN KEY ({List(key.Columns)}) REFERENCES {T(key.ReferencedTable)} ({List(key.ReferencedColumns)})");
     }
 
@@ -196,6 +208,9 @@ internal static partial class SqlServerTenantSwitch
 
     internal sealed record Column(string Name, string Type, int Length, bool Nullable, string? Collation);
 
+    internal static void CheckNoRows(Action<string> write, string select, string message) =>
+        write($"IF EXISTS ({select}) THROW 51001, '{message}', 1");
+
     internal sealed class Context(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect, string kind)
     {
         public bool Exists(string table) => HasRow("SELECT OBJECT_ID(@t, N'U')", table);
@@ -204,12 +219,6 @@ internal static partial class SqlServerTenantSwitch
         {
             using var command = Command(sql, table);
             return command.ExecuteScalar() is not (null or DBNull);
-        }
-
-        public long Count(string sql)
-        {
-            using var command = Command(sql, null);
-            return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
         public void Execute(string sql)

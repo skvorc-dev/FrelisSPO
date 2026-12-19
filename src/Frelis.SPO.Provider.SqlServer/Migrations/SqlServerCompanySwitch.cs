@@ -47,19 +47,19 @@ internal static class SqlServerCompanySwitch
 
     /// <summary>Runs a company switch operation inside the caller's transaction.</summary>
     public static void Run(SqlConnection connection, SqlTransaction transaction, SpoMigrationOperation operation, SqlServerDialect dialect,
-        string? tablePrefix, SchemaModel? model)
+        string? tablePrefix, SchemaModel? model, Action<string>? write = null)
     {
         var prefix = tablePrefix ?? string.Empty;
         if (operation.Kind is SpoMigrationOperationKind.EnableCompanyMode or SpoMigrationOperationKind.DisableCompanyMode)
         {
-            RunCounterSwitch(connection, transaction, operation, dialect, prefix, model);
+            RunCounterSwitch(connection, transaction, operation, dialect, prefix, model, write);
             return;
         }
-        RunTableSwitch(connection, transaction, operation, dialect, prefix, model);
+        RunTableSwitch(connection, transaction, operation, dialect, prefix, model, write);
     }
 
     private static void RunTableSwitch(SqlConnection connection, SqlTransaction transaction, SpoMigrationOperation operation, SqlServerDialect dialect,
-        string prefix, SchemaModel? model)
+        string prefix, SchemaModel? model, Action<string>? write)
     {
         var mark = operation.Kind == SpoMigrationOperationKind.MarkCompanyOwned;
         var kind = operation.Kind.ToString();
@@ -122,14 +122,14 @@ internal static class SqlServerCompanySwitch
         var lengthChanges = adjustLengths
             ? FindLengthChanges(switched.Concat(others), columnsByTable, tenantColumn, shrink: mark, model)
             : [];
-        CheckLengthsBeforeDdl(context, dialect, lengthChanges, kind);
+        CheckLengthsBeforeDdl(context, dialect, lengthChanges, kind, write);
 
         var statements = BuildSwitchPlan(operation, switched, others, dialect, prefix, tenantColumn, ExternalIsOwned, sequenceTable, lengthChanges);
-        ExecuteAll(context, statements, kind);
+        ExecuteAll(context, statements, kind, write);
     }
 
     private static void RunCounterSwitch(SqlConnection connection, SqlTransaction transaction, SpoMigrationOperation operation, SqlServerDialect dialect,
-        string prefix, SchemaModel? model)
+        string prefix, SchemaModel? model, Action<string>? write)
     {
         var enable = operation.Kind == SpoMigrationOperationKind.EnableCompanyMode;
         var kind = operation.Kind.ToString();
@@ -152,12 +152,19 @@ internal static class SqlServerCompanySwitch
                 // Pre-DDL checks: series_key length on enable (SPO1150); no company-owned counters left on disable (SPO1152).
                 if (enable)
                 {
-                    if (context.HasRow($"SELECT TOP (1) 1 FROM {dialect.QuoteTable(sequence)} WHERE DATALENGTH({dialect.QuoteIdentifier(SequenceTable.Key)}) > {N(2 * target.SeriesKeyLength)}"))
+                    var tooLong = $"SELECT TOP (1) 1 FROM {dialect.QuoteTable(sequence)} WHERE DATALENGTH({dialect.QuoteIdentifier(SequenceTable.Key)}) > {N(2 * target.SeriesKeyLength)}";
+                    if (write is not null)
+                        CheckNoRows(write, tooLong, "A series key exceeds the company limit.");
+                    else if (context.HasRow(tooLong))
                         throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, Provider, kind, sequence, SequenceTable.Key);
                 }
-                else if (context.HasRow($"SELECT TOP (1) 1 FROM {dialect.QuoteTable(sequence)} WHERE {dialect.QuoteIdentifier(company)} <> {Literal(RowScope.NoCompany, sequence, company, operation.GuidFormat)}"))
+                else
                 {
-                    throw TenantSwitchPlan.NotConvertible(Provider, kind, sequence, company);
+                    var ownedCounters = $"SELECT TOP (1) 1 FROM {dialect.QuoteTable(sequence)} WHERE {dialect.QuoteIdentifier(company)} <> {Literal(RowScope.NoCompany, sequence, company, operation.GuidFormat)}";
+                    if (write is not null)
+                        CheckNoRows(write, ownedCounters, "Some counters still belong to a company.");
+                    else if (context.HasRow(ownedCounters))
+                        throw TenantSwitchPlan.NotConvertible(Provider, kind, sequence, company);
                 }
 
                 statements.AddRange(BuildCounterPlan(operation, table, dialect, tenantColumn, seriesKey.Collation));
@@ -183,12 +190,12 @@ internal static class SqlServerCompanySwitch
             var lengthChanges = FindLengthChanges(modelTables, columnsByTable, tenantColumn, shrink: enable, model);
             if (lengthChanges.Count > 0)
             {
-                CheckLengthsBeforeDdl(context, dialect, lengthChanges, kind);
+                CheckLengthsBeforeDdl(context, dialect, lengthChanges, kind, write);
                 statements.AddRange(BuildResizePlan(modelTables, lengthChanges, dialect, kind));
             }
         }
 
-        ExecuteAll(context, statements, kind);
+        ExecuteAll(context, statements, kind, write);
     }
 
     /// <summary>
@@ -260,15 +267,18 @@ internal static class SqlServerCompanySwitch
         return changes;
     }
 
-    private static void CheckLengthsBeforeDdl(Context context, SqlServerDialect dialect, IReadOnlyList<LengthChange> lengthChanges, string kind)
+    private static void CheckLengthsBeforeDdl(Context context, SqlServerDialect dialect, IReadOnlyList<LengthChange> lengthChanges,
+        string kind, Action<string>? write)
     {
         foreach (var (table, column, length) in lengthChanges)
         {
-            if (length < column.Length
-                && context.HasRow($"SELECT TOP (1) 1 FROM {dialect.QuoteTable(table)} WHERE DATALENGTH({dialect.QuoteIdentifier(column.Name)}) > {N(2 * length)}"))
-            {
+            if (length >= column.Length)
+                continue;
+            var tooLong = $"SELECT TOP (1) 1 FROM {dialect.QuoteTable(table)} WHERE DATALENGTH({dialect.QuoteIdentifier(column.Name)}) > {N(2 * length)}";
+            if (write is not null)
+                CheckNoRows(write, tooLong, "A key exceeds the company limit.");
+            else if (context.HasRow(tooLong))
                 throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, Provider, kind, table, column.Name);
-            }
         }
     }
 
@@ -692,13 +702,14 @@ internal static class SqlServerCompanySwitch
         statements.Add(new Statement($"DELETE FROM {T(table)} WHERE {filter} AND {Q(company)} <> {none}", table));
     }
 
-    private static void ExecuteAll(Context context, IReadOnlyList<Statement> statements, string kind)
+    private static void ExecuteAll(Context context, IReadOnlyList<Statement> statements, string kind, Action<string>? write)
     {
+        write ??= context.Execute;
         foreach (var statement in statements)
         {
             try
             {
-                context.Execute(statement.Sql);
+                write(statement.Sql);
             }
             catch (SqlException ex) when (statement.UniquePart is not null && ex.Number is DuplicateKeyInIndex or UniqueConstraintViolation)
             {

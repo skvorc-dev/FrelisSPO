@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Core.Migrations;
@@ -159,16 +158,17 @@ internal static class SqlServerMigrationExecutor
     };
 
     // SQL Server refuses DROP COLUMN on a column of an index or a key with an error that names internals; refusing first gives a code and a reason.
-    private static void RefuseKeyColumn(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect, string table, string column)
-    {
-        var sql =
+    internal const string KeyColumnSql =
             "SELECT 1 FROM sys.columns c WHERE c.object_id = OBJECT_ID(@t) AND c.name = @c AND (" +
             "EXISTS (SELECT 1 FROM sys.index_columns ic WHERE ic.object_id = c.object_id AND ic.column_id = c.column_id) " +
             "OR EXISTS (SELECT 1 FROM sys.foreign_key_columns k WHERE k.parent_object_id = c.object_id AND k.parent_column_id = c.column_id) " +
             "OR EXISTS (SELECT 1 FROM sys.foreign_key_columns k WHERE k.referenced_object_id = c.object_id AND k.referenced_column_id = c.column_id))";
+
+    private static void RefuseKeyColumn(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect, string table, string column)
+    {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = sql;
+        command.CommandText = KeyColumnSql;
         command.Parameters.Add(new SqlParameter("@t", System.Data.SqlDbType.NVarChar, 600) { Value = dialect.QuoteTable(table) });
         command.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 128) { Value = column });
         if (command.ExecuteScalar() is not (null or DBNull))
@@ -186,13 +186,11 @@ internal static class SqlServerMigrationExecutor
         {
             if (!IsParameterName(name))
                 throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.ValueNotRenderable, Provider, nameof(SpoMigrationOperationKind.Sql), null, name);
-            // Rewrites only the placeholders the caller named; the name is a validated identifier, so the pattern is exact.
-            sql = Regex.Replace(sql, "\\$" + Regex.Escape(name) + "(?![A-Za-z0-9_])", "@" + name);
             parameters.Add(new SqlParameter("@" + name, Converted(name, value)));
         }
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = sql;
+        command.CommandText = MigrationScriptParameters.ForServerCommand(sql, operation.Parameters.Keys, postgreSql: false);
         command.Parameters.AddRange(parameters.ToArray());
         command.ExecuteNonQuery();
     }

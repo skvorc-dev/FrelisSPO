@@ -7,4 +7,6 @@ public enum SpoSignInFailureReason
     None,
     /// <summary>The tenant's authenticator or recovery key could not be opened.</summary>
     KeyUnavailable,
+    /// <summary>A passkey was registered, but the account can no longer be given a session (for example it was locked or changed meanwhile).</summary>
+    SessionRefused,
 }

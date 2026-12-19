@@ -80,9 +80,9 @@ public interface ISpoSecurity
     Task<SpoPasskeyRequest> BeginRequiredPasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
         Task.FromException<SpoPasskeyRequest>(new NotSupportedException());
 
-    /// <summary>Completes registration in the tenant that issued the request. Success returns a context with the new security stamp.</summary>
-    Task<SpoSignInResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(new NotSupportedException());
+    /// <summary>Completes registration in the tenant that issued the request. The result reports the stored credential separately from the session: on success its sign-in carries a context with the new security stamp.</summary>
+    Task<SpoPasskeyRegistrationResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoPasskeyRegistrationResult>(new NotSupportedException());
 
     /// <summary>Starts a discoverable passkey sign-in for the tenant.</summary>
     /// <remarks>The source key is a stable opaque identifier supplied by the trusted host for request limiting.</remarks>
