@@ -400,6 +400,10 @@ Not sent yet, and refused the same way:
 - **The context comes from the server.** `Context` is built from the caller's identity: user, roles, the tenant in tenant mode and the companies
   in company mode. Your own context instance and its items do not travel, and the context always has a user. Items your hooks need are added on
   the server: see [Application items on the context](#application-items-on-the-context).
+- **In built-in security mode the identity carries the security stamp.** `SpoRemoteIdentity.SecurityStamp` is required and must equal the
+  user's current stamp, as sign-in returned it; the host writes the stamp of the sealed context into its token when it issues it after sign-in, and `MapIdentity` copies it back from the token. A missing stamp, or one from before a stamp rotation
+  (password change, sign-out everywhere, a role change), is refused with `SPO1207`. The one exception is the status-only outcome read of a locked user, which does not check the stamp (a lock
+  rotates it). External mode ignores it. See [Security](security.md#middle-tier).
 - **The server builds a new ObjectSpace for each request**, so query filters and field access are asked again on every request, not once per
   client ObjectSpace.
 

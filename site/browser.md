@@ -36,14 +36,14 @@ provider then links SQLite's native library into the app. The sample
 
 **What is checked** (in Chromium, trimmed builds, interpreted and AOT):
 
-- Create, commit, read by key, update, a LINQ filter and sort in SQL, and delete, with the async calls.
+- Create, commit, read by key, update, a LINQ filter, sort, named projection and second page in SQL, and delete, with the async calls.
 - Foreign keys are enforced: an insert that points at a missing row is refused.
 - A sync database call (`CommitChanges`, `GetObjectByKey`, enumerating a query) is refused with `SPO1091`, which names the async form,
   and writes nothing.
 - A database copied to the browser's private file system (OPFS) after closing it is restored and read after a page reload.
 - The Frelis SPO libraries give no trimming or AOT warnings.
 
-**Measured** (one Linux machine, headless Chrome, three fresh profiles each):
+**Startup measurements before the shared checksum check** (one Linux machine, headless Chrome, three fresh profiles each):
 
 | Build | Download (compressed) | Start to first render |
 |---|---:|---:|
@@ -61,4 +61,6 @@ Start with the interpreted build: it is smaller and starts faster.
 - **Async only:** the SQLite driver runs its async methods synchronously inside the browser, so a long query still blocks the page
   thread; keep the local database small.
 
-Browser checks are not part of CI yet.
+The public repository's **Platform smoke** workflow is configured to run trimmed interpreted and AOT builds in headless Chrome and
+compare their SQLite checksums with the same fixture used on Android. A separate step starts the sample server and runs the middle-tier browser
+round trip. Both platform checks are advisory while the public workflow records its first two successful runs.

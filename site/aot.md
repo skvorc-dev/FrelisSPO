@@ -1,0 +1,64 @@
+# Trimming and Native AOT
+
+<!-- spo-feature: trimming_aot -->
+Planned, not released yet
+
+## Verified package coverage
+
+| Packages | Linux x64 package smoke |
+| --- | --- |
+| Abstractions, Core, Hosting, SQLite provider | Full trimming and Native AOT. The SQLite model creates and upgrades its database, and saves and reloads data. |
+| PostgreSQL provider with Npgsql | Full trimming and Native AOT. Resolving the provider factory builds its data source locally. Live queries belong to the separate provider gate. |
+
+The Security package is not part of the smoke: its sign-in and role services still project query
+results into anonymous types, which the trimmer reports as unsafe, so trimming and Native AOT are
+not claimed for it. The smoke uses .NET 10 on `linux-x64`. The library projects above enable the trim and Native AOT
+analyzers. The live PostgreSQL and SQL Server suites run in the provider gate. Android, iOS,
+WebAssembly and additional runtime identifiers are tracked separately.
+
+## Android and WebAssembly smoke checks
+
+The public repository's **Platform smoke** workflow is configured to install and launch a trimmed Release APK in an Android x64
+emulator and run trimmed Blazor WebAssembly in headless Chrome with both interpreted and AOT builds. Both platforms run the
+same SQLite scenario and must report the checksum of its committed rows, projection and second page. Chrome also runs a remote ObjectSpace round trip against a loopback sample
+server. The checks are advisory until both have passed twice on the public workflow.
+
+To run the checks locally, install the `android` and `wasm-tools` workloads, start an Android x64 emulator and set `ANDROID_SERIAL`
+if ADB sees more than one device. Use the same `SPO_PLATFORMS_WORK` directory for the Android build and run.
+
+```bash
+export SPO_PLATFORMS_WORK="$(mktemp -d)"
+bash tests/PlatformSmoke/run.sh android-build
+bash tests/PlatformSmoke/run.sh android-run
+bash tests/PlatformSmoke/run.sh browser
+bash tests/PlatformSmoke/run.sh browser-remote
+```
+
+The separate middle-tier Android sample builds an AOT APK with `scripts/platforms/android-build.sh --aot`.
+
+## Run the Linux smoke test
+
+Run this script from the source worktree on Linux x64 with the .NET SDK selected by
+`global.json`, a native C toolchain and the zlib development files.
+
+```bash
+scripts/platforms/trim-smoke.sh
+```
+
+The script packs the libraries into a local NuGet feed, builds a package consumer with full trimming,
+and builds it again with Native AOT. Each executable creates a temporary SQLite database, applies an
+upgrade, and prints the checksum of its results. The script compares both results to the expected
+checksum and fails on publishing warnings. Read the output path printed by the script for its logs and
+executables. Set `SPO_TRIM_SMOKE_SCRATCH` to choose their parent directory.
+
+The smoke model saves and reloads a class hierarchy, runs a saving hook, follows an association, and
+reads a database view. Its queries page a filter parsed from text and exercise generated and
+metadata-bound projections and a grouped result. It also reads a protected field and a database-backed
+file, and checks a permission against a code-defined role.
+
+See the platform prerequisites and publishing options in the [.NET Native AOT guide](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/).
+
+The C# compiler can emit `IL2026` at publication for expression trees that construct an anonymous
+type or use a property initializer. The smoke keeps the generated and application accessors reachable
+for those shapes and scopes the linker annotations to the methods that declare them. A selector that
+calls a named result constructor is also available for application queries.

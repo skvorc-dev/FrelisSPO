@@ -4,6 +4,7 @@ using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Provider.SQLite;
+using Frelis.SPO.Tests.PlatformSmoke;
 using Microsoft.Data.Sqlite;
 using Microsoft.JSInterop;
 
@@ -11,7 +12,6 @@ namespace Frelis.SPO.Samples.BrowserSqlite;
 
 internal static class SqliteChecks
 {
-    private const string AsyncMemory = "Data Source=spo-async;Mode=Memory;Cache=Shared;Pooling=False";
     private const string SyncMemory = "Data Source=spo-sync;Mode=Memory;Cache=Shared;Pooling=False";
     private const string SnapshotLabel = "Saved in OPFS";
 
@@ -46,33 +46,17 @@ internal static class SqliteChecks
         }
     }
 
-    internal static async Task VerifyAsync()
+    internal static async Task<string> VerifyAsync()
     {
-        var model = BuildModel();
-        await using var anchor = model.OpenObjectSpace(AsyncMemory);
-        Seed(anchor);
-        await anchor.CommitChangesAsync();
-
-        await using (var update = model.OpenObjectSpace(AsyncMemory))
+        var path = Path.Combine(Path.GetTempPath(), $"spo-browser-smoke-{Guid.NewGuid():N}.db");
+        try
         {
-            var first = await update.GetObjectByKeyAsync<BrowserRow>(1)
-                ?? throw new InvalidOperationException("Async key lookup missed the committed row.");
-            Require(first.Label == "First" && first.Rank == 1, "Async key lookup returned the wrong values.");
-            first.Rank = 3;
-            await update.CommitChangesAsync();
+            return await SqliteSmoke.RunAsync(path);
         }
-
-        await using (var read = model.OpenObjectSpace(AsyncMemory))
+        finally
         {
-            var rows = await ActiveRows(read).ToListAsync();
-            VerifyOrder(rows);
-            read.Delete(rows[0]);
-            await read.CommitChangesAsync();
+            File.Delete(path);
         }
-
-        await using var verify = model.OpenObjectSpace(AsyncMemory);
-        Require(await verify.GetObjectByKeyAsync<BrowserRow>(1) is null, "Async delete left the row in SQLite.");
-        VerifyRemaining(await verify.Query<BrowserRow>().OrderBy(row => row.Id).ToListAsync());
     }
 
     internal static async Task<string> VerifySyncBrowserGuardsAsync()
@@ -156,13 +140,6 @@ internal static class SqliteChecks
 
     private static IQueryable<BrowserRow> ActiveRows(ISpoObjectSpace space) =>
         space.Query<BrowserRow>().Where(row => row.Rank >= 2).OrderByDescending(row => row.Rank);
-
-    private static void VerifyOrder(IReadOnlyList<BrowserRow> rows) =>
-        Require(rows.Count == 2 && rows[0] is { Id: 1, Rank: 3 } && rows[1] is { Id: 2, Rank: 2 },
-            "The committed update, LINQ filter or sort returned the wrong rows.");
-
-    private static void VerifyRemaining(IReadOnlyList<BrowserRow> rows) =>
-        Require(rows.Count == 2 && rows[0].Id == 2 && rows[1].Id == 3, "The remaining rows did not match the database.");
 
     private static void Require(bool condition, string message)
     {

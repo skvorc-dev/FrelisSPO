@@ -266,6 +266,7 @@ internal static class Program
             var savedCompactName = SpoFilter.FromJson<Customer>(byCompactName.ToJson());
             Console.WriteLine($"Saved    {summary.Query<Customer>().Where(savedCompactName).Single().Name}");
             var count = summary.Evaluate<Customer, int>(matching, q => q.Count());
+            // This expression's generated factory constructs CustomerLine without runtime expression compilation.
             var lines = summary.Query<Customer>().OrderBy(c => c.Name).Select(c => new CustomerLine(c.Name, c.Credit)).ToList();
             Console.WriteLine($"First    {first.Name}, the first Gold customer by name");
             Console.WriteLine($"Count    {count} visible customers match the filter");
@@ -308,11 +309,17 @@ internal static class Program
             Console.WriteLine($"Totals   {string.Join(", ", totals.Select(row => $"{row.Name}: {row.Total}"))}");
         }
 
-        // A reference loads on first access; Include loads it ahead, in the same statement as the order.
+        // Include loads customers in a keyed batch. The page plan can be reused with a new minimum.
         using (var reference = OpenSpace(model, spaceConnectionString))
         {
-            var order = reference.Query<Order>().Include(o => o.Customer).Single(o => o.Number == 3);
-            Console.WriteLine($"Include  order {order.Number} belongs to {order.Customer!.Name}");
+            foreach (var minimum in new[] { 2, 3 })
+            {
+                var filter = SpoFilter.Parse<Order>("Number ge ?", [minimum]);
+                var page = reference.Query<Order>().Include(o => o.Customer).Where(filter)
+                    .OrderBy(o => o.Customer!.Name).ThenBy(o => o.Number).ToPage(1, 5);
+                foreach (var order in page.Items)
+                    Console.WriteLine($"Include  order {order.Number} belongs to {order.Customer!.Name}");
+            }
         }
 
         // A collection loads on first access too; Load fills it ahead with one statement, and it keeps that content until it is loaded again.

@@ -94,7 +94,7 @@ var context = security.CreateContext(new SpoExternalIdentity
 - **Trust boundary**: `CreateContext` trusts the `UserId`, `TenantId`, `Roles`, `CompanyRoles`, and `AllowedCompanyIds` passed by the
   application. Verifying tokens, rotating sessions, and revoking access are the application's responsibility.
 
-### Built-in mode (default, without sign-in yet)
+### Built-in mode (default)
 
 Omit `o.ExternalIdentity()` to store users (`SpoUser`), per-company role assignments (`SpoUserRole`), and company memberships
 (`SpoUserCompany`) in the database:
@@ -110,6 +110,45 @@ context = context.WithCompany(companyA);
   stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
 - **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
   sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
+
+#### What is built, and what the host still does
+
+Built since `0.1.0-alpha.6`: users, roles and company memberships in the database; their administration; password, external, second-factor,
+authenticator, recovery-code and passkey sign-in; security stamps and `CreateContextAsync`. Since `0.1.0-alpha.7`: the ASP.NET Core middleware in built-in mode (below) and the middle tier's
+stamp check. Not built yet:
+
+- **Screens.** There are no built-in sign-in or user administration screens; the package provides the services, the host the UI.
+
+### ASP.NET Core in built-in mode
+
+`Frelis.SPO.Security.AspNetCore` also hands a built-in user to the request. Configure `BuiltInIdentity` instead of `ExternalIdentity`
+(configuring both, or neither, throws at `AddSpoAuthentication`), and place `UseSpoAuthentication()` after `UseAuthentication()`:
+
+```csharp
+services.AddSpoAuthentication(o =>
+{
+    o.BuiltInIdentity(SpoBuiltInIdentity.FromPrincipal);   // or your own map from the principal
+    o.SelectCompany(http => Guid.TryParse(http.Request.Headers["X-Company"], out var id) ? id : null);
+});
+```
+
+On every request the middleware calls `CreateContextAsync(tenantId, userKey, securityStamp, ...)` with the mapped `SpoBuiltInIdentity`, like
+ASP.NET Core Identity's security stamp validation does for its cookie. The call re-checks the user and is cheap and cached, so deactivating or
+locking a user, or anything that rotates the stamp, ends the session on its next request.
+
+| Outcome | Status |
+|---------|--------|
+| The map returns `null` (no usable identity) | 401 |
+| Unknown, inactive or locked user, stale stamp, refused tenant (`SPO1298`, `SpoSecurityException`, `SpoSecurityContextExpiredException`) | 401 |
+| A company the user does not belong to (`SelectCompany`, `SelectActiveCompanies`) | 403 |
+
+The next delegate never runs after a refusal. A 401 lets the host's cookie scheme challenge or sign out. Without `SelectCompany` no company
+is selected; the middleware does not guess one for a built-in user. External mode keeps answering 403 for every refusal.
+
+`SpoSecurityContext.SecurityStamp` is the stamp read when the context was issued (null for an external identity). The host puts it into its
+protected cookie with `SpoBuiltInIdentity.FromContext(context)!.ToClaims()`; see
+[built-in sign-in](sign-in.md#token-or-cookie-issuance-belongs-to-the-host). It is not a credential on its own, but keep it out of logs and URLs.
+Sign-in endpoints, cookie issuance and request limits stay the host's.
 
 ### Sealed contexts (`SPO1295`)
 
@@ -196,6 +235,10 @@ When a served model has `UseSecurity`:
   - **External mode**: seals the mapped `UserId`, `TenantId`, `Roles`, and `AllowedCompanyIds` for the requested companies.
   - **Built-in mode**: parses `UserId` as `Guid`, verifies the active `SpoUser`, ignores mapped role names in favor of stored assignments,
     and intersects `AllowedCompanyIds` with `spo_user_company` (refusing unknown/inactive users with `SPO1207`).
+    It also compares `SpoRemoteIdentity.SecurityStamp` with the user's current stamp in constant time. A missing or stale stamp is refused
+    with `SPO1207`, so a token issued before a password change, a sign-out everywhere or a role change stops working at the next request.
+    `MapIdentity` must copy the stamp from the token: when the host issues its token after sign-in, it writes the stamp of the sealed context (`context.SecurityStamp`) into the token, and `MapIdentity` copies it back into `SpoRemoteIdentity.SecurityStamp`; the status-only outcome read of
+    a locked user does not check it, because an administrator lock rotates the stamp itself. In external mode the stamp is ignored.
 - Starting a middle-tier host whose served model has `UseSecurity` without a registered security service fails closed at startup with
   `SpoMiddleTierException` (`SPO1370`).
 - Remote clients can request a UI permission hint via `await factory.GetPermissionsAsync(companyIds, ct)` (`POST /v1/permissions`). See
