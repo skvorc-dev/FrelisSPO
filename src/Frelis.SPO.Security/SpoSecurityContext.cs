@@ -50,6 +50,14 @@ public sealed class SpoSecurityContext : ISpoExecutionContext, ISpoApplicationIt
     /// <summary>The user's key, for a built-in user; null for an external identity, which has no user table and no id columns.</summary>
     public Guid? UserKey => Handle.UserKey;
 
+    /// <summary>The user's security stamp as it was when this context was issued; null for an external identity, which has no stamp.</summary>
+    /// <remarks>
+    /// The host puts it into its protected cookie or signed token, so that later requests can be re-validated with
+    /// <see cref="ISpoSecurity.CreateContextAsync"/>, like the stamp claim of ASP.NET Core Identity. It is not a credential on its own, but keep
+    /// it out of logs and URLs.
+    /// </remarks>
+    public Guid? SecurityStamp => Handle.Stamp;
+
     /// <inheritdoc />
     /// <remarks>An external identity's names as supplied (ordinal), those of the current company when the identity carries roles per company; empty for a built-in user.</remarks>
     public IReadOnlySet<string> Roles => Handle.ExternalRolesFor(CurrentCompanyId);

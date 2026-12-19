@@ -8,7 +8,8 @@ using Frelis.SPO.Provider.SqlServer.Sql;
 namespace Frelis.SPO.Provider.SqlServer.Schema;
 
 /// <summary>A column as the catalog describes it, with its type in the text form the dialect renders in DDL.</summary>
-internal sealed record SqlServerActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition, string? DefaultExpression = null);
+internal sealed record SqlServerActualColumn(string Name, string Type, bool NotNull, bool HasDefault, int KeyPosition, string? DefaultExpression = null,
+    bool IsIdentity = false);
 
 /// <summary>
 /// Compares a table of the model with what the catalog says about it (card P1.F12.5). Nothing here talks to the database, so every
@@ -58,6 +59,8 @@ internal static class SqlServerSchemaCheck
             {
                 AcceptedColumnTypes.Check(ExistingColumnProvider.SqlServer, table, column, ExpectedType(table, column), found.Type,
                     found.NotNull == !column.IsNullable, differences, bindings);
+                if (column.IsGenerated && !found.IsIdentity)
+                    differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.KeyDiffers, table.Name, column.Name));
                 if (mode == SpoSchemaMode.CheckOnly && trace is not null)
                     ColumnDefaultSql.WarnIfDifferent(table, column, found.DefaultExpression, trace);
             }

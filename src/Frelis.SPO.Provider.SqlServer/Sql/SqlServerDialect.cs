@@ -440,6 +440,11 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     public bool BulkReturningBeforeWhere => true;
 
+    internal const string InsertedIdentity = "spo_inserted_identity";
+
+    public string InsertReturning(IReadOnlyList<SchemaColumn> generated) =>
+        $"; SELECT CONVERT({ColumnType(generated.Single())}, SCOPE_IDENTITY()) AS {QuoteIdentifier(InsertedIdentity)}";
+
     public string LockHint(Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode mode, bool noWait) => mode switch
     {
         Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode.Exclusive => noWait ? " WITH (UPDLOCK, ROWLOCK, NOWAIT)" : " WITH (UPDLOCK, ROWLOCK)",
@@ -559,6 +564,8 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
             sql.Append(QuoteIdentifier(column.Name)).Append(' ').Append(ColumnType(column, textLength(column)));
             if (SqlServerIndexSizes.IsText(column))
                 sql.Append(" COLLATE ").Append(SqlServerCollations.Of(column));
+            if (column.IsGenerated)
+                sql.Append(" IDENTITY(1,1)");
             sql.Append(column.IsNullable ? " NULL" : " NOT NULL");
             if (column.DefaultExpression is { } expression)
                 sql.Append(" CONSTRAINT ").Append(QuoteIdentifier(ConstraintName("df", table.Name, [column.Name])))
@@ -667,12 +674,16 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     internal string DescribeTablesWithDefaults(string namesMarker) =>
         DescribeTablesCore($"t.name IN ({SqlServerCatalogNames.Read(namesMarker)})", readDefaults: true);
 
-    private string DescribeTablesCore(string tableFilter, bool readDefaults = false) =>
+    internal string DescribeTablesWithIdentity(string namesMarker, bool readDefaults) =>
+        DescribeTablesCore($"t.name IN ({SqlServerCatalogNames.Read(namesMarker)})", readDefaults, readIdentity: true);
+
+    private string DescribeTablesCore(string tableFilter, bool readDefaults = false, bool readIdentity = false) =>
         "SELECT t.name, c.name, ty.name, CAST(c.max_length AS int), CAST(c.precision AS int), CAST(c.scale AS int), c.collation_name, " +
         "CAST(c.is_nullable AS int), CASE WHEN c.default_object_id <> 0 OR c.is_identity = 1 OR c.is_computed = 1 THEN 1 ELSE 0 END, " +
         "ISNULL((SELECT CAST(ic.key_ordinal AS int) FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id " +
         "WHERE i.object_id = t.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id), 0) " +
         (readDefaults ? ", OBJECT_DEFINITION(c.default_object_id) " : "") +
+        (readIdentity ? ", CAST(c.is_identity AS int) " : "") +
         "FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
         $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND {tableFilter}";
 

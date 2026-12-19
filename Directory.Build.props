@@ -30,8 +30,8 @@
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 
-  <!-- Package smoke apps consume packed dependencies with their own versions and restore policy. -->
-  <ItemGroup Condition="!$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests/PackageSmoke')) and !$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests\PackageSmoke'))">
+  <!-- Package smoke and trim smoke apps consume packed dependencies with their own versions and restore policy. -->
+  <ItemGroup Condition="!$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests/PackageSmoke')) and !$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests\PackageSmoke')) and !$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests/TrimSmoke')) and !$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests\TrimSmoke'))">
     <PackageReference Include="Roslynator.Analyzers" PrivateAssets="all" IncludeAssets="analyzers" />
     <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" IncludeAssets="analyzers" />
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)analyzers.globalconfig" />

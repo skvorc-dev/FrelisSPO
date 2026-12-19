@@ -1,0 +1,4 @@
+{"version":1,"records":[
+{"kind":"entity","id":"e3a9ba05-2357-4ab8-a970-15b338dbc62a","class":"Spo.Starter_App.Note","assembly":"Spo.Starter-App","status":"active","created":null},
+{"kind":"field","owner":"Spo.Starter_App.Note","root":"Spo.Starter_App.Note","rootAssembly":"Spo.Starter-App","number":1,"name":"Text","status":"active","retired":null}
+]}
