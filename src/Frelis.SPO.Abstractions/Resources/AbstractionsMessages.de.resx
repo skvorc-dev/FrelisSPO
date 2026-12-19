@@ -520,4 +520,8 @@
   <data name="ViewKeyTextInvalid" xml:space="preserve">
     <value>Der Schlüsseltext der gruppierten Sicht ist ungültig oder entspricht nicht den angeforderten Teiltypen (SPO1505).</value>
   </data>
+  <data name="MigrationScriptUnavailable" xml:space="preserve">
+    <value>Das Migrationsskript kann nicht erstellt werden, da für diese Schritte kein Skript für den konfigurierten Anbieter vorliegt: {0}.</value>
+    <comment>Error codes: SPO1646</comment>
+  </data>
 </root>

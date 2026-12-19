@@ -8,7 +8,7 @@ namespace Frelis.SPO.Provider.SQLite.Migrations;
 /// <summary>Reuses the catalog-based SQLite rebuild to add or change a declared default.</summary>
 internal static class SqliteDefaultMigration
 {
-    internal static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string table)
+    internal static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string table, Action<string>? write = null)
     {
         var column = operation.Column!;
         var kind = operation.Kind.ToString();
@@ -19,7 +19,7 @@ internal static class SqliteDefaultMigration
                 "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND tbl_name = $t LIMIT 1", table) is not null)
             throw SqliteTenantSwitch.NotConvertible(kind, table, column.Name);
 
-        var catalog = SqliteTenantSwitch.Read(connection, transaction, table, kind);
+        var catalog = SqliteTenantSwitch.Read(connection, transaction, table, kind, allowGeneratedKey: true);
         var index = catalog.Columns.FindIndex(c => SqliteTenantSwitch.Same(c.Name, column.Name));
         if (adding == (index >= 0))
             throw SqliteTenantSwitch.NotConvertible(kind, table, column.Name);
@@ -45,13 +45,14 @@ internal static class SqliteDefaultMigration
         foreach (var key in catalog.ForeignKeys)
         {
             var target = key.Referenced.Any(string.IsNullOrEmpty)
-                ? SqliteTenantSwitch.Read(connection, transaction, key.Table, kind).PrimaryKey.ToArray() : key.Referenced.ToArray();
+                ? SqliteTenantSwitch.Read(connection, transaction, key.Table, kind, allowGeneratedKey: true).PrimaryKey.ToArray() : key.Referenced.ToArray();
             foreignKeys.Add((key.Columns.ToArray(), key.Table, target));
         }
         var targetTable = new SqliteTenantSwitch.Target(table, definitions, catalog.PrimaryKey, foreignKeys,
             catalog.Uniques.ConvertAll(static columns => columns.ToArray()),
-            catalog.Indexes.ConvertAll(ix => SqliteTenantSwitch.CreateIndex(ix.Name, table, ix.Columns, ix.Unique, ix.Condition)), into, select);
-        SqliteTenantSwitch.Rebuild(connection, transaction, [table], [targetTable], "spo_tmp_default_", kind);
+            catalog.Indexes.ConvertAll(ix => SqliteTenantSwitch.CreateIndex(ix.Name, table, ix.Columns, ix.Unique, ix.Condition)), into, select)
+        { GeneratedKey = catalog.GeneratedKey, Sequence = catalog.Sequence };
+        SqliteTenantSwitch.Rebuild(connection, transaction, [table], [targetTable], "spo_tmp_default_", kind, write);
     }
 
     private static string Definition(SqliteTenantSwitch.CatalogColumn column, string table, string kind)

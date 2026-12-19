@@ -3,7 +3,7 @@ using Frelis.SPO.Abstractions.Query;
 namespace Frelis.SPO.Core.Query;
 
 /// <summary>
-/// The translation of one simple query shape (card P1.F6b.3): the query as the first execution built it, with the places its values go.
+/// The translation of a query shape, holding only metadata and the places where a call binds its own values.
 /// </summary>
 /// <remarks>
 /// Immutable. <see cref="Build"/> makes the query of one execution from this execution's values: the filter values go through the same
@@ -16,16 +16,17 @@ internal sealed class QueryPlan
     private readonly FindPlan? filters;
     private readonly string paging;
 
-    public QueryPlan(SpoQuery template, QueryTerminal terminal, bool readOnly, bool includeDeleted, List<FindSlot> slots, string paging, SpoRenderSlot render)
+    public QueryPlan(SpoQuery template, QueryTerminal terminal, bool readOnly, bool includeDeleted, FindPlan? filters, string paging, IReadOnlyList<IncludeNode> includes, SpoRenderSlot render)
     {
         // Every query built from the plan carries the slot, so the first rendering makes the SQL template the later ones bind (card P1.F6.15).
-        this.template = template with { Render = render };
+        this.template = template with { Where = null, Skip = null, Take = null, Render = render };
         Render = render;
         Terminal = terminal;
         ReadOnly = readOnly;
         IncludeDeleted = includeDeleted;
         this.paging = paging;
-        filters = template.Where is null ? null : new FindPlan(template.Where, slots);
+        this.filters = filters;
+        Includes = includes;
     }
 
     public QueryTerminal Terminal { get; }
@@ -36,6 +37,8 @@ internal sealed class QueryPlan
     public bool ReadOnly { get; }
 
     public bool IncludeDeleted { get; }
+
+    public IReadOnlyList<IncludeNode> Includes { get; }
 
     /// <summary>The query for one execution.</summary>
     /// <param name="values">The filter values in the order the translator reads them.</param>
@@ -59,16 +62,45 @@ internal sealed class QueryPlan
     }
 
     /// <summary>Whether a cold translation made the same query and flags as <see cref="Build"/> did for the same execution (verify mode).</summary>
-    public bool SameAs(SpoQuery built, SpoQuery cold, QueryTerminal terminal, bool readOnly, bool includeDeleted) =>
+    public bool SameAs(SpoQuery built, SpoQuery cold, QueryTerminal terminal, bool readOnly, bool includeDeleted, IReadOnlyList<IncludeNode> includes) =>
         terminal == Terminal && readOnly == ReadOnly && includeDeleted == IncludeDeleted
         && PredicateEquality.Same(built.Where, cold.Where) && built.Skip == cold.Skip && built.Take == cold.Take && ReferenceEquals(built.Table, cold.Table)
         && built.OrderBy.SequenceEqual(cold.OrderBy) && built.Columns is null && cold.Columns is null && built.Join is null && cold.Join is null
-        && built.Grouping is null && cold.Grouping is null;
+        && built.Grouping is null && cold.Grouping is null
+        && built.Alias == cold.Alias && PredicateEquality.SameReferences(built.References, cold.References)
+        && SameIncludes(Includes, includes);
+
+    private static bool SameIncludes(IReadOnlyList<IncludeNode> a, IReadOnlyList<IncludeNode> b)
+    {
+        if (a.Count != b.Count)
+            return false;
+        for (var i = 0; i < a.Count; i++)
+            if (!ReferenceEquals(a[i].OwnerInfo, b[i].OwnerInfo) || !ReferenceEquals(a[i].TargetInfo, b[i].TargetInfo)
+                || a[i].Association != b[i].Association || !SameIncludes(a[i].Children, b[i].Children))
+                return false;
+        return true;
+    }
 }
 
 /// <summary>Structural equality of translated predicates for verify mode: records compare by value, but a <c>byte[]</c> value by content.</summary>
 internal static class PredicateEquality
 {
+    internal static bool SameReferences(IReadOnlyList<SpoReferenceJoin>? a, IReadOnlyList<SpoReferenceJoin>? b)
+    {
+        if ((a?.Count ?? 0) != (b?.Count ?? 0))
+            return false;
+        for (var i = 0; i < (a?.Count ?? 0); i++)
+        {
+            var left = a![i];
+            var right = b![i];
+            if (left.Path != right.Path || left.Parent != right.Parent || left.ParentColumn != right.ParentColumn
+                || !ReferenceEquals(left.Table, right.Table) || left.Column != right.Column || left.Scoped != right.Scoped
+                || !ReferenceEquals(left.HierarchyTarget, right.HierarchyTarget) || !Same(left.On, right.On))
+                return false;
+        }
+        return true;
+    }
+
     public static bool Same(SpoPredicate? a, SpoPredicate? b) => (a, b) switch
     {
         (null, null) => true,

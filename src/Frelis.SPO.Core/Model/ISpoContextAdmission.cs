@@ -50,13 +50,13 @@ internal interface ISpoContextAdmission
     /// <summary>
     /// Seals a remote identity mapped by the middle tier (card P1.F14.15): external mode seals the mapped identity directly;
     /// built-in mode looks up the active user by key, ignores mapped roles, intersects allowed companies with the user's
-    /// company assignments, and seals a context.
+    /// company assignments, and seals a context. Built-in mode refuses a missing or stale <paramref name="securityStamp"/>; external mode ignores it.
     /// </summary>
     ValueTask<SpoRemoteSealResult> SealRemoteAsync(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
         IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
-        CancellationToken cancellationToken) => ValueTask.FromResult(default(SpoRemoteSealResult));
+        Guid? securityStamp, CancellationToken cancellationToken) => ValueTask.FromResult(default(SpoRemoteSealResult));
 
-    /// <summary>Permits only a durable outcome status lookup (no rows) by an active identity that is administrator-locked or under a running temporary password lock. No execution context is issued.</summary>
+    /// <summary>Permits only a durable outcome status lookup (no rows) by an active identity that is administrator-locked or under a running temporary password lock. No execution context is issued. It does not check the security stamp: an administrator lock rotates the stamp, so the locked user's own token is stale by design.</summary>
     ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 }
 

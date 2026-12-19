@@ -80,4 +80,7 @@ public enum SpoMigrationOperationKind
 
     /// <summary>Changes or removes a column's default for future inserts. Experimental (D-64).</summary>
     ChangeColumnDefault,
+
+    /// <summary>Switches generation of an existing primary-key column while preserving its values.</summary>
+    ChangeGeneratedKey,
 }

@@ -37,6 +37,13 @@ public enum SpoTraceEvent
     /// <summary>A stored rule cannot be read and grants nothing (card P1.F14.4); the message names the reason, the table and the role, never a value of the rule (<see cref="ISpoTrace.Message"/>).</summary>
     SecurityRuleBroken = 2201,
 
+    /// <summary>
+    /// A security change sink or another after-commit hook threw after a credential or security change was committed (CR-23). The change is durable and is not
+    /// retried or undone; the call that made it still returns its committed result. The message names the number of failures and their exception types,
+    /// never a message or a value (<see cref="ISpoTrace.Message"/>).
+    /// </summary>
+    SecurityChangeSinkFailed = 2202,
+
     /// <summary>The root keys of the tenants are stored in the database without a server key, so a copy of the database reveals the data they protect (card P1.F16.3c); said once at every start, with no tenant or key in the message (<see cref="ISpoTrace.Message"/>).</summary>
     TenantKeysUnprotected = 2300,
 

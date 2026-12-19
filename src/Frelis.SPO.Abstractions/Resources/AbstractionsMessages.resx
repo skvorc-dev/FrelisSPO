@@ -520,4 +520,8 @@
   <data name="ViewKeyTextInvalid" xml:space="preserve">
     <value>The grouped view key text is malformed or does not match the requested part types (SPO1505).</value>
   </data>
+  <data name="MigrationScriptUnavailable" xml:space="preserve">
+    <value>The migration script cannot be generated because these steps have no script for the configured provider: {0}.</value>
+    <comment>Error codes: SPO1646</comment>
+  </data>
 </root>

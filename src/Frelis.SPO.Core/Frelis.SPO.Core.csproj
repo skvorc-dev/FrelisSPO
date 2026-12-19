@@ -1,10 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <!-- The middle-tier client references Core and is published trimmed and native AOT (card P1.F26.13), so Core is checked here (P1.F26.16). -->
-    <IsTrimmable>true</IsTrimmable>
-    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Frelis SPO core: model activation, the query translator and the ObjectSpace. Includes the source generator as an analyzer. In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>

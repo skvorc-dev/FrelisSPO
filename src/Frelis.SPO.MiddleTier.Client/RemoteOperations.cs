@@ -172,9 +172,20 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
         return await OutcomeCoreAsync(async, requestId, token, cancellationToken).ConfigureAwait(false);
     }
 
-    private ValueTask<SpoRemoteOutcome> OutcomeCoreAsync(bool async, Guid requestId, string? token, CancellationToken cancellationToken) =>
-        CallAsync(async, SpoWireProtocol.OutcomeRoute, SpoGuid.NewVersion7(), new SpoRemoteOutcomeRequest { RequestId = requestId },
-            SpoWireJsonContext.Default.SpoRemoteOutcomeRequest, SpoWireJsonContext.Default.SpoRemoteOutcome, token, cancellationToken);
+    private async ValueTask<SpoRemoteOutcome> OutcomeCoreAsync(bool async, Guid requestId, string? token, CancellationToken cancellationToken)
+    {
+        var outcome = await CallAsync(async, SpoWireProtocol.OutcomeRoute, SpoGuid.NewVersion7(), new SpoRemoteOutcomeRequest { RequestId = requestId },
+            SpoWireJsonContext.Default.SpoRemoteOutcomeRequest, SpoWireJsonContext.Default.SpoRemoteOutcome, token, cancellationToken).ConfigureAwait(false);
+        // A status-only receipt is how the server answers a locked caller (it is not told apart from any other status-only answer). It carries no
+        // security version, so it cannot invalidate the snapshot itself: fail closed and treat it as "no session", as a 403 does. For an unlocked
+        // caller this costs one refetch of the session items and permissions.
+        if (outcome.Entries is null)
+        {
+            cache.Clear();
+            permissions.Clear();
+        }
+        return outcome;
+    }
 
     // A cancelled call, a client failure or a server's definite answer is not a lost answer; a broken connection, a cut answer, a timeout (ours
     // or the server's SPO1214), the server's uncertain commit (SPO1014) or a gateway's non-protocol 5xx is.

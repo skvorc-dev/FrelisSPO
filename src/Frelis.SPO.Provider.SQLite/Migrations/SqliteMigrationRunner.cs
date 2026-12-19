@@ -16,7 +16,7 @@ namespace Frelis.SPO.Provider.SQLite.Migrations;
 /// The lock is the database write lock of <c>BEGIN IMMEDIATE</c>; a second process waits for the busy timeout and then fails with SPO1057.
 /// The history is read after the lock is held, so a process that waited finds nothing pending. Any failure rolls back the whole upgrade.
 /// </remarks>
-internal static class SqliteMigrationRunner
+internal static partial class SqliteMigrationRunner
 {
     /// <summary>
     /// Test seam (card P1.F9.10): when a test sets it in its async flow, the upgrade calls it after every statement it runs, after every
@@ -40,18 +40,12 @@ internal static class SqliteMigrationRunner
             if (existing.Count == 0)
             {
                 SqliteSchemaInitializer.CheckExistingViews(connection, transaction, model, dialect);
-                foreach (var table in model.Tables)
+                foreach (var (sql, point) in InstallStatements(model))
                 {
-                    SqliteSchemaInitializer.Execute(connection, transaction, dialect.RenderCreateTable(table));
-                    interrupt?.Invoke(connection, "create:" + table.Name);
-                    foreach (var index in dialect.RenderCreateIndexes(table))
-                    {
-                        SqliteSchemaInitializer.Execute(connection, transaction, index);
-                        interrupt?.Invoke(connection, "index:" + table.Name);
-                    }
+                    SqliteSchemaInitializer.Execute(connection, transaction, sql);
+                    if (point is not null)
+                        interrupt?.Invoke(connection, point);
                 }
-                foreach (var view in model.Views)
-                    SqliteSchemaInitializer.Execute(connection, transaction, dialect.CreateView(view.Name, view.Select));
                 SqliteSchemaInitializer.Execute(connection, transaction, dialect.RenderCreateTable(history.Table));
                 foreach (var record in history.InstallRecords())
                     SqliteSchemaInitializer.InsertHistoryRow(connection, transaction, history, record, dialect);

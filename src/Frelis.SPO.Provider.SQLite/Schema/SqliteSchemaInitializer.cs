@@ -201,7 +201,7 @@ internal static class SqliteSchemaInitializer
             (0, false) => dialect.DescribeTable(marker),
             (0, true) => $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, 0, dflt_value FROM pragma_table_info({marker})",
             (_, false) => $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, hidden FROM pragma_table_xinfo({marker}) WHERE hidden <> 1",
-            _ => $"SELECT name, type, \"notnull\", dflt_value IS NOT NULL, pk, hidden, dflt_value FROM pragma_table_xinfo({marker}) WHERE hidden <> 1",
+            _ => SqliteDialect.DescribeCatalogColumns(marker),
         };
         command.Parameters.AddWithValue(marker, table);
         using var reader = command.ExecuteReader();
@@ -326,15 +326,25 @@ internal static class SqliteSchemaInitializer
         return keys.ConvertAll(static k => new ActualForeignKey(k.Columns, k.Table, k.Referenced));
     }
 
-    internal static HashSet<string> TableNames(SqliteConnection connection, SqliteTransaction transaction, ISqlDialect dialect)
+    internal static HashSet<string> TableNames(SqliteConnection connection, SqliteTransaction transaction, ISqlDialect dialect,
+        SpoTraceScope? trace = null)
     {
         var names = new HashSet<string>(dialect.NameComparer);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = dialect.ListTables();
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-            names.Add(reader.GetString(0));
+        var traced = trace?.StartSchema(command);
+        try
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                names.Add(reader.GetString(0));
+            traced?.Finish(names.Count);
+        }
+        catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
+        {
+            throw;
+        }
         return names;
     }
 

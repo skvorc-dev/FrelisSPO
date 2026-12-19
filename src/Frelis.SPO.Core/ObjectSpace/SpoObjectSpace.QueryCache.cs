@@ -5,11 +5,9 @@ using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
-// The translation cache for simple queries, FindObject and SpoFilter plans (cards P1.F6b.3, P1.F6.5, D-118 (2)): the second execution of a shape takes the
-// plan of the first, with its own values, and translates nothing. The plans live in the Queries partition of the layer's statement cache.
+// Entity queries and FindObject share the layer's Queries partition. On each call the current operands bind to the plan and the current row scope is applied.
 internal sealed partial class SpoObjectSpace
 {
-    private static readonly IReadOnlyList<IncludeNode> NoIncludes = [];
     private static readonly IReadOnlyList<string> NoIgnoredFilters = [];
 
     // The key of a plan: the kind and the shape text, then the entity, dialect and scope's shape; never a value. False when it cannot be keyed safely.
@@ -30,10 +28,10 @@ internal sealed partial class SpoObjectSpace
     private const int MaxCachedShapeLength = 2_048;
 
     private (SpoQuery Query, QueryTerminal Terminal, Projection? Projection, Func<IReadOnlyList<object?>, object?>? Project, int? AggregateColumn, IReadOnlyList<IncludeNode> Includes, bool IncludeDeleted, bool ReadOnly, IReadOnlyList<string> IgnoredFilters, EntityInfo Target)
-        TranslateCold(Expression expression, EntityInfo info, List<FindSlot>? slots = null, ValueTape? tape = null) =>
-        QueryTranslator.Translate(expression, info, Dialect, InfoFor, this, model.FindEntity, model.OrderingCollations, slots, tape);
+        TranslateCold(Expression expression, EntityInfo info, List<FindSlot>? slots = null, ValueTape? tape = null, bool verifyCache = false) =>
+        QueryTranslator.Translate(expression, info, Dialect, InfoFor, this, model.FindEntity, model.OrderingCollations, slots, tape, verifyCache);
 
-    /// <summary>Translates a query expression, from the plan of its shape when it is a simple one.</summary>
+    /// <summary>Translates an entity query or binds its current operands to a cached translation.</summary>
     private (SpoQuery Query, QueryTerminal Terminal, Projection? Projection, Func<IReadOnlyList<object?>, object?>? Project, int? AggregateColumn, IReadOnlyList<IncludeNode> Includes, bool IncludeDeleted, bool ReadOnly, IReadOnlyList<string> IgnoredFilters, EntityInfo Target)
         TranslateQuery(Expression expression, EntityInfo info)
     {
@@ -43,10 +41,10 @@ internal sealed partial class SpoObjectSpace
         // more than they save, so it keeps the path it always had.
         if (expression is ConstantExpression)
             return TranslateCold(expression, info);
-        var simple = SimpleShape.TryScan(expression, info, out var shape);
-        if (!simple || !TryPlanKey("q:", shape.Key, info, out var key))
+        var scanned = SimpleShape.TryScan(expression, info, model.FindEntity, Dialect, out var shape);
+        if (!scanned || !TryPlanKey("q:", shape.Key, info, out var key))
         {
-            cache.NoteUncacheable(); // a projection, an include, a group, a join, an aggregate, a restricted root or a comparer: translated as ever
+            cache.NoteUncacheable();
             return TranslateCold(expression, info, tape: shape.Filters.Tape.ForTranslator);
         }
 
@@ -57,11 +55,11 @@ internal sealed partial class SpoObjectSpace
             var built = plan.Build(shape.Filters.Values, shape.Counts);
             if (cache.Verify)
             {
-                var cold = TranslateCold(expression, info, tape: shape.Filters.Tape.ForTranslator);
-                if (!plan.SameAs(built, cold.Query, cold.Terminal, cold.ReadOnly, cold.IncludeDeleted))
+                var cold = TranslateCold(expression, info, tape: shape.Filters.Tape.ForTranslator, verifyCache: true);
+                if (!plan.SameAs(built, cold.Query, cold.Terminal, cold.ReadOnly, cold.IncludeDeleted, cold.Includes))
                     throw new StatementCacheMismatchException();
             }
-            return (built, plan.Terminal, null, null, null, NoIncludes, plan.IncludeDeleted, plan.ReadOnly, NoIgnoredFilters, info);
+            return (built, plan.Terminal, null, null, null, plan.Includes, plan.IncludeDeleted, plan.ReadOnly, NoIgnoredFilters, info);
         }
 
         var slots = new List<FindSlot>(shape.Filters.Values.Count);
@@ -70,10 +68,17 @@ internal sealed partial class SpoObjectSpace
         // Cached only when the translator read exactly the values the scan keyed, and nothing else, in the same order: otherwise the key may miss an input.
         if (!tape.Poisoned && !tape.Unscanned && !tape.Unread && Agree(slots, shape.Filters.Values)
             && translated.Projection is null && translated.Project is null && translated.AggregateColumn is null && ReferenceEquals(translated.Target, info)
-            && translated.Includes.Count == 0 && translated.IgnoredFilters.Count == 0 && translated.Query.Join is null && translated.Query.Grouping is null
-            && translated.Query.References is not { Count: > 0 })
+            && translated.IgnoredFilters.Count == 0 && translated.Query.Join is null && translated.Query.Grouping is null)
         {
-            var made = new QueryPlan(translated.Query, translated.Terminal, translated.ReadOnly, translated.IncludeDeleted, slots, shape.Paging, NewRenderSlot(cache));
+            var render = NewRenderSlot(cache);
+            var predicate = translated.Query.Where;
+            var filters = predicate is null ? null : FindPlan.TryCreate(predicate, slots, null, render);
+            if (predicate is not null && filters is null)
+            {
+                cache.NoteUncacheable();
+                return translated;
+            }
+            var made = new QueryPlan(translated.Query, translated.Terminal, translated.ReadOnly, translated.IncludeDeleted, filters, shape.Paging, translated.Includes, render);
             cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], made));
             translated.Query = translated.Query with { Render = made.Render }; // this execution renders first, and its statement becomes the template
         }
@@ -101,20 +106,25 @@ internal sealed partial class SpoObjectSpace
         if (known is { } plan)
         {
             var built = plan.Build(shape.Values);
-            if (cache.Verify && !PredicateEquality.Same(built, QueryTranslator.TranslatePredicate(predicate, info, Dialect, [], model.FindEntity, shape.Tape.ForTranslator, null, this)))
-                throw new StatementCacheMismatchException();
+            if (cache.Verify)
+            {
+                List<SpoReferenceJoin> checkedJoins = [];
+                var cold = QueryTranslator.TranslatePredicate(predicate, info, Dialect, [], model.FindEntity, shape.Tape.ForTranslator, checkedJoins, this);
+                if (!PredicateEquality.Same(built, cold) || !PredicateEquality.SameReferences(plan.References, checkedJoins))
+                    throw new StatementCacheMismatchException();
+            }
+            joins.AddRange(plan.References);
             render = plan.Render;
             return built;
         }
         var slots = new List<FindSlot>(shape.Values.Count);
         var tape = shape.Tape;
         var where = QueryTranslator.TranslatePredicate(predicate, info, Dialect, slots, model.FindEntity, tape.ForTranslator, joins, this);
-        // Cached only when the translator read exactly the values the scan keyed, in the same order; otherwise the shape is translated each time, which is always right.
-        // A predicate over reference paths is not cached: a plan keeps no joins (as for a filter, card P1.F18.2).
-        if (joins.Count == 0 && !tape.Poisoned && !tape.Unscanned && !tape.Unread && Agree(slots, shape.Values))
+        if (!tape.Poisoned && !tape.Unscanned && !tape.Unread && Agree(slots, shape.Values)
+            && FindPlan.TryCreate(where, slots, [.. joins], NewRenderSlot(cache)) is { } made)
         {
-            render = NewRenderSlot(cache);
-            cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], new FindPlan(where, slots) { Render = render }));
+            render = made.Render;
+            cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], made));
         }
         else
             cache.NoteUncacheable();

@@ -1236,6 +1236,12 @@
   <data name="ColumnDefaultDiffers" xml:space="preserve">
     <value>El valor predeterminado de la base de datos para '{0}.{1}' difiere del modelo. CheckOnly lo deja sin cambios.</value>
   </data>
+  <data name="OrphanFilePurgeNeedsCleanSpace" xml:space="preserve">
+    <value>La eliminación definitiva de filas de archivos huérfanas requiere un ObjectSpace sin cambios pendientes.</value>
+  </data>
+  <data name="OrphanFilePurgeNeedsAudit" xml:space="preserve">
+    <value>La eliminación definitiva de filas de archivos huérfanas requiere el nivel de auditoría Changes o uno superior para cada archivo.</value>
+  </data>
   <data name="SPO1226_Description" xml:space="preserve">
     <value>El resultado de la agregación está fuera del intervalo de su tipo de resultado.</value>
   </data>

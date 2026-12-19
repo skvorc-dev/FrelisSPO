@@ -50,9 +50,8 @@ public sealed class SpoFilter : IEquatable<SpoFilter>
     /// every operand, with every constant value left out. Two filters that differ only in their constant values have the same shape key.
     /// </summary>
     /// <remarks>
-    /// Everything that changes the SQL text is part of it: a null value (a null check, not a comparison), the number of values in a list,
-    /// which context value an operand names. It never contains a value or a context item's key. Plans are cached by the whole key, never by
-    /// its hash alone.
+    /// This logical shape includes null checks, the number of values in a list, and the kind of any context operand. A provider can use
+    /// a statement shape with normalized list sizes. Both forms exclude operand values and context item keys.
     /// </remarks>
     public string ShapeKey => shapeKey ??= Shape();
 

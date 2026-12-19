@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Files;
@@ -7,12 +8,13 @@ using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Resources;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
 // The maintenance of file content (D-90, card P1.F5d.5b). It reads file rows around the query filters, because a row a filter hides still
-// explains its content; it keeps whatever it cannot decide about; and it removes content only, never a file row.
+// explains its content. File row maintenance shares those checks and removes rows only on an explicit purge request.
 internal sealed partial class SpoObjectSpace : ISpoFiles
 {
     /// <summary>No content younger than this is ever removed, whatever age a call asks for: a commit in flight has no visible row yet.</summary>
@@ -40,6 +42,12 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxKeys);
         return FindOrphanRowsAsync(maxKeys, cancellationToken).AsTask();
+    }
+
+    Task<SpoOrphanFileRows> ISpoFiles.PurgeOrphanFileRowsAsync(bool dryRun, TimeSpan? olderThan, int maxKeys, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxKeys);
+        return PurgeOrphanRowsAsync(dryRun, olderThan, maxKeys, cancellationToken);
     }
 
     Task<SpoFileMoveReport> ISpoFiles.MoveFilesAsync(Enum from, Enum to, CancellationToken cancellationToken)
@@ -296,36 +304,153 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         return removed;
     }
 
+    private readonly record struct OrphanFileRow(EntityInfo Root, Guid Id);
+
     private async ValueTask<SpoOrphanFileRows> FindOrphanRowsAsync(int maxKeys, CancellationToken cancellationToken)
     {
         Maintenance("FindOrphanFileRows");
-        var nested = Enter(CallKind.Read, "FindOrphanFileRows");
+        var (count, rows) = await ScanOrphanRowsAsync(null, maxKeys, cancellationToken);
+        return new SpoOrphanFileRows(count, rows.Select(row => row.Id).ToArray());
+    }
+
+    private async Task<SpoOrphanFileRows> PurgeOrphanRowsAsync(bool dryRun, TimeSpan? olderThan, int maxKeys, CancellationToken ct)
+    {
+        Maintenance("PurgeOrphanFileRowsAsync");
+        if (!dryRun)
+        {
+            RefuseAllTenants();
+            if (IsModified)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.FileMaintenanceRefused, CoreMessages.OrphanFilePurgeNeedsCleanSpace);
+            if (model.AuditTable is null)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.FileMaintenanceRefused, CoreMessages.OrphanFilePurgeNeedsAudit);
+        }
+        var age = olderThan ?? DefaultGrace;
+        var cutoff = model.UtcNow() - (age < MinimumGrace ? MinimumGrace : age);
+        var (count, rows) = await ScanOrphanRowsAsync(cutoff, maxKeys, ct);
+        if (dryRun)
+            return new SpoOrphanFileRows(count, rows.Select(row => row.Id).ToArray());
+        if (rows.Count == 0)
+            return new SpoOrphanFileRows(0, []);
+
         try
         {
-            var ct = BeginCall(nested, cancellationToken, true, "FindOrphanFileRowsAsync");
-            await EnsureOpenAsync(true, ct);
-            long count = 0;
-            var ids = new List<Guid>();
-            foreach (var info in FileRoots())
+            var options = new SpoTransactionOptions { Isolation = SpoIsolationLevel.Serializable };
+            return await ExecuteInTransactionAsync(_ => PurgeOrphanBatchAsync(rows, cutoff, ct), options, ct);
+        }
+#pragma warning disable CA1031 // a failed attempt must not leave a pending purge on the caller's initially clean ObjectSpace
+        catch (Exception failure) when (failure is not SpoAfterCommitException && !disposed && !discarded && IsModifiedCore())
+        {
+            try
             {
-                int[] columns = [info.KeyColumns[0], info.FindColumnByNumber(FilesModule.OwnerTypeNumber), info.FindColumnByNumber(FilesModule.OwnerFieldNumber)];
-                await foreach (var row in PagedRowsAsync(true, info, null, columns, ct))
-                {
-                    var id = (Guid)row[0]!; // Safe: the key
-                    if (await IsPointedAtAsync(info, id, (Guid)row[1]!, Convert.ToInt32(row[2], System.Globalization.CultureInfo.InvariantCulture), ct))
-                        continue;
-                    count++;
-                    if (ids.Count < maxKeys)
-                        ids.Add(id);
-                }
+                Rollback();
             }
-            return new SpoOrphanFileRows(count, ids);
+            catch
+            {
+                // The original failure is the reason the purge did not complete.
+            }
+            throw;
+        }
+#pragma warning restore CA1031
+    }
+
+    private async Task<SpoOrphanFileRows> PurgeOrphanBatchAsync(List<OrphanFileRow> rows, DateTime cutoff, CancellationToken ct)
+    {
+        var selected = new List<(OrphanFileRow Row, SpoFileBase File)>();
+        foreach (var row in rows)
+        {
+            if (!await IsStillOrphanedAsync(row, cutoff, ct) || await LoadOrphanFileAsync(row, ct) is not { } file)
+                continue;
+            if (model.ResolveAuditLevel(TrackedOf(file).Info.Metadata) < SpoAuditLevel.Changes)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.FileMaintenanceRefused, CoreMessages.OrphanFilePurgeNeedsAudit);
+            selected.Add((row, file));
+        }
+        if (selected.Count == 0)
+            return new SpoOrphanFileRows(0, []);
+
+        foreach (var (row, file) in selected)
+        {
+            if (!file.SystemIsDeleted)
+                Delete(file);
+            if (row.Root.HasSoftDelete)
+                Purge(file);
+        }
+        var commit = await CommitChangesAsync(ct);
+        var removed = new HashSet<SPOLiteObject>(commit.Purged, ReferenceEqualityComparer.Instance);
+        removed.UnionWith(commit.Deleted);
+        var ids = selected.Where(item => removed.Contains(item.File)).Select(item => item.Row.Id).ToArray();
+        return new SpoOrphanFileRows(ids.Length, ids);
+    }
+
+    private async Task<SpoFileBase?> LoadOrphanFileAsync(OrphanFileRow row, CancellationToken ct) =>
+        row.Root.Metadata.Id == SpoImage.SpoMetadata.Id
+            ? await LoadFileAsync<SpoImage>(row, ct)
+            : await LoadFileAsync<SpoFile>(row, ct);
+
+    private Task<T?> LoadFileAsync<T>(OrphanFileRow row, CancellationToken ct) where T : SpoFileBase
+    {
+        var query = Query<T>();
+        if (row.Root.HasSoftDelete)
+            query = query.IncludeDeleted();
+        return query.FirstOrDefaultAsync(file => file.Id == row.Id, ct);
+    }
+
+    private async ValueTask<bool> IsStillOrphanedAsync(OrphanFileRow row, DateTime cutoff, CancellationToken cancellationToken)
+    {
+        var nested = Enter(CallKind.Read, "PurgeOrphanFileRowsAsync");
+        try
+        {
+            var ct = BeginCall(nested, cancellationToken, true, "PurgeOrphanFileRowsAsync");
+            var id = new SpoComparisonPredicate(row.Root.Table.PrimaryKey[0], SpoComparisonOperator.Equal, row.Id);
+            var where = new SpoAndPredicate(id, OlderFileRows(row.Root, cutoff));
+            var matches = await UnfilteredRowsAsync(true, row.Root, where, OrphanColumns(row.Root), 1, ct);
+            return matches.Count != 0 && !await IsPointedAtAsync(row.Root, row.Id, (Guid)matches[0][1]!, OwnerField(matches[0]), ct);
         }
         finally
         {
             Leave(nested);
         }
     }
+
+    private async ValueTask<(long Count, List<OrphanFileRow> Rows)> ScanOrphanRowsAsync(DateTime? cutoff, int maxKeys, CancellationToken cancellationToken)
+    {
+        var nested = Enter(CallKind.Read, "FindOrphanFileRows");
+        try
+        {
+            var ct = BeginCall(nested, cancellationToken, true, "FindOrphanFileRowsAsync");
+            await EnsureOpenAsync(true, ct);
+            long count = 0;
+            var rows = new List<OrphanFileRow>();
+            foreach (var info in FileRoots())
+            {
+                // A missing change timestamp cannot establish that the row is outside the grace period.
+                if (cutoff is not null && info.ModifiedColumn < 0)
+                    continue;
+                var where = cutoff is { } time ? OlderFileRows(info, time) : null;
+                await foreach (var row in PagedRowsAsync(true, info, where, OrphanColumns(info), ct))
+                {
+                    var id = (Guid)row[0]!; // Safe: the file key is Guid.
+                    if (await IsPointedAtAsync(info, id, (Guid)row[1]!, OwnerField(row), ct))
+                        continue;
+                    count++;
+                    if (rows.Count < maxKeys)
+                        rows.Add(new OrphanFileRow(info, id));
+                }
+            }
+            return (count, rows);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private static int[] OrphanColumns(EntityInfo info) =>
+        [info.KeyColumns[0], info.FindColumnByNumber(FilesModule.OwnerTypeNumber), info.FindColumnByNumber(FilesModule.OwnerFieldNumber)];
+
+    private static int OwnerField(IReadOnlyList<object?> row) => Convert.ToInt32(row[2], System.Globalization.CultureInfo.InvariantCulture);
+
+    private static SpoComparisonPredicate OlderFileRows(EntityInfo info, DateTime cutoff) =>
+        new(info.Table.Columns[info.ModifiedColumn].Name, SpoComparisonOperator.LessThan, cutoff);
 
     // Whether the property the row's owner columns name still points at the file. A row whose owner class the model does not know counts
     // as owned: it is not for this model to say.

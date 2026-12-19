@@ -46,6 +46,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     private GroupPlan? group;
     private Func<Expression, ParameterExpression, ColumnRef?>? resolver;
     private List<FindSlot>? slots; // set when the translation may become a cached plan: every value the predicate takes, in the order it is read (P1.F5.1b)
+    private bool verifyCache; // verify a query plan without using a nested filter plan
     private ValueTape? tape; // the values the shape scan already read: a value is evaluated once, and a read the scan did not make is known (card P1.F6.5)
     private OrderingCollations? collations; // the model's, to refuse a culture it does not declare; null leaves the refusal to the renderer
     private bool pathsJoined; // FindObject hands the translator a join list (card P1.F18.27): a path is joined as Where joins it, and its plan is not cached
@@ -70,10 +71,10 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     /// <c>OfType&lt;T&gt;()</c> narrowed it to (card P1.F2b.7).</remarks>
     public static (SpoQuery Query, QueryTerminal Terminal, Projection? Projection, Func<IReadOnlyList<object?>, object?>? Project, int? AggregateColumn, IReadOnlyList<IncludeNode> Includes, bool IncludeDeleted, bool ReadOnly, IReadOnlyList<string> IgnoredFilters, EntityInfo Target) Translate(
         Expression expression, EntityInfo info, ISqlDialect? dialect = null, Func<Type, EntityInfo>? infoFor = null, object? space = null,
-        Func<Type, EntityInfo?>? findEntity = null, OrderingCollations? collations = null, List<FindSlot>? slots = null, ValueTape? tape = null)
+        Func<Type, EntityInfo?>? findEntity = null, OrderingCollations? collations = null, List<FindSlot>? slots = null, ValueTape? tape = null, bool verifyCache = false)
     {
         ObjectSpace.SpoObjectSpace.RefuseNonPersistentStatement(info);
-        var translator = new QueryTranslator(info, dialect, infoFor, space, findEntity) { collations = collations, slots = slots, tape = tape };
+        var translator = new QueryTranslator(info, dialect, infoFor, space, findEntity) { collations = collations, slots = slots, tape = tape, pathsJoined = true, verifyCache = verifyCache };
         translator.Visit(expression);
         translator.group?.Validate(translator.terminal);
         var shaping = translator.projection ?? translator.join?.Projection;
@@ -337,8 +338,10 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
                 throw SpoQueryNotSupportedException.ForOperator(name);
             var filter = (SpoFilter)((ConstantExpression)call.Arguments[1]).Value!; // Safe: Where(SpoFilter) puts a checked filter there.
             var filtered = space is SpoObjectSpace objectSpace
-                ? objectSpace.FilterPredicate(filter, info, references)
-                : FilterRenderer.Render(filter, info, null, dialect, "", null, references, findEntity);
+                ? slots is null && !verifyCache
+                    ? objectSpace.FilterPredicate(filter, info, references)
+                    : objectSpace.RenderFilter(filter, info, slots, references)
+                : FilterRenderer.Render(filter, info, null, dialect, "", slots, references, findEntity);
             where = where is null ? filtered : new SpoAndPredicate(where, filtered);
             return;
         }
@@ -1797,8 +1800,10 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         // A captured variable is a field or property of a closure object: read it directly, with no lambda compiled per query (S-35).
         if (e is MemberExpression { Member: System.Reflection.FieldInfo or System.Reflection.PropertyInfo } member)
             return ReadMember(member);
-        // A typed delegate: no delegate type made at run time and no DynamicInvoke, and an exception of the code comes out as it is.
-        return Expression.Lambda<Func<object?>>(Expression.Convert(e, typeof(object))).Compile()();
+        // A closed expression can call application code to supply a bound parameter.
+        // Keep desktop evaluation for arbitrary CLR expressions and use the interpreter where IL emission is unavailable.
+        var value = Expression.Lambda<Func<object?>>(Expression.Convert(e, typeof(object)));
+        return value.Compile(preferInterpretation: !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)();
     }
 
     // Matches the compiled read: a null instance throws NullReferenceException, and a getter's exception is rethrown as is.

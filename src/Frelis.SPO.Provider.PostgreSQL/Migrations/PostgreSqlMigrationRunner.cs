@@ -20,7 +20,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Migrations;
 /// Foreign keys created by migrations are <c>DEFERRABLE INITIALLY IMMEDIATE</c> while model-created ones are not; the structure check
 /// does not look at foreign keys and both enforce the same rule, so the difference is harmless.
 /// </remarks>
-internal static class PostgreSqlMigrationRunner
+internal static partial class PostgreSqlMigrationRunner
 {
     public static void Migrate(NpgsqlConnection connection, SchemaModel model, ExistingColumnMap? bindings = null)
     {

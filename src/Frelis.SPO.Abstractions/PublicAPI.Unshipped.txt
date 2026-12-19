@@ -2677,6 +2677,24 @@ Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.get -> Freli
 Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.init -> void
 Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.ChangeColumnDefault = 21 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
 Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.ChangeColumnDefault(string! table, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn! column, string? schema = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.ChangeGeneratedKey(string! table, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn! column, string? schema = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.IsGenerated.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.IsGenerated.init -> void
+Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.ChangeGeneratedKey = 22 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
+Frelis.SPO.Abstractions.Metadata.SpoGeneratedProjections
+static Frelis.SPO.Abstractions.Metadata.SpoGeneratedProjections.Register<T>(System.Linq.Expressions.Expression<System.Func<object?[]!, T>!>! shape, System.Func<object?[]!, T>! factory) -> void
+Frelis.SPO.Abstractions.Files.ISpoFiles.PurgeOrphanFileRowsAsync(bool dryRun = true, System.TimeSpan? olderThan = null, int maxKeys = 100, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Files.SpoOrphanFileRows!>!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationScript
+Frelis.SPO.Abstractions.Migrations.SpoMigrationScript.IsEmpty.get -> bool
+Frelis.SPO.Abstractions.Migrations.SpoMigrationScript.Sql.get -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException
+Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException.Code.get -> string!
+const Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException.ErrorCode = "SPO1646" -> string!
+Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException.Steps.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.GenerateMigrationScript(string? dataLayer = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationScript!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.GenerateMigrationScriptAsync(string? dataLayer = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Migrations.SpoMigrationScript!>!
+Frelis.SPO.Abstractions.Updates.ISpoScriptableStep
+Frelis.SPO.Abstractions.Updates.ISpoScriptableStep.GetScriptSql(string! provider) -> string?
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.SignIn = 31 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.SignInFailed = 32 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.LockedOut = 33 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind

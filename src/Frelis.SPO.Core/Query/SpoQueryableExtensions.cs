@@ -214,7 +214,7 @@ public static class SpoQueryableExtensions
     /// <remarks>
     /// The filter goes through the one renderer every filter goes through (the query-filter seam, global filters, <c>FindObject</c>), so
     /// every value is a parameter and a field the provider cannot compare exactly is <c>SPO1013</c> when the query runs, as for a lambda.
-    /// The predicate is cached per <see cref="SpoFilter.ShapeKey"/>. As for a lambda <c>Where</c>, it must come before <c>Skip</c>,
+    /// A supported filter shape can reuse the query's plan with the current operand values. As for a lambda <c>Where</c>, it must come before <c>Skip</c>,
     /// <c>Take</c>, <c>Select</c> and <c>GroupBy</c> (<c>SPO1013</c>). Experimental (D-64).
     /// </remarks>
     public static IQueryable<T> Where<T>(this IQueryable<T> source, SpoFilter filter) where T : class

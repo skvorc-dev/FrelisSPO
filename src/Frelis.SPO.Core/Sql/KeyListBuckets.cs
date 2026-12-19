@@ -18,6 +18,10 @@ internal static class KeyListBuckets
     /// <summary>The slots a list of <paramref name="count"/> keys takes on a dialect: its bucket where it pads lists, else the count itself.</summary>
     public static int Slots(ISqlDialect dialect, int count) => dialect.PadsKeyLists && !dialect.KeyListsAreArrays ? Slots(count) : count;
 
+    /// <summary>The SQL shape of a single-column key list, keeping the empty case distinct on every provider.</summary>
+    public static int Shape(ISqlDialect? dialect, Abstractions.Schema.SchemaColumn column, int count) =>
+        count == 0 || dialect is null ? count : dialect.KeyListIsArray(column) ? 1 : Slots(dialect, count);
+
     /// <summary>
     /// The most keys a statement can take when only <paramref name="available"/> slots fit: the largest bucket that is not over it where the dialect
     /// pads lists, else <paramref name="available"/>. A batch of that size needs no padding and a smaller last batch pads to at most the same size.

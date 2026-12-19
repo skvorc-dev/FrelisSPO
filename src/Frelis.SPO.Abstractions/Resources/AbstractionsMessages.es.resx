@@ -520,4 +520,8 @@
   <data name="ViewKeyTextInvalid" xml:space="preserve">
     <value>El texto de la clave de la vista agrupada no es válido o no coincide con los tipos de componentes solicitados (SPO1505).</value>
   </data>
+  <data name="MigrationScriptUnavailable" xml:space="preserve">
+    <value>No se puede generar el script de migración porque estos pasos no tienen un script para el proveedor configurado: {0}.</value>
+    <comment>Error codes: SPO1646</comment>
+  </data>
 </root>

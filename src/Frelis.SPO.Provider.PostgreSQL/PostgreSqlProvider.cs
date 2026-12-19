@@ -1,5 +1,6 @@
 using Npgsql;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Provider.PostgreSQL.Data;
 using Frelis.SPO.Provider.PostgreSQL.Schema;
@@ -14,7 +15,7 @@ namespace Frelis.SPO.Provider.PostgreSQL;
 /// (<see cref="PostgreSqlDataLayerExtensions.UsePostgreSql(SpoDataLayerOptions, string, Action{PostgreSqlProviderOptions}?)"/>,
 /// <see cref="PostgreSqlProviderFactory"/>) builds a data source of its own, and that layer disposes it with the factory.
 /// </remarks>
-public sealed class PostgreSqlProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, ISchemaCheckOnEveryOpen, Frelis.SPO.Core.Data.ISpoOwnedProviderResources,
+public sealed class PostgreSqlProvider : ISpoProvider, IMigrationScriptConnectionSource, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, ISchemaCheckOnEveryOpen, Frelis.SPO.Core.Data.ISpoOwnedProviderResources,
     Frelis.SPO.Core.Migrations.IMigrationScriptProvider, Frelis.SPO.Core.Migrations.ITenantSwitchProvider, Frelis.SPO.Core.Migrations.ICompanySwitchProvider,
     Frelis.SPO.Core.Data.IDatabaseKeyProvider, Frelis.SPO.Core.Data.ILegacyColumnProvider, Frelis.SPO.Core.Data.IDatabaseValueProvider, Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider
 {
@@ -237,6 +238,12 @@ public sealed class PostgreSqlProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpo
             throw unreachable;
         }
     }
+
+    // Opening the data source does not create a database. The script reader switches its catalog transaction to read-only.
+    ISpoConnection IMigrationScriptConnectionSource.OpenForMigrationScript(string? connectionString) => ((ISpoProvider)this).Open();
+
+    ValueTask<ISpoConnection> IMigrationScriptConnectionSource.OpenForMigrationScriptAsync(
+        string? connectionString, CancellationToken cancellationToken) => ((ISpoProvider)this).OpenAsync(cancellationToken);
 
     /// <summary>Opening with a connection string is not supported on a provider that owns its connection source (D-59).</summary>
     ISpoConnection ISpoProvider.Open(string connectionString) =>

@@ -55,12 +55,15 @@ public sealed class SpoMigrationBuilder
         if (columnList.Length == 0)
             throw new ArgumentException("A table needs at least one column.", nameof(columns));
         foreach (var column in columnList)
-            CheckColumn(column, nameof(columns));
+            CheckColumn(column, nameof(columns), allowGenerated: true);
         var names = columnList.Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
         if (names.Count != columnList.Length)
             throw new ArgumentException("Column names must be unique within a table.", nameof(columns));
 
         var key = CheckNames(primaryKey, names, nameof(primaryKey));
+        var generated = columnList.Where(static column => column.IsGenerated).ToArray();
+        if (generated.Length > 1 || (generated.Length == 1 && !key.Contains(generated[0].Name, StringComparer.Ordinal)))
+            throw new ArgumentException("Only one primary-key column can be generated.", nameof(columns));
         var foreign = (foreignKeys ?? []).Select(fk =>
         {
             ArgumentNullException.ThrowIfNull(fk);
@@ -282,6 +285,20 @@ public sealed class SpoMigrationBuilder
         if (column.DefaultValue is not null)
             throw new ArgumentException("Declare the default in ColumnDefault.", nameof(column));
         operations.Add(new(SpoMigrationOperationKind.ChangeColumnDefault, TableKey(table, schema)) { Column = column });
+        return this;
+    }
+
+    /// <summary>Changes generation of the existing integral primary-key column while retaining its values.</summary>
+    /// <param name="table">The table name.</param>
+    /// <param name="column">The key as it will be after the operation.</param>
+    /// <param name="schema">The name of the table's schema, when configured.</param>
+    /// <returns>This builder, for chaining.</returns>
+    public SpoMigrationBuilder ChangeGeneratedKey(string table, SpoMigrationColumn column, string? schema = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(table);
+        CheckColumn(column, nameof(column), allowGenerated: true);
+        CheckGeneratedKey(column, nameof(column));
+        operations.Add(new(SpoMigrationOperationKind.ChangeGeneratedKey, TableKey(table, schema)) { Column = column });
         return this;
     }
 
@@ -575,7 +592,14 @@ public sealed class SpoMigrationBuilder
         return this;
     }
 
-    private static void CheckColumn(SpoMigrationColumn column, string parameter)
+    private static void CheckGeneratedKey(SpoMigrationColumn column, string parameter)
+    {
+        if (column.IsNullable || column.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64) || column.Format is not null
+            || column.DefaultValue is not null || column.ColumnDefault is not null)
+            throw new ArgumentException("A generated key needs a non-nullable integral column without an explicit default.", parameter);
+    }
+
+    private static void CheckColumn(SpoMigrationColumn column, string parameter, bool allowGenerated = false)
     {
         ArgumentNullException.ThrowIfNull(column);
         ArgumentException.ThrowIfNullOrWhiteSpace(column.Name, parameter);
@@ -587,6 +611,12 @@ public sealed class SpoMigrationBuilder
             throw new ArgumentException("A collation is a non-empty name and belongs to a text column.", parameter);
         if (column.CollationIgnoresCase && column.Collation is null)
             throw new ArgumentException("Ignoring case belongs to a collation.", parameter);
+        if (column.IsGenerated)
+        {
+            if (!allowGenerated)
+                throw new ArgumentException("Use CreateTable or ChangeGeneratedKey for a generated column.", parameter);
+            CheckGeneratedKey(column, parameter);
+        }
         SpoMigrationValues.Check(column.DefaultValue, parameter);
     }
 

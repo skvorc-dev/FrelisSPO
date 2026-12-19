@@ -56,6 +56,8 @@ Frelis.SPO.MiddleTier.SpoRemoteIdentity.AllowedCompanyIds.get -> System.Collecti
 Frelis.SPO.MiddleTier.SpoRemoteIdentity.AllowedCompanyIds.init -> void
 Frelis.SPO.MiddleTier.SpoRemoteIdentity.Roles.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 Frelis.SPO.MiddleTier.SpoRemoteIdentity.Roles.init -> void
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.SecurityStamp.get -> System.Guid?
+Frelis.SPO.MiddleTier.SpoRemoteIdentity.SecurityStamp.init -> void
 Frelis.SPO.MiddleTier.SpoRemoteIdentity.SpoRemoteIdentity() -> void
 Frelis.SPO.MiddleTier.SpoRemoteIdentity.TenantId.get -> System.Guid?
 Frelis.SPO.MiddleTier.SpoRemoteIdentity.TenantId.init -> void

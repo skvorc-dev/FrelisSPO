@@ -1,3 +1,4 @@
+using System.Text;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
@@ -26,7 +27,7 @@ internal static class FilterRenderer
     /// <param name="dialect">The provider's dialect, for what its stored forms can compare; null for the provider-neutral rules.</param>
     /// <param name="provider">The provider's name, for the message of a refused column.</param>
     /// <param name="slots">
-    /// When given, every constant the predicate takes is recorded with its node, in the order <see cref="Values"/> reads them, so the
+    /// When given, every constant the predicate takes is recorded with its node, in the order <see cref="Scan"/> reads them, so the
     /// predicate can serve as a cached plan (card P1.F18.5b).
     /// </param>
     /// <param name="hasher">Hashes the constant of an equality on a searchable protected field (card P1.F16.5); without it such a field is SPO1013.</param>
@@ -50,33 +51,91 @@ internal static class FilterRenderer
     internal static RegisteredQueryFunctionExpression BindChildAggregate(SpoRegisteredFunctionOperand aggregate, EntityInfo child) =>
         new Renderer(child, null, null, "", null, null, null).BindRegistered(aggregate, SpoQueryFunctionKind.Aggregate);
 
-    /// <summary>
-    /// The constants of <paramref name="filter"/> in the order the renderer reads them, or null when the filter names a context value: its
-    /// predicate depends on the context of each call, so it is never a cached plan.
-    /// </summary>
-    public static List<object?>? Values(SpoFilter filter)
+    /// <summary>The structural key and the values in binding order for a filter that can use a cached plan.</summary>
+    internal static (string Key, List<object?> Values)? Scan(SpoFilter filter, EntityInfo info, ISqlDialect? dialect, Func<Type, EntityInfo?> findEntity, bool allowReferences = true)
     {
-        ArgumentNullException.ThrowIfNull(filter);
+        var key = new StringBuilder();
         var values = new List<object?>();
-        return Collect(filter.Root, values) ? values : null;
-    }
+        return Collect(filter.Root) ? (key.ToString(), values) : null;
 
-    private static bool Collect(SpoFilterNode node, List<object?> values) => node switch
-    {
-        SpoFilterAnd a => Collect(a.Left, values) && Collect(a.Right, values),
-        SpoFilterOr o => Collect(o.Left, values) && Collect(o.Right, values),
-        SpoFilterNot n => Collect(n.Operand, values),
-        SpoFilterComparison { Value: SpoFilterLiteral literal } => Add(values, literal.Value),
-        SpoFilterStringMatch { Text: SpoFilterLiteral literal } => Add(values, literal.Value),
-        SpoFilterIn { Set: SpoFilterLiteralSet set } => Add(values, set.Values),
-        SpoFilterConstant or SpoFilterNullCheck or SpoFilterColumnComparison => true,
-        _ => false,
-    };
+        bool Collect(SpoFilterNode node)
+        {
+            switch (node)
+            {
+                case SpoFilterAnd andNode:
+                    key.Append('&');
+                    return Collect(andNode.Left) && Collect(andNode.Right);
+                case SpoFilterOr orNode:
+                    key.Append('|');
+                    return Collect(orNode.Left) && Collect(orNode.Right);
+                case SpoFilterNot notNode:
+                    key.Append('!');
+                    return Collect(notNode.Operand);
+                case SpoFilterComparison { Value: SpoFilterLiteral literal } comparison when Field(comparison.Field) is not null:
+                    key.Append('C').Append((int)comparison.Operator).Append(';');
+                    Value(literal.Value);
+                    return true;
+                case SpoFilterStringMatch { Text: SpoFilterLiteral { Value: string text } } match when Field(match.Field) is not null:
+                    key.Append('S').Append((int)match.Kind).Append(';');
+                    Value(text);
+                    return true;
+                case SpoFilterIn { Set: SpoFilterLiteralSet set } membership when Field(membership.Field) is { } column:
+                    key.Append('I').Append(KeyListBuckets.Shape(dialect, column, set.Values.Count)).Append(';');
+                    if (set.Values.Count > 0)
+                    {
+                        Atom(set.Values[0].GetType().FullName ?? "");
+                        values.Add(set.Values);
+                    }
+                    return true;
+                case SpoFilterNullCheck check when Field(check.Field) is not null:
+                    key.Append(check.IsNull ? "N1;" : "N0;");
+                    return true;
+                case SpoFilterColumnComparison comparison when Field(comparison.Field) is not null && Field(comparison.Other) is not null:
+                    key.Append('D').Append((int)comparison.Operator).Append(';');
+                    return true;
+                case SpoFilterConstant constant:
+                    key.Append(constant.Value ? "B1;" : "B0;");
+                    return true;
+                default:
+                    return false; // Context values, aliases and other operations need their ordinary binding path.
+            }
+        }
 
-    private static bool Add(List<object?> values, object value)
-    {
-        values.Add(value);
-        return true;
+        SchemaColumn? Field(string name)
+        {
+            var index = info.FindColumn(name);
+            if (index >= 0)
+            {
+                if (info.IsProtectedColumn(index))
+                    return null;
+                Atom(name);
+                return info.Table.Columns[index];
+            }
+            if (!allowReferences || name.LastIndexOf('.') is not (> 0 and var dot))
+                return null;
+            try
+            {
+                List<SpoReferenceJoin> joins = [];
+                var (column, _) = ReferencePaths.Resolve(info, name[..dot].Split('.'), name[(dot + 1)..], findEntity, joins);
+                Atom(name);
+                key.Append(joins.Count).Append(';');
+                foreach (var join in joins)
+                    Atom((join.HierarchyTarget ?? join.Table).Name);
+                return column;
+            }
+            catch (SpoQueryNotSupportedException)
+            {
+                return null;
+            }
+        }
+
+        void Value(object value)
+        {
+            Atom(value.GetType().FullName ?? "");
+            values.Add(value);
+        }
+
+        void Atom(string text) => key.Append(text.Length).Append(':').Append(text);
     }
 
     private sealed class Renderer(EntityInfo info, ISpoExecutionContext? context, ISqlDialect? dialect, string provider, List<FindSlot>? slots,

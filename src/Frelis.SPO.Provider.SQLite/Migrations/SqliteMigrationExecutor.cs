@@ -56,6 +56,11 @@ internal static class SqliteMigrationExecutor
                     SqliteTenantSwitch.Run(connection, transaction, operation, tablePrefix, companyColumn);
                     afterStatement?.Invoke();
                 }
+                else if (operation.Kind == SpoMigrationOperationKind.ChangeGeneratedKey)
+                {
+                    SqliteGeneratedKeyMigration.Run(connection, transaction, operation, renderer.Table(operation.Table));
+                    afterStatement?.Invoke();
+                }
                 else if (IsDefaultRebuild(operation))
                 {
                     SqliteDefaultMigration.Run(connection, transaction, operation, renderer.Table(operation.Table));
@@ -104,9 +109,10 @@ internal static class SqliteMigrationExecutor
 
     /// <summary>Whether the operations rebuild tables, so foreign-key enforcement must be off for their transaction (a tenant switch, D-88, or a company switch, D-159).</summary>
     public static bool NeedsForeignKeysOff(IEnumerable<SpoMigrationOperation> operations) =>
-        operations.Any(static o => o.Kind is SpoMigrationOperationKind.EnableTenantMode or SpoMigrationOperationKind.DisableTenantMode || IsCompanySwitch(o) || IsDefaultRebuild(o));
+        operations.Any(static o => o.Kind is SpoMigrationOperationKind.EnableTenantMode or SpoMigrationOperationKind.DisableTenantMode
+            or SpoMigrationOperationKind.ChangeGeneratedKey || IsCompanySwitch(o) || IsDefaultRebuild(o));
 
-    private static bool IsDefaultRebuild(SpoMigrationOperation operation) => operation.Kind == SpoMigrationOperationKind.ChangeColumnDefault
+    internal static bool IsDefaultRebuild(SpoMigrationOperation operation) => operation.Kind == SpoMigrationOperationKind.ChangeColumnDefault
         || operation.Kind == SpoMigrationOperationKind.AddColumn && operation.Column?.ColumnDefault is not null;
 
     // D-159: a company switch rebuilds tables as a tenant switch does.
@@ -160,7 +166,7 @@ internal static class SqliteMigrationExecutor
     /// <summary>SQLITE_CONSTRAINT: creating a unique index over rows that hold the same values twice.</summary>
     private const int ConstraintError = 19;
 
-    private static bool TableExists(SqliteConnection connection, SqliteTransaction transaction, string table)
+    internal static bool TableExists(SqliteConnection connection, SqliteTransaction transaction, string table)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -169,7 +175,7 @@ internal static class SqliteMigrationExecutor
         return command.ExecuteScalar() is not null;
     }
 
-    private static void CheckVersion(SqliteConnection connection, SqliteTransaction transaction, Version minimum)
+    internal static void CheckVersion(SqliteConnection connection, SqliteTransaction transaction, Version minimum)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -180,12 +186,16 @@ internal static class SqliteMigrationExecutor
     }
 
     // SQLite refuses DROP COLUMN on these with an opaque error; refusing first gives a code and a reason (migrations.md).
+    internal static IReadOnlyList<string> KeyColumnQueries { get; } =
+    [
+        "SELECT 1 FROM pragma_table_info($t) WHERE lower(name) = lower($c) AND pk > 0",
+        "SELECT 1 FROM pragma_index_list($t) AS il, pragma_index_info(il.name) AS ii WHERE lower(ii.name) = lower($c)",
+        "SELECT 1 FROM pragma_foreign_key_list($t) WHERE lower(\"from\") = lower($c)",
+    ];
+
     private static void RefuseKeyColumn(SqliteConnection connection, SqliteTransaction transaction, string table, string column)
     {
-        const string inKey = "SELECT 1 FROM pragma_table_info($t) WHERE lower(name) = lower($c) AND pk > 0";
-        const string inIndex = "SELECT 1 FROM pragma_index_list($t) AS il, pragma_index_info(il.name) AS ii WHERE lower(ii.name) = lower($c)";
-        const string inForeignKey = "SELECT 1 FROM pragma_foreign_key_list($t) WHERE lower(\"from\") = lower($c)";
-        foreach (var sql in new[] { inKey, inIndex, inForeignKey })
+        foreach (var sql in KeyColumnQueries)
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
