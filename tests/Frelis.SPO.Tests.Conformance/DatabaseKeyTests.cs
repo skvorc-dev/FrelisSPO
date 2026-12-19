@@ -253,6 +253,12 @@ public abstract class DatabaseKeyTests(ProviderFixture fixture) : ConformanceTes
     [InlineData(true)]
     public async Task AGeneratedKeyAndALegacyDeleteMarkerWorkOnOneClass(bool async)
     {
+        if (NewProvider().Name == "SQL Server")
+        {
+            var refusal = Assert.Throws<SpoModelException>(() => Model<DkMarkedModule>());
+            Assert.Equal(SpoModelException.DeleteMarkerNotSupported, refusal.Code);
+            return;
+        }
         var model = Model<DkMarkedModule>();
         using var space = Open(model);
         var marked = space.CreateObject<DkMarked>();

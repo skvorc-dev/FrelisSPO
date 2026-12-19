@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Frelis.SPO.Tooling/Frelis.SPO.Tooling.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <Compile Include="../Frelis.SPO.Tests.PostgreSQL/CommandLog.cs" Link="CommandLog.cs" />
+    <Compile Include="../Frelis.SPO.Tests.Generators/GeneratorHarness.cs" Link="GeneratorHarness.cs" />
+    <None Update="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+internal class Exercise : ExampleContext
+{
+    private async Task RunAsync(SpoSignInResult result, Guid tenantId)
+    {
+// block current
+    }
+}

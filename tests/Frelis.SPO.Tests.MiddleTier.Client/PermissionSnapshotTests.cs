@@ -48,6 +48,38 @@ public sealed class PermissionSnapshotTests
         Assert.Null(snapshot.For<ClHidden>());
     }
 
+    // A locked caller's status read of its own marker is answered with a status-only receipt that has no security version; the client treats it as
+    // "no session" and drops the permission snapshot and the session items, as it does on a 403.
+    [Fact]
+    public async Task AStatusOnlyReceiptDropsTheCachedPermissionSnapshotAndSessionItems()
+    {
+        await using var host = await ClientHost.StartAsync(o => o.Expose<ClInvoice>(SpoRemoteAccess.Read));
+        var handler = new ScriptedHandler(host.Server);
+        await using var client = ClientHost.Client(handler);
+        using var scope = client.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
+        var statusOnly = SpoWireJson.Write(new SpoRemoteOutcome { Status = SpoRemoteOutcomeStatus.Committed }, SpoWireJsonContext.Default.SpoRemoteOutcome);
+
+        await factory.GetPermissionsAsync();
+        await using (await factory.CreateObjectSpaceAsync()) { }
+        await factory.GetPermissionsAsync();
+        await using (await factory.CreateObjectSpaceAsync()) { }
+        Assert.Equal(1, handler.Count("permissions"));
+        Assert.Equal(1, handler.Count("session")); // both are served from the caches
+
+        handler.Before = (route, _, _) => ValueTask.FromResult(route != "outcome" ? null : new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(statusOnly) { Headers = { ContentType = new("application/json") } },
+        });
+        Assert.Equal(SpoCommitOutcome.Committed, await factory.GetCommitOutcomeAsync(Guid.CreateVersion7()));
+        handler.Before = null;
+
+        await factory.GetPermissionsAsync();
+        await using (await factory.CreateObjectSpaceAsync()) { }
+        Assert.Equal(2, handler.Count("permissions"));
+        Assert.Equal(2, handler.Count("session"));
+    }
+
     [Fact]
     public async Task ClientCachesSnapshotAndRefreshesOnNewerVersionHeaderCompanyOrTokenChange()
     {

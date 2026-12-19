@@ -102,8 +102,10 @@ public sealed class ReferencePathInverseModule : ISpoModule
 /// Card P1.F18.2: fields of referenced objects in filters and sorts (<c>x.Customer.Country.Name</c>), read through one LEFT JOIN per
 /// path, up to three references deep, with the two-valued null rule of P1.F18.1.
 /// </summary>
-public abstract class ReferencePathTests(ProviderFixture fixture) : ConformanceTests(fixture)
+public abstract partial class ReferencePathTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
+    private readonly bool cacheFixtureIsRemote = fixture.IsRemote;
+
     private SpoModel Model() => new SpoModelBuilder().AddModule<ReferencePathModule>().Build(NewProvider());
 
     // Orders 1..6: 1 ann/fr/west, 2 bob/de/north, 3 ann/fr/west, 4 cid/no country, 5 no customer, 6 dan/se/north (north's parent: europe).

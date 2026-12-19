@@ -1,8 +1,14 @@
+using System.Globalization;
 using System.Text;
+using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -12,7 +18,7 @@ namespace Frelis.SPO.Tests.Conformance;
 
 /// <summary>
 /// Card P1.F5d.5b (D-90): an application removes content no row explains, sees the file rows nothing points at, and moves content between
-/// stores. Nothing young is removed, nothing doubtful is removed, and no file row is ever removed.
+/// stores. A separate, explicit row purge keeps young files and files with uncertain ownership.
 /// </summary>
 public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
 {
@@ -33,14 +39,21 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private ISpoObjectSpaceFactory Factory(FcStores into = FcStores.Main, bool renamed = false, ISpoTrace? trace = null)
-    {
-        var builder = new SpoModelBuilder().AddModule<FoModule>().UseTimeProvider(time)
+    private SpoModelBuilder Builder(FcStores into, bool renamed = false) =>
+        new SpoModelBuilder().AddModule<FoModule>().UseTimeProvider(time)
             .UseFileStorage<FcMoveStores>(f =>
             {
                 f.Add(FcMoveStores.Main, main, renamed ? s => s.Name("Elsewhere") : null).AddFileSystem(FcMoveStores.Disk, root).AddDatabase(FcMoveStores.Base);
                 f.Default(into == FcStores.Main ? FcMoveStores.Main : FcMoveStores.Base);
             });
+
+    private ISpoObjectSpaceFactory Factory(FcStores into = FcStores.Main, bool renamed = false, bool audit = false, bool tenantMode = false, ISpoTrace? trace = null)
+    {
+        var builder = Builder(into, renamed);
+        if (audit)
+            builder.UseAudit(SpoAuditLevel.Changes, options => options.NoSeals());
+        if (tenantMode)
+            builder.UseTenantMode();
         if (trace is not null)
             builder.UseTrace(trace);
         var provider = NewProvider();
@@ -209,6 +222,131 @@ public abstract class FileMaintenanceTests : ConformanceTests, IDisposable
         Assert.Equal([old], report.Ids);
         Assert.Empty((await system.Files.FindOrphanFileRowsAsync(0)).Ids);
         Assert.Equal(2, system.Query<SpoImage>().IncludeDeleted().Count());
+    }
+
+    [ConformanceFact]
+    public async Task OrphanRowPurgeDefaultsToPreviewAndRunsThePurgeHookAndAuditAfterTheGrace()
+    {
+        var factory = Factory(audit: true);
+        var (old, live) = await ReplacedPhoto(factory);
+        using var system = factory.CreateSystemObjectSpace("orphan row cleanup");
+        var purged = new List<Guid>();
+        system.ObjectDeleting += (_, args) =>
+        {
+            Assert.True(args.IsPurge);
+            purged.Add(Assert.IsAssignableFrom<SpoImage>(args.Object).Id);
+        };
+
+        var young = await system.Files.PurgeOrphanFileRowsAsync(dryRun: false, olderThan: TimeSpan.Zero);
+        Assert.Empty(young.Ids);
+        Assert.Empty(purged);
+        time.Now += TimeSpan.FromHours(25);
+
+        var preview = await system.Files.PurgeOrphanFileRowsAsync();
+        Assert.Equal(1, preview.Count);
+        Assert.Equal([old], preview.Ids);
+        Assert.Empty(purged);
+        Assert.Equal(2, system.Query<SpoImage>().IncludeDeleted().Count());
+        Assert.False(system.IsModified);
+
+        var removed = await system.Files.PurgeOrphanFileRowsAsync(dryRun: false);
+        Assert.Equal(1, removed.Count);
+        Assert.Equal([old], removed.Ids);
+        Assert.Equal([old], purged);
+        Assert.Equal(live, system.Query<SpoImage>().IncludeDeleted().Single().Id);
+        Assert.Equal(1L, Convert.ToInt64(Db.Scalar($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.Purge}"), CultureInfo.InvariantCulture));
+        Assert.Empty((await system.Files.PurgeOrphanFileRowsAsync(dryRun: false)).Ids);
+    }
+
+    [ConformanceFact]
+    public async Task ARejectedOrphanPurgeLeavesItsRowAndNoPendingDelete()
+    {
+        var factory = Factory(audit: true);
+        var (orphan, _) = await ReplacedPhoto(factory);
+        time.Now += TimeSpan.FromHours(25);
+        using var system = factory.CreateSystemObjectSpace("orphan row with a rejection");
+        system.ObjectDeleting += (_, args) => args.Reject("KEEP", "Hold this file.");
+
+        await Assert.ThrowsAsync<SpoCommitRejectedException>(() => system.Files.PurgeOrphanFileRowsAsync(dryRun: false));
+
+        Assert.False(system.IsModified);
+        Assert.Equal([orphan], (await system.Files.PurgeOrphanFileRowsAsync()).Ids);
+        Assert.Equal(2, system.Query<SpoImage>().IncludeDeleted().Count());
+    }
+
+    [ConformanceFact]
+    public async Task AnOrphanWithAnUnknownOwnerTypeStays()
+    {
+        var factory = Factory(audit: true);
+        var (orphan, live) = await ReplacedPhoto(factory);
+        var image = Builder(FcStores.Main).Build(NewProvider()).FindEntity(typeof(SpoImage))!;
+        var ownerType = image.Table.Columns[image.FindColumnByNumber(FilesModule.OwnerTypeNumber)].Name;
+        using (var connection = OpenConnection())
+        using (var transaction = connection.BeginTransaction())
+        {
+            Assert.Equal(1, connection.Update(transaction, image.Table, new SpoKeyValue(orphan),
+                [new SpoColumnValue(ownerType, Guid.CreateVersion7())], null, null));
+            transaction.Commit();
+        }
+        time.Now += TimeSpan.FromHours(25);
+        using var system = factory.CreateSystemObjectSpace("orphan row with unknown owner");
+
+        Assert.Empty((await system.Files.PurgeOrphanFileRowsAsync(dryRun: false)).Ids);
+
+        var ids = system.Query<SpoImage>().IncludeDeleted().Select(file => file.Id).ToList();
+        Assert.Contains(orphan, ids);
+        Assert.Contains(live, ids);
+    }
+
+    [ConformanceFact]
+    public async Task OrphanRowPurgeRespectsTheSystemObjectSpacesTenant()
+    {
+        var factory = Factory(audit: true, tenantMode: true);
+        var tenantA = Guid.CreateVersion7();
+        var tenantB = Guid.CreateVersion7();
+        var (oldA, liveA) = await ReplacedPhoto(factory, tenantA);
+        var (oldB, liveB) = await ReplacedPhoto(factory, tenantB);
+        time.Now += TimeSpan.FromHours(25);
+        using var a = factory.CreateSystemObjectSpace("cleanup for tenant A", SpoTenantScope.ForTenant(tenantA));
+        using var b = factory.CreateSystemObjectSpace("report for tenant B", SpoTenantScope.ForTenant(tenantB));
+        using var all = factory.CreateSystemObjectSpace("read-only orphan report", SpoTenantScope.AllTenants);
+
+        var removed = await a.Files.PurgeOrphanFileRowsAsync(dryRun: false);
+        await Assert.ThrowsAsync<SpoObjectSpaceException>(() => all.Files.PurgeOrphanFileRowsAsync(dryRun: false));
+
+        Assert.Equal([oldA], removed.Ids);
+        Assert.Equal(liveA, a.Query<SpoImage>().IncludeDeleted().Single().Id);
+        Assert.Equal([oldB], (await b.Files.PurgeOrphanFileRowsAsync()).Ids);
+        Assert.Contains(liveB, b.Query<SpoImage>().IncludeDeleted().Select(file => file.Id).ToList());
+    }
+
+    [ConformanceFact]
+    public async Task AnExplicitOrphanPurgeRefusesAContextWithoutWriteAuditing()
+    {
+        var factory = Factory();
+        var (orphan, _) = await ReplacedPhoto(factory);
+        time.Now += TimeSpan.FromHours(25);
+        using var system = factory.CreateSystemObjectSpace("preview without auditing");
+
+        var failure = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => system.Files.PurgeOrphanFileRowsAsync(dryRun: false));
+
+        Assert.Equal(SpoObjectSpaceException.FileMaintenanceRefused, failure.Code);
+        Assert.Equal([orphan], (await system.Files.PurgeOrphanFileRowsAsync()).Ids);
+    }
+
+    private static async Task<(Guid Orphan, Guid Live)> ReplacedPhoto(ISpoObjectSpaceFactory factory, Guid? tenant = null)
+    {
+        var options = new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(b => b.TenantId = tenant) };
+        using var space = factory.CreateObjectSpace(options);
+        var card = space.CreateObject<FoCard>();
+        card.Name = "card";
+        var original = await SpoImage.FromStreamAsync(space, new MemoryStream(Png()), "old.png");
+        card.Photo = original;
+        await space.CommitChangesAsync();
+        var replacement = await SpoImage.FromStreamAsync(space, new MemoryStream(Png()), "new.png");
+        card.Photo = replacement;
+        await space.CommitChangesAsync();
+        return (original.Id, replacement.Id);
     }
 
     private static byte[] Png() => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0];

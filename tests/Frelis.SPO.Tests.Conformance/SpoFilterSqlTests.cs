@@ -113,15 +113,18 @@ public abstract class SpoFilterSqlTests(ProviderFixture fixture) : ConformanceTe
     }
 
     // The same lambda in memory, over the rows as they were saved: the SQL result must equal it (P1.F10.6b proves this in depth).
-    private void SqlEqualsMemory(params Expression<Func<SfTask, bool>>[] lambdas)
+    private void SqlEqualsMemory(params Expression<Func<SfTask, bool>>[] lambdas) => SqlEqualsMemory([], lambdas);
+
+    private void SqlEqualsMemory(
+        (Expression<Func<SfTask, bool>> Lambda, Func<SfTask, bool> Predicate)[] compiled,
+        params Expression<Func<SfTask, bool>>[] lambdas)
     {
         var model = Model();
         var rows = Seed(model);
         using var space = Open(model);
-        foreach (var lambda in lambdas)
+        foreach (var (lambda, predicate) in compiled.Concat(lambdas.Select(lambda => (lambda, lambda.Compile()))))
         {
-            var compiled = lambda.Compile();
-            var expected = rows.Where(compiled).Select(t => t.Title).Order(StringComparer.Ordinal).ToList();
+            var expected = rows.Where(predicate).Select(t => t.Title).Order(StringComparer.Ordinal).ToList();
             Assert.Equal(expected, Titles(space, model, SpoFilter.FromLambda(lambda)));
         }
     }
@@ -146,12 +149,19 @@ public abstract class SpoFilterSqlTests(ProviderFixture fixture) : ConformanceTe
         List<Guid?> withNull = [BranchB, null];
         string[] titles = ["alpha", "beta", "nope"];
         int[] none = [];
+        // Array Contains can bind to a span overload. The SQL translator supports that shape,
+        // and a C# delegate supplies its reference result when the expression interpreter is used.
         SqlEqualsMemory(
+            [
+                (x => x.Branch.HasValue && branches.Contains(x.Branch.Value), x => x.Branch.HasValue && branches.Contains(x.Branch.Value)),
+                (x => !branches.Contains(x.Code), x => !branches.Contains(x.Code)),
+                (x => titles.Contains(x.Title), x => titles.Contains(x.Title)),
+                (x => none.Contains(x.Rank), x => none.Contains(x.Rank)),
+                (x => !none.Contains(x.Rank), x => !none.Contains(x.Rank)),
+            ],
             x => x.Rank > 1 && x.Active, x => x.Rank == 1 || x.Rank == 4, x => !(x.Rank > 1 && x.Active),
-            x => x.Branch.HasValue && branches.Contains(x.Branch.Value), x => !branches.Contains(x.Code),
-            x => withNull.Contains(x.Branch), x => !withNull.Contains(x.Branch), x => titles.Contains(x.Title),
-            x => none.Contains(x.Rank), x => !none.Contains(x.Rank), x => x.Customer == null, x => x.Customer != null && x.Customer.Id == CustomerKey,
-            x => x.Customer != null && x.Rank > 2);
+            x => withNull.Contains(x.Branch), x => !withNull.Contains(x.Branch),
+            x => x.Customer == null, x => x.Customer != null && x.Customer.Id == CustomerKey, x => x.Customer != null && x.Rank > 2);
     }
 
     [ConformanceFact]
