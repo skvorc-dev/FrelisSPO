@@ -116,7 +116,7 @@ try {
                     returnByValue: true,
                     expression: "(() => { const node = document.querySelector('#result'); " +
                         "return node && ({ navigation: performance.timeOrigin, state: node.dataset.state, " +
-                        "persistence: node.dataset.persistence, results: [...node.querySelectorAll('dd')].map(item => item.textContent) }); })()",
+                        "persistence: node.dataset.persistence, checksum: node.dataset.checksum, results: [...node.querySelectorAll('dd')].map(item => item.textContent) }); })()",
                 });
             } catch (failure) {
                 if (/context|navigation/i.test(failure.message))
@@ -138,17 +138,18 @@ try {
         throw new Error("The published _framework directory contains no files.");
     console.log("Published _framework: " + size.bytes + " bytes (" + size.brotli + " Brotli, " + size.gzip + " gzip fallback files)");
 
-    if (first.state !== "passed")
-        throw new Error("An in-memory SQLite check failed.");
+    if (first.state !== "passed" || !/^[0-9A-F]{64}$/.test(first.checksum))
+        throw new Error("A browser SQLite check failed or did not return a checksum.");
     if (first.persistence === "saved") {
         await call("Page.reload");
         const reloaded = await readResult(first.navigation);
         console.log("Reload:", reloaded.results.join(" | "));
-        if (reloaded.state !== "passed" || reloaded.persistence !== "restored")
+        if (reloaded.state !== "passed" || reloaded.persistence !== "restored" || reloaded.checksum !== first.checksum)
             throw new Error("The browser did not recover its committed SQLite row after reload.");
     } else if (first.persistence !== "unavailable") {
         throw new Error("Unexpected initial OPFS status: " + first.persistence);
     }
+    console.log("PLATFORM-SQLITE " + first.checksum);
     console.log("BROWSER SQLITE OK");
 } catch (failure) {
     console.error(failure.message);

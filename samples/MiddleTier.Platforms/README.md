@@ -18,5 +18,9 @@ scripts/platforms/wasm-roundtrip.sh    # needs the wasm-tools workload and Chrom
 scripts/platforms/android-build.sh     # needs the android workload; --aot for the AOT-compiled Release APK
 ```
 
+The public Platform smoke workflow runs the browser round trip with the server bound to the runner's loopback interface.
+`tests/PlatformSmoke/run.sh browser-remote` runs the same check. The Android sample keeps its runtime settings on the app project,
+so the source generator and IDE code fixes build as ordinary .NET Standard libraries during the AOT publish.
+
 Why a sample folder and not `tests/`: the projects are applications that a person can also start by hand, and
 `Microsoft.AspNetCore.Components.WebAssembly` is a build-only package of the Blazor sample (no package reaches a shipped library).

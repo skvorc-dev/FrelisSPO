@@ -140,7 +140,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         (model, pgDataSource) = BuildModel(provider, connectionString, target.StorageMode);
         if (Lifecycle == SubjectLifecycle.LongLived)
         {
-            longLivedSpace = model.OpenObjectSpace(connectionString);
+            longLivedSpace = OpenSpace(model, provider, connectionString);
         }
     }
 
@@ -149,7 +149,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         if (Lifecycle == SubjectLifecycle.LongLived && model is not null)
         {
             longLivedSpace?.Dispose();
-            longLivedSpace = model.OpenObjectSpace(connectionString);
+            longLivedSpace = OpenSpace(model, provider, connectionString);
         }
     }
 
@@ -302,7 +302,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
     {
         var (freshModel, freshDataSource) = BuildModel(targetProvider, targetConnectionString, storageMode);
         using var dsGuard = freshDataSource;
-        using var space = freshModel.OpenObjectSpace(targetConnectionString);
+        using var space = OpenSpace(freshModel, targetProvider, targetConnectionString);
         if (Tracking == TrackingMode.Untracked)
         {
             var row = space.Query<SpoCompOrder>().ReadOnly().FirstOrDefault(o => o.Id == id);
@@ -350,7 +350,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
             throw new InvalidOperationException("Subject not initialized.");
         }
 
-        using var space = model.OpenObjectSpace(connectionString);
+        using var space = OpenSpace(model, provider, connectionString);
         return action(space);
     }
 
@@ -370,7 +370,16 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         pgDataSource = null;
     }
 
-    private static (SpoModel Model, NpgsqlDataSource? DataSource) BuildModel(ComparisonProvider targetProvider, string cs, SqliteStorageMode storageMode)
+    /// <summary>
+    /// True when the provider takes the connection string at <c>OpenObjectSpace</c>; PostgreSQL and SQL Server own their connection
+    /// source (given when the provider is built) and reject a connection string with SPO1032.
+    /// </summary>
+    public static bool OpensWithConnectionString(ComparisonProvider targetProvider) => targetProvider == ComparisonProvider.Sqlite;
+
+    public static ISpoObjectSpace OpenSpace(SpoModel spoModel, ComparisonProvider targetProvider, string cs) =>
+        OpensWithConnectionString(targetProvider) ? spoModel.OpenObjectSpace(cs) : spoModel.OpenObjectSpace();
+
+    public static (SpoModel Model, NpgsqlDataSource? DataSource) BuildModel(ComparisonProvider targetProvider, string cs, SqliteStorageMode storageMode)
     {
         var builder = new SpoModelBuilder().AddModule<ComparisonSpoModule>();
         switch (targetProvider)

@@ -3,7 +3,7 @@
 **Status: tested** on SQLite and PostgreSQL for snapshots, the history table, authoring, the operations, the runner
 (`Migrate`, `ApplyMigrations`, `RequireCurrent`), adoption of an existing database, squash points and the replay
 helper, and for the migration scaffolder, which writes the C# migration and the provider's SQL script from the
-snapshot diff. The script API for pending migrations and the rest of "Target design" below are planned.
+snapshot diff. The administrator API exports pending migrations from the database’s current state.
 
 ## Target design at a glance
 
@@ -29,7 +29,7 @@ snapshot diff. The script API for pending migrations and the rest of "Target des
 | Migrations run only by an explicit call; every data layer checked at startup; migrations per target for a database per tenant | Experimental |
 | Legacy-mapped classes: audit columns added nullable | Experimental |
 | Tables in other schemas: the `schema:` argument of the builder | Experimental (PostgreSQL) |
-| A script API that returns the SQL of pending migrations for administrators; no command-line tool unless asked | Planned |
+| `GenerateMigrationScript` exports pending migrations for administrators through the ObjectSpace factory | Available from source |
 | Scaffolding a migration from the snapshot diff: the C# class, the provider's SQL script and the next snapshot (`SpoMigrationScaffolder`) | Available on SQLite, PostgreSQL and SQL Server |
 | `MakeNullable`: a column starts to accept null (PostgreSQL and SQL Server; SQLite refuses it with `SPO1141`, a table rebuild is not built) | Available |
 | `EnableTenantMode` / `DisableTenantMode`: migrations that switch tenant mode on and off | Available on SQLite, PostgreSQL and SQL Server |
@@ -365,15 +365,17 @@ version it assumes and the history row it writes).
   keeps migrations back to its oldest supported release.
 - **One snapshot file per stream** keeps review diffs small; the scaffolder and diff are linear in the number of entities.
 
-## Generated scripts (planned)
+## Generated scripts
 
-Applications whose schema changes are reviewed before they run, or applied by an operator, would use
-`GenerateScript(fromVersions, provider)`, which does not exist yet: the SQL of all pending migrations for that provider, the history inserts included, wrapped in
-one transaction, with the lock statement and a header naming streams and versions. Values in the script are the same literals the
-runner would use (defaults, history rows); raw SQL steps appear verbatim. Code steps (`m.Execute`) cannot be scripted: a script for a
-range containing one is refused with a code. After the script ran, the application starts with `RequireCurrent`. The same script also
-serves `CheckOnly` users who keep their own migration tool: they commit it to their tool and keep `CheckOnly`, as described for
-views.
+Applications that have operators review or apply schema changes can call
+`GenerateMigrationScript` or `GenerateMigrationScriptAsync` on their ObjectSpace factory.
+The factory reads the selected layer's catalog and history, then generates the pending schema SQL with
+a comment for each migration and the resulting history stamps. A fresh database receives the current schema
+and install stamps. The script runs on the inspected database or a copy with the same starting state.
+
+Pending update scripts and seeders may implement `ISpoScriptableStep` to supply SQL for the target provider.
+The factory reports all pending steps that lack SQL in `SpoMigrationScriptException` (`SPO1646`).
+After an operator runs the script, the application's `RequireCurrent` startup mode checks the recorded state.
 
 ## Compared with other tools
 

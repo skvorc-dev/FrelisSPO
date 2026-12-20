@@ -4,9 +4,9 @@
 
 <main>
     <h1>SQLite in the browser</h1>
-    <dl id="result" data-state="@state" data-persistence="@persistence">
+    <dl id="result" data-state="@state" data-persistence="@persistence" data-checksum="@checksum">
         <dt>Native SQLite</dt><dd id="native-result">@nativeResult</dd>
-        <dt>In-memory async CRUD</dt><dd id="async-result">@asyncResult</dd>
+        <dt>Async SQLite CRUD, projection and paging</dt><dd id="async-result">@asyncResult</dd>
         <dt>Sync database guards</dt><dd id="sync-result">@syncResult</dd>
         <dt>OPFS reload</dt><dd id="persistence-result">@persistenceResult</dd>
         <dt>Startup</dt><dd id="start-ms">@startMilliseconds ms</dd>
@@ -19,6 +19,7 @@
     private string persistence = "pending";
     private string nativeResult = "Pending";
     private string asyncResult = "Pending";
+    private string? checksum;
     private string syncResult = "Pending";
     private string persistenceResult = "Pending";
     private long startMilliseconds;
@@ -31,7 +32,15 @@
 
         startMilliseconds = (long)await Js.InvokeAsync<double>("performance.now");
         nativeResult = Run(() => "Passed, SQLite " + SqliteChecks.ReadNativeVersion());
-        asyncResult = await RunAsync(SqliteChecks.VerifyAsync);
+        try
+        {
+            checksum = await SqliteChecks.VerifyAsync();
+            asyncResult = "Passed";
+        }
+        catch (Exception failure)
+        {
+            asyncResult = Describe(failure);
+        }
         var syncGuardVerified = false;
         try
         {
@@ -65,19 +74,6 @@
         try
         {
             return probe();
-        }
-        catch (Exception failure)
-        {
-            return Describe(failure);
-        }
-    }
-
-    private static async Task<string> RunAsync(Func<Task> probe)
-    {
-        try
-        {
-            await probe();
-            return "Passed";
         }
         catch (Exception failure)
         {

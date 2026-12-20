@@ -12,7 +12,7 @@ sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 args=(-c Release -nologo)
 [ -d "$sdk" ] && args+=("-p:AndroidSdkDirectory=$sdk")
 if [ "${1:-}" = "--aot" ]; then
-  capped dotnet publish "$SAMPLES/Platforms.Android" "${args[@]}" -p:RunAOTCompilation=true -p:PublishTrimmed=true -o "$WORK/android" >"$WORK/android.log" 2>&1 \
+  SPO_PLATFORMS_ANDROID_AOT=1 capped dotnet publish "$SAMPLES/Platforms.Android" "${args[@]}" -o "$WORK/android" >"$WORK/android.log" 2>&1 \
     || { tail -40 "$WORK/android.log"; echo "android publish FAILED" >&2; exit 1; }
 else
   capped dotnet build "$SAMPLES/Platforms.Android" "${args[@]}" -o "$WORK/android" >"$WORK/android.log" 2>&1 \
