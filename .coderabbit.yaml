@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    # Large exports are split into stacked pull requests; review the parts whose base is an export branch too.
+    base_branches:
+      - "export/.*"
