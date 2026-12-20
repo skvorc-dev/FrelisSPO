@@ -126,9 +126,27 @@ public sealed class SpoFilterEvaluatorTests
         long[] sizes = [0, long.MaxValue];
         AgreesWithCSharp(
             x => x.Rank > 0 && x.Active, x => x.Rank > 0 || x.Active, x => !(x.Rank > 0 && x.Active), x => !(x.Note == null || x.Rank < 0),
-            x => branches.Contains(x.Code), x => !branches.Contains(x.Code), x => withNull.Contains(x.Branch), x => !withNull.Contains(x.Branch),
-            x => titles.Contains(x.Title), x => !titles.Contains(x.Title), x => none.Contains(x.Rank), x => !none.Contains(x.Rank),
-            x => x.Size.HasValue && sizes.Contains(x.Size.Value), x => true, x => false, x => x.Rank > 0 && false || x.Active);
+            x => withNull.Contains(x.Branch), x => !withNull.Contains(x.Branch),
+            x => true, x => false, x => x.Rank > 0 && false || x.Active);
+
+        // C# may bind array Contains to a span overload that the expression interpreter cannot invoke.
+        // Keep those expression shapes and assert the results directly.
+        (Expression<Func<UfTask, bool>> Lambda, bool[] Expected)[] sets =
+        [
+            (x => branches.Contains(x.Code), [false, false, true, false]),
+            (x => !branches.Contains(x.Code), [true, true, false, true]),
+            (x => titles.Contains(x.Title), [true, false, true, false]),
+            (x => !titles.Contains(x.Title), [false, true, false, true]),
+            (x => none.Contains(x.Rank), [false, false, false, false]),
+            (x => !none.Contains(x.Rank), [true, true, true, true]),
+            (x => x.Size.HasValue && sizes.Contains(x.Size.Value), [false, false, true, true]),
+        ];
+        var tasks = Tasks();
+        foreach (var (lambda, expected) in sets)
+        {
+            var evaluator = FilterEvaluator.Create(SpoFilter.FromLambda(lambda), Info());
+            Assert.Equal(expected, tasks.Select(task => evaluator.Matches(task, null)));
+        }
     }
 
     [Fact]

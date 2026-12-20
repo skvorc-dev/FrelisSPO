@@ -1,0 +1,288 @@
+{
+  "tables": [
+    {
+      "schema": "catalog_main",
+      "name": "sc_members",
+      "unprefixedName": "members",
+      "columns": [
+        {
+          "name": "area",
+          "nativeType": "integer",
+          "storageType": "Int32",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "code",
+          "nativeType": "text",
+          "storageType": "String",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        }
+      ],
+      "primaryKey": [
+        "area",
+        "code"
+      ],
+      "foreignKeys": [],
+      "indexes": []
+    },
+    {
+      "schema": "catalog_main",
+      "name": "sc_parent",
+      "unprefixedName": "parent",
+      "columns": [
+        {
+          "name": "id",
+          "nativeType": "bigint",
+          "storageType": "Int64",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "Identity",
+          "isComputed": false
+        },
+        {
+          "name": "code",
+          "nativeType": "character varying(20)",
+          "storageType": "String",
+          "isNullable": false,
+          "maxLength": 20,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "score",
+          "nativeType": "numeric(8,2)",
+          "storageType": "Decimal",
+          "isNullable": true,
+          "maxLength": null,
+          "precision": 8,
+          "scale": 2,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "enabled",
+          "nativeType": "boolean",
+          "storageType": "Boolean",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": "true",
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "mystery",
+          "nativeType": "point",
+          "storageType": "unsupported",
+          "isNullable": true,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "computed",
+          "nativeType": "text",
+          "storageType": "String",
+          "isNullable": true,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": true
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "ix_parent_enabled",
+          "isUnique": false,
+          "columns": [
+            {
+              "name": "code",
+              "isDescending": true,
+              "isIncluded": false
+            },
+            {
+              "name": "score",
+              "isDescending": false,
+              "isIncluded": true
+            }
+          ],
+          "predicateSql": "enabled"
+        },
+        {
+          "name": "ix_parent_expression",
+          "isUnique": false,
+          "columns": [
+            {
+              "name": null,
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ],
+          "predicateSql": null
+        },
+        {
+          "name": "ux_parent_code",
+          "isUnique": true,
+          "columns": [
+            {
+              "name": "code",
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ],
+          "predicateSql": null
+        }
+      ]
+    },
+    {
+      "schema": "catalog_aux",
+      "name": "sc_child",
+      "unprefixedName": "child",
+      "columns": [
+        {
+          "name": "id",
+          "nativeType": "integer",
+          "storageType": "Int32",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": "nextval(\u0027sc_child_id_seq\u0027::regclass)",
+          "keyGeneration": "Sequence",
+          "isComputed": false
+        },
+        {
+          "name": "area",
+          "nativeType": "integer",
+          "storageType": "Int32",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "code",
+          "nativeType": "text",
+          "storageType": "String",
+          "isNullable": false,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "parent_id",
+          "nativeType": "bigint",
+          "storageType": "Int64",
+          "isNullable": true,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_child_members",
+          "columns": [
+            "area",
+            "code"
+          ],
+          "referencedSchema": "catalog_main",
+          "referencedTable": "sc_members",
+          "referencedColumns": [
+            "area",
+            "code"
+          ],
+          "onUpdate": "CASCADE",
+          "onDelete": "RESTRICT"
+        },
+        {
+          "name": "fk_child_parent",
+          "columns": [
+            "parent_id"
+          ],
+          "referencedSchema": "catalog_main",
+          "referencedTable": "sc_parent",
+          "referencedColumns": [
+            "id"
+          ],
+          "onUpdate": "NO ACTION",
+          "onDelete": "NO ACTION"
+        }
+      ],
+      "indexes": []
+    }
+  ],
+  "views": [
+    {
+      "schema": "catalog_main",
+      "name": "sc_active",
+      "columns": [
+        {
+          "name": "id",
+          "nativeType": "bigint",
+          "storageType": "Int64",
+          "isNullable": true,
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        },
+        {
+          "name": "code",
+          "nativeType": "character varying(20)",
+          "storageType": "String",
+          "isNullable": true,
+          "maxLength": 20,
+          "precision": null,
+          "scale": null,
+          "defaultSql": null,
+          "keyGeneration": "None",
+          "isComputed": false
+        }
+      ]
+    }
+  ]
+}

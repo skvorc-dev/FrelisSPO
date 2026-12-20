@@ -97,6 +97,16 @@ internal sealed class SpoStatementCache
         return total;
     }
 
+    /// <summary>A snapshot for tests verifying what the cache retains.</summary>
+    internal IReadOnlyList<(StatementShapeKey Key, StatementCacheEntry Entry)> Snapshot(StatementPartition partition)
+    {
+        var entries = new List<(StatementShapeKey, StatementCacheEntry)>();
+        foreach (var shard in shards[(int)partition])
+            lock (shard.Gate)
+                entries.AddRange(shard.Recent);
+        return entries;
+    }
+
     /// <summary>Counts a shape the caller could not key safely.</summary>
     public void NoteUncacheable()
     {

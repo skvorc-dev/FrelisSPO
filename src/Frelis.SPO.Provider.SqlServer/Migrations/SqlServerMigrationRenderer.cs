@@ -92,6 +92,9 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
                     (operation.Condition is null ? string.Empty : " WHERE " + dialect.RenderIndexCondition(operation.Condition))];
             case SpoMigrationOperationKind.CreateUniqueIndex:
                 return [CreateUniqueIndex(table, Index(operation), operation.KeyColumns, operation.Condition)];
+            case SpoMigrationOperationKind.ChangeGeneratedKey:
+                throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.Refused, "SQL Server",
+                    operation.Kind.ToString(), table, operation.Column!.Name);
             case SpoMigrationOperationKind.ChangeColumnDefault:
             {
                 var column = operation.Column!;
@@ -350,6 +353,7 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
         var format = column.Format;
         var schema = new SchemaColumn(column.Name, column.StorageType, column.IsNullable)
         {
+            IsGenerated = column.IsGenerated,
             Precision = column.Precision,
             Scale = column.Scale,
             MaxLength = column.MaxLength,

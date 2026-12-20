@@ -366,6 +366,10 @@ internal interface ISqlDialect : ISpoSchemaDialect
     /// <param name="deleted">Whether the statement is a <c>DELETE</c> (the rows as they were) rather than an <c>UPDATE</c> (the rows as they are now).</param>
     string BulkReturning(IReadOnlyList<string> quotedColumns, bool deleted) => " RETURNING " + string.Join(", ", quotedColumns);
 
+    /// <summary>The clause or trailing statement that returns the database-generated key from one insert.</summary>
+    string InsertReturning(IReadOnlyList<SchemaColumn> generated) =>
+        " RETURNING " + string.Join(", ", generated.Select(column => QuoteIdentifier(column.Name)));
+
     /// <summary>Whether <see cref="BulkReturning"/> stands in front of the <c>WHERE</c> clause (SQL Server's <c>OUTPUT</c>) instead of behind it.</summary>
     bool BulkReturningBeforeWhere => false;
 

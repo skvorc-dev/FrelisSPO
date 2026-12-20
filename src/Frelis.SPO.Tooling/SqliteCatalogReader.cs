@@ -1,0 +1,144 @@
+using System.Data;
+using System.Data.Common;
+using System.Text.Json;
+using Frelis.SPO.Provider.SQLite.Sql;
+using Microsoft.Data.Sqlite;
+
+namespace Frelis.SPO.Tooling;
+
+/// <summary>Reads the main schema of a SQLite database.</summary>
+public sealed class SqliteCatalogReader : ISpoCatalogReader
+{
+    /// <inheritdoc />
+    public async Task<CatalogModel> ReadAsync(DbConnection connection, CatalogReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        var sqlite = CatalogRead.OpenConnection<SqliteConnection>(connection);
+        cancellationToken.ThrowIfCancellationRequested();
+        options ??= new CatalogReadOptions();
+        await using var transaction = sqlite.BeginTransaction(deferred: true);
+
+        const string sql = """
+            SELECT name, type, sql FROM main.sqlite_schema
+            WHERE (@schema IS NULL OR @schema = 'main')
+              AND substr(name, 1, 7) <> 'sqlite_'
+              AND (type = 'view' OR (type = 'table'
+                AND (json_array_length(@include) = 0 OR name IN (SELECT value FROM json_each(@include)))
+                AND name NOT IN (SELECT value FROM json_each(@exclude) WHERE value IS NOT NULL)))
+            ORDER BY name
+            """;
+        var objects = await CatalogRead.QueryAsync(sqlite, transaction, sql, command =>
+        {
+            CatalogRead.Parameter(command, "schema", options.Schema, DbType.String);
+            CatalogRead.Parameter(command, "include", JsonSerializer.Serialize(options.IncludeTables.ToArray(), CatalogJsonContext.Default.StringArray));
+            CatalogRead.Parameter(command, "exclude", JsonSerializer.Serialize(options.ExcludeTables.ToArray(), CatalogJsonContext.Default.StringArray));
+        }, static row => new CatalogObject(row.GetString(0), row.GetString(1), CatalogRead.NullableText(row, 2)), cancellationToken).ConfigureAwait(false);
+
+        var tables = new List<CatalogTable>();
+        var views = new List<CatalogView>();
+        var columnsByTable = new Dictionary<string, List<Column>>(StringComparer.Ordinal);
+        foreach (var item in objects)
+        {
+            var columns = await ColumnsAsync(item.Name).ConfigureAwait(false);
+            if (item.Kind == "view")
+            {
+                views.Add(new CatalogView("main", item.Name, columns.Select(static column => column.ToCatalog()).ToArray()));
+                continue;
+            }
+
+            var primary = PrimaryKey(columns).ToArray();
+            var indexes = await ReadIndexesAsync(sqlite, transaction, item.Name, cancellationToken).ConfigureAwait(false);
+            var rowId = primary.Length == 1 && !indexes.HasPrimaryKeyIndex
+                && columns.Any(static column => column.KeyOrder == 1 && column.NativeType.Equals("INTEGER", StringComparison.OrdinalIgnoreCase));
+            var generated = !rowId ? CatalogKeyGeneration.None
+                : SqliteDdl.FindKeyword(item.Definition, "AUTOINCREMENT", topLevel: false) >= 0
+                    ? CatalogKeyGeneration.AutoIncrement : CatalogKeyGeneration.RowId;
+            var foreignKeys = new List<CatalogForeignKey>();
+            var references = await CatalogRead.QueryAsync(sqlite, transaction, SqliteDialect.ForeignKeyColumns("@table, 'main'", catalog: true),
+                command => CatalogRead.Parameter(command, "table", item.Name),
+                static row => new Reference(row.GetInt64(0), row.GetString(1), row.GetString(2), CatalogRead.NullableText(row, 3),
+                    row.GetString(4), row.GetString(5)), cancellationToken).ConfigureAwait(false);
+            foreach (var group in references.GroupBy(static edge => edge.Id))
+            {
+                var reference = group.First();
+                var targets = group.Select(static edge => edge.TargetColumn).ToArray();
+                if (targets.All(static name => name is null))
+                {
+                    var implicitKey = PrimaryKey(await ColumnsAsync(reference.TargetTable).ConfigureAwait(false)).ToArray();
+                    if (implicitKey.Length == targets.Length)
+                        targets = implicitKey;
+                }
+                foreignKeys.Add(new CatalogForeignKey(null, group.Select(static edge => edge.Column).ToArray(),
+                    "main", reference.TargetTable, targets, reference.OnUpdate, reference.OnDelete));
+            }
+
+            tables.Add(new CatalogTable("main", item.Name, CatalogRead.WithoutPrefix(item.Name, options.TablePrefix),
+                columns.Select(column => column.ToCatalog(column.KeyOrder == 1 ? generated : CatalogKeyGeneration.None)).ToArray(),
+                primary, foreignKeys, indexes.Items));
+        }
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new CatalogModel(tables, views);
+
+        async Task<List<Column>> ColumnsAsync(string name)
+        {
+            if (columnsByTable.TryGetValue(name, out var cached))
+                return cached;
+
+            var columns = await CatalogRead.QueryAsync(sqlite, transaction, SqliteDialect.DescribeCatalogColumns("@table, 'main'") + " ORDER BY cid",
+                command => CatalogRead.Parameter(command, "table", name),
+                static row => new Column(row.GetString(0), row.GetString(1), row.GetInt64(2) != 0, row.GetInt32(4),
+                    row.GetInt32(5) != 0, CatalogRead.NullableText(row, 6)), cancellationToken).ConfigureAwait(false);
+            columnsByTable.Add(name, columns);
+            return columns;
+        }
+    }
+
+    private static IEnumerable<string> PrimaryKey(IEnumerable<Column> columns) =>
+        columns.Where(static column => column.KeyOrder > 0).OrderBy(static column => column.KeyOrder).Select(static column => column.Name);
+
+    private static async Task<(IReadOnlyList<CatalogIndex> Items, bool HasPrimaryKeyIndex)> ReadIndexesAsync(SqliteConnection connection,
+        SqliteTransaction transaction, string table, CancellationToken cancellationToken)
+    {
+        const string list = """
+            SELECT i.name, i."unique", i.origin, i.partial, s.sql
+            FROM pragma_index_list(@table, 'main') AS i
+            LEFT JOIN main.sqlite_schema AS s ON s.type = 'index' AND s.name = i.name
+            ORDER BY i.name
+            """;
+        var indexes = await CatalogRead.QueryAsync(connection, transaction, list, command => CatalogRead.Parameter(command, "table", table),
+            static row => new Index(row.GetString(0), row.GetInt64(1) != 0, row.GetString(2), row.GetInt64(3) != 0,
+                CatalogRead.NullableText(row, 4)), cancellationToken).ConfigureAwait(false);
+        var result = new List<CatalogIndex>();
+        foreach (var index in indexes)
+        {
+            if (index.Origin == "pk")
+                continue;
+
+            const string entries = """
+                SELECT name, "desc" FROM pragma_index_xinfo(@index, 'main') WHERE "key" = 1 ORDER BY seqno
+                """;
+            var columns = await CatalogRead.QueryAsync(connection, transaction, entries,
+                command => CatalogRead.Parameter(command, "index", index.Name),
+                static row => new CatalogIndexColumn(CatalogRead.NullableText(row, 0), row.GetInt64(1) != 0, isIncluded: false),
+                cancellationToken).ConfigureAwait(false);
+            var predicate = index.Partial ? SqliteDdl.IndexPredicate(index.Definition) : null;
+            result.Add(new CatalogIndex(index.Name, index.Unique, columns, predicate));
+        }
+        return (result, indexes.Any(static index => index.Origin == "pk"));
+    }
+
+    private sealed record CatalogObject(string Name, string Kind, string? Definition);
+    private sealed record Reference(long Id, string TargetTable, string Column, string? TargetColumn, string OnUpdate, string OnDelete);
+    private sealed record Index(string Name, bool Unique, string Origin, bool Partial, string? Definition);
+
+    private sealed record Column(string Name, string NativeType, bool NotNull, int KeyOrder, bool IsComputed, string? DefaultSql)
+    {
+        internal CatalogColumn ToCatalog(CatalogKeyGeneration generation = CatalogKeyGeneration.None)
+        {
+            var type = CatalogType.Sqlite(NativeType);
+            // SQLite reports notnull=0 for an INTEGER PRIMARY KEY unless NOT NULL was written explicitly.
+            return new CatalogColumn(Name, NativeType, type.StorageType, !NotNull && generation == CatalogKeyGeneration.None,
+                type.MaxLength, type.Precision, type.Scale, IsComputed ? null : DefaultSql, generation, IsComputed);
+        }
+    }
+}

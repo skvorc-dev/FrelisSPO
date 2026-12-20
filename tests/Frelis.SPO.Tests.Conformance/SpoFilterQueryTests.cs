@@ -139,9 +139,11 @@ public abstract class SpoFilterQueryTests(ProviderFixture fixture) : Conformance
         Assert.Equal("delta", space.FindObject<SfTask>(SpoFilter.Parse<SfTask>("Note eq 'note'"))!.Title);
         Assert.Equal((7L, 5L, 5), (plans.Hits, plans.Misses, plans.Count));
 
-        // Where(SpoFilter) takes the same plans.
+        // Where(SpoFilter) caches the whole query, apart from the terminal plan used by FindObject.
         Assert.Equal(["x' OR '1'='1"], Titles(space.Query<SfTask>().Where(SpoFilter.Parse<SfTask>("Rank eq ?", [5]))));
-        Assert.Equal((8L, 5L, 5), (plans.Hits, plans.Misses, plans.Count));
+        Assert.Equal((7L, 6L, 6), (plans.Hits, plans.Misses, plans.Count));
+        Assert.Equal(["beta"], Titles(space.Query<SfTask>().Where(SpoFilter.Parse<SfTask>("Rank eq ?", [2]))));
+        Assert.Equal((8L, 6L, 6), (plans.Hits, plans.Misses, plans.Count));
     }
 
     [ConformanceFact]

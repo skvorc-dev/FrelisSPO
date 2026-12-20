@@ -21,7 +21,7 @@ namespace Frelis.SPO.Provider.SqlServer.Migrations;
 /// fails with SPO1057. The history is read after the lock is held. DDL is transactional on SQL Server, so an upgrade that fails
 /// leaves the schema as it was.
 /// </remarks>
-internal static class SqlServerMigrationRunner
+internal static partial class SqlServerMigrationRunner
 {
     public static void Migrate(SqlConnection connection, SchemaModel model, SqlServerDialect dialect, bool canRetry = true,
         ExistingColumnMap? bindings = null)

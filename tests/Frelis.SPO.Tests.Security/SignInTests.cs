@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
@@ -37,7 +38,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
     }
 
     private Setup Create(Clock clock, bool audit = false, RecordingTrace? trace = null, bool tenant = false, int passes = 3, bool roles = false, int memoryKiB = 65_536,
-        SpoAuditLevel auditLevel = SpoAuditLevel.Security)
+        SpoAuditLevel auditLevel = SpoAuditLevel.Security, ISpoSecurityChangeSink? changeSink = null)
     {
         var builder = new SpoModelBuilder().UseTimeProvider(clock)
             .UseSecurity(SpoPasswordPolicy.Default, options =>
@@ -60,6 +61,8 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
                 options.AllowSystemObjectSpace = true;
                 if (trace is not null)
                     options.LogParameterValues();
+                if (changeSink is not null)
+                    options.UseSecurityChangeSink(changeSink);
             }));
         return new(factory, SpoSecurity.Create(definition, factory), SpoSecurity.CreateUserService(definition), (SecurityRealm)definition.Options.ContextAdmission!);
     }
@@ -94,6 +97,42 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         Assert.DoesNotContain(await inspect.Audit.Query().ToListAsync(), item => item.Kind == SpoAuditKind.PasswordChanged);
         Assert.NotNull(await original.Security.CreateContextAsync(null, member.Id, member.Stamp));
         Assert.NotNull(context);
+    }
+
+    private sealed class ThrowingSink : ISpoSecurityChangeSink
+    {
+        public bool Armed { get; set; }
+
+        public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types)
+        {
+            if (Armed)
+                throw new InvalidOperationException("the host's cache is down");
+        }
+    }
+
+    // CR-23: the credential change is durable, so the caller gets the committed result; the failing sink is traced, with its exception type only.
+    [ConformanceFact]
+    public async Task AFailingSecurityChangeSinkAfterAPasswordChangeGivesTheCommittedResultAndATrace()
+    {
+        var clock = new Clock();
+        var trace = new RecordingTrace();
+        var sink = new ThrowingSink();
+        using var setup = Create(clock, trace: trace, changeSink: sink);
+        var member = await FormUserAsync(setup, mustChange: true);
+        var handle = Assert.IsType<SpoPendingHandle>((await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Pending);
+        trace.Clear();
+        sink.Armed = true;
+
+        var result = await setup.Security.CompletePasswordChangeAsync(null, handle, NewPassword);
+
+        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
+        var failed = Assert.Single(trace.Entries, entry => entry.Id == SpoTraceEvent.SecurityChangeSinkFailed);
+        Assert.Contains(nameof(InvalidOperationException), failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("cache is down", failed.Message, StringComparison.Ordinal);
+        sink.Armed = false;
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", NewPassword)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        Assert.NotEqual(member.Stamp, (await setup.Open().GetObjectByKeyAsync<SpoUser>(member.Id))!.SecurityStamp);
     }
 
     [ConformanceFact]

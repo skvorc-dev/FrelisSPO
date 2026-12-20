@@ -1236,6 +1236,12 @@
   <data name="ColumnDefaultDiffers" xml:space="preserve">
     <value>Der Datenbankstandard für '{0}.{1}' weicht vom Modell ab. CheckOnly lässt ihn unverändert.</value>
   </data>
+  <data name="OrphanFilePurgeNeedsCleanSpace" xml:space="preserve">
+    <value>Das endgültige Löschen verwaister Dateizeilen erfordert einen ObjectSpace ohne ausstehende Änderungen.</value>
+  </data>
+  <data name="OrphanFilePurgeNeedsAudit" xml:space="preserve">
+    <value>Das endgültige Löschen verwaister Dateizeilen erfordert für jede Datei die Auditstufe Changes oder höher.</value>
+  </data>
   <data name="SPO1226_Description" xml:space="preserve">
     <value>Das Aggregatergebnis liegt außerhalb des Wertebereichs seines Ergebnistyps.</value>
   </data>

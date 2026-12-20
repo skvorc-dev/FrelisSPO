@@ -13,7 +13,7 @@ namespace Frelis.SPO.Provider.SQLite;
 /// Every connection gets <c>foreign_keys=ON</c> and a busy timeout; file databases also get the WAL journal (D-34).
 /// This does not implement persistence or ObjectSpace.
 /// </remarks>
-public sealed class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoLayerDatabase, Frelis.SPO.Core.Migrations.IMigrationScriptProvider, Frelis.SPO.Core.Migrations.ITenantSwitchProvider,
+public sealed partial class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoLayerDatabase, Frelis.SPO.Core.Migrations.IMigrationScriptProvider, Frelis.SPO.Core.Migrations.ITenantSwitchProvider,
     Frelis.SPO.Core.Migrations.ICompanySwitchProvider, Frelis.SPO.Core.Data.IDatabaseKeyProvider, Frelis.SPO.Core.Data.ILegacyColumnProvider, Frelis.SPO.Core.Data.IDatabaseValueProvider,
     Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider
 {

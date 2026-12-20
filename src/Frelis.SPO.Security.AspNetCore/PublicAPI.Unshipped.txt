@@ -6,3 +6,15 @@ Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions
 Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.ExternalIdentity(System.Func<System.Security.Claims.ClaimsPrincipal!, Frelis.SPO.Security.SpoExternalIdentity?>! map) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!
 Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.SelectActiveCompanies(System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Collections.Generic.IReadOnlyList<System.Guid>?>! selector) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!
 Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.SelectCompany(System.Func<Microsoft.AspNetCore.Http.HttpContext!, System.Guid?>! selector) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!
+const Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.SecurityStampClaimType = "frelis_spo_stamp" -> string!
+const Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.TenantClaimType = "frelis_spo_tenant" -> string!
+const Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.UserKeyClaimType = "frelis_spo_user" -> string!
+Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions.BuiltInIdentity(System.Func<System.Security.Claims.ClaimsPrincipal!, Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity?>! map) -> Frelis.SPO.Security.AspNetCore.SpoAuthenticationOptions!
+Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity
+Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.SecurityStamp.get -> System.Guid
+Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.SpoBuiltInIdentity(System.Guid userKey, System.Guid securityStamp, System.Guid? tenantId = null) -> void
+Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.TenantId.get -> System.Guid?
+Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.ToClaims() -> System.Collections.Generic.IReadOnlyList<System.Security.Claims.Claim!>!
+Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.UserKey.get -> System.Guid
+static Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.FromPrincipal(System.Security.Claims.ClaimsPrincipal! principal) -> Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity?
+static Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity.FromContext(Frelis.SPO.Security.SpoSecurityContext! context) -> Frelis.SPO.Security.AspNetCore.SpoBuiltInIdentity?

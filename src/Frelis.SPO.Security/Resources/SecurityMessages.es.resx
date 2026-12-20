@@ -184,6 +184,9 @@
   <data name="TraceRuleBroken" xml:space="preserve">
     <value>Una regla no concede nada: {0} en {1} (rol '{2}').</value>
   </data>
+  <data name="TraceChangeSinkFailed" xml:space="preserve">
+    <value>Falló un hook posterior a la confirmación o un receptor de cambios de seguridad ({0}: {1}). El cambio de seguridad está confirmado y no se reintentó; repare el estado del propio receptor.</value>
+  </data>
   <data name="RulesNeedFactory" xml:space="preserve">
     <value>Leer las reglas de un inquilino necesita la fábrica de ObjectSpace (SPO1299): las lee en un ObjectSpace de sistema. Pase la fábrica a SpoSecurity.Create.</value>
   </data>

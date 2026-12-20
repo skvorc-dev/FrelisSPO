@@ -43,8 +43,9 @@ internal sealed partial class SpoObjectSpace
             var info = InfoFor(entityType);
             TraceAs(SpoTraceOperation.Query, info);
             var dialect = (connection as ISqlDialectProvider)?.Dialect;
+            // A server-mode collection uses the same translated definition for neighboring keyset pages and offset jumps.
             (var query, var terminal, var projection, var project, _, var includes, var includeDeleted, var readOnly, var ignored, info) =
-                QueryTranslator.Translate(expression, info, dialect, InfoFor, this, model.FindEntity, model.OrderingCollations);
+                offsetForComputedSort ? TranslateQuery(expression, info) : TranslateCold(expression, info);
             if (terminal != QueryTerminal.List || projection is not null || project is not null || query.Join is not null || query.Grouping is not null)
                 throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");
             IgnoreFilters(info, ignored);
@@ -148,7 +149,7 @@ internal sealed partial class SpoObjectSpace
 
     private SpoQuery CacheCursorSelect(SpoQuery scoped, EntityInfo info)
     {
-        if (model.StatementCache is not { } cache || scoped.References is not null || scoped.Table.Shape is not null
+        if (scoped.Render is not null || model.StatementCache is not { } cache || scoped.References is not null || scoped.Table.Shape is not null
             || scoped.Table.ReadAs is not null || scoped.OrderBy.Any(static o => o.Expression is not null))
             return scoped;
         var shape = new StatementShapeKeyBuilder().Text("cursor-select").Operation(StatementOperation.SelectWhere)

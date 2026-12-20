@@ -20,6 +20,8 @@
   href: diagnostics.md
 - name: Retries and transient errors
   href: resilience.md
+- name: Trimming and Native AOT
+  href: aot.md
 - name: In the browser (WebAssembly)
   href: browser.md
 - name: PostgreSQL

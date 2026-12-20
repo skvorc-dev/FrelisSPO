@@ -84,9 +84,10 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
 
     /// <inheritdoc />
     public ValueTask<SpoRemoteSealResult> SealRemoteAsync(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
-        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany, CancellationToken cancellationToken) =>
+        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
+        Guid? securityStamp, CancellationToken cancellationToken) =>
         Service is { } service
-            ? service.SealRemoteAsync(userId, tenantId, roles, allowedCompanies, selectedCompanies, allowEmptyCompany, cancellationToken)
+            ? service.SealRemoteAsync(userId, tenantId, roles, allowedCompanies, selectedCompanies, allowEmptyCompany, securityStamp, cancellationToken)
             : ValueTask.FromResult(default(SpoRemoteSealResult));
 
     /// <inheritdoc />

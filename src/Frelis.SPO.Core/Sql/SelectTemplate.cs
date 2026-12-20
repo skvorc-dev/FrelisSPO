@@ -14,7 +14,7 @@ namespace Frelis.SPO.Core.Sql;
 /// bind against everything the text depends on (table, columns, alias, ordering, the shape of the paging, and the whole structure of the
 /// filter tree: every node's kind, column, operator, null state and list length) and answers false for anything else, so the caller renders
 /// cold. A template is made only when binding the very query it was rendered from gives exactly the parameters of that rendering, and a
-/// filter node outside the supported subset (collections, sub-selects, type predicates, joins, groupings, reference paths,
+/// filter node outside the supported subset (collections, sub-selects, type predicates, explicit joins, groupings,
 /// read shapes) makes no template.
 /// </para>
 /// <para>
@@ -46,7 +46,14 @@ internal sealed class SelectTemplate
         public int Count;
         public readonly object[] Args = args;
         public readonly SqlValueConverter ToStored = toStored;
-        public readonly string Table = table;
+        public string Table = table;
+    }
+
+    private readonly record struct ReferenceShape(string Path, string? Parent, string ParentColumn, SchemaTable Table, string Column, int End)
+    {
+        public bool Fits(SpoReferenceJoin join) => join.Scoped && join.HierarchyTarget is null
+            && Path == join.Path && Parent == join.Parent && ParentColumn == join.ParentColumn
+            && ReferenceEquals(Table, join.Table) && Column == join.Column;
     }
 
     private readonly SqlRenderer owner;
@@ -60,13 +67,19 @@ internal sealed class SelectTemplate
     private readonly SpoOrdering[] orderBy;
     private readonly int pagingShape;
     private readonly Op[] ops;
+    private readonly int endOfWhere;
+    private readonly ReferenceShape[] references;
+    private readonly bool count;
     private readonly PagingParameter[] paging;
     private readonly int parameterCount;
     private readonly IReadOnlyList<ParameterField?>? parameterFields;
 
-    private SelectTemplate(SqlRenderer owner, ISqlDialect dialect, SpoQuery query, SqlStatement rendered, Op[] ops, PagingParameter[] paging)
+    private SelectTemplate(SqlRenderer owner, ISqlDialect dialect, SpoQuery query, SqlStatement rendered, Op[] ops, int endOfWhere, ReferenceShape[] references, PagingParameter[] paging, bool count)
     {
         (this.owner, this.dialect, this.text, this.ops, this.paging) = (owner, dialect, rendered.Text, ops, paging);
+        this.endOfWhere = endOfWhere;
+        this.references = references;
+        this.count = count;
         parameterCount = rendered.Parameters.Count;
         parameterFields = rendered.ParameterFields;
         table = query.Table;
@@ -85,30 +98,50 @@ internal sealed class SelectTemplate
     /// Makes the template of <paramref name="query"/>, which was just rendered as <paramref name="rendered"/>; null when its shape is outside
     /// what a template covers or binding it again does not reproduce the rendering exactly.
     /// </summary>
-    public static SelectTemplate? TryLearn(SqlRenderer owner, ISqlDialect dialect, SqlValueConverter toStored, SpoQuery query, SqlStatement rendered)
+    public static SelectTemplate? TryLearn(SqlRenderer owner, ISqlDialect dialect, SqlValueConverter toStored, SpoQuery query, SqlStatement rendered, bool count)
     {
-        if (query.Join is not null || query.Grouping is not null || query.References is not null || query.Table.Shape is not null || query.Table.ReadAs is not null
+        if (query.Join is not null || query.Grouping is not null || query.Table.Shape is not null || query.Table.ReadAs is not null
             || query.SelectExpressions is not null || query.AggregateExpression is not null || query.OrderBy.Any(static o => o.Expression is not null))
             return null;
         var ops = new List<Op>(8);
-        if (!Describe(query.Where, query.Table, dialect, ops))
+        if (!Describe(query.Where, query.Table, dialect, ops, query.References))
             return null;
+        var endOfWhere = ops.Count;
+        var references = new ReferenceShape[query.References?.Count ?? 0];
+        for (var i = 0; i < references.Length; i++)
+        {
+            var join = query.References![i];
+            if (!join.Scoped || join.HierarchyTarget is not null || join.Table.Shape is not null
+                || !Describe(join.On, join.Table, dialect, ops))
+                return null;
+            references[i] = new ReferenceShape(join.Path, join.Parent, join.ParentColumn, join.Table, join.Column, ops.Count);
+        }
         var ordered = query.OrderBy.Count > 0;
         if (!TryRecipe(dialect, query.Skip, query.Take, ordered, out var recipe))
             return null;
-        var template = new SelectTemplate(owner, dialect, query, rendered, [.. ops], recipe);
+        var template = new SelectTemplate(owner, dialect, query, rendered, [.. ops], endOfWhere, references, recipe, count);
         // The proof: the query it was made from binds to exactly the parameters its rendering had.
-        return template.TryBind(owner, query, toStored, out var again) && Same(again, rendered) ? template : null;
+        return template.TryBind(owner, query, toStored, count, out var again) && Same(again, rendered) ? template : null;
     }
 
     /// <summary>The statement of <paramref name="query"/> from this template, or false when the query is not of this template's shape.</summary>
-    public bool TryBind(SqlRenderer renderer, SpoQuery query, SqlValueConverter toStored, out SqlStatement statement)
+    public bool TryBind(SqlRenderer renderer, SpoQuery query, SqlValueConverter toStored, bool count, out SqlStatement statement)
     {
         statement = null!;
-        if (!ReferenceEquals(renderer, owner) || !Fits(query))
+        if (!ReferenceEquals(renderer, owner) || count != this.count || !Fits(query))
             return false;
         var cursor = new Cursor(new object[parameterCount], toStored, table.Name);
-        if (!Bind(query.Where, ref cursor) || cursor.At != ops.Length || !BindPaging(query, ref cursor) || cursor.Count != parameterCount)
+        // Statement.Select allocates the WHERE parameters, then paging, then the path joins' ON parameters.
+        if (!Bind(query.Where, ref cursor) || cursor.At != endOfWhere || !BindPaging(query, ref cursor))
+            return false;
+        for (var i = 0; i < references.Length; i++)
+        {
+            var join = query.References![i];
+            cursor.Table = join.Table.Name;
+            if (!Bind(join.On, ref cursor) || cursor.At != references[i].End)
+                return false;
+        }
+        if (cursor.Count != parameterCount)
             return false;
         statement = new SqlStatement(text, cursor.Args, parameterFields);
         return true;
@@ -144,7 +177,9 @@ internal sealed class SelectTemplate
     // What the text depends on besides the filter: the table and columns, alias, ordering, the shape of the paging and the switches.
     private bool Fits(SpoQuery query)
     {
-        if (!ReferenceEquals(query.Table, table) || query.Join is not null || query.Grouping is not null || query.References is not null
+        if (!ReferenceEquals(query.Table, table) || query.Join is not null || query.Grouping is not null
+            || query.SelectExpressions is not null || query.AggregateExpression is not null
+            || (query.References?.Count ?? 0) != references.Length
             || query.Distinct != distinct || !string.Equals(query.Alias, alias, StringComparison.Ordinal)
             || ShapeOfPaging(query) != pagingShape || !SameNames(query.Columns, columns) || !SameNames(query.Withheld, withheld))
             return false;
@@ -152,6 +187,9 @@ internal sealed class SelectTemplate
             return false;
         for (var i = 0; i < orderBy.Length; i++)
             if (!orderBy[i].Equals(query.OrderBy[i]))
+                return false;
+        for (var i = 0; i < references.Length; i++)
+            if (!references[i].Fits(query.References![i]))
                 return false;
         return true;
     }
@@ -175,7 +213,7 @@ internal sealed class SelectTemplate
 
     // ---- describing the filter (once, at the first rendering) ----
 
-    private static bool Describe(SpoPredicate? predicate, SchemaTable table, ISqlDialect dialect, List<Op> ops)
+    private static bool Describe(SpoPredicate? predicate, SchemaTable table, ISqlDialect dialect, List<Op> ops, IReadOnlyList<SpoReferenceJoin>? references = null)
     {
         switch (predicate)
         {
@@ -186,54 +224,54 @@ internal sealed class SelectTemplate
                 return true;
             case SpoAndPredicate a:
                 ops.Add(new Op(Kind.And, null, null, 0, 0));
-                return Describe(a.Left, table, dialect, ops) && Describe(a.Right, table, dialect, ops);
+                return Describe(a.Left, table, dialect, ops, references) && Describe(a.Right, table, dialect, ops, references);
             case SpoOrPredicate o:
                 ops.Add(new Op(Kind.Or, null, null, 0, 0));
-                return Describe(o.Left, table, dialect, ops) && Describe(o.Right, table, dialect, ops);
+                return Describe(o.Left, table, dialect, ops, references) && Describe(o.Right, table, dialect, ops, references);
             case SpoNotPredicate n:
                 ops.Add(new Op(Kind.Not, null, null, 0, 0));
-                return Describe(n.Operand, table, dialect, ops);
-            case SpoNullCheckPredicate n when Find(table, n.Column) is { } schema:
+                return Describe(n.Operand, table, dialect, ops, references);
+            case SpoNullCheckPredicate n when Find(table, references, n.Column) is { } schema:
                 ops.Add(new Op(Kind.NullCheck, n.Column, schema, n.IsNull ? 1 : 0, 0));
                 return true;
-            case SpoComparisonPredicate c when Find(table, c.Column) is { } schema:
+            case SpoComparisonPredicate c when Find(table, references, c.Column) is { } schema:
                 ops.Add(new Op(Kind.Comparison, c.Column, schema, (int)c.Operator, 0));
                 return true;
-            case SpoKeysetComparisonPredicate k when Find(table, k.Column) is { } schema:
+            case SpoKeysetComparisonPredicate k when Find(table, references, k.Column) is { } schema:
                 ops.Add(new Op(Kind.KeysetComparison, k.Column, schema, (int)k.Operator, 0, [k.Collation ?? string.Empty]));
                 return true;
             case SpoRowComparisonPredicate r:
             {
                 var schemas = new SchemaColumn[r.Columns.Count];
                 for (var i = 0; i < schemas.Length; i++)
-                    if (Find(table, r.Columns[i]) is { } found)
+                    if (Find(table, references, r.Columns[i]) is { } found)
                         schemas[i] = found;
                     else
                         return false;
                 ops.Add(new Op(Kind.RowComparison, null, null, (int)r.Operator, schemas.Length, [.. r.Columns], schemas));
                 return true;
             }
-            case SpoStringMatchPredicate s when Find(table, s.Column) is { } schema:
+            case SpoStringMatchPredicate s when Find(table, references, s.Column) is { } schema:
                 ops.Add(new Op(Kind.StringMatch, s.Column, schema, (int)s.Kind, 0));
                 return true;
-            case SpoScopePredicate s when Find(table, s.Column) is { } schema:
+            case SpoScopePredicate s when Find(table, references, s.Column) is { } schema:
                 ops.Add(new Op(Kind.Scope, s.Column, schema, s.AllTenants ? 1 : 0, 0));
                 return true;
-            case SpoCompanyScopePredicate s when Find(table, s.Column) is { } schema:
+            case SpoCompanyScopePredicate s when Find(table, references, s.Column) is { } schema:
                 ops.Add(new Op(Kind.CompanyScope, s.Column, schema, s.AllCompanies ? -1 : KeyListBuckets.Slots(dialect, s.Companies.Count), 0));
                 return true;
-            case SpoColumnComparisonPredicate c when Find(table, c.Column) is { } left && Find(table, c.OtherColumn) is not null:
+            case SpoColumnComparisonPredicate c when Find(table, references, c.Column) is { } left && Find(table, references, c.OtherColumn) is not null:
                 ops.Add(new Op(Kind.ColumnComparison, c.Column, left, (int)c.Operator, 0, [c.OtherColumn]));
                 return true;
             case SpoKeyInPredicate k when k.Columns.Count > 0:
             {
                 var schemas = new SchemaColumn[k.Columns.Count];
                 for (var i = 0; i < schemas.Length; i++)
-                    if (Find(table, k.Columns[i]) is { } found)
+                    if (Find(table, references, k.Columns[i]) is { } found)
                         schemas[i] = found;
                     else
                         return false;
-                ops.Add(new Op(Kind.KeyIn, null, null, KeyListBuckets.Slots(dialect, k.Keys.Count), k.Columns.Count, [.. k.Columns], schemas));
+                ops.Add(new Op(Kind.KeyIn, null, null, ListShape(dialect, schemas, k.Keys.Count), k.Columns.Count, [.. k.Columns], schemas));
                 return true;
             }
             default:
@@ -241,13 +279,15 @@ internal sealed class SelectTemplate
         }
     }
 
-    // The column of the table by name, as the renderer's own lookup finds it (reference paths are not part of a template).
-    private static SchemaColumn? Find(SchemaTable table, string name)
+    private static int ListShape(ISqlDialect dialect, SchemaColumn[] columns, int count) =>
+        columns.Length == 1 ? KeyListBuckets.Shape(dialect, columns[0], count) : KeyListBuckets.Slots(dialect, count);
+
+    private static SchemaColumn? Find(SchemaTable table, IReadOnlyList<SpoReferenceJoin>? references, string name)
     {
         for (var i = 0; i < table.Columns.Count; i++)
             if (string.Equals(table.Columns[i].Name, name, StringComparison.Ordinal))
                 return table.Columns[i];
-        return null;
+        return SqlRenderer.PathColumnOf(references, name);
     }
 
     // ---- binding the filter (every execution): the same walk, comparing as it goes and producing the parameters in render order ----
@@ -335,7 +375,7 @@ internal sealed class SelectTemplate
                 cursor.At++;
                 return true;
             case SpoKeyInPredicate k:
-                if (op.Kind != Kind.KeyIn || op.A != KeyListBuckets.Slots(dialect, k.Keys.Count) || op.B != k.Columns.Count)
+                if (op.Kind != Kind.KeyIn || op.A != ListShape(dialect, op.Schemas!, k.Keys.Count) || op.B != k.Columns.Count)
                     return false;
                 for (var i = 0; i < op.B; i++)
                     if (!string.Equals(op.Names![i], k.Columns[i], StringComparison.Ordinal))

@@ -40,55 +40,64 @@ internal sealed partial class SpoObjectSpace
             throw new ArgumentException(Abstractions.Resources.AbstractionsMessages.FilterOtherEntity(type.Name, typeof(T).Name), nameof(filter));
     }
 
-    /// <summary>
-    /// The predicate of <paramref name="filter"/> for <paramref name="info"/>, with this ObjectSpace's context (card P1.F18.5b): rendered once
-    /// per shape key and entity, then rebuilt from the cached plan with the new constants, which pass the renderer's value checks again. A
-    /// filter that names a context value is rendered on every call, because its predicate depends on the context.
-    /// </summary>
-    internal SpoPredicate FilterPredicate(SpoFilter filter, EntityInfo info, List<SpoReferenceJoin>? joins = null) => FilterPredicate(filter, info, joins, out _);
+    internal SpoPredicate FilterPredicate(SpoFilter filter, EntityInfo info, List<SpoReferenceJoin>? joins = null) =>
+        FilterPredicate(filter, info, joins, out _);
 
-    // As above; render is the slot of the plan's SQL template (card P1.F6.15), null when the filter is rendered each time.
+    internal SpoPredicate RenderFilter(SpoFilter filter, EntityInfo info, List<FindSlot>? slots, List<SpoReferenceJoin>? joins) =>
+        FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, slots, joins, model.FindEntity, this);
+
+    // Saved filters bind through the same renderer on a miss and after a refusal to cache.
     private SpoPredicate FilterPredicate(SpoFilter filter, EntityInfo info, List<SpoReferenceJoin>? joins, out SpoRenderSlot? render)
     {
         render = null;
-        // Card P1.F16.5: a constant on a searchable protected field is hashed with a key, so no plan may keep the predicate.
-        if (filter.Fields.Any(f => info.Protected.Any(c => c.HashColumn is not null && string.Equals(c.Property.ClrName, f, StringComparison.Ordinal))))
+        if (model.StatementCache is not { } cache)
+            return RenderFilter(filter, info, null, joins);
+        if (FilterRenderer.Scan(filter, info, Dialect, model.FindEntity, allowReferences: joins is not null) is not { } shape
+            || !TryPlanKey("filter:", shape.Key, info, out var key))
         {
-            model.StatementCache?.NoteUncacheable();
-            return FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null, joins, model.FindEntity, this);
+            cache.NoteUncacheable();
+            return RenderFilter(filter, info, null, joins);
         }
-        // Card P1.F18.2: a filter over reference paths adds the query's joins, which a cached plan does not keep.
-        if (joins is not null && filter.Fields.Any(f => f.Contains('.', StringComparison.Ordinal)))
-            return FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null, joins, model.FindEntity);
-        // Alias expansion can introduce its own constants and association bindings beyond the saved filter's slots.
-        var values = info.HasAliases && filter.Fields.Any(field => info.Alias(field) is not null)
-            ? null : FilterRenderer.Values(filter);
-        if (values is null)
-            return FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null, null, model.FindEntity);
-        // The \u0001 prefix keeps a filter's shape apart from a lambda's shape in the shared cache; the key is compared in full.
-        if (model.StatementCache is not { } cache || !TryPlanKey("\u0001filter:", filter.ShapeKey, info, out var key))
-        {
-            model.StatementCache?.NoteUncacheable();
-            return FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null);
-        }
+
         var known = cache.TryGet(StatementPartition.Queries, key)?.Binding as FindPlan;
-        openedTrace?.NoteCache(known is not null); // card P1.F6.11
+        openedTrace?.NoteCache(known is not null);
         if (known is { } plan)
         {
-            var built = plan.Build(values);
-            if (cache.Verify && !PredicateEquality.Same(built, FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, null)))
-                throw new StatementCacheMismatchException();
+            var built = plan.Build(shape.Values);
+            if (cache.Verify)
+            {
+                List<SpoReferenceJoin>? verificationJoins = joins is null ? null : [];
+                var cold = RenderFilter(filter, info, null, verificationJoins);
+                if (!PredicateEquality.Same(built, cold) || !PredicateEquality.SameReferences(plan.References, verificationJoins))
+                    throw new StatementCacheMismatchException();
+            }
+            AddFilterJoins(joins, plan.References);
             render = plan.Render;
             return built;
         }
-        var slots = new List<FindSlot>(values.Count);
-        var predicate = FilterRenderer.Render(filter, info, Context, Dialect, model.Provider.Name, slots);
-        if (Agree(slots, values))
+
+        var slots = new List<FindSlot>(shape.Values.Count);
+        List<SpoReferenceJoin>? added = joins is null ? null : [];
+        var predicate = RenderFilter(filter, info, slots, added);
+        AddFilterJoins(joins, added);
+        if (Agree(slots, shape.Values)
+            && FindPlan.TryCreate(predicate, slots, added, NewRenderSlot(cache)) is { } made)
         {
-            render = NewRenderSlot(cache);
-            cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], new FindPlan(predicate, slots) { Render = render }));
+            render = made.Render;
+            cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], made));
         }
+        else
+            cache.NoteUncacheable();
         return predicate;
+    }
+
+    private static void AddFilterJoins(List<SpoReferenceJoin>? joins, IReadOnlyList<SpoReferenceJoin>? added)
+    {
+        if (joins is null || added is null)
+            return;
+        foreach (var join in added)
+            if (!joins.Exists(current => current.Path == join.Path))
+                joins.Add(join);
     }
 
     /// <summary>
@@ -139,7 +148,7 @@ internal sealed partial class SpoObjectSpace
                     return hit;
                 where = FilterPredicate(filter, info, joins, out render);
             }
-            else if (FindShape.TryScan(predicate!, info, out var shape)) // Safe: without a filter the predicate was checked above.
+            else if (FindShape.TryScan(predicate!, info, out var shape, model.FindEntity)) // Safe: without a filter the predicate was checked above.
             {
                 if (shape.KeyValue is { } keyValue && TrackedByKey<T>(info, keyValue, out var hit))
                     return hit;

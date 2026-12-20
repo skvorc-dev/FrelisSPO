@@ -252,7 +252,7 @@ Frelis.SPO.Security.ISpoSecurity.BeginPasskeyRegistrationAsync(Frelis.SPO.Securi
 Frelis.SPO.Security.ISpoSecurity.BeginPasskeySecondFactorAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
 Frelis.SPO.Security.ISpoSecurity.BeginPasskeySignInAsync(System.Guid? tenantId, string! sourceKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
 Frelis.SPO.Security.ISpoSecurity.BeginRequiredPasskeyRegistrationAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRequest!>!
-Frelis.SPO.Security.ISpoSecurity.CompletePasskeyRegistrationAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! responseJson, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
+Frelis.SPO.Security.ISpoSecurity.CompletePasskeyRegistrationAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! responseJson, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoPasskeyRegistrationResult!>!
 Frelis.SPO.Security.ISpoSecurity.CompletePasskeySignInAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! responseJson, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
 Frelis.SPO.Security.SpoPasskeyRequest
 Frelis.SPO.Security.SpoPasskeyRequest.OptionsJson.get -> string!
@@ -261,3 +261,8 @@ Frelis.SPO.Security.SpoSecurityOptions.Passkeys(string! relyingPartyId, params s
 Frelis.SPO.Security.SpoSecurityOptions.RemovePasswordOnPasskey() -> Frelis.SPO.Security.SpoSecurityOptions!
 const Frelis.SPO.Security.SpoSecurityException.PasskeyChallengesFull = "SPO1424" -> string!
 const Frelis.SPO.Security.SpoSecurityException.PasskeyConfigurationInvalid = "SPO1423" -> string!
+Frelis.SPO.Security.SpoPasskeyRegistrationResult
+Frelis.SPO.Security.SpoPasskeyRegistrationResult.Registered.get -> bool
+Frelis.SPO.Security.SpoPasskeyRegistrationResult.SignIn.get -> Frelis.SPO.Security.SpoSignInResult!
+Frelis.SPO.Security.SpoSignInFailureReason.SessionRefused = 2 -> Frelis.SPO.Security.SpoSignInFailureReason
+Frelis.SPO.Security.SpoSecurityContext.SecurityStamp.get -> System.Guid?

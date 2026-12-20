@@ -1236,6 +1236,12 @@
   <data name="ColumnDefaultDiffers" xml:space="preserve">
     <value>The database default for '{0}.{1}' differs from the model. CheckOnly leaves it unchanged.</value>
   </data>
+  <data name="OrphanFilePurgeNeedsCleanSpace" xml:space="preserve">
+    <value>Purging orphan file rows requires an ObjectSpace with no pending changes.</value>
+  </data>
+  <data name="OrphanFilePurgeNeedsAudit" xml:space="preserve">
+    <value>Purging orphan file rows requires Changes auditing or higher for each file.</value>
+  </data>
   <data name="SPO1226_Description" xml:space="preserve">
     <value>The aggregate result is outside the range of its result type.</value>
   </data>

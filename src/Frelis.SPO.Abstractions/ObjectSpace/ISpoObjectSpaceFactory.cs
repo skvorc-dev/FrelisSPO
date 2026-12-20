@@ -158,6 +158,19 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <returns>A task with the migration state.</returns>
     Task<Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus> GetMigrationStatusAsync(string? dataLayer, string targetKey, CancellationToken cancellationToken = default);
 
+    /// <summary>Generates the forward migration script of a data layer without activating it or executing the script (D-204).</summary>
+    /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
+    /// <exception cref="Migrations.SpoMigrationScriptException">A pending step cannot be scripted for the configured provider.</exception>
+    /// <exception cref="NotSupportedException">This factory cannot generate a migration script.</exception>
+    /// <remarks>Experimental (D-64). A layer resolved at run time has no single database to inspect and is refused (SPO1175).</remarks>
+    Migrations.SpoMigrationScript GenerateMigrationScript(string? dataLayer = null) => throw new NotSupportedException();
+
+    /// <summary>The async twin of <see cref="GenerateMigrationScript"/>.</summary>
+    /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
+    /// <param name="cancellationToken">Cancels opening the connection or planning the script.</param>
+    Task<Migrations.SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer = null, CancellationToken cancellationToken = default) =>
+        Task.FromException<Migrations.SpoMigrationScript>(new NotSupportedException());
+
     /// <summary>Runs the pending update scripts and seeders of a data layer for one tenant or company (D-187).</summary>
     /// <param name="unit">The tenant and/or company to update; must match the model's tenant and company modes (<c>SPO1366</c>).</param>
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>

@@ -1236,6 +1236,12 @@
   <data name="ColumnDefaultDiffers" xml:space="preserve">
     <value>Zadana vrijednost za '{0}.{1}' u bazi razlikuje se od modela. CheckOnly je ne mijenja.</value>
   </data>
+  <data name="OrphanFilePurgeNeedsCleanSpace" xml:space="preserve">
+    <value>Trajno brisanje redaka datoteka bez vlasnika zahtijeva ObjectSpace bez promjena na čekanju.</value>
+  </data>
+  <data name="OrphanFilePurgeNeedsAudit" xml:space="preserve">
+    <value>Trajno brisanje redaka datoteka bez vlasnika zahtijeva razinu revizije Changes ili višu za svaku datoteku.</value>
+  </data>
   <data name="SPO1226_Description" xml:space="preserve">
     <value>Rezultat agregacije izvan je raspona odredišnog tipa.</value>
   </data>

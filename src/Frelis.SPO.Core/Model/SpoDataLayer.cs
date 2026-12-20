@@ -6,6 +6,7 @@ using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Updates;
 using Frelis.SPO.Core.Availability;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Resources;
 using Frelis.SPO.Core.Sql;
@@ -338,6 +339,69 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
             {
                 throw OpenFailed(ex);
             }
+        }
+    }
+
+    public SpoMigrationScript GenerateMigrationScript()
+    {
+        var source = Provider as IMigrationScriptConnectionSource ?? throw new NotSupportedException();
+        using var connection = OpenForMigrationScript(source);
+        try
+        {
+            return Model.GenerateMigrationScript(connection, default);
+        }
+        catch (Exception ex) when (IsDriverException(ex))
+        {
+            throw OpenFailed(ex);
+        }
+    }
+
+    public async Task<SpoMigrationScript> GenerateMigrationScriptAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = Provider as IMigrationScriptConnectionSource ?? throw new NotSupportedException();
+        var connection = await OpenForMigrationScriptAsync(source, cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            try
+            {
+                return Model.GenerateMigrationScript(connection, cancellationToken);
+            }
+            catch (Exception ex) when (IsDriverException(ex))
+            {
+                throw OpenFailed(ex);
+            }
+        }
+    }
+
+    private ISpoConnection OpenForMigrationScript(IMigrationScriptConnectionSource provider)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        EnsureAnchor();
+        try
+        {
+            return provider.OpenForMigrationScript(ConnectionString);
+        }
+        catch (Exception ex) when (IsOpenFailure(ex))
+        {
+            ReportOpenFailure(ex);
+            throw OpenFailed(ex);
+        }
+    }
+
+    private async ValueTask<ISpoConnection> OpenForMigrationScriptAsync(
+        IMigrationScriptConnectionSource provider, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        EnsureAnchor();
+        try
+        {
+            return await provider.OpenForMigrationScriptAsync(ConnectionString, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsOpenFailure(ex))
+        {
+            ReportOpenFailure(ex);
+            throw OpenFailed(ex);
         }
     }
 

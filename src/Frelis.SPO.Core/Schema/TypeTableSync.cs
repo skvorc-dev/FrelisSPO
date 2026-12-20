@@ -22,7 +22,7 @@ internal static class TypeTableSync
                 Check(table, rows, connection.Query(All(table)));
                 break;
             case SpoSchemaMode.CreateOrCheck or SpoSchemaMode.Migrate:
-                var missing = Plan(table, rows, connection.Query(All(table)));
+                var missing = Plan(rows, connection.Query(All(table)));
                 if (missing.Count == 0)
                     break;
                 try
@@ -32,7 +32,7 @@ internal static class TypeTableSync
                         Write(connection, transaction, table, row);
                     transaction.Commit();
                 }
-                catch (Exception) when (Plan(table, rows, connection.Query(All(table))).Count == 0)
+                catch (Exception) when (Plan(rows, connection.Query(All(table))).Count == 0)
                 {
                     // Another process wrote the same rows first (a duplicate key): the table is as wanted.
                 }
@@ -48,7 +48,7 @@ internal static class TypeTableSync
                 Check(table, rows, await connection.QueryAsync(All(table), cancellationToken).ConfigureAwait(false));
                 break;
             case SpoSchemaMode.CreateOrCheck or SpoSchemaMode.Migrate:
-                var missing = Plan(table, rows, await connection.QueryAsync(All(table), cancellationToken).ConfigureAwait(false));
+                var missing = Plan(rows, await connection.QueryAsync(All(table), cancellationToken).ConfigureAwait(false));
                 if (missing.Count == 0)
                     break;
                 try
@@ -61,7 +61,7 @@ internal static class TypeTableSync
                         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                     }
                 }
-                catch (Exception) when (!cancellationToken.IsCancellationRequested && Plan(table, rows, connection.Query(All(table))).Count == 0)
+                catch (Exception) when (!cancellationToken.IsCancellationRequested && Plan(rows, connection.Query(All(table))).Count == 0)
                 {
                     // Another process wrote the same rows first (a duplicate key): the table is as wanted.
                 }
@@ -69,10 +69,10 @@ internal static class TypeTableSync
         }
     }
 
-    private static SpoQuery All(SchemaTable table) => new(table, null, [], null, null);
+    internal static SpoQuery All(SchemaTable table) => new(table, null, [], null, null);
 
     // The rows to write: those the database lacks or has with other values.
-    private static List<(TypeRow Row, bool Exists)> Plan(SchemaTable table, IReadOnlyList<TypeRow> rows, IReadOnlyList<IReadOnlyList<object?>> found)
+    internal static List<(TypeRow Row, bool Exists)> Plan(IReadOnlyList<TypeRow> rows, IReadOnlyList<IReadOnlyList<object?>> found)
     {
         var have = found.ToDictionary(static r => (Guid)r[0]!, static r => (Name: (string)r[1]!, Class: (string)r[2]!, Root: (string)r[3]!));
         var plan = new List<(TypeRow, bool)>();
@@ -123,7 +123,7 @@ internal static class TypeTableSync
         await connection.InsertAsync(transaction, table, [row.Id, row.Name, row.Class, row.Root], ct).ConfigureAwait(false);
     }
 
-    private static SpoColumnValue[] Changes(TypeRow row) =>
+    internal static SpoColumnValue[] Changes(TypeRow row) =>
     [
         new(TypeTable.TypeName, row.Name),
         new(TypeTable.ClassName, row.Class),

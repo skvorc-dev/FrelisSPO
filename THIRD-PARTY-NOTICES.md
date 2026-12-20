@@ -48,9 +48,12 @@ restored into the build. The optional Security package lists the versions resolv
 | `SQLitePCLRaw.core` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
 | `SQLitePCLRaw.lib.e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
 | `SQLitePCLRaw.provider.e_sqlite3` | 2.1.13 | Apache-2.0 | runtime (transitive, SQLite native bundle) |
-| `Npgsql` | 10.0.3 | PostgreSQL | runtime (PostgreSQL provider) |
-| `Microsoft.Extensions.Logging.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Npgsql` and `Microsoft.Data.SqlClient`) |
-| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Npgsql` and `Microsoft.Data.SqlClient`) |
+| `Npgsql` | 11.0.0 | PostgreSQL | runtime (PostgreSQL provider) |
+| `Microsoft.Extensions.Logging.Abstractions` | 11.0.0 | MIT | runtime (transitive through `Npgsql`) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 11.0.0 | MIT | runtime (transitive through `Npgsql`) |
+| `System.Diagnostics.DiagnosticSource` | 11.0.0 | MIT | runtime (transitive through `Npgsql` logging) |
+| `Microsoft.Extensions.Logging.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
 | `Microsoft.Extensions.Configuration.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
 | `Microsoft.Extensions.Primitives` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Configuration.Abstractions`) |
@@ -86,6 +89,7 @@ restored into the build. The optional Security package lists the versions resolv
 | `Roslynator.Analyzers` | 5.1.0 | Apache-2.0 | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
 | `Meziantou.Analyzer` | 3.0.357 | MIT | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
 | `Microsoft.NET.Test.Sdk` | 18.11.0 | MIT | build/test only |
+| `Microsoft.TemplateEngine.Authoring.TemplateVerifier` | 10.0.115 | MIT | test only (template snapshots); transitive packages are pinned in the template test lock file |
 | `xunit` | 2.9.3 | Apache-2.0 | build/test only |
 | `xunit.runner.visualstudio` | 4.0.1 | Apache-2.0 | build/test only |
 | `Microsoft.Extensions.Configuration` | 10.0.14 | MIT | build/test only (Hosting tests); samples (transitive in `samples/SpoExample.Migrate`) |

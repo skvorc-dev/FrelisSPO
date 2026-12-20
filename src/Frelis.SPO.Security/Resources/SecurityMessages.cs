@@ -105,6 +105,9 @@ internal static class SecurityMessages
     internal static string TraceRuleBroken(string kind, string table, string role) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(TraceRuleBroken)), kind, table, role);
 
+    internal static string TraceChangeSinkFailed(int count, string types) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(TraceChangeSinkFailed)), count, types);
+
     internal static string RulesNeedFactory => Get(nameof(RulesNeedFactory));
 
     internal static string RoleEdgeImmutable => Get(nameof(RoleEdgeImmutable));

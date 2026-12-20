@@ -19,7 +19,7 @@ builder.UseSecurity(SpoPasswordPolicy.Default, options =>
 2. Send `OptionsJson` to the browser. Pass it through
    `PublicKeyCredential.parseCreationOptionsFromJSON` and call `navigator.credentials.create` with those public-key options.
 3. Post the credential JSON from `credential.toJSON()` with the separate continuation. Pass both to
-   `CompletePasskeyRegistrationAsync`. On success, use the result's context, which carries the new security stamp.
+   `CompletePasskeyRegistrationAsync`. The result reports two things separately, like `UserManager` and `SignInManager` in ASP.NET Core Identity: `Registered` is true once the credential is stored, and `SignIn` says whether a session was granted. On `SignIn.Status` of `Succeeded`, use its context, which carries the new security stamp. If `Registered` is true but the sign-in was refused (the status is `Failed` with the reason `SessionRefused`, for example because the account was locked in between), the passkey stays stored: do not ask the user to register again, ask them to sign in.
 
 The user verifies themselves on the authenticator. The server stores its public key, credential identifier,
 model identifier and signature counter. Registration asks for attestation mode `none`.

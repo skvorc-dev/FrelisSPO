@@ -239,11 +239,13 @@ internal static class PostgreSqlSchemaInitializer
 
     // An advisory lock owned by the transaction: it goes with the commit or the rollback. Advisory locks are per database, so the
     // schema is part of the key: two schemas of one database are two applications.
+    internal const string LockCreationSql = "SELECT pg_advisory_xact_lock(hashtextextended('Frelis.SPO.schema-create:' || current_schema(), 0))";
+
     private static async Task LockCreationCore(NpgsqlConnection connection, NpgsqlTransaction transaction, bool async, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT pg_advisory_xact_lock(hashtextextended('Frelis.SPO.schema-create:' || current_schema(), 0))";
+        command.CommandText = LockCreationSql;
         if (async)
             await command.ExecuteNonQueryAsync(cancellationToken);
         else
@@ -504,7 +506,7 @@ internal static class PostgreSqlSchemaInitializer
     // D-135: the named schemas the tables are in; empty for a model without them, which then sends what it always sent.
     internal static string[] SchemasOf(IEnumerable<SchemaTable> tables) => [.. tables.Select(static t => t.Schema).OfType<string>().Distinct(StringComparer.Ordinal)];
 
-    private static async Task<List<string>> MissingSchemasCore(NpgsqlConnection connection, NpgsqlTransaction transaction, string[] schemas, bool async, CancellationToken cancellationToken)
+    internal static async Task<List<string>> MissingSchemasCore(NpgsqlConnection connection, NpgsqlTransaction transaction, string[] schemas, bool async, CancellationToken cancellationToken)
     {
         if (schemas.Length == 0)
             return [];
@@ -522,19 +524,22 @@ internal static class PostgreSqlSchemaInitializer
     }
 
     private static async Task<HashSet<string>> TableNamesCore(NpgsqlConnection connection, NpgsqlTransaction transaction, ISqlDialect dialect, bool async, CancellationToken cancellationToken,
-        string[]? schemas = null)
+        string[]? schemas = null, SpoTraceScope? trace = null)
     {
         var names = new HashSet<string>(dialect.NameComparer);
         var command = connection.CreateCommand();
+        SpoTraceCommand? traced = null;
         try
         {
             command.Transaction = transaction;
             command.CommandText = dialect.ListTables();
+            traced = trace?.StartSchema(command);
             var reader = async ? await command.ExecuteReaderAsync(cancellationToken) : command.ExecuteReader();
             try
             {
                 while (async ? await reader.ReadAsync(cancellationToken) : reader.Read())
                     names.Add(reader.GetString(0));
+                traced?.Finish(names.Count);
             }
             finally
             {
@@ -543,6 +548,10 @@ internal static class PostgreSqlSchemaInitializer
                 else
                     reader.Dispose();
             }
+        }
+        catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
+        {
+            throw;
         }
         finally
         {
@@ -604,8 +613,9 @@ internal static class PostgreSqlSchemaInitializer
 
     // ---- synchronous building blocks of the Migrate runner (MG-07) ----
 
-    internal static HashSet<string> TableNames(NpgsqlConnection connection, NpgsqlTransaction transaction, string[]? schemas = null) =>
-        TableNamesCore(connection, transaction, PostgreSqlDialect.Instance, async: false, default, schemas).GetAwaiter().GetResult();
+    internal static HashSet<string> TableNames(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string[]? schemas = null, SpoTraceScope? trace = null) =>
+        TableNamesCore(connection, transaction, PostgreSqlDialect.Instance, async: false, default, schemas, trace).GetAwaiter().GetResult();
 
     internal static List<SpoHistoryRow> ReadHistoryRows(NpgsqlConnection connection, NpgsqlTransaction? transaction, string table) =>
         ReadHistoryRowsCore(connection, transaction!, table, PostgreSqlDialect.Instance, async: false, default).GetAwaiter().GetResult();

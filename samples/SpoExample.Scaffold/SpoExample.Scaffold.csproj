@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Frelis.SPO.Tooling/Frelis.SPO.Tooling.csproj" />
+    <Compile Remove="Verify/**" />
+  </ItemGroup>
+</Project>

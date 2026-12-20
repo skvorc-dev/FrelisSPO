@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Frelis SPO SQLite provider (Microsoft.Data.Sqlite). In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tooling" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />

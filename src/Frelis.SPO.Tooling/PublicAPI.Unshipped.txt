@@ -1,0 +1,132 @@
+#nullable enable
+Frelis.SPO.Tooling.CatalogColumn
+Frelis.SPO.Tooling.CatalogColumn.CatalogColumn(string! name, string! nativeType, Frelis.SPO.Abstractions.Schema.SpoStorageType? storageType, bool isNullable, int? maxLength, int? precision, int? scale, string? defaultSql, Frelis.SPO.Tooling.CatalogKeyGeneration keyGeneration, bool isComputed) -> void
+Frelis.SPO.Tooling.CatalogColumn.Name.get -> string!
+Frelis.SPO.Tooling.CatalogColumn.NativeType.get -> string!
+Frelis.SPO.Tooling.CatalogColumn.StorageType.get -> Frelis.SPO.Abstractions.Schema.SpoStorageType?
+Frelis.SPO.Tooling.CatalogColumn.IsNullable.get -> bool
+Frelis.SPO.Tooling.CatalogColumn.MaxLength.get -> int?
+Frelis.SPO.Tooling.CatalogColumn.Precision.get -> int?
+Frelis.SPO.Tooling.CatalogColumn.Scale.get -> int?
+Frelis.SPO.Tooling.CatalogColumn.DefaultSql.get -> string?
+Frelis.SPO.Tooling.CatalogColumn.KeyGeneration.get -> Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogColumn.IsComputed.get -> bool
+Frelis.SPO.Tooling.CatalogForeignKey
+Frelis.SPO.Tooling.CatalogForeignKey.CatalogForeignKey(string? name, System.Collections.Generic.IReadOnlyList<string!>! columns, string! referencedSchema, string! referencedTable, System.Collections.Generic.IReadOnlyList<string?>! referencedColumns, string! onUpdate, string! onDelete) -> void
+Frelis.SPO.Tooling.CatalogForeignKey.Name.get -> string?
+Frelis.SPO.Tooling.CatalogForeignKey.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Tooling.CatalogForeignKey.ReferencedSchema.get -> string!
+Frelis.SPO.Tooling.CatalogForeignKey.ReferencedTable.get -> string!
+Frelis.SPO.Tooling.CatalogForeignKey.ReferencedColumns.get -> System.Collections.Generic.IReadOnlyList<string?>!
+Frelis.SPO.Tooling.CatalogForeignKey.OnUpdate.get -> string!
+Frelis.SPO.Tooling.CatalogForeignKey.OnDelete.get -> string!
+Frelis.SPO.Tooling.CatalogIndex
+Frelis.SPO.Tooling.CatalogIndex.CatalogIndex(string! name, bool isUnique, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogIndexColumn!>! columns, string? predicateSql) -> void
+Frelis.SPO.Tooling.CatalogIndex.Name.get -> string!
+Frelis.SPO.Tooling.CatalogIndex.IsUnique.get -> bool
+Frelis.SPO.Tooling.CatalogIndex.Columns.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogIndexColumn!>!
+Frelis.SPO.Tooling.CatalogIndex.PredicateSql.get -> string?
+Frelis.SPO.Tooling.CatalogIndexColumn
+Frelis.SPO.Tooling.CatalogIndexColumn.CatalogIndexColumn(string? name, bool isDescending, bool isIncluded) -> void
+Frelis.SPO.Tooling.CatalogIndexColumn.Name.get -> string?
+Frelis.SPO.Tooling.CatalogIndexColumn.IsDescending.get -> bool
+Frelis.SPO.Tooling.CatalogIndexColumn.IsIncluded.get -> bool
+Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogKeyGeneration.None = 0 -> Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogKeyGeneration.RowId = 1 -> Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogKeyGeneration.AutoIncrement = 2 -> Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogKeyGeneration.Identity = 3 -> Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogKeyGeneration.Sequence = 4 -> Frelis.SPO.Tooling.CatalogKeyGeneration
+Frelis.SPO.Tooling.CatalogModel
+Frelis.SPO.Tooling.CatalogModel.CatalogModel(System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogTable!>! tables, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogView!>! views) -> void
+Frelis.SPO.Tooling.CatalogModel.Tables.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogTable!>!
+Frelis.SPO.Tooling.CatalogModel.Views.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogView!>!
+Frelis.SPO.Tooling.CatalogModel.ToJson() -> string!
+Frelis.SPO.Tooling.CatalogReadOptions
+Frelis.SPO.Tooling.CatalogReadOptions.CatalogReadOptions() -> void
+Frelis.SPO.Tooling.CatalogReadOptions.Schema.get -> string?
+Frelis.SPO.Tooling.CatalogReadOptions.Schema.init -> void
+Frelis.SPO.Tooling.CatalogReadOptions.IncludeTables.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Tooling.CatalogReadOptions.IncludeTables.init -> void
+Frelis.SPO.Tooling.CatalogReadOptions.ExcludeTables.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Tooling.CatalogReadOptions.ExcludeTables.init -> void
+Frelis.SPO.Tooling.CatalogReadOptions.TablePrefix.get -> string?
+Frelis.SPO.Tooling.CatalogReadOptions.TablePrefix.init -> void
+Frelis.SPO.Tooling.CatalogTable
+Frelis.SPO.Tooling.CatalogTable.CatalogTable(string! schema, string! name, string! unprefixedName, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogColumn!>! columns, System.Collections.Generic.IReadOnlyList<string!>! primaryKey, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogForeignKey!>! foreignKeys, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogIndex!>! indexes) -> void
+Frelis.SPO.Tooling.CatalogTable.Schema.get -> string!
+Frelis.SPO.Tooling.CatalogTable.Name.get -> string!
+Frelis.SPO.Tooling.CatalogTable.UnprefixedName.get -> string!
+Frelis.SPO.Tooling.CatalogTable.Columns.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogColumn!>!
+Frelis.SPO.Tooling.CatalogTable.PrimaryKey.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Tooling.CatalogTable.ForeignKeys.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogForeignKey!>!
+Frelis.SPO.Tooling.CatalogTable.Indexes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogIndex!>!
+Frelis.SPO.Tooling.CatalogView
+Frelis.SPO.Tooling.CatalogView.CatalogView(string! schema, string! name, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogColumn!>! columns) -> void
+Frelis.SPO.Tooling.CatalogView.Schema.get -> string!
+Frelis.SPO.Tooling.CatalogView.Name.get -> string!
+Frelis.SPO.Tooling.CatalogView.Columns.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.CatalogColumn!>!
+Frelis.SPO.Tooling.ISpoCatalogReader
+Frelis.SPO.Tooling.ISpoCatalogReader.ReadAsync(System.Data.Common.DbConnection! connection, Frelis.SPO.Tooling.CatalogReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Tooling.CatalogModel!>!
+Frelis.SPO.Tooling.SqliteCatalogReader
+Frelis.SPO.Tooling.SqliteCatalogReader.SqliteCatalogReader() -> void
+Frelis.SPO.Tooling.SqliteCatalogReader.ReadAsync(System.Data.Common.DbConnection! connection, Frelis.SPO.Tooling.CatalogReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Tooling.CatalogModel!>!
+Frelis.SPO.Tooling.PostgreSqlCatalogReader
+Frelis.SPO.Tooling.PostgreSqlCatalogReader.PostgreSqlCatalogReader() -> void
+Frelis.SPO.Tooling.PostgreSqlCatalogReader.ReadAsync(System.Data.Common.DbConnection! connection, Frelis.SPO.Tooling.CatalogReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Tooling.CatalogModel!>!
+Frelis.SPO.Tooling.ScaffoldIssue
+Frelis.SPO.Tooling.ScaffoldIssue.Column.get -> string?
+Frelis.SPO.Tooling.ScaffoldIssue.Reason.get -> string!
+Frelis.SPO.Tooling.ScaffoldIssue.Schema.get -> string!
+Frelis.SPO.Tooling.ScaffoldIssue.Table.get -> string!
+Frelis.SPO.Tooling.ScaffoldOptions
+Frelis.SPO.Tooling.ScaffoldOptions.ScaffoldOptions() -> void
+Frelis.SPO.Tooling.ScaffoldOptions.AssemblyName.get -> string?
+Frelis.SPO.Tooling.ScaffoldOptions.AssemblyName.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.DefaultSchema.get -> string?
+Frelis.SPO.Tooling.ScaffoldOptions.DefaultSchema.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.ExistingRegistryJson.get -> string?
+Frelis.SPO.Tooling.ScaffoldOptions.ExistingRegistryJson.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.IncludeInverseCollections.get -> bool
+Frelis.SPO.Tooling.ScaffoldOptions.IncludeInverseCollections.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.ModuleName.get -> string!
+Frelis.SPO.Tooling.ScaffoldOptions.ModuleName.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.Namespace.get -> string!
+Frelis.SPO.Tooling.ScaffoldOptions.Namespace.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.SystemColumns.get -> Frelis.SPO.Tooling.ScaffoldSystemColumns!
+Frelis.SPO.Tooling.ScaffoldOptions.SystemColumns.init -> void
+Frelis.SPO.Tooling.ScaffoldOptions.UnmappedColumns.get -> Frelis.SPO.Tooling.ScaffoldUnmappedColumnBehavior
+Frelis.SPO.Tooling.ScaffoldOptions.UnmappedColumns.init -> void
+Frelis.SPO.Tooling.ScaffoldReport
+Frelis.SPO.Tooling.ScaffoldReport.Issues.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Tooling.ScaffoldIssue!>!
+Frelis.SPO.Tooling.ScaffoldResult
+Frelis.SPO.Tooling.ScaffoldResult.Files.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Frelis.SPO.Tooling.ScaffoldResult.RegistryJson.get -> string!
+Frelis.SPO.Tooling.ScaffoldResult.Report.get -> Frelis.SPO.Tooling.ScaffoldReport!
+Frelis.SPO.Tooling.ScaffoldSystemColumns
+Frelis.SPO.Tooling.ScaffoldSystemColumns.ScaffoldSystemColumns() -> void
+Frelis.SPO.Tooling.ScaffoldUnmappedColumnBehavior
+Frelis.SPO.Tooling.ScaffoldUnmappedColumnBehavior.SkipTable = 0 -> Frelis.SPO.Tooling.ScaffoldUnmappedColumnBehavior
+Frelis.SPO.Tooling.ScaffoldUnmappedColumnBehavior.OmitColumn = 1 -> Frelis.SPO.Tooling.ScaffoldUnmappedColumnBehavior
+Frelis.SPO.Tooling.SpoScaffolder
+static Frelis.SPO.Tooling.SpoScaffolder.Generate(Frelis.SPO.Tooling.CatalogModel! catalog, Frelis.SPO.Tooling.ScaffoldOptions? options = null) -> Frelis.SPO.Tooling.ScaffoldResult!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.CreatedAt.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.CreatedAt.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.ModifiedAt.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.ModifiedAt.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.CreatedBy.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.CreatedBy.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.ModifiedBy.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.ModifiedBy.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.IsDeleted.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.IsDeleted.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.DeletedAt.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.DeletedAt.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.DeletedBy.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.DeletedBy.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.Version.get -> string!
+Frelis.SPO.Tooling.ScaffoldSystemColumns.Version.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.LegacyDeleteMarker.get -> string?
+Frelis.SPO.Tooling.ScaffoldSystemColumns.LegacyDeleteMarker.init -> void
+Frelis.SPO.Tooling.ScaffoldSystemColumns.LegacyLockCounter.get -> string?
+Frelis.SPO.Tooling.ScaffoldSystemColumns.LegacyLockCounter.init -> void

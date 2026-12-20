@@ -11,6 +11,14 @@ public sealed class SpoRemoteIdentity
     /// <summary>The user's id; required.</summary>
     public string? UserId { get; init; }
 
+    /// <summary>The user's security stamp, as sign-in returned it.</summary>
+    /// <remarks>
+    /// In built-in security mode it is required and must equal the user's current stamp, so a token issued before a stamp rotation
+    /// (password change, sign-out everywhere, a role change) is refused; copy it from the token in <see cref="SpoMiddleTierOptions.MapIdentity"/>.
+    /// In external mode it is ignored.
+    /// </remarks>
+    public Guid? SecurityStamp { get; init; }
+
     /// <summary>The user's roles.</summary>
     public IReadOnlyCollection<string> Roles { get; init; } = [];
 

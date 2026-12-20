@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Frelis SPO tooling for inspecting existing database schemas. In development (0.1.0-alpha builds).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The analyzer and scaffolder use the same registry format without a Roslyn dependency in Tooling. -->
+    <Compile Include="../Frelis.SPO.Generators/EquatableArray.cs" Link="Registry/EquatableArray.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRecord.cs" Link="Registry/IdRecord.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistry.cs" Link="Registry/IdRegistry.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistryReader.cs" Link="Registry/IdRegistryReader.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistryWriter.cs" Link="Registry/IdRegistryWriter.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
+    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

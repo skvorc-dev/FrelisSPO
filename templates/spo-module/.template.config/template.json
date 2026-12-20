@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/template",
+  "author": "Skvorc Dev",
+  "name": "Frelis SPO module",
+  "description": "A module with an entity list to fill in.",
+  "identity": "Frelis.SPO.Templates.Module",
+  "shortName": "spo-module",
+  "classifications": ["Frelis SPO", "ORM"],
+  "tags": { "language": "C#", "type": "item" },
+  "sourceName": "Spo.Module-Item",
+  "defaultName": "New"
+}

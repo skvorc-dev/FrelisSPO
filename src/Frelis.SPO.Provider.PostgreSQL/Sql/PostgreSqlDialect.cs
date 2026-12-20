@@ -455,6 +455,11 @@ internal sealed class PostgreSqlDialect : ISqlDialect
     internal static string DescribeTables(string namesMarker, bool qualified, bool readDefaults = false) =>
         DescribeTablesCore($"{namesMarker}::text[]", qualified, readDefaults);
 
+    // Catalog columns use the same ordinal for a primary key in both CheckOnly and tooling.
+    internal const string CatalogPrimaryKeyPosition =
+        "COALESCE((SELECT k.position FROM pg_index i, unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, position) " +
+        "WHERE i.indrelid = c.oid AND i.indisprimary AND k.attnum = a.attnum), 0) ";
+
     private static string DescribeTablesCore(string namesExpression, bool qualified = false, bool readDefaults = false) =>
         (qualified
             ? $"SELECT CASE WHEN {CatalogQualified("c")} = ANY({namesExpression}) THEN {CatalogQualified("c")} ELSE c.relname::text END AS spo_table, a.attname::text, "
@@ -470,8 +475,7 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         "CASE WHEN a.attnotnull THEN 1 ELSE 0 END, " +
         "CASE WHEN a.attidentity = '' AND a.attgenerated = '' AND EXISTS (SELECT 1 FROM pg_attrdef d WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum) " +
         "THEN 1 ELSE 0 END, " +
-        "COALESCE((SELECT k.position FROM pg_index i, unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, position) " +
-        "WHERE i.indrelid = c.oid AND i.indisprimary AND k.attnum = a.attnum), 0) " +
+        CatalogPrimaryKeyPosition +
         (readDefaults ? ", (SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum) " : "") +
         "FROM pg_attribute a " +
         "JOIN pg_class c ON c.oid = a.attrelid " +

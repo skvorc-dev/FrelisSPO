@@ -29,6 +29,7 @@ internal static class SpoModelFingerprint
     /// <param name="Versioning">The model's versioning switch (D-77); an entity's own <c>[SpoVersioning]</c> wins over it.</param>
     /// <param name="TenantMode">Tenant mode (D-88).</param>
     /// <param name="CompanyMode">Company mode (D-88, D-156).</param>
+    /// <param name="ActorIds">Whether the model stores built-in security actor IDs (D-177).</param>
     internal readonly record struct ModelSettings(bool SoftDelete, bool Versioning, bool TenantMode, bool CompanyMode, bool ActorIds = false)
     {
         /// <summary>The settings of a builder nobody configured: both switches on, neither mode.</summary>
@@ -86,6 +87,9 @@ internal static class SpoModelFingerprint
                     .Append(" type=").Append(Text(h.TypeName)).Append('\n');
             foreach (var p in entity.Properties.OrderBy(static p => p.Number))
             {
+                // Generated metadata exposes these fields even when the model has no actor ID columns.
+                if (!settings.ActorIds && p.Number is Schema.BaseFieldNumbers.CreatedById or Schema.BaseFieldNumbers.ModifiedById or Schema.BaseFieldNumbers.DeletedById)
+                    continue;
                 text.Append("P ").Append(p.Number.ToString(CultureInfo.InvariantCulture))
                     .Append(' ').Append(Slot(p))
                     .Append(p.IsNullable ? " null" : " notnull");
@@ -113,12 +117,16 @@ internal static class SpoModelFingerprint
     private static char Effective(EntityMetadata entity, int baseField, bool switchedOn) =>
         switchedOn && entity.Properties.Any(p => p.Number == baseField) ? '1' : '0';
 
-    // A slot's wire form; an enum is its underlying form, since only the underlying value travels. A type without a wire form still
-    // gets a stable name, so the fingerprint never fails; writing such a value is the wire error.
-    private static string Slot(PropertyMetadata p) =>
-        SpoWireType.TryKindOf(p.ClrType, p.EnumUnderlyingType, out var kind, out var enumType)
+    // Complex values travel as their members. Enums use their underlying form. A type without a wire form still gets
+    // a stable name so the fingerprint never fails. Writing such a value is the wire error.
+    private static string Slot(PropertyMetadata p)
+    {
+        if (p.ValueType is not null)
+            return "value";
+        return SpoWireType.TryKindOf(p.ClrType, p.EnumUnderlyingType, out var kind, out var enumType)
             ? (enumType is null ? kind.ToString() : "enum:" + kind.ToString())
             : "clr:" + (p.ClrType.FullName ?? p.ClrType.Name);
+    }
 
     private static string Id(EntityId id) => id.Value.ToString("D");
 

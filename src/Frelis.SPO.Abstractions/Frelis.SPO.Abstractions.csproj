@@ -1,14 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <!-- Referenced by the trimmed and native AOT middle-tier client (card P1.F26.13), so checked here (P1.F26.16). -->
-    <IsTrimmable>true</IsTrimmable>
-    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Frelis SPO abstractions: entity attributes, metadata, the ObjectSpace and provider contracts. In development (0.1.0-alpha builds).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Core" />
+    <InternalsVisibleTo Include="Frelis.SPO.Tooling" />
     <InternalsVisibleTo Include="Frelis.SPO.Security" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Unit" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SQLite" />

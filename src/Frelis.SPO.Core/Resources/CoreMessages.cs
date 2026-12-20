@@ -643,6 +643,10 @@ internal static class CoreMessages
     internal static string ObjectSpaceFileAlreadyOwned(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceFileAlreadyOwned)), entity);
 
+    internal static string OrphanFilePurgeNeedsCleanSpace => Get(nameof(OrphanFilePurgeNeedsCleanSpace));
+
+    internal static string OrphanFilePurgeNeedsAudit => Get(nameof(OrphanFilePurgeNeedsAudit));
+
     internal static string ObjectSpaceFileMaintenanceRefused(string member) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceFileMaintenanceRefused)), member);
 

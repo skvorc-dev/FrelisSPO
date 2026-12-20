@@ -1,0 +1,77 @@
+// Class.cs
+using System;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+
+namespace Scaffolded;
+
+[SpoEntity("019615a0-0000-7000-8000-000000000001", Table = "class")]
+[SpoDatabaseKey]
+[SpoBaseObject(IdColumn = "id")]
+[SpoIndex(nameof(DisplayName), Name = "ux_class_name", Unique = true)]
+public sealed partial class Class : SPOLiteObject<long>
+{
+    [SpoField(1)]
+    [SpoColumn("display_name")]
+    [SpoMaxLength(60)]
+    public string DisplayName
+    { get => field; set => SetPropertyValue(nameof(DisplayName), ref field, value); } = string.Empty;
+
+    [SpoAssociation("SaleOrder.CustomerId")]
+    public partial SpoCollection<SaleOrder> SaleOrderItems { get; }
+}
+
+// SaleOrder.cs
+using System;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+
+namespace Scaffolded;
+
+[SpoEntity("019615a0-0000-7000-8000-000000000002", Table = "sale_order")]
+[SpoDatabaseKey]
+[SpoBaseObject(IdColumn = "id")]
+[SpoIndex(nameof(CustomerId), Name = "ix_sale_order_customer")]
+public sealed partial class SaleOrder : SPOLiteObject<long>
+{
+    [SpoField(1)]
+    [SpoColumn("customer_id")]
+    [SpoAssociation("SaleOrder.CustomerId", Index = false)]
+    public partial Class CustomerId { get; set; }
+
+    [SpoField(2)]
+    [SpoColumn("item_count")]
+    public long ItemCount
+    { get => field; set => SetPropertyValue(nameof(ItemCount), ref field, value); }
+
+    [SpoField(3)]
+    [SpoColumn("gross_value")]
+    [SpoPrecision(8, 2)]
+    public decimal GrossValue
+    { get => field; set => SetPropertyValue(nameof(GrossValue), ref field, value); }
+}
+
+// ScaffoldModule.cs
+using System;
+using System.Collections.Generic;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Core.Model;
+
+namespace Scaffolded;
+
+public sealed class ScaffoldModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        Class.SpoMetadata,
+        SaleOrder.SpoMetadata,
+    ];
+
+    public static SpoModelBuilder Configure(SpoModelBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.AddModule<ScaffoldModule>();
+    }
+}

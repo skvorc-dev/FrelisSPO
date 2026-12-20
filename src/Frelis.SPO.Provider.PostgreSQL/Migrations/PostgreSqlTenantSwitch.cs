@@ -33,7 +33,7 @@ internal static class PostgreSqlTenantSwitch
     private static readonly PostgreSqlDialect Dialect = PostgreSqlDialect.Instance;
     private static readonly StringComparer Names = StringComparer.Ordinal;
 
-    public static void Run(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? companyColumn = null)
+    public static void Run(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? companyColumn = null, Action<string>? write = null)
     {
         // D-135: the switch reads the shape of its tables in the current schema only; a table in a named schema is refused, not half done.
         if (operation.Tables.Concat(operation.Links).FirstOrDefault(static t => t.Contains('.', StringComparison.Ordinal)) is { } elsewhere)
@@ -61,24 +61,34 @@ internal static class PostgreSqlTenantSwitch
             if (enable && Names.Equals(table.Name, sequence))
             {
                 var hasCompany = companyColumn is not null && table.Columns.Contains(companyColumn, Names);
-                if (HasRow(connection, transaction, $"SELECT 1 FROM {Q(table.Name)} WHERE length({Q(SequenceTable.Key)}) > {N(SeriesKey.MaxLengthFor(true, hasCompany))} LIMIT 1"))
+                var tooLong = $"SELECT 1 FROM {Q(table.Name)} WHERE length({Q(SequenceTable.Key)}) > {N(SeriesKey.MaxLengthFor(true, hasCompany))} LIMIT 1";
+                if (write is not null)
+                    CheckNoRows(write, tooLong, "A series key exceeds the tenant limit.");
+                else if (HasRow(connection, transaction, tooLong))
                     throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, Provider, kind, table.Name, SequenceTable.Key);
             }
-            if (!enable && Count(connection, transaction, $"SELECT count(*) FROM (SELECT DISTINCT {Q(tenant)} FROM {Q(table.Name)} LIMIT 2) s") > 1)
-                throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.MultipleTenants, Provider, kind, table.Name);
+            if (!enable)
+            {
+                var multipleTenants = $"SELECT DISTINCT {Q(tenant)} FROM {Q(table.Name)} LIMIT 1 OFFSET 1";
+                if (write is not null)
+                    CheckNoRows(write, multipleTenants, "A table contains multiple tenants.");
+                else if (HasRow(connection, transaction, multipleTenants))
+                    throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.MultipleTenants, Provider, kind, table.Name);
+            }
         }
 
+        write ??= sql => Execute(connection, transaction, sql);
         foreach (var target in targets)
             foreach (var key in target.Before.ForeignKeys)
-                Execute(connection, transaction, $"ALTER TABLE {Q(target.Before.Name)} DROP CONSTRAINT {Q(key.Name)}");
+                write($"ALTER TABLE {Q(target.Before.Name)} DROP CONSTRAINT {Q(key.Name)}");
         foreach (var target in targets)
         {
             var table = Q(target.Before.Name);
             foreach (var index in target.Before.Indexes)
-                Execute(connection, transaction, $"DROP INDEX {Q(index.Name)}");
+                write($"DROP INDEX {Q(index.Name)}");
             foreach (var unique in target.Before.Uniques)
-                Execute(connection, transaction, $"ALTER TABLE {table} DROP CONSTRAINT {Q(unique.Name)}");
-            Execute(connection, transaction, $"ALTER TABLE {table} DROP CONSTRAINT {Q(target.Before.PrimaryKey.Name)}");
+                write($"ALTER TABLE {table} DROP CONSTRAINT {Q(unique.Name)}");
+            write($"ALTER TABLE {table} DROP CONSTRAINT {Q(target.Before.PrimaryKey.Name)}");
         }
 
         var renderer = new PostgreSqlMigrationRenderer(null);
@@ -89,30 +99,30 @@ internal static class PostgreSqlTenantSwitch
             {
                 var column = new SpoMigrationColumn(tenant, SpoStorageType.Guid, false) { Format = operation.GuidFormat, DefaultValue = operation.ExistingRowsTenant!.Value };
                 foreach (var sql in renderer.Render(new SpoMigrationOperation(SpoMigrationOperationKind.AddColumn, table) { Column = column }))
-                    Execute(connection, transaction, sql);
-                Execute(connection, transaction, $"ALTER TABLE {Q(table)} ALTER COLUMN {Q(tenant)} DROP DEFAULT");
+                    write(sql);
+                write($"ALTER TABLE {Q(table)} ALTER COLUMN {Q(tenant)} DROP DEFAULT");
             }
             else
-                Execute(connection, transaction, $"ALTER TABLE {Q(table)} DROP COLUMN {Q(tenant)}");
+                write($"ALTER TABLE {Q(table)} DROP COLUMN {Q(tenant)}");
             if (Names.Equals(table, sequence))
             {
                 var hasCompany = companyColumn is not null && target.Before.Columns.Contains(companyColumn, Names);
                 var key = new SpoMigrationColumn(SequenceTable.Key, SpoStorageType.String, false) { MaxLength = SeriesKey.MaxLengthFor(enable, hasCompany) };
                 foreach (var sql in renderer.Render(new SpoMigrationOperation(SpoMigrationOperationKind.ChangeMaxLength, table) { Column = key }))
-                    Execute(connection, transaction, sql);
+                    write(sql);
             }
         }
 
         foreach (var target in targets)
         {
             var table = target.Before.Name;
-            Execute(connection, transaction, $"ALTER TABLE {Q(table)} ADD CONSTRAINT {Q(target.PrimaryKey.Name)} PRIMARY KEY ({List(target.PrimaryKey.Columns)})");
+            write($"ALTER TABLE {Q(table)} ADD CONSTRAINT {Q(target.PrimaryKey.Name)} PRIMARY KEY ({List(target.PrimaryKey.Columns)})");
             foreach (var (before, after) in target.Uniques)
-                Execute(connection, transaction, $"ALTER TABLE {Q(table)} ADD CONSTRAINT {Q(UniqueName(table, before, after))} UNIQUE ({List(after.Columns)})");
+                write($"ALTER TABLE {Q(table)} ADD CONSTRAINT {Q(UniqueName(table, before, after))} UNIQUE ({List(after.Columns)})");
             foreach (var (before, after) in target.Indexes)
             {
                 var name = TenantSwitch.IndexName(before.Name, table, before.Columns, after.Columns, before.Unique, Dialect.MaxIdentifierLength);
-                Execute(connection, transaction, $"CREATE {(after.Unique ? "UNIQUE " : string.Empty)}INDEX {Q(name)} ON {Q(table)} ({List(after.Columns)})" +
+                write($"CREATE {(after.Unique ? "UNIQUE " : string.Empty)}INDEX {Q(name)} ON {Q(table)} ({List(after.Columns)})" +
                     (after.Condition is null ? string.Empty : " WHERE " + after.Condition));
             }
         }
@@ -267,11 +277,8 @@ internal static class PostgreSqlTenantSwitch
         return command.ExecuteScalar() is not (null or DBNull);
     }
 
-    private static long Count(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql)
-    {
-        using var command = Command(connection, transaction, sql, null);
-        return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-    }
+    internal static void CheckNoRows(Action<string> write, string select, string message) =>
+        write($"DO $spo_guard$ BEGIN IF EXISTS ({select}) THEN RAISE EXCEPTION '{message}'; END IF; END; $spo_guard$");
 
     // A name from the catalog reaches SQL only as a validated, quoted identifier; anything else fails closed and names the table.
     internal static void Check(string table, string name, string kind)

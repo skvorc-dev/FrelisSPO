@@ -35,6 +35,8 @@ internal sealed class SqliteMigrationRenderer(string? tablePrefix)
                 return [$"DROP TABLE {Q(table)}"];
             case SpoMigrationOperationKind.RenameTable:
                 return [$"ALTER TABLE {Q(table)} RENAME TO {Q(Table(operation.NewName!))}"];
+            case SpoMigrationOperationKind.ChangeGeneratedKey:
+                return [$"-- ChangeGeneratedKey: rebuilds {Q(table)} with the same keys and references"];
             case SpoMigrationOperationKind.ChangeColumnDefault:
                 _ = ColumnDefaultSql.ForMigration(operation.Column!, "SQLite", table);
                 return DescribeDefaultRebuild(operation, table);
@@ -206,6 +208,7 @@ internal sealed class SqliteMigrationRenderer(string? tablePrefix)
         var format = column.Format;
         var schema = new SchemaColumn(column.Name, column.StorageType, column.IsNullable)
         {
+            IsGenerated = column.IsGenerated,
             Precision = column.Precision,
             Scale = column.Scale,
             MaxLength = column.MaxLength,

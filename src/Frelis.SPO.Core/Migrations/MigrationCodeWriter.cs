@@ -100,6 +100,9 @@ internal static class MigrationCodeWriter
                 code.Append(Indent).Append("m.ChangeMaxLength(").Append(table).Append(", ").Append(Column(operation.Column!)).Append(", previousMaxLength: ")
                     .Append(operation.PreviousMaxLength is { } before ? before.ToString(CultureInfo.InvariantCulture) : "null").Append(schema).Append(");\n");
                 break;
+            case SpoMigrationOperationKind.ChangeGeneratedKey:
+                code.Append(Indent).Append("m.ChangeGeneratedKey(").Append(table).Append(", ").Append(Column(operation.Column!)).Append(schema).Append(");\n");
+                break;
             case SpoMigrationOperationKind.ChangeColumnDefault:
                 code.Append(Indent).Append("m.ChangeColumnDefault(").Append(table).Append(", ").Append(Column(operation.Column!)).Append(schema).Append(");\n");
                 break;
@@ -166,6 +169,8 @@ internal static class MigrationCodeWriter
         var text = new StringBuilder("new SpoMigrationColumn(").Append(Literal(column.Name)).Append(", SpoStorageType.").Append(column.StorageType)
             .Append(", ").Append(column.IsNullable ? "true" : "false").Append(')');
         var init = new List<string>();
+        if (column.IsGenerated)
+            init.Add("IsGenerated = true");
         if (column.Format is { } format)
             init.Add("Format = " + Literal(format));
         if (column.Precision is { } precision)

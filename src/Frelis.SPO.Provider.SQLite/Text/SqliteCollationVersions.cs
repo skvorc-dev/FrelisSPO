@@ -112,15 +112,46 @@ internal static class SqliteCollationVersions
         return recorded;
     }
 
+    internal static IReadOnlyList<string> RenderRecords(SqliteConnection connection, SqliteTransaction transaction,
+        IReadOnlyDictionary<string, TextCollation> used, bool installing)
+    {
+        if (used.Count == 0)
+            return [];
+        var recorded = installing ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) : ReadRecorded(connection, transaction);
+        var changed = used.Values.Where(collation => !recorded.TryGetValue(collation.SqlName, out var version) || version != collation.Version).ToArray();
+        if (changed.Length == 0)
+            return [];
+
+        var sql = new List<string>();
+        if (!installing)
+            foreach (var collation in changed)
+                sql.Add("REINDEX " + QuoteName(collation.SqlName));
+        sql.Add(CreateVersionTableSql);
+        var dialect = Sql.SqliteDialect.Instance;
+        foreach (var collation in changed)
+        {
+            var name = dialect.Literal(new SchemaColumn("name", SpoStorageType.String, false), collation.SqlName);
+            var version = dialect.Literal(new SchemaColumn("version", SpoStorageType.String, false), collation.Version);
+            sql.Add(UpsertVersionSql(name, version));
+        }
+        return sql;
+    }
+
+    private static string CreateVersionTableSql =>
+        $"CREATE TABLE IF NOT EXISTS {QuoteName(TableName)} (\"name\" TEXT NOT NULL PRIMARY KEY, \"version\" TEXT NOT NULL)";
+
+    private static string UpsertVersionSql(string name, string version) =>
+        $"INSERT INTO {QuoteName(TableName)} (\"name\", \"version\") VALUES ({name}, {version}) "
+        + "ON CONFLICT (\"name\") DO UPDATE SET \"version\" = excluded.\"version\"";
+
     private static void EnsureTable(SqliteConnection connection, SqliteTransaction transaction) =>
-        Execute(connection, transaction, $"CREATE TABLE IF NOT EXISTS {QuoteName(TableName)} (\"name\" TEXT NOT NULL PRIMARY KEY, \"version\" TEXT NOT NULL)");
+        Execute(connection, transaction, CreateVersionTableSql);
 
     private static void Write(SqliteConnection connection, SqliteTransaction transaction, TextCollation collation)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = $"INSERT INTO {QuoteName(TableName)} (\"name\", \"version\") VALUES ($name, $version) "
-            + "ON CONFLICT (\"name\") DO UPDATE SET \"version\" = excluded.\"version\"";
+        command.CommandText = UpsertVersionSql("$name", "$version");
         command.Parameters.AddWithValue("$name", collation.SqlName);
         command.Parameters.AddWithValue("$version", collation.Version);
         command.ExecuteNonQuery();

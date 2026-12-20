@@ -127,8 +127,8 @@ internal sealed class SpoLoggerTrace : ISpoTrace
 
     public void Message(SpoTraceEvent id, string message)
     {
-        var level = id is SpoTraceEvent.ChangesDiscarded or SpoTraceEvent.TenantKeysUnprotected or SpoTraceEvent.RepeatedStatement or SpoTraceEvent.SlowStatement or SpoTraceEvent.ParameterValuesLogged or SpoTraceEvent.RetryAttempt or SpoTraceEvent.ColumnDefaultDiffers ? LogLevel.Warning : LogLevel.Information;
-        var logger = id is SpoTraceEvent.SecurityRoleUnknown or SpoTraceEvent.SecurityRuleBroken or SpoTraceEvent.TenantKeysUnprotected ? security : diagnostics;
+        var level = id is SpoTraceEvent.ChangesDiscarded or SpoTraceEvent.TenantKeysUnprotected or SpoTraceEvent.RepeatedStatement or SpoTraceEvent.SlowStatement or SpoTraceEvent.ParameterValuesLogged or SpoTraceEvent.RetryAttempt or SpoTraceEvent.ColumnDefaultDiffers or SpoTraceEvent.SecurityChangeSinkFailed ? LogLevel.Warning : LogLevel.Information;
+        var logger = id is SpoTraceEvent.SecurityRoleUnknown or SpoTraceEvent.SecurityRuleBroken or SpoTraceEvent.SecurityChangeSinkFailed or SpoTraceEvent.TenantKeysUnprotected ? security : diagnostics;
         if (!logger.IsEnabled(level))
             return;
         // The line is already readable, in the current UI culture, and names counts and entity classes only.

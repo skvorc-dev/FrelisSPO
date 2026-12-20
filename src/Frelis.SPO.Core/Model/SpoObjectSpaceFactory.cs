@@ -224,6 +224,14 @@ internal sealed class SpoObjectSpaceFactory : ISpoObjectSpaceFactory
         return Layer(dataLayer).GetMigrationStatusAsync(cancellationToken);
     }
 
+    public SpoMigrationScript GenerateMigrationScript(string? dataLayer = null) => Layer(dataLayer).GenerateMigrationScript();
+
+    public Task<SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Layer(dataLayer).GenerateMigrationScriptAsync(cancellationToken);
+    }
+
     public void RunPendingUpdates(SpoUpdateUnit unit, string? dataLayer = null) => Layer(dataLayer).RunPendingUpdates(unit);
 
     public Task RunPendingUpdatesAsync(SpoUpdateUnit unit, string? dataLayer = null, CancellationToken cancellationToken = default)

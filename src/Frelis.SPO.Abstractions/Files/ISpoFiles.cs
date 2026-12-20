@@ -31,6 +31,19 @@ public interface ISpoFiles
     /// <returns>The count and the first ids.</returns>
     Task<SpoOrphanFileRows> FindOrphanFileRowsAsync(int maxKeys = 100, CancellationToken cancellationToken = default);
 
+    /// <summary>Previews or purges old file rows that no known owner still references.</summary>
+    /// <param name="dryRun">True by default. Set to false to purge the eligible rows.</param>
+    /// <param name="olderThan">Minimum time since the file row last changed. Defaults to 24 hours and cannot be less than one hour.</param>
+    /// <param name="maxKeys">The most ids to report in a preview or rows to purge in one call.</param>
+    /// <param name="cancellationToken">Cancels the scan or the purge transaction.</param>
+    /// <returns>The eligible count and first ids for a preview, or the count and ids actually purged.</returns>
+    /// <remarks>
+    /// Execution requires a clean system ObjectSpace scoped to one tenant in tenant mode and Changes auditing or higher for every removed row.
+    /// Ownership is checked again inside the purge transaction. Rows whose owner class or property is unknown are kept.
+    /// </remarks>
+    Task<SpoOrphanFileRows> PurgeOrphanFileRowsAsync(bool dryRun = true, TimeSpan? olderThan = null, int maxKeys = 100,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>Moves the content of every file whose row names the store of <paramref name="from"/> to the store of <paramref name="to"/>.</summary>
     /// <param name="from">A registered value of the store enum.</param>
     /// <param name="to">Another registered value.</param>

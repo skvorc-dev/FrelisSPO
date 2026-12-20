@@ -184,6 +184,9 @@
   <data name="TraceRuleBroken" xml:space="preserve">
     <value>A rule grants nothing: {0} in {1} (role '{2}').</value>
   </data>
+  <data name="TraceChangeSinkFailed" xml:space="preserve">
+    <value>An after-commit hook or security change sink failed ({0}: {1}). The security change is committed and was not retried; repair the sink's own state.</value>
+  </data>
   <data name="RulesNeedFactory" xml:space="preserve">
     <value>Reading the rules of a tenant needs the ObjectSpace factory (SPO1299): it reads them in a system ObjectSpace. Pass the factory to SpoSecurity.Create.</value>
   </data>

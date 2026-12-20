@@ -1,0 +1,78 @@
+name: Platform smoke
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: platform-smoke-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  SPO_NO_MEMCAP: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+# Keep both checks out of the required status checks until both have passed twice on the public repo.
+jobs:
+  android:
+    name: Android SQLite
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Select Java 21 and output directory
+        run: |
+          printf 'JAVA_HOME=%s\nSPO_PLATFORMS_WORK=%s\n' "$JAVA_HOME_21_X64" "$RUNNER_TEMP/spo-platform-smoke" >> "$GITHUB_ENV"
+      - name: Install Android workload
+        run: dotnet workload install android
+      - name: Publish trimmed Android x64 APK
+        run: bash tests/PlatformSmoke/run.sh android-build
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check SQLite checksum in Android emulator
+        uses: reactivecircus/android-emulator-runner@5d6e86df22ab11632167a1a6b0c9ab0dc3469586 # v2.36.0
+        with:
+          api-level: 36
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: bash tests/PlatformSmoke/run.sh android-run
+  browser:
+    name: Browser SQLite and middle tier
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '22'
+      - name: Select output directory and Chrome
+        run: |
+          printf 'SPO_PLATFORMS_WORK=%s\nCHROME=%s\n' "$RUNNER_TEMP/spo-platform-smoke" "$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Install WebAssembly workload
+        # The committed lock files hold this workload's WebAssembly pack (10.0.12); move both together.
+        run: dotnet workload install wasm-tools --version 10.0.112.1
+      - name: Check trimmed browser SQLite and checksum
+        run: bash tests/PlatformSmoke/run.sh browser
+      - name: Check middle-tier round trip in headless Chrome
+        run: bash tests/PlatformSmoke/run.sh browser-remote
+      - name: Check AOT browser SQLite and checksum
+        env:
+          SPO_WASM_AOT: '1'
+          SPO_PLATFORMS_WORK: ${{ runner.temp }}/spo-platform-smoke-aot
+        run: bash tests/PlatformSmoke/run.sh browser

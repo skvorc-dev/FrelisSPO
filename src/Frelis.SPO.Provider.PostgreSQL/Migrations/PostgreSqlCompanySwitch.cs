@@ -38,7 +38,7 @@ internal static class PostgreSqlCompanySwitch
     internal sealed record Statement(string Sql, string Table, string? UniquePart = null);
 
     /// <summary>Runs a company switch operation inside the caller's transaction.</summary>
-    public static void Run(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? tenantColumn)
+    public static void Run(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string? tablePrefix, string? tenantColumn, Action<string>? write = null)
     {
         // D-135: the switch reads the shape of its tables in the current schema only; a table in a named schema is refused, not half done.
         if (operation.Tables.Concat(operation.Links).FirstOrDefault(static t => t.Contains('.', StringComparison.Ordinal)) is { } elsewhere)
@@ -46,13 +46,13 @@ internal static class PostgreSqlCompanySwitch
         var prefix = tablePrefix ?? string.Empty;
         if (operation.Kind is SpoMigrationOperationKind.EnableCompanyMode or SpoMigrationOperationKind.DisableCompanyMode)
         {
-            RunCounterSwitch(connection, transaction, operation, prefix, tenantColumn);
+            RunCounterSwitch(connection, transaction, operation, prefix, tenantColumn, write);
             return;
         }
-        RunTableSwitch(connection, transaction, operation, prefix, tenantColumn);
+        RunTableSwitch(connection, transaction, operation, prefix, tenantColumn, write);
     }
 
-    private static void RunTableSwitch(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string prefix, string? tenantColumn)
+    private static void RunTableSwitch(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string prefix, string? tenantColumn, Action<string>? write)
     {
         var kind = operation.Kind.ToString();
         var company = operation.Name!;
@@ -102,10 +102,10 @@ internal static class PostgreSqlCompanySwitch
             : null;
 
         var statements = BuildSwitchPlan(operation, switched, others, prefix, tenantColumn, ExternalIsOwned, sequenceTable);
-        ExecuteAll(connection, transaction, statements, kind);
+        ExecuteAll(connection, transaction, statements, kind, write);
     }
 
-    private static void RunCounterSwitch(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string prefix, string? tenantColumn)
+    private static void RunCounterSwitch(NpgsqlConnection connection, NpgsqlTransaction transaction, SpoMigrationOperation operation, string prefix, string? tenantColumn, Action<string>? write)
     {
         var enable = operation.Kind == SpoMigrationOperationKind.EnableCompanyMode;
         var kind = operation.Kind.ToString();
@@ -120,16 +120,23 @@ internal static class PostgreSqlCompanySwitch
         // Pre-DDL checks: series_key length on enable (SPO1150); no company-owned counters left on disable (SPO1152).
         if (enable)
         {
-            if (HasRow(connection, transaction, $"SELECT 1 FROM {Q(sequence)} WHERE length({Q(SequenceTable.Key)}) > {N(target.SeriesKeyLength)} LIMIT 1"))
+            var tooLong = $"SELECT 1 FROM {Q(sequence)} WHERE length({Q(SequenceTable.Key)}) > {N(target.SeriesKeyLength)} LIMIT 1";
+            if (write is not null)
+                CheckNoRows(write, tooLong, "A series key exceeds the company limit.");
+            else if (HasRow(connection, transaction, tooLong))
                 throw new SpoMigrationOperationException(SpoMigrationOperationFailureKind.KeyTooLong, Provider, kind, sequence, SequenceTable.Key);
         }
-        else if (HasRow(connection, transaction, $"SELECT 1 FROM {Q(sequence)} WHERE {Q(company)} <> {Literal(RowScope.NoCompany, sequence, company, operation.GuidFormat)} LIMIT 1"))
+        else
         {
-            throw TenantSwitchPlan.NotConvertible(Provider, kind, sequence, company);
+            var ownedCounters = $"SELECT 1 FROM {Q(sequence)} WHERE {Q(company)} <> {Literal(RowScope.NoCompany, sequence, company, operation.GuidFormat)} LIMIT 1";
+            if (write is not null)
+                CheckNoRows(write, ownedCounters, "Some counters still belong to a company.");
+            else if (HasRow(connection, transaction, ownedCounters))
+                throw TenantSwitchPlan.NotConvertible(Provider, kind, sequence, company);
         }
 
         var statements = BuildCounterPlan(operation, table, tenantColumn);
-        ExecuteAll(connection, transaction, statements, kind);
+        ExecuteAll(connection, transaction, statements, kind, write);
     }
 
     /// <summary>
@@ -343,13 +350,14 @@ internal static class PostgreSqlCompanySwitch
         statements.Add(new Statement($"DELETE FROM {Q(table)} WHERE {filter} AND {Q(company)} <> {none}", table));
     }
 
-    private static void ExecuteAll(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<Statement> statements, string kind)
+    private static void ExecuteAll(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<Statement> statements, string kind, Action<string>? write)
     {
+        write ??= sql => Execute(connection, transaction, sql);
         foreach (var statement in statements)
         {
             try
             {
-                Execute(connection, transaction, statement.Sql);
+                write(statement.Sql);
             }
             catch (PostgresException ex) when (statement.UniquePart is not null && ex.SqlState == "23505")
             {

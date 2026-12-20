@@ -294,13 +294,10 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
     private void Create(EntitySnapshot entity, Dictionary<Guid, EntitySnapshot> after)
     {
         var name = EntityName(entity.Id, entity.Table);
-        // D-135, card P1.F20.1: no migration operation can declare a generated key, and a table without it would not be what the model says.
-        if (entity.KeyGenerated)
-        {
-            Refuse(SpoScaffoldRefusalKind.KeyChange, name, null, entity.Table, null);
-            return;
-        }
-        var columns = tenant is null ? entity.Fields.Select(Column).ToList() : [TenantColumn(), .. entity.Fields.Select(Column)];
+        var generatedKey = entity.KeyGenerated ? entity.PrimaryKey[^1] : (int?)null;
+        var columns = entity.Fields.Select(field => Column(field) with { IsGenerated = field.Number == generatedKey }).ToList();
+        if (tenant is not null)
+            columns.Insert(0, TenantColumn());
         var primaryKey = Lead(entity.PrimaryKey);
         IReadOnlyList<string>[] uniqueKeys = [];
         if (Owned(entity.Id))
@@ -328,11 +325,23 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
     {
         var name = EntityName(entity.Id, entity.Table);
         var refusals = Refused.Count;
-        // D-135: a switch between application-assigned and generated keys is not migrated, nor is a company switch of a class with a generated
-        // key, whose table a migration could not create again.
-        if (!old.PrimaryKey.SequenceEqual(entity.PrimaryKey) || old.KeyGenerated != entity.KeyGenerated
-            || (entity.KeyGenerated && old.CompanyOwned != entity.CompanyOwned))
+        var sameKey = old.PrimaryKey.SequenceEqual(entity.PrimaryKey);
+        if (!sameKey)
             Refuse(SpoScaffoldRefusalKind.KeyChange, name, null, entity.Table, null);
+        else if (old.KeyGenerated != entity.KeyGenerated)
+        {
+            var keyNumber = entity.PrimaryKey[^1];
+            var key = entity.Fields.Single(field => field.Number == keyNumber);
+            var prior = old.Fields.Single(field => field.Number == keyNumber);
+            if (provider == "SQL Server" || old.CompanyOwned != entity.CompanyOwned || key.StorageType != prior.StorageType
+                || key.StorageType is not (nameof(SpoStorageType.Int32) or nameof(SpoStorageType.Int64))
+                || key.Nullable || prior.Nullable || key.Format is not null || prior.Format is not null
+                || key.ColumnDefault is not null || prior.ColumnDefault is not null)
+                Refuse(SpoScaffoldRefusalKind.KeyChange, name, PropertyName(entity.Id, key.Number, key.Column), entity.Table, key.Column);
+            else
+                Add(alterColumns, m => m.ChangeGeneratedKey(entity.Table, Column(key) with { IsGenerated = entity.KeyGenerated }), name,
+                    PropertyName(entity.Id, key.Number, key.Column), key.Column);
+        }
         if (!old.Sequentials.Select(static s => (s.Number, string.Join(",", s.SeriesFields)))
                 .SequenceEqual(entity.Sequentials.Select(static s => (s.Number, string.Join(",", s.SeriesFields)))))
             Refuse(SpoScaffoldRefusalKind.SequentialChange, name, null, entity.Table, null);
