@@ -52,9 +52,12 @@ public abstract class QueryInListTests(ProviderFixture fixture) : ConformanceTes
 
     private static List<string> Names(IEnumerable<Product> rows) => [.. rows.Select(p => p.Name).Order(StringComparer.Ordinal)];
 
-    private void Matches(ISpoObjectSpace space, System.Linq.Expressions.Expression<Func<Product, bool>> predicate)
+    private void Matches(
+        ISpoObjectSpace space,
+        System.Linq.Expressions.Expression<Func<Product, bool>> predicate,
+        Func<Product, bool>? inMemory = null)
     {
-        var expected = Names(_seed.Where(predicate.Compile()));
+        var expected = Names(_seed.Where(inMemory ?? predicate.Compile()));
         Assert.Equal(expected, Names(space.Query<Product>().Where(predicate).ToList()));
         Assert.Equal(expected.Count, space.Query<Product>().Count(predicate));
         Assert.Equal(expected.Count > 0, space.Query<Product>().Any(predicate));
@@ -78,32 +81,33 @@ public abstract class QueryInListTests(ProviderFixture fixture) : ConformanceTes
         double[] weights = [0.5, 2.5, 100];
         bool[] flags = [true];
 
-        Matches(space, x => quantities.Contains(x.Qty));
-        Matches(space, x => !quantities.Contains(x.Qty));
+        // For span-based array expressions, use the same test as an ordinary C# delegate for the in-memory result.
+        Matches(space, x => quantities.Contains(x.Qty), x => quantities.Contains(x.Qty));
+        Matches(space, x => !quantities.Contains(x.Qty), x => !quantities.Contains(x.Qty));
         Matches(space, x => noQuantities.Contains(x.Qty));
         Matches(space, x => !noQuantities.Contains(x.Qty));
         Matches(space, x => ratings.Contains(x.Rating));
         Matches(space, x => !ratings.Contains(x.Rating));
         Matches(space, x => onlyNull.Contains(x.Rating));
         Matches(space, x => !onlyNull.Contains(x.Rating));
-        Matches(space, x => ratingsWithoutNull.Contains(x.Rating));
-        Matches(space, x => !ratingsWithoutNull.Contains(x.Rating));
-        Matches(space, x => tiers.Contains(x.Level));
+        Matches(space, x => ratingsWithoutNull.Contains(x.Rating), x => ratingsWithoutNull.Contains(x.Rating));
+        Matches(space, x => !ratingsWithoutNull.Contains(x.Rating), x => !ratingsWithoutNull.Contains(x.Rating));
+        Matches(space, x => tiers.Contains(x.Level), x => tiers.Contains(x.Level));
         Matches(space, x => nullableTiers.Contains(x.Level));
-        Matches(space, x => names.Contains(x.Name));
-        Matches(space, x => !names.Contains(x.Name));
+        Matches(space, x => names.Contains(x.Name), x => names.Contains(x.Name));
+        Matches(space, x => !names.Contains(x.Name), x => !names.Contains(x.Name));
         Matches(space, x => notes.Contains(x.Note));
         Matches(space, x => !notes.Contains(x.Note));
-        Matches(space, x => ids.Contains(x.Id));
-        Matches(space, x => !ids.Contains(x.Id));
-        Matches(space, x => stamps.Contains(x.Stamp));
-        Matches(space, x => weights.Contains(x.Weight));
-        Matches(space, x => flags.Contains(x.Active));
+        Matches(space, x => ids.Contains(x.Id), x => ids.Contains(x.Id));
+        Matches(space, x => !ids.Contains(x.Id), x => !ids.Contains(x.Id));
+        Matches(space, x => stamps.Contains(x.Stamp), x => stamps.Contains(x.Stamp));
+        Matches(space, x => weights.Contains(x.Weight), x => weights.Contains(x.Weight));
+        Matches(space, x => flags.Contains(x.Active), x => flags.Contains(x.Active));
         Matches(space, x => Enumerable.Contains(names, x.Name));
         Matches(space, x => quantities.ToList().Contains(x.Qty));
-        Matches(space, x => (quantities.Contains(x.Qty) || x.Active) && !ratings.Contains(x.Rating));
-        Matches(space, x => quantities.Contains(x.Qty) && names.Contains(x.Name));
-        Matches(space, x => quantities.Contains(x.Qty) || names.Contains(x.Name) || notes.Contains(x.Note));
+        Matches(space, x => (quantities.Contains(x.Qty) || x.Active) && !ratings.Contains(x.Rating), x => (quantities.Contains(x.Qty) || x.Active) && !ratings.Contains(x.Rating));
+        Matches(space, x => quantities.Contains(x.Qty) && names.Contains(x.Name), x => quantities.Contains(x.Qty) && names.Contains(x.Name));
+        Matches(space, x => quantities.Contains(x.Qty) || names.Contains(x.Name) || notes.Contains(x.Note), x => quantities.Contains(x.Qty) || names.Contains(x.Name) || notes.Contains(x.Note));
     }
 
     [ConformanceFact]
@@ -111,9 +115,9 @@ public abstract class QueryInListTests(ProviderFixture fixture) : ConformanceTes
     {
         using var space = OpenSeeded();
         string[] hostile = ["x'; DROP TABLE Product; --", "' OR 1=1 --", "a%b", "a_b", "/* c */ OR 1=1", "\"; SELECT 1; --", "O'Brien"];
-        Matches(space, x => hostile.Contains(x.Name));
-        Matches(space, x => hostile.Contains(x.Note));
-        Matches(space, x => !hostile.Contains(x.Name));
+        Matches(space, x => hostile.Contains(x.Name), x => hostile.Contains(x.Name));
+        Matches(space, x => hostile.Contains(x.Note), x => hostile.Contains(x.Note));
+        Matches(space, x => !hostile.Contains(x.Name), x => !hostile.Contains(x.Name));
         Assert.Equal(["/* c */ OR 1=1", "O'Brien", "a%b", "x'; DROP TABLE Product; --"], Names(space.Query<Product>().Where(x => hostile.Contains(x.Name)).ToList()));
         // The table is still there and holds every row.
         Assert.Equal(_seed.Count, space.Query<Product>().Count());
@@ -126,7 +130,7 @@ public abstract class QueryInListTests(ProviderFixture fixture) : ConformanceTes
         foreach (var list in new[] { new[] { 1, 2 }, [3], [1, 2, 3, 4, 5, 6, 7], [], [99], [2, 2, 2] })
         {
             var values = list;
-            Matches(space, x => values.Contains(x.Qty));
+            Matches(space, x => values.Contains(x.Qty), x => values.Contains(x.Qty));
         }
     }
 

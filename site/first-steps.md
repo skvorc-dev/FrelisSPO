@@ -7,6 +7,31 @@ setup; the same code runs on PostgreSQL or SQL Server with another `Use…` call
 > [repository](https://github.com/skvorc-dev/FrelisSPO) (`src/Frelis.SPO.Core`, `src/Frelis.SPO.Provider.SQLite`, and
 > `src/Frelis.SPO.Generators` as an analyzer), as [`samples/SpoExample.Console`](https://github.com/skvorc-dev/FrelisSPO/tree/main/samples/SpoExample.Console) does.
 
+## Start with a template
+
+Build and pack `Frelis.SPO.Templates` from the repository with the matching Core, Abstractions and SQLite packages.
+Install the local template package and make the library packages available on a local NuGet feed. The same build and feed
+setup is exercised by [the template gate](https://github.com/skvorc-dev/FrelisSPO/blob/main/scripts/test-templates.sh).
+
+```bash
+dotnet new install ./Frelis.SPO.Templates.*.nupkg
+dotnet new spo-app -n Notes
+dotnet restore Notes --source /path/to/local/feed --source https://api.nuget.org/v3/index.json
+dotnet run --project Notes --no-restore
+```
+
+The app saves a note and reads it back from `notes.db` in the working directory. It includes a module and a
+`spo-ids.json` registry configured to treat registry diagnostics as errors.
+
+In an existing project that references Core, `dotnet new spo-entity -n Note` adds a partial entity with one tracked
+field. Use `--base base|lite|full` and `--key guid|string|int|long` to choose its base and key.
+The default is `SPOBaseObject` with a Guid key. The `base` choice with another key uses `SPOObject<TKey>`. The template
+engine assigns a random entity GUID. The **Assign a new entity ID** code fix creates a GUID with a timestamp. When a
+project includes a registry, use **Synchronize registry** on the missing-record diagnostic after adding the entity.
+
+`dotnet new spo-module -n Sales` writes `SalesModule.cs`. Add your namespace as needed, list the model's entity
+metadata in the module, and register it with `SpoModelBuilder.AddModule<T>()`.
+
 ## 1. Business objects
 
 A persistent class derives from an SPO base class and carries a stable id. Every stored property has a field number and a

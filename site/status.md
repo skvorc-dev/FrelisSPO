@@ -2,9 +2,9 @@
 
 **In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases, and the alpha API still changes from build to build.
 
-The tested subset runs on SQLite and PostgreSQL. An experimental [SQL Server](sql-server.md) provider ships in the `0.1.0-alpha.6` pre-release, with [known limits](sql-server.md#known-limits). There is no production-ready or published package. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested`, `implemented` or `experimental` there is not available.
+The tested subset runs on SQLite and PostgreSQL. An experimental [SQL Server](sql-server.md) provider ships in the `0.1.0-alpha.6` pre-release, with [known limits](sql-server.md#known-limits). The packages are on the GitHub release page, not on NuGet; nothing is production-ready. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** anything not marked `tested`, `implemented` or `experimental` there is not available.
 
-This documentation site does not imply a released package, server, SDK or usable API.
+This documentation site does not imply a stable release, a NuGet package, a server or SDK, or a stable API.
 
 Read the repository's [README](https://github.com/skvorc-dev/FrelisSPO#readme) and [tracked issues](https://github.com/skvorc-dev/FrelisSPO/issues) for current implementation progress.
 

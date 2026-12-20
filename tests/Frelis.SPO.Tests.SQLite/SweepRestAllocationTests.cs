@@ -83,7 +83,14 @@ public sealed class SweepRestAllocationTests(SqliteFixture fixture, ITestOutputH
         }
 
         Measure(); // warm-up
-        var bytes = Math.Min(Measure(), Measure());
+        // The JIT replaces the unoptimized code in the background, later on a busy machine; code that is not optimized yet allocates more.
+        // So measure until the optimized code runs: an allocation that belongs to the call stays in every round.
+        var bytes = Measure();
+        for (var round = 0; round < 30 && bytes > GetByKeyMissBudget; round++)
+        {
+            Thread.Sleep(100);
+            bytes = Math.Min(bytes, Measure());
+        }
         output.WriteLine($"synchronous get-by-key of a stored row: {bytes} bytes per call");
 #if !DEBUG
         Assert.True(bytes <= GetByKeyMissBudget, $"a get by key of a stored row allocated {bytes} bytes");

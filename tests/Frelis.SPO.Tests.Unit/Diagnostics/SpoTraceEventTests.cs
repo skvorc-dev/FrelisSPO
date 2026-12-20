@@ -19,6 +19,7 @@ public sealed class SpoTraceEventTests
     [InlineData(SpoTraceEvent.RawUnfiltered, 2100)]
     [InlineData(SpoTraceEvent.SecurityRoleUnknown, 2200)]
     [InlineData(SpoTraceEvent.SecurityRuleBroken, 2201)]
+    [InlineData(SpoTraceEvent.SecurityChangeSinkFailed, 2202)]
     [InlineData(SpoTraceEvent.TenantKeysUnprotected, 2300)]
     [InlineData(SpoTraceEvent.RepeatedStatement, 2400)]
     [InlineData(SpoTraceEvent.SlowStatement, 2401)]
@@ -35,7 +36,7 @@ public sealed class SpoTraceEventTests
         var values = Enum.GetValues<SpoTraceEvent>();
 
         Assert.Equal(values.Length, values.Select(v => (int)v).Distinct().Count());
-        Assert.Equal(19, values.Length); // a new event adds a row to the theory above
+        Assert.Equal(20, values.Length); // a new event adds a row to the theory above
     }
 
     [Theory]

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <SpoIdRegistry>Enforce</SpoIdRegistry>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="$(ScaffoldedSource)/*.cs" Condition="'$(ScaffoldedSource)' != ''" />
+    <AdditionalFiles Include="$(ScaffoldedSource)/spo-ids.json" Condition="'$(ScaffoldedSource)' != ''" />
+    <CompilerVisibleProperty Include="SpoIdRegistry" />
+  </ItemGroup>
+  <Target Name="RequireScaffoldedSource" BeforeTargets="CoreCompile" Condition="'$(ScaffoldedSource)' == ''">
+    <Error Text="Set ScaffoldedSource to the directory produced by SpoExample.Scaffold." />
+  </Target>
+</Project>

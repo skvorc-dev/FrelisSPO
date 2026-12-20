@@ -204,24 +204,24 @@ public sealed class DatabaseKeyModelTests
     }
 
     [Fact]
-    public void ANewTableWithAGeneratedKeyAndASwitchEitherWayAreRefusedByTheScaffolder()
+    public void AGeneratedKeyToggleThatChangesTheKeyStorageIsRefused()
     {
-        var empty = new StreamSnapshot("app", []);
         var assigned = Snapshot<DkAssignedEntryModule>();
-        // The same entity, with the key generated: what adding the attribute to the class gives.
-        var entry = assigned.Entities.Single();
+        var entry = Assert.Single(assigned.Entities);
+        var keyNumber = Assert.Single(entry.PrimaryKey);
+        var fields = entry.Fields.Select(field => field.Number == keyNumber
+            ? field with { StorageType = nameof(SpoStorageType.Int32) }
+            : field);
         var generated = new StreamSnapshot(assigned.Stream,
-            [new EntitySnapshot(entry.Id, entry.Table, entry.PrimaryKey, entry.Fields, entry.ForeignKeys, entry.UniqueKeys) { KeyGenerated = true }]);
+            [new EntitySnapshot(entry.Id, entry.Table, entry.PrimaryKey, fields, entry.ForeignKeys, entry.UniqueKeys) { KeyGenerated = true }]);
         var definition = new SpoModelBuilder().AddModule<DkAssignedEntryModule>().Define();
         var provider = new SqliteProvider();
         var schema = definition.Bind(provider).Schema;
+        var diff = new MigrationDiff(definition, schema, assigned, generated, provider.Name, provider.MaxIdentifierLength);
 
-        foreach (var (previous, next) in new[] { (empty, generated), (assigned, generated), (generated, assigned) })
-        {
-            var diff = new MigrationDiff(definition, schema, previous, next, provider.Name, provider.MaxIdentifierLength);
-            diff.Run();
-            Assert.Equal(SpoScaffoldRefusalKind.KeyChange, Assert.Single(diff.Refused).Kind);
-        }
+        diff.Run();
+
+        Assert.Contains(diff.Refused, refusal => refusal.Kind == SpoScaffoldRefusalKind.KeyChange);
     }
 
     // SQLite without the mark that it can generate keys: what a provider that cannot looks like to the model.

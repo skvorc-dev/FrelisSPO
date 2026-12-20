@@ -529,6 +529,12 @@ Source: `ProjectionTests.SingleColumnProjection`, `AnonymousTypeProjection`, `Co
 - Results are new instances. They are never tracked and never come from the identity map, so changing one and calling `CommitChanges` writes nothing (`ProjectionTests.ResultsAreNeverTrackedAndSavingWritesNothing`). Values come back through the same stored formats as entities: `Guid`, `DateTime` as UTC, `decimal` with its scale, `DateTimeOffset` with its offset, enums, `bool` and `byte[]` (`ProjectionTests.ValuesReadBackExactlyThroughTheStoredFormats`).
 - A projection reads the database, like `Count`: unsaved changes in the ObjectSpace are not reflected, and an entity pending deletion still appears until the delete is saved (`ProjectionTests.ProjectionReadsTheDatabaseNotPendingChanges`). Soft-deleted rows are hidden unless `IncludeDeleted()` is used.
 
+For projections and grouped results, the source generator creates factories for anonymous shapes and accessible
+result types declared in the same assembly when their construction appears directly in a C# expression lambda.
+The runtime matches the exact constructor and the member assignment order. Other selectors bind a constructor
+and setters from the expression metadata. Both paths work without emitting IL for row materialization. Closed
+application expressions that supply arguments to a query can still use the .NET expression interpreter.
+
 ## Comparing a reference
 
 A reference property is one column that holds the target's `Id` ([associations](associations.md)). Three forms compare that

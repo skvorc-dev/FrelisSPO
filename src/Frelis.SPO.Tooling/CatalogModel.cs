@@ -29,7 +29,7 @@ public sealed class CatalogModel
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,
-    UseStringEnumConverter = true)]
+    NewLine = "\n", UseStringEnumConverter = true)]
 [JsonSerializable(typeof(CatalogModel))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class CatalogJsonContext : JsonSerializerContext;

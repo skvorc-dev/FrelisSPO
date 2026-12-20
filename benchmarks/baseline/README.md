@@ -13,7 +13,10 @@ point in time. They are **not gated and not compared against**: the gate compare
 - `main-3399edc.md`: the nightly of 2026-12-05 (FrankenSPO and hand-written data access only): the standard scenarios, the line-of-business get by
   key in three modes on SQLite and PostgreSQL, and the middle tier round trip. Superseded on the site by `main-8a8e2f1`.
 - `main-8a8e2f1/`: a full run of 2026-12-07 at commit `8a8e2f1`, Frelis SPO, Dapper, EF Core and hand-written ADO.NET on SQLite, the
-  BenchmarkDotNet reports as they came out. The numbers of `site/benchmarks.md`.
+  BenchmarkDotNet reports as they came out. Superseded on the site by `main-8a0236ce/`.
+- `main-8a0236ce/`: the nightly of 2026-12-19 at commit `8a0236ce` (0.1.0-alpha.6), the same six reports, on SQLite, with the .NET 10.0.16
+  runtime. The numbers of `site/benchmarks.md`. The line-of-business report also holds Frelis SPO-only rows for PostgreSQL and SQL Server,
+  measured with connection pooling off, so the PostgreSQL rows (about 11 ms) are mostly the cost of opening a new connection per call.
 
 ## The baseline of the line-of-business scenarios
 

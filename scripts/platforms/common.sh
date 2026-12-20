@@ -15,7 +15,7 @@ capped() {
 # Starts the sample server on 127.0.0.1:$1 (optionally serving the folder $2) and waits until it listens.
 start_server() {
   local port="$1" static="${2:-}"
-  capped dotnet build "$SAMPLES/Platforms.Server" -c Release -v q -nologo >"$WORK/server-build.log" 2>&1 || { cat "$WORK/server-build.log"; exit 1; }
+  capped dotnet build "$SAMPLES/Platforms.Server" -c Release -v q -nologo -p:RestoreLockedMode=true >"$WORK/server-build.log" 2>&1 || { cat "$WORK/server-build.log"; exit 1; }
   local args=(--urls "http://127.0.0.1:$port")
   [ -n "$static" ] && args+=(--static "$static")
   dotnet "$SAMPLES/Platforms.Server/bin/Release/net10.0/Platforms.Server.dll" "${args[@]}" >"$WORK/server.log" 2>&1 &
