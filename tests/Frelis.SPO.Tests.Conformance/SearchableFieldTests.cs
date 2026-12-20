@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using System.Text;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
@@ -10,6 +12,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Sql;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -429,6 +432,105 @@ public abstract class SearchableFieldTests(ProviderFixture fixture) : Conformanc
             Assert.Equal(["a-one"], Names(space.Query<SrchPerson>().Where(p => new[] { "one@example.test" }.Contains(p.Email))));
         }
         Assert.DoesNotContain(trace.Texts, t => t.Contains("one@example.test", StringComparison.Ordinal));
+    }
+
+    [ConformanceFact]
+    public void NeitherSearchHashesNorCurrentOperandsAreReachableFromCachedPlans()
+    {
+        const string searchValue = "plan-retention-sentinel@example.test";
+        const string firstName = "first-call-operand-bb7fc3cb";
+        const string laterName = "later-call-operand-d8f5446b";
+        var model = Model(tenants: true);
+        Guid firstId;
+        Guid secondId;
+        using (var seed = Space(model, TenantA))
+        {
+            firstId = Add(seed, firstName, searchValue);
+            seed.CommitChanges();
+        }
+        using (var seed = Space(model, TenantB))
+        {
+            secondId = Add(seed, laterName, searchValue);
+            seed.CommitChanges();
+        }
+
+        var hashes = new[] { Hash<SrchPerson>(model, firstId, "Email__h", TenantA)!, Hash<SrchPerson>(model, secondId, "Email__h", TenantB)! };
+        Assert.All(hashes, hash => Assert.NotEmpty(hash));
+        Assert.NotEqual(hashes[0], hashes[1]);
+        var forbiddenText = new[] { searchValue, firstName, laterName, TenantA.ToString(), TenantB.ToString() }
+            .Concat(hashes.SelectMany(hash => new[] { Convert.ToHexString(hash), Convert.ToBase64String(hash) })).ToArray();
+        var cache = model.StatementCache!;
+
+        for (var round = 0; round < 2; round++)
+        {
+            foreach (var (tenant, name) in new[] { (TenantA, firstName), (TenantB, laterName) })
+            {
+                using var space = Space(model, tenant);
+                var ordinary = space.Query<SrchPerson>().Where(person => person.Name == name).OrderBy(person => person.Name);
+                Assert.Equal([name], Names(ordinary.Skip(0).Take(54821)));
+                Assert.Equal([name], Names(ordinary.Skip(0).Take(54822)));
+                Assert.Equal(name, space.FindObject<SrchPerson>(SpoFilter.FromLambda<SrchPerson>(person => person.Name == name))!.Name);
+                var shapeCount = cache.Count(StatementPartition.Queries);
+                var savedSearch = SpoFilter.Parse<SrchPerson>("Email eq ?", [searchValue]);
+                Assert.Equal([name], Names(space.Query<SrchPerson>().Where(savedSearch).OrderBy(person => person.Id).ToPage(1, 5).Items));
+                Assert.Equal([name], Names(space.Query<SrchPerson>().Where(person => person.Email == searchValue).OrderBy(person => person.Id)));
+                Assert.Equal(name, space.FindObject<SrchPerson>(savedSearch)!.Name);
+                Assert.Equal(name, space.FindObject<SrchPerson>(person => person.Email == searchValue)!.Name);
+                Assert.Equal(shapeCount, cache.Count(StatementPartition.Queries));
+
+                var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+                var entries = cache.Snapshot(StatementPartition.Queries);
+                Assert.NotEmpty(entries);
+                Assert.True(cache.RenderedWarm > 0);
+                foreach (var (key, entry) in entries)
+                {
+                    AssertClean(key.Bytes.ToArray());
+                    AssertClean(entry);
+                }
+
+                void AssertClean(object? value)
+                {
+                    if (value is null || !visited.Add(value))
+                        return;
+                    switch (value)
+                    {
+                        case string text:
+                            Assert.All(forbiddenText, item => Assert.DoesNotContain(item, text, StringComparison.OrdinalIgnoreCase));
+                            return;
+                        case byte[] bytes:
+                            Assert.All(hashes, hash => Assert.True(bytes.AsSpan().IndexOf(hash) < 0));
+                            Assert.All(forbiddenText, item => Assert.True(bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(item)) < 0));
+                            Assert.True(bytes.AsSpan().IndexOf(tenant.ToByteArray()) < 0);
+                            return;
+                        case int count:
+                            Assert.NotEqual(54821, count);
+                            return;
+                        case Guid id:
+                            Assert.NotEqual(TenantA, id);
+                            Assert.NotEqual(TenantB, id);
+                            return;
+                        case Delegate or MemberInfo or SqlRenderer or ISqlDialect or SchemaTable or SchemaColumn:
+                            return;
+                        case IDictionary dictionary:
+                            foreach (DictionaryEntry item in dictionary)
+                            {
+                                AssertClean(item.Key);
+                                AssertClean(item.Value);
+                            }
+                            return;
+                        case IEnumerable items:
+                            foreach (var item in items)
+                                AssertClean(item);
+                            return;
+                    }
+                    var type = value.GetType();
+                    if (type.Assembly != typeof(SpoStatementCache).Assembly && type.Assembly != typeof(SpoQuery).Assembly)
+                        return;
+                    foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                        AssertClean(field.GetValue(value));
+                }
+            }
+        }
     }
 
     [ConformanceFact]

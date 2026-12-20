@@ -105,7 +105,8 @@ flowchart LR
 |---|---|
 | Build errors for missing, invalid and duplicate ids, non-partial classes, untracked setters | Available |
 | Duplicate entity ids across referenced assemblies (SPO0043, SPO0045) | Available |
-| Optional id registry `spo-ids.json` (Off, Warn, Enforce), code fixes, templates | Planned |
+| Optional ID registry `spo-ids.json` (Off, Warn, Enforce) and registry code fixes | Tested from source |
+| `spo-entity`, `spo-module` and `spo-app` templates | Tested from a local package feed ([first steps](../../site/first-steps.md#start-with-a-template)) |
 | Migration script API for administrators; scaffolding from an existing database | Planned |
 
 All tooling is analyzers, code fixes, templates and APIs. No command-line tool is added unless asked.

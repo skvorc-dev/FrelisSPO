@@ -1,0 +1,24 @@
+# Frelis SPO templates
+
+Install the packed templates with `dotnet new install ./Frelis.SPO.Templates.<version>.nupkg`.
+
+| Template | Example |
+|---|---|
+| SQLite console application | `dotnet new spo-app -n Notes` |
+| Entity in an existing project | `dotnet new spo-entity -n Note --base lite --key long` |
+| Module in an existing project | `dotnet new spo-module -n Sales` |
+
+The console application references the matching versions of Core and the SQLite provider. Make those packages available
+to restore, then run `dotnet run --project Notes` to save and reload a note in `notes.db` in the working directory.
+
+In a project that references Core, the item templates create source files in the chosen output directory. Set the
+namespace as needed. Register entity metadata in the module's `Entities` list, and register the module with
+`SpoModelBuilder.AddModule<T>()`.
+
+The default entity uses `SPOBaseObject` and a Guid key. The `--base` choices are `base`, `lite` and `full`.
+The `--key` choices are `guid`, `string`, `int` and `long`. For a non-Guid key, `base` uses the corresponding
+`SPOObject<TKey>`. The template engine generates a random entity GUID. The **Assign a new entity ID** code fix creates
+a version-7 entity GUID with a timestamp.
+
+The app includes a `spo-ids.json` registry with `SpoIdRegistry` set to `Enforce`. The entity item adds a source file.
+Use the **Synchronize registry** action on the missing-record diagnostic to record it in an existing registry.

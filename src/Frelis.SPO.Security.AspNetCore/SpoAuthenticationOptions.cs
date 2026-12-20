@@ -15,6 +15,8 @@ public sealed class SpoAuthenticationOptions
 
     internal Func<ClaimsPrincipal, SpoExternalIdentity?>? ExternalMapper { get; private set; }
 
+    internal Func<ClaimsPrincipal, SpoBuiltInIdentity?>? BuiltInMapper { get; private set; }
+
     internal Func<HttpContext, Guid?>? CompanySelector { get; private set; }
 
     internal Func<HttpContext, IReadOnlyList<Guid>?>? ActiveCompaniesSelector { get; private set; }
@@ -33,7 +35,23 @@ public sealed class SpoAuthenticationOptions
     }
 
     /// <summary>
-    /// Selects the current company for the request in company mode (validated against <see cref="SpoExternalIdentity.AllowedCompanyIds"/>).
+    /// Maps the host's authenticated <see cref="ClaimsPrincipal"/> to the <see cref="SpoBuiltInIdentity"/> of a built-in user (built-in mode).
+    /// On every request the middleware calls <see cref="ISpoSecurity.CreateContextAsync"/> with it, which refuses an unknown, inactive or locked
+    /// user and a stale security stamp.
+    /// </summary>
+    /// <param name="map">Returns the identity for the request, or <see langword="null"/> to reject the request as 401 Unauthorized
+    /// (for example <see cref="SpoBuiltInIdentity.FromPrincipal"/>).</param>
+    /// <returns>This options instance, for chaining.</returns>
+    /// <remarks>Configure exactly one of <see cref="ExternalIdentity"/> and this method; <c>AddSpoAuthentication</c> refuses both or neither.</remarks>
+    public SpoAuthenticationOptions BuiltInIdentity(Func<ClaimsPrincipal, SpoBuiltInIdentity?> map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        BuiltInMapper = map;
+        return this;
+    }
+
+    /// <summary>
+    /// Selects the current company for the request in company mode (validated against <see cref="SpoExternalIdentity.AllowedCompanyIds"/>, or in built-in mode against the user's stored companies).
     /// </summary>
     /// <param name="selector">Returns the current company id for the request, or <see langword="null"/>.</param>
     /// <returns>This options instance, for chaining.</returns>

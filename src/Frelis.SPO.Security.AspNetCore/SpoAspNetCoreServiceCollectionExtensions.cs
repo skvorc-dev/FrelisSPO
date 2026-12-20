@@ -6,28 +6,30 @@ using Frelis.SPO.Hosting;
 namespace Frelis.SPO.Security.AspNetCore;
 
 /// <summary>
-/// Registers FrankenSPO's ASP.NET Core authentication hand-off (external identity mode, D-89, D-149, card P1.F14.13).
+/// Registers FrankenSPO's ASP.NET Core authentication hand-off (external identity mode, D-89, D-149, card P1.F14.13, and built-in mode).
 /// </summary>
 /// <remarks>Experimental (D-64).</remarks>
 public static class SpoAspNetCoreServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="ISpoSecurity"/>, <see cref="Abstractions.Audit.ISpoAuditAccess"/> and the ASP.NET Core
-    /// external-identity hand-off middleware options.
+    /// hand-off middleware options.
     /// </summary>
     /// <param name="services">The service collection on which <c>AddSpo</c> registered the default data layer.</param>
-    /// <param name="configure">Configures <see cref="SpoAuthenticationOptions.ExternalIdentity"/> and optional company selectors.</param>
+    /// <param name="configure">Configures <see cref="SpoAuthenticationOptions.ExternalIdentity"/> or <see cref="SpoAuthenticationOptions.BuiltInIdentity"/>, and optional company selectors.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is null.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="SpoAuthenticationOptions.ExternalIdentity"/> was not configured.</exception>
+    /// <exception cref="InvalidOperationException">Neither or both of <see cref="SpoAuthenticationOptions.ExternalIdentity"/> and <see cref="SpoAuthenticationOptions.BuiltInIdentity"/> were configured.</exception>
     public static IServiceCollection AddSpoAuthentication(this IServiceCollection services, Action<SpoAuthenticationOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
         var options = new SpoAuthenticationOptions();
         configure(options);
-        if (options.ExternalMapper is null)
-            throw new InvalidOperationException("AddSpoAuthentication requires ExternalIdentity(...) to be configured.");
+        if (options.ExternalMapper is not null && options.BuiltInMapper is not null)
+            throw new InvalidOperationException("AddSpoAuthentication takes ExternalIdentity(...) or BuiltInIdentity(...), not both.");
+        if (options.ExternalMapper is null && options.BuiltInMapper is null)
+            throw new InvalidOperationException("AddSpoAuthentication requires ExternalIdentity(...) or BuiltInIdentity(...) to be configured.");
 
         services.AddSpoSecurity();
         services.AddSingleton(options);

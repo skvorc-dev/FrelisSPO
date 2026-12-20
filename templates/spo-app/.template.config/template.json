@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/template",
+  "author": "Skvorc Dev",
+  "name": "Frelis SPO SQLite console application",
+  "description": "A console application that saves and reads a note with Frelis SPO and SQLite.",
+  "identity": "Frelis.SPO.Templates.App",
+  "shortName": "spo-app",
+  "classifications": ["Frelis SPO", "ORM", "SQLite", "Console"],
+  "tags": { "language": "C#", "type": "project" },
+  "sourceName": "Spo.Starter-App",
+  "defaultName": "SpoNotes",
+  "preferNameDirectory": true,
+  "guids": ["e3a9ba05-2357-4ab8-a970-15b338dbc62a"]
+}

@@ -323,14 +323,17 @@ internal static class SqlServerSchemaInitializer
         {
             var names = JsonSerializer.Serialize(present);
             var readDefaults = mode == SpoSchemaMode.CheckOnly && trace is not null && tables.Any(static t => t.Columns.Any(static c => c.DefaultExpression is not null));
-            var columnsSql = readDefaults ? dialect.DescribeTablesWithDefaults("@tables") : dialect.DescribeTables("@tables");
+            var readIdentity = tables.Any(static t => t.Columns.Any(static c => c.IsGenerated));
+            var columnsSql = readIdentity ? dialect.DescribeTablesWithIdentity("@tables", readDefaults)
+                : readDefaults ? dialect.DescribeTablesWithDefaults("@tables") : dialect.DescribeTables("@tables");
             await ReadCore(connection, transaction, columnsSql, names, async, cancellationToken, reader =>
             {
                 var column = new SqlServerActualColumn(
                     reader.GetString(1),
                     SqlServerSchemaCheck.ActualType(reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), reader.IsDBNull(6) ? null : reader.GetString(6)),
                     reader.GetInt32(7) == 0, reader.GetInt32(8) != 0, reader.GetInt32(9),
-                    readDefaults && !reader.IsDBNull(10) ? reader.GetString(10) : null);
+                    readDefaults && !reader.IsDBNull(10) ? reader.GetString(10) : null,
+                    IsIdentity: readIdentity && reader.GetInt32(readDefaults ? 11 : 10) != 0);
                 if (columns.TryGetValue(reader.GetString(0), out var ofTable))
                     ofTable[column.Name] = column;
             });
@@ -408,8 +411,9 @@ internal static class SqlServerSchemaInitializer
     /// <summary>The length of the history table's text key column, for the parameters that match it.</summary>
     internal const int HistoryKeyLength = SqlServerIndexSizes.HistoryKeyLength;
 
-    internal static HashSet<string> TableNames(SqlServerDialect dialect, SqlConnection connection, SqlTransaction? transaction) =>
-        TableNamesCore(connection, transaction, dialect, async: false, default).GetAwaiter().GetResult();
+    internal static HashSet<string> TableNames(SqlServerDialect dialect, SqlConnection connection, SqlTransaction? transaction,
+        SpoTraceScope? trace = null) =>
+        TableNamesCore(connection, transaction, dialect, async: false, default, trace).GetAwaiter().GetResult();
 
     /// <summary>Creates every table of the model and the history table, and writes the install rows, in the caller's transaction.</summary>
     internal static void CreateStampedIn(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaModel model, SchemaHistory history)
@@ -577,28 +581,35 @@ internal static class SqlServerSchemaInitializer
 
     /// <summary>The names of the tables in the provider's schema.</summary>
     internal static async Task<HashSet<string>> TableNamesCore(SqlConnection connection, SqlTransaction? transaction, SqlServerDialect dialect, bool async,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, SpoTraceScope? trace = null)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        await ReadCore(connection, transaction, dialect.ListTables(), null, async, cancellationToken, reader => names.Add(reader.GetString(0)));
+        await ReadCore(connection, transaction, dialect.ListTables(), null, async, cancellationToken, reader => names.Add(reader.GetString(0)), trace);
         return names;
     }
 
     private static async Task ReadCore(SqlConnection connection, SqlTransaction? transaction, string sql, string? tables, bool async,
-        CancellationToken cancellationToken, Action<SqlDataReader> onRow)
+        CancellationToken cancellationToken, Action<SqlDataReader> onRow, SpoTraceScope? trace = null)
     {
         var command = connection.CreateCommand();
+        SpoTraceCommand? traced = null;
         try
         {
             command.Transaction = transaction;
             command.CommandText = sql;
             if (tables is not null)
                 command.Parameters.Add(SqlServerCatalogNames.Bind("@tables", tables));
+            traced = trace?.StartSchema(command);
             var reader = async ? await command.ExecuteReaderAsync(cancellationToken) : command.ExecuteReader();
             try
             {
+                var count = 0;
                 while (async ? await reader.ReadAsync(cancellationToken) : reader.Read())
+                {
                     onRow(reader);
+                    count++;
+                }
+                traced?.Finish(count);
             }
             finally
             {
@@ -607,6 +618,10 @@ internal static class SqlServerSchemaInitializer
                 else
                     reader.Dispose();
             }
+        }
+        catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
+        {
+            throw;
         }
         finally
         {

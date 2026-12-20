@@ -18,15 +18,19 @@ if ! capped dotnet workload list >"$WORK/workloads.log" 2>&1 || ! grep -q 'wasm-
 fi
 
 app="$ROOT/samples/Browser.Sqlite"
-publish_args=()
-if [ "${SPO_WASM_AOT:-0}" = "1" ]; then
-  publish_args+=(-p:RunAOTCompilation=true)
-fi
 echo "Publish and browser logs: $WORK"
 if ! capped dotnet publish "$app" -c Release -m:1 -o "$WORK/browser-sqlite" -nologo \
-  -p:RestoreLockedMode=true "${publish_args[@]}" >"$WORK/browser-sqlite-publish.log" 2>&1; then
+  -p:RestoreLockedMode=true >"$WORK/browser-sqlite-publish.log" 2>&1; then
   tail -60 "$WORK/browser-sqlite-publish.log" >&2
+  echo "browser SQLite publish FAILED" >&2
   exit 1
 fi
-grep -E 'warning IL[23][0-9]{3}' "$WORK/browser-sqlite-publish.log" | sort -u || true
+warnings="$(grep -E 'warning IL[23][0-9]{3}' "$WORK/browser-sqlite-publish.log" | sort -u || true)"
+if [ -n "$warnings" ]; then
+  printf '%s\n' "$warnings"
+  if [ "${SPO_REQUIRE_CLEAN_TRIM:-0}" = "1" ]; then
+    echo "browser SQLite publish: trimming warnings" >&2
+    exit 1
+  fi
+fi
 node "$app/verify-browser.mjs" "$WORK/browser-sqlite/wwwroot" "$chrome" | tee "$WORK/browser-sqlite.log"

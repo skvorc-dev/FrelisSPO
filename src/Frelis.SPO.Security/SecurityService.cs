@@ -114,7 +114,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
     public Task<SpoPasskeyRequest> BeginRequiredPasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, CancellationToken cancellationToken = default) =>
         CreateSignIn().BeginRequiredPasskeyRegistrationAsync(CheckTenant(tenantId), pending, cancellationToken);
 
-    public Task<SpoSignInResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson,
+    public Task<SpoPasskeyRegistrationResult> CompletePasskeyRegistrationAsync(Guid? tenantId, SpoPendingHandle pending, string responseJson,
         CancellationToken cancellationToken = default) =>
         CreateSignIn().CompletePasskeyRegistrationAsync(CheckTenant(tenantId), pending, responseJson, cancellationToken);
 
@@ -315,6 +315,27 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         }
     }
 
+    /// <summary>
+    /// Reports that an after-commit hook (a security change sink of the host) threw after a security change was committed. The trace names the number of
+    /// failures and their exception types, never a message; it never changes what the call returns (see <see cref="ISpoTrace"/>).
+    /// </summary>
+    internal void TraceAfterCommitFailed(SpoAfterCommitException failure)
+    {
+        if (trace is not { } sink)
+            return;
+        try
+        {
+            if (sink.IsActive)
+                sink.Message(SpoTraceEvent.SecurityChangeSinkFailed,
+                    SecurityMessages.TraceChangeSinkFailed(failure.InnerExceptions.Count, string.Join(", ", failure.InnerExceptions.Select(static e => e.GetType().Name).Distinct())));
+        }
+#pragma warning disable CA1031 // a trace never changes what a call returns (see ISpoTrace)
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
+
     /// <summary>The roles the context holds for a company, from the tenant's data (card P1.F14.3); card P1.F14.5 compiles the rules over it.</summary>
     internal Task<ResolvedRoles> ResolveRolesAsync(SpoSecurityContext context, Guid? companyId = null, CancellationToken cancellationToken = default) =>
         factory is null ? throw SpoSecurityException.SeedNeedsFactory() : new RoleResolver(realm, factory, trace).ResolveAsync(context, companyId, cancellationToken);
@@ -360,11 +381,12 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
 
     /// <summary>Seals a mapped middle-tier identity for this model's realm (card P1.F14.15).</summary>
     internal async ValueTask<Core.Model.SpoRemoteSealResult> SealRemoteAsync(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
-        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
+        Guid? securityStamp, CancellationToken cancellationToken)
     {
         if (realm.IsExternal)
             return SealRemoteExternal(userId, tenantId, roles, allowedCompanies, selectedCompanies, allowEmptyCompany);
-        return await SealRemoteBuiltInAsync(userId, tenantId, allowedCompanies, selectedCompanies, allowEmptyCompany, cancellationToken).ConfigureAwait(false);
+        return await SealRemoteBuiltInAsync(userId, tenantId, allowedCompanies, selectedCompanies, allowEmptyCompany, securityStamp, cancellationToken).ConfigureAwait(false);
     }
 
     private Core.Model.SpoRemoteSealResult SealRemoteExternal(string userId, Guid? tenantId, IReadOnlyCollection<string> roles,
@@ -424,6 +446,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         // lock keeps refusing every new one.
         var account = await space.Query<SpoUser>().Where(user => user.Id == userKey && user.IsActive)
             .Select(user => new { user.IsLocked }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        // The stamp is not checked here: the administrator lock itself rotates it, so the locked user's token is stale by design.
         if (account is null)
             return false;
         return account.IsLocked == true
@@ -432,9 +455,10 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
     }
 
     private async Task<Core.Model.SpoRemoteSealResult> SealRemoteBuiltInAsync(string userId, Guid? tenantId,
-        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
+        Guid? securityStamp, CancellationToken cancellationToken)
     {
-        if (factory is null || !Guid.TryParse(userId, out var userKey) || userKey == Guid.Empty)
+        if (factory is null || securityStamp is null || !Guid.TryParse(userId, out var userKey) || userKey == Guid.Empty)
             return default;
         Guid? tenant;
         try
@@ -454,6 +478,9 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
             if (user is null || !user.IsActive || user.IsLocked == true
                 || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
+                return default;
+            // Fail closed: a token issued before a stamp rotation is no longer a session (same check as CreateContextAsync).
+            if (!StampMatches(user.SecurityStamp, securityStamp.Value))
                 return default;
             stamp = user.SecurityStamp;
             storedCompanies = await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false);

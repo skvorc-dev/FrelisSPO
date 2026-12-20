@@ -184,6 +184,9 @@
   <data name="TraceRuleBroken" xml:space="preserve">
     <value>Pravilo ne daje ništa: {0} u {1} (uloga '{2}').</value>
   </data>
+  <data name="TraceChangeSinkFailed" xml:space="preserve">
+    <value>Hook nakon potvrde ili prijemnik sigurnosnih promjena nije uspio ({0}: {1}). Sigurnosna promjena je potvrđena i nije ponovljena; popravite stanje samog prijemnika.</value>
+  </data>
   <data name="RulesNeedFactory" xml:space="preserve">
     <value>Čitanje pravila najmoprimca treba tvornicu ObjectSpacea (SPO1299): čita ih u sistemskom ObjectSpaceu. Proslijedite tvornicu u SpoSecurity.Create.</value>
   </data>

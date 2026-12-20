@@ -47,6 +47,8 @@ jobs:
         run: dotnet build tests/Frelis.SPO.Tests.PostgreSQL --configuration Release
       - name: Run the conformance suite on PostgreSQL (a missing server fails the run)
         run: dotnet test tests/Frelis.SPO.Tests.PostgreSQL --configuration Release --no-build
+      - name: Run the Tooling catalog tests against PostgreSQL
+        run: dotnet test tests/Frelis.SPO.Tests.Tooling --configuration Release
 
   # SQL Server 2022 in a container that lives for this job only. The password is generated here for each run; no password and no
   # connection string is in the repository. The container needs Microsoft's licence terms accepted: the job runs only when the
@@ -79,6 +81,17 @@ jobs:
         run: dotnet build tests/Frelis.SPO.Tests.SqlServer --configuration Release
       - name: Run the SQL Server tests (a missing server fails the run)
         run: dotnet test tests/Frelis.SPO.Tests.SqlServer --configuration Release --no-build
+
+  trim-smoke:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish and run the trimmed and Native AOT SQLite smoke app
+        run: scripts/platforms/trim-smoke.sh
 
   package-smoke:
     if: github.repository == 'skvorc-dev/FrelisSPO'

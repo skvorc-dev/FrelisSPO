@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/template",
+  "author": "Skvorc Dev",
+  "name": "Frelis SPO entity",
+  "description": "A partial persistent class with one tracked field.",
+  "identity": "Frelis.SPO.Templates.Entity",
+  "shortName": "spo-entity",
+  "classifications": ["Frelis SPO", "ORM"],
+  "tags": { "language": "C#", "type": "item" },
+  "sourceName": "Spo.Entity-Item",
+  "defaultName": "NewEntity",
+  "guids": ["979a5d19-8f66-45a6-8a3c-5f3020a322d8"],
+  "symbols": {
+    "base": {
+      "type": "parameter",
+      "datatype": "choice",
+      "defaultValue": "base",
+      "description": "Entity base class. The default uses SPOBaseObject for Guid and the equivalent generic SPOObject for other keys.",
+      "choices": [
+        { "choice": "base", "description": "Default, with timestamps, versions and soft delete." },
+        { "choice": "lite", "description": "SPOLiteObject with keys and tracking." },
+        { "choice": "full", "description": "SPOObject with timestamps, versions and soft delete." }
+      ]
+    },
+    "key": {
+      "type": "parameter",
+      "datatype": "choice",
+      "defaultValue": "guid",
+      "description": "Type of the entity's key.",
+      "choices": [
+        { "choice": "guid", "description": "System.Guid" },
+        { "choice": "string" },
+        { "choice": "int" },
+        { "choice": "long" }
+      ]
+    },
+    "keyType": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "TemplateKey",
+      "parameters": {
+        "cases": [
+          { "condition": "key == \"guid\"", "value": "System.Guid" },
+          { "condition": "key == \"string\"", "value": "string" },
+          { "condition": "key == \"int\"", "value": "int" },
+          { "condition": "key == \"long\"", "value": "long" }
+        ]
+      }
+    }
+  }
+}

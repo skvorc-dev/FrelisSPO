@@ -16,6 +16,7 @@ internal abstract class ExampleContext
     protected SpoMigrationBuilder m = null!;
     protected SpoNamingConvention convention;
     protected IReadOnlyList<SpoMigrationRegistration> migrations = [];
+    protected System.Data.Common.DbConnection connection = null!;
     protected NpgsqlDataSource dataSource = null!;
     protected NpgsqlDataSource archiveSource = null!;
     protected IServiceCollection services = null!;

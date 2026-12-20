@@ -52,7 +52,7 @@ internal sealed partial class SignInService
         return new(handle, json);
     }
 
-    internal async Task<SpoSignInResult> CompletePasskeyRegistrationAsync(Guid? tenant, SpoPendingHandle handle, string response, CancellationToken ct)
+    internal async Task<SpoPasskeyRegistrationResult> CompletePasskeyRegistrationAsync(Guid? tenant, SpoPendingHandle handle, string response, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(response);
@@ -60,7 +60,7 @@ internal sealed partial class SignInService
         await using var space = Open(tenant);
         var found = await ChallengeStore.FindAsync(space, handle, ChallengePurpose.PasskeyRegistration, Now(), ct).ConfigureAwait(false);
         if (found is null)
-            return await FailAsync(space, ct).ConfigureAwait(false);
+            return await NotRegisteredAsync(space, ct).ConfigureAwait(false);
 
         SpoUser? registered;
         try
@@ -116,7 +116,7 @@ internal sealed partial class SignInService
         }
         catch (ContinuationChangedException)
         {
-            return await FailAsync(space, ct).ConfigureAwait(false);
+            return await NotRegisteredAsync(space, ct).ConfigureAwait(false);
         }
         catch (SpoUniqueViolationException error) when (error.Table == "spo_passkey" || error.Entity == SpoPasskey.SpoMetadata.ClrName)
         {
@@ -135,13 +135,21 @@ internal sealed partial class SignInService
                     await ChallengeStore.RejectAsync(retry, parent, now, ct).ConfigureAwait(false);
                 return true;
             }, cancellationToken: ct).ConfigureAwait(false);
-            return await FailAsync(retry, ct).ConfigureAwait(false);
+            return await NotRegisteredAsync(retry, ct).ConfigureAwait(false);
         }
         if (registered is null)
-            return await FailAsync(space, ct).ConfigureAwait(false);
+            return await NotRegisteredAsync(space, ct).ConfigureAwait(false);
 
-        return await ToResultAsync(space, tenant, new Outcome(SpoSignInStatus.Succeeded, registered), ct).ConfigureAwait(false);
+        // The credential is committed: from here the registration stands whatever the session check says, and the caller's cancellation no
+        // longer reaches it (ToResultAsync ignores it for the committed success).
+        var signIn = await ToResultAsync(space, tenant, new Outcome(SpoSignInStatus.Succeeded, registered), ct).ConfigureAwait(false);
+        if (signIn.Status == SpoSignInStatus.Failed && signIn.FailureReason == SpoSignInFailureReason.None)
+            signIn = new(SpoSignInStatus.Failed, failureReason: SpoSignInFailureReason.SessionRefused);
+        return new(true, signIn);
     }
+
+    private static async Task<SpoPasskeyRegistrationResult> NotRegisteredAsync(ISpoObjectSpace space, CancellationToken ct) =>
+        new(false, await FailAsync(space, ct).ConfigureAwait(false));
 
     internal async Task<SpoPasskeyRequest> BeginPasskeySignInAsync(Guid? tenant, string sourceKey, CancellationToken ct)
     {

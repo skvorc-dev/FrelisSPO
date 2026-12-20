@@ -9,6 +9,18 @@ When adding a sample entity in a Roslyn IDE, use **Assign a new entity ID** if i
 
 > **Current alpha API.** The samples follow `main`; the API is still alpha and may change.
 
+## Preview orphan file rows
+
+This maintenance sample uses a system ObjectSpace. The default call reports eligible rows without changing them.
+
+```csharp
+await using var space = factory.CreateSystemObjectSpace("preview orphan file rows");
+var preview = await space.Files.PurgeOrphanFileRowsAsync(maxKeys: 50);
+Console.WriteLine($"{preview.Count} file rows eligible for purge");
+```
+
+For a tenant model, create the system ObjectSpace with that tenant's scope. [File maintenance guide](../site/files.md#purge-orphan-file-rows)
+
 ## SpoExample
 
 Projects that show Frelis SPO's main features end to end on SQLite and PostgreSQL:
@@ -187,6 +199,14 @@ To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a co
 The console sample opens a hand-written schema in `CheckOnly` mode. For an existing schema with different catalog
 types, compare the modeled fields with the [accepted existing column types](../site/existing-databases.md#accepted-types-for-existing-columns).
 
+For a read-only inventory of an existing SQLite or PostgreSQL schema, see the Tooling catalog example
+in [Inspect an existing schema](../site/existing-databases.md#inspect-an-existing-schema).
+To export the pending SQL for an administrator, use the same factory and call `GenerateMigrationScriptAsync`.
+The [migration guide](../site/migrations.md#export-a-pending-migration-script) shows how to write the result to a file.
+
+[SpoExample.Scaffold](SpoExample.Scaffold/README.md) reads an existing SQLite catalog, writes entity
+classes and the identifier registry, and opens the generated model with `CheckOnly`.
+
 ### Configure a built-in password policy
 
 This unreleased example configures the Security package's password policy and hashing limits.
@@ -207,3 +227,8 @@ The configured hashing costs apply to new credentials. Verification of an eligib
 ### Onboard the first built-in administrator
 
 Run the [SQLite onboarding sample](SpoExample.Onboarding/README.md) to create the first user with password replacement required and administrative access in each company. Use `ISpoUserService` for authorized credential and account-lock changes; only administrators may alter an administrator's role or company assignments.
+
+## Generate a SQLite console sample
+
+[`templates/spo-app`](../templates/README.md) generates a console project that saves and reloads a note.
+`scripts/test-templates.sh` builds the packages for a local feed and runs the generated app.

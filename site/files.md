@@ -147,6 +147,25 @@ points at (`FindOrphanFileRowsAsync`, a report only) and moves content between s
 own. No content younger than one hour is removed; transaction blocks must be shorter than the age a cleanup is given. A commit
 that fails after content was written to a folder or a store of your own leaves it for that cleanup.
 
+
+### Purge orphan file rows
+
+`PurgeOrphanFileRowsAsync()` defaults to a read-only preview. It lists old file rows whose known owner's property no longer points
+at them. The grace period is measured from the file row's last update. It defaults to 24 hours and has a one-hour minimum. Rows
+with an unknown owner class or property stay in the database.
+
+```csharp
+var preview = await system.Files.PurgeOrphanFileRowsAsync(maxKeys: 50);
+
+// When the application explicitly requests removal, use a clean, tenant-scoped system ObjectSpace.
+var removed = await system.Files.PurgeOrphanFileRowsAsync(dryRun: false, maxKeys: 50);
+```
+
+A preview reports the total eligible count and up to `maxKeys` ids. Execution rechecks the selected rows in a serializable
+transaction and reports the ids actually removed, up to the same limit. It needs Changes auditing or higher on each file class.
+Normal deletion hooks and audit entries apply. File classes with soft delete are purged, and classes without it use their
+ordinary hard-delete path. On a tenant model, run each write within one tenant. Company scopes apply to file rows and their owners.
+
 ## Isolation: what restricts an owner
 
 A file row carries none of the rules of the object that owns it. Frelis SPO therefore refuses rather than lets a rule be
@@ -219,4 +238,4 @@ The limits, the switches per family, the staging folder and file-system stores c
 ## Not yet
 
 `CopyAsync` into or out of a remote ObjectSpace, encrypting existing files when a property is newly marked,
-encrypted attachments, and removal of orphan rows.
+and encrypted attachments.

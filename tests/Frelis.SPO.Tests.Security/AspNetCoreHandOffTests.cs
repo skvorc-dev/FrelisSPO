@@ -26,9 +26,9 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
     private static readonly Guid CompanyA = new("0195f3a0-0000-7000-8000-00000001413b");
     private static readonly Guid CompanyB = new("0195f3a0-0000-7000-8000-00000001413c");
 
-    private ServiceProvider BuildServices(SecurityCase shape, bool tenantAndCompany = false, Action<SpoAuthenticationOptions>? auth = null)
+    private ServiceProvider BuildServices(SecurityCase shape, bool tenantAndCompany = false, Action<SpoAuthenticationOptions>? auth = null, bool passwords = false)
     {
-        var builder = new SpoModelBuilder().UseSecurity(o =>
+        Action<SpoSecurityOptions> security = o =>
         {
             if (shape == SecurityCase.External)
                 o.ExternalIdentity();
@@ -55,7 +55,8 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
                     r.Add("Ho.Clerk").Allow<RuleEmployee>(SpoOperations.Read);
                 }
             });
-        });
+        };
+        var builder = passwords ? new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, security) : new SpoModelBuilder().UseSecurity(security);
         if (tenantAndCompany)
             builder.AddModule<QueryFilterModelModule>().UseTenantMode().UseCompanyMode();
         else
@@ -297,5 +298,244 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
     {
         var services = new ServiceCollection();
         Assert.Throws<InvalidOperationException>(() => services.AddSpoAuthentication(_ => { }));
+    }
+
+    [ConformanceFact]
+    public void AddSpoAuthenticationRefusesBothModes()
+    {
+        var services = new ServiceCollection();
+        Assert.Throws<InvalidOperationException>(() => services.AddSpoAuthentication(o =>
+            o.ExternalIdentity(_ => null).BuiltInIdentity(_ => null)));
+    }
+
+    // ---- Built-in mode ----
+
+    private sealed record BuiltInEnv(ServiceProvider Services, RequestDelegate Pipeline, BuiltInProbe Probe);
+
+    private sealed class BuiltInProbe
+    {
+        public bool EndpointReached { get; set; }
+
+        public SpoSecurityContext? Context { get; set; }
+    }
+
+    private BuiltInEnv BuildBuiltIn(Func<ClaimsPrincipal, SpoBuiltInIdentity?>? map = null, bool passwords = false)
+    {
+        var sp = BuildServices(SecurityCase.BuiltIn, tenantAndCompany: true, passwords: passwords, auth: o =>
+        {
+            o.BuiltInIdentity(map ?? SpoBuiltInIdentity.FromPrincipal);
+            o.SelectCompany(http =>
+                Guid.TryParse(http.Request.Headers["X-Company"].FirstOrDefault(), out var g) ? g : null);
+        });
+        var probe = new BuiltInProbe();
+        var app = new ApplicationBuilder(sp);
+        app.UseSpoAuthentication();
+        app.Run(ctx =>
+        {
+            probe.EndpointReached = true;
+            probe.Context = Assert.IsType<SpoSecurityContext>(ctx.RequestServices.GetRequiredService<ISpoObjectSpace>().Context);
+            return Task.CompletedTask;
+        });
+        return new BuiltInEnv(sp, app.Build(), probe);
+    }
+
+    private static async Task<SpoBuiltInIdentity> NewBuiltInUserAsync(BuiltInEnv env)
+    {
+        var factory = env.Services.GetRequiredService<ISpoObjectSpaceFactory>();
+        using var space = factory.CreateSystemObjectSpace("test", SpoTenantScope.ForTenant(TenantA));
+        var user = space.CreateObject<SpoUser>();
+        user.UserName = "user-" + Guid.CreateVersion7().ToString("N");
+        user.IsActive = true;
+        var link = space.CreateObject<SpoUserCompany>();
+        link.User = user;
+        link.Company = CompanyA;
+        await space.CommitChangesAsync();
+        return new SpoBuiltInIdentity(user.Id, user.SecurityStamp, TenantA);
+    }
+
+    private static async Task ChangeUserAsync(BuiltInEnv env, SpoBuiltInIdentity identity, Action<SpoUser> change)
+    {
+        var factory = env.Services.GetRequiredService<ISpoObjectSpaceFactory>();
+        using var space = factory.CreateSystemObjectSpace("test", SpoTenantScope.ForTenant(TenantA));
+        change(space.Query<SpoUser>().Single(u => u.Id == identity.UserKey));
+        await space.CommitChangesAsync();
+    }
+
+    private static async Task<int> RunBuiltInAsync(BuiltInEnv env, SpoBuiltInIdentity? identity, string? companyHeader = null)
+    {
+        env.Probe.EndpointReached = false;
+        env.Probe.Context = null;
+        await using var scope = env.Services.CreateAsyncScope();
+        var principal = identity is null
+            ? new ClaimsPrincipal(new ClaimsIdentity())
+            : new ClaimsPrincipal(new ClaimsIdentity(identity.ToClaims(), "Cookies"));
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider, User = principal };
+        if (companyHeader is not null)
+            http.Request.Headers["X-Company"] = companyHeader;
+        await env.Pipeline(http);
+        return http.Response.StatusCode;
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityWithCurrentStampPassesAndSetsContext()
+    {
+        await using var env = Wrap(BuildBuiltIn());
+        await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        var identity = await NewBuiltInUserAsync(env.Value);
+
+        Assert.Equal(StatusCodes.Status200OK, await RunBuiltInAsync(env.Value, identity, CompanyA.ToString("D")));
+        Assert.True(env.Value.Probe.EndpointReached);
+        Assert.Equal(identity.UserKey, env.Value.Probe.Context!.UserKey);
+        Assert.Equal(TenantA, env.Value.Probe.Context.TenantId);
+        Assert.Equal(CompanyA, env.Value.Probe.Context.CurrentCompanyId);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityWithRotatedStampIsUnauthorized()
+    {
+        await using var env = Wrap(BuildBuiltIn());
+        await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        var identity = await NewBuiltInUserAsync(env.Value);
+        // Deactivating and reactivating rotates the stamp twice; the user is active again but the session's stamp is old.
+        await ChangeUserAsync(env.Value, identity, u => u.IsActive = false);
+        await ChangeUserAsync(env.Value, identity, u => u.IsActive = true);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, await RunBuiltInAsync(env.Value, identity));
+        Assert.False(env.Value.Probe.EndpointReached);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityOfInactiveUserIsUnauthorized()
+    {
+        await using var env = Wrap(BuildBuiltIn());
+        await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        var identity = await NewBuiltInUserAsync(env.Value);
+        await ChangeUserAsync(env.Value, identity, u => u.IsActive = false);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, await RunBuiltInAsync(env.Value, identity));
+        Assert.False(env.Value.Probe.EndpointReached);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityWithDisallowedCompanyIsForbidden()
+    {
+        await using var env = Wrap(BuildBuiltIn());
+        await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        var identity = await NewBuiltInUserAsync(env.Value);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, await RunBuiltInAsync(env.Value, identity, CompanyB.ToString("D")));
+        Assert.False(env.Value.Probe.EndpointReached);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityMapReturningNullIsUnauthorized()
+    {
+        await using var env = Wrap(BuildBuiltIn(_ => null));
+        Assert.Equal(StatusCodes.Status401Unauthorized, await RunBuiltInAsync(env.Value, null));
+        Assert.False(env.Value.Probe.EndpointReached);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityOfUnknownUserIsUnauthorized()
+    {
+        await using var env = Wrap(BuildBuiltIn());
+        await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        var stranger = new SpoBuiltInIdentity(Guid.CreateVersion7(), Guid.CreateVersion7(), TenantA);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, await RunBuiltInAsync(env.Value, stranger));
+        Assert.False(env.Value.Probe.EndpointReached);
+    }
+
+    private const string SignInName = "cookie-user";
+    private const string SignInPassword = "conformance password 37556";
+
+    private static async Task<SpoSignInResult> SignInAsync(BuiltInEnv env)
+    {
+        var factory = env.Services.GetRequiredService<ISpoObjectSpaceFactory>();
+        var users = env.Services.GetRequiredService<ISpoUserService>();
+        await env.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        using (var space = factory.CreateSystemObjectSpace("test", SpoTenantScope.ForTenant(TenantA)))
+        {
+            var user = await users.CreateUserAsync<SpoUser>(space, SignInName, SignInPassword);
+            var link = space.CreateObject<SpoUserCompany>();
+            link.User = user;
+            link.Company = CompanyA;
+            await space.CommitChangesAsync();
+        }
+        var result = await env.Services.GetRequiredService<ISpoSecurity>().SignInWithPasswordAsync(TenantA, SignInName, SignInPassword);
+        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
+        return result;
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityFromSignInContextIsAcceptedUntilThePasswordChanges()
+    {
+        await using var env = Wrap(BuildBuiltIn(passwords: true));
+        var result = await SignInAsync(env.Value);
+        var identity = SpoBuiltInIdentity.FromContext(result.Context!)!;
+        Assert.Equal(result.Context!.UserKey, identity.UserKey);
+        Assert.Equal(result.Context.SecurityStamp, identity.SecurityStamp);
+        Assert.Equal(TenantA, identity.TenantId);
+
+        var read = SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(identity.ToClaims(), "Cookies")))!;
+        Assert.Equal(identity.UserKey, read.UserKey);
+        Assert.Equal(identity.SecurityStamp, read.SecurityStamp);
+        Assert.Equal(identity.TenantId, read.TenantId);
+
+        Assert.Equal(StatusCodes.Status200OK, await RunBuiltInAsync(env.Value, identity, CompanyA.ToString("D")));
+        Assert.True(env.Value.Probe.EndpointReached);
+
+        var factory = env.Value.Services.GetRequiredService<ISpoObjectSpaceFactory>();
+        using (var space = factory.CreateSystemObjectSpace("test", SpoTenantScope.ForTenant(TenantA)))
+        {
+            var user = space.Query<SpoUser>().Single(u => u.Id == identity.UserKey);
+            await env.Value.Services.GetRequiredService<ISpoUserService>()
+                .ChangePasswordAsync(space, user, SignInPassword, "another conformance password 81342");
+            await space.CommitChangesAsync();
+        }
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, await RunBuiltInAsync(env.Value, identity, CompanyA.ToString("D")));
+        Assert.False(env.Value.Probe.EndpointReached);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInIdentityFromExternalContextIsNull()
+    {
+        await using var sp = BuildServices(SecurityCase.External);
+        var context = sp.GetRequiredService<ISpoSecurity>().CreateContext(new SpoExternalIdentity { UserId = "u-ext" });
+        Assert.Null(context.SecurityStamp);
+        Assert.Null(SpoBuiltInIdentity.FromContext(context));
+    }
+
+    [ConformanceFact]
+    public void BuiltInIdentityClaimsRoundTrip()
+    {
+        var identity = new SpoBuiltInIdentity(Guid.CreateVersion7(), Guid.CreateVersion7(), TenantA);
+        var read = SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(identity.ToClaims(), "Cookies")));
+        Assert.NotNull(read);
+        Assert.Equal(identity.UserKey, read.UserKey);
+        Assert.Equal(identity.SecurityStamp, read.SecurityStamp);
+        Assert.Equal(TenantA, read.TenantId);
+
+        var noTenant = new SpoBuiltInIdentity(Guid.CreateVersion7(), Guid.CreateVersion7());
+        Assert.Null(SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(noTenant.ToClaims(), "Cookies")))!.TenantId);
+
+        // Unauthenticated, repeated or malformed claims read as no identity.
+        Assert.Null(SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(identity.ToClaims()))));
+        Assert.Null(SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(
+            [.. identity.ToClaims(), new Claim(SpoBuiltInIdentity.UserKeyClaimType, Guid.CreateVersion7().ToString("D"))], "Cookies"))));
+        Assert.Null(SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(SpoBuiltInIdentity.UserKeyClaimType, "not-a-guid"), new Claim(SpoBuiltInIdentity.SecurityStampClaimType, identity.SecurityStamp.ToString("D"))], "Cookies"))));
+        Assert.Throws<ArgumentException>(() => new SpoBuiltInIdentity(Guid.Empty, identity.SecurityStamp));
+        Assert.Throws<ArgumentException>(() => new SpoBuiltInIdentity(identity.UserKey, Guid.Empty));
+    }
+
+    private static AsyncDisposable<BuiltInEnv> Wrap(BuiltInEnv env) => new(env, env.Services);
+
+    private readonly struct AsyncDisposable<T>(T value, IAsyncDisposable inner) : IAsyncDisposable
+    {
+        public T Value { get; } = value;
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 }

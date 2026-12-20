@@ -33,7 +33,7 @@ internal sealed partial class SignInService
     private sealed record Candidate(Guid Id, Guid Stamp, bool Active, string? Hash);
     private sealed record ExternalCandidate(Guid UserId, string Provider, string Subject);
     private sealed record ExternalAccount(Guid Id, Guid Stamp, bool Active);
-    private sealed record Rehash(string Password, int MemoryKiB, int Passes);
+    private sealed record Rehash(string Replacement);
     private sealed record Outcome(SpoSignInStatus Status, SpoUser? User = null, SpoPendingHandle? Pending = null,
         SpoSignInFailureReason Reason = SpoSignInFailureReason.None);
 
@@ -60,7 +60,16 @@ internal sealed partial class SignInService
             return Failed;
         }
 
-        var outcome = await FinishFirstFactorAsync(space, candidate, verification.NeedsRehash ? new Rehash(password, verification.StoredMemoryKiB, verification.StoredPasses) : null, cancellationToken).ConfigureAwait(false);
+        // The upgraded hash costs tens of milliseconds of Argon2id: it is made here, before the write transaction and its row lock open. The
+        // transaction applies it only if the stored hash and the account are still the ones that were verified.
+        Rehash? rehash = null;
+        if (verification.NeedsRehash && await RehashWorthwhileAsync(space, candidate.Id, cancellationToken).ConfigureAwait(false))
+        {
+            var upgraded = await passwords.HashAsync(password, cancellationToken, verification.StoredMemoryKiB, verification.StoredPasses).ConfigureAwait(false);
+            if (upgraded is { Status: PasswordHashStatus.Succeeded, Phc: { } replacement })
+                rehash = new Rehash(replacement);
+        }
+        var outcome = await FinishFirstFactorAsync(space, candidate, rehash, cancellationToken).ConfigureAwait(false);
         return await ToResultAsync(space, tenant, outcome, cancellationToken).ConfigureAwait(false);
     }
 
@@ -194,6 +203,17 @@ internal sealed partial class SignInService
         return locked;
     }
 
+    // A best-effort read before the transaction: a locked account or a forced change never gets the upgraded hash, so the hash is not paid for.
+    // The transaction decides again under the row lock.
+    private async Task<bool> RehashWorthwhileAsync(ISpoObjectSpace space, Guid userId, CancellationToken cancellationToken)
+    {
+        var flags = await space.Query<SpoUser>().Where(row => row.Id == userId).Select(row => new { row.MustChangePassword, row.IsLocked })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (flags is null || flags.MustChangePassword == true || flags.IsLocked == true)
+            return false;
+        return !IsTemporarilyLocked(await StateOfAsync(space, userId, cancellationToken).ConfigureAwait(false), Now());
+    }
+
     private async Task<Outcome> FinishFirstFactorAsync(ISpoObjectSpace space, Candidate candidate, Rehash? passwordToRehash, CancellationToken cancellationToken,
         string? externalKey = null)
     {
@@ -218,16 +238,11 @@ internal sealed partial class SignInService
 
             var verifiedExternal = externalKey is not null;
             var factors = await secondFactors.DecideAsync(space, user!, verifiedExternal, false, cancellationToken).ConfigureAwait(false);
-            // The password is verified and the account usable: an eligible rehash goes in with whatever stage follows, including the
-            // issue of a second-factor challenge. A forced change replaces the hash anyway.
+            // The password is verified and the account usable: an eligible rehash (made before this transaction opened) goes in with whatever stage
+            // follows, including the issue of a second-factor challenge. A forced change replaces the hash anyway.
             if (user!.MustChangePassword != true
                 && passwordToRehash is not null && string.Equals(user.PasswordHash, candidate.Hash, StringComparison.Ordinal))
-            {
-                var upgraded = await (passwordVerifier ?? realm.SignInPasswordVerifier).HashAsync(passwordToRehash.Password, cancellationToken,
-                    passwordToRehash.MemoryKiB, passwordToRehash.Passes).ConfigureAwait(false);
-                if (upgraded is { Status: PasswordHashStatus.Succeeded, Phc: { } replacement })
-                    PrimaryFactors.PrepareRehash(user, replacement);
-            }
+                PrimaryFactors.PrepareRehash(user, passwordToRehash.Replacement);
             return await ContinueAsync(space, user, state, factors, verifiedExternal, false, now, cancellationToken).ConfigureAwait(false);
         }, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
@@ -420,8 +435,8 @@ internal sealed partial class SignInService
 
     // A SpoAfterCommitException means the transaction itself committed and only an after-commit hook threw. The block's value is then the
     // committed answer: it is returned, never turned into an error that a caller would retry or take for a rollback. Any other exception,
-    // and one thrown before the block finished, keeps its meaning.
-    private static async Task<T> CommittedAsync<T>(ISpoObjectSpace space, Func<ISpoTransactionScope, Task<T>> block,
+    // and one thrown before the block finished, keeps its meaning. The failure is traced (SecurityChangeSinkFailed), never lost.
+    private async Task<T> CommittedAsync<T>(ISpoObjectSpace space, Func<ISpoTransactionScope, Task<T>> block,
         SpoTransactionOptions? options = null, CancellationToken cancellationToken = default)
     {
         T value = default!; // read only after finished is set
@@ -437,8 +452,9 @@ internal sealed partial class SignInService
                 return result;
             }, options, cancellationToken).ConfigureAwait(false);
         }
-        catch (SpoAfterCommitException) when (finished)
+        catch (SpoAfterCommitException failure) when (finished)
         {
+            service.TraceAfterCommitFailed(failure); // the host learns of a failing sink; the caller still gets the committed result
             return value;
         }
     }

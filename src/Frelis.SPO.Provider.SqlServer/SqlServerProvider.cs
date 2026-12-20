@@ -19,10 +19,10 @@ namespace Frelis.SPO.Provider.SqlServer;
 /// <para>A connection factory stays the application's: its connection string, credentials and pooling are used as they are, and
 /// FrankenSPO never creates a database through it.</para>
 /// </remarks>
-public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, Frelis.SPO.Core.Migrations.IMigrationScriptProvider,
+public sealed partial class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, Frelis.SPO.Core.Migrations.IMigrationScriptProvider,
     Frelis.SPO.Core.Migrations.ITenantSwitchProvider, Frelis.SPO.Core.Migrations.ICompanySwitchProvider,
     Frelis.SPO.Core.Sql.ISqlDialectProvider, Frelis.SPO.Core.Sql.ISqlRendererProvider, Frelis.SPO.Core.Text.ITextCollationProvider,
-    Frelis.SPO.Core.Query.INamedExistingViewProvider
+    Frelis.SPO.Core.Query.INamedExistingViewProvider, Frelis.SPO.Core.Data.IDatabaseKeyProvider
 {
     // For ToSqlString (card P1.F18.8): the renderer of this provider; a value travels bound to its column, so the type is the stored value's.
     Frelis.SPO.Core.Sql.SqlRenderer Frelis.SPO.Core.Sql.ISqlRendererProvider.Renderer => Renderer;
@@ -52,6 +52,8 @@ public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoA
     IReadOnlyList<string> Frelis.SPO.Core.Migrations.IMigrationScriptProvider.RenderScript(
         IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation> operations, string? tablePrefix) =>
         Migrations.SqlServerMigrationScript.Render(operations, Dialect, tablePrefix);
+
+    bool Frelis.SPO.Core.Data.IDatabaseKeyProvider.GeneratesKeyInTenantMode => true;
 
     internal const string DefaultSchema = "dbo";
     internal const int IdentifierLimit = 128;
@@ -235,7 +237,7 @@ public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoA
         throw new InvalidOperationException(SqlServerMessages.ConnectionStringNotUsed);
 
     /// <summary>Opens a connection, runs the application's hook on it and checks the database the first time.</summary>
-    internal SqlConnection OpenConnection()
+    internal SqlConnection OpenConnection(bool runHook = true)
     {
         var connection = connectionFactory is null
             ? new SqlConnection(connectionString)
@@ -244,7 +246,8 @@ public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoA
         {
             if (connection.State != ConnectionState.Open)
                 connection.Open();
-            RunConnectionHook(connection);
+            if (runHook)
+                RunConnectionHook(connection);
             CheckOnce(connection);
             return connection;
         }
@@ -256,7 +259,7 @@ public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoA
     }
 
     /// <summary>The async twin of <see cref="OpenConnection"/>: the driver's async open and an async read of the database facts.</summary>
-    internal async Task<SqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    internal async Task<SqlConnection> OpenConnectionAsync(CancellationToken cancellationToken, bool runHook = true)
     {
         var connection = connectionFactory is null
             ? new SqlConnection(connectionString)
@@ -265,7 +268,8 @@ public sealed class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoA
         {
             if (connection.State != ConnectionState.Open)
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-            RunConnectionHook(connection);
+            if (runHook)
+                RunConnectionHook(connection);
             if (Volatile.Read(ref databaseChecked) == 0)
             {
                 if (connectionFactory is not null)

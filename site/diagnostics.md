@@ -66,6 +66,7 @@ category of its kind: `Frelis.SPO.Query` (get, query, load), `Frelis.SPO.Schema`
 | 2100 | `RawUnfiltered` | Information | `Frelis.SPO.Diagnostics` |
 | 2200 | `SecurityRoleUnknown` | Information | `Frelis.SPO.Security` |
 | 2201 | `SecurityRuleBroken` | Information | `Frelis.SPO.Security` |
+| 2202 | `SecurityChangeSinkFailed` | Warning | `Frelis.SPO.Security` |
 | 2300 | `TenantKeysUnprotected` | Warning | `Frelis.SPO.Security` |
 | 2400 | `RepeatedStatement` | Warning | `Frelis.SPO.Diagnostics` |
 | 2401 | `SlowStatement` | Warning | `Frelis.SPO.Diagnostics` |

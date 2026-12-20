@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageType>Template</PackageType>
+    <Description>Item and SQLite console project templates for Frelis SPO.</Description>
+    <PackageTags>dotnet-new;templates;orm;sqlite</PackageTags>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="$(SpoPackageIcon)" Pack="true" PackagePath="icon.png" />
+    <None Include="spo-entity/**/*.cs;spo-module/**/*.cs;spo-app/**/*.cs;spo-app/spo-ids.json;spo-*/.template.config/template.json"
+          Exclude="spo-*/**/bin/**;spo-*/**/obj/**" Pack="true" PackagePath="content/%(RelativeDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="StampAppTemplateVersion" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_StampedAppProject>$(IntermediateOutputPath)spo-app/Spo.Starter-App.csproj</_StampedAppProject>
+    </PropertyGroup>
+    <Copy SourceFiles="spo-app/Spo.Starter-App.csproj" DestinationFiles="$(_StampedAppProject)" />
+    <XmlPoke XmlInputPath="$(_StampedAppProject)" Query="/Project/ItemGroup/PackageReference/@Version" Value="$(PackageVersion)" />
+    <ItemGroup>
+      <None Include="$(_StampedAppProject)" Pack="true" PackagePath="content/spo-app/Spo.Starter-App.csproj" />
+    </ItemGroup>
+  </Target>
+</Project>
