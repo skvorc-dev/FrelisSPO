@@ -65,7 +65,8 @@ jobs:
         run: |
           printf 'SPO_PLATFORMS_WORK=%s\nCHROME=%s\n' "$RUNNER_TEMP/spo-platform-smoke" "$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
+        # The committed lock files hold this workload's WebAssembly pack (10.0.12); move both together.
+        run: dotnet workload install wasm-tools --version 10.0.112.1
       - name: Check trimmed browser SQLite and checksum
         run: bash tests/PlatformSmoke/run.sh browser
       - name: Check middle-tier round trip in headless Chrome
