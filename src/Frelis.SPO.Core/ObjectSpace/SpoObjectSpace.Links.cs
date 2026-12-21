@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Schema;
@@ -42,7 +43,7 @@ internal sealed partial class SpoObjectSpace
     /// are applied on top: what was added shows, what was removed does not.
     /// </summary>
     private async Task<List<object>> LoadLinkedItemsAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool auditRead)
     {
         var end = model.FindLink(ownerInfo, association) ?? throw SpoQueryNotSupportedException.ForOperator(association.Name);
         var wantedKeys = owners.Select(o => ownerInfo.KeyOf(o).ValueAt(0)).Distinct().ToList();
@@ -68,6 +69,9 @@ internal sealed partial class SpoObjectSpace
         var byOwner = new Dictionary<object, List<object>>();
         var items = new List<object>();
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        // As the middle tier sends each target once, record the distinct physical targets, before applying memory-only link changes.
+        List<object>? auditRows = auditRead && AuditsReads(target) ? [] : null;
+        var auditSeen = auditRows is null ? null : new HashSet<object>(ReferenceEqualityComparer.Instance);
         if (answered is not null)
             foreach (var (answeredKey, list) in answered)
                 foreach (var item in list)
@@ -102,9 +106,15 @@ internal sealed partial class SpoObjectSpace
                 : Shape<object?>(target, rows, null, loaded, kept);
             for (var i = 0; i < shaped.Count; i++)
                 if (shaped[i] is { } item && kept[i][ownerAt] is { } ownerKey)
+                {
+                    if (auditSeen?.Add(item) is true)
+                        auditRows!.Add(item);
                     Place(ownerKey, item);
+                }
         }
         loaded?.Close();
+        if (auditRows is { Count: > 0 })
+            await RecordEntityListReadAuditAsync(async, target, "load", null, auditRows, ct);
 
         // What the ancestors of a nested ObjectSpace changed and have not committed, for the owners their collections did not answer for (card P1.F5b.7).
         if (readOnlyRows is null && parent is not null && ownerKeys.Count > 0)
@@ -182,7 +192,7 @@ internal sealed partial class SpoObjectSpace
     /// deleted, added links are inserted now that both ends have rows, and every link row of an object whose row is about to go is
     /// deleted, so a link row never blocks a delete. Returns the changes that were written.
     /// </summary>
-    private async ValueTask<List<LinkChangeSet.Change>?> WriteLinksAsync(bool async, ISpoTransaction transaction, List<Tracked>? removals, CancellationToken ct)
+    private async ValueTask<List<LinkChangeSet.Change>?> WriteLinksAsync(bool async, ISpoTransaction transaction, List<Tracked>? removals, List<AuditWriter.LinkItem>? audited, CancellationToken ct)
     {
         List<LinkChangeSet.Change>? written = null;
         if (linkChanges is { Count: > 0 })
@@ -206,7 +216,7 @@ internal sealed partial class SpoObjectSpace
                     {
                         if (linkRun is not null && !ReferenceEquals(linkRun[0].Change.Link, change.Link))
                         {
-                            await InsertLinkRunAsync(async, transaction, linkRun, written ??= [], ct);
+                            await InsertLinkRunAsync(async, transaction, linkRun, written ??= [], audited, ct);
                             linkRun = null;
                         }
                         (linkRun ??= []).Add(new LinkInsert(change, firstKey, secondKey, company));
@@ -214,7 +224,7 @@ internal sealed partial class SpoObjectSpace
                     }
                     if (linkRun is not null)
                     {
-                        await InsertLinkRunAsync(async, transaction, linkRun, written ??= [], ct);
+                        await InsertLinkRunAsync(async, transaction, linkRun, written ??= [], audited, ct);
                         linkRun = null;
                     }
                     try
@@ -243,9 +253,10 @@ internal sealed partial class SpoObjectSpace
                         throw violation;
                     }
                     (written ??= []).Add(change);
+                    AuditWrittenLink(audited, change, firstKey, secondKey, company);
                 }
                 if (linkRun is not null)
-                    await InsertLinkRunAsync(async, transaction, linkRun, written ??= [], ct);
+                    await InsertLinkRunAsync(async, transaction, linkRun, written ??= [], audited, ct);
             }
         }
 
@@ -275,10 +286,11 @@ internal sealed partial class SpoObjectSpace
                         // Safe: the columns of a link row are part of its key and never null.
                         var pair = new SpoKeyValue(row[0]!, row[1]!);
                         var rowCompany = company is null ? null : (Guid?)row[2];
-                        if (async)
-                            await rowScope.DeleteAsync(connection, transaction, end.Link.Table, pair, null, null, ct, rowCompany);
-                        else
-                            rowScope.Delete(connection, transaction, end.Link.Table, pair, company: rowCompany);
+                        var deleted = async
+                            ? await rowScope.DeleteAsync(connection, transaction, end.Link.Table, pair, null, null, ct, rowCompany)
+                            : rowScope.Delete(connection, transaction, end.Link.Table, pair, company: rowCompany);
+                        if (deleted != 0)
+                            AuditRemovedLink(audited, end.Link, row, rowCompany);
                     }
                 }
             }

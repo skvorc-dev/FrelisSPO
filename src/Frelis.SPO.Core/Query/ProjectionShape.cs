@@ -32,6 +32,17 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
 
     internal bool Cacheable { get; }
 
+    // A projected integer arithmetic operand can be lifted from a scalar constant or captured member.
+    // The expression tree's position and statically typed node govern the binding, not the current integer value.
+    internal static bool IsLiftedInteger(Expression expression)
+    {
+        if (expression.Type != typeof(int) && expression.Type != typeof(long))
+            return false;
+        while (expression is MemberExpression { Expression: { } owner })
+            expression = owner;
+        return expression is ConstantExpression;
+    }
+
     // A preorder encoding: every node writes its kind and its arity, so equal encodings are equal trees.
     private static void Describe(Expression e, ParameterExpression x, List<object?> into, ref bool cacheable)
     {

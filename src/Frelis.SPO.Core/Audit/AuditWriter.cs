@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Resources;
 using Frelis.SPO.Abstractions.Entities;
 
 namespace Frelis.SPO.Core.Audit;
@@ -29,9 +30,9 @@ internal static class AuditWriter
     internal readonly record struct LinkItem(
         SpoAuditKind Kind,
         EntityInfo FirstInfo,
-        object FirstEntity,
+        string? FirstKey,
         EntityInfo SecondInfo,
-        object SecondEntity,
+        string? SecondKey,
         Guid? CompanyId);
 
     internal static async ValueTask WriteChangesAsync(
@@ -103,6 +104,7 @@ internal static class AuditWriter
             if (model.ResolveAuditLevel(change.Info.Metadata) < SpoAuditLevel.Changes)
                 continue;
 
+            RequireCompany(change.Info, change.CompanyId);
             var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
             var kind = change.KindOverride ?? AuditEntryBuilder.MapOperation(change.Operation);
             var itemReason = change.ReasonOverride is not null
@@ -189,12 +191,14 @@ internal static class AuditWriter
             for (var i = 0; i < links.Count; i++)
             {
                 var link = links[i];
+                RequireCompany(link.FirstInfo, link.CompanyId);
+                RequireCompany(link.SecondInfo, link.CompanyId);
                 var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
                 var entityId = link.FirstInfo.Metadata.Id.Value;
                 var entityName = link.FirstInfo.Metadata.ClrName;
-                var entityKey = AuditEntryBuilder.KeyTextOf(link.FirstInfo, link.FirstEntity);
+                var entityKey = link.FirstKey;
                 var relatedId = link.SecondInfo.Metadata.Id.Value;
-                var relatedKey = AuditEntryBuilder.KeyTextOf(link.SecondInfo, link.SecondEntity);
+                var relatedKey = link.SecondKey;
 
                 var canonicalInput = new AuditCanonicalWriter.EntryInput(
                     model.TenantMode,
@@ -259,6 +263,8 @@ internal static class AuditWriter
                 var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
                 var customReason = AuditCustomEntries.FormatReason(custom.Code, custom.Message);
                 var companyId = model.CompanyMode ? custom.CompanyId : null;
+                if (custom.EntityKey is not null && custom.EntityId is { } entityId && model.FindEntity(entityId) is { } info)
+                    RequireCompany(info, companyId);
 
                 var canonicalInput = new AuditCanonicalWriter.EntryInput(
                     model.TenantMode,
@@ -413,6 +419,9 @@ internal static class AuditWriter
     {
         if (model.AuditTable is not { } table)
             return;
+        if (ev.EntityKey is not null && model.FindEntity(ev.EntityId) is { } info)
+            RequireCompany(info, ev.CompanyId);
+
         var now = model.TimeProvider.GetUtcNow();
         await InsertSecurityEventAsync(async, model, table, connection, transaction, context?.TenantId ?? Guid.Empty,
             AuditEntryBuilder.ActorOf(context, systemReason), AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo),
@@ -489,6 +498,12 @@ internal static class AuditWriter
             connection.Insert(tx, table, row);
     }
 
+    private static void RequireCompany(EntityInfo info, Guid? company)
+    {
+        if (info.Table.CompanyColumn is not null && company is null)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement(info.Table.Name));
+    }
+
     /// <summary>
     /// Writes one administrative/system audit entry (<c>LevelChanged</c>, <c>SystemWork</c>, <c>NumberAdministration</c>, etc.)
     /// with <c>entry_hash</c> computed (D-92, card P1.F15.7). Uses <paramref name="transaction"/> if supplied, else opens a short transaction.
@@ -506,7 +521,8 @@ internal static class AuditWriter
         string? entityKey,
         string? reasonText,
         CancellationToken cancellationToken,
-        bool companyIndependent = false)
+        bool companyIndependent = false,
+        Guid? subjectCompany = null)
     {
         if (model.AuditTable is not { } table)
             return null;
@@ -515,7 +531,10 @@ internal static class AuditWriter
         var occurredAtUtc = WholeMicroseconds(now);
         var tenantId = context?.TenantId ?? Guid.Empty;
         // An entry about a whole table (a raw write) belongs to no company: a reader of another company must find it too.
-        var companyId = model.CompanyMode && !companyIndependent ? context?.CurrentCompanyId : null;
+        var companyId = model.CompanyMode && !companyIndependent ? subjectCompany ?? context?.CurrentCompanyId : null;
+        if (!companyIndependent && entityKey is not null && entityId is { } aboutId && model.FindEntity(aboutId) is { } info
+            && (transaction is not null || kind == SpoAuditKind.Custom || AuditEntryBuilder.IsAuthenticationEvent(kind)))
+            RequireCompany(info, companyId);
         var actor = AuditEntryBuilder.ActorOf(context, systemReason);
         var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
         var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);

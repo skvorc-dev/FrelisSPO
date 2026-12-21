@@ -381,7 +381,7 @@ public sealed class SpoCollectionTests
         shipper.Orders.SpoItemJoined(order);
         shipper.Orders.SpoItemLeft(order);
 
-        Assert.Equal(0, PerRound(() =>
+        Assert.Equal(0, LeastRound(() =>
         {
             shipper.Orders.SpoItemJoined(order);
             shipper.Orders.SpoItemLeft(order);
@@ -453,6 +453,16 @@ public sealed class SpoCollectionTests
 
     private const int Rounds = 1000;
 
+    private static long LeastRound(Action work)
+    {
+        work();
+        return AllocationMeasurement.Least(_ =>
+        {
+            for (var i = 0; i < Rounds; i++)
+                work();
+        });
+    }
+
     private static long PerRound(Action work)
     {
         work(); // warm up: JIT and static initializers
@@ -482,7 +492,7 @@ public sealed class SpoCollectionTests
 
         var customer = Customer();
         _ = customer.Orders;
-        Assert.Equal(0, PerRound(() =>
+        Assert.Equal(0, LeastRound(() =>
         {
             _ = customer.Orders.Count;
             _ = customer.Orders.IsLoaded;

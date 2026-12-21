@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.Query;
 
@@ -122,7 +123,7 @@ internal sealed class FindPlan
 }
 
 /// <summary>What one scan of a <c>FindObject</c> predicate found: the shape key, the values in reading order, and a key-only comparison.</summary>
-internal sealed class FindShape(Func<Type, EntityInfo?>? findEntity = null)
+internal sealed class FindShape(Func<Type, EntityInfo?>? findEntity = null, ISqlDialect? dialect = null)
 {
     private readonly StringBuilder key = new();
 
@@ -142,9 +143,9 @@ internal sealed class FindShape(Func<Type, EntityInfo?>? findEntity = null)
     /// Scans a predicate. False when its key cannot be built (a part outside the supported subset): the caller then translates it
     /// each time, and the translator reports what is not supported.
     /// </summary>
-    public static bool TryScan(LambdaExpression predicate, EntityInfo info, out FindShape shape, Func<Type, EntityInfo?>? findEntity = null)
+    public static bool TryScan(LambdaExpression predicate, EntityInfo info, out FindShape shape, Func<Type, EntityInfo?>? findEntity = null, ISqlDialect? dialect = null)
     {
-        shape = new FindShape(findEntity);
+        shape = new FindShape(findEntity, dialect);
         var x = predicate.Parameters[0];
         if (!shape.Scan(predicate.Body, x, info))
             return false;
@@ -254,8 +255,13 @@ internal sealed class FindShape(Func<Type, EntityInfo?>? findEntity = null)
             return true;
         }
 
+        // A reference column the provider cannot compare is refused by the cold translation before it reads any operand, so the scan must not read one either.
+        if (field.RootIndex is null && !QueryTranslator.CanCompare(dialect, field.Schema,
+                b.NodeType is ExpressionType.Equal or ExpressionType.NotEqual ? SpoComparisonOperator.Equal : SpoComparisonOperator.LessThan))
+            return false;
         var operand = left is not null ? b.Right : b.Left;
-        if (QueryTranslator.Uses(operand, x) || !Tape.TryScan(operand, out var value))
+        if (NumericComparisons.HasNumericConversion(left is not null ? b.Left : b.Right)
+            || QueryTranslator.Uses(operand, x) || !Tape.TryScan(operand, out var value))
             return false;
         // x.Reference == entity: the entity's Id is the value (D-83).
         if (value is Frelis.SPO.Abstractions.Entities.SPOLiteObject target)
@@ -264,6 +270,8 @@ internal sealed class FindShape(Func<Type, EntityInfo?>? findEntity = null)
                 return false;
             value = target.SpoKeyObject;
         }
+        if (NumericComparisons.NeedsRewrite(NumericComparisons.IntegerType(field.Schema, field.Property?.EnumUnderlyingType is not null), value))
+            return false;
         key.Append('C').Append((int)b.NodeType).Append(left is not null ? 'l' : 'r').Append(field.Key)
             .Append(value is null ? "N;" : "V;");
         Values.Add(value);

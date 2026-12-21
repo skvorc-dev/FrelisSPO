@@ -98,24 +98,22 @@ internal sealed partial class SpoObjectSpace
             return;
         Checkpoint(ct);
         var entry = changeEntry ??= new SpoChangeEntry(new SpoSavingContext(this, Context, ct));
-        var outer = BeginUserCode(UserCode.Server, "ISpoWriteGate.Check");
         try
         {
             for (var i = 0; i < added.Count; i++)
                 if (!added[i].SkipsDatabase)
-                    AskGates(gates, entry, added[i], SpoWriteOperation.Insert);
+                    await AskGatesAsync(async, gates, entry, added[i], SpoWriteOperation.Insert, ct);
             foreach (var tracked in WriteTargets(linked))
                 if (WriteOperationOf(tracked, linked) is { } operation)
                 {
-                    AskGates(gates, entry, tracked, operation);
+                    await AskGatesAsync(async, gates, entry, tracked, operation, ct);
                     if (IsSoftDeleteWithFieldChanges(tracked, operation, linked))
-                        AskGates(gates, entry, tracked, SpoWriteOperation.Update);
+                        await AskGatesAsync(async, gates, entry, tracked, SpoWriteOperation.Update, ct);
                 }
         }
         finally
         {
             entry.Clear();
-            EndUserCode(outer);
         }
     }
 
@@ -180,8 +178,8 @@ internal sealed partial class SpoObjectSpace
         return ends;
     }
 
-    private async ValueTask AskSpaceGatesAsync(bool async, IReadOnlyList<ISpoWriteGate> gates, SpoChangeEntry entry, Tracked tracked,
-        SpoWriteOperation operation, CancellationToken ct)
+    // The company of the row as the commit writes it, and before: the same two values for the space-aware gate and for the public change entry.
+    private async ValueTask<(Guid? Company, Guid? Original)> ResolveCompaniesAsync(bool async, Tracked tracked, SpoWriteOperation operation, CancellationToken ct)
     {
         var (entity, info) = (tracked.Entity, tracked.Info);
         Guid? companyId = null;
@@ -206,8 +204,17 @@ internal sealed partial class SpoObjectSpace
                 }
             }
         }
+        return (companyId, originalCompanyId);
+    }
+
+    private async ValueTask AskSpaceGatesAsync(bool async, IReadOnlyList<ISpoWriteGate> gates, SpoChangeEntry entry, Tracked tracked,
+        SpoWriteOperation operation, CancellationToken ct)
+    {
+        var (entity, info) = (tracked.Entity, tracked.Info);
+        var (companyId, originalCompanyId) = await ResolveCompaniesAsync(async, tracked, operation, ct);
         entry.Reset(entity, info.Metadata, operation, info.ColumnProperties, info.Slots(entity),
             operation == SpoWriteOperation.Insert ? null : ChangedBeforeBlock(entity));
+        entry.SetCompanies(companyId, originalCompanyId);
         var outer = BeginUserCode(UserCode.Server, "ISpoWriteGate.Check");
         try
         {
@@ -226,18 +233,30 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private void AskGates(IReadOnlyList<ISpoWriteGate> gates, SpoChangeEntry entry, Tracked tracked, SpoWriteOperation operation)
+    private async ValueTask AskGatesAsync(bool async, IReadOnlyList<ISpoWriteGate> gates, SpoChangeEntry entry, Tracked tracked, SpoWriteOperation operation,
+        CancellationToken ct)
     {
         var (entity, info) = (tracked.Entity, tracked.Info);
+        // Resolved before user code starts: it may read the database, and it must give the public gate what the space-aware gate gets.
+        var (companyId, originalCompanyId) = await ResolveCompaniesAsync(async, tracked, operation, ct);
         entry.Reset(entity, info.Metadata, operation, info.ColumnProperties, info.Slots(entity),
             operation == SpoWriteOperation.Insert ? null : ChangedBeforeBlock(entity));
-        for (var g = 0; g < gates.Count; g++)
+        entry.SetCompanies(companyId, originalCompanyId);
+        var outer = BeginUserCode(UserCode.Server, "ISpoWriteGate.Check");
+        try
         {
-            if (gates[g] is ISpoSpaceWriteGate)
-                continue;
-            var result = gates[g].Check(entry, Context);
-            if (!result.IsAllowed)
-                throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, result.ReasonCode!, result.Explanation); // Safe: a denial always has a reason code
+            for (var g = 0; g < gates.Count; g++)
+            {
+                if (gates[g] is ISpoSpaceWriteGate)
+                    continue;
+                var result = gates[g].Check(entry, Context);
+                if (!result.IsAllowed)
+                    throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, result.ReasonCode!, result.Explanation); // Safe: a denial always has a reason code
+            }
+        }
+        finally
+        {
+            EndUserCode(outer);
         }
     }
 
@@ -699,7 +718,7 @@ internal sealed partial class SpoObjectSpace
                 SpoAuditKind.PrivacyRestrict,
                 hit.Value.SubjectRootId,
                 subjectName,
-                hit.Value.EntityName,
+                null, // A restriction override can cover several subjects; no single subject key was identified.
                 $"override: {overrideReason}",
                 ct);
             return;

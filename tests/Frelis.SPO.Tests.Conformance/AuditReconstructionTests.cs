@@ -109,6 +109,40 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
     }
 
     [ConformanceFact]
+    public async Task AuditTimeRangesAndHistoricalStateUseTheExactRequestedInstant()
+    {
+        var start = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
+        var clock = new FixedClock(start);
+        var definition = new SpoModelBuilder().AddModule<AuditReconTestModule>().UseTimeProvider(clock)
+            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o => o.AllowSystemObjectSpace = true));
+        using var sys = factory.CreateSystemObjectSpace("audit-time-boundaries");
+        var order = sys.CreateObject<AuditReconOrder>();
+        order.Code = "before";
+        await sys.CommitChangesAsync();
+        clock.Advance(TimeSpan.FromTicks(10));
+        order.Code = "after";
+        await sys.CommitChangesAsync();
+
+        var between = start.UtcDateTime.AddTicks(7);
+        var query = sys.Audit.Query().ByEntity<AuditReconOrder>().ByEntityKey(order.Id.ToString("D"));
+        var earlier = query.To(between);
+        Assert.Equal(SpoAuditKind.Create, Assert.Single(await earlier.ToListAsync()).Kind);
+        Assert.Equal(1L, await earlier.CountAsync());
+        var later = sys.Audit.Query().ByEntity<AuditReconOrder>().ByEntityKey(order.Id.ToString("D")).From(between);
+        Assert.Equal(SpoAuditKind.Update, Assert.Single(later.ToList()).Kind);
+        Assert.Equal(1L, later.Count());
+        Assert.Empty(await sys.Audit.Query().ByEntity<AuditReconOrder>().ByEntityKey(order.Id.ToString("D")).From(between).To(between).ToListAsync());
+        Assert.Equal(0L, await sys.Audit.Query().ByEntity<AuditReconOrder>().ByEntityKey(order.Id.ToString("D")).From(DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc)).CountAsync());
+        var snapshot = await sys.Audit.GetStateAtAsync(order, between);
+        Assert.NotNull(snapshot);
+        Assert.Equal(between, snapshot.AsOfUtc);
+        Assert.Equal("before", snapshot.GetField(nameof(AuditReconOrder.Code))!.Value);
+    }
+
+    [ConformanceFact]
     public async Task RevertRestoresUpdateThroughNormalCommitAndEnforcesAllRefusals()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));

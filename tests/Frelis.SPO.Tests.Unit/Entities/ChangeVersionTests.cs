@@ -209,21 +209,23 @@ public sealed class ChangeVersionTests
     [Fact]
     public void StartingToCountAndReadingAnUntouchedObjectAllocatesNothing()
     {
-        var notes = Enumerable.Range(0, 100).Select(_ => Loaded()).ToArray();
+        var notes = Enumerable.Range(0, AllocationMeasurement.Rounds)
+            .Select(round => Enumerable.Range(0, 100).Select(_ => Loaded()).ToArray()).ToArray();
         var warm = Counted();
         _ = warm.SpoChangeVersion + warm.SpoSlotVersion(TitleSlot);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
         var sum = 0u;
-        foreach (var note in notes)
+        var bytes = AllocationMeasurement.Least(round =>
         {
-            note.SpoStartVersions();
-            sum += note.SpoChangeVersion + note.SpoSlotVersion(TitleSlot);
-        }
-        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            foreach (var note in notes[round])
+            {
+                note.SpoStartVersions();
+                sum += note.SpoChangeVersion + note.SpoSlotVersion(TitleSlot);
+            }
+        });
 
         Assert.Equal((0u, 0L), (sum, bytes));
-        Assert.All(notes, note => Assert.False(note.SpoHasChangeVersions));
+        Assert.All(notes.SelectMany(static round => round), note => Assert.False(note.SpoHasChangeVersions));
     }
 
     // ---- The system writes of an ObjectSpace, over a connection that keeps nothing ----

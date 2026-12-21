@@ -71,7 +71,8 @@ internal static class FilterRenderer
                 case SpoFilterNot notNode:
                     key.Append('!');
                     return Collect(notNode.Operand);
-                case SpoFilterComparison { Value: SpoFilterLiteral literal } comparison when Field(comparison.Field) is not null:
+                case SpoFilterComparison { Value: SpoFilterLiteral literal } comparison when Field(comparison.Field) is { } compared
+                    && !NumericComparisons.NeedsRewrite(NumericComparisons.IntegerType(compared, isEnum: false), literal.Value):
                     key.Append('C').Append((int)comparison.Operator).Append(';');
                     Value(literal.Value);
                     return true;
@@ -79,7 +80,8 @@ internal static class FilterRenderer
                     key.Append('S').Append((int)match.Kind).Append(';');
                     Value(text);
                     return true;
-                case SpoFilterIn { Set: SpoFilterLiteralSet set } membership when Field(membership.Field) is { } column:
+                case SpoFilterIn { Set: SpoFilterLiteralSet set } membership when Field(membership.Field) is { } column
+                    && !NumericComparisons.NeedsMembershipRewrite(NumericComparisons.IntegerType(column, isEnum: false), set.Values):
                     key.Append('I').Append(KeyListBuckets.Shape(dialect, column, set.Values.Count)).Append(';');
                     if (set.Values.Count > 0)
                     {
@@ -317,6 +319,8 @@ internal static class FilterRenderer
                 SpoFilterContextValue named => FilterValues.Time(comparison.Field, Read(named)),
                 _ => throw new ArgumentException(comparison.Value.GetType().Name, nameof(comparison)),
             };
+            if (NumericComparisons.Rewrite(column.Name, NumericComparisons.IntegerType(column, isEnum), op, raw) is { } rewritten)
+                return NumericComparisons.Predicate(rewritten);
             var value = QueryTranslator.ComparisonValue(column, isEnum, raw);
             if (value is null)
                 return op switch
@@ -527,6 +531,17 @@ internal static class FilterRenderer
                 SpoFilterContextValue { Kind: SpoFilterContextKind.Roles } => FilterValues.Set((IEnumerable<object>?)context?.Roles ?? []).Values,
                 _ => throw new ArgumentException(membership.Set.GetType().Name, nameof(membership)),
             };
+            var integerType = NumericComparisons.IntegerType(column, isEnum);
+            if (NumericComparisons.NeedsMembershipRewrite(integerType, values))
+            {
+                var exact = new List<object>();
+                foreach (var value in values)
+                    if (NumericComparisons.TryMember(column.Name, integerType, value, out var member))
+                        exact.Add(member);
+                if (exact.Count == 0)
+                    return NumericComparisons.Predicate(NumericComparisons.Constant(column.Name, false));
+                values = exact;
+            }
             // An empty set is false, never IN () (D-88).
             if (values.Count == 0)
                 return new SpoConstantPredicate(false);

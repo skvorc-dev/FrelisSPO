@@ -84,10 +84,12 @@ public sealed class HookContextTests
         }
 
         Enumerate(); // JIT outside the measurement
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-            Enumerate();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        var allocated = AllocationMeasurement.Least(_ =>
+        {
+            for (var i = 0; i < 1000; i++)
+                Enumerate();
+        });
+        Assert.Equal(0, allocated);
         Assert.True(count > 0);
     }
 

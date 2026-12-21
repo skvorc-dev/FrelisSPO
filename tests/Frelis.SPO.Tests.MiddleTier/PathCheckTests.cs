@@ -309,7 +309,7 @@ public sealed class PathCheckTests
     public void ParseFilterBuildsTheFilterOverTheEntityClass()
     {
         var json = F("""{"logic":"and","filters":[{"field":"Customer.Name","op":"eq","value":"a"},{"field":"Total","op":"gt","value":10}]}""");
-        var filter = Check().ParseFilter(Order, json);
+        var filter = Assert.IsType<SpoFilter>(Check().Check(Read(Order, json)));
         Assert.Equal(typeof(PcOrder), filter.EntityType);
         Assert.Equal(SpoFilter.FromJson<PcOrder>(json.GetRawText()), filter);
     }

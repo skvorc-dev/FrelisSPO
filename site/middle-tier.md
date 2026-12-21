@@ -208,6 +208,10 @@ protected override void OnSaving(SpoSavingContext save)
 
 ## Audit reason and correlation id
 
+> **Known issue in `0.1.0-alpha.6`:** `Reads`-level auditing missed remote read answers, and get-by-key on an audited model could throw `SPO1217` after the answer. Fixed on main, ships with `0.1.0-alpha.7`.
+
+On main the server records the read answers it sends under the caller’s context, including association loads, includes and the public refresh (also used for get-by-keys). The selected server audit level and failure mode decide whether an entry is written and whether an audit storage failure blocks the read. See [Level `Reads`](audit.md#level-reads).
+
 A client sets `space.AuditReason` and `space.AuditCorrelationId` like a local application ([audit](audit.md)); they travel with the commit and, as locally, are cleared when it succeeds and kept when it fails.
 The server checks length and characters again (`SPO1393`, before anything is read or written) and uses the two values as audit text and for
 nothing else: no rule, filter or permission reads them. Treat them as what the user typed, not as a fact the server established. A server hook

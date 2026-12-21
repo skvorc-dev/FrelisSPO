@@ -19,6 +19,7 @@ public sealed class ObjectSpaceTests(SqliteFixture fixture) : Conformance.Object
 public sealed class ProjectionTests(SqliteFixture fixture) : Conformance.ProjectionTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class ProjectionCacheTests(SqliteFixture fixture) : Conformance.ProjectionCacheTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class QueryCacheProjectionTests(SqliteFixture fixture) : Conformance.QueryCacheProjectionTests(fixture), IClassFixture<SqliteFixture>;
 
 
 public sealed class NamingConventionTests(SqliteFixture fixture) : Conformance.NamingConventionTests(fixture), IClassFixture<SqliteFixture>;

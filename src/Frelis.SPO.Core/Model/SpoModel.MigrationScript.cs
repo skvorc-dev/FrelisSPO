@@ -46,7 +46,7 @@ public sealed partial class SpoModel
                 statements.Add(scriptConnection.CreateScriptUpdateTable(updateTable));
                 tableExists = true;
             }
-            planner.AddPhase(statements, SpoUpdatePhase.BeforeSchema, before.Rows);
+            ran |= planner.AddPhase(statements, SpoUpdatePhase.BeforeSchema, before.Rows);
         }
 
         statements.AddRange(schemaStatements);

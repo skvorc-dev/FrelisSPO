@@ -62,6 +62,7 @@ internal sealed partial class SpoObjectSpace
             group?.Close();
             if (request.RowBudget is { } budget && items.Count > budget)
                 throw new SpoServerRowLimitException();
+            await RecordEntityListReadAuditAsync(async, info, "cursor", query.Where, items, token);
             await AddRowsAsync(async, info, items, rows, token);
             if (request.Include is { Count: > 0 } include && items.Count > 0)
                 await WithRowBudgetAsync(request.RowBudget - items.Count, () =>

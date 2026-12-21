@@ -155,7 +155,7 @@ public abstract class CursorPagingTests(ProviderFixture fixture) : ConformanceTe
         var byId = rows.OrderBy(r => r.Id);
         var byIdFirst = byId.ToPageAfter(null, 2);
         byId.ToPageAfter(byIdFirst.NextCursor, 2);
-        Assert.Equal(misses + 4, cache.Misses);
+        Assert.Equal(misses + 2, cache.Misses); // Each new order has one definition plan and can learn both SQL forms.
     }
 
     [ConformanceFact]

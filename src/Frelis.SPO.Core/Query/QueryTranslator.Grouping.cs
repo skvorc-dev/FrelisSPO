@@ -416,16 +416,20 @@ internal sealed partial class QueryTranslator
         var readers = leaves.Select(l => Reader(l.Value, l.Original.Type, offsets[l.Value.Output.Name])).ToArray();
         var slot = 0;
         var construct = ProjectionMaterializer.Bind<object?[]>(lambda.Body, expression => ProjectionMaterializer.ReadSlot(slot++, expression.Type));
-        object? Build(IReadOnlyList<object?> row)
-        {
-            var values = new object?[readers.Length];
-            for (var index = 0; index < values.Length; index++)
-                values[index] = readers[index](row);
-            var built = construct(values);
-            return withCount ? new TotalsResult(built, (long)row[countOffset]!) : built;
-        }
-        return new GroupShape(outputs, members, lambda.Body is NewExpression or MemberInitExpression ? null : leaves[0].Value, Build);
+        return new GroupShape(outputs, members, lambda.Body is NewExpression or MemberInitExpression ? null : leaves[0].Value,
+            GroupResult(readers, construct, countOffset));
     }
+
+    // Only the positional readers, constructor and count position are retained when the query's group plan is cached.
+    private static Func<IReadOnlyList<object?>, object?> GroupResult(
+        Func<IReadOnlyList<object?>, object?>[] readers, Func<object?[], object?> construct, int countOffset) => row =>
+    {
+        var result = new object?[readers.Length];
+        for (var i = 0; i < result.Length; i++)
+            result[i] = readers[i](row);
+        var built = construct(result);
+        return countOffset >= 0 ? new TotalsResult(built, (long)row[countOffset]!) : built;
+    };
 
     // The CLR value of one output from a row: the stored value turned into what LINQ-to-objects would return for the same call.
     private static Func<IReadOnlyList<object?>, object?> Reader(GroupValue value, Type type, int offset)

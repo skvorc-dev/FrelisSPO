@@ -52,14 +52,18 @@ internal sealed partial class SpoObjectSpace
         openedTrace?.NoteCache(known is not null); // card P1.F6.11
         if (known is { } plan)
         {
+            var projected = plan.Project(shape.ProjectionOperands);
             var built = plan.Build(shape.Filters.Values, shape.Counts);
+            if (projected?.Expressions is { } expressions && built.Columns is not null)
+                built = built with { SelectExpressions = expressions };
             if (cache.Verify)
             {
                 var cold = TranslateCold(expression, info, tape: shape.Filters.Tape.ForTranslator, verifyCache: true);
                 if (!plan.SameAs(built, cold.Query, cold.Terminal, cold.ReadOnly, cold.IncludeDeleted, cold.Includes))
                     throw new StatementCacheMismatchException();
             }
-            return (built, plan.Terminal, null, null, null, plan.Includes, plan.IncludeDeleted, plan.ReadOnly, NoIgnoredFilters, info);
+            Func<IReadOnlyList<object?>, object?>? project = projected is null ? plan.GroupProject : projected.Build;
+            return (built, plan.Terminal, projected, project, null, plan.Includes, plan.IncludeDeleted, plan.ReadOnly, NoIgnoredFilters, info);
         }
 
         var slots = new List<FindSlot>(shape.Filters.Values.Count);
@@ -67,25 +71,36 @@ internal sealed partial class SpoObjectSpace
         var translated = TranslateCold(expression, info, slots, tape.ForTranslator); // a failure is never cached
         // Cached only when the translator read exactly the values the scan keyed, and nothing else, in the same order: otherwise the key may miss an input.
         if (!tape.Poisoned && !tape.Unscanned && !tape.Unread && Agree(slots, shape.Filters.Values)
-            && translated.Projection is null && translated.Project is null && translated.AggregateColumn is null && ReferenceEquals(translated.Target, info)
-            && translated.IgnoredFilters.Count == 0 && translated.Query.Join is null && translated.Query.Grouping is null)
+            && translated.AggregateColumn is null && ReferenceEquals(translated.Target, info)
+            && translated.IgnoredFilters.Count == 0 && translated.Query.Join is null
+            && translated.Query.AggregateExpression is null && translated.Query.OrderBy.All(static order => order.Expression is null)
+            && StructuralGrouping(translated.Query.Grouping))
         {
             var render = NewRenderSlot(cache);
-            var predicate = translated.Query.Where;
+            var where = translated.Query.Where;
+            var having = translated.Query.Grouping?.Having;
+            var predicate = where is not null && having is not null ? new SpoAndPredicate(where, having) : where ?? having;
             var filters = predicate is null ? null : FindPlan.TryCreate(predicate, slots, null, render);
-            if (predicate is not null && filters is null)
+            var projection = translated.Projection is { } selected ? ProjectionPlan.TryCreate(selected, shape.ProjectionOperands) : null;
+            if ((predicate is not null && filters is null) || (translated.Projection is not null && projection is null))
             {
                 cache.NoteUncacheable();
                 return translated;
             }
-            var made = new QueryPlan(translated.Query, translated.Terminal, translated.ReadOnly, translated.IncludeDeleted, filters, shape.Paging, translated.Includes, render);
+            var made = new QueryPlan(translated.Query, translated.Terminal, translated.ReadOnly, translated.IncludeDeleted, filters, shape.Paging,
+                translated.Includes, render, projection, translated.Query.Grouping is null ? null : translated.Project);
             cache.Add(StatementPartition.Queries, key, new StatementCacheEntry(string.Empty, [], made));
-            translated.Query = translated.Query with { Render = made.Render }; // this execution renders first, and its statement becomes the template
+            if (translated.Query.Grouping is null && translated.Query.SelectExpressions is null)
+                translated.Query = translated.Query with { Render = made.Render };
         }
         else
             cache.NoteUncacheable();
         return translated;
     }
+
+    // Computed group keys and outputs can contain value expressions; a group plan only retains mapped columns and aggregate metadata.
+    private static bool StructuralGrouping(SpoGrouping? grouping) => grouping is null
+        || grouping.KeyExpressions is null && grouping.Outputs.All(static output => output.Expression is null);
 
     // The slot of a new plan's SQL template (card P1.F6.15); it counts into the cache and follows its verify mode.
     private static SpoRenderSlot NewRenderSlot(SpoStatementCache cache) => new(cache.Verify, cache.NoteRender);

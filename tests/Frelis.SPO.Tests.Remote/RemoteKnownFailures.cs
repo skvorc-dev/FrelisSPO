@@ -95,6 +95,8 @@ public static class RemoteKnownFailures
         ["BulkStatementTests.DeleteOfAPlainClassDeletesItsLinkRowsFirstAndLeavesNone"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["BulkStatementTests.DeleteOfASoftDeleteClassMarksTheRowsAndOnlyDeletedFindsThem"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["BulkStatementTests.ShapesAndSetExpressionsOutsideTheSubsetAreRefusedNamingTheOperator"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
+        ["BulkStatementTests.PromotedNumericBulkUpdateTouchesExactlyTheSelectedRows"] = "SPO1216: ExecuteUpdate (bulk statements)",
+        ["BulkStatementTests.PromotedNumericBulkDeleteTouchesExactlyTheSelectedRows"] = "SPO1216: ExecuteDelete (bulk statements)",
         ["BulkStatementTests.UpdateChangesTheRowsOfAnEqualityRangeStringAndNullFilter"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["BulkStatementTests.UpdateMovesTheVersionAndTheModifiedStampOfEveryChangedRow"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["NonPersistentSourceTests.AFieldAccessThatAppliesToTheClassRefusesBeforeTheSourceIsAsked"] = "remote design: field access is a rule of the server's data layer; a source registered on the client is the client's own (card P1.F5b.11). The local run asserts the refusal.",

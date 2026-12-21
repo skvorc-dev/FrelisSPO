@@ -10,8 +10,10 @@ explains what makes the calls fast and what is not done yet.
 
 Each data layer keeps one statement cache (`StatementCacheSize`, 1 024 shapes per partition; 0 switches it off).
 
-- **Get by key** of an entity read through its generated row code: the SQL text, in tenant and company mode too.
+- **Get by key** of an entity read through its generated row code: the SQL text, in tenant and company mode too. On main, ships with `0.1.0-alpha.7`: a typed keyed read returns the materialized row directly from the provider, with the key kept in its typed identity-map form.
 - **Entity queries and `FindObject`:** eligible filters and sorts reuse their translation and SQL text. Simple filters, sorts, saved filters and `FindObject` are available in alpha.6. On main (ships with `0.1.0-alpha.7`), coverage extends to reference paths, `Include` and `ThenInclude` loads, `ToPage` with a count, and server-mode pages. Each execution binds its own filter, scope, keys and page size. Keyset pages reuse their SQL text across cursor values.
+
+On main, ships with `0.1.0-alpha.7`: a middle-tier get by key can reuse the typed statement on the server for an ordinary entity in a fresh request space. Reads that include deleted rows, views, hierarchies and boxed rows keep the general keyed query. The server and client also reuse temporary HTTP body buffers, and cached sessions and permission snapshots compare the token digest and ordered company IDs without formatting strings.
 
 The key of an entry is a **shape**, never a value: the operation, the entity, the modes, the lengths of lists, the form of the filter. It is
 compared in full on a hit (a hash only picks the bucket), and the tenant, the companies, the keys and the values of a filter are parameters
@@ -19,9 +21,13 @@ of every call, never part of a cached text. A shape that cannot be keyed complet
 counted as uncacheable; it is never cached under a coarser key. The test suites run in a verify mode that renders every hit a second time
 and fails on any difference.
 
-Projections, groups, explicit joins and aggregates still take the ordinary translation path. A get by key behind a query filter renders its
-statement on each call. The same applies to filters that read context values, query a searchable protected field or use an unsupported
-predicate shape. Bare `Query<T>().ToList()` has no translation to cache.
+- **Projections, groups and cursor pages:** a mapped-column selector reuses its plan and SQL template. Eligible integer projection operands
+  and grouped filter values bind on each call. Cursor pages reuse the definition's translation and check signed cursors against the
+  fingerprint of the current scoped query. Grouped and computed projection statements still render their SQL on each call.
+
+Explicit joins, standalone aggregates, and projection or grouping shapes outside the supported subset take the ordinary translation
+path. A get by key behind a query filter renders its statement on each call. Filters that read context values or query a searchable
+protected field also take ordinary binding. Bare `Query<T>().ToList()` has no translation to cache.
 
 PostgreSQL also prepares repeated statements on the server (see [PostgreSQL](postgresql.md#automatic-statement-preparation)).
 

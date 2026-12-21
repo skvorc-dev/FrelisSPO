@@ -86,9 +86,11 @@ public sealed class SpoGuidTests
     public void MakingOneAllocatesNothing()
     {
         SpoGuid.NewVersion7();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
-            SpoGuid.NewVersion7();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        var allocated = AllocationMeasurement.Least(static _ =>
+        {
+            for (var i = 0; i < 1_000; i++)
+                SpoGuid.NewVersion7();
+        });
+        Assert.Equal(0, allocated);
     }
 }

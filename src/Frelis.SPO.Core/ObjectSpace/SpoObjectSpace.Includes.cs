@@ -17,7 +17,7 @@ internal sealed partial class SpoObjectSpace
     {
         if (parents.Count == 0)
             return;
-        var loaded = await LoadAssociationAsync(async, node.OwnerInfo, node.Association, node.TargetInfo, parents, includeDeleted, ct, cacheRender: true);
+        var loaded = await LoadAssociationAsync(async, node.OwnerInfo, node.Association, node.TargetInfo, parents, includeDeleted, ct, cacheRender: true, auditRead: true);
         foreach (var child in node.Children)
             await LoadNodeAsync(async, child, loaded, includeDeleted, ct);
     }

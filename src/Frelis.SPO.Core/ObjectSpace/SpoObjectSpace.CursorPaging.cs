@@ -43,9 +43,9 @@ internal sealed partial class SpoObjectSpace
             var info = InfoFor(entityType);
             TraceAs(SpoTraceOperation.Query, info);
             var dialect = (connection as ISqlDialectProvider)?.Dialect;
-            // A server-mode collection uses the same translated definition for neighboring keyset pages and offset jumps.
+            // The plan holds the query definition. The fingerprint and signed cursor are checked against this call's fully scoped query.
             (var query, var terminal, var projection, var project, _, var includes, var includeDeleted, var readOnly, var ignored, info) =
-                offsetForComputedSort ? TranslateQuery(expression, info) : TranslateCold(expression, info);
+                TranslateQuery(expression, info);
             if (terminal != QueryTerminal.List || projection is not null || project is not null || query.Join is not null || query.Grouping is not null)
                 throw SpoQueryNotSupportedException.ForOperator("ToPageAfter");
             IgnoreFilters(info, ignored);

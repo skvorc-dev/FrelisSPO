@@ -17,6 +17,9 @@ public sealed class RemoteAllowlistCascadeTests(SqliteRemoteFixture fixture) : g
 // The write filter decides over the wire as strictly as locally (card P1.F26.24).
 public sealed class RemoteWriteFilterTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteWriteFilterTests(fixture), IClassFixture<SqliteRemoteFixture>;
 
+// The read audit records the same scoped reads through the middle tier as locally.
+public sealed class RemoteAuditReadTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteAuditReadTests(fixture), IClassFixture<SqliteRemoteFixture>;
+
 // An uncertain server commit is settled with outcome, and supplied audit values are refused (card P1.F26.24b).
 public sealed class RemoteCommitOutcomeTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteCommitOutcomeTests(fixture), IClassFixture<SqliteRemoteFixture>;
 
@@ -32,3 +35,6 @@ public sealed class RemoteProviderErrorTests(SqliteRemoteFixture fixture) : glob
     protected override IReadOnlyList<string> FailingTriggerSql(string sentinel) =>
         [$"CREATE TRIGGER re_boom BEFORE INSERT ON \"ReItem\" BEGIN SELECT RAISE(ABORT, '{sentinel}'); END"];
 }
+
+// The link write audit uses the actual company of the pair, also on the remote commit route.
+public sealed class CompanyLinkAuditTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.CompanyLinkAuditTests(fixture), IClassFixture<SqliteRemoteFixture>;

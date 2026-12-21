@@ -182,6 +182,99 @@ public sealed class ScaffolderTests
         factory.Activate();
     }
 
+    private const string AuditColumns = """
+        CreatedAt TEXT NOT NULL, ModifiedAt TEXT NOT NULL, CreatedBy TEXT, ModifiedBy TEXT,
+        """;
+
+    private static async Task<(SqliteConnection Database, string ConnectionString)> OpenSqliteAsync(string script)
+    {
+        var connectionString = $"Data Source=spo_review_{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        var database = new SqliteConnection(connectionString);
+        await database.OpenAsync();
+        await ExecuteAsync(database, script);
+        return (database, connectionString);
+    }
+
+    [Fact]
+    public void ARuntimeTypeNameAsATableNameDoesNotShadowTheGeneratedTypes()
+    {
+        CatalogColumn Key() => new("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, CatalogKeyGeneration.None, false);
+        CatalogColumn Stamp() => new("stamp", "timestamp", SpoStorageType.DateTime, false, null, null, null, null, CatalogKeyGeneration.None, false);
+        var catalog = new CatalogModel([
+            new CatalogTable("main", "Guid", "Guid", [Key(), Stamp()], ["id"], [], []),
+            new CatalogTable("main", "DateTime", "DateTime", [Key(), Stamp()], ["id"], [], []),
+            new CatalogTable("main", "SpoEntity", "SpoEntity", [Key()], ["id"], [], []),
+        ], []);
+
+        var result = SpoScaffolder.Generate(catalog, new ScaffoldOptions { AssemblyName = "ScaffoldedFixture" });
+
+        Assert.Contains("SPOLiteObject<global::System.Guid>", result.Files["Guid.cs"], StringComparison.Ordinal);
+        Assert.Contains("public global::System.DateTime Stamp", result.Files["DateTime.cs"], StringComparison.Ordinal);
+        _ = Compile(result);
+    }
+
+    [Theory]
+    [InlineData("Entities")]
+    [InlineData("Configure")]
+    public void AModuleNameThatCollidesWithAGeneratedMemberIsRefused(string moduleName)
+    {
+        Assert.Throws<ArgumentException>(() => SpoScaffolder.Generate(new CatalogModel([], []), new ScaffoldOptions { ModuleName = moduleName }));
+    }
+
+    [Fact]
+    public async Task AnAuditTableWithOffsetNamedColumnsKeepsThemMappedWithoutHidingBaseMembers()
+    {
+        var (database, connectionString) = await OpenSqliteAsync($"""
+            CREATE TABLE audit_note (id INTEGER PRIMARY KEY, {AuditColumns} CreatedAtOffset TEXT, ModifiedAtOffset TEXT, DeletedAtOffset TEXT);
+            """);
+        await using (database)
+        {
+            var catalog = await new SqliteCatalogReader().ReadAsync(database);
+            var result = SpoScaffolder.Generate(catalog, Options(null));
+
+            var file = result.Files["AuditNote.cs"];
+            Assert.Contains("SPOObject<long>", file, StringComparison.Ordinal);
+            Assert.DoesNotContain("public string? CreatedAtOffset\n", file, StringComparison.Ordinal);
+            Assert.Contains("CreatedAtOffset2", file, StringComparison.Ordinal);
+            Assert.Contains("DeletedAtOffset2", file, StringComparison.Ordinal);
+            _ = Compile(result);
+        }
+    }
+
+    [Fact]
+    public async Task NullableAuditTimesWithoutALegacyMappingAreNotScaffoldedAsAuditColumns()
+    {
+        var (database, _) = await OpenSqliteAsync("""
+            CREATE TABLE audit_note (id INTEGER PRIMARY KEY, CreatedAt TEXT, ModifiedAt TEXT, CreatedBy TEXT, ModifiedBy TEXT);
+            """);
+        await using (database)
+        {
+            var result = SpoScaffolder.Generate(await new SqliteCatalogReader().ReadAsync(database), Options(null));
+
+            var file = result.Files["AuditNote.cs"];
+            Assert.Contains("SPOLiteObject<long>", file, StringComparison.Ordinal);
+            Assert.DoesNotContain("SPOObject<", file, StringComparison.Ordinal);
+            _ = Compile(result);
+        }
+    }
+
+    [Fact]
+    public async Task AQuotedSoftDeletePredicateBecomesTheNotDeletedCondition()
+    {
+        var (database, _) = await OpenSqliteAsync($"""
+            CREATE TABLE audit_note (id INTEGER PRIMARY KEY, {AuditColumns} IsDeleted INTEGER NOT NULL, DeletedAt TEXT, DeletedBy TEXT,
+                Version INTEGER NOT NULL, title TEXT NOT NULL);
+            CREATE UNIQUE INDEX ux_audit_note_title ON audit_note (title) WHERE "IsDeleted" = 0;
+            """);
+        await using (database)
+        {
+            var result = SpoScaffolder.Generate(await new SqliteCatalogReader().ReadAsync(database), Options(null));
+
+            Assert.Empty(result.Report.Issues);
+            Assert.Contains("SpoIndexCondition.NotDeleted", result.Files["AuditNote.cs"], StringComparison.Ordinal);
+        }
+    }
+
     private static ScaffoldOptions Options(string? registry, string? defaultSchema = "main") => new()
     {
         AssemblyName = "ScaffoldedFixture",

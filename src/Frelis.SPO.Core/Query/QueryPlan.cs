@@ -15,11 +15,24 @@ internal sealed class QueryPlan
     private readonly SpoQuery template;
     private readonly FindPlan? filters;
     private readonly string paging;
+    private readonly ProjectionPlan? projection;
+    private readonly bool hasWhere;
+    private readonly bool hasHaving;
 
-    public QueryPlan(SpoQuery template, QueryTerminal terminal, bool readOnly, bool includeDeleted, FindPlan? filters, string paging, IReadOnlyList<IncludeNode> includes, SpoRenderSlot render)
+    public QueryPlan(SpoQuery template, QueryTerminal terminal, bool readOnly, bool includeDeleted, FindPlan? filters, string paging, IReadOnlyList<IncludeNode> includes, SpoRenderSlot render,
+        ProjectionPlan? projection, Func<IReadOnlyList<object?>, object?>? groupProject)
     {
         // Every query built from the plan carries the slot, so the first rendering makes the SQL template the later ones bind (card P1.F6.15).
-        this.template = template with { Where = null, Skip = null, Take = null, Render = render };
+        hasWhere = template.Where is not null;
+        hasHaving = template.Grouping?.Having is not null;
+        var grouping = hasHaving ? template.Grouping! with { Having = null } : template.Grouping;
+        this.template = template with
+        {
+            Where = null, Skip = null, Take = null, Grouping = grouping, SelectExpressions = null,
+            Render = grouping is null && template.SelectExpressions is null ? render : null,
+        };
+        this.projection = projection;
+        GroupProject = groupProject;
         Render = render;
         Terminal = terminal;
         ReadOnly = readOnly;
@@ -40,12 +53,30 @@ internal sealed class QueryPlan
 
     public IReadOnlyList<IncludeNode> Includes { get; }
 
+    /// <summary>The grouped reader, compiled from group output positions and types.</summary>
+    public Func<IReadOnlyList<object?>, object?>? GroupProject { get; }
+
+    public Projection? Project(IReadOnlyList<object?> operands) => projection?.Bind(operands);
+
     /// <summary>The query for one execution.</summary>
     /// <param name="values">The filter values in the order the translator reads them.</param>
     /// <param name="counts">The <c>Skip</c> and <c>Take</c> arguments in the order they appear.</param>
     public SpoQuery Build(List<object?> values, List<int> counts)
     {
-        var query = filters is null ? template : template with { Where = filters.Build(values) };
+        var query = template;
+        if (filters is not null)
+        {
+            var predicate = filters.Build(values);
+            if (!hasHaving)
+                query = query with { Where = predicate };
+            else if (!hasWhere)
+                query = query with { Grouping = query.Grouping! with { Having = predicate } };
+            else
+            {
+                var combined = (SpoAndPredicate)predicate;
+                query = query with { Where = combined.Left, Grouping = query.Grouping! with { Having = combined.Right } };
+            }
+        }
         if (paging.Length == 0)
             return query;
         // The arithmetic of QueryTranslator.Apply: Skip adds and saturates, Take keeps the smaller.
@@ -65,10 +96,15 @@ internal sealed class QueryPlan
     public bool SameAs(SpoQuery built, SpoQuery cold, QueryTerminal terminal, bool readOnly, bool includeDeleted, IReadOnlyList<IncludeNode> includes) =>
         terminal == Terminal && readOnly == ReadOnly && includeDeleted == IncludeDeleted
         && PredicateEquality.Same(built.Where, cold.Where) && built.Skip == cold.Skip && built.Take == cold.Take && ReferenceEquals(built.Table, cold.Table)
-        && built.OrderBy.SequenceEqual(cold.OrderBy) && built.Columns is null && cold.Columns is null && built.Join is null && cold.Join is null
-        && built.Grouping is null && cold.Grouping is null
+        && built.OrderBy.SequenceEqual(cold.OrderBy) && (built.Columns ?? []).SequenceEqual(cold.Columns ?? [])
+        && (built.SelectExpressions ?? []).SequenceEqual(cold.SelectExpressions ?? [])
+        && built.Join is null && cold.Join is null && SameGrouping(built.Grouping, cold.Grouping)
         && built.Alias == cold.Alias && PredicateEquality.SameReferences(built.References, cold.References)
         && SameIncludes(Includes, includes);
+
+    private static bool SameGrouping(SpoGrouping? a, SpoGrouping? b) =>
+        a is null || b is null ? a is null && b is null
+            : a.Keys.SequenceEqual(b.Keys) && a.Outputs.SequenceEqual(b.Outputs) && PredicateEquality.Same(a.Having, b.Having);
 
     private static bool SameIncludes(IReadOnlyList<IncludeNode> a, IReadOnlyList<IncludeNode> b)
     {

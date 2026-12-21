@@ -41,15 +41,15 @@ definition, so two layers of one definition always describe the same tables. A l
 ## The statement cache
 
 Each data layer keeps one statement cache. It holds the SQL text of **`GetObjectByKey`** on the typed row path (an entity read through its
-generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. On main, ships with `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, and server-mode pages. It is automatic, bounded, and
+generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. On main, ships with `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, server-mode pages, direct cursor pages, and supported projections and grouped queries. It is automatic, bounded, and
 safe by construction ([Speed](performance.md#what-is-cached-and-why-a-hit-cannot-be-wrong)):
 
 - **Cached plans hold structure.** The translation key covers the operation, entity, dialect and scope modes. The renderer checks the
   current scope's shape, including company-list buckets and withheld columns. Each execution binds its own filter values, tenant and
   keys. A hit requires the full key to match.
-- **Other shapes take ordinary translation.** The cache counts queries with a projection, group, explicit join or aggregate and
-  get-by-key calls behind a query filter. Filters with searchable protected fields or context values also bind through the ordinary
-  translator.
+- **Other shapes take ordinary translation.** The cache counts unsupported selectors or group shapes, explicit joins, standalone
+  aggregates and get-by-key calls behind a query filter. Filters with searchable protected fields or context values bind through
+  the ordinary translator.
 - **Size:** `SpoDataLayerOptions.StatementCacheSize` is the number of shapes kept per partition (default 1 024; 0 switches the cache
   off and every read renders as it did before). It is exact least-recently-used per shard.
 - **A migration run clears it.** Every `Migrate`, `ApplyMigrations` and `Adopt` starts the layer's cache empty.

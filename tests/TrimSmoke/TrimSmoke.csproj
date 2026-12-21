@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="Frelis.SPO.Core" Version="$(VersionPrefix)-$(VersionSuffix)" />
     <PackageReference Include="Frelis.SPO.Hosting" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Security" Version="$(VersionPrefix)-$(VersionSuffix)" />
     <PackageReference Include="Frelis.SPO.Provider.PostgreSQL" Version="$(VersionPrefix)-$(VersionSuffix)" />
     <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(VersionPrefix)-$(VersionSuffix)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />

@@ -17,6 +17,9 @@ public sealed class RemoteAllowlistCascadeTests(PostgreSqlRemoteFixture fixture)
 // The write filter decides over the wire as strictly as locally (card P1.F26.24).
 public sealed class RemoteWriteFilterTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteWriteFilterTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 
+// The read audit records the same scoped reads through the middle tier as locally.
+public sealed class RemoteAuditReadTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteAuditReadTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+
 // An uncertain server commit is settled with outcome, and supplied audit values are refused (card P1.F26.24b).
 public sealed class RemoteCommitOutcomeTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteCommitOutcomeTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 
@@ -37,3 +40,6 @@ public sealed class RemoteProviderErrorTests(PostgreSqlRemoteFixture fixture) : 
         "CREATE TRIGGER re_boom BEFORE INSERT ON \"ReItem\" FOR EACH ROW EXECUTE FUNCTION re_boom()",
     ];
 }
+
+// The link write audit uses the actual company of the pair, also on the remote commit route.
+public sealed class CompanyLinkAuditTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.CompanyLinkAuditTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;

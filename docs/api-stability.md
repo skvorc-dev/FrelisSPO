@@ -79,8 +79,18 @@ members only with a default implementation.
 
 ## Experimental
 
+**Administrator and design-time tooling**
+
+- `ISpoObjectSpaceFactory.GenerateMigrationScript` and `GenerateMigrationScriptAsync` export SQL from the current database state.
+  `SpoMigrationScript` carries the SQL and its empty state. `ISpoScriptableStep.GetScriptSql` declares optional provider SQL for
+  an update script or seeder. `SpoMigrationScriptException` (`SPO1646`) identifies steps that cannot be exported.
+- `Frelis.SPO.Tooling` provides `ISpoCatalogReader`, `CatalogReadOptions`, `CatalogModel` and its metadata types, and the
+  `SqliteCatalogReader` and `PostgreSqlCatalogReader` implementations.
+- `SpoScaffolder.Generate` takes `ScaffoldOptions` and returns a `ScaffoldResult` with C# files, registry JSON and a
+  `ScaffoldReport`. `ScaffoldIssue`, `ScaffoldSystemColumns` and `ScaffoldUnmappedColumnBehavior` describe the report and mappings.
 - `SpoGeneratedProjections.Register<T>` is an additive compiler-facing hook in Abstractions.
-  The source generator uses it to register result factories. The public LINQ query surface is unchanged.
+  The source generator uses it to register result factories; the overload accepting a direct typed row reader preserves
+  the original two-argument registration and generated code for older Abstractions packages. The public LINQ query surface is unchanged.
 
 - Retention policies and subject state: experimental. Additive: `ISpoPersonalData.Policies` (default interface member), `ISpoRetentionPolicies` (`Set`/`SetAsync`, `GetEffective`/`GetEffectiveAsync`, `List`/`ListAsync`, `Check`/`CheckAsync`), `SpoRetentionPolicy`, `SpoRetentionPolicySource`, `SpoEffectiveRetention`, `SpoPolicyCheckReport`, `SpoUnusedCompanyPolicy`, `SpoNullRetentionFromFinding`; `SpoAuditKind` values `PrivacyExport` (21), `PrivacyErase` (22), `PrivacyRestrict` (23), `PrivacyLift` (24), `PrivacyPolicyChanged` (25), `PrivacyRetentionErase` (26); `SpoObjectSpaceException` codes `RetentionPurposeInvalid` (`SPO1477`), `RetentionPolicyExists` (`SPO1478`), `RetentionBackdateRequired` (`SPO1479`), `RetentionCompanyModeRequired` (`SPO1480`). System tables `spo_retention_policy` and `spo_subject_state` are created by the Frelis SPO-owned stream `frankenspo-personal-data`.
 - Subject erasure: experimental. Additive: `ISpoPersonalData.EraseSubjectAsync<T>` / `EraseSubject<T>` (default interface members), `SpoSubjectEraseResult`, `SpoSubjectErasedException` (`SPO1481`).
@@ -253,6 +263,11 @@ marker and counter. SQLite tenant mode refuses database-generated keys.
 member, `[Obsolete]` comes first. At each published build the maintainer moves `Unshipped` into `Shipped`.
 
 ## Unreleased
+
+- Runtime message localization is additive and experimental. `Frelis.SPO.Abstractions.Localization.SpoLocalization.RegisterCulture`
+  registers application text keyed by a named culture and a stable runtime resource key. The format items, literal error codes and
+  structured error codes are preserved. Existing runtime message selection uses its normal bundled fallback when a key has no application
+  translation. Roslyn compiler and IDE resources continue to select their own host culture.
 
 - **Tracked value properties:** source compatibility changes for alpha entities that rely on a generated setter for a plain single-column `[SpoField]`. Remove `partial` from the property and call `SetPropertyValue` in its setter. The new protected `GetPropertyValue<T>(string propertyName, ref T field)` overload checks the field's read grant without boxing.
 

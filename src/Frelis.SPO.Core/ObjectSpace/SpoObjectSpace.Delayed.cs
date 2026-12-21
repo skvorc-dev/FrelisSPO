@@ -156,6 +156,16 @@ internal sealed partial class SpoObjectSpace
             SpoPredicate where = new SpoKeyInPredicate([keyColumn], [.. keys.Skip(start).Take(perBatch).Select(k => (IReadOnlyList<object>)[k.ValueAt(0)])]);
             var query = rowScope.Query(new SpoQuery(info.Table, where, [], null, null, columns));
             var rows = async ? await connection.QueryAsync(query, ct) : connection.Query(query);
+            // The delayed projection starts with the stored key. Audit before its values are made accessible on the tracked object.
+            if (AuditsReads(info) && rows.Count > 0)
+            {
+                var limit = Math.Min(rows.Count, model.AuditOptions.ReadKeyCapValue + 1);
+                var readKeys = new List<string>(limit);
+                for (var i = 0; i < limit; i++)
+                    if (Audit.AuditEntryBuilder.KeyTextOf([rows[i][0]], 1) is { } text)
+                        readKeys.Add(text);
+                await RecordReadAuditAsync(async, info, "load", null, rows.Count, readKeys, ct);
+            }
             foreach (var row in rows)
             {
                 // A row of the table's full width, so the opening of protected values and the value conversion are the ones of every read.

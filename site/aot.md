@@ -3,16 +3,17 @@
 <!-- spo-feature: trimming_aot -->
 Planned, not released yet
 
+The package support below is on main, ships with `0.1.0-alpha.7`.
+
 ## Verified package coverage
 
 | Packages | Linux x64 package smoke |
 | --- | --- |
 | Abstractions, Core, Hosting, SQLite provider | Full trimming and Native AOT. The SQLite model creates and upgrades its database, and saves and reloads data. |
+| Security | Full trimming and Native AOT. The smoke seeds a code-defined role, creates a built-in user and signs in with a password. Passkey, second-factor and external sign-in code is not run by the smoke; the package's own trim and Native AOT analyzers cover it. |
 | PostgreSQL provider with Npgsql | Full trimming and Native AOT. Resolving the provider factory builds its data source locally. Live queries belong to the separate provider gate. |
 
-The Security package is not part of the smoke: its sign-in and role services still project query
-results into anonymous types, which the trimmer reports as unsafe, so trimming and Native AOT are
-not claimed for it. The smoke uses .NET 10 on `linux-x64`. The library projects above enable the trim and Native AOT
+The smoke uses .NET 10 on `linux-x64`. The library projects above enable the trim and Native AOT
 analyzers. The live PostgreSQL and SQL Server suites run in the provider gate. Android, iOS,
 WebAssembly and additional runtime identifiers are tracked separately.
 
@@ -53,7 +54,9 @@ executables. Set `SPO_TRIM_SMOKE_SCRATCH` to choose their parent directory.
 
 The smoke model saves and reloads a class hierarchy, runs a saving hook, follows an association, and
 reads a database view. Its queries page a filter parsed from text and exercise generated and
-metadata-bound projections and a grouped result. It also reads a protected field and a database-backed
+metadata-bound projections and a grouped result. Generated projections of non-null scalar columns can read
+through typed column getters directly, without allocating an argument array or boxing each value. The same
+projection works through boxed rows when a typed reader cannot be used. It also reads a protected field and a database-backed
 file, and checks a permission against a code-defined role.
 
 See the platform prerequisites and publishing options in the [.NET Native AOT guide](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/).

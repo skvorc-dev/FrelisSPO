@@ -60,9 +60,24 @@ internal sealed partial class SpoObjectSpace
         var keyValue = key.ToClr(info.PropertyAt(info.KeyColumns[0])) ?? throw Invalid();
         return await ServerReadAsync(async, "ServerGet", info, async (token, rows) =>
         {
+            // A plain keyed read can reuse the local typed statement on a fresh request space. The general keyed query still handles
+            // included deletions, hierarchies, views, boxed rows and an ObjectSpace already holding instances.
+            if (!includeDeleted && info.Levels is null && !info.IsView && !info.IsNonPersistent && map.Count == 0
+                && parent is null && readOnlyRows is null && ReferenceEquals(KeyedLoad, KeyedLoadSeams.None) && TypedRowsOf(info) is not null)
+            {
+                var row = await ReadByKeyAsync(async, info, new SpoKeyValue(keyValue), token);
+                if (row is not null)
+                {
+                    if (model.AuditReadTable is not null)
+                        await RecordEntityListReadAuditAsync(async, info, "get-by-key", null, new[] { row }, token);
+                    await AddRowsAsync(async, info, [row], rows, token);
+                }
+                return;
+            }
             // Traced as the get by key it answers, as a local GetObjectByKey is (card P1.F26.24b).
             var found = await ReadByKeysAsync(async, info, info.Table.Columns[info.KeyColumns[0]].Name, [keyValue], hideDeleted: !includeDeleted, token, null,
                 traceAs: Diagnostics.SpoTraceOperation.Get);
+            await RecordEntityListReadAuditAsync(async, info, "get-by-key", null, found, token);
             await AddRowsAsync(async, info, found, rows, token);
         }, ct);
     }
@@ -243,6 +258,9 @@ internal sealed partial class SpoObjectSpace
     {
         var info = ServerEntity(request.Entity);
         var query = BuildServerQuery(info, request, ordered: true);
+        // Unlike a requested page size, the server's look-ahead limit does not change the read audit access kind.
+        if (request.Take is null && request.RowBudget is { } limit)
+            query = query with { Take = limit + 1 };
         if (request.Cursor is not null)
             return await ServerPageAfterAsync(async, info, query, request, ct);
         if (request.Select is not null)
@@ -253,6 +271,7 @@ internal sealed partial class SpoObjectSpace
             var found = await LoadEntitiesAsync(async, info, query, token);
             if (request.RowBudget is { } budget && found.Count > budget)
                 throw new SpoServerRowLimitException();
+            await RecordEntityListReadAuditAsync(async, info, request.Skip is not null || request.Take is not null ? "page" : "query", query.Where, found, token);
             await AddRowsAsync(async, info, found, rows, token);
             if (request.Include is { Count: > 0 } include && found.Count > 0)
                 await WithRowBudgetAsync(request.RowBudget - found.Count, () =>
@@ -270,6 +289,8 @@ internal sealed partial class SpoObjectSpace
             var found = async ? await connection.QueryAsync(rowScope.Query(query), token) : connection.Query(rowScope.Query(query));
             if (request.RowBudget is { } budget && found.Count > budget)
                 throw new SpoServerRowLimitException();
+            if (found.Count > 0)
+                await RecordReadAuditAsync(async, info, "projection", query.Where, found.Count, null, token);
             rows.Values = [.. found.Select(row => (IReadOnlyList<SpoWireValue>)[.. row.Select(static cell => SpoWireValue.From(cell))])];
         }, ct);
 
@@ -312,6 +333,7 @@ internal sealed partial class SpoObjectSpace
             string[] path = [.. prefix, node.Association.Name];
             var loaded = await LoadAssociationAsync(async, node.OwnerInfo, node.Association, node.TargetInfo, roots, includeDeleted, ct, cacheRender: true);
             var level = new ServerRowsBuilder();
+            await RecordEntityListReadAuditAsync(async, node.TargetInfo, "load", null, loaded, ct);
             await AddRowsAsync(async, node.TargetInfo, loaded, level, ct);
             rows.Included.Add(new SpoRemoteIncluded
             {
@@ -355,14 +377,14 @@ internal sealed partial class SpoObjectSpace
             TraceAs(Diagnostics.SpoTraceOperation.Query, info);
             switch (terminal)
             {
-                case SpoRemoteTerminal.Count:
-                    result = checked((int)(async ? await connection.CountAsync(rowScope.Query(query), token) : connection.Count(rowScope.Query(query))));
-                    break;
-                case SpoRemoteTerminal.LongCount:
-                    result = async ? await connection.CountAsync(rowScope.Query(query), token) : connection.Count(rowScope.Query(query));
+                case SpoRemoteTerminal.Count or SpoRemoteTerminal.LongCount:
+                    var count = async ? await connection.CountAsync(rowScope.Query(query), token) : connection.Count(rowScope.Query(query));
+                    await RecordReadAuditAsync(async, info, "aggregate", query.Where, 1, null, token);
+                    result = terminal == SpoRemoteTerminal.Count ? (object)checked((int)count) : count;
                     break;
                 case SpoRemoteTerminal.Any:
                     result = async ? await connection.AnyAsync(rowScope.Query(query), token) : connection.Any(rowScope.Query(query));
+                    await RecordReadAuditAsync(async, info, "aggregate", query.Where, 1, null, token);
                     break;
                 case SpoRemoteTerminal.Sum or SpoRemoteTerminal.Min or SpoRemoteTerminal.Max or SpoRemoteTerminal.Average:
                     var column = info.FindColumnByNumber(field ?? throw Invalid());
@@ -388,6 +410,7 @@ internal sealed partial class SpoObjectSpace
                         _ => SpoAggregate.Average,
                     };
                     var stored = async ? await connection.AggregateAsync(rowScope.Query(query), kind, name, token) : connection.Aggregate(rowScope.Query(query), kind, name);
+                    await RecordReadAuditAsync(async, info, "aggregate", query.Where, 1, null, token);
                     // Card P1.F26.12a: nothing to aggregate travels as null and an integer sum as the long the database gave (D-171 (7)); the client
                     // applies LINQ's rules to both (0 for a sum of nothing, an error or null for the others, OverflowException for an int sum
                     // that does not fit), as it does for every answer, so the server never fails the request for them.
@@ -402,7 +425,6 @@ internal sealed partial class SpoObjectSpace
                 default:
                     throw Invalid(); // a list terminal is a read, never a scalar
             }
-            await Task.CompletedTask;
         }, ct);
         return result;
     }
@@ -438,6 +460,8 @@ internal sealed partial class SpoObjectSpace
                 return;
             List<object> items = [];
             await WithRowBudgetAsync(rowBudget, async () => items = await LoadAssociationAsync(async, ownerInfo, association, target, owners, load.IncludeDeleted, token));
+            // The caller can ask directly for these rows, without a prior read of the owner; record the targets actually returned.
+            await RecordEntityListReadAuditAsync(async, target, "load", null, items, token);
             await AddRowsAsync(async, target, items, rows, token);
             if (association.Kind == AssociationKind.Collection && association.ForeignKeyFieldNumbers.Count == 0)
                 rows.Links = LinkPairs(ownerInfo, association, owners);
@@ -445,7 +469,8 @@ internal sealed partial class SpoObjectSpace
     }
 
     /// <summary>Read the current rows of keys, soft-deleted ones as rows; a key whose row is missing or hidden comes back in <see cref="SpoRemoteRows.Gone"/>, the two not told apart.</summary>
-    internal async Task<SpoRemoteRows> ServerRefreshAsync(bool async, SpoRemoteRefresh refresh, CancellationToken ct)
+    /// <remarks><paramref name="auditRead"/> is true only for the public refresh route, which also answers get-by-keys. Commit-internal refreshes do not record a separate read.</remarks>
+    internal async Task<SpoRemoteRows> ServerRefreshAsync(bool async, SpoRemoteRefresh refresh, CancellationToken ct, bool auditRead = false)
     {
         var info = ServerEntity(refresh.Entity);
         if (info.KeyColumns.Count != 1)
@@ -457,6 +482,8 @@ internal sealed partial class SpoObjectSpace
         var result = await ServerReadAsync(async, "ServerRefresh", info, async (token, rows) =>
         {
             var found = await ReadByKeysAsync(async, info, info.Table.Columns[info.KeyColumns[0]].Name, keys.Distinct().ToList(), hideDeleted: false, token, null);
+            if (auditRead)
+                await RecordEntityListReadAuditAsync(async, info, "refresh", null, found, token);
             await AddRowsAsync(async, info, found, rows, token);
             var seen = found.OfType<SPOLiteObject>().Select(e => InfoFor(e.GetType()).KeyOf(e).ValueAt(0)).ToHashSet();
             rows.Gone = [.. refresh.Keys.Where(k => !seen.Contains(k.ToClr(keyProperty)!))];
