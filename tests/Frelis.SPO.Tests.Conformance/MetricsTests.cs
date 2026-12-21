@@ -191,7 +191,9 @@ public abstract class MetricsTests(ProviderFixture fixture) : ConformanceTests(f
 
         Assert.False(Said(SpoTraceOperation.Query, s => s.Query<MtrItem>().Where(x => x.Count < 5).ToList()));
         Assert.True(Said(SpoTraceOperation.Query, s => s.Query<MtrItem>().Where(x => x.Count < 7).ToList()));
-        Assert.Null(Said(SpoTraceOperation.Query, s => s.Query<MtrItem>().Select(x => new { x.Name }).ToList()));
+        Assert.False(Said(SpoTraceOperation.Query, s => s.Query<MtrItem>().Select(x => new { x.Name }).ToList()));
+        Assert.True(Said(SpoTraceOperation.Query, s => s.Query<MtrItem>().Select(x => new { x.Name }).ToList()));
+        Assert.Null(Said(SpoTraceOperation.Query, s => s.Query<MtrItem>().Select(x => x.Name.Trim()).ToList()));
         if (_remote)
             return;
         Assert.False(Said(SpoTraceOperation.Get, s => s.GetObjectByKey<MtrItem>(id)));
@@ -218,7 +220,7 @@ public abstract class MetricsTests(ProviderFixture fixture) : ConformanceTests(f
         {
             for (var i = 0; i < 3; i++)
                 Assert.NotEmpty(space.Query<MtrItem>().Where(x => x.Name != Marker).ToList()); // the same shape: the cache is looked at, the plan is kept
-            Assert.NotEmpty(space.Query<MtrItem>().Select(x => new { x.Name }).ToList()); // a projection: not cacheable
+            Assert.NotEmpty(space.Query<MtrItem>().Select(x => x.Name.Trim()).ToList()); // computed string projections use the fallback
 
             var created = space.CreateObject<MtrItem>();
             (created.Name, created.Count) = (Marker, 2);

@@ -146,6 +146,15 @@ internal sealed class Projection
         JoinedEntities = joined,
     };
 
+    internal Projection WithExpressions(IReadOnlyList<SpoValueExpression?>? expressions) =>
+        new(Columns, SchemaColumns, Ordinals, convert, construct, readRow)
+        {
+            Joins = Joins,
+            MemberColumns = MemberColumns,
+            Expressions = expressions,
+            JoinedEntities = JoinedEntities,
+        };
+
     private static Projection Compile(LambdaExpression lambda, EntityInfo info, Func<Type, EntityInfo?>? findEntity, QueryTranslator? translator) =>
         CompileCore(lambda.Body, [(lambda.Parameters[0], info)], out _, findEntity, translator);
 
@@ -319,7 +328,8 @@ internal sealed class Projection
             var slot = position;
             for (var earlier = 0; earlier < side; earlier++)
                 slot += names[earlier].Count;
-            return new(ProjectionMaterializer.ReadSlot(slot, type), canReadTyped ? ReadFromReader(slot, property, type) : null);
+            var directSlot = !boxed && !property.IsNullable && type == property.ClrType ? (int?)slot : null;
+            return new(ProjectionMaterializer.ReadSlot(slot, type), canReadTyped ? ReadFromReader(slot, property, type) : null, directSlot);
         }
 
         // Card P1.F18.2: a field through references, from the query's LEFT JOIN; a missing reference reads as null, so the result type
@@ -392,7 +402,21 @@ internal sealed class Projection
             throw SpoQueryNotSupportedException.ForOperator(nameof(Queryable.Select));
         final = true;
         var construct = ProjectionMaterializer.Bind<object?[]>(lambdaBody, expression => Column(expression).Boxed!);
-        var readRow = canReadTyped ? ProjectionMaterializer.Bind<ISpoRowReader>(lambdaBody, expression => Column(expression).Typed!) : null;
+        var readRow = canReadTyped ? BindTyped() : null;
+
+        Func<ISpoRowReader, object?> BindTyped()
+        {
+            if (SpoGeneratedProjections.FindTyped(lambdaBody) is { } direct)
+            {
+                var slots = ProjectionMaterializer.ReadsInConstructionOrder(lambdaBody, expression => Column(expression).DirectSlot);
+                if (slots.All(static slot => slot.HasValue))
+                {
+                    var ordinals = slots.Select(static slot => slot.GetValueOrDefault()).ToArray();
+                    return row => direct(row, ordinals);
+                }
+            }
+            return ProjectionMaterializer.Bind<ISpoRowReader>(lambdaBody, expression => Column(expression).Typed!);
+        }
         var schemaColumns = schemas.SelectMany(s => s).ToArray();
         var ordinals = Enumerable.Range(0, schemaColumns.Length).ToArray();
         var allExpressions = hasExpressions ? exprLists.SelectMany(e => e).ToArray() : null;
@@ -404,7 +428,7 @@ internal sealed class Projection
         };
     }
 
-    private readonly record struct ColumnReader(Func<object?[], object?>? Boxed, Func<ISpoRowReader, object?>? Typed = null);
+    private readonly record struct ColumnReader(Func<object?[], object?>? Boxed, Func<ISpoRowReader, object?>? Typed = null, int? DirectSlot = null);
 
     private static Func<ISpoRowReader, object?> ReadFromReader(int slot, PropertyMetadata property, Type targetType)
     {

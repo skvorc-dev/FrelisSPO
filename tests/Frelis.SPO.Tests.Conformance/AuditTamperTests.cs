@@ -108,8 +108,11 @@ public abstract class AuditTamperTests(ProviderFixture fixture) : ConformanceTes
         var earlySeal = await sys.Audit.SealAsync(ignoreLag: false);
         Assert.Equal(0, earlySeal.EntriesSealed);
 
-        // Advance past SealLag: Verify detects UnsealedPastLag before sealing!
-        clock.Advance(TimeSpan.FromMinutes(2));
+        // The first entry is exactly at the lag boundary, then seven ticks older than it.
+        clock.Advance(TimeSpan.FromSeconds(25));
+        var exactReport = await sys.Audit.VerifyAsync();
+        Assert.DoesNotContain(exactReport.Findings, f => f.Kind == SpoAuditVerifyFindingKind.UnsealedPastLag);
+        clock.Advance(TimeSpan.FromTicks(7));
         var unsealedReport = await sys.Audit.VerifyAsync();
         Assert.False(unsealedReport.IsValid);
         Assert.Contains(unsealedReport.Findings, f => f.Kind == SpoAuditVerifyFindingKind.UnsealedPastLag);

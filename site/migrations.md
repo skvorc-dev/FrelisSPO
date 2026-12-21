@@ -62,7 +62,8 @@ pending step without a declaration. Each configured update scope uses the declar
 The application authors the SQL to have the same effect as the C# step and leaves transaction control to the script.
 A rebuild or mode switch that needs a catalog changed by an earlier pending operation also raises `SPO1646`
 with the migration name. Run `Migrate`, or script in two passes using the intermediate model for the first pass.
-Run the script in a client configured to stop at the first SQL error.
+Run the script in a client configured to stop at the first SQL error. For catalog inspection and
+scaffolding, see the [tooling guide](tooling.md#scaffold-source-from-an-existing-database).
 
 ## Scaffold the next migration
 

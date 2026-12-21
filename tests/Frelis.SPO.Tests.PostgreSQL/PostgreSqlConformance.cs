@@ -22,6 +22,7 @@ public sealed class ObjectSpaceTests(PostgreSqlFixture fixture) : Conformance.Ob
 public sealed class ProjectionTests(PostgreSqlFixture fixture) : Conformance.ProjectionTests(fixture), IClassFixture<PostgreSqlFixture>;
 
 public sealed class ProjectionCacheTests(PostgreSqlFixture fixture) : Conformance.ProjectionCacheTests(fixture), IClassFixture<PostgreSqlFixture>;
+public sealed class QueryCacheProjectionTests(PostgreSqlFixture fixture) : Conformance.QueryCacheProjectionTests(fixture), IClassFixture<PostgreSqlFixture>;
 
 
 public sealed class NamingConventionTests(PostgreSqlFixture fixture) : Conformance.NamingConventionTests(fixture), IClassFixture<PostgreSqlFixture>;

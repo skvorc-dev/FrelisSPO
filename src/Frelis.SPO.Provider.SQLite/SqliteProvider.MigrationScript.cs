@@ -20,6 +20,7 @@ public sealed partial class SqliteProvider : IMigrationScriptConnectionSource
     {
         ArgumentNullException.ThrowIfNull(connectionString);
         var settings = new SqliteConnectionStringBuilder(connectionString) { Pooling = false };
+        var empty = false;
         if (IsFileDatabase(settings))
         {
             // The empty state of a missing file can be read from a private in-memory database without creating the target file.
@@ -28,6 +29,7 @@ public sealed partial class SqliteProvider : IMigrationScriptConnectionSource
                 settings.DataSource = ":memory:";
                 settings.Mode = SqliteOpenMode.Memory;
                 settings.Cache = SqliteCacheMode.Private;
+                empty = true;
             }
             else
                 settings.Mode = SqliteOpenMode.ReadOnly;
@@ -37,8 +39,12 @@ public sealed partial class SqliteProvider : IMigrationScriptConnectionSource
         try
         {
             connection.Open();
-            Execute(connection, "PRAGMA query_only = ON");
             Text.SqliteText.Register(connection, collations.Values);
+            // The application's registrations (functions a mapped view uses) are needed to read an existing catalog; the stand-in for a
+            // missing file has none to read and stays free of application code. The target stays read-only.
+            if (!empty)
+                RunConnectionHook(connection);
+            Execute(connection, "PRAGMA query_only = ON");
             return new SqliteSpoConnection(connection);
         }
         catch

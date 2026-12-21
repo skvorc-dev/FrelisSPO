@@ -5,7 +5,7 @@ application with its **own** JWT sign-in; Frelis SPO's middle tier only sees the
 
 | Project | What it is |
 |---|---|
-| `../SpoExample.Module` | The one model assembly of all samples: the business objects (`Product`, `SalesOrder`, `InternalNote`, among others), `SampleModule`, and the action's argument and result types with their source-generated JSON. Server and client reference it, and the client works with the same classes through a remote ObjectSpace: no DTO layer. Both sides build the same model; the client sends its fingerprint with every request and the server refuses a different one. |
+| `../SpoExample.Module` | The shared model assembly for the console, migration, middle-tier and platform examples: the business objects (`Product`, `SalesOrder`, `InternalNote`, among others), `SampleModule`, and the action's argument and result types with their source-generated JSON. Server and client reference it, and the client works with the same classes through a remote ObjectSpace: no DTO layer. Both sides build the same model; the client sends its fingerprint with every request and the server refuses a different one. |
 | `Server/` | `SpoExample.MiddleTier.Server`: the ASP.NET Core application. |
 | `Client/` | `SpoExample.MiddleTier.Client`: the console client; `ClientFlow.cs` is the whole flow, `Program.cs` only starts it. |
 
@@ -69,11 +69,10 @@ Refusal   InternalNote is not exposed: SPO1215
 
 ## What runs where
 
-- **Server only:** the database (SQLite), the allowlist (`Expose`), `MapIdentity`, the named action, the request log, the cursor keys, the signing key, every hook
-  and rule of the model. The client never gets a connection string.
+- **Server only:** the database (SQLite), the allowlist (`Expose`), `MapIdentity`, the named action, the request log, the cursor keys, the signing key, and the server-side enforcement of model rules. Hooks run on their declared sides, with an unmarked hook running on both sides. The client never gets a connection string.
 - **Client only:** building queries and change sets, the local tracking of objects, the token callback.
-- **Not part of Frelis SPO:** the sign-in endpoint and the user store. Replace them with your identity provider; the middle tier needs only an authentication
-  scheme and a `MapIdentity` that turns the principal's claims into `SpoRemoteIdentity`.
+- The sample uses the default Basic audit level. On main (for `0.1.0-alpha.7`), a model configured with `UseAudit(SpoAuditLevel.Reads, ...)` also writes read audit entries on the server under each caller’s identity, including pages, includes and loads. Audit storage and failure mode are server settings. See [audit](../../site/audit.md#level-reads).
+- **Sample-owned authentication:** the sign-in endpoint and demo user store live in `SampleAuth.cs`. The host can replace them with its identity provider or use Frelis SPO's built-in user and sign-in services (alpha.6). The host supplies its authentication scheme and `MapIdentity` that turns validated claims into `SpoRemoteIdentity`.
 
 ## Test and benchmark
 

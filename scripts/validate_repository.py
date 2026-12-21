@@ -43,6 +43,9 @@ import xml.etree.ElementTree as ET
 # Every neutral .resx needs the same keys, with a non-empty value, in de, hr and es (D-41).
 translations = ("de", "hr", "es")
 placeholder = re.compile(r"\{\d+(?::[^}]*)?\}")
+runtime_format_item = re.compile(r"\{\{|\{[0-9]+(?: *, *-?[0-9]+)? *(?::[^{}]*)?\}")
+runtime_error_code = re.compile(r"\bSPO[0-9]{4}\b")
+compiler_resource_groups = {"DiagnosticMessages", "CodeFixMessages"}
 
 
 def resource_keys(path):
@@ -52,6 +55,7 @@ def resource_keys(path):
     return values
 
 
+runtime_message_keys = {}
 for neutral in sorted((root / "src").rglob("*.resx")):
     if neutral.name.count(".") != 1:
         continue
@@ -59,6 +63,13 @@ for neutral in sorted((root / "src").rglob("*.resx")):
     for key, value in expected.items():
         if not value:
             raise SystemExit(f"{neutral.relative_to(root)}: neutral value for '{key}' is empty")
+        if neutral.stem not in compiler_resource_groups:
+            qualified = f"{neutral.stem}.{key}"
+            if qualified in runtime_message_keys:
+                raise SystemExit(f"{neutral.relative_to(root)}: duplicate runtime message key '{qualified}'")
+            items = (item for item in runtime_format_item.findall(value) if item != "{{")
+            codes = runtime_error_code.findall(value)
+            runtime_message_keys[qualified] = ("".join(sorted(items)), "".join(sorted(codes)))
     for language in translations:
         culture = neutral.with_name(neutral.name.replace(".resx", f".{language}.resx"))
         if not culture.is_file():
@@ -74,6 +85,16 @@ for neutral in sorted((root / "src").rglob("*.resx")):
         for key in actual:
             if key not in expected:
                 raise SystemExit(f"{culture.relative_to(root)}: key '{key}' is not in {neutral.name}")
+
+# Runtime keys, composite format items, and literal error codes are part of the application catalog contract.
+runtime_contract_path = root / "src/Frelis.SPO.Abstractions/Resources/RuntimeMessageKeys.txt"
+runtime_contract = runtime_contract_path.read_text(encoding="utf-8").splitlines()
+expected_contract = [f"{key}|{items}|{codes}" for key, (items, codes) in sorted(runtime_message_keys.items())]
+if runtime_contract != expected_contract:
+    differing = set(runtime_contract) ^ set(expected_contract)
+    changed = sorted({line.split("|", 1)[0] for line in differing})
+    detail = ", ".join(changed) if changed else "duplicate or out-of-order entries"
+    raise SystemExit(f"{runtime_contract_path.relative_to(root)}: runtime resource contract differs: {detail}")
 
 from check_error_catalog import validate_error_catalog
 

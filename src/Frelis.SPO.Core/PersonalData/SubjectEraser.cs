@@ -115,7 +115,8 @@ internal static class SubjectEraser
             subjectMetadata.ClrName,
             subjectKeyText,
             cleanedReason,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            subjectCompany: companyId == Guid.Empty ? null : companyId).ConfigureAwait(false);
 
         return new SpoSubjectEraseResult(
             AlreadyErased: false,

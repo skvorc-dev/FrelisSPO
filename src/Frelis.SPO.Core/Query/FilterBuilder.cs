@@ -48,8 +48,12 @@ internal static class FilterBuilder
 
     internal static SpoFilterNode BuildAlias(LambdaExpression lambda) => new Walker(lambda.Parameters[0], inAlias: true).Node(lambda.Body);
 
-    /// <summary>A stored field read by the lambda: its name, its type without the nullable wrapper, and whether it is a reference (an entity).</summary>
-    private sealed record Field(string Name, Type Type, bool IsReference);
+    /// <summary>A stored field read by the lambda: its name, type, reference flag and optional declaring member for protection checks.</summary>
+    private sealed record Field(string Name, Type Type, bool IsReference, MemberInfo? Member = null)
+    {
+        public bool IsProtected => Member is not null && (Attribute.IsDefined(Member, typeof(SpoPrivacyAttribute), true)
+            || Attribute.IsDefined(Member, typeof(SpoGdprAttribute), true));
+    }
 
     internal static SpoCollectionValueExpression? ChildTotal(Expression expression, ParameterExpression parameter) =>
         new Walker(parameter).ChildTotal(expression);
@@ -267,7 +271,15 @@ internal static class FilterBuilder
                 if (inSubtype || QueryTranslator.Uses(limitExpression, x) || HasMarker(limitExpression))
                     throw SpoQueryNotSupportedException.ForOperator(aggregate.Collection);
                 var childField = CollectionConditions.AggregateField(aggregate.Call);
+                NumericComparisons.CheckConversion(leftAggregate is null ? b.Right : b.Left, childField, constantComparison: false);
                 var limit = FilterValues.Time(childField, QueryTranslator.Evaluate(limitExpression));
+                var aggregateType = Underlying(aggregate.Call.Type);
+                if (limit is not null && NumericComparisons.NeedsRewrite(aggregateType, limit))
+                {
+                    if (!NumericComparisons.TryMember(childField, aggregateType, limit, out var exact))
+                        throw SpoQueryNotSupportedException.ForColumn(childField, aggregateType.Name);
+                    limit = exact;
+                }
                 return new SpoFilterCollection(aggregate.Collection, aggregate.Kind, null, QueryTranslator.Operator(b.NodeType, leftAggregate is null))
                 {
                     AggregateField = childField,
@@ -279,6 +291,7 @@ internal static class FilterBuilder
             if (counted is not null)
             {
                 var flip = CountCall(b.Left) is null;
+                NumericComparisons.CheckConversion(flip ? b.Right : b.Left, nameof(Enumerable.Count), constantComparison: false);
                 var limit = flip ? b.Left : b.Right;
                 if (QueryTranslator.Uses(limit, x) || HasMarker(limit) || QueryTranslator.Evaluate(limit) is not { } number || number is not (int or short or byte))
                     throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
@@ -300,6 +313,7 @@ internal static class FilterBuilder
             var rightRegistered = RegisteredAggregate(b.Right);
             if ((leftRegistered ?? rightRegistered) is { } registeredAggregate)
             {
+                NumericComparisons.CheckConversion(leftRegistered is null ? b.Right : b.Left, registeredAggregate.Collection, constantComparison: false);
                 var limit = ScalarOperand(leftRegistered is null ? b.Left : b.Right, registeredAggregate.StorageType);
                 if (limit is not SpoConstantValueExpression)
                     throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
@@ -309,6 +323,10 @@ internal static class FilterBuilder
             var rightFunction = Computed(b.Right);
             if ((leftFunction ?? rightFunction) is { } function)
             {
+                if (QueryTranslator.Uses(b.Left, x) && NumericComparisons.HasNumericConversion(b.Left))
+                    NumericComparisons.CheckConversion(b.Left, FieldOf(b.Left)?.Name ?? b.Left.NodeType.ToString(), constantComparison: false);
+                if (QueryTranslator.Uses(b.Right, x) && NumericComparisons.HasNumericConversion(b.Right))
+                    NumericComparisons.CheckConversion(b.Right, FieldOf(b.Right)?.Name ?? b.Right.NodeType.ToString(), constantComparison: false);
                 var leftOperand = leftFunction ?? ScalarOperand(b.Left, function.StorageType);
                 var rightOperand = rightFunction ?? ScalarOperand(b.Right, function.StorageType);
                 if (leftOperand.StorageType != rightOperand.StorageType)
@@ -318,12 +336,20 @@ internal static class FilterBuilder
             var left = FieldOf(b.Left);
             var right = FieldOf(b.Right);
             if (left is not null && right is not null)
+            {
+                NumericComparisons.CheckConversion(b.Left, left.Name, constantComparison: false);
+                NumericComparisons.CheckConversion(b.Right, right.Name, constantComparison: false);
                 return ColumnComparison(left, right, QueryTranslator.Operator(b.NodeType, flip: false));
+            }
             var op = QueryTranslator.Operator(b.NodeType, flip: left is null);
             if (left is null && right is null)
                 return ContextNullCheck(b, op);
 
             var field = (left ?? right)!; // Safe: the checks above ruled out both being null.
+            var fieldExpression = left is not null ? b.Left : b.Right;
+            if (NumericComparisons.HasNumericConversion(fieldExpression) && field.IsProtected)
+                throw SpoQueryNotSupportedException.ForProtected(field.Name);
+            NumericComparisons.CheckConversion(fieldExpression, field.Name, constantComparison: true);
             var operand = left is not null ? b.Right : b.Left;
             if (QueryTranslator.Uses(operand, x))
                 throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
@@ -351,6 +377,12 @@ internal static class FilterBuilder
             if (raw is SPOLiteObject target)
                 raw = field.IsReference && equality ? target.SpoKeyObject : throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
             raw = FilterValues.Time(field.Name, raw);
+            if (!field.IsReference && NumericComparisons.NeedsRewrite(field.Type, raw))
+            {
+                if (field.IsProtected)
+                    throw SpoQueryNotSupportedException.ForProtected(field.Name);
+                return NumericComparisons.Rewrite(field.Name, field.Type, op, raw)!;
+            }
             if (raw is byte[] bytes)
                 raw = bytes.Clone(); // the filter keeps the value it was built with, whatever the caller does with the array later
             return raw is null
@@ -566,6 +598,9 @@ internal static class FilterBuilder
                     throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
                 return new SpoFilterContextContains(context, constant);
             }
+            if (NumericComparisons.HasNumericConversion(item) && field.IsProtected)
+                throw SpoQueryNotSupportedException.ForProtected(field.Name);
+            NumericComparisons.CheckConversion(item, field.Name, constantComparison: true);
             if (field.IsReference || field.Type.IsEnum || !FilterValues.IsKeyType(field.Type))
                 throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
             if (context is not null)
@@ -575,15 +610,24 @@ internal static class FilterBuilder
 
             var list = new List<object>();
             var hasNull = false;
+            var dropped = false;
             foreach (var value in values)
             {
                 if (value is null)
                     hasNull = true;
-                else if (value.GetType() != field.Type)
-                    throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
-                else
+                else if (value.GetType() == field.Type)
                     list.Add(value);
+                else if (!NumericComparisons.NeedsRewrite(field.Type, value))
+                    throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
+                else if (field.IsProtected)
+                    throw SpoQueryNotSupportedException.ForProtected(field.Name);
+                else if (NumericComparisons.TryMember(field.Name, field.Type, value, out var exact))
+                    list.Add(exact);
+                else
+                    dropped = true;
             }
+            if (dropped && list.Count == 0)
+                return hasNull ? new SpoFilterNullCheck(field.Name, true) : NumericComparisons.Constant(field.Name, false);
             var membership = new SpoFilterIn(field.Name, FilterValues.Set(list));
             // C#: a set with null contains a null field.
             return hasNull ? new SpoFilterOr(membership, new SpoFilterNullCheck(field.Name, true)) : membership;
@@ -641,7 +685,7 @@ internal static class FilterBuilder
             if (valueTypes is not null && e is MemberExpression { Expression: MemberExpression { Member.Name: "Value", Expression: MemberExpression { Expression: var nullableOwner, Member: var nullableProperty } nullableHolder }, Member: var nullableMember } nullableRead
                 && nullableOwner == x && Nullable.GetUnderlyingType(nullableHolder.Type) is { } underlying && QueryTranslator.IsValueType(underlying))
                 return Stored(nullableProperty) && Stored(nullableMember)
-                    ? new Field(nullableProperty.Name + "." + nullableMember.Name, Underlying(nullableRead.Type), false)
+                    ? new Field(nullableProperty.Name + "." + nullableMember.Name, Underlying(nullableRead.Type), false, nullableMember)
                     : throw SpoQueryNotSupportedException.ForOperator(nullableMember.Name);
             // x.Reference.Id is the reference's own column: it stores the target's Id, so nothing is joined (D-83).
             if (e is MemberExpression { Member.Name: "Id", Expression: MemberExpression { Expression: var owner, Member: var reference } target }
@@ -651,11 +695,11 @@ internal static class FilterBuilder
             if (e is MemberExpression { Expression: MemberExpression { Expression: var valueOwner, Member: var valueProperty } holder, Member: var valueMember } valueRead
                 && valueOwner == x && QueryTranslator.IsValueType(holder.Type))
                 return Stored(valueProperty) && Stored(valueMember)
-                    ? new Field(valueProperty.Name + "." + valueMember.Name, Underlying(valueRead.Type), false)
+                    ? new Field(valueProperty.Name + "." + valueMember.Name, Underlying(valueRead.Type), false, valueMember)
                     : throw SpoQueryNotSupportedException.ForOperator(valueMember.Name);
             if (e is MemberExpression { Expression: var o, Member: var member } read && o == x)
                 return Stored(member)
-                    ? new Field(member.Name, Underlying(read.Type), typeof(SPOLiteObject).IsAssignableFrom(read.Type))
+                    ? new Field(member.Name, Underlying(read.Type), typeof(SPOLiteObject).IsAssignableFrom(read.Type), member)
                     : throw SpoQueryNotSupportedException.ForOperator(member.Name);
             return PathOf(e);
         }
@@ -690,7 +734,7 @@ internal static class FilterBuilder
                     : new Field(string.Join('.', names), Underlying(read.Type), false);
             if (!Stored(last) || names.Count > ReferencePaths.MaxDepth)
                 throw SpoQueryNotSupportedException.ForOperator(last.Name);
-            return new Field(string.Join('.', names) + "." + last.Name, Underlying(read.Type), typeof(SPOLiteObject).IsAssignableFrom(read.Type));
+            return new Field(string.Join('.', names) + "." + last.Name, Underlying(read.Type), typeof(SPOLiteObject).IsAssignableFrom(read.Type), last);
         }
 
         private static Expression Strip(Expression e)
@@ -703,6 +747,7 @@ internal static class FilterBuilder
         }
 
         private static bool Stored(MemberInfo member) => member is PropertyInfo property && FilterFields.Stored(property);
+
 
         private static Type Underlying(Type type) => Nullable.GetUnderlyingType(type) ?? type;
 

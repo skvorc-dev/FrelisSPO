@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.MiddleTier.Client.Resources;
 
@@ -45,6 +46,6 @@ internal static class ClientMessages
     internal static string LimitInvalid => Get(nameof(LimitInvalid));
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(ClientMessages), name)
         ?? throw new InvalidOperationException($"Missing client resource '{name}'.");
 }

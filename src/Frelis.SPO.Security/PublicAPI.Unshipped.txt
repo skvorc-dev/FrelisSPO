@@ -266,3 +266,7 @@ Frelis.SPO.Security.SpoPasskeyRegistrationResult.Registered.get -> bool
 Frelis.SPO.Security.SpoPasskeyRegistrationResult.SignIn.get -> Frelis.SPO.Security.SpoSignInResult!
 Frelis.SPO.Security.SpoSignInFailureReason.SessionRefused = 2 -> Frelis.SPO.Security.SpoSignInFailureReason
 Frelis.SPO.Security.SpoSecurityContext.SecurityStamp.get -> System.Guid?
+Frelis.SPO.Security.ISpoSecurity.RegenerateRecoveryCodesWithContextAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoRecoveryCodesResult!>!
+Frelis.SPO.Security.SpoRecoveryCodesResult
+Frelis.SPO.Security.SpoRecoveryCodesResult.Codes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Security.SpoRecoveryCodesResult.Context.get -> Frelis.SPO.Security.SpoSecurityContext?

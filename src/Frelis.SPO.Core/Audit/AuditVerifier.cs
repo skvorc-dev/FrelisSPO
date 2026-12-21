@@ -240,10 +240,10 @@ internal static class AuditVerifier
             }
 
             // Check for unsealed entries older than SealLag
-            var lagCutoff = AuditWriter.WholeMicroseconds(model.TimeProvider.GetUtcNow() - model.AuditOptions.SealLagValue);
+            var lagCutoff = (model.TimeProvider.GetUtcNow() - model.AuditOptions.SealLagValue).UtcDateTime;
             SpoPredicate stalePred = new SpoAndPredicate(
                 new SpoNullCheckPredicate(AuditTables.Seq, IsNull: true),
-                new SpoComparisonPredicate(AuditTables.OccurredAt, SpoComparisonOperator.LessThan, lagCutoff));
+                AuditTables.OccurredAtBoundary(SpoComparisonOperator.LessThan, lagCutoff));
             if (model.TenantMode)
                 stalePred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), stalePred);
 

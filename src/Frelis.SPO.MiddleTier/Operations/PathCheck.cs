@@ -103,12 +103,12 @@ internal sealed class PathCheck
         };
     }
 
-    /// <summary>Checks a request body against the model and the allowlist; returns nothing, throws on the first refusal.</summary>
+    /// <summary>Checks a request body against the model and the allowlist; returns its parsed query filter, if present, or throws on the first refusal.</summary>
     /// <param name="body">A <c>read</c> body (get, query, load, refresh), a <c>scalar</c> body or a change set; other bodies pass unchanged.</param>
     /// <exception cref="RemoteError">An entity is not exposed (SPO1215, 403); a context-value node (SPO1219, 403); a leading-wildcard match (SPO1220, 400);
     /// a path that cannot be walked (SPO1221, 400); a count, cursor, literal or collection nesting past its limit (SPO1210, 400).</exception>
     /// <exception cref="SpoWireException">A malformed shape, or a name or number the model does not have (SPO1200).</exception>
-    public void Check(object body)
+    public SpoFilter? Check(object body)
     {
         ArgumentNullException.ThrowIfNull(body);
         switch (body)
@@ -117,11 +117,9 @@ internal sealed class PathCheck
                 RequireRead(get.Entity);
                 break;
             case SpoRemoteQueryRead read:
-                Query(read.Query, scalar: false);
-                break;
+                return Query(read.Query, scalar: false);
             case SpoRemoteScalar scalar:
-                Query(scalar.Query, scalar: true);
-                break;
+                return Query(scalar.Query, scalar: true);
             case SpoRemoteLoad load:
                 Load(load);
                 break;
@@ -135,9 +133,10 @@ internal sealed class PathCheck
                 Changes(set);
                 break;
         }
+        return null;
     }
 
-    /// <summary>Walks <paramref name="filter"/> as <see cref="Check"/> does, then reads it into the filter the server runs.</summary>
+    /// <summary>Walks <paramref name="filter"/> against the allowlist and limits, then reads it into the filter the server runs.</summary>
     /// <param name="entity">The entity id of the queried class.</param>
     /// <param name="filter">The versioned filter JSON of the request.</param>
     /// <returns>The filter over the entity's CLR class, without context values.</returns>
@@ -245,7 +244,7 @@ internal sealed class PathCheck
 
     // ---- Reads ----
 
-    private void Query(SpoRemoteQuery query, bool scalar)
+    private SpoFilter? Query(SpoRemoteQuery query, bool scalar)
     {
         var metadata = RequireRead(query.Entity);
         if (!Enum.IsDefined(query.Terminal))
@@ -305,8 +304,7 @@ internal sealed class PathCheck
         }
         if (query.TerminalPath is { } terminalPath)
             AggregatePath(metadata, terminalPath, query.Terminal);
-        if (query.Filter is { } filter)
-            Filter(metadata, filter);
+        return query.Filter is { } filter ? ParseFilter(query.Entity, filter) : null;
     }
 
     // A keyset page (ToPageAfter, D-171 (3)) is a list read with a page size and nothing that cuts or reshapes the rows; the cursor is the server's own text.

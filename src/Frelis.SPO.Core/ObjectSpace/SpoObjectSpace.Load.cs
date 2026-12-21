@@ -71,7 +71,7 @@ internal sealed partial class SpoObjectSpace
             }
             // Loading again replaces what was loaded; a query's IncludeDeleted() has no counterpart here, so deleted children stay hidden.
             var target = InfoFor(association.TargetClrType);
-            var loaded = await LoadAssociationAsync(async, info, association, target, parents, false, ct);
+            var loaded = await LoadAssociationAsync(async, info, association, target, parents, false, ct, auditRead: true);
             // D-180: what Load read is filled like any loaded object (not in strict mode: Load fills only what it names).
             if (loaded.Count > 0 && Fills(target))
                 await FillAtLoadAsync(async, loaded, ct);

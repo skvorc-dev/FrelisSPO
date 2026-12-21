@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Frelis.SPO.Core" />
+    <InternalsVisibleTo Include="Frelis.SPO.Hosting" />
     <InternalsVisibleTo Include="Frelis.SPO.Tooling" />
     <InternalsVisibleTo Include="Frelis.SPO.Security" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Unit" />
@@ -21,6 +22,7 @@
     <InternalsVisibleTo Include="Frelis.SPO.MiddleTier.Client" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources/RuntimeMessageKeys.txt" LogicalName="Frelis.SPO.Abstractions.Resources.RuntimeMessageKeys.txt" />
     <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>

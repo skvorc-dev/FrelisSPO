@@ -133,7 +133,7 @@ internal static partial class SqliteTenantSwitch
         foreach (var target in targets)
         {
             if (target.Sequence is { } sequence)
-                RestoreSequence(connection, transaction, target.Name, sequence);
+                RestoreSequence(connection, transaction, target.Name, sequence, scripting ? write : null);
         }
         foreach (var target in targets)
             foreach (var (name, sql) in target.Indexes)
@@ -157,8 +157,17 @@ internal static partial class SqliteTenantSwitch
         }
     }
 
-    private static void RestoreSequence(SqliteConnection connection, SqliteTransaction transaction, string table, long sequence)
+    private static void RestoreSequence(SqliteConnection connection, SqliteTransaction transaction, string table, long sequence, Action<string>? script)
     {
+        if (script is not null)
+        {
+            // A script connection is read-only, so the restoration is part of the script; the high-water value stays max(seq, saved).
+            var name = "'" + table.Replace("'", "''", StringComparison.Ordinal) + "'";
+            var value = sequence.ToString(CultureInfo.InvariantCulture);
+            script($"UPDATE sqlite_sequence SET seq = max(seq, {value}) WHERE name = {name}");
+            script($"INSERT INTO sqlite_sequence (name, seq) SELECT {name}, {value} WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = {name})");
+            return;
+        }
         using var update = Command(connection, transaction, "UPDATE sqlite_sequence SET seq = max(seq, $seq) WHERE name = $t", table);
         update.Parameters.AddWithValue("$seq", sequence);
         if (update.ExecuteNonQuery() != 0)

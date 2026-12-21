@@ -326,11 +326,12 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
 
         public Frelis.SPO.Core.Data.SpoRowTable BindRows(SchemaTable table, IReadOnlyList<int> columnSlots) => Rows.BindRows(table, columnSlots);
 
-        public ValueTask ReadRowAsync(bool async, Frelis.SPO.Core.Data.SpoRowTable rows, SpoKeyValue key, Action<Frelis.SPO.Abstractions.Data.ISpoRowReader> onRow,
-            CancellationToken cancellationToken, Frelis.SPO.Core.Sql.StatementCacheEntry? cached = null, SchemaTable? keyed = null)
+        public ValueTask<TResult?> ReadRowAsync<TState, TResult>(bool async, Frelis.SPO.Core.Data.SpoRowTable rows, SpoKeyValue key, TState state,
+            Func<TState, Frelis.SPO.Abstractions.Data.ISpoRowReader, TResult> read, CancellationToken cancellationToken,
+            Frelis.SPO.Core.Sql.StatementCacheEntry? cached = null, SchemaTable? keyed = null)
         {
             OnRead?.Invoke();
-            return Rows.ReadRowAsync(async, rows, key, onRow, cancellationToken, cached, keyed);
+            return Rows.ReadRowAsync(async, rows, key, state, read, cancellationToken, cached, keyed);
         }
 
         public Frelis.SPO.Core.Sql.StatementCacheEntry RenderReadByKey(Frelis.SPO.Core.Data.SpoRowTable rows, SpoKeyValue key, SchemaTable? keyed = null) =>

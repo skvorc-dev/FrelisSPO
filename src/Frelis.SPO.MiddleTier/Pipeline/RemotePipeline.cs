@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization.Metadata;
@@ -214,7 +213,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             body = new ActionCall(named, named.Read(bytes));
         }
         allowlist.RequireNamed(body);
-        check.Check(body);
+        var filter = check.Check(body);
         var hash = route is RemoteRoute.Commit or RemoteRoute.Action ? ReplayHash(bytes, companies) : null;
         // Card P1.F26.45: the items come after every check, so a refused request never runs the application's function. The outcome route without a
         // company in company mode reads no row and is the way to settle a lost commit, so it does not depend on the function.
@@ -226,7 +225,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             if (items.Count > 0)
                 context = WithItems(context, identity, companies, items);
         }
-        return new RemoteRequest(http, route, action, requestId, identity, context, companies, body, hash, shared, outcomeStatusOnly);
+        return new RemoteRequest(http, route, action, requestId, identity, context, companies, body, hash, shared, outcomeStatusOnly, filter);
     }
 
     // The function runs in a scope of its own, whose ObjectSpace has the caller's context without items: what it resolves there can never become
@@ -403,17 +402,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
     // The body is read with its bound even without a Content-Length (chunked), so a large body never fills memory.
     private static async Task<byte[]> ReadBoundedAsync(Stream body, long max, CancellationToken cancellationToken)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        while (true)
-        {
-            var memory = buffer.GetMemory(16 * 1024);
-            var read = await body.ReadAsync(memory, cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-                return buffer.WrittenSpan.ToArray();
-            buffer.Advance(read);
-            if (buffer.WrittenCount > max)
-                throw RemoteError.Limit(StatusCodes.Status413PayloadTooLarge, nameof(SpoMiddleTierOptions.MaxBodyBytes));
-        }
+        return await BoundedWireBody.ReadAsync(body, true, max, cancellationToken).ConfigureAwait(false)
+            ?? throw RemoteError.Limit(StatusCodes.Status413PayloadTooLarge, nameof(SpoMiddleTierOptions.MaxBodyBytes));
     }
 
     private static async Task WriteErrorAsync(HttpContext http, int status, SpoWireError envelope)

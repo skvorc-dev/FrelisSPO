@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Sql;
 
@@ -97,6 +98,24 @@ internal static class AuditTables
             || tableName.EndsWith(ReadKeyName, StringComparison.Ordinal))
             return AuditTableKind.AppendOnly;
         return AuditTableKind.None;
+    }
+
+    /// <summary>Compares a stored, whole-microsecond audit time against an arbitrary UTC clock boundary without rounding rows in or out.</summary>
+    internal static SpoComparisonPredicate OccurredAtBoundary(SpoComparisonOperator operation, DateTime utc)
+    {
+        var remainder = utc.Ticks % TimeSpan.TicksPerMicrosecond;
+        var ticks = utc.Ticks - remainder;
+        // Greater-than and less-than-or-equal use the floor; greater-than-or-equal and less-than use the ceiling.
+        if (remainder != 0 && operation is SpoComparisonOperator.GreaterThanOrEqual or SpoComparisonOperator.LessThan)
+        {
+            if (ticks <= DateTime.MaxValue.Ticks - TimeSpan.TicksPerMicrosecond)
+                ticks += TimeSpan.TicksPerMicrosecond;
+            else
+                // At the last representable microsecond, change the inclusive/strict operator instead of overflowing.
+                operation = operation == SpoComparisonOperator.GreaterThanOrEqual
+                    ? SpoComparisonOperator.GreaterThan : SpoComparisonOperator.LessThanOrEqual;
+        }
+        return new SpoComparisonPredicate(OccurredAt, operation, new DateTime(ticks, DateTimeKind.Utc));
     }
 
     public static SchemaTable AuditTable(string? prefix, SpoStorageFormats formats, int maxId, bool tenantMode, bool companyMode)

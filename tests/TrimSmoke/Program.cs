@@ -28,6 +28,7 @@ internal static class Program
             throw new InvalidOperationException("The smoke database path must be unused.");
 
         await CheckPostgreSqlProviderAsync();
+        await SecuritySmoke.RunAsync(file + ".security");
 
         var connection = new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString();
         (Guid Order, Guid Envelope) keys;

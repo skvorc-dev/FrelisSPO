@@ -40,20 +40,20 @@ internal sealed partial class SpoObjectSpace
     /// The targets of one call form one load group (card P1.F5c.4b), so their own lazy loads batch too.
     /// </summary>
     private async Task<List<object>> LoadAssociationAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo declaredTarget, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool cacheRender = false)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo declaredTarget, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool cacheRender = false, bool auditRead = false)
     {
         if (owners.Count == 0)
             return [];
         var target = KeyedLoad.RowType(declaredTarget);
         var loaded = association.Kind == AssociationKind.Reference
-            ? await LoadReferenceTargetsAsync(async, ownerInfo, association, target, owners, ct, cacheRender)
-            : await LoadCollectionItemsAsync(async, ownerInfo, association, target, owners, includeDeleted, ct, cacheRender);
+            ? await LoadReferenceTargetsAsync(async, ownerInfo, association, target, owners, ct, cacheRender, auditRead)
+            : await LoadCollectionItemsAsync(async, ownerInfo, association, target, owners, includeDeleted, ct, cacheRender, auditRead);
         NoteIncluded(loaded); // D-180: the objects an include tree loads are filled after it
         return loaded;
     }
 
     private async Task<List<object>> LoadReferenceTargetsAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, CancellationToken ct, bool cacheRender)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, CancellationToken ct, bool cacheRender, bool auditRead)
     {
         // The key each owner's reference holds in memory, through the generated delegate of the reference's field; null when it is empty.
         var number = association.ForeignKeyFieldNumbers[0];
@@ -71,6 +71,8 @@ internal sealed partial class SpoObjectSpace
         if (target.Metadata.Hierarchy is { } hierarchy && found.Count < keys.Count
             && keys.Where(k => !found.ContainsKey(k) && !(map.TryGetValue((target.Identity, new SpoKeyValue(k)), out var known) && known.IsNew)).ToList() is { Count: > 0 } missing)
             await RefuseMistypedTargetsAsync(async, ownerInfo, association, target, hierarchy, missing, ct);
+        if (auditRead && AuditsReads(target) && found.Count > 0)
+            await RecordEntityListReadAuditAsync(async, target, "load", null, found.Values.ToList(), ct);
         if (group is null && grouped && readOnlyRows is null)
             foreach (var alone in found.Values)
                 Ungroup(TrackedOf((SPOLiteObject)alone));
@@ -111,11 +113,11 @@ internal sealed partial class SpoObjectSpace
     }
 
     private async Task<List<object>> LoadCollectionItemsAsync(
-        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool cacheRender)
+        bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, IReadOnlyList<object> owners, bool includeDeleted, CancellationToken ct, bool cacheRender, bool auditRead)
     {
         // A collection whose other end is a collection (many-to-many) loads through its link table.
         if (association.ForeignKeyFieldNumbers.Count == 0)
-            return await LoadLinkedItemsAsync(async, ownerInfo, association, target, owners, includeDeleted, ct);
+            return await LoadLinkedItemsAsync(async, ownerInfo, association, target, owners, includeDeleted, ct, auditRead);
         var wantedKeys = owners.Select(o => ownerInfo.KeyOf(o).ValueAt(0)).Distinct().ToList();
         // A nested ObjectSpace takes the collection of an owner its parent holds loaded from there, with no statement (card P1.F5b.7).
         var answered = CollectionsFromParent(ownerInfo, association, owners, includeDeleted);
@@ -128,6 +130,9 @@ internal sealed partial class SpoObjectSpace
         var rows = ownerKeys.Count == 0
             ? []
             : await ReadByKeysAsync(async, target, column, ownerKeys, hideDeleted: !includeDeleted, ct, loaded, ownerInfo, association, cacheRender: cacheRender);
+        // The rows read from the database are distinct from objects added or copied from an ancestor in memory.
+        if (auditRead && AuditsReads(target) && rows.Count > 0)
+            await RecordEntityListReadAuditAsync(async, target, "load", null, rows.OfType<object>().ToList(), ct);
 
         // Membership is decided by the key each child's reference holds in memory, not by the row: a child that was moved to another
         // owner and not yet committed appears only under its new owner. Row order (primary key) first, then the children the rows did

@@ -19,7 +19,7 @@ internal sealed record RegistryField(string Name, int? Number, LocationInfo Loca
 
 internal sealed record RegistryFinding(DiagnosticDescriptor Descriptor, IdRecord Record, LocationInfo? Location, LocationInfo? FieldLocation = null)
 {
-    public Diagnostic ToDiagnostic(string path, string assembly, DiagnosticSeverity severity)
+    public Diagnostic ToDiagnostic(string path, string assembly, DiagnosticSeverity severity, LocalizableString? advice)
     {
         var properties = ImmutableDictionary<string, string?>.Empty.Add("registryPath", path).Add("assembly", assembly);
         string subject, value;
@@ -40,8 +40,9 @@ internal sealed record RegistryFinding(DiagnosticDescriptor Descriptor, IdRecord
         {
             throw new InvalidOperationException("Unknown registry record.");
         }
+        object?[] args = advice is null ? [subject, value, assembly] : [subject, value, assembly, advice];
         return Diagnostic.Create(Descriptor, Location?.ToLocation() ?? Microsoft.CodeAnalysis.Location.Create(path, default, default),
-            severity, FieldLocation is { } fieldLocation ? [fieldLocation.ToLocation()] : null, properties, subject, value, assembly);
+            severity, FieldLocation is { } fieldLocation ? [fieldLocation.ToLocation()] : null, properties, args);
     }
 }
 

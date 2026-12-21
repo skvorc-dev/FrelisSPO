@@ -29,6 +29,22 @@ public sealed class SqlServerMigrationRendererTests
         return [.. new Ops(up).GetOperations().SelectMany(renderer.RenderForeignKeys)];
     }
 
+    [Fact]
+    public void ScriptedOperationsThatDeclareVariablesRunInTheirOwnBatches()
+    {
+        var statements = Render(m =>
+        {
+            m.CreateUniqueIndex("t", "ux_t_a", ["a"]);
+            m.CreateUniqueIndex("t", "ux_t_b", ["b"]);
+        });
+        Assert.Equal(2, statements.Count);
+        Assert.All(statements, statement => Assert.True(SqlServerMigrationRunner.NeedsOwnBatch(statement)));
+        var sql = SqlServerMigrationRunner.ScriptSql(new SqlServerDialect("dbo"));
+        Assert.All(statements, statement =>
+            Assert.StartsWith("EXEC sys.sp_executesql N'DECLARE @spo_filter", sql.DataStatement(statement), StringComparison.Ordinal));
+        Assert.False(SqlServerMigrationRunner.NeedsOwnBatch("ALTER TABLE [t] ADD [x] int"));
+    }
+
     [Theory]
     [InlineData(null, false, "nvarchar(450)")]
     [InlineData("TenantId", false, "nvarchar(442)")]

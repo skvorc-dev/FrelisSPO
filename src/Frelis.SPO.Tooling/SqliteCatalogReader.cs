@@ -61,15 +61,21 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
             foreach (var group in references.GroupBy(static edge => edge.Id))
             {
                 var reference = group.First();
+                // The pragma reports the target as written in the REFERENCES clause; SQLite resolves it without regard to case, the
+                // scaffolder compares it exactly, so it is given here in the spelling of the catalog.
+                var targetTable = await CatalogNameAsync(reference.TargetTable).ConfigureAwait(false);
                 var targets = group.Select(static edge => edge.TargetColumn).ToArray();
                 if (targets.All(static name => name is null))
                 {
-                    var implicitKey = PrimaryKey(await ColumnsAsync(reference.TargetTable).ConfigureAwait(false)).ToArray();
+                    var implicitKey = PrimaryKey(await ColumnsAsync(targetTable).ConfigureAwait(false)).ToArray();
                     if (implicitKey.Length == targets.Length)
                         targets = implicitKey;
                 }
+                var targetColumns = await ColumnsAsync(targetTable).ConfigureAwait(false);
+                targets = targets.Select(target => target is null ? null
+                    : targetColumns.FirstOrDefault(column => string.Equals(column.Name, target, StringComparison.OrdinalIgnoreCase))?.Name ?? target).ToArray();
                 foreignKeys.Add(new CatalogForeignKey(null, group.Select(static edge => edge.Column).ToArray(),
-                    "main", reference.TargetTable, targets, reference.OnUpdate, reference.OnDelete));
+                    "main", targetTable, targets, reference.OnUpdate, reference.OnDelete));
             }
 
             tables.Add(new CatalogTable("main", item.Name, CatalogRead.WithoutPrefix(item.Name, options.TablePrefix),
@@ -78,6 +84,13 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
         }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new CatalogModel(tables, views);
+
+        async Task<string> CatalogNameAsync(string name)
+        {
+            var found = await CatalogRead.QueryAsync(sqlite, transaction, "SELECT name FROM main.sqlite_schema WHERE type = 'table' AND name = @name COLLATE NOCASE ORDER BY name",
+                command => CatalogRead.Parameter(command, "name", name), static row => row.GetString(0), cancellationToken).ConfigureAwait(false);
+            return found.Contains(name, StringComparer.Ordinal) ? name : found.FirstOrDefault() ?? name;
+        }
 
         async Task<List<Column>> ColumnsAsync(string name)
         {

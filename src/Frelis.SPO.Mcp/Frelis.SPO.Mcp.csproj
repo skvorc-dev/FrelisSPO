@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>frelis-spo-mcp</ToolCommandName>
+    <Description>Local Model Context Protocol standard-stream tool for the Frelis SPO documentation.</Description>
+    <PackageTags>orm;mcp;dotnet-tool</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <Compile Include="../Frelis.SPO.CodeFixes/Guid7.cs" Link="Model/Registry/Guid7.cs" />
+    <Compile Include="../Frelis.SPO.Generators/EquatableArray.cs" Link="Model/Registry/EquatableArray.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/FieldNumberPolicy.cs" Link="Model/Registry/FieldNumberPolicy.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRecord.cs" Link="Model/Registry/IdRecord.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistry.cs" Link="Model/Registry/IdRegistry.cs" />
+    <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistryReader.cs" Link="Model/Registry/IdRegistryReader.cs" />
+    <None Update="README.md" Pack="true" PackagePath="\" />
+    <EmbeddedResource Include="../../site/**/*.md" LogicalName="McpDocs/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

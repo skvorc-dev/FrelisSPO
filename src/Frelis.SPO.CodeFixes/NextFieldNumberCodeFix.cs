@@ -18,12 +18,16 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
 {
     public NextFieldNumberCodeFix() { }
 
-    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ["CS7036", "SPO0004", "SPO0080", "SPO0195"];
+    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ["CS7036", "SPO0004", "SPO0011", "SPO0052", "SPO0080", "SPO0085", "SPO0087", "SPO0195"];
 
     public override FixAllProvider GetFixAllProvider() => FieldNumberFixAllProvider.Instance;
 
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
+        if (context.Diagnostics.FirstOrDefault(static diagnostic => diagnostic.Id == "SPO0087"
+            && diagnostic.Properties.ContainsKey("valueMemberNumber")) is { } member)
+            await RegisterValueMemberFixAsync(context, member).ConfigureAwait(false);
+
         var edits = new List<FieldNumberSite>();
         foreach (var diagnostic in context.Diagnostics)
             if (await FindSiteAsync(context.Document.Project, diagnostic, context.CancellationToken).ConfigureAwait(false) is { } site)
@@ -38,8 +42,36 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
             ct => ApplyAsync(context.Document.Project.Solution, edits, ct), nameof(NextFieldNumberCodeFix)), context.Diagnostics);
     }
 
+    private static async Task RegisterValueMemberFixAsync(CodeFixContext context, Diagnostic diagnostic)
+    {
+        var document = context.Document;
+        var cancellation = context.CancellationToken;
+        if (!int.TryParse(diagnostic.Properties["valueMemberNumber"], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            || await document.GetSyntaxRootAsync(cancellation).ConfigureAwait(false) is not { } root
+            || await document.GetSemanticModelAsync(cancellation).ConfigureAwait(false) is not { } model)
+            return;
+
+        var declaration = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent?.AncestorsAndSelf()
+            .FirstOrDefault(static node => node is ParameterSyntax or PropertyDeclarationSyntax);
+        var lists = declaration switch
+        {
+            ParameterSyntax parameter => parameter.AttributeLists,
+            PropertyDeclarationSyntax property => property.AttributeLists,
+            _ => default,
+        };
+        var attribute = lists.SelectMany(static list => list.Attributes).FirstOrDefault(candidate =>
+            model.GetTypeInfo(candidate, cancellation).Type?.ToDisplayString() == SpoMetadataGenerator.FieldAttribute);
+        if (attribute is null || NumberArgument(attribute) is null)
+            return;
+        var updated = ChangeNumber(attribute, number);
+        context.RegisterCodeFix(CodeAction.Create(CodeFixMessages.Get("NextFieldNumber"),
+            _ => Task.FromResult(document.WithSyntaxRoot(root.ReplaceNode(attribute, updated))), nameof(NextFieldNumberCodeFix)), diagnostic);
+    }
+
     internal static async Task<FieldNumberSite?> FindSiteAsync(Project project, Diagnostic diagnostic, CancellationToken ct)
     {
+        if (diagnostic.Id == "SPO0087")
+            return null;
         var location = diagnostic.Location;
         if (diagnostic.Id == "SPO0195")
         {
@@ -50,10 +82,23 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
         var path = location.GetLineSpan().Path;
         var document = location.SourceTree is { } tree ? project.GetDocument(tree)
             : project.Documents.FirstOrDefault(candidate => candidate.FilePath == path);
-        return document is null ? null : await FindSiteAsync(document, location.SourceSpan, diagnostic.Id == "CS7036", ct).ConfigureAwait(false);
+        if (document is null)
+            return null;
+        var site = await FindSiteAsync(document, location.SourceSpan, diagnostic.Id == "CS7036", diagnostic.Id == "SPO0052", ct).ConfigureAwait(false);
+        if (site is { AddAttribute: true, Path: { } file })
+            foreach (var id in project.Solution.GetDocumentIdsWithFilePath(file))
+                if (id != document.Id && project.Solution.GetDocument(id) is { } linked
+                    && await HasActiveAttributeListAsync(linked, site.Span, ct).ConfigureAwait(false)
+                    && await FindSiteAsync(linked, site.Span, missingNumber: false, addAttribute: true, ct).ConfigureAwait(false) is null)
+                    return null;
+        return site;
     }
 
-    private static async Task<FieldNumberSite?> FindSiteAsync(Document document, TextSpan span, bool missingNumber, CancellationToken ct)
+    private static async Task<bool> HasActiveAttributeListAsync(Document document, TextSpan span, CancellationToken ct) =>
+        await document.GetSyntaxRootAsync(ct).ConfigureAwait(false) is { } root && root.FullSpan.Contains(span)
+        && root.FindNode(span, getInnermostNodeForTie: true) is AttributeListSyntax list && list.Span == span;
+
+    private static async Task<FieldNumberSite?> FindSiteAsync(Document document, TextSpan span, bool missingNumber, bool addAttribute, CancellationToken ct)
     {
         if (await document.GetSyntaxRootAsync(ct).ConfigureAwait(false) is not { } root
             || await document.GetSemanticModelAsync(ct).ConfigureAwait(false) is not { } model || !root.FullSpan.Contains(span))
@@ -64,9 +109,16 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
             return null;
         var attribute = declaration.AttributeLists.SelectMany(static list => list.Attributes).FirstOrDefault(candidate =>
             model.GetTypeInfo(candidate, ct).Type?.ToDisplayString() == SpoMetadataGenerator.FieldAttribute);
+        if (addAttribute)
+        {
+            var association = declaration.AttributeLists.FirstOrDefault(list => list.Attributes.Any(candidate =>
+                model.GetTypeInfo(candidate, ct).Type?.ToDisplayString() == "Frelis.SPO.Abstractions.Metadata.SpoAssociationAttribute"));
+            return attribute is null && association is not null
+                ? new(document.Id, document.FilePath, association.Span, property, AddAttribute: true) : null;
+        }
         if (attribute is null || (missingNumber && (!attribute.Span.IntersectsWith(span) || NumberArgument(attribute) is not null)))
             return null;
-        return new(document.Id, document.FilePath, attribute.Span, property);
+        return new(document.Id, document.FilePath, attribute.Span, property, AddAttribute: false);
     }
 
     internal static async Task<Solution> ApplyAsync(Solution solution, IReadOnlyList<FieldNumberSite> sites, CancellationToken ct)
@@ -93,9 +145,14 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
             {
                 if (solution.GetDocument(id) is not { } document || !original.ContentEquals(await document.GetTextAsync(ct).ConfigureAwait(false)))
                     return solution;
-                var linked = id == site.Document ? site : await FindSiteAsync(document, site.Span, missingNumber: false, ct).ConfigureAwait(false);
+                var linked = id == site.Document ? site : await FindSiteAsync(document, site.Span, missingNumber: false, site.AddAttribute, ct).ConfigureAwait(false);
                 if (linked is null || linked.Span != site.Span)
-                    continue; // An inactive conditional branch has the shared text but no field or registry entry in this project.
+                {
+                    // A conditional field attribute can already exist in another linked project. Do not insert a second one there.
+                    if (site.AddAttribute && await HasActiveAttributeListAsync(document, site.Span, ct).ConfigureAwait(false))
+                        return solution;
+                    continue; // The declaration is inactive in this project.
+                }
                 var target = await PrepareSiteAsync(document.Project, linked, existing, registries, ct).ConfigureAwait(false);
                 if (target is null)
                     return solution;
@@ -104,10 +161,8 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
             }
             if (targets.Count == 0)
                 return solution;
-            var number = targets.Max(static target => target.Minimum);
-            while (number < SpoMetadataGenerator.ReservedFieldNumbers && unavailable.Contains(number))
-                number++;
-            if (number == SpoMetadataGenerator.ReservedFieldNumbers || !targets.All(target => RecordField(target, number, date)))
+            var minimum = targets.Max(static target => target.Minimum);
+            if (FieldNumberScope.Next(minimum, unavailable) is not { } number || !targets.All(target => RecordField(target, number, date)))
                 return solution;
             assigned.Add(number);
             allocations.Add((site, number, links));
@@ -123,6 +178,12 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
             var replacements = new List<TextChange>();
             foreach (var (site, number, _) in group)
             {
+                if (site.AddAttribute)
+                {
+                    var argument = number.ToString(CultureInfo.InvariantCulture);
+                    replacements.Add(new(new TextSpan(site.Span.Start, 0), $"[global::{SpoMetadataGenerator.FieldAttribute}({argument})] "));
+                    continue;
+                }
                 if (solution.GetDocument(site.Document) is not { } source || await source.GetSyntaxRootAsync(ct).ConfigureAwait(false) is not { } root
                     || root.FindNode(site.Span, getInnermostNodeForTie: true).FirstAncestorOrSelf<AttributeSyntax>() is not { } attribute
                     || attribute.Span != site.Span)
@@ -155,35 +216,13 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
         }
 
         var owner = site.Property.ContainingType;
-        var hierarchy = HierarchyOf(owner);
-        var fields = existing.Where(type => HierarchyOf(type).Key == hierarchy.Key || HasAncestor(type, owner))
-            .SelectMany(static type => BaseChain(type)).Concat(BaseChain(owner))
-            .SelectMany(static type => type.GetMembers().OfType<IPropertySymbol>())
-            .Where(static property => !property.IsStatic && !property.IsIndexer)
-            .Select(static property => (Property: property, Number: DeclaredNumber(property)))
-            .Where(static field => field.Number.HasValue).ToArray();
-        var numbers = new HashSet<int>(fields.Select(static field => field.Number.GetValueOrDefault()));
-        var liveOthers = new HashSet<int>(fields.Where(field => !SameField(field.Property, site.Property))
-            .Select(static field => field.Number.GetValueOrDefault()));
-        RegistryDeclaration? declaration = null;
-        if (change is not null)
-        {
-            if (SpoMetadataGenerator.DescribeRegistryDeclaration(owner, ct) is not { Id: not null } described)
-                return null; // The registry needs an identity for the field's owner.
-            declaration = described;
-            var scopeNames = new HashSet<string>(StringComparer.Ordinal) { hierarchy.Key.Name };
-            if (RegistryIdOf(hierarchy.Symbol) is { } rootId)
-                foreach (var old in change.Records.OfType<EntityIdRecord>())
-                    if (old.Assembly == hierarchy.Key.Assembly && SameId(old.Id, rootId))
-                        scopeNames.Add(old.Class);
-            // Retired numbers of a shared base stay reserved in every entity derived from it.
-            foreach (var parent in BaseChain(owner).Skip(1).Where(SpoMetadataGenerator.IsBaseClassType))
-                scopeNames.Add(TypeName(SpoMetadataGenerator.RegistryRootOf(parent, sharedBase: true).OriginalDefinition));
-            numbers.UnionWith(change.Records.OfType<FieldIdRecord>().Where(record => scopeNames.Contains(record.Root)).Select(static field => field.Number));
-        }
-        var minimum = BaseChain(owner).Skip(1).Any(parent => SpoMetadataGenerator.IsPersistentParent(parent)
-            && SpoMetadataGenerator.IsFrankenSpoOwned(parent, owner)) ? SpoMetadataGenerator.FirstExtensionFieldNumber : 1;
-        return new(site.Property, change, declaration, minimum, numbers, liveOthers);
+        var compilation = await project.GetCompilationAsync(ct).ConfigureAwait(false);
+        var types = compilation is null ? existing : existing.Concat(FieldNumberScope.KnownTypes(compilation, owner, ct));
+        var scope = FieldNumberScope.Of(site.Property, types, change?.Records ?? []);
+        var declaration = change is null ? null : SpoMetadataGenerator.DescribeRegistryDeclaration(owner, ct);
+        // The registry needs an identity for the field's owner.
+        return change is not null && declaration?.Id is null ? null
+            : new(site.Property, change, declaration, scope.Minimum, scope.Numbers, scope.LiveOthers);
     }
 
     private static bool RecordField(PreparedSite target, int number, string date)
@@ -191,7 +230,7 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
         if (target.Registry is not { } change || target.Declaration is not { Id: { } id } declaration)
             return true;
         var ownerAssembly = target.Property.ContainingAssembly.Name;
-        var matchingIds = change.Records.OfType<EntityIdRecord>().Where(entity => SameId(entity.Id, id)).ToArray();
+        var matchingIds = change.Records.OfType<EntityIdRecord>().Where(entity => FieldNumberScope.SameId(entity.Id, id)).ToArray();
         if (matchingIds.Length == 0)
             change.Records.Add(new EntityIdRecord(id, declaration.Name, ownerAssembly, IdRecordStatus.Active, date));
         else if (!matchingIds.Any(entity => entity.Assembly == ownerAssembly && entity.Status == IdRecordStatus.Active))
@@ -221,35 +260,6 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
         return types;
     }
 
-    private static ((string Assembly, string Name) Key, INamedTypeSymbol Symbol) HierarchyOf(INamedTypeSymbol owner)
-    {
-        var root = SpoMetadataGenerator.RegistryRootOf(owner, SpoMetadataGenerator.IsBaseClassType(owner)).OriginalDefinition;
-        return ((root.ContainingAssembly.Name, TypeName(root)), root);
-    }
-
-    private static string TypeName(INamedTypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-
-    private static bool HasAncestor(INamedTypeSymbol type, INamedTypeSymbol owner) => BaseChain(type).Skip(1).Any(parent =>
-        parent.ContainingAssembly.Name == owner.ContainingAssembly.Name && TypeName(parent.OriginalDefinition) == TypeName(owner.OriginalDefinition));
-
-    private static IEnumerable<INamedTypeSymbol> BaseChain(INamedTypeSymbol owner)
-    {
-        for (INamedTypeSymbol? type = owner; type is not null; type = type.BaseType)
-            yield return type;
-    }
-
-    private static string? RegistryIdOf(INamedTypeSymbol root) => SpoMetadataGenerator.IsBaseClassType(root) ? "clr:" + TypeName(root)
-        : root.GetAttributes().FirstOrDefault(static attribute => attribute.AttributeClass?.ToDisplayString() == "Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute")
-            ?.ConstructorArguments.FirstOrDefault().Value as string;
-
-    private static int? DeclaredNumber(IPropertySymbol property) => property.GetAttributes().FirstOrDefault(static field =>
-        field.AttributeClass?.ToDisplayString() == SpoMetadataGenerator.FieldAttribute)?.ConstructorArguments.FirstOrDefault().Value as int?;
-
-    private static bool SameField(IPropertySymbol left, IPropertySymbol right) => left.Name == right.Name
-        && left.ContainingAssembly.Name == right.ContainingAssembly.Name && TypeName(left.ContainingType.OriginalDefinition) == TypeName(right.ContainingType.OriginalDefinition);
-
-    private static bool SameId(string left, string right) => left == right || Guid.TryParse(left, out var a) && Guid.TryParse(right, out var b) && a == b;
-
     private static AttributeArgumentSyntax? NumberArgument(AttributeSyntax attribute) => attribute.ArgumentList?.Arguments
         .FirstOrDefault(static argument => argument.NameEquals is null && (argument.NameColon is null || argument.NameColon.Name.Identifier.ValueText == "number"));
 
@@ -268,4 +278,4 @@ internal sealed class NextFieldNumberCodeFix : CodeFixProvider
         HashSet<int> Numbers, HashSet<int> LiveOthers);
 }
 
-internal sealed record FieldNumberSite(DocumentId Document, string? Path, TextSpan Span, IPropertySymbol Property);
+internal sealed record FieldNumberSite(DocumentId Document, string? Path, TextSpan Span, IPropertySymbol Property, bool AddAttribute);

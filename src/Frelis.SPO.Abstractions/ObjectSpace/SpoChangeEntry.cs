@@ -34,6 +34,17 @@ public sealed class SpoChangeEntry
     /// <summary>What the commit does to the object.</summary>
     public SpoWriteOperation Operation { get; private set; }
 
+    /// <summary>The company the row is written to: the target company, which is the new owner's company when an update moves a child to another owner.</summary>
+    /// <remarks>
+    /// Null outside company mode, for a class without a company, and for a system ObjectSpace. It is the value the security package's own write gate receives, so a public
+    /// gate can decide on the same company without reading the row again. It never names a company the caller may not use: it is what the commit would write.
+    /// </remarks>
+    public Guid? CompanyId { get; private set; }
+
+    /// <summary>The company the row belongs to before the commit, for an update, delete, restore or purge.</summary>
+    /// <remarks>Null for an insert, outside company mode, for a class without a company and for a system ObjectSpace. It differs from <see cref="CompanyId"/> when an update moves the row to another company.</remarks>
+    public Guid? OriginalCompanyId { get; private set; }
+
     /// <summary>The names of the persistent properties that changed since the object was loaded or last committed, in field order.</summary>
     /// <remarks>Read from the change bits; enumerating allocates nothing. For an insert these are the properties set since the object was created.</remarks>
     public SpoChangedPropertyEnumerator ChangedProperties => new(Object, properties, slots);
@@ -50,8 +61,8 @@ public sealed class SpoChangeEntry
 
     /// <summary>The value a persistent property had when the object was loaded or last committed.</summary>
     /// <typeparam name="T">The property type.</typeparam>
-    /// <param name="propertyName">The persistent property, usually <c>nameof(Property)</c>.</param>
-    /// <returns>The value before the first change; the current value when the property did not change.</returns>
+    /// <param name="propertyName">The persistent property, usually <c>nameof(Property)</c>. A reference is named by its navigation property (<c>"User"</c>), not by a key property (<c>"UserId"</c>), which is not a persistent property.</param>
+    /// <returns>The value before the first change; the current value when the property did not change. For a reference, the key of the previous target.</returns>
     /// <exception cref="ArgumentException"><paramref name="propertyName"/> is not a persistent property of the object.</exception>
     /// <exception cref="InvalidCastException"><typeparamref name="T"/> does not match the property type.</exception>
     /// <exception cref="SpoFieldNotGrantedException">The property was loaded without its value because a field access does not grant its read (SPO1169): its original value is unknown, also after the code set it, so a rule on it fails closed.</exception>
@@ -63,8 +74,8 @@ public sealed class SpoChangeEntry
 
     /// <summary>The value a persistent property has now: the value the commit writes.</summary>
     /// <typeparam name="T">The property type.</typeparam>
-    /// <param name="propertyName">The persistent property, usually <c>nameof(Property)</c>.</param>
-    /// <returns>The current value.</returns>
+    /// <param name="propertyName">The persistent property, usually <c>nameof(Property)</c>. A reference is named by its navigation property (<c>"User"</c>), not by a key property (<c>"UserId"</c>), which is not a persistent property.</param>
+    /// <returns>The current value; for a reference, the key of the current target (use the key type as <typeparamref name="T"/>).</returns>
     /// <exception cref="ArgumentException"><paramref name="propertyName"/> is not a persistent property of the object.</exception>
     /// <exception cref="InvalidCastException"><typeparamref name="T"/> does not match the property type.</exception>
     public T Current<T>(string propertyName)
@@ -102,8 +113,19 @@ public sealed class SpoChangeEntry
         entity = target;
         type = metadata;
         Operation = operation;
+        CompanyId = null;
+        OriginalCompanyId = null;
         properties = persistentProperties;
         slots = propertySlots;
+    }
+
+    /// <summary>Sets the company values of the object the entry points at; call after <see cref="Reset"/>.</summary>
+    /// <param name="companyId">The target company, or null.</param>
+    /// <param name="originalCompanyId">The company before the commit, or null.</param>
+    internal void SetCompanies(Guid? companyId, Guid? originalCompanyId)
+    {
+        CompanyId = companyId;
+        OriginalCompanyId = originalCompanyId;
     }
 
     /// <summary>Ends the validity of the entry: behind the last gate call of a commit.</summary>
@@ -111,6 +133,8 @@ public sealed class SpoChangeEntry
     {
         entity = null;
         type = null;
+        CompanyId = null;
+        OriginalCompanyId = null;
         properties = [];
         slots = [];
     }

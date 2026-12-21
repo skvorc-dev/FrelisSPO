@@ -524,4 +524,13 @@
     <value>The migration script cannot be generated because these steps have no script for the configured provider: {0}.</value>
     <comment>Error codes: SPO1646</comment>
   </data>
+  <data name="LocalizationNamedCultureRequired" xml:space="preserve">
+    <value>A named culture is required for application translations.</value>
+  </data>
+  <data name="LocalizationUnknownKey" xml:space="preserve">
+    <value>The translation key is not a Frelis SPO runtime resource key.</value>
+  </data>
+  <data name="LocalizationInvalidFormat" xml:space="preserve">
+    <value>The translation for '{0}' must be nonempty and preserve its format items and error codes.</value>
+  </data>
 </root>

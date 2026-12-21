@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.Hosting.Resources;
 
@@ -49,6 +50,6 @@ internal static class HostingMessages
     private static string Format(string name, params object[] args) => string.Format(CultureInfo.CurrentUICulture, Get(name), args);
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(HostingMessages), name)
         ?? throw new InvalidOperationException($"Missing Hosting resource '{name}'.");
 }

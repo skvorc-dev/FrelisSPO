@@ -1,0 +1,255 @@
+using System.Reflection;
+using System.Text.Json;
+using Frelis.SPO.Mcp.Model;
+
+namespace Frelis.SPO.Mcp;
+
+internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog models, TextReader input, TextWriter output)
+{
+    private const string ModernVersion = "2026-07-28";
+    private const string LegacyVersion = "2025-11-25";
+    private const string MetaPrefix = "io.modelcontextprotocol/";
+    private const string SearchTool = "search_docs";
+    private const string FetchTool = "fetch_doc";
+    private const string ListModelTool = "list_model";
+    private const string NextFieldTool = "next_field_number";
+    private const string NewEntityIdTool = "new_entity_id";
+    private const string ValidateModelTool = "validate_model";
+    private const int MaximumEntityNameLength = 500;
+
+    private static readonly object ServerInfo = new
+    {
+        name = "Frelis.SPO.Mcp",
+        version = typeof(McpServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion.Split('+')[0] ?? "0.1.0",
+    };
+
+    private static readonly object Capabilities = new { tools = new { } };
+
+    private static readonly object[] Tools =
+    [
+        DescribeTool(SearchTool, "Search the embedded Frelis SPO documentation for words or a topic.",
+            "query", "Words to find in the documentation.", DocumentationCatalog.MaximumQueryLength),
+        DescribeTool(FetchTool, "Read an embedded Frelis SPO documentation page returned by search_docs.",
+            "page", "The page ID from search_docs, without a file extension.", DocumentationCatalog.MaximumPageIdLength),
+        DescribeTool(ListModelTool, "List entities, views and fields in the configured FrankenSPO model."),
+        DescribeTool(NextFieldTool, "Suggest an unused field number in the configured model and ID registry.",
+            "entity", "The entity name returned by list_model.", MaximumEntityNameLength),
+        DescribeTool(NewEntityIdTool, "Suggest a new UUIDv7 entity ID.", idempotent: false),
+        DescribeTool(ValidateModelTool, "Validate the configured model with FrankenSPO."),
+    ];
+
+    private bool legacyInitializing;
+    private bool legacyReady;
+
+    internal async Task RunAsync()
+    {
+        while (await input.ReadLineAsync() is { } line)
+        {
+            if (Handle(line) is not { } response)
+                continue;
+            await output.WriteLineAsync(JsonSerializer.Serialize(response));
+            await output.FlushAsync();
+        }
+    }
+
+    private object? Handle(string line)
+    {
+        JsonDocument request;
+        try
+        {
+            request = JsonDocument.Parse(line);
+        }
+        catch (JsonException)
+        {
+            return Error(null, -32700, "Invalid JSON.");
+        }
+
+        using (request)
+        {
+            var root = request.RootElement;
+            var id = Property(root, "id");
+            bool hasId = id.ValueKind != JsonValueKind.Undefined;
+            bool validId = id.ValueKind == JsonValueKind.String || id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out _);
+            var name = StringProperty(root, "method");
+            if (StringProperty(root, "jsonrpc") != "2.0" || string.IsNullOrEmpty(name) || hasId && !validId)
+                return Error(validId ? id.Clone() : null, -32600, "Invalid JSON-RPC request.");
+
+            var parameters = Property(root, "params");
+            if (!hasId)
+            {
+                if (legacyInitializing && name == "notifications/initialized")
+                {
+                    legacyReady = true;
+                    legacyInitializing = false;
+                }
+                return null;
+            }
+
+            var responseId = id.Clone();
+            return parameters.ValueKind is JsonValueKind.Undefined or JsonValueKind.Object
+                ? Dispatch(responseId, name, parameters)
+                : Error(responseId, -32602, "Request parameters must be an object.");
+        }
+    }
+
+    private object Dispatch(JsonElement id, string name, JsonElement parameters)
+    {
+        var meta = Property(parameters, "_meta");
+        var version = Property(meta, MetaPrefix + "protocolVersion");
+        if (name == "server/discover" || version.ValueKind != JsonValueKind.Undefined)
+        {
+            var requestedVersion = version.ValueKind == JsonValueKind.String ? version.GetString() : null;
+            if (requestedVersion != ModernVersion)
+                return Error(id, -32022, "Unsupported protocol version.",
+                    new { supported = new[] { ModernVersion, LegacyVersion }, requested = requestedVersion });
+            if (!IsClientInfo(Property(meta, MetaPrefix + "clientInfo"))
+                || Property(meta, MetaPrefix + "clientCapabilities").ValueKind != JsonValueKind.Object)
+                return Error(id, -32602, "Supply client identity and capabilities in request metadata.");
+            return DispatchTools(id, name, parameters, modern: true);
+        }
+
+        if (name == "initialize")
+            return Initialize(id, parameters);
+
+        if (!legacyReady && name != "ping")
+            return Error(id, -32600, "Initialize the MCP connection before requesting tools.");
+
+        return DispatchTools(id, name, parameters, modern: false);
+    }
+
+    private object Initialize(JsonElement id, JsonElement parameters)
+    {
+        if (legacyInitializing || legacyReady)
+            return Error(id, -32600, "The MCP connection has already been initialized.");
+
+        if (string.IsNullOrEmpty(StringProperty(parameters, "protocolVersion"))
+            || !IsClientInfo(Property(parameters, "clientInfo"))
+            || Property(parameters, "capabilities").ValueKind != JsonValueKind.Object)
+            return Error(id, -32602, "Supply a protocol version, client identity and capabilities.");
+
+        legacyInitializing = true;
+        return Complete(id, modern: false, ("protocolVersion", LegacyVersion), ("capabilities", Capabilities), ("serverInfo", ServerInfo));
+    }
+
+    private object DispatchTools(JsonElement id, string name, JsonElement parameters, bool modern) =>
+        name switch
+        {
+            "ping" => Complete(id, modern),
+            "server/discover" when modern => Complete(id, modern,
+                ("supportedVersions", new[] { ModernVersion }),
+                ("capabilities", Capabilities),
+                ("_meta", new Dictionary<string, object> { [MetaPrefix + "serverInfo"] = ServerInfo })),
+            "tools/list" => Complete(id, modern, ("tools", Tools)),
+            "tools/call" => CallTool(id, parameters, modern),
+            _ => Error(id, -32601, "Method not found."),
+        };
+
+    private object CallTool(JsonElement id, JsonElement parameters, bool modern)
+    {
+        var name = StringProperty(parameters, "name");
+        var arguments = Property(parameters, "arguments");
+        switch (name)
+        {
+            case SearchTool:
+                return ReadArgument(arguments, "query", DocumentationCatalog.MaximumQueryLength) is { } query
+                    ? ToolResult(id, modern, catalog.Search(query))
+                    : Error(id, -32602, $"Supply a nonempty search query of at most {DocumentationCatalog.MaximumQueryLength} characters.");
+            case FetchTool:
+                if (ReadArgument(arguments, "page", DocumentationCatalog.MaximumPageIdLength) is not { } page)
+                    return Error(id, -32602, $"Supply a page ID of at most {DocumentationCatalog.MaximumPageIdLength} characters.");
+                return catalog.Fetch(page) is { } content
+                    ? ToolResult(id, modern, content)
+                    : ToolResult(id, modern, "Document not found. Use search_docs to find an embedded page ID.", isError: true);
+            case ListModelTool:
+                return CallWithoutArguments(id, modern, arguments, models.List);
+            case ValidateModelTool:
+                return CallWithoutArguments(id, modern, arguments, models.Validate);
+            case NewEntityIdTool:
+                return CallWithoutArguments(id, modern, arguments, models.NewEntityId);
+            case NextFieldTool:
+                return ReadArgument(arguments, "entity", MaximumEntityNameLength) is { } entity
+                    ? ModelResult(id, modern, () => models.NextFieldNumber(entity))
+                    : Error(id, -32602, "Supply the entity name returned by list_model.");
+            default:
+                return Error(id, -32602, "Tool not found.");
+        }
+    }
+
+    private static object CallWithoutArguments(JsonElement id, bool modern, JsonElement arguments, Func<object> invoke) =>
+        arguments.ValueKind == JsonValueKind.Undefined
+            || arguments.ValueKind == JsonValueKind.Object && !arguments.EnumerateObject().Any()
+            ? ModelResult(id, modern, invoke)
+            : Error(id, -32602, "This tool takes no arguments.");
+
+    private static object ModelResult(JsonElement id, bool modern, Func<object> invoke)
+    {
+        try
+        {
+            return ToolResult(id, modern, JsonSerializer.Serialize(invoke(), JsonSerializerOptions.Web));
+        }
+        catch (ModelToolException error)
+        {
+            return ToolResult(id, modern, JsonSerializer.Serialize(new { code = error.Code, message = error.Message }), isError: true);
+        }
+        catch (Exception error) when (error is FileNotFoundException or FileLoadException or TypeLoadException or ReflectionTypeLoadException)
+        {
+            return ToolResult(id, modern, "A required type from the configured model could not be loaded.", isError: true);
+        }
+    }
+
+    private static string? ReadArgument(JsonElement arguments, string name, int maximumLength)
+    {
+        var value = StringProperty(arguments, name);
+        if (string.IsNullOrWhiteSpace(value) || value.Length > maximumLength)
+            return null;
+
+        return arguments.EnumerateObject().Count() == 1 ? value : null;
+    }
+
+    private static object DescribeTool(string name, string description, string? argument = null, string? argumentDescription = null,
+        int length = 0, bool idempotent = true)
+    {
+        var properties = new Dictionary<string, object>();
+        if (argument is not null)
+            properties.Add(argument, new { type = "string", description = argumentDescription, minLength = 1, maxLength = length });
+        return new
+        {
+            name,
+            description,
+            inputSchema = new
+            {
+                type = "object",
+                properties,
+                required = properties.Keys.ToArray(),
+                additionalProperties = false,
+            },
+            annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = idempotent, openWorldHint = false },
+        };
+    }
+
+    private static JsonElement Property(JsonElement value, string name) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var property) ? property : default;
+
+    private static string? StringProperty(JsonElement value, string name) =>
+        Property(value, name) is { ValueKind: JsonValueKind.String } property ? property.GetString() : null;
+
+    private static bool IsClientInfo(JsonElement value) =>
+        !string.IsNullOrEmpty(StringProperty(value, "name")) && !string.IsNullOrEmpty(StringProperty(value, "version"));
+
+    private static object ToolResult(JsonElement id, bool modern, string text, bool isError = false) =>
+        Complete(id, modern, ("content", new[] { new { type = "text", text } }), ("isError", isError));
+
+    private static object Complete(JsonElement id, bool modern, params (string Name, object Value)[] fields)
+    {
+        var result = fields.ToDictionary(field => field.Name, field => field.Value, StringComparer.Ordinal);
+        if (modern)
+            result.Add("resultType", "complete");
+        return new { jsonrpc = "2.0", id, result };
+    }
+
+    private static object Error(JsonElement? id, int code, string message, object? data = null) =>
+        data is null
+            ? new { jsonrpc = "2.0", id, error = new { code, message } }
+            : new { jsonrpc = "2.0", id, error = new { code, message, data } };
+}

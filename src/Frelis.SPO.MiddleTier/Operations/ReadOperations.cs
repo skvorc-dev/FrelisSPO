@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Remote;
 using Frelis.SPO.MiddleTier.Pipeline;
@@ -64,13 +65,13 @@ internal sealed class ReadOperations(SpoMiddleTierOptions options, PathCheck che
                     throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
                 // The pipeline holds Take to MaxPageSize + 1; without one, the extra row tells a longer list from a complete one.
                 var budget = Math.Max(options.MaxPageSize, query.Take ?? 0);
-                answer = await space.ServerQueryAsync(true, Query(query) with { Take = query.Take ?? options.MaxPageSize + 1, RowBudget = budget }, ct).ConfigureAwait(false);
+                answer = await space.ServerQueryAsync(true, Query(query, request.Filter) with { RowBudget = budget }, ct).ConfigureAwait(false);
                 break;
             case SpoRemoteLoad load:
                 answer = await space.ServerLoadAsync(true, load, options.MaxPageSize, ct).ConfigureAwait(false);
                 break;
             case SpoRemoteRefresh refresh:
-                answer = await space.ServerRefreshAsync(true, refresh, ct).ConfigureAwait(false);
+                answer = await space.ServerRefreshAsync(true, refresh, ct, auditRead: true).ConfigureAwait(false);
                 break;
             default:
                 throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
@@ -83,16 +84,16 @@ internal sealed class ReadOperations(SpoMiddleTierOptions options, PathCheck che
         var query = ((SpoRemoteScalar)request.Body).Query;
         if (query.Terminal == SpoRemoteTerminal.List || query.TerminalPath is { Count: > 1 })
             throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
-        var value = await SpaceOf(request, allowlist).ServerScalarAsync(true, Query(query), query.Terminal, query.TerminalPath is [var field] ? field : null, ct).ConfigureAwait(false);
+        var value = await SpaceOf(request, allowlist).ServerScalarAsync(true, Query(query, request.Filter), query.Terminal, query.TerminalPath is [var field] ? field : null, ct).ConfigureAwait(false);
         return SpoWireJson.Write(new SpoRemoteScalarAnswer { Value = SpoWireValue.From(value) }, SpoWireJsonContext.Default.SpoRemoteScalarAnswer);
     }
 
     // The checked query as the server entry takes it; what a later card builds is refused here, not half answered.
-    private ServerQuery Query(SpoRemoteQuery query)
+    private ServerQuery Query(SpoRemoteQuery query, SpoFilter? filter)
     {
         return new ServerQuery(
             query.Entity,
-            query.Filter is { } filter ? check.ParseFilter(query.Entity, filter) : null,
+            filter,
             query.Sort,
             query.Skip, query.Take, query.IncludeDeleted, query.OnlyDeleted, query.Include,
             Cursor: query.Keyset ? new ServerCursor(query.After, time, options.CursorLifetime) : null,

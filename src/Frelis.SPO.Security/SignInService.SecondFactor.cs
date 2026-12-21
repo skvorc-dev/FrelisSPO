@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Query;
 
 namespace Frelis.SPO.Security;
 
@@ -50,17 +51,48 @@ internal sealed partial class SignInService
         }, cancellationToken: ct)).ConfigureAwait(false);
     }
 
-    internal async Task<IReadOnlyList<string>> RegenerateRecoveryAsync(SpoSecurityContext context, CancellationToken ct)
+    internal async Task<IReadOnlyList<string>> RegenerateRecoveryAsync(SpoSecurityContext context, CancellationToken ct) =>
+        (await RegenerateAsync(context, ct).ConfigureAwait(false)).Codes;
+
+    internal async Task<SpoRecoveryCodesResult> RegenerateRecoveryWithContextAsync(SpoSecurityContext context, CancellationToken ct)
+    {
+        var (codes, stamp) = await RegenerateAsync(context, ct).ConfigureAwait(false);
+        // The codes are committed: from here the caller's cancellation cannot turn them into an exception, because they are shown once.
+        SpoSecurityContext? fresh = null;
+        try
+        {
+            fresh = await service.CreateContextAsync(context.TenantId, context.UserKey!.Value, stamp, context.CurrentCompanyId, context.ActiveCompanyIds,
+                CancellationToken.None).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Any failure, a lost connection too: the old codes are gone and the new ones exist only here. No context fails closed.
+        catch (Exception)
+        {
+        }
+#pragma warning restore CA1031
+        return new(codes, fresh);
+    }
+
+    private async Task<(IReadOnlyList<string> Codes, Guid Stamp)> RegenerateAsync(SpoSecurityContext context, CancellationToken ct)
     {
         var (userId, stamp) = ContextUser(context);
         await using var space = Open(context.TenantId);
+        // The Argon2id hashes are made before the write transaction opens, so the database write lock is not held for them; the transaction
+        // applies the codes only if the user, the factor and the key are still those the codes were made against.
+        var plan = await AtKeyBoundaryAsync(async () =>
+        {
+            var current = await space.Query<SpoUser>().Where(row => row.Id == userId).Select(row => new UserStampActiveRow(row.SecurityStamp, row.IsActive))
+                .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (current is not { IsActive: true } || !SecurityService.StampMatches(current.SecurityStamp, stamp))
+                throw SpoSecurityException.ContextDenied();
+            return await secondFactors.PrepareRegenerationAsync(space, userId, ct).ConfigureAwait(false);
+        }).ConfigureAwait(false);
         return await AtKeyBoundaryAsync(() => CommittedAsync(space, async _ =>
         {
             var user = await RequireUnlockedAsync(space, userId, stamp, ct).ConfigureAwait(false);
-            var codes = await secondFactors.RegenerateAsync(space, user, ct).ConfigureAwait(false);
+            var codes = await secondFactors.ApplyRegenerationAsync(space, user, plan, ct).ConfigureAwait(false);
             SecurityVersions.TouchUser(space, user);
             await CommitRequiredAsync(space, ct).ConfigureAwait(false);
-            return codes;
+            return (codes, user.SecurityStamp);
         }, cancellationToken: ct)).ConfigureAwait(false);
     }
 
@@ -75,6 +107,10 @@ internal sealed partial class SignInService
         if (found is null)
             return await FailAsync(space, ct).ConfigureAwait(false);
 
+        // The recovery code's slow hash checks run before the write transaction opens; the transaction consumes only the row that matched.
+        var proof = method == FactorMethod.Recovery
+            ? await secondFactors.VerifyRecoveryAsync(space, found.UserId, code, ct).ConfigureAwait(false)
+            : default;
         (Outcome Result, bool EnteredLockout) attempt;
         try
         {
@@ -92,7 +128,9 @@ internal sealed partial class SignInService
                 if (current is null)
                     return (new Outcome(SpoSignInStatus.Failed), false);
                 var check = method == FactorMethod.Recovery
-                    ? await secondFactors.UseRecoveryAsync(space, user!, code, now, ct).ConfigureAwait(false)
+                    ? proof.Status == SecondFactorService.Check.Accepted
+                        ? await secondFactors.ConsumeRecoveryAsync(space, user!, proof.RowId, now, ct).ConfigureAwait(false)
+                        : proof.Status
                     : await secondFactors.CheckTotpAsync(space, user!, code, now, enrollment, ct).ConfigureAwait(false);
                 if (check == SecondFactorService.Check.KeyUnavailable)
                     return (new Outcome(SpoSignInStatus.Failed, user, Reason: SpoSignInFailureReason.KeyUnavailable), false);

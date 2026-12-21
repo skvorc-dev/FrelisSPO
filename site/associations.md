@@ -142,6 +142,7 @@ public partial class Tag : SPOBaseObject
 Frelis SPO generates the link table: named from the model's table prefix and the association name (`PostTags`), with one
 column per class holding its `Id`, the pair as primary key and a foreign key per column. Both classes must come from the
 same module (`SPO1109`). A link that needs fields of its own is an ordinary class with two references instead.
+With change auditing enabled, link additions and removals are recorded. On main (ships with `0.1.0-alpha.7`), a non-system audit reader sees these entries only when both endpoint classes pass the [audit read permission rule](audit.md#reading-decrypting-purging-reconstructing-reverting-and-custom-entries).
 Sources: `ManyToManyTests.TheLinkTableHasTwoKeyColumnsThePairAsPrimaryKeyAndTwoForeignKeys`,
 `ManyToManyTests.EndsInTwoMigrationStreamsFailActivationAndTheErrorNamesTheAssociation`.
 

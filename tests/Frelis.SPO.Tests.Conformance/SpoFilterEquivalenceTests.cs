@@ -256,6 +256,76 @@ public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : Confo
     }
 
     [ConformanceFact]
+    public void PromotedLongAndSavedFilterComparisonsHaveExactNumericSemantics()
+    {
+        var model = Model();
+        long?[] values = [null, long.MinValue, -1, 0, 2, 3, 4, 5, 9_007_199_254_740_992L, 9_007_199_254_740_993L, long.MaxValue];
+        var created = Seed(model, values.Length, (row, index, customers) =>
+        {
+            Fill(row, index, customers);
+            row.Big = values[index];
+            row.Small = index - 1;
+        });
+        using var space = Open(model);
+        var runner = new Runner(this, model, space);
+        foreach (var value in new[] { 2.5m, 3.5m, -0.5m, 9_223_372_036_854_775_808m, -9_223_372_036_854_775_809m })
+        {
+            Expression<Func<EqRow, bool>>[] predicates =
+            [
+                x => x.Big == value, x => x.Big != value, x => x.Big < value, x => x.Big <= value, x => x.Big > value, x => x.Big >= value,
+                x => value == x.Big, x => value != x.Big, x => value < x.Big, x => value <= x.Big, x => value > x.Big, x => value >= x.Big,
+            ];
+            foreach (var predicate in predicates)
+            {
+                var expected = created.Where(predicate.Compile()).Select(r => r.Tag).Order().ToArray();
+                Assert.Equal(expected, space.Query<EqRow>().Where(predicate).ToList().Select(r => r.Tag).Order());
+                var filter = SpoFilter.FromLambda(predicate);
+                Assert.Equal(expected, space.Query<EqRow>().Where(filter).ToList().Select(r => r.Tag).Order());
+                Assert.Equal(expected, Runner.Memory(filter, runner.Info, created, null));
+            }
+        }
+        foreach (var value in new[] { 2.5, 3.5, -0.5, 9_007_199_254_740_991.0, 2e19, -2e19, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Expression<Func<EqRow, bool>>[] predicates =
+            [
+                x => x.Big == value, x => x.Big != value, x => x.Big < value, x => x.Big <= value, x => x.Big > value, x => x.Big >= value,
+                x => value == x.Big, x => value != x.Big, x => value < x.Big, x => value <= x.Big, x => value > x.Big, x => value >= x.Big,
+            ];
+            foreach (var predicate in predicates)
+            {
+                var expected = created.Where(predicate.Compile()).Select(r => r.Tag).Order().ToArray();
+                Assert.Equal(expected, space.Query<EqRow>().Where(predicate).ToList().Select(r => r.Tag).Order());
+                var filter = SpoFilter.FromLambda(predicate);
+                Assert.Equal(expected, space.Query<EqRow>().Where(filter).ToList().Select(r => r.Tag).Order());
+                Assert.Equal(expected, Runner.Memory(filter, runner.Info, created, null));
+            }
+        }
+        decimal?[] members = [null, 2m, 3.5m, 9_223_372_036_854_775_808m];
+        Expression<Func<EqRow, bool>> membership = row => members.Contains(row.Big);
+        var expectedMembers = created.Where(membership.Compile()).Select(row => row.Tag).Order().ToArray();
+        Assert.Equal(expectedMembers, space.Query<EqRow>().Where(membership).ToList().Select(row => row.Tag).Order());
+        var memberFilter = SpoFilter.FromLambda(membership);
+        Assert.Equal(expectedMembers, space.Query<EqRow>().Where(memberFilter).ToList().Select(row => row.Tag).Order());
+        Assert.Equal(expectedMembers, Runner.Memory(memberFilter, runner.Info, created, null));
+        var memberText = SpoFilter.Parse<EqRow>("Big in (null, 2, 3.5, 9223372036854775808)");
+        Assert.Equal(expectedMembers, space.Query<EqRow>().Where(memberText).ToList().Select(row => row.Tag).Order());
+        Assert.Equal(expectedMembers, Runner.Memory(memberText, runner.Info, created, null));
+        var textFilter = SpoFilter.Parse<EqRow>("Small gt 3.5");
+        var expectedText = created.Where(row => row.Small > 3.5).Select(row => row.Tag).Order().ToArray();
+        Assert.Equal(expectedText, space.Query<EqRow>().Where(textFilter).ToList().Select(row => row.Tag).Order());
+        Assert.Equal(expectedText, Runner.Memory(textFilter, runner.Info, created, null));
+        var saved = SpoFilter.FromJson<EqRow>(textFilter.ToJson());
+        Assert.Equal(expectedText, space.Query<EqRow>().Where(saved).ToList().Select(row => row.Tag).Order());
+        Assert.Equal(expectedText, Runner.Memory(saved, runner.Info, created, null));
+        Expression<Func<EqRow, bool>> roundedDouble = row => row.Big == 9_007_199_254_740_992.0;
+        var queryError = Assert.Throws<SpoQueryNotSupportedException>(() => space.Query<EqRow>().Where(roundedDouble).ToList());
+        var filterError = Assert.Throws<SpoQueryNotSupportedException>(() => SpoFilter.FromLambda(roundedDouble));
+        Assert.Equal("SPO1013", queryError.Code);
+        Assert.Equal(queryError.Code, filterError.Code);
+        Assert.Contains(nameof(EqRow.Big), filterError.Message, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
     public void EachComparisonOfEachFieldKindAgrees()
     {
         var day = new DateOnly(1970, 1, 1);

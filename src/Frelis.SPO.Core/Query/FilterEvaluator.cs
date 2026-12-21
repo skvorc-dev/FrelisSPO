@@ -906,6 +906,9 @@ internal sealed class FilterEvaluator
             // Bytes have no order in SQL on any provider, so none in memory (D-153).
             if (column.StorageType == SpoStorageType.Binary && comparison.Operator is not (SpoComparisonOperator.Equal or SpoComparisonOperator.NotEqual))
                 throw SpoQueryNotSupportedException.ForColumn(comparison.Field, "byte[]");
+            if (comparison.Value is SpoFilterLiteral { Value: var raw }
+                && NumericComparisons.Rewrite(comparison.Field, NumericComparisons.IntegerType(column, isEnum), comparison.Operator, raw) is { } rewritten)
+                return Node(rewritten);
             return comparison.Value switch
             {
                 SpoFilterLiteral literal => new Comparison(index, comparison.Field, comparison.Operator,
@@ -984,6 +987,19 @@ internal sealed class FilterEvaluator
         private Node Membership(SpoFilterIn membership)
         {
             var (index, column, isEnum) = Column(membership.Field);
+            if (membership.Set is SpoFilterLiteralSet literals)
+            {
+                var integerType = NumericComparisons.IntegerType(column, isEnum);
+                if (NumericComparisons.NeedsMembershipRewrite(integerType, literals.Values))
+                {
+                    var exact = new List<object>();
+                    foreach (var value in literals.Values)
+                        if (NumericComparisons.TryMember(membership.Field, integerType, value, out var member))
+                            exact.Add(member);
+                    return exact.Count == 0 ? Node(NumericComparisons.Constant(membership.Field, false))
+                        : Node(new SpoFilterIn(membership.Field, FilterValues.Set(exact)));
+                }
+            }
             return membership.Set switch
             {
                 SpoFilterLiteralSet set => set.Values.Count == 0

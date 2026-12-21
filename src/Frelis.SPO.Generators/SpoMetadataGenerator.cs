@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Frelis.SPO.Generators.Registry;
 using Frelis.SPO.Generators.Resources;
 
 namespace Frelis.SPO.Generators;
@@ -83,8 +84,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
     internal const string NonPersistentTrackingName = "SpoNonPersistent";
     private const string NonPersistentAttribute = "Frelis.SPO.Abstractions.Metadata.SpoNonPersistentAttribute";
     private const string EntitiesNamespace = "Frelis.SPO.Abstractions.Entities";
-    internal const int ReservedFieldNumbers = 1000000;
-    internal const int FirstExtensionFieldNumber = 1000;
+    internal const int ReservedFieldNumbers = FieldNumberPolicy.ReservedStart;
+    internal const int FirstExtensionFieldNumber = FieldNumberPolicy.ExtensionStart;
     private const string MetadataNamespace = "global::Frelis.SPO.Abstractions.Metadata";
 
     // D-106, D-110: slot 0 is Id on every level, slots 1–11 belong to SPOObject<TKey> (8 and, since card P1.F14.2, the three Guid actor ids).
@@ -164,7 +165,14 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         InitializeProviderRegistry(context);
         InitializeProjections(context);
         InitializeSqlResults(context);
-        InitializeIdRegistry(context, assemblyName);
+        var registry = InitializeIdRegistry(context, assemblyName);
+        // Number advice is a diagnostic output, so registry and referenced types cannot invalidate generated row code.
+        context.RegisterSourceOutput(entities.Combine(baseClasses).Combine(nonPersistent).Combine(context.CompilationProvider).Combine(registry),
+            static (spc, input) =>
+            {
+                var ((((persistent, shared), transient), compilation), files) = input;
+                ReportFieldNumberDiagnostics(spc, persistent.Concat(shared).Concat(transient), compilation, files);
+            });
 
         // D-93, card P1.F16.1: [SpoDataSubject] belongs on an entity class.
         var strayDataSubjects = context.SyntaxProvider
@@ -758,7 +766,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
     // applications may extend; it reserves the field numbers 1 to 999 (D-84).
     internal static bool IsFrankenSpoOwned(INamedTypeSymbol parent, INamedTypeSymbol symbol) =>
         parent.ContainingAssembly is { Name: var name } assembly && !SymbolEqualityComparer.Default.Equals(assembly, symbol.ContainingAssembly)
-        && name.StartsWith("Frelis.SPO.", StringComparison.Ordinal) && !name.StartsWith("Frelis.SPO.Tests", StringComparison.Ordinal);
+        && FieldNumberPolicy.IsFrameworkAssembly(name);
 
     private const string BaseClassAttribute = "Frelis.SPO.Abstractions.Metadata.SpoBaseClassAttribute";
     private const string MapInheritanceAttribute = "Frelis.SPO.Abstractions.Metadata.SpoMapInheritanceAttribute";
@@ -1120,6 +1128,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         foreach (var model in models)
             foreach (var warning in model.Warnings.Items)
             {
+                if (HasFieldNumberAdvice(warning.Descriptor))
+                    continue;
                 var tree = compilation.SyntaxTrees.FirstOrDefault(t => t.FilePath == warning.Location.FilePath);
                 var location = tree is null ? warning.Location.ToLocation() : Location.Create(tree, warning.Location.Span);
                 spc.ReportDiagnostic(Diagnostic.Create(warning.Descriptor, location, warning.Args.Items.ToArray<object?>()));
@@ -1145,22 +1155,9 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         {
             foreach (var diagnostic in model.Diagnostics.Items)
             {
-                // The suggested GUID is created here, not in the model, so the model stays equal between runs.
-                spc.ReportDiagnostic(ReferenceEquals(diagnostic.Descriptor, Diagnostics.InvalidValueType) || ReferenceEquals(diagnostic.Descriptor, Diagnostics.UnsupportedValueMember)
-                    ? Diagnostic.Create(diagnostic.Descriptor, diagnostic.Location.ToLocation(), diagnostic.Args.Items[0], diagnostic.Args.Items[1], diagnostic.Args.Items[2],
-                        DiagnosticMessages.Get(diagnostic.Descriptor.Id + "_Reason" + diagnostic.Args.Items[3]))
-                    : ReferenceEquals(diagnostic.Descriptor, Diagnostics.InvalidEntityId)
-                    ? Diagnostic.Create(diagnostic.Descriptor, diagnostic.Location.ToLocation(), model.DisplayName, Guid.NewGuid().ToString("D"))
-                    : ReferenceEquals(diagnostic.Descriptor, Diagnostics.InvalidFieldNumber)
-                        ? Diagnostic.Create(diagnostic.Descriptor, diagnostic.Location.ToLocation(),
-                            diagnostic.Args.Items[0], diagnostic.Args.Items[1], DiagnosticMessages.Get("SPO0004_Reason" + diagnostic.Args.Items[2]))
-                        : ReferenceEquals(diagnostic.Descriptor, Diagnostics.InvalidNavigation)
-                            ? Diagnostic.Create(diagnostic.Descriptor, diagnostic.Location.ToLocation(),
-                                diagnostic.Args.Items[0], diagnostic.Args.Items[1], DiagnosticMessages.Get("SPO0032_Reason" + diagnostic.Args.Items[2]))
-                            : ReferenceEquals(diagnostic.Descriptor, Diagnostics.InvalidKeyProperty)
-                                ? Diagnostic.Create(diagnostic.Descriptor, diagnostic.Location.ToLocation(),
-                                    diagnostic.Args.Items[0], diagnostic.Args.Items[1], diagnostic.Args.Items[2], DiagnosticMessages.Get("SPO0050_Reason" + diagnostic.Args.Items[3]))
-                                : diagnostic.ToDiagnostic());
+                if (HasFieldNumberAdvice(diagnostic.Descriptor))
+                    continue;
+                spc.ReportDiagnostic(CreateEntityDiagnostic(diagnostic, model.DisplayName));
             }
 
             if (duplicates.TryGetValue(model.DisplayName, out var duplicateId))
@@ -1175,12 +1172,36 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         }
     }
 
+    private static Diagnostic CreateEntityDiagnostic(DiagnosticInfo diagnostic, string displayName)
+    {
+        var descriptor = diagnostic.Descriptor;
+        var location = diagnostic.Location.ToLocation();
+        var args = diagnostic.Args.Items;
+        if (descriptor.Id is "SPO0087" or "SPO0088")
+        {
+            var suggestion = args.Length > 4 && args[4].Length > 0 ? args[4] : null;
+            var reason = suggestion is null ? DiagnosticMessages.Localizable(descriptor.Id + "_Reason" + args[3])
+                : DiagnosticMessages.Localizable("SPO0087_ReasonNumberSuggested", suggestion);
+            var properties = suggestion is null ? null : ImmutableDictionary<string, string?>.Empty.Add("valueMemberNumber", suggestion);
+            return Diagnostic.Create(descriptor, location, properties, args[0], args[1], args[2], reason);
+        }
+        // The suggested GUID is created here, not in the model, so the model stays equal between runs.
+        if (descriptor.Id == "SPO0002")
+            return Diagnostic.Create(descriptor, location, displayName, Guid.NewGuid().ToString("D"));
+        if (descriptor.Id == "SPO0032")
+            return Diagnostic.Create(descriptor, location, args[0], args[1], DiagnosticMessages.Localizable("SPO0032_Reason" + args[2]));
+        if (descriptor.Id == "SPO0050")
+            return Diagnostic.Create(descriptor, location, args[0], args[1], args[2], DiagnosticMessages.Localizable("SPO0050_Reason" + args[3]));
+        return diagnostic.ToDiagnostic();
+    }
+
     private static void EmitBaseClasses(SourceProductionContext spc, ImmutableArray<EntityModel> models)
     {
         foreach (var model in models)
         {
             foreach (var diagnostic in model.Diagnostics.Items)
-                spc.ReportDiagnostic(diagnostic.ToDiagnostic());
+                if (!HasFieldNumberAdvice(diagnostic.Descriptor))
+                    spc.ReportDiagnostic(CreateEntityDiagnostic(diagnostic, model.DisplayName));
             if (model.Diagnostics.Items.Length > 0)
                 continue;
             var sb = new StringBuilder();

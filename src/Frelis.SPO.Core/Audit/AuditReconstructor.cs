@@ -66,6 +66,8 @@ internal static class AuditReconstructor
             ? atUtc
             : DateTime.SpecifyKind(atUtc.ToUniversalTime(), DateTimeKind.Utc);
 
+        await RefuseHiddenCompanyHistoryAsync(async, model, connection, context, isSystem, tenantId, info, entityKeyText,
+            targetUtc, includeBoundary: false, "GetStateAt", cancellationToken).ConfigureAwait(false);
         await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, targetUtc, cancellationToken).ConfigureAwait(false);
 
         // Load all entries for this object ordered oldest -> newest so we can check Create time and walk backwards.
@@ -270,6 +272,9 @@ internal static class AuditReconstructor
         if (target is null)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("transaction not found for object"));
 
+        await RefuseHiddenCompanyHistoryAsync(async, model, connection, context, isSystem, tenantId, info, entityKeyText,
+            target.OccurredAtUtc, includeBoundary: true, "Revert", cancellationToken).ConfigureAwait(false);
+
         if (target.Kind != SpoAuditKind.Update)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused($"only Update commits can be reverted, found {target.Kind}"));
 
@@ -395,6 +400,41 @@ internal static class AuditReconstructor
                 continue;
             statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "bulk");
         }
+    }
+
+    // A company-scoped reader cannot reconstruct a row across a hidden piece of its history. Ask only whether such an entry exists,
+    // with the same tenant and row identity, and disclose no entry values, company, transaction id or count.
+    private static async ValueTask RefuseHiddenCompanyHistoryAsync(
+        bool async, SpoModel model, ISpoConnection connection, ISpoExecutionContext? context, bool isSystem,
+        Guid tenantId, EntityInfo info, string key, DateTime boundary, bool includeBoundary, string operation, CancellationToken ct)
+    {
+        if (isSystem || !model.CompanyMode || info.Table.CompanyColumn is null)
+            return;
+
+        SpoPredicate hiddenCompany = new SpoConstantPredicate(true);
+        if (context?.ActiveCompanyIds is { Count: > 0 } active)
+            hiddenCompany = new SpoOrPredicate(new SpoNullCheckPredicate(AuditTables.CompanyId, IsNull: true),
+                new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.CompanyId], [.. active.Select(c => (IReadOnlyList<object>)[c])])));
+
+        SpoPredicate predicate = new SpoAndPredicate(
+            new SpoComparisonPredicate(AuditTables.EntityId, SpoComparisonOperator.Equal, info.Metadata.Id.Value),
+            new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.EntityKey, SpoComparisonOperator.Equal, key),
+                new SpoAndPredicate(hiddenCompany, AuditTables.OccurredAtBoundary(
+                    includeBoundary ? SpoComparisonOperator.GreaterThanOrEqual : SpoComparisonOperator.GreaterThan, boundary))));
+        SpoAuditKind[] historyKinds =
+        [
+            SpoAuditKind.Create, SpoAuditKind.Update, SpoAuditKind.Delete, SpoAuditKind.Restore, SpoAuditKind.Purge,
+            SpoAuditKind.Revert, SpoAuditKind.BulkUpdate, SpoAuditKind.BulkDelete, SpoAuditKind.BulkPurge,
+            SpoAuditKind.PrivacyErase, SpoAuditKind.PrivacyRetentionErase,
+        ];
+        predicate = new SpoAndPredicate(new SpoKeyInPredicate([AuditTables.Kind], [.. historyKinds.Select(kind => (IReadOnlyList<object>)[(int)kind])]), predicate);
+        if (model.TenantMode)
+            predicate = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), predicate);
+
+        var query = new SpoQuery(model.AuditTable!, predicate, [], null, null);
+        var count = async ? await connection.CountAsync(query, ct).ConfigureAwait(false) : connection.Count(query);
+        if (count != 0)
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied(operation));
     }
 
     // The RawWrite entries after <afterUtc> that name the table of the class (card P1.F22.4). The entry names tables, never rows, so it is found by kind.

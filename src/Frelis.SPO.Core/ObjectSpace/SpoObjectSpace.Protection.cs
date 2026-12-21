@@ -96,6 +96,37 @@ internal sealed partial class SpoObjectSpace
         }, cancellationToken);
     }
 
+    /// <summary>The active security key, opened outside any transaction, or null when none was made yet (it never makes one).</summary>
+    internal async Task<UnwrappedKey?> FindActiveSecurityKeyOutsideBlockAsync(CancellationToken cancellationToken)
+    {
+        if (!IsSystem)
+            throw new InvalidOperationException("The security key is available only in a system ObjectSpace.");
+        if (TenantKeyChain is null)
+            throw new SpoTenantKeyUnavailableException(KeyTenant);
+
+        return await RunOnKeyChainAsync(async (chain, connection, tenant, ct) =>
+            await chain.FindActiveKeyAsync(true, connection, null, tenant, KeyStore.Slot.Purpose(KeyKind.Security, Guid.Empty), ct).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Opens a stored security key by its id outside any transaction, so a slow check made with it holds no database lock.</summary>
+    internal Task<UnwrappedKey> OpenSecurityKeyOutsideBlockAsync(Guid keyId, CancellationToken cancellationToken)
+    {
+        if (!IsSystem)
+            throw new InvalidOperationException("The security key is available only in a system ObjectSpace.");
+        if (TenantKeyChain is null)
+            throw new SpoTenantKeyUnavailableException(KeyTenant);
+
+        return RunOnKeyChainAsync(async (chain, connection, tenant, ct) =>
+        {
+            var unwrapped = await chain.GetKeyAsync(true, connection, tenant, keyId, ct).ConfigureAwait(false);
+            if (!unwrapped.IsDestroyed && unwrapped.Kind == KeyKind.Security)
+                return unwrapped;
+            unwrapped.Dispose();
+            throw new SpoTenantKeyUnavailableException(tenant);
+        }, cancellationToken);
+    }
+
     /// <summary>Runs <paramref name="work"/> on the model's key chain for a read that needs no transaction (a key named by a stored value).</summary>
     internal async Task<T> RunOnKeyChainAsync<T>(Func<KeyChain, ISpoConnection, Guid, CancellationToken, Task<T>> work, CancellationToken ct)
     {

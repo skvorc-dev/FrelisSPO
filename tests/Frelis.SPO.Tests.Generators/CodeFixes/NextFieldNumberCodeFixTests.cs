@@ -1,3 +1,4 @@
+using System.Globalization;
 using Frelis.SPO.CodeFixes;
 using Frelis.SPO.Generators.Registry;
 using Microsoft.CodeAnalysis;
@@ -40,18 +41,21 @@ public sealed class NextFieldNumberCodeFixTests
             [SpoEntity("{{ChildId}}"), SpoMapInheritance(SpoInheritance.ParentTable)]
             public partial class Child : Parent
             {
-                [SpoField, SpoColumn("new_value")] public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
+                [SpoField(1), SpoColumn("new_value")] public int Value { get => field; set => SetPropertyValue(nameof(Value), ref field, value); }
             }
             """);
         var project = consumer.Project.AddProjectReference(new ProjectReference(library.Project.Id));
         var source = RegistryText(
             new EntityIdRecord(RootId, "Demo.Parent", libraryAssembly, IdRecordStatus.Active, null),
             new EntityIdRecord(ChildId, "Demo.Child", AssemblyName, IdRecordStatus.Active, null),
-            new FieldIdRecord("Demo.Parent", "Demo.Parent", 1000, "Retired", IdRecordStatus.Retired, "2026-01-01"));
+            new FieldIdRecord("Demo.Parent", "Demo.Parent", 1000, "Retired", IdRecordStatus.Retired, "2026-01-01"),
+            new FieldIdRecord("Demo.Parent", "Demo.Parent", 1002, "Unrelated", IdRecordStatus.Retired, "2026-01-01", "OtherLibrary"));
         var registry = project.AddAdditionalDocument("spo-ids.json", source, filePath: RegistryPath);
         var libraryRegistry = registry.Project.Solution.GetProject(library.Project.Id)!.AddAdditionalDocument("spo-ids.json", source, filePath: RegistryPath);
         var original = libraryRegistry.Project.Solution.GetDocument(consumer.Id)!;
-        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "CS7036");
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0080");
+        foreach (var culture in new[] { "en", "de", "es", "hr" })
+            Assert.Contains("[SpoField(1002)]", diagnostic.GetMessage(CultureInfo.GetCultureInfo(culture)), StringComparison.Ordinal);
         var action = Assert.Single(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
         var result = await ApplyAsync(action);
 
@@ -172,6 +176,7 @@ public sealed class NextFieldNumberCodeFixTests
             new EntityIdRecord(RootId, "Item", AssemblyName, IdRecordStatus.Active, null), retired), filePath: RegistryPath);
         var original = registry.Project.GetDocument(document.Id)!;
         var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0195");
+        Assert.Contains("[SpoField(2)]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.Empty(await ActionsAsync(new NewEntityIdCodeFix(), original, diagnostic));
         var action = Assert.Single(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
         var result = await ApplyAsync(action);
@@ -209,6 +214,106 @@ public sealed class NextFieldNumberCodeFixTests
         var records = Assert.IsType<IdRegistry>(IdRegistryReader.Read((await result.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString()).Registry).Records.Items;
         Assert.Contains(retired, records);
         Assert.Contains(new FieldIdRecord("Item", "Item", 2, "Added", IdRecordStatus.Active, null, AssemblyName), records);
+    }
+
+    [Fact]
+    public async Task AddsTheSuggestedFieldAttributeToAMappedReference()
+    {
+        using var workspace = new AdhocWorkspace();
+        var original = AddDocument(workspace, $$"""
+            [SpoEntity("{{RootId}}")]
+            public partial class Customer : SPOBaseObject
+            {
+                [SpoAssociation("Sales")] public partial SpoCollection<Order> Orders { get; }
+            }
+            [SpoEntity("{{ChildId}}")]
+            public partial class Order : SPOBaseObject
+            {
+                [SpoField(1)] public int Quantity { get => field; set => SetPropertyValue(ref field, value); }
+                [SpoAssociation("Sales")] public partial Customer? Customer { get; set; }
+            }
+            """);
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0052");
+        Assert.Contains("[SpoField(2)]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var action = Assert.Single(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
+        var changed = Assert.IsAssignableFrom<Document>((await ApplyAsync(action)).GetDocument(original.Id));
+
+        Assert.Contains("[global::Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute(2)]", (await changed.GetTextAsync()).ToString(), StringComparison.Ordinal);
+        Assert.Empty(await DiagnosticsAsync(changed));
+    }
+
+    [Fact]
+    public async Task ALinkedReferenceKeepsItsConditionalFieldAttribute()
+    {
+        using var workspace = new AdhocWorkspace();
+        var first = AddDocument(workspace, "", "WithoutField");
+        var second = AddDocument(workspace, "", "WithField");
+        const string path = "/consumer/SharedReference.cs";
+        var text = SourceText.From(Usings + $$"""
+            [SpoEntity("{{RootId}}")]
+            public partial class Customer : SPOBaseObject
+            {
+                [SpoAssociation("Sales")] public partial SpoCollection<Order> Orders { get; }
+            }
+            [SpoEntity("{{ChildId}}")]
+            public partial class Order : SPOBaseObject
+            {
+            #if FIELD
+                [SpoField(1)]
+            #endif
+                [SpoAssociation("Sales")] public partial Customer? Customer { get; set; }
+            }
+            """);
+        var local = second.Project.Solution.GetProject(first.Project.Id)!.AddDocument("SharedReference.cs", text, filePath: path);
+        var linked = local.Project.Solution.GetProject(second.Project.Id)!
+            .WithParseOptions(new CSharpParseOptions(LanguageVersion.CSharp14, preprocessorSymbols: ["FIELD"]))
+            .AddDocument("SharedReference.cs", text, filePath: path);
+        var original = linked.Project.Solution.GetDocument(local.Id)!;
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0052");
+        Assert.Empty(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
+        Assert.Empty(await DiagnosticsAsync(linked));
+    }
+
+    [Fact]
+    public async Task ReplacesAFrameworkReservedNumberWithTheSuggestedNumber()
+    {
+        using var workspace = new AdhocWorkspace();
+        var original = AddDocument(workspace, $$"""
+            [SpoEntity("{{RootId}}")]
+            public partial class Item : SPOBaseObject
+            {
+                [SpoField(1000000)] public int Value { get => field; set => SetPropertyValue(ref field, value); }
+            }
+            """);
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0011");
+        Assert.Contains("[SpoField(1)]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var action = Assert.Single(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
+        var changed = Assert.IsAssignableFrom<Document>((await ApplyAsync(action)).GetDocument(original.Id));
+
+        Assert.Equal(1, await NumberAsync(changed, "Value"));
+        Assert.Empty(await DiagnosticsAsync(changed));
+    }
+
+    [Fact]
+    public async Task ReplacesAPositionalValueMemberNumberWithoutChangingOtherMembers()
+    {
+        using var workspace = new AdhocWorkspace();
+        var original = AddDocument(workspace, $$"""
+            [SpoValueType]
+            public readonly record struct Address([property: SpoField(1)] string Street, [property: SpoField(1)] string City);
+            [SpoEntity("{{RootId}}")]
+            public partial class Customer : SPOBaseObject
+            {
+                [SpoField(1)] public Address Shipping { get => field; set => SetPropertyValue(ref field, value); }
+            }
+            """);
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0087");
+        Assert.Contains("[SpoField(2)]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var action = Assert.Single(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
+        var changed = Assert.IsAssignableFrom<Document>((await ApplyAsync(action)).GetDocument(original.Id));
+
+        Assert.Contains("[property: SpoField(1)] string Street, [property: SpoField(2)] string City", (await changed.GetTextAsync()).ToString(), StringComparison.Ordinal);
+        Assert.Empty(await DiagnosticsAsync(changed));
     }
 
     private static SourceText RegistryText(params IdRecord[] records) => SourceText.From(IdRegistryWriter.Write(records));

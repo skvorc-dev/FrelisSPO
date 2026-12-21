@@ -13,7 +13,7 @@ export SPO_TRIM_SMOKE_FEED="$work/packages"
 version_suffix="trimsmoke.$(date +%s).$$"
 echo "Trim smoke logs and outputs at $work"
 
-for package in Abstractions Core Hosting Provider.SQLite Provider.PostgreSQL; do
+for package in Abstractions Core Hosting Provider.SQLite Provider.PostgreSQL Security; do
     dotnet pack "src/Frelis.SPO.$package" -c Release -m:1 -p:RestoreLockedMode=true \
         "-p:VersionSuffix=$version_suffix" -o "$SPO_TRIM_SMOKE_FEED" \
         >>"$work/pack.log" 2>&1 || { cat "$work/pack.log"; exit 1; }

@@ -47,12 +47,11 @@ space.Query<Product>().Where(x => x.Level > Tier.Basic);
 Sources: the `Predicates()` theory in `QueryTests`. `WhereMatchesLinqToObjects` compares each predicate's result with
 LINQ-to-objects on the same data.
 
-> **Known issue in `0.1.0-alpha.6`: comparing a whole-number column with a fractional constant can return wrong rows.** The constant is
-> rounded before the comparison: with an `int` column, `Qty == 3.5` finds the row with 4, and `Qty > 3.5` misses it. Casting a column
-> to a narrower type is affected too: `(int)Weight == 3` misses 3.5. The same conditions in `ExecuteUpdate` and `ExecuteDelete` can
-> change or delete the wrong rows. Comparing a column with a value of its own type is not affected.
->
-> Until the fix, write the whole-number condition yourself (`Qty > 3` instead of `Qty > 3.5`) and do not cast the column.
+> **In `0.1.0-alpha.6`, comparing a whole-number column with a fractional constant could return wrong rows. Fixed on main, ships with `0.1.0-alpha.7`.** The constant could be rounded before comparison (`Qty == 3.5` matched 4; `Qty > 3.5` missed 4). A narrowing cast of the column was affected too (`(int)Weight == 3` missed 3.5). The same conditions affected bulk updates and deletes. While using alpha.6, compare with a constant of the column's own type (`Qty > 3` instead of `Qty > 3.5`) and avoid narrowing casts.
+
+On main, whole-number columns compare exactly with supported numeric constants. `Qty > 3.5` and `Qty >= 3.5` use `Qty > 3`; `Qty < 3.5` and `Qty <= 3.5` use `Qty <= 3`. Equality to a fractional number matches no rows, and inequality matches every row, including nulls. Values outside the column's range, `NaN` and infinities follow C# comparison rules. Fractional and out-of-range elements in a `Contains` list that cannot equal a stored whole number are dropped.
+
+The rules apply to LINQ, filters, remote reads and bulk predicates. A narrowing cast or a promotion that cannot be represented exactly (for example comparing a `long` column with a `double` at or above the loss-of-integer-precision boundary of 2<sup>53</sup>) is refused with `SPO1013` naming the field. The exact range checks keep the column bare for an index and the plan cache translates promoted shapes for each execution.
 
 ## String matching
 

@@ -44,6 +44,8 @@
   href: inheritance.md
 - name: Complex value types
   href: value-types.md
+- name: Entity and migration tooling
+  href: tooling.md
 - name: Existing databases
   href: existing-databases.md
 - name: Migrations

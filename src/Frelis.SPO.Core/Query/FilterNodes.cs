@@ -1,12 +1,13 @@
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
 
 namespace Frelis.SPO.Core.Query;
 
 /// <summary>
 /// Builds the filter nodes of a text or JSON filter (card P1.F18.5) with the rules of the lambda builder (<see cref="FilterBuilder"/>),
-/// so every input form gives the tree the equivalent lambda gives, and the same SQL. A refusal here is SPO1230 with the operator's
-/// position; the lambda form refuses the same filter with SPO1013.
+/// so every input form gives the tree the equivalent lambda gives, and the same SQL. Syntax refusals here use SPO1230 with the operator's
+/// position; unsupported numeric conversions use SPO1013, as in the lambda.
 /// </summary>
 internal static class FilterNodes
 {
@@ -69,7 +70,11 @@ internal static class FilterNodes
     {
         CheckOperator(field, op, position, kind);
         if (value is not null)
-            return new SpoFilterComparison(field.Name, op, new SpoFilterLiteral(value));
+        {
+            CheckProtectedNumeric(field, value);
+            return (!field.IsReference ? NumericComparisons.Rewrite(field.Name, field.Type, op, value) : null)
+                ?? new SpoFilterComparison(field.Name, op, new SpoFilterLiteral(value));
+        }
         return op switch
         {
             SpoComparisonOperator.Equal => new SpoFilterNullCheck(field.Name, true),
@@ -78,10 +83,35 @@ internal static class FilterNodes
         };
     }
 
+    private static void CheckProtectedNumeric(FilterField field, object value)
+    {
+        if (NumericComparisons.NeedsRewrite(field.Type, value) && field.Property is { } property
+            && (Attribute.IsDefined(property, typeof(SpoPrivacyAttribute), true) || Attribute.IsDefined(property, typeof(SpoGdprAttribute), true)))
+            throw SpoQueryNotSupportedException.ForProtected(field.Name);
+    }
+
     /// <summary>Membership in a list of typed values; a null in the list also matches a null field, as in C#.</summary>
     public static SpoFilterNode Membership(FilterField field, IReadOnlyList<object?> values)
     {
-        var membership = new SpoFilterIn(field.Name, FilterValues.Set(values.OfType<object>()));
-        return values.Contains(null) ? new SpoFilterOr(membership, new SpoFilterNullCheck(field.Name, true)) : membership;
+        var list = new List<object>();
+        var hasNull = false;
+        var dropped = false;
+        foreach (var value in values)
+        {
+            if (value is null)
+                hasNull = true;
+            else
+            {
+                CheckProtectedNumeric(field, value);
+                if (NumericComparisons.TryMember(field.Name, field.Type, value, out var exact))
+                    list.Add(exact);
+                else
+                    dropped = true;
+            }
+        }
+        if (dropped && list.Count == 0)
+            return hasNull ? new SpoFilterNullCheck(field.Name, true) : NumericComparisons.Constant(field.Name, false);
+        var membership = new SpoFilterIn(field.Name, FilterValues.Set(list));
+        return hasNull ? new SpoFilterOr(membership, new SpoFilterNullCheck(field.Name, true)) : membership;
     }
 }

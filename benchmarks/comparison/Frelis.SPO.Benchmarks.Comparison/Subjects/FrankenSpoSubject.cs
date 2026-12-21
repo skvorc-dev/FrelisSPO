@@ -381,7 +381,9 @@ public sealed class FrankenSpoSubject : IComparisonSubject
 
     public static (SpoModel Model, NpgsqlDataSource? DataSource) BuildModel(ComparisonProvider targetProvider, string cs, SqliteStorageMode storageMode)
     {
-        var builder = new SpoModelBuilder().AddModule<ComparisonSpoModule>();
+        // The shared fixture uses the lowercase id column on every provider, including case-sensitive PostgreSQL.
+        var builder = new SpoModelBuilder().AddModule<ComparisonSpoModule>()
+            .UseBaseObject(options => options.Column(SpoBaseColumn.Id, "id"));
         switch (targetProvider)
         {
             case ComparisonProvider.Sqlite:

@@ -58,6 +58,7 @@ internal sealed record SubjectSet(
     EntityInfo Subject,
     EntityInfo SubjectRoot,
     SpoKeyValue Key,
+    Guid? CompanyId,
     SetRow OwnRow,
     IReadOnlyList<SetRow> RelatedRows,
     IReadOnlyList<SetLink> Links,

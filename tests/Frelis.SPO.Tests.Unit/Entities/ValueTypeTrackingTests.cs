@@ -212,11 +212,13 @@ public sealed class ValueTypeTrackingTests
         void Work() => order.ShipTo = same;
 
         Work();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-            Work();
+        var allocated = AllocationMeasurement.Least(_ =>
+        {
+            for (var i = 0; i < 1000; i++)
+                Work();
+        });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 }
 

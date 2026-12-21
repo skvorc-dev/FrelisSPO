@@ -7,6 +7,34 @@ Look up the cause and how to resolve a code in the [error-code catalog](https://
 
 Frelis SPO translates database constraint violations into provider-neutral, typed exceptions so application code does not parse database-specific error codes or messages.
 
+## Runtime message translations
+
+**Experimental, on main, ships with `0.1.0-alpha.7`.** Runtime messages use the current UI culture. English is the neutral fallback, and German, Croatian
+and Spanish ship with the libraries. Register trusted application text at startup to add a culture or override individual messages.
+
+```csharp
+using System.Globalization;
+using Frelis.SPO.Abstractions.Localization;
+
+SpoLocalization.RegisterCulture(CultureInfo.GetCultureInfo("fr"), new Dictionary<string, string>
+{
+    ["CoreMessages.TextContainsNul"] = "La colonne '{1}' de la table '{0}' contient un caractère NUL.",
+});
+```
+
+A request whose UI culture is `fr-CA` can use the registered `fr` message. For each key, Frelis SPO checks the application's
+current and parent cultures before asking the built-in resource manager. A one-string `de` override leaves the other bundled German
+messages available. Unsupported cultures fall back to neutral English. A registration copies its entries and replaces only the keys
+it supplies for that culture. With ASP.NET Core, set the UI culture using the application's request localization middleware.
+
+Keys have the case-sensitive form `ResourceGroup.ResourceName`. The contract lists the composite format items and literal error codes
+for every key. An override may reorder items, but must keep every item, including repetitions, and every literal error code. Invalid
+registrations publish no entries. The existing message arguments and structured exception codes stay the same.
+[Runtime message key contract](https://github.com/skvorc-dev/FrelisSPO/blob/main/src/Frelis.SPO.Abstractions/Resources/RuntimeMessageKeys.txt)
+
+Roslyn diagnostics and code fixes keep their compiler-host culture and resource lookup. The runtime catalog is used by Abstractions,
+Core, the SQLite, PostgreSQL and SQL Server providers, Hosting, Security, and the middle-tier server and client.
+
 ## Typed constraint violations
 
 When a database operation fails because of a database constraint, `CommitChanges` (and `CommitChangesAsync`) throws a specialized subclass of `SpoConstraintViolationException`.

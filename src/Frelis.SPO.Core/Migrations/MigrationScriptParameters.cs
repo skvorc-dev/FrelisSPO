@@ -25,7 +25,11 @@ internal static class MigrationScriptParameters
                 null or bool or int or long or double or string or byte[] => value,
                 _ => throw new NotSupportedException(),
             };
-            if (!names.TryAdd(name, dialect.Literal(new SchemaColumn(name, SpoStorageType.String, true), stored)))
+            var literal = dialect.Literal(new SchemaColumn(name, SpoStorageType.String, true), stored);
+            // A leading minus would join a minus before the placeholder into a comment (0-$x with -1 is 0--1).
+            if (stored is long or int or double && literal.StartsWith('-'))
+                literal = "(" + literal + ")";
+            if (!names.TryAdd(name, literal))
                 throw new NotSupportedException();
         }
         return Replace(sql, names, sqlite, postgreSql, includeNativeMarkers: true);

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Remote;
 
 namespace Frelis.SPO.MiddleTier.Pipeline;
@@ -20,4 +21,5 @@ internal sealed record RemoteRequest(
     object Body,
     string? BodyHash = null,
     IReadOnlyList<SpoRemoteItem>? SharedItems = null,
-    bool OutcomeStatusOnly = false);
+    bool OutcomeStatusOnly = false,
+    SpoFilter? Filter = null);

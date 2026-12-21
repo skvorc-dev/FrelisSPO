@@ -14,6 +14,9 @@ public static class SpoScaffolder
         ArgumentException.ThrowIfNullOrWhiteSpace(options.ModuleName);
         if (!options.Namespace.Split('.').All(NamingRules.IsCSharpName) || !NamingRules.IsCSharpName(options.ModuleName))
             throw new ArgumentException("The generated namespace and module name must use valid C# identifiers.", nameof(options));
+        // The module class declares these members, and a member cannot have the name of its enclosing type.
+        if (options.ModuleName is "Entities" or "Configure")
+            throw new ArgumentException("The module name cannot be the name of a generated module member (Entities or Configure).", nameof(options));
         if (!Enum.IsDefined(options.UnmappedColumns))
             throw new ArgumentOutOfRangeException(nameof(options), "Unknown unmapped-column behavior.");
         ArgumentNullException.ThrowIfNull(options.SystemColumns);
@@ -218,7 +221,7 @@ public static class SpoScaffolder
             var condition = predicate.Trim();
             while (condition.StartsWith('(') && condition.EndsWith(')'))
                 condition = condition[1..^1].Trim();
-            var quoted = """ + name + """;
+            var quoted = "\"" + name + "\"";
             return new[] { name, quoted }.Any(identifier =>
                 string.Equals(condition, identifier + " = 0", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(condition, identifier + " = false", StringComparison.OrdinalIgnoreCase)
@@ -249,12 +252,12 @@ public static class SpoScaffolder
         SpoStorageType.Decimal => "decimal",
         SpoStorageType.Double => "double",
         SpoStorageType.String => "string",
-        SpoStorageType.Guid => "Guid",
-        SpoStorageType.DateTime => "DateTime",
-        SpoStorageType.DateTimeOffset => "DateTimeOffset",
+        SpoStorageType.Guid => "global::System.Guid",
+        SpoStorageType.DateTime => "global::System.DateTime",
+        SpoStorageType.DateTimeOffset => "global::System.DateTimeOffset",
         SpoStorageType.Binary => "byte[]",
-        SpoStorageType.DateOnly => "DateOnly",
-        SpoStorageType.TimeOnly => "TimeOnly",
+        SpoStorageType.DateOnly => "global::System.DateOnly",
+        SpoStorageType.TimeOnly => "global::System.TimeOnly",
         _ => null,
     };
 }

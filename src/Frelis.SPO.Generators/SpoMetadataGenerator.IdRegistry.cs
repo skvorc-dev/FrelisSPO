@@ -19,7 +19,8 @@ public sealed partial class SpoMetadataGenerator
 
     internal const string RegistryChecksTrackingName = "SpoIdRegistryChecks";
 
-    private void InitializeIdRegistry(IncrementalGeneratorInitializationContext context, IncrementalValueProvider<string> assemblyName)
+    private IncrementalValueProvider<ImmutableArray<(string Path, RegistryRead Read, LinePosition Position)>> InitializeIdRegistry(
+        IncrementalGeneratorInitializationContext context, IncrementalValueProvider<string> assemblyName)
     {
         // One registry per solution, found by walking up from the project folder or named by SpoIdRegistryPath: either way the props
         // adds it as an additional file, so the step knows it by its name. The parsed text is equatable and never combined with the
@@ -70,12 +71,31 @@ public sealed partial class SpoMetadataGenerator
                 }
                 return new(runs.ToImmutable());
             }).WithTrackingName(RegistryChecksTrackingName);
-        context.RegisterSourceOutput(checks, static (spc, runs) =>
+        context.RegisterSourceOutput(checks.Combine(context.CompilationProvider).Combine(registry), static (spc, input) =>
         {
+            var ((runs, compilation), files) = input;
+            var records = AdviceRegistry(files);
+            ILookup<string, INamedTypeSymbol>? owners = null;
             foreach (var run in runs.Items)
                 foreach (var finding in run.Findings.Items)
-                    spc.ReportDiagnostic(finding.ToDiagnostic(run.Path, run.Assembly, run.Severity));
+                {
+                    LocalizableString? advice = null;
+                    if (ReferenceEquals(finding.Descriptor, Diagnostics.RegistryRetired))
+                    {
+                        if (finding.Record is FieldIdRecord field)
+                        {
+                            owners ??= RegistrySourceTypes.In(compilation.Assembly.GlobalNamespace, spc.CancellationToken)
+                                .Where(IsPersistentParent).ToLookup(static type => type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), StringComparer.Ordinal);
+                            var property = owners[field.Owner].SelectMany(owner => owner.GetMembers(field.Name)).OfType<IPropertySymbol>().FirstOrDefault();
+                            advice = FieldNumberAdvice(compilation, property, records, add: false, spc.CancellationToken);
+                        }
+                        else if (finding.Record is EntityIdRecord entity)
+                            advice = DiagnosticMessages.Localizable(entity.Id.StartsWith("clr:", StringComparison.Ordinal) ? "RenameRetiredBaseClass" : "ReplaceRetiredEntityId");
+                    }
+                    spc.ReportDiagnostic(finding.ToDiagnostic(run.Path, run.Assembly, run.Severity, advice));
+                }
         });
+        return registry;
     }
 
     private sealed record RegistryCheckRun(string Path, string Assembly, DiagnosticSeverity Severity, EquatableArray<RegistryFinding> Findings);

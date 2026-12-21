@@ -1,6 +1,8 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Localization;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -192,6 +194,31 @@ public sealed class ConnectionHookTests : IDisposable
         var ex = Assert.Throws<SpoConnectionHookException>(() => provider.Open(ConnectionString));
         Assert.Equal("SPO1023", ex.Code);
         Assert.Same(inner, ex.InnerException);
+    }
+
+    [Fact]
+    public void AConnectionFailureUsesTheApplicationTranslationWithoutExposingTheInnerMessage()
+    {
+        var culture = CultureInfo.GetCultureInfo("nl-NL");
+        SpoLocalization.RegisterCulture(culture, new Dictionary<string, string>
+        {
+            ["SqliteMessages.ConnectionHookFailed"] = "De verbinding is niet beschikbaar.",
+        });
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = culture;
+            var inner = new InvalidOperationException("private-hook-value-canary");
+            var provider = new SqliteProvider(o => o.OnConnectionOpened(_ => throw inner));
+            var failure = Assert.Throws<SpoConnectionHookException>(() => provider.Open(ConnectionString));
+            Assert.Equal("SPO1023", failure.Code);
+            Assert.Equal("De verbinding is niet beschikbaar.", failure.Message);
+            Assert.Same(inner, failure.InnerException);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]

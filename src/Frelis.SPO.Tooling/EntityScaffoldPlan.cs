@@ -20,6 +20,11 @@ internal sealed class EntityScaffoldPlan(CatalogTable table, string name, Catalo
         "IsDeleted", "DeletedAt", "DeletedBy", "DeletedById", "Version", "ObjectSpace", "SpoMetadata", "GetPropertyValue",
         "SetPropertyValue", "GetCollection", "OnSaving", "OnSaved", "OnSavingServer", "ToString", "Equals", "GetHashCode", "GetType",
         "MemberwiseClone", "Finalize", "ReferenceEquals",
+        // The rest of what the entity base classes and the generator declare, so a column of that name never hides one.
+        "CreatedAtOffset", "ModifiedAtOffset", "DeletedAtOffset", "PropertyChanged", "PropertyChanging", "IsLoading", "AfterConstruction",
+        "OnChanging", "OnChanged", "OnSavingAsync", "OnSavingServerAsync", "OnSavedAsync", "OnDeleting", "OnDeletingAsync", "OnDeleted",
+        "OnDeletedAsync", "OnLoading", "OnLoaded", "SlotOf", "ReadBase", "WriteBase", "CopyOwn", "ReadOwn", "WriteOwn", "ReadKey",
+        "IsSlotWritten", "SpoSlotEnd", "SpoAliasesOf", "SpoTrySetValueTypeProperty",
     };
 
     internal bool Skipped { get; set; }
@@ -44,18 +49,22 @@ internal sealed record SystemScaffoldPlan(ScaffoldSystemColumns Names, bool Soft
     internal static SystemScaffoldPlan? Match(CatalogTable table, ScaffoldSystemColumns names)
     {
         var columns = table.Columns.ToDictionary(static column => column.Name, StringComparer.Ordinal);
-        return Time(names.CreatedAt) && Time(names.ModifiedAt) && Is(names.CreatedBy, SpoStorageType.String)
+        // The model makes CreatedAt and ModifiedAt nullable only for a legacy-mapped entity (a legacy delete marker or lock counter), and
+        // DeletedAt always; a table that differs would not validate against the entity scaffolded from it.
+        var legacyDelete = Integer(names.LegacyDeleteMarker, nullable: true);
+        var legacyLock = Integer(names.LegacyLockCounter, nullable: true);
+        var legacy = legacyDelete || legacyLock;
+        return Time(names.CreatedAt, legacy) && Time(names.ModifiedAt, legacy) && Is(names.CreatedBy, SpoStorageType.String)
             && Is(names.ModifiedBy, SpoStorageType.String)
-            ? new SystemScaffoldPlan(names, Flag(names.IsDeleted) && Time(names.DeletedAt) && Is(names.DeletedBy, SpoStorageType.String),
-                Integer(names.Version, nullable: false), Integer(names.LegacyDeleteMarker, nullable: true),
-                Integer(names.LegacyLockCounter, nullable: true))
+            ? new SystemScaffoldPlan(names, Flag(names.IsDeleted) && Time(names.DeletedAt, nullable: true) && Is(names.DeletedBy, SpoStorageType.String),
+                Integer(names.Version, nullable: false), legacyDelete, legacyLock)
             : null;
 
         bool Is(string name, SpoStorageType type) =>
             NamingRules.IsSqlName(name) && columns.TryGetValue(name, out var column) && column.StorageType == type;
 
-        bool Time(string name) => NamingRules.IsSqlName(name) && columns.TryGetValue(name, out var column)
-            && column.StorageType is SpoStorageType.DateTime or SpoStorageType.DateTimeOffset or SpoStorageType.Int64 or SpoStorageType.String;
+        bool Time(string name, bool nullable) => NamingRules.IsSqlName(name) && columns.TryGetValue(name, out var column)
+            && column.IsNullable == nullable && column.StorageType is SpoStorageType.DateTime or SpoStorageType.DateTimeOffset or SpoStorageType.Int64 or SpoStorageType.String;
 
         bool Flag(string name) => Is(name, SpoStorageType.Boolean) || Integer(name, nullable: false);
 

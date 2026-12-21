@@ -524,4 +524,13 @@
     <value>Migracijsku skriptu nije moguće izraditi jer ovi koraci nemaju skriptu za konfiguriranog davatelja: {0}.</value>
     <comment>Error codes: SPO1646</comment>
   </data>
+  <data name="LocalizationNamedCultureRequired" xml:space="preserve">
+    <value>Za aplikacijske prijevode potrebna je imenovana kultura.</value>
+  </data>
+  <data name="LocalizationUnknownKey" xml:space="preserve">
+    <value>Ključ prijevoda nije ključ resursa za vrijeme izvođenja Frelis SPO-a.</value>
+  </data>
+  <data name="LocalizationInvalidFormat" xml:space="preserve">
+    <value>Prijevod za '{0}' ne smije biti prazan i mora zadržati elemente oblikovanja i kodove pogrešaka.</value>
+  </data>
 </root>

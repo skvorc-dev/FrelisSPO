@@ -114,6 +114,31 @@ internal static class AuditEntryBuilder
         return string.IsNullOrWhiteSpace(reason) ? text : text + " reason=" + Sanitize(reason, 200);
     }
 
+    /// <summary>The company reader's marker omits table names, count and the caller's reason.</summary>
+    internal static string? RawWritePublicReason(string? reason)
+    {
+        if (reason is null || !reason.StartsWith(RawWriteTablesPrefix, StringComparison.Ordinal))
+            return null;
+        var countAt = reason.IndexOf(RawWriteTablesEnd, RawWriteTablesPrefix.Length, StringComparison.Ordinal);
+        if (countAt < 0)
+            return null;
+        var countStart = countAt + RawWriteTablesEnd.Length;
+        const string hashMarker = " hash=";
+        var hashAt = reason.IndexOf(hashMarker, countStart, StringComparison.Ordinal);
+        if (hashAt < 0 || !int.TryParse(reason.AsSpan(countStart, hashAt - countStart),
+            System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _))
+            return null;
+        var hashStart = hashAt + hashMarker.Length;
+        const int hashLength = 16;
+        if (reason.Length < hashStart + hashLength || (reason.Length > hashStart + hashLength && reason[hashStart + hashLength] != ' '))
+            return null;
+        var hash = reason.AsSpan(hashStart, hashLength);
+        foreach (var character in hash)
+            if (!char.IsAsciiHexDigit(character))
+                return null;
+        return "raw-write: hash=" + hash.ToString();
+    }
+
     /// <summary>
     /// The longest text before the caller's reason: the prefix, the table names, the row count (at most 11 characters) and the hash (16). A raw write whose
     /// tables do not fit is refused before any SQL, so the stored entry never loses a table name to the cut at <see cref="AuditTables.ReasonLength"/>.
@@ -248,7 +273,7 @@ internal static class AuditEntryBuilder
         return sb.Length == 0 ? null : sb.ToString();
     }
 
-    private static string? FormatKeyPart(object? value) => value switch
+    internal static string? FormatKeyPart(object? value) => value switch
     {
         null => null,
         Guid g => g.ToString("D"),

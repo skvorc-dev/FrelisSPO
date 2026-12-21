@@ -37,7 +37,7 @@ internal static class ProjectionMaterializer
         };
     }
 
-    private static Func<TRow, object?>[] ReadsInConstructionOrder<TRow>(Expression body, Func<Expression, Func<TRow, object?>> read) =>
+    internal static T[] ReadsInConstructionOrder<T>(Expression body, Func<Expression, T> read) =>
         body is MemberInitExpression initializer
             ? [.. initializer.NewExpression.Arguments.Select(read), .. initializer.Bindings.Cast<MemberAssignment>().Select(assignment => read(assignment.Expression))]
             : [.. ((NewExpression)body).Arguments.Select(read)];

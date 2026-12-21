@@ -1,0 +1,64 @@
+# Frelis SPO documentation MCP tool
+
+The local tool gives an MCP client access to the public Frelis SPO documentation bundled with its installed version.
+The client starts the tool as a subprocess and communicates over standard input and output.
+The tool supports MCP 2026-07-28 discovery and the 2025-11-25 handshake over
+[standard streams](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio).
+
+## Install from a local build
+
+From the repository root, build a NuGet package and install it into a local tool directory. Use the version printed
+by the pack command.
+
+```bash
+dotnet pack src/Frelis.SPO.Mcp -c Release -o artifacts/mcp
+dotnet tool install Frelis.SPO.Mcp --version <version> --tool-path artifacts/mcp-tools --add-source artifacts/mcp
+```
+
+For documentation alone, configure your MCP client to launch `frelis-spo-mcp` without arguments. Give the client an absolute
+command path when it cannot find the tool on PATH. Use `frelis-spo-mcp.exe` on Windows for a tool installed this way.
+
+```json
+{
+  "mcpServers": {
+    "frelis-spo": {
+      "command": "/absolute/path/to/frelis-spo-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+## Documentation tools
+
+- `search_docs` takes `query` and returns matching page titles, IDs, canonical URLs and excerpts. Try
+  `non-persistent classes` or `migration status`.
+- `fetch_doc` takes `page`, an ID from the search results such as `migrations`. It returns the canonical URL followed by
+  the page's Markdown.
+
+Search and fetch run offline against the embedded pages. The [live docs site](https://spo.frelis.dev/) may have changes
+published after your installed package was built.
+
+## Model tools
+
+At launch, point the client at a compiled project and a public static parameterless method that returns its
+`SpoModelDefinition`. Use a provider-free factory you trust from your own project. For a build of the console sample, set the
+client's `args` to the following values and replace the assembly path.
+
+```json
+[
+  "--model-assembly", "/absolute/path/to/SpoExample.Console.dll",
+  "--model-factory", "SpoExample.ConsoleApp.Program::DefineDocumentationModel"
+]
+```
+
+When the project uses an ID registry, append `"--id-registry", "/absolute/path/to/spo-ids.json"` to the launch arguments.
+The tool reads that registry on each allocation. Restart it after rebuilding the configured model.
+
+- `list_model` lists generated entities, views and fields.
+- `validate_model` runs FrankenSPO's provider-free validation and includes the diagnostic code when validation fails.
+- `next_field_number` takes an `entity` name from `list_model`. It accounts for the compiled hierarchy and the configured
+  registry, including retired numbers. A configured registry must be readable and valid before suggesting a number.
+- `new_entity_id` returns a new UUIDv7 and checks it against the configured model and registry.
+
+Both allocation tools return suggestions. Apply them to your model and registry through your usual development workflow.

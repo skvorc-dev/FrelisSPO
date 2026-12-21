@@ -108,7 +108,7 @@ internal static class AuditPurge
                     new SpoAndPredicate(
                         new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThanOrEqual, fromSeq),
                         new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.LessThanOrEqual, toSeq)),
-                    new SpoComparisonPredicate(AuditTables.OccurredAt, SpoComparisonOperator.GreaterThanOrEqual, cutoffUtc));
+                    AuditTables.OccurredAtBoundary(SpoComparisonOperator.GreaterThanOrEqual, cutoffUtc));
                 if (model.TenantMode)
                     newerPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), newerPred);
 

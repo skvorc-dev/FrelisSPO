@@ -129,7 +129,7 @@ internal static class PostgreSqlTenantSwitch
         // Named by the convention (P1.F10.2) and deferrable, as every foreign key a migration adds; adding one checks every row.
         foreach (var target in targets)
             foreach (var key in target.ForeignKeys)
-                Execute(connection, transaction,
+                write(
                     $"ALTER TABLE {Q(target.Before.Name)} ADD CONSTRAINT {Q(TenantSwitch.ForeignKeyName(target.Before.Name, key.Columns, Dialect.MaxIdentifierLength))} " +
                     $"FOREIGN KEY ({List(key.Columns)}) REFERENCES {Q(key.ReferencedTable)} ({List(key.ReferencedColumns)}) DEFERRABLE INITIALLY IMMEDIATE");
     }

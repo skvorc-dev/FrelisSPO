@@ -64,6 +64,18 @@ public abstract class QueryInListTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public void AListOfPromotedNumbersDoesNotMatchRoundedIntegers()
+    {
+        using var space = OpenSeeded();
+        double[] fractional = [3.5, 5.5, -0.5, 5_000_000_000.0];
+        double[] mixed = [2, 3.5, 5];
+        double?[] nullable = [null, 3.5, 5];
+        Matches(space, x => fractional.Contains(x.Qty), x => fractional.Contains(x.Qty));
+        Matches(space, x => mixed.Contains(x.Qty), x => mixed.Contains(x.Qty));
+        Matches(space, x => nullable.Contains(x.Rating), x => nullable.Contains(x.Rating));
+    }
+
+    [ConformanceFact]
     public void ContainsOverLocalListsMatchesLinqToObjectsForEveryKindOfValue()
     {
         using var space = OpenSeeded();

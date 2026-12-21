@@ -1115,11 +1115,13 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         if (found is not { } aggregate)
             throw SpoQueryNotSupportedException.ForOperator(binary.NodeType.ToString());
         var operand = left is not null ? binary.Right : binary.Left;
+        var field = CollectionConditions.AggregateField(aggregate.Call);
+        NumericComparisons.CheckConversion(left is not null ? binary.Left : binary.Right, field, constantComparison: false);
         if (slots is not null || Uses(operand, parameter))
             throw SpoQueryNotSupportedException.ForOperator(aggregate.Collection.Name);
         Func<Type, EntityInfo?>? find = findEntity ?? (infoFor is null ? null : type => infoFor(type));
         var child = CollectionConditions.ChildOf(aggregate.Collection, find);
-        return CollectionConditions.Aggregate(info, aggregate.Collection, child, aggregate.Kind, CollectionConditions.AggregateField(aggregate.Call),
+        return CollectionConditions.Aggregate(info, aggregate.Collection, child, aggregate.Kind, field,
             Operator(binary.NodeType, flip: left is null), Value(operand), dialect);
     }
 
@@ -1132,6 +1134,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
 
     private SpoPredicate CountComparison(BinaryExpression b, MethodCallExpression count, Expression operand, ParameterExpression x, bool flip)
     {
+        NumericComparisons.CheckConversion(flip ? b.Right : b.Left, nameof(Enumerable.Count), constantComparison: false);
         if (Uses(operand, x) || Value(operand) is not { } raw || raw is not (int or long or short or byte))
             throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
         var value = Convert.ToInt64(raw, CultureInfo.InvariantCulture);
@@ -1189,6 +1192,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         if ((leftRegistered ?? rightRegistered) is { } registeredAggregate)
         {
             var limit = leftRegistered is null ? b.Left : b.Right;
+            NumericComparisons.CheckConversion(leftRegistered is null ? b.Right : b.Left, registeredAggregate.Collection, constantComparison: false);
             if (slots is not null || resolver is not null || Uses(limit, x))
                 throw SpoQueryNotSupportedException.ForOperator("registered child aggregate");
             Func<Type, EntityInfo?>? find = findEntity ?? (infoFor is null ? null : type => infoFor(type));
@@ -1224,6 +1228,10 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         var scalar = leftFunction is not null || rightFunction is not null;
         if (allowExpr || scalar)
         {
+            if (Uses(b.Left, x) && NumericComparisons.HasNumericConversion(b.Left))
+                NumericComparisons.CheckConversion(b.Left, MemberOf(b.Left, x) ?? TargetMemberOf(b.Left, x) ?? b.Left.NodeType.ToString(), constantComparison: false);
+            if (Uses(b.Right, x) && NumericComparisons.HasNumericConversion(b.Right))
+                NumericComparisons.CheckConversion(b.Right, MemberOf(b.Right, x) ?? TargetMemberOf(b.Right, x) ?? b.Right.NodeType.ToString(), constantComparison: false);
             var leftExpr = leftFunction ?? TranslateValueExpression(b.Left, x);
             var rightExpr = rightFunction ?? TranslateValueExpression(b.Right, x);
             if (scalar && (leftExpr.StorageType != rightExpr.StorageType
@@ -1257,6 +1265,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             if (left.Output is not null || right.Output is not null || left.Index < 0 || right.Index < 0)
                 throw SpoQueryNotSupportedException.ForOperator("column comparison");
             var (first, second) = (SchemaOf(left), SchemaOf(right));
+            NumericComparisons.CheckConversion(b.Left, first.Name, constantComparison: false);
+            NumericComparisons.CheckConversion(b.Right, second.Name, constantComparison: false);
             return new SpoColumnComparisonPredicate(first.Name, ColumnOperator(dialect, first, second, Operator(b.NodeType, flip: false)), second.Name);
         }
         if (left is null && right is null)
@@ -1274,6 +1284,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         var op = Operator(b.NodeType, flip: left is null);
 
         var schemaColumn = SchemaOf(column);
+        NumericComparisons.CheckConversion(left is not null ? b.Left : b.Right, schemaColumn.Name, constantComparison: true);
         if (!CanCompare(dialect, schemaColumn, op))
             throw SpoQueryNotSupportedException.ForColumn(schemaColumn.Name, TypeName(schemaColumn));
         // A text enum's constant stays the enum and is stored as its name. A camel-case name compares by equality only (D-50);
@@ -1289,6 +1300,17 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
                 ? target.SpoKeyObject
                 : throw SpoQueryNotSupportedException.ForOperator(b.NodeType.ToString());
         var isEnum = column.Property?.EnumUnderlyingType is not null;
+        var integerType = NumericComparisons.IntegerType(schemaColumn, isEnum);
+        if (NumericComparisons.Rewrite(schemaColumn.Name, integerType, op, raw) is { } rewritten)
+        {
+            var predicate = NumericComparisons.Predicate(rewritten);
+            // Count returns Int32 in LINQ but its SQL group output is Int64. A whole value that only changes its storage type
+            // keeps the original operator, so it remains a valid plan slot. A fractional value can change the shape and must not.
+            if (slots is not null && predicate is SpoComparisonPredicate comparison && comparison.Operator == op
+                && raw is not null && NumericComparisons.TryMember(schemaColumn.Name, integerType, raw, out _))
+                slots.Add(new FindSlot(predicate, schemaColumn, isEnum, raw));
+            return predicate;
+        }
         var value = ComparisonValue(schemaColumn, isEnum, raw);
         SpoPredicate result = value is null
             ? op switch
@@ -1313,7 +1335,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
 
     private SpoPredicate SearchComparison(BinaryExpression b, (string Name, int Index) field, Expression operand, ParameterExpression x)
     {
-        if (b.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual) || Uses(operand, x) || space is not ISearchHasher hasher)
+        if (b.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual) || Uses(operand, x) || space is not ISearchHasher hasher
+            || NumericComparisons.HasNumericConversion(ReferenceEquals(operand, b.Left) ? b.Right : b.Left))
             throw SpoQueryNotSupportedException.ForProtected(field.Name);
         var equal = b.NodeType == ExpressionType.Equal;
         var raw = Value(operand);
@@ -1446,6 +1469,13 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     /// </summary>
     internal static object? ComparisonValue(SchemaColumn schemaColumn, bool isEnum, object? raw)
     {
+        var integerType = NumericComparisons.IntegerType(schemaColumn, isEnum);
+        if (raw is not null && NumericComparisons.NeedsRewrite(integerType, raw))
+        {
+            if (!NumericComparisons.TryMember(schemaColumn.Name, integerType, raw, out var exact))
+                throw SpoQueryNotSupportedException.ForColumn(schemaColumn.Name, TypeName(schemaColumn));
+            raw = exact;
+        }
         var value = schemaColumn.EnumFormat.IsText() ? raw : Coerce(schemaColumn.StorageType, raw, isEnum);
         if (schemaColumn.StorageType == SpoStorageType.DateTimeOffset)
             value = InstantConstant(schemaColumn.Name, value);
@@ -1486,6 +1516,9 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
 
         var schemaColumn = searchable is { } field ? info.Table.Columns[field.Index] : SchemaOf(column!);
+        if (searchable is { } protectedField && NumericComparisons.HasNumericConversion(item))
+            throw SpoQueryNotSupportedException.ForProtected(protectedField.Name);
+        NumericComparisons.CheckConversion(item, schemaColumn.Name, constantComparison: true);
         // Bytes are compared one value at a time (==); a list of them stays refused, as before (no array of binary keys on any provider).
         if (searchable is null && (schemaColumn.StorageType == SpoStorageType.Binary || !CanCompare(dialect, schemaColumn, SpoComparisonOperator.Equal)))
             throw SpoQueryNotSupportedException.ForColumn(schemaColumn.Name, TypeName(schemaColumn));
@@ -1494,6 +1527,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             ? info.Protected.First(c => c.Column == named.Index).HashColumn ?? throw SpoQueryNotSupportedException.ForProtected(named.Name)
             : schemaColumn.Name;
         var isEnum = column?.Property?.EnumUnderlyingType is not null;
+        var integerType = NumericComparisons.IntegerType(schemaColumn, isEnum);
+        var dropped = false;
 
         var keys = new List<IReadOnlyList<object>>();
         var seen = new HashSet<object>();
@@ -1533,7 +1568,12 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
                     keys.Add([hash]);
                 continue;
             }
-            if (ComparisonValue(schemaColumn, isEnum, element) is { } value)
+            if (!NumericComparisons.TryMember(schemaColumn.Name, integerType, element, out var exact))
+            {
+                dropped = true;
+                continue;
+            }
+            if (ComparisonValue(schemaColumn, isEnum, exact) is { } value)
                 keys.Add([value]);
             else
                 hasNull = true;
@@ -1544,7 +1584,8 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             : schemaColumn.IsNullable ? new SpoAndPredicate(new SpoNullCheckPredicate(schemaColumn.Name, false), new SpoKeyInPredicate([keyColumn], keys))
             : (SpoPredicate)new SpoKeyInPredicate([keyColumn], keys);
         SpoPredicate? nulls = hasNull && schemaColumn.IsNullable ? new SpoNullCheckPredicate(schemaColumn.Name, true) : null;
-        return matches is not null && nulls is not null ? new SpoOrPredicate(matches, nulls) : matches ?? nulls ?? new SpoConstantPredicate(false);
+        return matches is not null && nulls is not null ? new SpoOrPredicate(matches, nulls) : matches ?? nulls
+            ?? (dropped ? NumericComparisons.Predicate(NumericComparisons.Constant(schemaColumn.Name, false)) : new SpoConstantPredicate(false));
     }
 
     // C# 14 binds array.Contains(v) to MemoryExtensions.Contains(ReadOnlySpan<T>, T) through an implicit conversion; the span

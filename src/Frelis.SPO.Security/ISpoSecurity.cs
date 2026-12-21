@@ -72,6 +72,15 @@ public interface ISpoSecurity
     Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         Task.FromException<IReadOnlyList<string>>(SpoSecurityException.WrongMode(external: true));
 
+    /// <summary>Replaces all recovery codes for the signed-in user and returns a context that is valid after the security stamp changed.</summary>
+    /// <remarks>
+    /// <para>The same change as <see cref="RegenerateRecoveryCodesAsync"/>, which rotates the stamp and so refuses the context that was passed in. The result carries the codes
+    /// and a fresh admitted context for the same user, tenant and company selection. If the new context is refused or cannot be created although the codes were committed, the
+    /// codes still reach the caller and <see cref="SpoRecoveryCodesResult.Context"/> is null: let the user sign in again. Keep the codes private.</para>
+    /// </remarks>
+    Task<SpoRecoveryCodesResult> RegenerateRecoveryCodesWithContextAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoRecoveryCodesResult>(SpoSecurityException.WrongMode(external: true));
+
     /// <summary>Starts registration of a passkey for the user in this sealed context.</summary>
     Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         Task.FromException<SpoPasskeyRequest>(new NotSupportedException());

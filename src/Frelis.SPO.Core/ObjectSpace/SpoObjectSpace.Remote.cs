@@ -126,15 +126,6 @@ internal sealed partial class SpoObjectSpace
         throw Refused(member);
     }
 
-    /// <summary>The first statement of a read or commit member whose route a later card builds.</summary>
-    private void ThrowIfRemoteNotYet(string member)
-    {
-        if (remote is null)
-            return;
-        ObjectDisposedException.ThrowIf(disposed, this);
-        throw NotYet(member);
-    }
-
     /// <summary>
     /// Encodes a query of a remote ObjectSpace (card P1.F26.3): what the client cannot send is refused here (SPO1216, SPO1013), before anything
     /// is translated. Returns the plan the read route sends (card P1.F26.4), or null for a local ObjectSpace.

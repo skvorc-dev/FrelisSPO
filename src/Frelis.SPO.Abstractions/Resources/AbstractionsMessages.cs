@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
@@ -216,7 +217,14 @@ internal static class AbstractionsMessages
     internal static string SubjectRestricted(string entity, string operation, string subjectEntity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(SubjectRestricted)), entity, operation, subjectEntity);
 
+    internal static string LocalizationNamedCultureRequired => Get(nameof(LocalizationNamedCultureRequired));
+
+    internal static string LocalizationUnknownKey => Get(nameof(LocalizationUnknownKey));
+
+    internal static string LocalizationInvalidFormat(string key) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(LocalizationInvalidFormat)), key);
+
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(AbstractionsMessages), name)
         ?? throw new InvalidOperationException($"Missing Abstractions resource '{name}'.");
 }

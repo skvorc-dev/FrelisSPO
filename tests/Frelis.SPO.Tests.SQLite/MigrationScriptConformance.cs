@@ -11,7 +11,7 @@ public sealed class MigrationScriptTests(SqliteFixture fixture) : Conformance.Mi
 public sealed class SqliteMigrationScriptFileTests
 {
     [Fact]
-    public async Task ScriptUsesTheNamedLayerWithoutCreatingItsFileOrRunningItsConnectionHook()
+    public async Task ScriptUsesTheNamedLayerWithoutCreatingItsFileOrRunningItsConnectionHookForAMissingFile()
     {
         var path = Path.Combine(Path.GetTempPath(), $"spo-migration-export-{Guid.NewGuid():N}.sqlite");
         var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
@@ -32,7 +32,8 @@ public sealed class SqliteMigrationScriptFileTests
             var afterMigrate = hooked;
             Assert.True(afterMigrate > 0);
             Assert.True(factory.GenerateMigrationScript("export").IsEmpty);
-            Assert.Equal(afterMigrate, hooked);
+            // D-57: the hook runs on every connection the provider opens, so reading an existing catalog sees the application's registrations.
+            Assert.True(hooked > afterMigrate);
         }
         finally
         {

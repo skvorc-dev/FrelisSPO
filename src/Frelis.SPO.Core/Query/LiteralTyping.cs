@@ -62,7 +62,7 @@ internal static class LiteralTyping
         return Normalize(field, value, position, kind);
     }
 
-    /// <summary>A value from an invariant number (a text-grammar number or a JSON number), checked against the field's type and size.</summary>
+    /// <summary>A value from an invariant number (text or JSON), checked against the field's type and size; a mixed whole-number comparison retains an exact decimal until its operator is known.</summary>
     public static object FromNumber(FilterField field, string text, int position, SpoFilterTokenKind kind)
     {
         var type = field.Type;
@@ -79,12 +79,15 @@ internal static class LiteralTyping
         }
         else if (type == typeof(int) || type == typeof(long))
         {
-            if (!integral)
+            if (integral && long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
+                && (type == typeof(long) || number is >= int.MinValue and <= int.MaxValue))
+                value = type == typeof(int) ? (object)(int)number : number;
+            else if (!field.IsReference)
+                value = ExactDecimal(text, field);
+            else if (!integral)
                 throw new SpoFilterSyntaxException(position, kind, SpoFilterSyntaxError.InvalidLiteral);
-            if (!long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
-                || (type == typeof(int) && number is < int.MinValue or > int.MaxValue))
+            else
                 throw OutOfRange(position, kind);
-            value = type == typeof(int) ? (object)(int)number : number;
         }
         else
         {
@@ -93,14 +96,15 @@ internal static class LiteralTyping
         return Normalize(field, value, position, kind);
     }
 
-    /// <summary>A <c>?</c> argument: it must have the field's type (an enum of the field's enum type; for a reference, its key or a target object).</summary>
+    /// <summary>A <c>?</c> argument: normally the field's type (or a reference key/target). A numeric argument for a whole-number field is normalized by the comparison or membership builder.</summary>
     public static object? FromArgument(FilterField field, object? argument, int position)
     {
         if (argument is null)
             return null;
         if (field.IsReference && argument is SPOLiteObject target && field.Property?.PropertyType.IsInstanceOfType(target) == true)
             argument = target.SpoKeyObject;
-        if (argument is null || argument.GetType() != field.Type)
+        if (argument is null || (argument.GetType() != field.Type
+            && (field.IsReference || !NumericComparisons.NeedsRewrite(field.Type, argument))))
             throw new SpoFilterSyntaxException(position, SpoFilterTokenKind.Placeholder, SpoFilterSyntaxError.ArgumentType);
         // A time of unknown zone has no UTC value: refused, as a lambda refuses it (local times are converted, as there).
         if (argument is DateTime { Kind: DateTimeKind.Unspecified })
@@ -126,6 +130,62 @@ internal static class LiteralTyping
             byte[] bytes => bytes.Clone(),
             _ => value,
         };
+    }
+
+    // Text may describe more significant digits or a smaller nonzero value than Decimal can store. Do not let TryParse round either.
+    private static decimal ExactDecimal(string text, FilterField field)
+    {
+        var span = text.AsSpan();
+        var exponentAt = span.IndexOfAny('e', 'E');
+        var exponent = 0;
+        if (exponentAt >= 0)
+        {
+            if (!int.TryParse(span[(exponentAt + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+                throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
+            span = span[..exponentAt];
+        }
+        var point = span.IndexOf('.');
+        var fractionDigits = point < 0 ? 0 : span.Length - point - 1;
+        var digits = 0;
+        var trailingZeroes = 0;
+        foreach (var character in span)
+        {
+            if (!char.IsAsciiDigit(character) || (digits == 0 && character == '0'))
+                continue;
+            digits++;
+            trailingZeroes = character == '0' ? trailingZeroes + 1 : 0;
+        }
+        var significantDigits = digits - trailingZeroes;
+        var scale = (long)fractionDigits - exponent - trailingZeroes;
+        if (significantDigits > 29 || (significantDigits != 0 && (scale > 28 || significantDigits - scale > 29))
+            || !decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
+        if (significantDigits == 0)
+            return value;
+
+        // Compare the normalized decimal coefficient and scale to the literal, including the 29-digit decimal boundary.
+        UInt128 literal = 0;
+        var read = 0;
+        foreach (var character in span)
+        {
+            if (!char.IsAsciiDigit(character) || (read == 0 && character == '0'))
+                continue;
+            literal = literal * 10 + (uint)(character - '0');
+            if (++read == significantDigits)
+                break;
+        }
+        Span<int> bits = stackalloc int[4];
+        decimal.GetBits(value, bits);
+        var parsed = ((UInt128)(uint)bits[2] << 64) | ((UInt128)(uint)bits[1] << 32) | (uint)bits[0];
+        var parsedScale = (bits[3] >> 16) & 0xFF;
+        while (parsed != 0 && parsed % 10 == 0)
+        {
+            parsed /= 10;
+            parsedScale--;
+        }
+        if (parsed != literal || parsedScale != scale)
+            throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
+        return value;
     }
 
     // The invariant number form the lexer accepts: -?digits(.digits)?([eE][+-]?digits)?

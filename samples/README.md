@@ -6,9 +6,29 @@ for new fields or copied fields that clash, and set `SpoIdRegistry=Enforce` once
 
 When adding a sample entity in a Roslyn IDE, use **Assign a new entity ID** if its `[SpoEntity]` declaration is missing an ID.
 **Use SetPropertyValue in this setter** gives simple `[SpoField]` properties the tracked setter used by the samples.
+For a new mapped reference, `SPO0052` suggests the `[SpoField(n)]` attribute to add. The field-number action can add it without changing `[SpoAssociation]`.
 
 > **Current alpha API.** The samples follow `main`; the API is still alpha and may change.
 
+
+## Override one German error message
+
+On main, ships with `0.1.0-alpha.7`.
+
+Register the translation at application startup. When the current UI culture is German, this replaces the lock timeout text.
+Other messages continue to use the bundled German resources.
+
+```csharp
+using System.Globalization;
+using Frelis.SPO.Abstractions.Localization;
+
+SpoLocalization.RegisterCulture(CultureInfo.GetCultureInfo("de"), new Dictionary<string, string>
+{
+    ["AbstractionsMessages.LockTimeout"] = "Die Sperre für diesen Vorgang wurde nicht rechtzeitig freigegeben.",
+});
+```
+
+[Runtime message translation guide](../site/error-handling.md#runtime-message-translations)
 ## Preview orphan file rows
 
 This maintenance sample uses a system ObjectSpace. The default call reports eligible rows without changing them.
@@ -25,7 +45,7 @@ For a tenant model, create the system ObjectSpace with that tenant's scope. [Fil
 
 Projects that show Frelis SPO's main features end to end on SQLite and PostgreSQL:
 
-- `SpoExample.Module` (class library): the one model assembly of every sample, with the one module `SampleModule : ISpoModule`
+- `SpoExample.Module` (class library): the shared model assembly of the console, migration, middle-tier and platform examples, with `SampleModule : ISpoModule`
   that lists all business objects. `Customer : SPOBaseObject` has a string, a decimal, an enum and a nullable UTC `DateTime`;
   `Order : SPOBaseObject` refers to a customer (`[SpoAssociation]` on the reference, which is the stored field, with a
   `[SpoKeyOf]` key property next to it), and `Customer.Orders` is the matching collection. The middle-tier sample's
@@ -199,7 +219,7 @@ To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a co
 The console sample opens a hand-written schema in `CheckOnly` mode. For an existing schema with different catalog
 types, compare the modeled fields with the [accepted existing column types](../site/existing-databases.md#accepted-types-for-existing-columns).
 
-For a read-only inventory of an existing SQLite or PostgreSQL schema, see the Tooling catalog example
+On main, ships with `0.1.0-alpha.7`: for a read-only inventory of an existing SQLite or PostgreSQL schema, see the Tooling catalog example
 in [Inspect an existing schema](../site/existing-databases.md#inspect-an-existing-schema).
 To export the pending SQL for an administrator, use the same factory and call `GenerateMigrationScriptAsync`.
 The [migration guide](../site/migrations.md#export-a-pending-migration-script) shows how to write the result to a file.
@@ -209,7 +229,7 @@ classes and the identifier registry, and opens the generated model with `CheckOn
 
 ### Configure a built-in password policy
 
-This unreleased example configures the Security package's password policy and hashing limits.
+Since `0.1.0-alpha.6`, this example configures the Security package's password policy and hashing limits.
 Applications can use these policy methods to validate and generate passwords as part of their own workflow.
 
 ```csharp
@@ -230,5 +250,12 @@ Run the [SQLite onboarding sample](SpoExample.Onboarding/README.md) to create th
 
 ## Generate a SQLite console sample
 
+On main, ships with `0.1.0-alpha.7`.
+
 [`templates/spo-app`](../templates/README.md) generates a console project that saves and reloads a note.
 `scripts/test-templates.sh` builds the packages for a local feed and runs the generated app.
+
+## Frelis SPO documentation tool
+
+The [standalone MCP tool](../src/Frelis.SPO.Mcp/README.md) can search and fetch the documentation that describes
+these samples. The guide shows how to pack the tool locally and start it from an MCP client.

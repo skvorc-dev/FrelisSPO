@@ -147,6 +147,8 @@ internal static class Program
         }
     }
 
+    public static SpoModelDefinition DefineDocumentationModel() => SampleModel().Define();
+
     private static SpoModelBuilder SampleModel() => new SpoModelBuilder()
         .AddModule<SampleModule>()
         .RegisterQueryFunction(new SpoQueryFunctionRegistration("StripText", typeof(string), [typeof(string), typeof(string)],
@@ -293,6 +295,14 @@ internal static class Program
             Console.WriteLine("Added    three orders, two for Ada and one for Grace");
             var batches = orders.Query<Order>().OrderBy(o => o.BatchIndex).Select(o => o.BatchIndex).ToList();
             Console.WriteLine($"Batches  {string.Join(", ", batches)}");
+
+            var displayOffset = 10;
+            var displayNumbers = orders.Query<Order>().OrderBy(order => order.Number).Select(order => order.Number + displayOffset);
+            var firstNumbers = displayNumbers.ToList();
+            displayOffset = 20;
+            var secondNumbers = displayNumbers.ToList();
+            Console.WriteLine($"Numbers  {string.Join(", ", firstNumbers)} and {string.Join(", ", secondNumbers)}");
+
             var numbered = orders.Query<Customer>().Where(c => c.Orders.Max(o => (int?)o.Number) >= 2)
                 .OrderBy(c => c.Name).Select(c => c.Name).ToList();
             Console.WriteLine($"Orders   customers with an order numbered 2 or later: {string.Join(", ", numbered)}");

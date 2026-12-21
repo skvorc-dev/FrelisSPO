@@ -13,6 +13,9 @@ internal static class DiagnosticMessages
     public static LocalizableString Localizable(string name) =>
         new LocalizableResourceString(name, Manager, typeof(DiagnosticMessages));
 
+    public static LocalizableString Localizable(string name, string argument) =>
+        new LocalizableResourceString(name, Manager, typeof(DiagnosticMessages), argument);
+
     /// <summary>Text for message arguments; resolved by Roslyn, which owns the culture lookup.</summary>
     public static string Get(string name) => Localizable(name).ToString();
 }

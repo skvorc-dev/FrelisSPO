@@ -128,7 +128,10 @@ internal sealed partial class SpoObjectSpace
         foreach (var row in outcome.Rows)
         {
             long? version = columns.Version >= 0 && row[columns.Version] is { } v ? Convert.ToInt64(v, CultureInfo.InvariantCulture) : null;
-            Guid? company = columns.Company >= 0 ? row[columns.Company] as Guid? : context?.CurrentCompanyId;
+            // The returned row owns the audit entry. A missing company of an owned row must fail the statement's transaction.
+            Guid? company = info.Table.CompanyColumn is not null
+                ? (columns.Company >= 0 ? row[columns.Company] as Guid? : null)
+                : context?.CurrentCompanyId;
             Guid? relatedId = null;
             string? relatedKey = null;
             if (columns.Owner >= 0 && plan.AggregatedOwner is { } owner && row[columns.Owner] is { } fk)

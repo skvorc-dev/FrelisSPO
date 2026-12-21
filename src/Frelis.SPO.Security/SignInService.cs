@@ -207,11 +207,15 @@ internal sealed partial class SignInService
     // The transaction decides again under the row lock.
     private async Task<bool> RehashWorthwhileAsync(ISpoObjectSpace space, Guid userId, CancellationToken cancellationToken)
     {
-        var flags = await space.Query<SpoUser>().Where(row => row.Id == userId).Select(row => new { row.MustChangePassword, row.IsLocked })
+        var flags = await space.Query<SpoUser>().Where(row => row.Id == userId).Select(row => new UserFlagRow(row.MustChangePassword, row.IsLocked))
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (flags is null || flags.MustChangePassword == true || flags.IsLocked == true)
             return false;
-        return !IsTemporarilyLocked(await StateOfAsync(space, userId, cancellationToken).ConfigureAwait(false), Now());
+        // A projection, not the entity: a tracked state read here would keep its old row version through the hashing, and a failed attempt
+        // committed meanwhile would make the success write conflict. The transaction reads the row fresh under the lock.
+        var lockedUntil = await space.Query<SpoUserState>().Where(state => state.UserId == userId).Select(state => state.LockedUntilUtc)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return lockedUntil is not { } end || end <= Now();
     }
 
     private async Task<Outcome> FinishFirstFactorAsync(ISpoObjectSpace space, Candidate candidate, Rehash? passwordToRehash, CancellationToken cancellationToken,
@@ -385,7 +389,7 @@ internal sealed partial class SignInService
         {
             var id = state.Id;
             var stored = await space.Query<SpoUserState>().Where(row => row.Id == id)
-                .Select(row => new { row.FailedAttempts, row.LockedUntilUtc }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+                .Select(row => new AttemptStateRow(row.FailedAttempts, row.LockedUntilUtc)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (stored is null || stored.FailedAttempts != state.FailedAttempts || stored.LockedUntilUtc != state.LockedUntilUtc)
                 throw SpoSecurityException.RowsExcluded();
         }
@@ -399,7 +403,7 @@ internal sealed partial class SignInService
         {
             var id = factor.Id;
             var stored = await space.Query<SpoLoginState>().Where(row => row.Id == id)
-                .Select(row => new { row.KeyId, row.EncryptedSecret, row.EnrollmentExpiresUtc, row.ConfirmedUtc, row.LastAcceptedStep, row.EnrollmentStamp })
+                .Select(row => new FactorStateRow(row.KeyId, row.EncryptedSecret, row.EnrollmentExpiresUtc, row.ConfirmedUtc, row.LastAcceptedStep, row.EnrollmentStamp))
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (stored is null || stored.KeyId != factor.KeyId || !stored.EncryptedSecret.AsSpan().SequenceEqual(factor.EncryptedSecret)
                 || stored.EnrollmentExpiresUtc != factor.EnrollmentExpiresUtc || stored.ConfirmedUtc != factor.ConfirmedUtc
@@ -410,7 +414,7 @@ internal sealed partial class SignInService
         {
             var id = code.Id;
             var stored = await space.Query<SpoRecoveryCode>().Where(row => row.Id == id)
-                .Select(row => new { row.KeyId, row.Digest, row.UsedUtc }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+                .Select(row => new RecoveryCodeStateRow(row.KeyId, row.Digest, row.UsedUtc)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (stored is null || stored.KeyId != code.KeyId || !stored.Digest.AsSpan().SequenceEqual(code.Digest) || stored.UsedUtc != code.UsedUtc)
                 throw SpoSecurityException.RowsExcluded();
         }
@@ -418,7 +422,7 @@ internal sealed partial class SignInService
         {
             var id = passkey.Id;
             var stored = await space.Query<SpoPasskey>().Where(row => row.Id == id)
-                .Select(row => new { row.CredentialDigest, row.PublicKey, row.SignatureCounter }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+                .Select(row => new PasskeyStateRow(row.CredentialDigest, row.PublicKey, row.SignatureCounter)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (stored is null || stored.CredentialDigest != passkey.CredentialDigest || !stored.PublicKey.AsSpan().SequenceEqual(passkey.PublicKey)
                 || stored.SignatureCounter != passkey.SignatureCounter)
                 throw SpoSecurityException.RowsExcluded();
@@ -426,7 +430,7 @@ internal sealed partial class SignInService
         foreach (var user in users)
         {
             var id = user.Id;
-            var stored = await space.Query<SpoUser>().Where(row => row.Id == id).Select(row => new { row.SecurityStamp })
+            var stored = await space.Query<SpoUser>().Where(row => row.Id == id).Select(row => new UserStampRow(row.SecurityStamp))
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (stored is null || stored.SecurityStamp != user.SecurityStamp)
                 throw SpoSecurityException.RowsExcluded();

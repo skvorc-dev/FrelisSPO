@@ -44,15 +44,16 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         return values;
     }
 
-    public ValueTask ReadRowAsync(bool async, SpoRowTable rows, SpoKeyValue key, Action<ISpoRowReader> onRow, CancellationToken cancellationToken,
-        StatementCacheEntry? cached = null, SchemaTable? keyed = null)
+    public ValueTask<TResult?> ReadRowAsync<TState, TResult>(bool async, SpoRowTable rows, SpoKeyValue key, TState state,
+        Func<TState, ISpoRowReader, TResult> read, CancellationToken cancellationToken, StatementCacheEntry? cached = null, SchemaTable? keyed = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentNullException.ThrowIfNull(onRow);
+        ArgumentNullException.ThrowIfNull(read);
         var bound = (SqliteRowTable)rows;
         var stored = StoredKey(bound.Table, key);
         using var command = Command(CurrentInner, cached is null ? ActiveRenderer.ReadRow(keyed ?? bound.Table, stored) : cached.Bind(ValuesOf(stored, keyed)));
         var traced = Trace?.Start(command);
+        TResult? result = default;
         try
         {
             using var reader = command.ExecuteReader();
@@ -62,7 +63,7 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
                 traced?.FirstRow();
                 var row = new SqliteRowReader(bound.Binding);
                 row.Attach(reader);
-                onRow(row);
+                result = read(state, row);
             }
             traced?.Finish(found ? 1 : 0);
         }
@@ -70,7 +71,7 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
-        return ValueTask.CompletedTask;
+        return ValueTask.FromResult(result);
     }
 
     public ValueTask QueryAsync(bool async, SpoRowTable rows, SpoQuery query, Action<ISpoRowReader> onRow, CancellationToken cancellationToken)
