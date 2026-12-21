@@ -47,7 +47,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         public void Dispose() => CryptographicOperations.ZeroMemory(key);
     }
 
-    private sealed record Setup(ISpoObjectSpaceFactory Factory, ISpoSecurity Security, ISpoUserService Users) : IDisposable
+    private sealed record Setup(ISpoObjectSpaceFactory Factory, ISpoSecurity Security, ISpoUserService Users, SecurityRealm Realm) : IDisposable
     {
         internal ISpoObjectSpace Open() => Factory.CreateSystemObjectSpace("test MFA setup and verification");
         public void Dispose() => Factory.Dispose();
@@ -86,7 +86,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
             typed.OnSystemSpace = onSystemSpace;
             serviceFactory = probe;
         }
-        return new(factory, SpoSecurity.Create(definition, serviceFactory), SpoSecurity.CreateUserService(definition));
+        return new(factory, SpoSecurity.Create(definition, serviceFactory), SpoSecurity.CreateUserService(definition), (SecurityRealm)definition.Options.ContextAdmission!);
     }
 
     private void DropAuditTables()
@@ -364,6 +364,174 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
             Assert.All(read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).ToList(), row => Assert.Null(row.UsedUtc));
         exclude.Clear();
         Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.CompleteWithRecoveryCodeAsync(null, pending, codes[0])).Status);
+    }
+
+    // The slow hashes are made before the write transaction; the transaction applies the new codes only if the user is still the one they were made for.
+    [ConformanceFact]
+    public async Task RegeneratingRecoveryCodesWhileTheStampChangesFailsCleanlyAndStoresNoPartialCodes()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional);
+        var memberId = await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        Assert.Equal(10, codes.Count);
+        List<(Guid Id, string Digest)> Stored()
+        {
+            using var read = setup.Open();
+            return read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).ToList()
+                .Select(row => (row.Id, Encoding.ASCII.GetString(row.Digest))).OrderBy(row => row.Id).ToList();
+        }
+        var before = Stored();
+        Assert.Equal(10, before.Count);
+
+        var service = new SecondFactorService(setup.Realm);
+        await using var space = setup.Factory.CreateSystemObjectSpace("test recovery regeneration race");
+        var plan = await service.PrepareRegenerationAsync(space, memberId, default);
+        Assert.Equal(10, plan.Hashes.Count);
+
+        await using (var other = setup.Open())
+        {
+            var user = other.Query<SpoUser>().Single(row => row.Id == memberId);
+            SecurityVersions.TouchUser(other, user);
+            await other.CommitChangesAsync();
+        }
+
+        var denied = await Assert.ThrowsAsync<SpoSecurityException>(() => space.ExecuteInTransactionAsync(async _ =>
+        {
+            var locked = await space.GetForUpdateAsync<SpoUser>(memberId, SpoLockMode.Exclusive);
+            return await service.ApplyRegenerationAsync(space, locked!, plan, default);
+        }));
+        Assert.Equal(SpoSecurityException.ContextDenied().Code, denied.Code);
+        Assert.Equal(before, Stored());
+    }
+
+    // Preparing the codes opens no transaction: the host's committed hook fires once for a regeneration, for the transaction that applies it.
+    [ConformanceFact]
+    public async Task RegeneratingRecoveryCodesRaisesTheHostsCommittedHookOnce()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        var raised = 0;
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional, onSystemSpace: space => space.Committed += (_, _) => Interlocked.Increment(ref raised));
+        await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        var before = Volatile.Read(ref raised);
+
+        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesAsync(context)).Count);
+
+        Assert.Equal(1, Volatile.Read(ref raised) - before);
+    }
+
+    [ConformanceFact]
+    public async Task ARegenerationWithContextReturnsAContextThatWorksWhileTheOldOneIsRefused()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional);
+        await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+
+        var result = await setup.Security.RegenerateRecoveryCodesWithContextAsync(context);
+
+        Assert.Equal(10, result.Codes.Count);
+        var fresh = Assert.IsType<SpoSecurityContext>(result.Context);
+        Assert.Equal(context.UserKey, fresh.UserKey);
+        Assert.Equal(context.TenantId, fresh.TenantId);
+        Assert.Equal(context.CurrentCompanyId, fresh.CurrentCompanyId);
+        Assert.NotEqual(context.SecurityStamp, fresh.SecurityStamp);
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.RegenerateRecoveryCodesAsync(context));
+        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesWithContextAsync(fresh)).Codes.Count);
+    }
+
+    [ConformanceFact]
+    public async Task ARegenerationWithContextStillReturnsTheCodesWhenTheDatabaseFailsAfterTheCommit()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        var opened = 0;
+        var failAt = 0;
+        // The regeneration opens one system ObjectSpace; the check of the new context opens the next.
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional, onSystemSpace: _ =>
+        {
+            if (++opened == failAt)
+                throw new TimeoutException("The database does not answer.");
+        });
+        await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        failAt = opened + 2;
+
+        var result = await setup.Security.RegenerateRecoveryCodesWithContextAsync(context);
+
+        Assert.True(opened >= failAt);
+        Assert.Equal(10, result.Codes.Count);
+        Assert.Null(result.Context);
+    }
+
+    [ConformanceFact]
+    public async Task ARegenerationWithContextStillReturnsTheCodesWhenTheNewContextIsRefused()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        var opened = 0;
+        var deactivateAt = 0;
+        Setup? created = null;
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional, onSystemSpace: _ =>
+        {
+            // The regeneration opens one system ObjectSpace; the check of the new context opens the next, and the account goes away just before it.
+            if (++opened != deactivateAt)
+                return;
+            using var write = created!.Open();
+            write.Query<SpoUser>().Single().IsActive = false;
+            write.CommitChangesAsync().GetAwaiter().GetResult();
+        });
+        created = setup;
+        var memberId = await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        deactivateAt = opened + 2;
+
+        var result = await setup.Security.RegenerateRecoveryCodesWithContextAsync(context);
+
+        Assert.Equal(10, result.Codes.Count);
+        Assert.Null(result.Context);
+        await using var read = setup.Open();
+        Assert.Equal(10, read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).ToList().Count);
+    }
+
+    // Both uses verified the code against the same snapshot of the rows; the conditional update lets exactly one of them consume it.
+    [ConformanceFact]
+    public async Task TwoUsesOfOneRecoveryCodeVerifiedTogetherConsumeItOnce()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional);
+        var memberId = await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+
+        var service = new SecondFactorService(setup.Realm);
+        await using var first = setup.Factory.CreateSystemObjectSpace("test recovery use one");
+        await using var second = setup.Factory.CreateSystemObjectSpace("test recovery use two");
+        var proofs = await Task.WhenAll(service.VerifyRecoveryAsync(first, memberId, codes[0], default),
+            service.VerifyRecoveryAsync(second, memberId, codes[0].ToLowerInvariant(), default));
+        Assert.All(proofs, proof => Assert.Equal(SecondFactorService.Check.Accepted, proof.Status));
+        Assert.Equal(proofs[0].RowId, proofs[1].RowId);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        async Task<SecondFactorService.Check> Consume(ISpoObjectSpace space, SecondFactorService.RecoveryProof proof) =>
+            await space.ExecuteInTransactionAsync(async _ =>
+            {
+                var user = await space.GetForUpdateAsync<SpoUser>(memberId, SpoLockMode.Exclusive);
+                var check = await service.ConsumeRecoveryAsync(space, user!, proof.RowId, now, default);
+                await space.CommitChangesAsync();
+                return check;
+            });
+        var results = new[] { await Consume(first, proofs[0]), await Consume(second, proofs[1]) };
+        Assert.Single(results, check => check == SecondFactorService.Check.Accepted);
+        Assert.Single(results, check => check == SecondFactorService.Check.Rejected);
+        await using var read = setup.Open();
+        Assert.Single(read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).ToList(), row => row.UsedUtc is not null);
     }
 
     // The winner verifies up to ten slow hashes inside its transaction, so on a loaded machine the other instance can wait past the database's

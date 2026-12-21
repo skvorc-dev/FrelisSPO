@@ -132,7 +132,8 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         sink.Armed = false;
         Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", NewPassword)).Status);
         Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
-        Assert.NotEqual(member.Stamp, (await setup.Open().GetObjectByKeyAsync<SpoUser>(member.Id))!.SecurityStamp);
+        await using var inspect = setup.Open();
+        Assert.NotEqual(member.Stamp, (await inspect.GetObjectByKeyAsync<SpoUser>(member.Id))!.SecurityStamp);
     }
 
     [ConformanceFact]
@@ -164,6 +165,39 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         Assert.Equal(SpoSignInStatus.PasswordChangeRequired, (await signIn.PasswordAsync(null, "change-required", InitialPassword, default)).Status);
         Assert.Equal(1, lockedDerivations);
         Assert.Equal(1, derivations - lockedDerivations);
+    }
+
+    [ConformanceFact]
+    public async Task AFailedAttemptCommittedDuringTheRehashDoesNotFailTheValidSignIn()
+    {
+        var clock = new Clock();
+        using var original = Create(clock);
+        await FormUserAsync(original);
+        using var upgraded = Create(clock, passes: 4);
+        // A first failure gives the user a state row, the one the preflight would otherwise track.
+        Assert.Equal(SpoSignInStatus.Failed, (await upgraded.Security.SignInWithPasswordAsync(null, "member", "wrong password 1")).Status);
+
+        var derivations = 0;
+        var raced = false;
+        using var verifier = new PasswordHasher(upgraded.Realm.PasswordHashSettings, derive: (password, salt, memory, passes, tag) =>
+        {
+            // The first derivation verifies the password; the second is the upgraded hash, made before the write transaction opens.
+            if (Interlocked.Increment(ref derivations) == 2 && !raced)
+            {
+                raced = true;
+                Task.Run(async () => Assert.Equal(SpoSignInStatus.Failed,
+                    (await upgraded.Security.SignInWithPasswordAsync(null, "member", "wrong password 2")).Status)).GetAwaiter().GetResult();
+            }
+            var generator = new Argon2BytesGenerator();
+            generator.Init(new Argon2Parameters(memory, passes, 1, salt));
+            generator.GenerateBytes(password, tag);
+        });
+        var signIn = new SignInService((SecurityService)upgraded.Security, upgraded.Realm, upgraded.Factory, clock, verifier);
+
+        var result = await signIn.PasswordAsync(null, "member", InitialPassword, default);
+
+        Assert.True(raced);
+        Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
     }
 
     [ConformanceFact]

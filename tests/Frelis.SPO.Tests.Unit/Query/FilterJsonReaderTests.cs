@@ -72,8 +72,9 @@ public sealed class FilterJsonReaderTests
         Assert.Equal(L(x => x.Title == "a\"b\\cé"), SpoFilter.FromJson<FpItem>("{\"field\":\"Title\",\"op\":\"eq\",\"value\":\"a\\\"b\\\\c\\u00e9\"}"));
 
         Fails("{'field':'Rank','op':'eq','value':'3'}", SpoFilterSyntaxError.InvalidLiteral);
-        Fails("{'field':'Rank','op':'eq','value':2147483648}", SpoFilterSyntaxError.LiteralOutOfRange);
-        Fails("{'field':'Rank','op':'eq','value':1.5}", SpoFilterSyntaxError.InvalidLiteral);
+        long outsideRank = 2_147_483_648L;
+        Assert.Equal(L(x => x.Rank == outsideRank), J("{'field':'Rank','op':'eq','value':2147483648}"));
+        Assert.Equal(L(x => x.Rank == 1.5), J("{'field':'Rank','op':'eq','value':1.5}"));
         Fails("{'field':'Amount','op':'eq','value':'0.125'}", SpoFilterSyntaxError.LiteralOutOfRange);
         Fails("{'field':'Amount','op':'eq','value':'1,5'}", SpoFilterSyntaxError.InvalidLiteral);
         Fails("{'field':'Level','op':'eq','value':1}", SpoFilterSyntaxError.InvalidLiteral);

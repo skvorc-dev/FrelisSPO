@@ -227,6 +227,12 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
         var contactItems = report.Items.Where(i => i.Purpose == "ret.contact").ToList();
         Assert.Equal(4, contactItems.Count);
 
+        // A report item cannot select the policy of another company for this row.
+        var wrongCompany = contactItems.Single(i => i.Key.ValueAt(0)!.Equals(readyId)) with { CompanyId = Guid.CreateVersion7() };
+        var wrongErase = await sys.PersonalData.EraseExpiredAsync([wrongCompany], "wrong-company-candidate");
+        Assert.Equal(0, wrongErase.ErasedCount);
+        Assert.Equal(1, wrongErase.SkippedChangedOrNoLongerExpired);
+
         // Load concurrentId BEFORE EraseExpiredAsync so it holds the old version.
         using var staleConcurrentSpace = factory.CreateObjectSpace(userOpts);
         var staleConcurrentObj = await staleConcurrentSpace.GetObjectByKeyAsync<RetCustomer>(new SpoKeyValue(concurrentId));
@@ -269,7 +275,7 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
 
             var audits = await check.Audit.Query().ByKind(SpoAuditKind.PrivacyRetentionErase).ToListAsync();
             Assert.Equal(2, audits.Count);
-            Assert.All(audits, a => Assert.Equal("retention-sweep", a.Reason));
+            Assert.All(audits, a => { Assert.Equal("retention-sweep", a.Reason); Assert.Equal(company, a.CompanyId); });
         }
 
         // Clear TaxNumber on readyId too, then verify readyId appears in SubjectsWithNothingLeft!

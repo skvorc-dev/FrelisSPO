@@ -42,6 +42,25 @@ public sealed class SqlServerSchemaCheckTests
     }
 
     [Fact]
+    public void AnIdentityKeyUnderAnInsteadOfInsertTriggerIsRefused()
+    {
+        // SCOPE_IDENTITY() is NULL and OUTPUT INSERTED fails under such a trigger, so no generated key can be read back.
+        var table = new SchemaTable("Note", [new SchemaColumn("Id", SpoStorageType.Int64, false) { IsGenerated = true }], ["Id"]);
+        SqlServerActualColumn Id(bool trigger) => new("Id", "bigint", true, true, 1, IsIdentity: true, HasInsteadOfInsertTrigger: trigger);
+        var dialect = new SqlServerDialect("dbo");
+
+        var clean = new List<SpoSchemaDifference>();
+        SqlServerSchemaCheck.Collect(new Dictionary<string, SqlServerActualColumn> { ["Id"] = Id(false) }, [], table, SpoSchemaMode.CreateOrCheck, clean, dialect);
+        Assert.Empty(clean);
+
+        var refused = new List<SpoSchemaDifference>();
+        SqlServerSchemaCheck.Collect(new Dictionary<string, SqlServerActualColumn> { ["Id"] = Id(true) }, [], table, SpoSchemaMode.CreateOrCheck, refused, dialect);
+        var difference = Assert.Single(refused);
+        Assert.Equal(SpoSchemaMismatchKind.KeyDiffers, difference.Kind);
+        Assert.Contains("is_instead_of_trigger", new SqlServerDialect("dbo").DescribeTablesWithIdentity("@tables", false), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ATableThatMatchesHasNoDifference()
     {
         Assert.Empty(Differences(Matching(), SpoSchemaMode.CheckOnly, Filtered));

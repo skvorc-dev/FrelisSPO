@@ -17,6 +17,9 @@ public sealed class RemoteAllowlistCascadeTests(SqlServerRemoteFixture fixture) 
 // The write filter decides over the wire as strictly as locally (card P1.F26.24).
 public sealed class RemoteWriteFilterTests(SqlServerRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteWriteFilterTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 
+// The read audit records the same scoped reads through the middle tier as locally.
+public sealed class RemoteAuditReadTests(SqlServerRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteAuditReadTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+
 // An uncertain server commit is settled with outcome, and supplied audit values are refused (card P1.F26.24b).
 public sealed class RemoteCommitOutcomeTests(SqlServerRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteCommitOutcomeTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 
@@ -41,3 +44,6 @@ public sealed class RemoteProviderErrorTests(SqlServerRemoteFixture fixture) : g
         "DECLARE @message nvarchar(200) = N'refused value ' + (SELECT TOP 1 [Note] FROM inserted); THROW 50000, @message, 1; END",
     ];
 }
+
+// The link write audit uses the actual company of the pair, also on the remote commit route.
+public sealed class CompanyLinkAuditTests(SqlServerRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.CompanyLinkAuditTests(fixture), IClassFixture<SqlServerRemoteFixture>;

@@ -11,7 +11,7 @@ namespace Scaffolded;
 #pragma warning disable SPO0092 // SQLite and PostgreSQL support this existing unbounded text index.
 [SpoIndex(nameof(DisplayName), Name = "ux_class_name", Unique = true)]
 #pragma warning restore SPO0092
-public sealed partial class Class : SPOLiteObject<long>
+public sealed partial class Class : global::Frelis.SPO.Abstractions.Entities.SPOLiteObject<long>
 {
     [SpoField(1)]
     [SpoColumn("display_name")]
@@ -19,7 +19,7 @@ public sealed partial class Class : SPOLiteObject<long>
     { get => field; set => SetPropertyValue(nameof(DisplayName), ref field, value); } = string.Empty;
 
     [SpoAssociation("SaleOrder.CustomerId")]
-    public partial SpoCollection<SaleOrder> SaleOrderItems { get; }
+    public partial global::Frelis.SPO.Abstractions.Entities.SpoCollection<SaleOrder> SaleOrderItems { get; }
 }
 
 // SaleOrder.cs
@@ -33,7 +33,7 @@ namespace Scaffolded;
 [SpoDatabaseKey]
 [SpoBaseObject(IdColumn = "id")]
 [SpoIndex(nameof(CustomerId), Name = "ix_sale_order_customer")]
-public sealed partial class SaleOrder : SPOLiteObject<long>
+public sealed partial class SaleOrder : global::Frelis.SPO.Abstractions.Entities.SPOLiteObject<long>
 {
     [SpoField(1)]
     [SpoColumn("customer_id")]
@@ -56,17 +56,17 @@ using Frelis.SPO.Core.Model;
 
 namespace Scaffolded;
 
-public sealed class ScaffoldModule : ISpoModule
+public sealed class ScaffoldModule : global::Frelis.SPO.Abstractions.Modules.ISpoModule
 {
-    public IEnumerable<EntityMetadata> Entities =>
+    public global::System.Collections.Generic.IEnumerable<global::Frelis.SPO.Abstractions.Metadata.EntityMetadata> Entities =>
     [
         Class.SpoMetadata,
         SaleOrder.SpoMetadata,
     ];
 
-    public static SpoModelBuilder Configure(SpoModelBuilder builder)
+    public static global::Frelis.SPO.Core.Model.SpoModelBuilder Configure(global::Frelis.SPO.Core.Model.SpoModelBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
+        global::System.ArgumentNullException.ThrowIfNull(builder);
         return builder.AddModule<ScaffoldModule>();
     }
 }

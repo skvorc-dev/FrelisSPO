@@ -105,6 +105,30 @@ public abstract class BulkStatementTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public void PromotedNumericBulkUpdateTouchesExactlyTheSelectedRows()
+    {
+        var model = Seeded();
+        using var space = Open(model);
+        var amounts = new[] { 10, 20, 30, 40 };
+        double threshold = 19.5;
+        var selected = amounts.Where(amount => amount > threshold).ToArray();
+        Assert.Equal(selected.Length, space.Query<BkItem>().Where(item => item.Amount > threshold).ExecuteUpdate(setters => setters.Set(item => item.Note, "selected")));
+        Assert.Equal(selected, space.Query<BkItem>().Where(item => item.Note == "selected").OrderBy(item => item.Amount).Select(item => item.Amount).ToList());
+    }
+
+    [ConformanceFact]
+    public void PromotedNumericBulkDeleteTouchesExactlyTheSelectedRows()
+    {
+        var model = Seeded();
+        using var space = Open(model);
+        var amounts = new[] { 10, 20, 30, 40 };
+        double threshold = 20.5;
+        var deleted = amounts.Where(amount => amount < threshold).ToArray();
+        Assert.Equal(deleted.Length, space.Query<BkItem>().Where(item => item.Amount < threshold).ExecuteDelete());
+        Assert.Equal(amounts.Except(deleted), space.Query<BkItem>().OrderBy(item => item.Amount).Select(item => item.Amount).ToList());
+    }
+
+    [ConformanceFact]
     public void UpdateChangesTheRowsOfAnEqualityRangeStringAndNullFilter()
     {
         var model = Seeded();

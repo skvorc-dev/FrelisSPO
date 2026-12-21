@@ -266,4 +266,55 @@ public abstract class MigrationScriptTests : ConformanceTests
             ScriptNoteModule.SeederList.Value = null;
         }
     }
+
+    [ConformanceFact]
+    public void APendingBeforeSchemaStepAloneStillRerunsTheStampedSeeders()
+    {
+        var first = First();
+        string Insert(int id, string text) => Db.NativeSql($"INSERT INTO \"ScriptNote\" (\"Id\", \"Text\") VALUES ({id}, '{text}')");
+        void Add(SpoUpdateContext context, int id, string text) => context.ObjectSpace.CreateObject<ScriptNote>(id).Text = text;
+        ScriptNoteModule.SeederList.Value = [new ScriptableSeeder(Insert(4, "seed"), c => Add(c, 4, "seed"))];
+        try
+        {
+            using (var original = Db.CreateFactory(Builder().UseMigrations([first]).Define()))
+                original.Migrate();
+            Db.Execute("DELETE FROM " + Db.NativeSql("\"ScriptNote\""));
+
+            // Nothing but this step is pending: the schema and its versions are unchanged, and the seeder is already recorded.
+            ScriptNoteModule.Scripts.Value = [new ScriptableUpdate("before", SpoUpdatePhase.BeforeSchema, Insert(1, "before"), c => Add(c, 1, "before"))];
+            using var factory = Db.CreateFactory(Builder().UseMigrations([first]).Define());
+
+            var script = factory.GenerateMigrationScript();
+
+            Assert.Contains("'before'", script.Sql, StringComparison.Ordinal);
+            Assert.Contains("'seed'", script.Sql, StringComparison.Ordinal);
+        }
+        finally
+        {
+            ScriptNoteModule.Scripts.Value = null;
+            ScriptNoteModule.SeederList.Value = null;
+        }
+    }
+
+    [ConformanceFact]
+    public void ATenantSwitchOverATableWithAForeignKeyIsScriptedWithoutRunningDdl()
+    {
+        // SQLite rebuilds such a table itself (its own refusal rules apply); the foreign-key recreation under test is PostgreSQL's.
+        if (NewProvider().Name != "PostgreSQL")
+            return;
+        var first = Registration(1, "initial", migration =>
+            migration.CreateTable("ScriptNote", [new("Id", SpoStorageType.Int32, false), new("Text", SpoStorageType.String, false) { MaxLength = 120 }], ["Id"]));
+        using (var install = Db.CreateFactory(Builder().UseMigrations([first]).Define()))
+            install.Migrate();
+        // A first installation creates the tables of the model and runs no migration, so the table outside the model is created here.
+        Db.Execute("CREATE TABLE \"ScriptNoteChild\" (\"Id\" integer PRIMARY KEY, \"Note\" integer NOT NULL REFERENCES \"ScriptNote\" (\"Id\"))");
+        var second = Registration(2, "enable tenants", migration => migration.EnableTenantMode(Tenant, "TenantId", ["ScriptNote", "ScriptNoteChild"]));
+        using var factory = Db.CreateFactory(Builder().UseTenantMode().UseMigrations([first, second]).Define());
+
+        var script = factory.GenerateMigrationScript();
+
+        Assert.Contains("FOREIGN KEY", script.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("app:2 enable tenants (checksum ", script.Sql, StringComparison.Ordinal);
+        Assert.Single(Db.Rows(HistoryQuery));
+    }
 }

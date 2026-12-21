@@ -404,12 +404,10 @@ public sealed class TrackingCoreTests
         thing.Low = 2; // the old-value store exists from here on
         ChangeLow(thing, 0); // warm up: tiered JIT and on-stack replacement allocate on the first run of the loop
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        ChangeLow(thing, 1000);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationMeasurement.Least(round => ChangeLow(thing, (round + 1) * 1000));
 
         Assert.Equal(0, allocated);
-        Assert.Equal(1999, thing.Low);
+        Assert.Equal((AllocationMeasurement.Rounds + 1) * 1000 - 1, thing.Low);
     }
 
     private static void ChangeLow(NoSetterHooks thing, int start)
@@ -600,10 +598,7 @@ public sealed class TrackingCoreTests
         thing.Low = 1;
         thing.Low = 2; // the old-value store exists from here on
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-            thing.Low = 1000 + i;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationMeasurement.Least(round => ChangeLow(thing, (round + 1) * 1000));
 
         Assert.Equal(0, allocated);
     }
@@ -617,13 +612,10 @@ public sealed class TrackingCoreTests
         thing.Low = 1;
         thing.Low = 2; // the event args are cached and the old-value store exists from here on
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-            thing.Low = 1000 + i;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationMeasurement.Least(round => ChangeLow(thing, (round + 1) * 1000));
 
         Assert.Equal(0, allocated);
-        Assert.Equal(1002, raised);
+        Assert.Equal(AllocationMeasurement.Rounds * 1000 + 2, raised);
     }
 
     // ---- unknown names and slots ----

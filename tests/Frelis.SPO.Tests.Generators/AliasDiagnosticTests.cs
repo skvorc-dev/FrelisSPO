@@ -190,10 +190,10 @@ public sealed class AliasDiagnosticTests
     }
 
     [Theory]
-    [InlineData("de", "verwendet '/', das ein Alias in dieser Version nicht übersetzen kann")]
-    [InlineData("es", "usa '/', que un alias no puede traducir en esta versión")]
-    [InlineData("hr", "koristi '/', što alias u ovoj verziji ne može prevesti")]
-    [InlineData("en", "uses '/', which an alias cannot translate in this version")]
+    [InlineData("de", "Schreiben Sie ihn mit unterstützten Operatoren und gespeicherten Feldern")]
+    [InlineData("es", "Reescríbelo con operadores admitidos y campos almacenados")]
+    [InlineData("hr", "Prepišite ga podržanim operatorima i pohranjenim poljima")]
+    [InlineData("en", "Rewrite it using supported operators and stored fields")]
     public void TheMessageIsTranslated(string culture, string expected)
     {
         var diagnostic = Only(Source("[SpoAlias] public bool IsBig => Quantity / Quantity > 2;"), "SPO0154");
@@ -201,6 +201,7 @@ public sealed class AliasDiagnosticTests
         var message = diagnostic.GetMessage(new CultureInfo(culture));
         Assert.Contains(expected, message, StringComparison.Ordinal);
         Assert.Contains("'Shop.Model.Order.IsBig'", message, StringComparison.Ordinal);
+        Assert.Contains("'/'", message, StringComparison.Ordinal);
     }
 
     [Theory]

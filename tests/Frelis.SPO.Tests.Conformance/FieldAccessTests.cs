@@ -175,6 +175,31 @@ public abstract class FieldAccessTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public void PromotedIntegerComparisonsStillRequireTheFieldGrant()
+    {
+        Seed();
+        using var space = OpenAs(NoSalaryRead());
+        var q = space.Query<FaEmployee>();
+        var value = 3.5;
+        double[] impossible = [3.5, 4.5];
+        var filter = SpoFilter.FromLambda<FaEmployee>(x => x.Salary != value);
+        Assert.Contains(nameof(FaEmployee.Salary), filter.Fields);
+        foreach (Action run in new Action[]
+        {
+            () => q.Where(x => x.Salary == value).ToList(),
+            () => q.Where(x => x.Salary != value).ToList(),
+            () => q.Where(x => impossible.Contains(x.Salary)).ToList(),
+            () => q.Where(filter).ToList(),
+        })
+        {
+            var before = ReadSql().Count;
+            var error = Assert.Throws<SpoFieldNotGrantedException>(run);
+            Assert.Equal(nameof(FaEmployee.Salary), error.Property);
+            Assert.Equal(before, ReadSql().Count);
+        }
+    }
+
+    [ConformanceFact]
     public void AnObjectWithADeniedFieldCanBeChangedInItsOtherFieldsAndSaved()
     {
         Seed();

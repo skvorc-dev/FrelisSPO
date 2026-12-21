@@ -1,4 +1,6 @@
 using System.Globalization;
+using Frelis.SPO.Abstractions.Localization;
+using Frelis.SPO.CodeFixes.Resources;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Generators;
@@ -32,6 +34,30 @@ public sealed class LocalizationTests
     [Fact]
     public void UnsupportedCultureReportsEnglish() =>
         Assert.Equal("Entity 'Customer' and every class containing it must be declared 'partial'", MessageIn("ja-JP"));
+
+    [Fact]
+    public void ApplicationCatalogIsSeparateFromCompilerResources()
+    {
+        var culture = CultureInfo.GetCultureInfo("fr-CA");
+        SpoLocalization.RegisterCulture(culture, new Dictionary<string, string>
+        {
+            ["CoreMessages.SqlIdentifierInvalid"] = "Identifiant SQL non valide.",
+        });
+        Assert.Throws<ArgumentException>("translations", () => SpoLocalization.RegisterCulture(culture,
+            new Dictionary<string, string> { ["CodeFixMessages.NewEntityId"] = "Attribuer un nouvel identifiant d’entité" }));
+        Assert.Equal("Entity 'Customer' and every class containing it must be declared 'partial'", MessageIn(culture.Name));
+
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = culture;
+            Assert.Equal("Assign a new entity ID", CodeFixMessages.Get("NewEntityId"));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
 
     [Theory]
     [InlineData("de", "muss als 'partial' deklariert sein")]

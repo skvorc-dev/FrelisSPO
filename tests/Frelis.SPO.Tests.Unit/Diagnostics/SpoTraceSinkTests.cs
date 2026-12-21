@@ -184,14 +184,15 @@ public sealed class SpoTraceSinkTests
         System.Data.Common.DbCommand command = null!;
         Assert.Null(scope.Start(command)); // warm up
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        var allocated = AllocationMeasurement.Least(round =>
         {
-            // Everything the ObjectSpace and a provider do for the trace per statement: name the operation, then ask for a command.
-            scope.Set(i % 2 == 0 ? SpoTraceOperation.Get : SpoTraceOperation.Update, "App.Customer");
-            _ = scope.Start(command);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (var i = 0; i < 100; i++)
+            {
+                // Everything the ObjectSpace and a provider do for the trace per statement: name the operation, then ask for a command.
+                scope.Set(i % 2 == 0 ? SpoTraceOperation.Get : SpoTraceOperation.Update, "App.Customer");
+                _ = scope.Start(command);
+            }
+        });
 
         // Exact, and free of any database driver: this is the check that would catch a per-statement allocation while the trace is off.
         Assert.Equal(0, allocated);

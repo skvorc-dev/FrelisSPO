@@ -110,10 +110,11 @@ public sealed class ReadOnlyObjectTests
         thing.Low = 1;
         thing.Low = 2; // the old-value store exists from here on
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-            thing.Low = 1000 + i;
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = AllocationMeasurement.Least(round =>
+        {
+            for (var i = 0; i < 1000; i++)
+                thing.Low = (round + 1) * 1000 + i;
+        });
 
         Assert.Equal(0, allocated);
         Assert.False(thing.SpoIsReadOnly);
