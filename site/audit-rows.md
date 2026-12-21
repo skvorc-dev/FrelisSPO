@@ -63,4 +63,4 @@ What to know:
 - A commit with nothing pending still raises `Committing`, with an empty `Pending`.
 - [Bulk statements](bulk.md) (`ExecuteUpdate`, `ExecuteDelete`) and [raw SQL writes](raw-sql.md#raw-sql-writes-executesql--executesqlasync) (`ExecuteSql`) run outside `CommitChanges` and do not raise `Committing` or `ObjectSaving`. Bulk calls stamp `ModifiedAt`/`ModifiedBy` or `DeletedAt`/`DeletedBy`, enforce `BulkAuditRowLimit` (`SPO1178`), and raise `ISpoObjectSpace.BulkExecuted` with the affected row count.
 
-Not covered: audit levels, who-changed-what reports, built-in per-row bulk/raw-write audit entries and retention. They belong to the planned audit trail. For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).
+This example has no audit levels, no who-changed-what reports, no entries for bulk and raw writes, and no retention. For those use the built-in [audit trail](audit.md). For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).

@@ -24,12 +24,15 @@ The server is an ASP.NET Core application. It registers the database, says which
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
-// Your own authentication and authorization go here, for example JWT bearer tokens.
+// Your own authentication and authorization go here. With JWT bearer tokens set MapInboundClaims = false: otherwise ASP.NET Core
+// renames the "sub" claim and MapIdentity below finds no user.
 
 builder.Services.AddSpo(new SpoModelBuilder().AddModule<SampleModule>().UseMiddleTierRequestLog().Define(), o =>
 {
     o.Database = "sqlite";
     o.ConnectionString = builder.Configuration["Spo:ConnectionString"];
+    // Signs paging cursors. At least 32 random bytes, the same on every server instance; keep it with your other secrets.
+    o.UseCursorKeys([Convert.FromBase64String(builder.Configuration["Spo:CursorKey"]!)]);
 });
 builder.Services.AddSpoMiddleTier(o => o
     .Expose<Product>(SpoRemoteAccess.Read)
@@ -43,6 +46,7 @@ app.MapSpoMiddleTier("/spo");
 app.Run();
 ```
 
+- **A cursor key is required** outside the Development environment; without one the server refuses to start (`SPO1229`).
 - **Nothing is reachable by default.** A class that is not exposed is refused, and so is a caller for whom `MapIdentity` returns null.
 - **With built-in security** `MapIdentity` also returns the user's security stamp; see [the values the server sets](#values-the-server-sets).
 - Serve it over HTTPS. A client refuses plain `http` unless `AllowInsecureHttp` is set, which is for `localhost` only.
@@ -60,11 +64,15 @@ services.AddSpoMiddleTierClient(new SpoModelBuilder().AddModule<SampleModule>().
 
 var factory = scope.ServiceProvider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
 await using var space = await factory.CreateObjectSpaceAsync();
-var open = await space.Query<SalesOrder>().Where(o => o.Status == "Open").ToListAsync();
-open[0].Status = "Paid";
-await space.CommitChangesAsync();
+var order = await space.Query<SalesOrder>().Where(o => o.Status == "Open").FirstOrDefaultAsync();
+if (order is not null)
+{
+    order.Status = "Paid";
+    await space.CommitChangesAsync();
+}
 ```
 
+A query without a limit is refused when it finds more rows than the server's `MaxPageSize`; ask for one row or a page.
 The factory carries the signed-in user's session, so resolve it from a service scope, never from the root provider.
 
 ## Moving a local database to a server

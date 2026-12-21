@@ -4,6 +4,7 @@
 Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> `ExecuteInTransaction` and `GetForUpdate` need `0.1.0-alpha.3` or later.
 
 Each `CommitChanges` (and `CommitChangesAsync`) is one database transaction: all of its inserts, updates and deletes commit together, or none of them does. To run several commits and reads as one unit, put them in a block of `ExecuteInTransaction`. Inside a block, `GetForUpdate` reads a row and locks it. Examples below are copied from the tests named under each one.
 

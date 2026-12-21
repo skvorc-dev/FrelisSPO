@@ -84,18 +84,27 @@ if catalog_problems:
 # Markdown tables: every row directly follows the header row (a comment in between ends the table) and has as many cells as the header.
 table_delimiter = re.compile(r"^\|(?:\s*:?-+:?\s*\|)+$")
 cell_border = re.compile(r"(?<!\\)\|")
+fence_line = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+
+
+def table_cells(line):
+    """Counts the cells of a table row; the closing bar is optional in Markdown."""
+    return len(cell_border.findall(line)) - (1 if re.search(r"(?<!\\)\|$", line) else 0)
 
 
 def check_tables(name, text):
     """Returns the broken tables of a Markdown page; an empty list when every table renders."""
     problems = []
-    code = False
+    fence = None
     lines = [line.rstrip() for line in text.splitlines()]
     columns = 0
     for number, line in enumerate(lines, 1):
-        if line.lstrip().startswith("```"):
-            code = not code
-        if code or not line.startswith("|"):
+        marker = fence_line.match(line)
+        if fence is None and marker:
+            fence = marker.group(1)
+        elif fence is not None and marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not marker.group(2).strip():
+            fence = None
+        if fence is not None or not line.startswith("|"):
             columns = 0
             continue
         if columns == 0:
@@ -103,9 +112,9 @@ def check_tables(name, text):
                 problems.append(f"{name}:{number}: a table row without a header row directly above it")
             elif number + 1 >= len(lines) or not lines[number + 1].startswith("|"):
                 problems.append(f"{name}:{number}: a table header without rows directly below it")
-            columns = len(cell_border.findall(line))
-        elif len(cell_border.findall(line)) != columns:
-            problems.append(f"{name}:{number}: {len(cell_border.findall(line)) - 1} cells, the header has {columns - 1} (write \\| for a bar inside a cell)")
+            columns = table_cells(line)
+        elif table_cells(line) != columns:
+            problems.append(f"{name}:{number}: {table_cells(line)} cells, the header has {columns} (write \\| for a bar inside a cell)")
     return problems
 
 

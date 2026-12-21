@@ -4,6 +4,8 @@
 Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> The declarations on this page need `0.1.0-alpha.3` or later, which replaced the earlier model; see its
+> [release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.3.md).
 
 **Status: tested on SQLite and PostgreSQL.** References, collections, one-to-one, many-to-many, aggregated children, lazy and
 batched loading, `Include`, `Load`, joins on keys, save order and the delete guard are covered by shared conformance suites that
