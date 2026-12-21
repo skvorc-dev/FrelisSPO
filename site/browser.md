@@ -1,7 +1,7 @@
 # In the browser (WebAssembly)
 
 <!-- spo-feature: browser_local_sqlite -->
-Since `0.1.0-alpha.5`
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
 **Experimental.** Two ways run in Blazor WebAssembly today: a **remote ObjectSpace** through the [middle tier](middle-tier.md), and a
 **local SQLite database** inside the browser, with no server. The second is new and checked for a narrow case; read the limits below.

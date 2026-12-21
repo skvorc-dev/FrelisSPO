@@ -1,9 +1,9 @@
 # Company mode
 
 <!-- spo-feature: tenant_company_mode -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: company mode is not in `0.1.0-alpha.2` or any earlier build. It is experimental: its shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 Company mode partitions selected entity classes by company inside a tenant (or in a single-tenant database). Unlike tenant mode, where every table is isolated, company mode distinguishes **company-owned** classes from **shared** classes.
 

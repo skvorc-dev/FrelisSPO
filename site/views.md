@@ -1,9 +1,9 @@
 # Views
 
 <!-- spo-feature: views -->
-Since `0.1.0-alpha.5`
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** Views are experimental: their shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A view gives a complex read a name in the database. You declare a class deriving from `SPOBaseView` or `SPOBaseView<TKey>` with a static LINQ `Define` method over your entities (or over other views). Frelis SPO translates `Define` through the same runtime query translator used for entity queries, creates a `CREATE VIEW` statement per provider, and lets you query the view with LINQ and every list helper without tracking or writing rows.
 

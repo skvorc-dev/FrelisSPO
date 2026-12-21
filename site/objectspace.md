@@ -1,9 +1,9 @@
 # ObjectSpace
 
 <!-- spo-feature: objectspace_crud -->
-Since `0.1.0-alpha.1`
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`. Everything on it is experimental and may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 An ObjectSpace is one unit of work. It creates and loads objects, notices what you change, and writes all of it in one transaction when you commit. Each rule below names the test class that proves it on SQLite and PostgreSQL.
 

@@ -1,9 +1,9 @@
 # Files and images
 
 <!-- spo-feature: files_images -->
-Since `0.1.0-alpha.5`
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
-Experimental, in the build `0.1.0-alpha.5`.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 An object owns files and images through ordinary properties of the types `SpoFile` and `SpoImage`, or of classes derived from
 them. A model has them only when it calls `UseFileStorage<TStore>`, where `TStore` is the application's enum of places content

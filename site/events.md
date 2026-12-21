@@ -1,9 +1,9 @@
 # ObjectSpace events
 
 <!-- spo-feature: objectspace_events -->
-Since `0.1.0-alpha.2`
+Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `0.1.0-alpha.2`. The events are experimental and may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 An ObjectSpace raises ordinary .NET events about its commit, about changes to its objects and about its own state. A form, a list, an audit module or a cache subscribes where it opens the ObjectSpace: events belong to one ObjectSpace, not to the model.
 

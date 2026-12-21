@@ -1,9 +1,9 @@
 # Delayed and alias properties
 
 <!-- spo-feature: delayed_properties, repeated_statement_warning, alias_properties -->
-Since `0.1.0-alpha.5`
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows the current source checkout. Delayed properties, the repeated-statement warning and alias properties are tested on SQLite. Value aliases use the arithmetic and scalar operations described below.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 ## Delayed properties
 
@@ -98,7 +98,7 @@ Source: `AliasPropertyTests` (`AlOrder`), `AliasGenerationTests`, `AliasDiagnost
 | a stored property of the same class or one it inherits | a scalar `[SpoField]`; not protected, not delayed, not a reference, not `Id`, not another alias |
 | literals, `null`, `default`, enum members, `const` | |
 | `==`, `!=`, `<`, `<=`, `>`, `>=` | one side must be a property; enums and `Guid` only with `==` and `!=` |
-| `&&`, `||`, `!` and parentheses | |
+| `&&`, `\|\|`, `!` and parentheses | |
 
 The generator reports unsupported expressions at the construct (`SPO0150` to `SPO0169`). The value subset also allows exact decimal arithmetic, bounded `int` arithmetic, conditional expressions, coalescing and alias-to-alias inputs. The input field rules apply through each alias.
 

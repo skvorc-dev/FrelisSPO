@@ -1,9 +1,9 @@
 # Writing audit rows in the same commit
 
 <!-- spo-feature: objectspace_events -->
-Since `0.1.0-alpha.2`
+Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `0.1.0-alpha.2`. An audit trail with levels is planned as a built-in feature; until then this is how an application writes its own.
+> **Use the built-in [audit trail](audit.md) first.** It records changes with levels, reads and a hash chain, and has been available since `0.1.0-alpha.5`. This page shows how an application writes rows of its own in the same commit, for example a business log with its own wording.
 
 The `Committing` event of an ObjectSpace is raised when a commit starts, before any hook and before any SQL. Its handler sees every
 object the commit will write and may create more objects in the same ObjectSpace. They are written by the same commit, so an audit
@@ -63,4 +63,4 @@ What to know:
 - A commit with nothing pending still raises `Committing`, with an empty `Pending`.
 - [Bulk statements](bulk.md) (`ExecuteUpdate`, `ExecuteDelete`) and [raw SQL writes](raw-sql.md#raw-sql-writes-executesql--executesqlasync) (`ExecuteSql`) run outside `CommitChanges` and do not raise `Committing` or `ObjectSaving`. Bulk calls stamp `ModifiedAt`/`ModifiedBy` or `DeletedAt`/`DeletedBy`, enforce `BulkAuditRowLimit` (`SPO1178`), and raise `ISpoObjectSpace.BulkExecuted` with the affected row count.
 
-Not covered: audit levels, who-changed-what reports, built-in per-row bulk/raw-write audit entries and retention. They belong to the planned audit trail. For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).
+This example has no audit levels, no who-changed-what reports, no entries for bulk and raw writes, and no retention. For those use the built-in [audit trail](audit.md). For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).

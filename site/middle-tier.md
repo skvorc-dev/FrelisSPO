@@ -1,200 +1,87 @@
 # Middle tier
 
 <!-- spo-feature: middle_tier -->
-Since `0.1.0-alpha.4.2`
+Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.6`.
 
 The middle tier lets a .NET client use the same ObjectSpace API against a server instead of a database.
-It is experimental and part of `0.1.0-alpha.4.2`; the API may still change. This page holds the member table that the repository's tests keep complete: every member of `ISpoObjectSpace`
-and of the query surface has one row.
+It is experimental; the API may still change. What works through it today: reads and commits, LINQ queries with paging and aggregates, saved
+filters, [files](files.md), nested and non-persistent ObjectSpaces, [audit](audit.md) reasons, permission snapshots and named server actions, with
+your own identities or with [built-in sign-in](sign-in.md). The [member reference](#member-reference) at the end lists every member of `ISpoObjectSpace` and of the
+query surface; the repository's tests keep it complete.
 
-`local` works in the client as it does against a database, `read` and `commit` go to the server, and `refused` throws `SPO1216` on a remote client before anything is sent. A named server action does such work on the server.
+**Try it.** The repository has a [middle-tier sample](https://github.com/skvorc-dev/FrelisSPO/tree/main/samples/MiddleTier): an ASP.NET Core server with its own JWT sign-in and a console client, with a README that says what runs on the server and what on the client.
 
 ## Shape of an application
 
 - **One model assembly.** The business objects (and the one `ISpoModule` that lists them) live in one project that both the server and every client reference. The sample's `SpoExample.Module` is that project; there are no per-module model projects.
 - **The client uses a remote ObjectSpace.** It works with the same classes and the same API as against a local database: `CreateObject`, `Query`, `CommitChanges`. A client builds its model from the same module and sends the model's fingerprint with every request, so a client built from another model is refused.
 - **There is no DTO layer.** The business objects are the contract; nothing maps them to a second set of types and back. A `Select` projection is only an optional read-only shape for speed.
-- **Named server actions are the exception.** Use one only for what a remote ObjectSpace refuses (see the table below) or what must run on the server; its arguments and result are the only extra types an application writes (`MarkPaidArgs` and `MarkPaidResult` in the sample).
+- **Named server actions are the exception.** Use one only for what a remote ObjectSpace refuses (see the [member reference](#member-reference)) or what must run on the server; its arguments and result are the only extra types an application writes (`MarkPaidArgs` and `MarkPaidResult` in the sample).
+
+## Set up the server
+
+The server is an ASP.NET Core application. It registers the database, says which classes a client may use, and maps the routes under a base path:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+// Your own authentication and authorization go here. With JWT bearer tokens set MapInboundClaims = false: otherwise ASP.NET Core
+// renames the "sub" claim and MapIdentity below finds no user.
+
+builder.Services.AddSpo(new SpoModelBuilder().AddModule<SampleModule>().UseMiddleTierRequestLog().Define(), o =>
+{
+    o.Database = "sqlite";
+    o.ConnectionString = builder.Configuration["Spo:ConnectionString"];
+    // Signs paging cursors. At least 32 random bytes, the same on every server instance; keep it with your other secrets.
+    o.UseCursorKeys([Convert.FromBase64String(builder.Configuration["Spo:CursorKey"]!)]);
+});
+builder.Services.AddSpoMiddleTier(o => o
+    .Expose<Product>(SpoRemoteAccess.Read)
+    .Expose<SalesOrder>(SpoRemoteAccess.All)
+    .MapIdentity(user => user.FindFirstValue("sub") is { } sub ? new SpoRemoteIdentity { UserId = sub } : null));
+
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapSpoMiddleTier("/spo");
+app.Run();
+```
+
+- **A cursor key is required** outside the Development environment; without one the server refuses to start (`SPO1229`).
+- **Nothing is reachable by default.** A class that is not exposed is refused, and so is a caller for whom `MapIdentity` returns null.
+- **With built-in security** `MapIdentity` also returns the user's security stamp; see [the values the server sets](#values-the-server-sets).
+- Serve it over HTTPS. A client refuses plain `http` unless `AllowInsecureHttp` is set, which is for `localhost` only.
+
+## Set up the client
+
+The client builds its model from the same module and gets a remote ObjectSpace from a scoped factory:
+
+```csharp
+services.AddSpoMiddleTierClient(new SpoModelBuilder().AddModule<SampleModule>().Define(), o =>
+{
+    o.BaseAddress = new Uri("https://orders.example.com/spo/");
+    o.AccessToken = (_, _) => ValueTask.FromResult<string?>(token);   // the bearer token of your own sign-in
+});
+
+var factory = scope.ServiceProvider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
+await using var space = await factory.CreateObjectSpaceAsync();
+var order = await space.Query<SalesOrder>().Where(o => o.Status == "Open").FirstOrDefaultAsync();
+if (order is not null)
+{
+    order.Status = "Paid";
+    await space.CommitChangesAsync();
+}
+```
+
+A query without a limit is refused when it finds more rows than the server's `MaxPageSize`; ask for one row or a page.
+The factory carries the signed-in user's session, so resolve it from a service scope, never from the root provider.
 
 ## Moving a local database to a server
 
 The server's model calls `UseMiddleTierRequestLog()`, which adds the request log table `spo_requests` and its migration stream `spo.middletier`. A database that was migrated without it (for example the local database of a desktop application) does not have that stream, so a server that starts with `RequireCurrent` refuses it. Add the stream by running the migration step once with the server's model (`ISpoObjectSpaceFactory.MigrateAsync`, as in `samples/SpoExample.Migrate`, but with `UseMiddleTierRequestLog()` on the model builder); it creates `spo_requests` and records the stream, and the application's own streams are left as they are. The reverse is not refused the same way: a model without the request log, opened on a database that has the stream, reports the state `Newer` (the database is ahead of the application: it has a stream the model does not know), so a client or a local application with the old model does not open a server's database by accident. A remote client's model never needs the log.
 
-**Substring search is opt-in.** `Contains` and `EndsWith` (a `LIKE` with a leading wildcard, which no index serves) answer `SPO1220` on a middle-tier server unless the entity that declares the searched field is exposed with `SpoRemoteAccess.Search`, which `SpoRemoteAccess.All` does not include (`o.Expose<Customer>(SpoRemoteAccess.All | SpoRemoteAccess.Search)`). The flag is checked on the declaring entity also when the field is reached through a reference or an `Any` condition. A term shorter than `MinSearchTermLength` (3 by default) is refused too, a filter may hold at most `MaxSearchClauses` (4 by default) such matches, values are always parameters with the wildcards of the term escaped, and `MaxPageSize` bounds the answer. `StartsWith` needs no flag.
+## Substring search is opt-in
 
-**Try it.** The repository has a [middle-tier sample](https://github.com/skvorc-dev/FrelisSPO/tree/main/samples/MiddleTier): an ASP.NET Core server with its own JWT sign-in and a console client, with a README that says what runs on the server and what on the client.
-
-| Member | What a remote client does | Note |
-|---|---|---|
-<!-- member-table:start -->
-| `Context` | local |  |
-| `CancellationToken` | local |  |
-| `Cancel` | local |  |
-| `CreateObject` | local |  |
-| `Clone` | local | Copies the object graph into the client ObjectSpace. Reads use the existing read operations and persistence uses the normal commit. File and image content is excluded. |
-| `CloneAsync` | local | The asynchronous form uses the same reads and commit behavior. |
-| `CreateNestedObjectSpace` | local | A child lives on the client only: it copies the parent's objects and reads through the parent's seam; its commit merges into the parent and sends nothing, and only the root commits to the server. |
-| `Parent` | local |  |
-| `IsNested` | local |  |
-| `IsNonPersistent` | local |  |
-| `CreateNonPersistentObjectSpace` | local | A non-persistent ObjectSpace lives on the client only: it reads through its link's seam like a child, its commit accepts the changes in memory and sends nothing. |
-| `Delete` | local |  |
-| `Restore` | local |  |
-| `Rollback` | local |  |
-| `Files` | refused | File maintenance runs where the files and the database are: on the server. Reading and uploading file content work remotely ([files](files.md)). |
-| `Discard` | local |  |
-| `ModifiedObjects` | local |  |
-| `IsModified` | local |  |
-| `IsModifiedObject` | local |  |
-| `IsNewObject` | local |  |
-| `IsObjectToDelete` | local |  |
-| `GetPendingIntent` | local |  |
-| `GetOriginalValue` | local |  |
-| `IsGranted` | local |  |
-| `IsDelayedLoaded` | local | always true on a client in this build: a delayed value is not carried yet, see `LoadDelayed` |
-| `IsErased` | local | always false on a client in this build: the server sends an erased value as empty, and the flag does not travel yet |
-| `PersonalData` | local | the member exists on a client, but erasing a subject is refused there: it needs a system ObjectSpace on the server that holds the keys |
-| `GetTenantOf` | local |  |
-| `GetCompanyOf` | local | after a commit the company of a saved insert is kept; a saved row's company is read once |
-| `SetCompanyOf` | local |  |
-| `Query` | local | builds the queryable; its terminals are `read` |
-| `Dispose` | local |  |
-| `DisposeAsync` | local |  |
-| `IsDisposed` | local | Reports the lifetime of the client ObjectSpace. |
-| `SetReference` | local | by key |
-| `Committing` | local |  |
-| `ObjectSaving` | local |  |
-| `ObjectDeleting` | local |  |
-| `ObjectSaved` | local |  |
-| `ObjectDeleted` | local |  |
-| `BulkExecuted` | local |  |
-| `Committed` | local |  |
-| `CommitFailed` | local |  |
-| `CommitCancelled` | local |  |
-| `ObjectChanged` | local |  |
-| `ObjectsChanged` | local |  |
-| `ObjectLoaded` | local |  |
-| `ModifiedChanged` | local |  |
-| `RollingBack` | local |  |
-| `RolledBack` | local |  |
-| `ObjectReloaded` | local |  |
-| `Refreshing` | local |  |
-| `Refreshed` | local |  |
-| `NestedCommitting` | local |  |
-| `NestedCommitted` | local |  |
-| `ReloadObject` | read |  |
-| `ReloadObjectAsync` | read |  |
-| `Refresh` | read |  |
-| `RefreshAsync` | read |  |
-| `GetObjectByKey` | read |  |
-| `GetObjectByKeyAsync` | read |  |
-| `GetObjectHandle` | local | Formats the class and stored identity on the client. |
-| `GetObjectHandleAsync` | local | Formats the handle with cancellation. |
-| `GetObjectByHandle` | read | Resolves the handle through the scoped keyed read. |
-| `GetObjectByHandleAsync` | read | Resolves the handle through the scoped keyed read. |
-| `GetObjectsByKey` | read |  |
-| `GetObjectsByKeyAsync` | read |  |
-| `GetObject` | read |  |
-| `GetObjectAsync` | read |  |
-| `FindObject` | read |  |
-| `FindObjectAsync` | read |  |
-| `Evaluate` | read | Runs one scoped query aggregate over a filter. |
-| `EvaluateAsync` | read | Runs one scoped query aggregate over a filter. |
-| `Load` | read |  |
-| `LoadAsync` | read |  |
-| `Where` | read |  |
-| `Select` | read |  |
-| `OrderBy` | read |  |
-| `OrderByDescending` | read |  |
-| `ThenBy` | read |  |
-| `ThenByDescending` | read |  |
-| `Skip` | read |  |
-| `Take` | read |  |
-| `Include` | read |  |
-| `ThenInclude` | read |  |
-| `IncludeDeleted` | read |  |
-| `OnlyDeleted` | read |  |
-| `ReadOnly` | read |  |
-| `ToList` | read |  |
-| `ToListAsync` | read |  |
-| `First` | read |  |
-| `FirstAsync` | read |  |
-| `FirstOrDefault` | read |  |
-| `FirstOrDefaultAsync` | read |  |
-| `Single` | read |  |
-| `SingleAsync` | read |  |
-| `SingleOrDefault` | read |  |
-| `SingleOrDefaultAsync` | read |  |
-| `Count` | read |  |
-| `CountAsync` | read |  |
-| `LongCount` | read |  |
-| `LongCountAsync` | read |  |
-| `Any` | read |  |
-| `AnyAsync` | read |  |
-| `Sum` | read |  |
-| `SumAsync` | read |  |
-| `Min` | read |  |
-| `MinAsync` | read |  |
-| `Max` | read |  |
-| `MaxAsync` | read |  |
-| `Average` | read |  |
-| `AverageAsync` | read |  |
-| `ToPage` | read | the totals form is refused (`SPO1216`) |
-| `ToPageAsync` | read |  |
-| `ToPageAfter` | read |  |
-| `ToPageAfterAsync` | read |  |
-| `ToLookupList` | read |  |
-| `ToLookupListAsync` | read |  |
-| `CommitChanges` | commit |  |
-| `CommitChangesAsync` | commit |  |
-| `Purge` | refused |  |
-| `AuditReason` | local | sent with the commit; the server checks it again |
-| `AuditCorrelationId` | local | sent with the commit; the server checks it again |
-| `Audit` | refused | the audit trail is read, sealed, verified and purged on the server; a remote client is refused before any call |
-| `LoadDelayed` | refused | a delayed property (`[SpoDelayed]`) is not carried by the middle tier yet; the server withholds its value, so the client reads it as not granted (`SPO1169`) |
-| `LoadDelayedAsync` | refused |  |
-| `GetForUpdate` | refused |  |
-| `GetForUpdateAsync` | refused |  |
-| `SetNextNumber` | refused |  |
-| `SetNextNumberAsync` | refused |  |
-| `AcceptSuppliedNumbers` | refused |  |
-| `CheckNumbers` | refused |  |
-| `CheckNumbersAsync` | refused |  |
-| `SqlQuery` | refused |  |
-| `ExecuteSql` | refused |  |
-| `ExecuteSqlAsync` | refused |  |
-| `ExecuteInTransaction` | refused |  |
-| `ExecuteInTransactionAsync` | refused |  |
-| `ExecuteDelete` | refused |  |
-| `ExecuteDeleteAsync` | refused |  |
-| `ExecuteUpdate` | refused |  |
-| `ExecuteUpdateAsync` | refused |  |
-| `WithoutHooks` | refused |  |
-| `IgnoreFilter` | refused |  |
-| `Join` | refused |  |
-| `GroupJoin` | refused |  |
-| `GroupBy` | refused |  |
-| `SelectMany` | refused |  |
-| `Distinct` | refused |  |
-| `AsEnumerable` | refused |  |
-| `AsAsyncEnumerable` | refused |  |
-| `ToSqlString` | refused |  |
-| `CreateServerCollection` | refused |  |
-| `All` | read |  |
-| `AllAsync` | read |  |
-| `Contains` | read |  |
-| `ContainsAsync` | read |  |
-| `Last` | read |  |
-| `LastAsync` | read |  |
-| `LastOrDefault` | read |  |
-| `LastOrDefaultAsync` | read |  |
-| `ElementAt` | read |  |
-| `ElementAtAsync` | read |  |
-| `ElementAtOrDefault` | read |  |
-| `ElementAtOrDefaultAsync` | read |  |
-| `ToArrayAsync` | read |  |
-| `ToDictionaryAsync` | read |  |
-<!-- member-table:end -->
+`Contains` and `EndsWith` (a `LIKE` with a leading wildcard, which no index serves) answer `SPO1220` on a middle-tier server unless the entity that declares the searched field is exposed with `SpoRemoteAccess.Search`, which `SpoRemoteAccess.All` does not include (`o.Expose<Customer>(SpoRemoteAccess.All | SpoRemoteAccess.Search)`). The flag is checked on the declaring entity also when the field is reached through a reference or an `Any` condition. A term shorter than `MinSearchTermLength` (3 by default) is refused too, a filter may hold at most `MaxSearchClauses` (4 by default) such matches, values are always parameters with the wildcards of the term escaped, and `MaxPageSize` bounds the answer. `StartsWith` needs no flag.
 
 ## Ping and availability
 
@@ -462,3 +349,183 @@ Rules that hold on every platform:
 .NET client as on the desktop: register it once with `AddSpoMiddleTierClient(model, o => ...)`, give `AccessToken` the signed-in
 user's token (for example from the circuit's authentication state), and use the async API. Create the ObjectSpace per
 operation or per component scope, never one shared between circuits: an ObjectSpace is not thread-safe, as everywhere else.
+
+## Member reference
+
+Every member of `ISpoObjectSpace` and of the query surface, and what a remote client does with it.
+
+`local` works in the client as it does against a database, `read` and `commit` go to the server, and `refused` throws `SPO1216` on a remote client before anything is sent. A named server action does such work on the server.
+
+<!-- member-table:start -->
+
+| Member | What a remote client does | Note |
+|---|---|---|
+| `Context` | local |  |
+| `CancellationToken` | local |  |
+| `Cancel` | local |  |
+| `CreateObject` | local |  |
+| `Clone` | local | Copies the object graph into the client ObjectSpace. Reads use the existing read operations and persistence uses the normal commit. File and image content is excluded. |
+| `CloneAsync` | local | The asynchronous form uses the same reads and commit behavior. |
+| `CreateNestedObjectSpace` | local | A child lives on the client only: it copies the parent's objects and reads through the parent's seam; its commit merges into the parent and sends nothing, and only the root commits to the server. |
+| `Parent` | local |  |
+| `IsNested` | local |  |
+| `IsNonPersistent` | local |  |
+| `CreateNonPersistentObjectSpace` | local | A non-persistent ObjectSpace lives on the client only: it reads through its link's seam like a child, its commit accepts the changes in memory and sends nothing. |
+| `Delete` | local |  |
+| `Restore` | local |  |
+| `Rollback` | local |  |
+| `Files` | refused | File maintenance runs where the files and the database are: on the server. Reading and uploading file content work remotely ([files](files.md)). |
+| `Discard` | local |  |
+| `ModifiedObjects` | local |  |
+| `IsModified` | local |  |
+| `IsModifiedObject` | local |  |
+| `IsNewObject` | local |  |
+| `IsObjectToDelete` | local |  |
+| `GetPendingIntent` | local |  |
+| `GetOriginalValue` | local |  |
+| `IsGranted` | local |  |
+| `IsDelayedLoaded` | local | always true on a client in this build: a delayed value is not carried yet, see `LoadDelayed` |
+| `IsErased` | local | always false on a client in this build: the server sends an erased value as empty, and the flag does not travel yet |
+| `PersonalData` | local | the member exists on a client, but erasing a subject is refused there: it needs a system ObjectSpace on the server that holds the keys |
+| `GetTenantOf` | local |  |
+| `GetCompanyOf` | local | after a commit the company of a saved insert is kept; a saved row's company is read once |
+| `SetCompanyOf` | local |  |
+| `Query` | local | builds the queryable; its terminals are `read` |
+| `Dispose` | local |  |
+| `DisposeAsync` | local |  |
+| `IsDisposed` | local | Reports the lifetime of the client ObjectSpace. |
+| `SetReference` | local | by key |
+| `Committing` | local |  |
+| `ObjectSaving` | local |  |
+| `ObjectDeleting` | local |  |
+| `ObjectSaved` | local |  |
+| `ObjectDeleted` | local |  |
+| `BulkExecuted` | local |  |
+| `Committed` | local |  |
+| `CommitFailed` | local |  |
+| `CommitCancelled` | local |  |
+| `ObjectChanged` | local |  |
+| `ObjectsChanged` | local |  |
+| `ObjectLoaded` | local |  |
+| `ModifiedChanged` | local |  |
+| `RollingBack` | local |  |
+| `RolledBack` | local |  |
+| `ObjectReloaded` | local |  |
+| `Refreshing` | local |  |
+| `Refreshed` | local |  |
+| `NestedCommitting` | local |  |
+| `NestedCommitted` | local |  |
+| `ReloadObject` | read |  |
+| `ReloadObjectAsync` | read |  |
+| `Refresh` | read |  |
+| `RefreshAsync` | read |  |
+| `GetObjectByKey` | read |  |
+| `GetObjectByKeyAsync` | read |  |
+| `GetObjectHandle` | local | Formats the class and stored identity on the client. |
+| `GetObjectHandleAsync` | local | Formats the handle with cancellation. |
+| `GetObjectByHandle` | read | Resolves the handle through the scoped keyed read. |
+| `GetObjectByHandleAsync` | read | Resolves the handle through the scoped keyed read. |
+| `GetObjectsByKey` | read |  |
+| `GetObjectsByKeyAsync` | read |  |
+| `GetObject` | read |  |
+| `GetObjectAsync` | read |  |
+| `FindObject` | read |  |
+| `FindObjectAsync` | read |  |
+| `Evaluate` | read | Runs one scoped query aggregate over a filter. |
+| `EvaluateAsync` | read | Runs one scoped query aggregate over a filter. |
+| `Load` | read |  |
+| `LoadAsync` | read |  |
+| `Where` | read |  |
+| `Select` | read |  |
+| `OrderBy` | read |  |
+| `OrderByDescending` | read |  |
+| `ThenBy` | read |  |
+| `ThenByDescending` | read |  |
+| `Skip` | read |  |
+| `Take` | read |  |
+| `Include` | read |  |
+| `ThenInclude` | read |  |
+| `IncludeDeleted` | read |  |
+| `OnlyDeleted` | read |  |
+| `ReadOnly` | read |  |
+| `ToList` | read |  |
+| `ToListAsync` | read |  |
+| `First` | read |  |
+| `FirstAsync` | read |  |
+| `FirstOrDefault` | read |  |
+| `FirstOrDefaultAsync` | read |  |
+| `Single` | read |  |
+| `SingleAsync` | read |  |
+| `SingleOrDefault` | read |  |
+| `SingleOrDefaultAsync` | read |  |
+| `Count` | read |  |
+| `CountAsync` | read |  |
+| `LongCount` | read |  |
+| `LongCountAsync` | read |  |
+| `Any` | read |  |
+| `AnyAsync` | read |  |
+| `Sum` | read |  |
+| `SumAsync` | read |  |
+| `Min` | read |  |
+| `MinAsync` | read |  |
+| `Max` | read |  |
+| `MaxAsync` | read |  |
+| `Average` | read |  |
+| `AverageAsync` | read |  |
+| `ToPage` | read | the totals form is refused (`SPO1216`) |
+| `ToPageAsync` | read |  |
+| `ToPageAfter` | read |  |
+| `ToPageAfterAsync` | read |  |
+| `ToLookupList` | read |  |
+| `ToLookupListAsync` | read |  |
+| `CommitChanges` | commit |  |
+| `CommitChangesAsync` | commit |  |
+| `Purge` | refused |  |
+| `AuditReason` | local | sent with the commit; the server checks it again |
+| `AuditCorrelationId` | local | sent with the commit; the server checks it again |
+| `Audit` | refused | the audit trail is read, sealed, verified and purged on the server; a remote client is refused before any call |
+| `LoadDelayed` | refused | a delayed property (`[SpoDelayed]`) is not carried by the middle tier yet; the server withholds its value, so the client reads it as not granted (`SPO1169`) |
+| `LoadDelayedAsync` | refused |  |
+| `GetForUpdate` | refused |  |
+| `GetForUpdateAsync` | refused |  |
+| `SetNextNumber` | refused |  |
+| `SetNextNumberAsync` | refused |  |
+| `AcceptSuppliedNumbers` | refused |  |
+| `CheckNumbers` | refused |  |
+| `CheckNumbersAsync` | refused |  |
+| `SqlQuery` | refused |  |
+| `ExecuteSql` | refused |  |
+| `ExecuteSqlAsync` | refused |  |
+| `ExecuteInTransaction` | refused |  |
+| `ExecuteInTransactionAsync` | refused |  |
+| `ExecuteDelete` | refused |  |
+| `ExecuteDeleteAsync` | refused |  |
+| `ExecuteUpdate` | refused |  |
+| `ExecuteUpdateAsync` | refused |  |
+| `WithoutHooks` | refused |  |
+| `IgnoreFilter` | refused |  |
+| `Join` | refused |  |
+| `GroupJoin` | refused |  |
+| `GroupBy` | refused |  |
+| `SelectMany` | refused |  |
+| `Distinct` | refused |  |
+| `AsEnumerable` | refused |  |
+| `AsAsyncEnumerable` | refused |  |
+| `ToSqlString` | refused |  |
+| `CreateServerCollection` | refused |  |
+| `All` | read |  |
+| `AllAsync` | read |  |
+| `Contains` | read |  |
+| `ContainsAsync` | read |  |
+| `Last` | read |  |
+| `LastAsync` | read |  |
+| `LastOrDefault` | read |  |
+| `LastOrDefaultAsync` | read |  |
+| `ElementAt` | read |  |
+| `ElementAtAsync` | read |  |
+| `ElementAtOrDefault` | read |  |
+| `ElementAtOrDefaultAsync` | read |  |
+| `ToArrayAsync` | read |  |
+| `ToDictionaryAsync` | read |  |
+
+<!-- member-table:end -->

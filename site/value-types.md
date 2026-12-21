@@ -1,9 +1,9 @@
 # Complex value types
 
 <!-- spo-feature: complex_value_types -->
-Since `0.1.0-alpha.4.1`
+Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: complex value types are in `0.1.0-alpha.4.1` and may still change before the first preview. They are experimental ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A complex value type is a small immutable type, such as an address or a position, that an entity holds as one property and the database stores as several columns of the entity's own table. It has no `Id`, no table and no identity. Examples below are taken from the tests named under each one.
 

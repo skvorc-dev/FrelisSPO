@@ -1,9 +1,9 @@
 # Security seams
 
 <!-- spo-feature: security_seams -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: the security seams are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 Frelis SPO enforces row filtering, write authorization and field-level access inside the ObjectSpace and SQL pipeline through three pluggable interfaces. Applications or security modules register them on `SpoDataLayerOptions`. For the built-in roles, row-level rules, protected fields and named operations package built on these seams, see [Security](security.md) (built-in sign-in is described in [Built-in sign-in](sign-in.md)).
 

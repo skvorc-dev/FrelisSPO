@@ -1,9 +1,9 @@
 # Raw SQL
 
 <!-- spo-feature: raw_sql_read -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: raw SQL reads are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 Frelis SPO lets you run your own `SELECT` or `WITH` statement through `ISpoObjectSpace.SqlQuery<T>` when LINQ cannot express a report or database-specific query. Results are plain, untracked objects or scalars — never tracked entities, never saved back, and with no lifecycle hooks.
 

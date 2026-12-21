@@ -1,10 +1,26 @@
 
-
-internal class Exercise : ExampleContext
+[SpoEntity("5b0f9f5e-6a52-4f0e-9a53-5f1f6f6a7c01")]
+public partial class Product : SPOBaseObject
 {
-    protected new SpoMiddleTierObjectSpaceFactory factory = null!;
-    private async Task RunAsync()
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+[SpoEntity("5b0f9f5e-6a52-4f0e-9a53-5f1f6f6a7c02")]
+public partial class SalesOrder : SPOBaseObject
+{
+    [SpoField(1)] public string Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); } = "Open";
+}
+
+public sealed class SampleModule : ISpoModule
+{
+    public string Stream => "sample";
+    public IEnumerable<EntityMetadata> Entities => [Product.SpoMetadata, SalesOrder.SpoMetadata];
+}
+
+internal static class Exercise
+{
+    private static async Task RunAsync(IServiceCollection services, IServiceScope scope, string token)
     {
-// block current
+        // block current
     }
 }

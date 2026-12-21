@@ -1,9 +1,9 @@
 # Text comparison and collations
 
 <!-- spo-feature: text_collations -->
-Since `0.1.0-alpha.4.1`
+Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: collations are in `0.1.0-alpha.4.1` and not in earlier builds. They are experimental and work on SQLite, PostgreSQL and SQL Server.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). Collations work on SQLite, PostgreSQL and SQL Server.
 
 By default Frelis SPO compares text ordinally: by code point, case-sensitive, the same in every database and in memory. That is right for
 codes and keys, and wrong for names a person reads in a list: SQLite would sort "Čarobnjak" after "Zorro", and "ČOKOLADA" would not equal

@@ -1,9 +1,9 @@
 # Inheritance mapping
 
 <!-- spo-feature: inheritance_mapping -->
-Since `0.1.0-alpha.4.1`
+Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: inheritance mapping is in `0.1.0-alpha.4.1` and may still change before the first preview. It is experimental ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A persistent class may derive from another persistent class. The attribute `[SpoMapInheritance]` on every derived class decides where its fields are stored: as extra columns of an ancestor's table (`ParentTable`), or in a table of its own that is joined to the ancestor's table by `Id` (`OwnTable`). There is no default; a derived class without the attribute is the generator error `SPO0078`. Examples below are taken from the tests named under each one.
 
