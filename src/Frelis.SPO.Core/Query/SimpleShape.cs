@@ -8,7 +8,7 @@ namespace Frelis.SPO.Core.Query;
 /// <summary>
 /// What one scan of a simple query found (card P1.F6b.3, D-118 (2)): the shape key, the filter values in the order the translator reads
 /// them, and the <c>Skip</c> and <c>Take</c> counts. A simple query is one entity with <c>Where</c>, optional <c>OrderBy</c>, <c>Skip</c> and
-/// <c>Take</c>, includes and reference paths, the soft-delete and read-only switches and a terminal. Projections, groups, explicit joins and aggregates are translated separately.
+/// <c>Take</c>, includes and reference paths, the soft-delete and read-only switches and a terminal. Supported projections and grouped selectors also participate.
 /// </summary>
 /// <remarks>
 /// The scan mirrors <see cref="QueryTranslator"/> operator by operator, root first, and reads every value through the
@@ -22,12 +22,15 @@ internal sealed class SimpleShape
     private readonly Func<Type, EntityInfo?> findEntity;
     private readonly ISqlDialect? dialect;
     private EntityInfo? lastInclude;
+    private List<object?>? operands;
+    private bool grouped;
+    private bool selected;
 
     private SimpleShape(Func<Type, EntityInfo?> findEntity, ISqlDialect? dialect)
     {
         this.findEntity = findEntity;
         this.dialect = dialect;
-        Filters = new FindShape(findEntity);
+        Filters = new FindShape(findEntity, dialect);
     }
 
     /// <summary>The filter scan: its key holds the whole shape, its values are the comparison and string-match values in reading order.</summary>
@@ -42,6 +45,9 @@ internal sealed class SimpleShape
 
     /// <summary>The order of the paging operators: <c>S</c> for <c>Skip</c>, <c>T</c> for <c>Take</c>.</summary>
     public string Paging { get; private set; } = string.Empty;
+
+    /// <summary>Scalar operands passed to the projection reader for this execution.</summary>
+    public IReadOnlyList<object?> ProjectionOperands => operands ?? (IReadOnlyList<object?>)[];
 
     /// <summary>The whole shape as text.</summary>
     public string Key => Filters.Key;
@@ -78,7 +84,7 @@ internal sealed class SimpleShape
             {
                 case nameof(SpoQueryableExtensions.Include) or nameof(SpoQueryableExtensions.ThenInclude):
                     return Include(call, info, name == nameof(SpoQueryableExtensions.ThenInclude));
-                case nameof(SpoQueryableExtensions.Where) when !paged && call.Arguments.Count == 2:
+                case nameof(SpoQueryableExtensions.Where) when !paged && !grouped && !selected && call.Arguments.Count == 2:
                     if (call.Arguments[1] is not ConstantExpression { Value: SpoFilter filter }
                         || FilterRenderer.Scan(filter, info, dialect, findEntity) is not { } parsed)
                         return false;
@@ -102,11 +108,17 @@ internal sealed class SimpleShape
             return false;
         switch (name)
         {
+            case nameof(Queryable.GroupBy) when !paged && !grouped && !selected && call.Arguments.Count == 2:
+                grouped = true;
+                return Selector(call, info, "G", allowOperands: false);
+            case nameof(Queryable.Select) when !selected && call.Arguments.Count == 2:
+                selected = true;
+                return Selector(call, info, "P", allowOperands: !grouped);
             case nameof(Queryable.Where) when !paged && call.Arguments.Count == 2:
-                return Lambda(call, info, "W");
+                return grouped ? GroupPredicate(call, info) : !selected && Lambda(call, info, "W");
             case nameof(Queryable.OrderBy) or nameof(Queryable.OrderByDescending) or nameof(Queryable.ThenBy) or nameof(Queryable.ThenByDescending)
                 when !paged && call.Arguments.Count == 2:
-                return Ordering(call, info, name);
+                return grouped ? Selector(call, info, name, allowOperands: false) : !selected && Ordering(call, info, name);
             case nameof(Queryable.Skip) when call.Arguments.Count == 2 && !Paging.Contains('T'):
                 // Skip and Take both end the shaping operators; a Where or OrderBy after either is refused by the translator.
                 return Count(call, 'S') && MarkPaged(ref paged);
@@ -116,7 +128,7 @@ internal sealed class SimpleShape
                 or nameof(Queryable.Count) or nameof(Queryable.LongCount) or nameof(Queryable.Any):
                 return Terminal(call, info, name, paged);
             default:
-                return false; // Select, GroupBy, Join, Sum, Min, Max, Average and everything else
+                return false; // Explicit joins and unsupported operators keep their ordinary translation.
         }
     }
 
@@ -143,8 +155,27 @@ internal sealed class SimpleShape
             return false;
         if (Filters.ColumnOf(lambda.Body, lambda.Parameters[0], info) is not { } column)
             return false;
+        // An unorderable reference column is refused by the cold translation before it reads any later operand.
+        if (column.RootIndex is null && !QueryTranslator.Orderable(dialect, column.Schema))
+            return false;
         Filters.Mark("O" + name + ":" + column.Key + ";");
         return true;
+    }
+
+    private bool Selector(MethodCallExpression call, EntityInfo info, string marker, bool allowOperands)
+    {
+        if ((call.Arguments[1] as UnaryExpression)?.Operand is not LambdaExpression selector)
+            return false;
+        Filters.Mark(marker + ":");
+        return PlanSelectorShape.Scan(selector, info, Filters, allowOperands ? operands ??= [] : null, grouped);
+    }
+
+    private bool GroupPredicate(MethodCallExpression call, EntityInfo info)
+    {
+        if ((call.Arguments[1] as UnaryExpression)?.Operand is not LambdaExpression selector)
+            return false;
+        Filters.Mark("H:");
+        return PlanSelectorShape.Scan(selector, info, Filters, Filters.Values, grouped: true, predicate: true);
     }
 
     private bool Include(MethodCallExpression call, EntityInfo info, bool thenInclude)
@@ -178,7 +209,7 @@ internal sealed class SimpleShape
         if (call.Arguments.Count == 2)
         {
             // A predicate is a Where; after Skip or Take the translator refuses it.
-            if (paged || !Lambda(call, info, "W"))
+            if (paged || (grouped ? !GroupPredicate(call, info) : selected || !Lambda(call, info, "W")))
                 return false;
         }
         else if (call.Arguments.Count != 1)

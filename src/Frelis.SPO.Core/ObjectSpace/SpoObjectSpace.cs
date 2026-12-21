@@ -852,6 +852,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         var storedExpr = async
                             ? await connection.AggregateAsync(rowScope.Query(query), kind, "__v", ct)
                             : connection.Aggregate(rowScope.Query(query), kind, "__v");
+                        if (model.AuditReadTable is not null)
+                            await RecordReadAuditAsync(async, info, "aggregate", query.Where, 1, null, ct);
                         var resultClr = Nullable.GetUnderlyingType(expression.Type) ?? expression.Type;
                         var resultNullable = Nullable.GetUnderlyingType(expression.Type) is not null || !expression.Type.IsValueType;
                         result = Aggregated(resultClr, resultNullable, terminal, storedExpr);
@@ -880,6 +882,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     if (projection is not null)
                     {
                         var projected = await ProjectAsync<TResult>(async, limited, projection, ct);
+                        if (model.AuditReadTable is not null && projected.Count > 0)
+                        {
+                            await RecordReadAuditAsync(async, info, "projection", query.Where, projected.Count, null, ct);
+                            await RecordJoinedReadAuditAsync(async, projection, query, "projection", projected.Count, ct);
+                        }
                         if (projected.Count == 0)
                             return terminal is QueryTerminal.First or QueryTerminal.Single
                                 ? throw EmptyTerminal(elementAt)
@@ -891,6 +898,13 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     var found = project is null
                         ? await LoadEntitiesAsync(async, info, limited, ct)
                         : Shape(info, async ? await connection.QueryAsync(rowScope.Query(limited), ct) : connection.Query(rowScope.Query(limited)), project);
+                    if (model.AuditReadTable is not null && found.Count > 0)
+                    {
+                        if (project is null)
+                            await RecordEntityListReadAuditAsync(async, info, "page", query.Where, found, ct);
+                        else
+                            await RecordReadAuditAsync(async, info, "projection", query.Where, found.Count, null, ct);
+                    }
                     if (found.Count == 0)
                         result = terminal is QueryTerminal.First or QueryTerminal.Single
                             ? throw EmptyTerminal(elementAt)
@@ -1442,21 +1456,18 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // soft-deleted. The row's type column names the class the object is created as.
     private async ValueTask<SPOLiteObject?> ReadHierarchyByKeyAsync(bool async, EntityInfo info, SpoRowTable rows, SpoKeyValue key, CancellationToken ct, bool exactClass = false)
     {
-        SPOLiteObject? entity = null;
-        EntityInfo? concrete = null;
         var reader = new SlotMapReader();
         var scoped = rowScope.Key(info.Table, key);
         // Card P1.F5e.5: with a delayed column in the hierarchy the statement selects it as NULL, from the keyed table of the scope (the same columns).
         var keyed = info.ReadDelayedColumnNames is null ? null : rowScope.KeyedTable(info.Table);
-        await rowConnection!.ReadRowAsync(async, rows, scoped, row =>
-        {
-            var of = Dispatch(info, row, reader);
-            if (exactClass && !ReferenceEquals(info, of))
-                return;
-            var rawKey = of.Metadata.Rows!.ReadKey(reader, out var isDeleted); // Safe: HasHierarchyRows implies generated row code
-            if (!(of.HasSoftDelete && isDeleted))
-                (entity, concrete) = (Materialize(of, reader, IdKey.OfBoxed(rawKey), of.SlotCount, deferLoaded: true), of);
-        }, ct, CachedReadByKey(info, rows, scoped, keyed), keyed);
+        var (entity, concrete) = await rowConnection!.ReadRowAsync(async, rows, scoped, (Space: this, Info: info, Reader: reader, Exact: exactClass),
+            static (state, row) =>
+            {
+                var of = state.Space.Dispatch(state.Info, row, state.Reader);
+                if (state.Exact && !ReferenceEquals(state.Info, of))
+                    return ((SPOLiteObject?)null, (EntityInfo?)null);
+                return (state.Space.MaterializeKeyed(of, state.Reader), of);
+            }, ct, CachedReadByKey(info, rows, scoped, keyed), keyed);
         return entity is null ? null : TrackLoaded(concrete!, entity, key); // Safe: set together with entity
     }
 
@@ -1731,7 +1742,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // Reads one row by key past the identity map and tracks the new instance; null when there is no row or it is soft-deleted.
     private async ValueTask<SPOLiteObject?> ReadByKeyAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct, bool storedHandleRead = false)
     {
-        SPOLiteObject? entity = null;
+        SPOLiteObject? entity;
         CheckLink();
         // A non-persistent ObjectSpace without a link holds only what was created in it (card P1.F5b.5).
         if (inMemorySpace && parent is null && SourceOf(info) is null)
@@ -1755,21 +1766,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             return await ReadHierarchyByKeyAsync(async, info, hierarchy.Keyed, key, ct, exactClass: storedHandleRead);
         if (TypedRowsOf(info) is { } rows)
         {
-            // D-107: the key and the soft-delete flag are read first; a hidden row creates no instance.
-            var slotCount = info.SlotCount;
-            var readKey = info.Metadata.Rows!.ReadKey;
             var scoped = rowScope.Key(info.Table, key);
             // The statement carries the query filter behind the key and selects the withheld columns as NULL: the keyed table of the scope, which
             // has the shared binding's columns (card P1.F6.3b). Without either it is the shared table itself.
             SchemaTable? keyed = rowScope.KeyedTable(info.Table);
             if (ReferenceEquals(keyed, rows.Table))
                 keyed = null;
-            await rowConnection!.ReadRowAsync(async, rows, scoped, reader =>
-            {
-                var rawKey = readKey(reader, out var isDeleted);
-                if (!(info.HasSoftDelete && isDeleted))
-                    entity = Materialize(info, reader, IdKey.OfBoxed(rawKey), slotCount, deferLoaded: true);
-            }, ct, CachedReadByKey(info, rows, scoped, keyed), keyed);
+            entity = await rowConnection!.ReadRowAsync(async, rows, scoped, (Space: this, Info: info),
+                static (state, reader) => state.Space.MaterializeKeyed(state.Info, reader),
+                ct, CachedReadByKey(info, rows, scoped, keyed), keyed);
             if (entity is null)
                 return null;
         }
@@ -1790,6 +1795,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         }
 
         return TrackLoaded(info, entity, key);
+    }
+
+    // D-107: the actual row key and soft-delete flag are read before constructing an entity. Keep the key typed, just as in list materialization.
+    private SPOLiteObject? MaterializeKeyed(EntityInfo info, ISpoRowReader reader)
+    {
+        var deleteSlot = info.HasSoftDelete ? info.RowSlot(info.IsDeletedColumn) : -1;
+        var isDeleted = deleteSlot >= 0 && reader.IsPresent(deleteSlot) && reader.GetBoolean(deleteSlot);
+        var key = IdKey.Read(info.KeyKind, reader);
+        return isDeleted ? null : Materialize(info, reader, key, info.SlotCount, deferLoaded: true);
     }
 
     // D-84, card P1.F2b.5: the class and the view row of a row a hierarchy class's read returned (its root table's row); null stays null.
@@ -2324,8 +2338,13 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     }
 
                     // D-83: the link rows, now that every end has its row and before any end's row goes.
+                    List<Core.Audit.AuditWriter.LinkItem>? auditedLinks = null;
                     if (linkChanges is not null || (removals is not null && model.Links.Count > 0))
-                        writtenLinks = await WriteLinksAsync(async, transaction, removals, ct);
+                    {
+                        if (model.AuditTable is not null)
+                            auditedLinks = [];
+                        writtenLinks = await WriteLinksAsync(async, transaction, removals, auditedLinks, ct);
+                    }
 
                     if (removals is not null)
                     {
@@ -2388,8 +2407,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     // One transaction id per save: the typed security events written below share it with the change entries above.
                     var saveTransactionId = stagedSecurityEvents is not null && model.AuditTable is not null ? SpoGuid.NewVersion7(model.TimeProvider) : (Guid?)null;
                     // D-92, cards P1.F15.3/4/6/15: write audit entries (objects, values, many-to-many links, custom entries) in the save's transaction before COMMIT.
-                    if (model.AuditTable is not null && (pending.Count > 0 || writtenLinks is { Count: > 0 } || Core.Audit.AuditCustomEntries.HasPending(this)))
-                        await WriteAuditChangesAsync(async, transaction, pending, writtenLinks, running is not null, saveTransactionId, ct);
+                    if (model.AuditTable is not null && (pending.Count > 0 || auditedLinks is { Count: > 0 } || Core.Audit.AuditCustomEntries.HasPending(this)))
+                        await WriteAuditChangesAsync(async, transaction, pending, auditedLinks, running is not null, saveTransactionId, ct);
                     // The typed security events of the changes just written go in the same transaction: a failed write fails the save and
                     // rolls the change back with it, and a rolled-back block leaves no event.
                     if (stagedSecurityEvents is not null)

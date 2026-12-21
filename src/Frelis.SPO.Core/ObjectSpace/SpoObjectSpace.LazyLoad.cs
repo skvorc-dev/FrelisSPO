@@ -133,7 +133,7 @@ internal sealed partial class SpoObjectSpace
             return;
         }
         var owners = LazyOwners(info, entity, association, position);
-        var loaded = await LoadAssociationAsync(async, info, association, target, owners, includeDeleted: false, ct);
+        var loaded = await LoadAssociationAsync(async, info, association, target, owners, includeDeleted: false, ct, auditRead: true);
         // D-180: the loaded objects are owners too (a collection's items, a generated reference's target).
         if (loaded.Count > 0 && Fills(target))
             await FillAtLoadAsync(async, loaded, ct);

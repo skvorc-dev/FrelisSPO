@@ -85,6 +85,11 @@ A stable release or NuGet package; stored procedures; composite keys on writable
 endpoints (OData, GraphQL; planned after `10.0.0-preview.1`); a middle tier that is complete (see its
 [limits](site/middle-tier.md)). Scaffolding classes from an existing database is on main, ships with `0.1.0-alpha.7`. See the [scaffolding sample](samples/SpoExample.Scaffold/README.md).
 
+## Start with the SQLite template
+
+On main, ships with `0.1.0-alpha.7`. Build and install the template package from the repository's local feed, then run `dotnet new spo-app -n Notes`.
+The [tooling guide](site/tooling.md#start-with-a-template) shows the exact commands and how to add entities or modules. The guide also covers export of pending migration SQL and scaffolding of existing databases.
+
 ## A first look
 
 ```csharp

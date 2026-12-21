@@ -115,7 +115,7 @@ internal sealed partial class SpoObjectSpace
             else
                 (pending ??= []).Add(owner);
         }
-        return pending is null ? null : await LoadAssociationAsync(async, info, association, declared, pending, includeDeleted: false, ct);
+        return pending is null ? null : await LoadAssociationAsync(async, info, association, declared, pending, includeDeleted: false, ct, auditRead: true);
     }
 
     // Set while the includes of a call load (and only when something of the model fills): every object a node loads, for the fill after them.

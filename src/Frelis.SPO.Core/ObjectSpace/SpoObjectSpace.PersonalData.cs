@@ -370,7 +370,7 @@ internal sealed partial class SpoObjectSpace
         var entity = set.Subject.Metadata;
         var keyText = BoundData.RowKeyText(set.Key.ValueAt(0)!);
         await AuditWriter.WriteAdminEntryAsync(async, model, conn, tx, context, SystemReason, SpoAuditKind.PrivacyExport, entity.Id.Value,
-            entity.ClrName, keyText, SystemReason, ct).ConfigureAwait(false);
+            entity.ClrName, keyText, SystemReason, ct, subjectCompany: set.CompanyId).ConfigureAwait(false);
 
         if (model.AuditReadTable is null)
             return;
@@ -409,23 +409,8 @@ internal sealed partial class SpoObjectSpace
             ct = BeginCall(nested, ct, async, async ? "PersonalData.EraseSubjectAsync" : "PersonalData.EraseSubject");
             await EnsureOpenAsync(async, ct);
 
-            // Verify subject exists (ignoring global filters and soft delete) and capture its company id.
-            var stored = RowScope.StoredOf(info.Table);
-            var keyCol = info.Table.Columns[info.KeyColumns[0]].Name;
-            var companyCol = stored.CompanyColumn;
-            SpoPredicate keyPred = new SpoComparisonPredicate(keyCol, SpoComparisonOperator.Equal, rowKey);
-            if (info.Table.TypeFilter is { } typeFilter)
-                keyPred = new SpoAndPredicate(typeFilter, keyPred);
-            var where = rowScope.Where(info.Table, keyPred, filtered: false);
-            IReadOnlyList<string> cols = companyCol is not null ? [keyCol, companyCol] : [keyCol];
-            var lookup = new SpoQuery(stored, where, [], null, 1) { Columns = cols };
-            var rows = async
-                ? await connection.QueryAsync(lookup, ct)
-                : connection.Query(lookup);
-            if (rows.Count == 0)
-                throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectNotFound, CoreMessages.ObjectSpaceSubjectNotFound(info.Metadata.ClrName));
-
-            var companyId = companyCol is not null && rows[0][1] is Guid c ? c : Guid.Empty;
+            // Verify subject exists (ignoring global filters and soft delete) and capture its scoped row company.
+            var companyId = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
             var rootEntityId = RootOf(info.Metadata).Value;
             var subjectKeyText = BoundData.RowKeyText(rowKey);
             var hashClearing = HashClearing(info, rowKey);
@@ -557,7 +542,7 @@ internal sealed partial class SpoObjectSpace
             ct = BeginCall(nested, ct, async, async ? "PersonalData.LiftRestrictionAsync" : "PersonalData.LiftRestriction");
             await EnsureOpenAsync(async, ct);
 
-            _ = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
+            var companyId = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
             var rootEntityId = RootOf(info.Metadata).Value;
             var subjectKeyText = BoundData.RowKeyText(rowKey);
 
@@ -569,7 +554,7 @@ internal sealed partial class SpoObjectSpace
                 {
                     lifted = await SubjectRestriction.LiftInTransactionAsync(
                         async, model, connection, transaction, Context, SystemReason,
-                        KeyTenant, info.Metadata, rootEntityId, subjectKeyText, cleaned, ct);
+                        KeyTenant, companyId, info.Metadata, rootEntityId, subjectKeyText, cleaned, ct);
                     return 0;
                 }, ct);
             }
@@ -605,7 +590,10 @@ internal sealed partial class SpoObjectSpace
             : connection.Query(lookup);
         if (rows.Count == 0)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectNotFound, CoreMessages.ObjectSpaceSubjectNotFound(info.Metadata.ClrName));
-        return companyCol is not null && rows[0][1] is Guid c ? c : Guid.Empty;
+        if (companyCol is null)
+            return Guid.Empty;
+        return rows[0][1] is Guid c && c != Guid.Empty ? c
+            : throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement(stored.Name));
     }
 
     private IDisposable BeginRestrictionOverride(string reason)

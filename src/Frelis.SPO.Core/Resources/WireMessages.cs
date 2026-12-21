@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.Core.Resources;
 
@@ -30,6 +31,6 @@ internal static class WireMessages
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(WireChangeEntryInvalid)), index);
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(WireMessages), name)
         ?? throw new InvalidOperationException($"Missing Core resource '{name}'.");
 }

@@ -99,8 +99,8 @@ internal static class AuditReader
     /// <summary>
     /// The one rule of what a reader sees of the audit entries, as SQL, so that a page (skip and take) and a count agree and a short page or a
     /// count cannot reveal a hidden entry; null when nothing is hidden. It leaves out the entries of every class
-    /// <see cref="IsEntityDeniedByReadGate"/> hides, and every raw write that names a table of such a class (a raw write entry names several tables
-    /// under the first audited class, so a reader who may not read one of them does not learn it was named). A raw write whose table list lost its
+    /// <see cref="IsEntityDeniedByReadGate"/> hides, every link with either end read-restricted, and every raw write that names a table
+    /// of such a class (a raw write entry names several tables under the first audited class, so a reader who may not read one of them does not learn it was named). A raw write whose table list lost its
     /// end (cut by the limit of the reason) cannot prove which tables it named: it counts for every table.
     /// </summary>
     internal static SpoPredicate? VisibleEntries(SpoModel model, ISpoExecutionContext? context, bool isSystem)
@@ -115,6 +115,27 @@ internal static class AuditReader
         SpoPredicate visible = new SpoOrPredicate(
             new SpoNullCheckPredicate(AuditTables.EntityId, true),
             new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], denied.Select(static e => (IReadOnlyList<object>)[e.Id.Value]).ToList())));
+
+        // A link identifies two classes. Carry read restrictions down to the concrete descendants, whose reads inherit them,
+        // and up to association-declared ancestors: an unloaded end has no concrete type in the audit row.
+        var linkRestricted = denied.Select(e => e.Id.Value).ToHashSet();
+        foreach (var entity in denied)
+        {
+            if (model.FindEntity(entity.Id.Value) is not { Levels: not null } info)
+                continue;
+            foreach (var below in model.ClassesOf(info))
+                linkRestricted.Add(below.Metadata.Id.Value);
+            foreach (var above in model.AncestorsOf(info))
+                linkRestricted.Add(above.Metadata.Id.Value);
+        }
+        var linkIds = linkRestricted.Order().Select(id => (IReadOnlyList<object>)[id]).ToArray();
+        var linkKind = new SpoOrPredicate(
+            new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.LinkAdded),
+            new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.LinkRemoved));
+        var restrictedEnd = new SpoOrPredicate(
+            new SpoKeyInPredicate([AuditTables.EntityId], linkIds),
+            new SpoKeyInPredicate([AuditTables.RelatedEntityId], linkIds));
+        visible = new SpoAndPredicate(visible, new SpoNotPredicate(new SpoAndPredicate(linkKind, restrictedEnd)));
 
         var tables = denied.Select(e => model.FindEntity(e.Id.Value)?.Table.Name).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         if (tables.Count == 0)
@@ -155,7 +176,8 @@ internal static class AuditReader
         Guid tenantId,
         ISpoExecutionContext? context,
         bool isSystem,
-        bool hasCompanyColumn)
+        bool hasCompanyColumn,
+        bool readAudit = false)
     {
         SpoPredicate? pred = null;
         if (model.TenantMode)
@@ -163,24 +185,24 @@ internal static class AuditReader
 
         if (hasCompanyColumn && model.CompanyMode && !isSystem)
         {
+            // A legacy NULL company cannot be treated as shared when the audited class requires a company for every row.
+            // A keyless change entry (such as a raw-write table marker) is intentionally company-independent.
+            SpoPredicate shared = new SpoNullCheckPredicate(AuditTables.CompanyId, IsNull: true);
+            var owned = model.Entities.Where(e => model.FindEntity(e.Id.Value)?.Table.CompanyColumn is not null)
+                .Select(e => (IReadOnlyList<object>)[e.Id.Value]).ToList();
+            if (owned.Count > 0)
+            {
+                SpoPredicate sharedEntity = new SpoOrPredicate(
+                    new SpoNullCheckPredicate(AuditTables.EntityId, IsNull: true),
+                    new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], owned)));
+                if (!readAudit)
+                    sharedEntity = new SpoOrPredicate(new SpoNullCheckPredicate(AuditTables.EntityKey, IsNull: true), sharedEntity);
+                shared = new SpoAndPredicate(shared, sharedEntity);
+            }
             var activeCompanies = context?.ActiveCompanyIds;
-            SpoPredicate companyPred;
-            if (activeCompanies is null || activeCompanies.Count == 0)
-            {
-                companyPred = new SpoNullCheckPredicate(AuditTables.CompanyId, IsNull: true);
-            }
-            else
-            {
-                SpoPredicate? inPred = null;
-                foreach (var cid in activeCompanies)
-                {
-                    var eq = new SpoComparisonPredicate(AuditTables.CompanyId, SpoComparisonOperator.Equal, cid);
-                    inPred = inPred is null ? eq : new SpoOrPredicate(inPred, eq);
-                }
-                companyPred = new SpoOrPredicate(
-                    new SpoNullCheckPredicate(AuditTables.CompanyId, IsNull: true),
-                    inPred!);
-            }
+            var companyPred = activeCompanies is { Count: > 0 }
+                ? new SpoOrPredicate(shared, new SpoKeyInPredicate([AuditTables.CompanyId], [.. activeCompanies.Select(c => (IReadOnlyList<object>)[c])]))
+                : shared;
             pred = pred is null ? companyPred : new SpoAndPredicate(pred, companyPred);
         }
 
@@ -292,7 +314,8 @@ internal static class AuditReader
                 }
             }
 
-            results.Add(ReadAuditEntry(auditTable, model.TenantMode, model.CompanyMode, row, values));
+            results.Add(ReadAuditEntry(auditTable, model.TenantMode, model.CompanyMode, row, values,
+                redactCompanyRawWrite: model.CompanyMode && !isSystem && !ignoreReadGate));
         }
 
         return results;
@@ -373,7 +396,7 @@ internal static class AuditReader
         SpoPredicate readPred = new SpoComparisonPredicate(AuditTables.Id, SpoComparisonOperator.Equal, readIds[0]);
         for (var i = 1; i < readIds.Count; i++)
             readPred = new SpoOrPredicate(readPred, new SpoComparisonPredicate(AuditTables.Id, SpoComparisonOperator.Equal, readIds[i]));
-        var scope = BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true);
+        var scope = BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true, readAudit: true);
         if (scope is not null)
             readPred = new SpoAndPredicate(scope, readPred);
 
@@ -631,7 +654,8 @@ internal static class AuditReader
         bool tenantMode,
         bool companyMode,
         IReadOnlyList<object?> row,
-        IReadOnlyList<SpoAuditValue> values)
+        IReadOnlyList<SpoAuditValue> values,
+        bool redactCompanyRawWrite)
     {
         var tenantId = tenantMode ? (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.TenantId)]! : Guid.Empty;
         var id = (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.Id)]!;
@@ -658,6 +682,13 @@ internal static class AuditReader
         var causationId = row[AuditSealer.ColumnIndexOf(table, AuditTables.CausationId)] as string;
         var reason = row[AuditSealer.ColumnIndexOf(table, AuditTables.Reason)] as string;
         var clientInfo = row[AuditSealer.ColumnIndexOf(table, AuditTables.ClientInfo)] as string;
+
+        // The raw statement may have touched other companies. Public company readers see the marker and hash only;
+        // the reconstruction barrier and system audit reader still use the full, sealed entry.
+        if (redactCompanyRawWrite && kind == SpoAuditKind.RawWrite)
+            return new SpoAuditEntry(tenantId, id, companyId, null, occurredAt, actorId, actor, null, null,
+                kind, entityId, entityName, null, null, null, null, Guid.Empty, null, null,
+                AuditEntryBuilder.RawWritePublicReason(reason), null, []);
 
         return new SpoAuditEntry(
             tenantId, id, companyId, seq, occurredAt, actorId, actor, onBehalfId, onBehalf,

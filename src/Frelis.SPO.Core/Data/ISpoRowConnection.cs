@@ -32,17 +32,20 @@ internal interface ISpoRowConnection
     /// <param name="columnSlots">The slot of each column, in schema column order; -1 for a column without one.</param>
     SpoRowTable BindRows(SchemaTable table, IReadOnlyList<int> columnSlots);
 
-    /// <summary>Reads the row with the given key, if there is one, and hands it to <paramref name="onRow"/>.</summary>
+    /// <summary>Reads the row with the given key, if there is one, and returns the result of <paramref name="read"/>.</summary>
+    /// <typeparam name="TState">The state passed to the row reader callback.</typeparam>
+    /// <typeparam name="TResult">The materialized result. A missing row returns its default value.</typeparam>
     /// <param name="async">Whether to run asynchronously.</param>
     /// <param name="rows">The table, bound by <see cref="BindRows"/> on this kind of connection.</param>
     /// <param name="key">The key: one value per primary-key column, in key order.</param>
-    /// <param name="onRow">Called once for the row; not called when there is none.</param>
+    /// <param name="state">The state for the callback, passed without a per-call closure.</param>
+    /// <param name="read">Called once for the row; not called when there is none.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <param name="cached">The statement of this shape that the layer's cache holds (card P1.F6b.2): its text is used as it is and only the key's values are bound; null renders the statement.</param>
     /// <param name="keyed">The table the statement is rendered from when it carries more than the key: the query filter behind the key, the withheld columns (card P1.F6.3b)
     /// and, for a company-owned table (card P1.F6.3), the active companies whose condition follows the key and whose values are bound behind the key's; null renders from <paramref name="rows"/>' table.</param>
-    ValueTask ReadRowAsync(bool async, SpoRowTable rows, SpoKeyValue key, Action<ISpoRowReader> onRow, CancellationToken cancellationToken, StatementCacheEntry? cached = null,
-        SchemaTable? keyed = null);
+    ValueTask<TResult?> ReadRowAsync<TState, TResult>(bool async, SpoRowTable rows, SpoKeyValue key, TState state,
+        Func<TState, ISpoRowReader, TResult> read, CancellationToken cancellationToken, StatementCacheEntry? cached = null, SchemaTable? keyed = null);
 
     /// <summary>Renders the read-by-key statement of a bound table cold, as a cache entry: the text and the layout of its key parameters (card P1.F6b.2).</summary>
     /// <param name="rows">The table, bound by <see cref="BindRows"/>.</param>

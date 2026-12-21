@@ -8,6 +8,8 @@ Frelis SPO can open a database whose schema is owned by your own migration scrip
 
 ## Inspect an existing schema
 
+Catalog inspection and source scaffolding are on main, ship with `0.1.0-alpha.7`.
+
 Add `Frelis.SPO.Tooling` to an inspection or scaffolding project. Pass an open SQLite or PostgreSQL
 connection that can read the catalog. The caller owns the connection.
 
@@ -43,8 +45,8 @@ unsupported column types, missing or composite primary keys, and foreign keys th
 column. Physical names are preserved in attributes for accepted C# renames. Use the generated module's
 `Configure` method to register its entities and any configured audit column names.
 
-The SQLite scaffold sample in `samples/SpoExample.Scaffold` builds the generated code with
-registry enforcement and checks it against the existing database with `CheckOnly` and an adoption baseline.
+The [SQLite scaffold sample](https://github.com/skvorc-dev/FrelisSPO/blob/main/samples/SpoExample.Scaffold/README.md) builds the generated code with
+registry enforcement and checks it against the existing database with `CheckOnly` and an adoption baseline. See the [tooling guide](tooling.md#scaffold-source-from-an-existing-database) for mapping and report rules.
 
 ## Check the schema instead of creating it
 

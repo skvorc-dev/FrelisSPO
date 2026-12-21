@@ -31,7 +31,7 @@ public partial class Customer : SPOBaseObject
 
 **Assign a new entity ID** is available in IDEs that load Roslyn code fixes. It writes a version-7 GUID for a missing,
 invalid, duplicate or retired local declaration (`CS7036`, `SPO0002`, `SPO0003`, `SPO0043`, `SPO0195`). If the project
-includes `spo-ids.json`, the action updates the source and registry together. Keep the ID of an existing entity when renaming it.
+includes `spo-ids.json`, the entity action updates the source and registry together. The same action supplies a missing or invalid view ID (`SPO0100`) while keeping the view mapping. Keep the ID of an existing entity or view when renaming it.
 
 ## ID registry checks
 
@@ -58,10 +58,13 @@ entity records name exactly one assembly for the root, and write it in every new
 assemblies register stays without it. An older build of the tools rejects a file that carries the key (unknown key, SPO0097),
 so upgrade the tools of the whole team before committing a synchronized file.
 
-Use **Assign the next free field number** on a `[SpoField]` with a missing number, a clash, or a retired number.
-The IDE accounts for fields in the whole hierarchy and skips the registry's recorded numbers. Under a FrankenSPO-owned
-parent, application fields start at 1000. **Fix all** can allocate across the solution in one operation. When the registry
-is present, the IDE saves the declaration and its registry entry together.
+Use **Assign the next free field number** for a missing, conflicting, reserved or retired field number. It also adds
+`[SpoField]` to a mapped reference that has `[SpoAssociation]` and reports `SPO0052`. For example, an `Order.Customer`
+reference without a field attribute can report `Add [SpoField(3)]` when 1 and 2 are already in use.
+The diagnostic checks the compilation's hierarchy and registry. The IDE also checks linked files and the rest of the
+solution before it assigns a number. Under a FrankenSPO-owned parent, application fields start at 1000.
+**Fix all** can allocate across the solution in one operation. When the registry is present, the IDE saves the
+entity declaration and its registry entry together.
 
 Use **Synchronize registry** from a missing, retired, or stale registry diagnostic to record declarations and retire stale entries in the
 projects that include that registry. The IDE writes field retirement dates in UTC and keeps each historical record in the

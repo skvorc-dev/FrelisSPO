@@ -67,6 +67,10 @@ using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context 
 - `space.GetCompanyOf(obj)` returns the company `Guid` of a tracked company-owned object (`SPO1161` for a shared class).
 - **Sequential numbers:** counters for company-owned classes are stored per company in `spo_sequence` (shared classes use `Guid.Empty`).
 
+## Company-owned audit entries
+
+> **Known issue in `0.1.0-alpha.6`.** In company mode with change auditing enabled, saving a company-owned many-to-many link could fail, deleting an endpoint could omit a link-removal entry, and an audit row for a hard-deleted owned object or a system privacy operation could have no company. A company-owned class on the boxed row path could also use the current company's ID in its audit entry. Readers with audit permission in another company could see entries treated as shared. Fixed on main, ships with `0.1.0-alpha.7`. Saves record the row or link's company, and old row-specific entries of an owned class with no company are visible only to a system reader. See [company-owned changes in the audit trail](audit.md#company-owned-changes) for the read-only review query.
+
 ## Switching company ownership through migrations
 
 `SpoMigrationScaffolder` scaffolds `MarkCompanyOwned`, `UnmarkCompanyOwned`, `EnableCompanyMode` and `DisableCompanyMode` on SQLite, PostgreSQL and SQL Server:

@@ -148,7 +148,7 @@ internal sealed partial class SpoObjectSpace
                     return hit;
                 where = FilterPredicate(filter, info, joins, out render);
             }
-            else if (FindShape.TryScan(predicate!, info, out var shape, model.FindEntity)) // Safe: without a filter the predicate was checked above.
+            else if (FindShape.TryScan(predicate!, info, out var shape, model.FindEntity, Dialect)) // Safe: without a filter the predicate was checked above.
             {
                 if (shape.KeyValue is { } keyValue && TrackedByKey<T>(info, keyValue, out var hit))
                     return hit;
@@ -174,6 +174,8 @@ internal sealed partial class SpoObjectSpace
             var found = await LoadEntitiesAsync<T>(async, info, query, ct);
             if (found.Count == 0)
                 return null;
+            if (model.AuditReadTable is not null)
+                await RecordEntityListReadAuditAsync(async, info, "page", query.Where, found, ct);
             // One object, returned on its own: it batches with no list any more (D-83).
             if (grouped && found[0] is SPOLiteObject alone)
                 Ungroup(TrackedOf(alone));

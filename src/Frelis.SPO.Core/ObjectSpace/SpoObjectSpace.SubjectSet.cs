@@ -164,7 +164,7 @@ internal sealed partial class SpoObjectSpace
         }
 
         var ownStored = concreteSubject.Table.ReadAs is { } ownRead ? ownRead.StoredTable ?? ownRead : concreteSubject.Table.StoredTable ?? concreteSubject.Table;
-        var ownHasCompanyCol = concreteSubject.HasProtected && ownStored.CompanyColumn is not null;
+        var ownHasCompanyCol = ownStored.CompanyColumn is not null;
         if (ownHasCompanyCol)
             ownColNames.Add(ownStored.CompanyColumn!);
 
@@ -196,7 +196,10 @@ internal sealed partial class SpoObjectSpace
 
         // Materialize own row cells.
         var ownRaw = ownRows[0];
-        var ownCompany = ownHasCompanyCol && ownRaw[ownSelected.Count] is Guid ownCompGuid ? ownCompGuid : Guid.Empty;
+        var ownCompany = ownHasCompanyCol
+            ? (ownRaw[ownSelected.Count] is Guid ownCompGuid && ownCompGuid != Guid.Empty ? ownCompGuid
+                : throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement(ownStored.Name)))
+            : Guid.Empty;
         var ownCells = new List<SetCell>(ownSelected.Count);
         for (var i = 0; i < ownSelected.Count; i++)
         {
@@ -387,6 +390,7 @@ internal sealed partial class SpoObjectSpace
             concreteSubject,
             subjectRoot,
             key,
+            ownHasCompanyCol ? ownCompany : null,
             ownRow,
             relatedRows,
             links,

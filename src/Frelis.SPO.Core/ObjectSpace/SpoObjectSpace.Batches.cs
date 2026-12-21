@@ -1,4 +1,5 @@
 using Frelis.SPO.Core.Schema;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Providers;
@@ -405,6 +406,9 @@ internal sealed partial class SpoObjectSpace
         int deleted;
         try
         {
+            // Resolve the audited company's scope while the row still exists, using the running transaction and active companies.
+            if (info.Table.CompanyColumn is not null && model.AuditTable is not null && model.ResolveAuditLevel(info.Metadata) >= SpoAuditLevel.Changes)
+                _ = await AuditCompanyOfAsync(async, info, tracked.Entity, ct);
             TraceAs(SpoTraceOperation.Delete, info);
             deleted = info.Levels is { } levels
                 ? await DeleteLevelsAsync(async, transaction, info, levels, tracked.Key, versionColumn, expectedVersion, ct)

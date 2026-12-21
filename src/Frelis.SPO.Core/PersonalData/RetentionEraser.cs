@@ -24,6 +24,7 @@ internal static class RetentionEraser
         IReadOnlyList<ProtectedColumn> targetColumns,
         string fromColumnName,
         object rowKey,
+        Guid? companyId,
         long? expectedVersion,
         object cutoffParam,
         DateTime nowUtc,
@@ -52,6 +53,12 @@ internal static class RetentionEraser
             new SpoAndPredicate(
                 new SpoNullCheckPredicate(fromColumnName, IsNull: false),
                 new SpoComparisonPredicate(fromColumnName, SpoComparisonOperator.LessThan, cutoffParam)));
+
+        // The candidate's company determined its retention policy. The statement must prove that the matched row still belongs to it.
+        if (stored.CompanyColumn is { } companyColumn)
+            where = new SpoAndPredicate(where, new SpoComparisonPredicate(companyColumn, SpoComparisonOperator.Equal,
+                companyId ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement,
+                    Frelis.SPO.Core.Resources.CoreMessages.UnscopedStatement(stored.Name))));
 
         if (info.VersionColumn >= 0 && expectedVersion is { } expected)
             where = new SpoAndPredicate(where, new SpoComparisonPredicate(info.Table.Columns[info.VersionColumn].Name, SpoComparisonOperator.Equal, expected));
@@ -136,7 +143,15 @@ internal static class RetentionEraser
                 continue;
             }
 
-            var currentPolicy = await PolicyStore.GetEffectiveAsync(async, model, connection, tenantId, item.CompanyId, item.Purpose, today, ct).ConfigureAwait(false);
+            var companyId = stored.CompanyColumn is not null ? item.CompanyId : null;
+            if (stored.CompanyColumn is not null && (companyId is null || companyId == Guid.Empty))
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            var currentPolicy = await PolicyStore.GetEffectiveAsync(async, model, connection, tenantId, companyId, item.Purpose, today, ct).ConfigureAwait(false);
             if (currentPolicy.Retention is null)
             {
                 skippedChanged++;
@@ -147,7 +162,7 @@ internal static class RetentionEraser
             var cutoffDate = RetentionCutoff.ComputeCutoffDate(today, currentPolicy.Retention);
             var cutoffParam = RetentionCutoff.ToParameterValue(cutoffDate, fromSchema.StorageType);
 
-            var command = BuildEraseCommand(rowScope, info, targetCols, fromColName, rowKey, item.RowVersion, cutoffParam, nowUtc, actor);
+            var command = BuildEraseCommand(rowScope, info, targetCols, fromColName, rowKey, companyId, item.RowVersion, cutoffParam, nowUtc, actor);
             var affected = async
                 ? await bulk.ExecuteBulkAsync(transaction, command, ct).ConfigureAwait(false)
                 : bulk.ExecuteBulk(transaction, command);
@@ -175,7 +190,8 @@ internal static class RetentionEraser
                 info.Metadata.ClrName,
                 BoundData.RowKeyText(rowKey),
                 auditReason,
-                ct).ConfigureAwait(false);
+                ct,
+                subjectCompany: companyId).ConfigureAwait(false);
         }
 
         return (erased, skippedChanged, skippedRestricted);

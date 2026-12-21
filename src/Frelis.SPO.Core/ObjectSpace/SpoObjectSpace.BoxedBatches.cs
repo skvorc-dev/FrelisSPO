@@ -2,6 +2,7 @@ using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 
@@ -148,7 +149,7 @@ internal sealed partial class SpoObjectSpace
 
     // The added links of one link table that came one after the other: statements of the bucket sizes, each behind its own savepoint like a run of
     // objects. The changes of a statement count as written once it ran.
-    private async ValueTask InsertLinkRunAsync(bool async, ISpoTransaction transaction, List<LinkInsert> run, List<LinkChangeSet.Change> written, CancellationToken ct)
+    private async ValueTask InsertLinkRunAsync(bool async, ISpoTransaction transaction, List<LinkInsert> run, List<LinkChangeSet.Change> written, List<AuditWriter.LinkItem>? audited, CancellationToken ct)
     {
         var link = run[0].Change.Link;
         var rows = BoxedRowsFor(RowScope.StoredOf(link.Table));
@@ -176,7 +177,11 @@ internal sealed partial class SpoObjectSpace
                 }
             }
             for (var i = 0; i < size; i++)
-                written.Add(run[first + i].Change);
+            {
+                var inserted = run[first + i];
+                written.Add(inserted.Change);
+                AuditWrittenLink(audited, inserted.Change, inserted.First, inserted.Second, inserted.Company);
+            }
             done += size;
         }
     }

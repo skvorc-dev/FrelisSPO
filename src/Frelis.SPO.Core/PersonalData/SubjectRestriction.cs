@@ -49,7 +49,7 @@ internal static class SubjectRestriction
         await AuditWriter.WriteAdminEntryAsync(
             async, model, connection, transaction, context, systemReason,
             SpoAuditKind.PrivacyRestrict, subjectMetadata.Id.Value, subjectMetadata.ClrName,
-            subjectKeyText, cleanedReason, cancellationToken).ConfigureAwait(false);
+            subjectKeyText, cleanedReason, cancellationToken, subjectCompany: companyId == Guid.Empty ? null : companyId).ConfigureAwait(false);
 
         return true;
     }
@@ -62,6 +62,7 @@ internal static class SubjectRestriction
         ISpoExecutionContext context,
         string? systemReason,
         Guid tenantId,
+        Guid companyId,
         EntityMetadata subjectMetadata,
         Guid rootEntityId,
         string subjectKeyText,
@@ -85,7 +86,7 @@ internal static class SubjectRestriction
         await AuditWriter.WriteAdminEntryAsync(
             async, model, connection, transaction, context, systemReason,
             SpoAuditKind.PrivacyLift, subjectMetadata.Id.Value, subjectMetadata.ClrName,
-            subjectKeyText, cleanedReason, cancellationToken).ConfigureAwait(false);
+            subjectKeyText, cleanedReason, cancellationToken, subjectCompany: companyId == Guid.Empty ? null : companyId).ConfigureAwait(false);
 
         return true;
     }

@@ -6,6 +6,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Protection;
+using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.ObjectSpace;
@@ -16,7 +17,7 @@ internal sealed partial class SpoObjectSpace
         bool async,
         ISpoTransaction transaction,
         List<(Tracked Tracked, long? NewVersion, SpoChangeOperation Operation)> pending,
-        List<LinkChangeSet.Change>? writtenLinks,
+        List<AuditWriter.LinkItem>? linkItems,
         bool inBlock,
         Guid? saveTransactionId,
         CancellationToken ct)
@@ -33,8 +34,8 @@ internal sealed partial class SpoObjectSpace
             if (level < SpoAuditLevel.Changes)
                 continue;
 
-            Guid? companyId = tracked.Info.CompanySlot >= 0
-                ? await CompanyOfAsync(async, tracked.Info, tracked.Entity, 0, ct).ConfigureAwait(false)
+            Guid? companyId = tracked.Info.Table.CompanyColumn is not null
+                ? await AuditCompanyOfAsync(async, tracked.Info, tracked.Entity, ct).ConfigureAwait(false)
                 : context?.CurrentCompanyId;
 
             IReadOnlyList<AuditValueRecord>? values = level >= SpoAuditLevel.Values
@@ -50,38 +51,6 @@ internal sealed partial class SpoObjectSpace
                 reasonOverride = "revert:" + revertTxId.ToString("D");
             }
             items.Add(new AuditWriter.ChangeItem(tracked.Entity, tracked.Info, newVersion, companyId, operation, values, relatedId, relatedKey, kindOverride, reasonOverride));
-        }
-
-        List<AuditWriter.LinkItem>? linkItems = null;
-        if (writtenLinks is { Count: > 0 })
-        {
-            for (var i = 0; i < writtenLinks.Count; i++)
-            {
-                var link = writtenLinks[i];
-                var firstInfo = model.FindEntity(link.First.GetType());
-                var secondInfo = model.FindEntity(link.Second.GetType());
-                if (firstInfo is null || secondInfo is null)
-                    continue;
-                var maxLevel = (SpoAuditLevel)Math.Max(
-                    (int)model.ResolveAuditLevel(firstInfo.Metadata),
-                    (int)model.ResolveAuditLevel(secondInfo.Metadata));
-                if (maxLevel < SpoAuditLevel.Changes)
-                    continue;
-
-                Guid? companyId = firstInfo.CompanySlot >= 0
-                    ? GetCompanyOf(link.First)
-                    : secondInfo.CompanySlot >= 0
-                        ? GetCompanyOf(link.Second)
-                        : context?.CurrentCompanyId;
-
-                (linkItems ??= []).Add(new AuditWriter.LinkItem(
-                    link.Added ? SpoAuditKind.LinkAdded : SpoAuditKind.LinkRemoved,
-                    firstInfo,
-                    link.First,
-                    secondInfo,
-                    link.Second,
-                    companyId));
-            }
         }
 
         var customEntries = AuditCustomEntries.Peek(this);
@@ -107,6 +76,41 @@ internal sealed partial class SpoObjectSpace
         for (var i = 0; i < items.Count; i++)
             if (items[i].KindOverride == SpoAuditKind.Revert && items[i].Entity is SPOLiteObject revertedEntity)
                 AuditReconstructor.ClearPendingRevert(revertedEntity);
+    }
+
+    // A company-owned change must never become a shared audit entry. For a hard-deleted row the company was remembered before the DELETE.
+    private async ValueTask<Guid> AuditCompanyOfAsync(bool async, EntityInfo info, SPOLiteObject entity, CancellationToken ct) =>
+        await CompanyOfAsync(async, info, entity, 0, ct).ConfigureAwait(false)
+        ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, Core.Resources.CoreMessages.ObjectSpaceRowMissing(info.Metadata.ClrName), info.KeyOf(entity));
+
+    private bool AuditsLink(EntityInfo first, EntityInfo second) =>
+        model.ResolveAuditLevel(first.Metadata) >= SpoAuditLevel.Changes || model.ResolveAuditLevel(second.Metadata) >= SpoAuditLevel.Changes;
+
+    // Called after the link statement: keep exactly the company that the internal write path resolved and stamped on the pair.
+    private void AuditWrittenLink(List<AuditWriter.LinkItem>? items, LinkChangeSet.Change change, object firstKey, object secondKey, Guid? company)
+    {
+        if (items is null || model.FindEntity(change.First.GetType()) is not { } first
+            || model.FindEntity(change.Second.GetType()) is not { } second || !AuditsLink(first, second))
+            return;
+        items.Add(new(change.Added ? SpoAuditKind.LinkAdded : SpoAuditKind.LinkRemoved,
+            first, AuditEntryBuilder.FormatKeyPart(firstKey), second, AuditEntryBuilder.FormatKeyPart(secondKey),
+            change.Link.Table.CompanyColumn is not null ? company : context?.CurrentCompanyId));
+    }
+
+    // The pair of a hard-deleted endpoint came from the scoped link-table read in this transaction. No other entity row is read or materialized.
+    private void AuditRemovedLink(List<AuditWriter.LinkItem>? items, SchemaLink link, IReadOnlyList<object?> row, Guid? company)
+    {
+        if (items is null || model.FindEntity(link.First.Id.Value) is not { } first
+            || model.FindEntity(link.Second.Id.Value) is not { } second)
+            return;
+        // If a hierarchy endpoint is already tracked, retain its concrete type as an explicit link does; otherwise use the declared end.
+        if (map.TryGetValue((first.Identity, new SpoKeyValue(row[0]!)), out var firstRecord))
+            first = firstRecord.Info;
+        if (map.TryGetValue((second.Identity, new SpoKeyValue(row[1]!)), out var secondRecord))
+            second = secondRecord.Info;
+        if (AuditsLink(first, second))
+            items.Add(new(SpoAuditKind.LinkRemoved, first, AuditEntryBuilder.FormatKeyPart(row[0]), second,
+                AuditEntryBuilder.FormatKeyPart(row[1]), link.Table.CompanyColumn is not null ? company : context?.CurrentCompanyId));
     }
 
     /// <summary>Finds the aggregated owner of <paramref name="entity"/> (if any) so child entries carry their owner in related columns (card P1.F15.6).</summary>
@@ -424,6 +428,9 @@ internal sealed partial class SpoObjectSpace
         return null;
     }
 
+    private bool AuditsReads(EntityInfo info) =>
+        remote is null && model.AuditReadTable is not null && model.ResolveAuditLevel(info.Metadata) >= SpoAuditLevel.Reads;
+
     /// <summary>Records a level-Reads audit entry for a query/load path (D-92, cards P1.F15.8 and P1.F15.9).</summary>
     private ValueTask RecordReadAuditAsync(
         bool async,
@@ -434,7 +441,8 @@ internal sealed partial class SpoObjectSpace
         IReadOnlyList<string>? keys,
         CancellationToken ct)
     {
-        if (model.AuditReadTable is null || connection is null || model.ResolveAuditLevel(info.Metadata) < SpoAuditLevel.Reads)
+        // The remote caller never opens an audit connection; the server records the physical read under that caller's context.
+        if (!AuditsReads(info))
             return ValueTask.CompletedTask;
 
         var filterText = FilterTextWriter.Format(accessKind, predicate);
@@ -462,7 +470,7 @@ internal sealed partial class SpoObjectSpace
         IReadOnlyList<T> items,
         CancellationToken ct)
     {
-        if (model.AuditReadTable is null || items.Count == 0 || model.ResolveAuditLevel(info.Metadata) < SpoAuditLevel.Reads)
+        if (items.Count == 0 || !AuditsReads(info))
             return ValueTask.CompletedTask;
 
         var cap = model.AuditOptions.ReadKeyCapValue;
@@ -634,9 +642,9 @@ internal sealed partial class SpoObjectSpace
         if (transactionId.HasValue)
             And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.TransactionId, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, transactionId.Value));
         if (fromUtc.HasValue)
-            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.OccurredAt, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.GreaterThanOrEqual, fromUtc.Value));
+            And(AuditTables.OccurredAtBoundary(Frelis.SPO.Abstractions.Query.SpoComparisonOperator.GreaterThanOrEqual, fromUtc.Value));
         if (toUtc.HasValue)
-            And(new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.OccurredAt, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.LessThanOrEqual, toUtc.Value));
+            And(AuditTables.OccurredAtBoundary(Frelis.SPO.Abstractions.Query.SpoComparisonOperator.LessThanOrEqual, toUtc.Value));
         return pred;
     }
 
@@ -726,7 +734,7 @@ internal sealed partial class SpoObjectSpace
         var reasonText = AuditCustomEntries.FormatReason(entry.Code, entry.Message);
         await AuditWriter.WriteAdminEntryAsync(
             async, model, conn, block?.Transaction, context, SystemReason,
-            SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct).ConfigureAwait(false);
+            SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct, subjectCompany: entry.CompanyId).ConfigureAwait(false);
     }
 
     internal async ValueTask AuditWriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about, CancellationToken cancellationToken)
@@ -742,7 +750,7 @@ internal sealed partial class SpoObjectSpace
         var subject = AuthenticationSubject(kind, about);
         var conn = await OpenForAuditAsync(true, cancellationToken).ConfigureAwait(false);
         await AuditWriter.WriteAdminEntryAsync(true, model, conn, block?.Transaction, context, SystemReason, kind,
-            subject.EntityId, subject.EntityName, subject.EntityKey, kind.ToString(), cancellationToken).ConfigureAwait(false);
+            subject.EntityId, subject.EntityName, subject.EntityKey, kind.ToString(), cancellationToken, subjectCompany: subject.CompanyId).ConfigureAwait(false);
     }
 
     internal void AuditStageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about)
@@ -797,9 +805,13 @@ internal sealed partial class SpoObjectSpace
         {
             if (!written.Any(item => ReferenceEquals(item.Tracked.Entity, trigger)))
                 continue;
-            var subject = AuthenticationSubject(kind, about);
-            var entry = new AuditWriter.SecurityEvent(kind, subject.EntityId!.Value, subject.EntityName!, subject.EntityKey,
-                subject.CompanyId, kind.ToString(), correlation, saveTransactionId, AuditCorrelationId);
+            // The subject was checked at staging. Resolve its company inside the running commit, without entering a second public call.
+            var info = InfoFor(about.GetType());
+            Guid? companyId = info.Table.CompanyColumn is not null
+                ? await AuditCompanyOfAsync(async, info, about, ct).ConfigureAwait(false)
+                : context?.CurrentCompanyId;
+            var entry = new AuditWriter.SecurityEvent(kind, info.Metadata.Id.Value, info.Metadata.ClrName, AuditEntryBuilder.KeyTextOf(info, about),
+                companyId, kind.ToString(), correlation, saveTransactionId, AuditCorrelationId);
             await AuditWriter.WriteSecurityEventInTransactionAsync(async, model, connection, transaction, context, SystemReason, entry, ct).ConfigureAwait(false);
         }
     }
@@ -817,7 +829,7 @@ internal sealed partial class SpoObjectSpace
             entityId = info.Metadata.Id.Value;
             entityName = info.Metadata.ClrName;
             entityKey = AuditEntryBuilder.KeyTextOf(info, about);
-            if (info.CompanySlot >= 0)
+            if (info.Table.CompanyColumn is not null)
                 companyId = GetCompanyOf(about);
         }
         return new AuditCustomEntries.PendingCustom(code, message, entityId, entityName, entityKey, companyId);

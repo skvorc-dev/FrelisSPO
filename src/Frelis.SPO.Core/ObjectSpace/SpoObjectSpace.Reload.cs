@@ -85,6 +85,8 @@ internal sealed partial class SpoObjectSpace
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.ReloadRowGone, CoreMessages.ObjectSpaceReloadRowGone(info.Metadata.ClrName), tracked.Key);
             }
 
+            if (AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf(info, tracked.Entity) is { } readKey)
+                await RecordReadAuditAsync(async, info, "refresh", null, 1, [readKey], ct);
             RefreshFromRow(tracked, row);
             // D-180: a row that names another target leaves the reference unloaded; its field is filled again.
             if (Fills(info))
@@ -184,6 +186,7 @@ internal sealed partial class SpoObjectSpace
                 var perBatch = remote is not null ? Math.Max(1, RemoteSession!.Limits.MaxInItems)
                     : Math.Min(Math.Max(1, model.MaxParameters), KeysPerStatement(new SpoQuery(info.Table, null, [], null, null)));
                 var byKey = new Dictionary<SpoKeyValue, Tracked>(ofType.Count);
+                List<object>? auditRows = AuditsReads(info) ? [] : null;
                 foreach (var tracked in ofType)
                     byKey[tracked.Key] = tracked;
                 for (var start = 0; start < ofType.Count; start += perBatch)
@@ -205,8 +208,14 @@ internal sealed partial class SpoObjectSpace
                     await OpenRowsAsync(async, info, reread, ct); // D-93, card P1.F16.4
                     foreach (var read in reread)
                         if (RowOf(info, read) is { } row && byKey.TryGetValue(info.KeyOf(row), out var owner))
+                        {
                             rows[owner] = row;
+                            if (auditRows is not null && IsVisible(owner, row))
+                                auditRows.Add(owner.Entity);
+                        }
                 }
+                if (auditRows is { Count: > 0 })
+                    await RecordEntityListReadAuditAsync(async, info, "refresh", null, auditRows, ct);
             }
 
             // Phase 2: discard and apply. No statement runs from here on.

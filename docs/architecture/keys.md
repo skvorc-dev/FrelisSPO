@@ -110,6 +110,13 @@ When an insert rolls back, the pending object and its references remain availabl
 leave a gap in the database's generator. An application that needs an identifier when it constructs the object can
 use a key assigned at creation. [Existing-database guide](../../site/existing-databases.md#keys-generated-by-the-database)
 
+## Stable entity and field identifiers
+
+The entity GUID and field numbers identify the model definition. Keep them in `spo-ids.json`
+when the solution enables registry checks. The registry continues to reserve retired identifiers
+and field numbers across an inheritance root. The [tooling guide](../../site/tooling.md#keep-entity-ids-and-field-numbers)
+covers registry modes, merge order and IDE actions.
+
 ## Not in scope
 
 - Composite keys as a feature (later; see `features.json`).
