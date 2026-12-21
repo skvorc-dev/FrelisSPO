@@ -497,7 +497,7 @@ var latest = await space.Query<Sale>().MaxAsync(s => s.Due, cancellationToken);
 Source: `AggregateTests`, which compares each result with LINQ-to-objects over the same rows.
 
 - `Sum` and `Average` work on `int`, `long` and `double` columns and their nullable forms. An integer `Sum` that does not fit throws `OverflowException`, as LINQ does.
-- `Min` and `Max` also work on `DateTime`, and on `DateTimeOffset` only with the `TextUtc` storage format.
+- `Min` and `Max` also work on `DateTime` and `DateTimeOffset`. On SQLite a `DateTimeOffset` needs the `TextUtc` storage format.
 - `Sum` and `Average` also work on `decimal` where the column is queryable: `Average` is the exact sum divided by the count as a `decimal`, never floating point (`ScaledDecimalTests.AnAverageIsExactDecimalAndNeverFloatingPoint`).
 - **Limit on SQLite:** a `decimal` sum is the sum of the scaled integers in 64 bits, so its largest value is about 9.2 × 10^18 divided by 10^scale (about 92 000 000 000 000 000 at scale 2). Past that, `Sum`, `Average` (also when the mean itself would fit), their `GroupBy` forms and page totals throw `OverflowException`, never a wrong number. PostgreSQL and SQL Server sum wider and return the value (`ScaledDecimalTests.ASumPastTheScaledRangeOfSqliteIsAnOverflowAndNeverAWrongNumber`).
 - Refused with `SPO1013`: `decimal` columns on SQLite with the default `Text` format, `string` and `enum` columns (LINQ orders strings by culture, SQL by bytes), `bool`, ordering `byte[]` (equality is allowed), a SQLite `DateTimeOffset` with the default `TextRoundTrip` storage, a selector that converts the column (`x => (long)x.Qty`), and an aggregate after `Select`.

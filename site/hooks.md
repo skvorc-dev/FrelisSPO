@@ -238,7 +238,7 @@ All codes are in the [error code list](https://github.com/skvorc-dev/FrelisSPO/b
 ## Sides
 
 A hook can declare where it runs with `[SpoHook(SpoHookSide.Client)]`, `Server` or `Both` (the default). With a direct connection,
-the hook runs once whatever its side. A [middle-tier ObjectSpace](middle-tier.md#hooks-and-the-execution-context) runs client and server hooks on their specified sides, including both sides for an unmarked hook. A server hook's async form runs on the server even for a synchronous client commit.
+the hook runs once whatever its side. A [middle-tier ObjectSpace](middle-tier.md#hooks-and-the-execution-context) runs client and server hooks on their specified sides, including both sides for an unmarked hook. Hooks of the server phase, such as `OnSavingServer`, run only on the server, inside its transaction, whatever their mark. A server hook's async form runs on the server even for a synchronous client commit.
 
 ## Not there yet
 

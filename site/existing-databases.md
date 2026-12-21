@@ -76,7 +76,7 @@ A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes noth
 | `KeyDiffers` | The primary key columns differ. |
 | `MissingIndex` | An index of the model does not exist under its name (`CheckOnly` and the migration modes; `SpoSchemaDifference.Index` names it). |
 | `IndexDiffers` | An index has other columns, another column order, another uniqueness or another condition. |
-| `ForeignKeyMissing` | In tenant or company mode when using `CheckOnly`, and during post-migration verification: no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
+| `ForeignKeyMissing` | Only in tenant or company mode, with `CheckOnly` and in the verification after a migration: no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
 | `GeneratedLinkTableHasExtraColumns` | A generated many-to-many link table contains more columns. Map the table as a link class. |
 | `ExtraColumn` | A column the model does not have, which is not allowed. |
 | `TypeRowMissing` | The existing hierarchy type table has no row for a model class. |
