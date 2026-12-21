@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Tests.Conformance;
@@ -16,17 +18,17 @@ public sealed class SweepRestAllocationTests(SqliteFixture fixture, ITestOutputH
 
     // The conformance fixtures run every statement cache in verify mode, which renders the statement a second time on each hit. Production
     // never does, so what is measured here is measured without it: otherwise a change of the renderer alone moves these budgets.
-    private SpoModel Model()
+    private static SpoModel Model(ProviderDatabase database)
     {
-        var model = new SpoModelBuilder().AddModule<SrbModule>().Build(NewProvider());
+        var model = new SpoModelBuilder().AddModule<SrbModule>().Build(database.CreateProvider());
         model.StatementCache!.Verify = false; // Safe: the SQLite model of a test has a statement cache
         return model;
     }
 
-    private List<Guid> Seed(SpoModel model)
+    private static List<Guid> Seed(SpoModel model, ProviderDatabase database)
     {
         var ids = new List<Guid>();
-        using var space = model.OpenObjectSpace(Db);
+        using var space = model.OpenObjectSpace(database);
         for (var i = 0; i < Rows; i++)
         {
             var task = space.CreateObject<SrbTask>();
@@ -42,8 +44,8 @@ public sealed class SweepRestAllocationTests(SqliteFixture fixture, ITestOutputH
     [Fact]
     public void ACommitOfHundredChangedObjectsSizesItsPendingListOnce()
     {
-        var model = Model();
-        Seed(model);
+        var model = Model(Db);
+        Seed(model, Db);
         long Measure(int round)
         {
             using var space = model.OpenObjectSpace(Db);
@@ -67,14 +69,54 @@ public sealed class SweepRestAllocationTests(SqliteFixture fixture, ITestOutputH
     private const long CommitOfHundredBudget = 121_000;
 
     [Fact]
-    public void ASynchronousGetByKeyOfAStoredRowGoesThroughNoTask()
+    public async Task ASynchronousGetByKeyOfAStoredRowGoesThroughNoTask()
     {
-        var model = Model();
-        var ids = Seed(model);
+        // Microsoft.Data.Sqlite boxes CommandBehavior while its methods are quick-JITted. Optimized code removes
+        // those boxes, but the tier reached depends on the earlier tests in the host. Measure in a fresh process
+        // whose JIT optimizes once, so the budget reflects the same code every time rather than waiting for promotion.
+        var start = new ProcessStartInfo
+        {
+            FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        start.ArgumentList.Add(typeof(SweepRestAllocationTests).Assembly.Location);
+        start.ArgumentList.Add(AllocationProbeProgram.GetByKey);
+        start.Environment["DOTNET_TieredCompilation"] = "0";
+        start.Environment["COMPlus_TieredCompilation"] = "0";
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the allocation probe.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            throw;
+        }
+        var text = await stdout;
+        Assert.True(process.ExitCode == 0, await stderr);
+        var bytes = long.Parse(text.Trim(), CultureInfo.InvariantCulture);
+        output.WriteLine($"synchronous get-by-key of a stored row: {bytes} bytes per call");
+#if !DEBUG
+        Assert.True(bytes <= GetByKeyMissBudget, $"a get by key of a stored row allocated {bytes} bytes");
+#endif
+    }
+
+    internal static long MeasureStoredRowAllocation()
+    {
+        using var database = new SqliteDatabase();
+        var model = Model(database);
+        var ids = Seed(model, database);
         SpoKeyValue[] keys = [.. ids.Select(static id => (SpoKeyValue)id)];
         long Measure()
         {
-            using var space = model.OpenObjectSpace(Db);
+            using var space = model.OpenObjectSpace(database);
             space.GetObjectByKey<SrbTask>(keys[0]); // opens the connection
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 1; i <= 50; i++)
@@ -83,31 +125,18 @@ public sealed class SweepRestAllocationTests(SqliteFixture fixture, ITestOutputH
         }
 
         Measure(); // warm-up
-        // The JIT replaces the unoptimized code in the background, later on a busy machine; code that is not optimized yet allocates more.
-        // So measure until the optimized code runs: an allocation that belongs to the call stays in every round.
-        var bytes = Measure();
-        for (var round = 0; round < 30 && bytes > GetByKeyMissBudget; round++)
-        {
-            Thread.Sleep(100);
-            bytes = Math.Min(bytes, Measure());
-        }
-        output.WriteLine($"synchronous get-by-key of a stored row: {bytes} bytes per call");
-#if !DEBUG
-        Assert.True(bytes <= GetByKeyMissBudget, $"a get by key of a stored row allocated {bytes} bytes");
-#endif
+        return Measure();
     }
 
-    // Card P1.F6.A15b took the task out of this call; the budget keeps it out. Set from measurements without verify mode (2026-12-05, a
-    // development PC): 1950 bytes per call, 1956 in one full run. The headroom of about 50 bytes stays under the 72 bytes a task of a synchronous
-    // call costs. The former budget, 4400, included the second rendering of verify mode, which grew by 24 bytes with the renderer (custom audit
-    // entries or view rules, 8; value aliases, 16) while the call itself stayed at the same 1904 bytes in a probe at those commits and on main.
-    private const long GetByKeyMissBudget = 2_000;
+    // Card P1.F6.A15b took the task out of this call. The fixed-JIT child measured 1,758 bytes with the typed
+    // callback and key, down from 1,910. The 42-byte headroom still catches the 72 bytes of a synchronous Task.
+    private const long GetByKeyMissBudget = 1_800;
 
     [Fact]
     public void ASynchronousGetByKeyOfATrackedObjectGoesThroughNoTask()
     {
-        var model = Model();
-        var ids = Seed(model);
+        var model = Model(Db);
+        var ids = Seed(model, Db);
         using var space = model.OpenObjectSpace(Db);
         SpoKeyValue key = ids[0];
         Assert.NotNull(space.GetObjectByKey<SrbTask>(key));
@@ -136,8 +165,8 @@ public sealed class SweepRestAllocationTests(SqliteFixture fixture, ITestOutputH
     [Fact]
     public async Task AGetByKeyAsyncOfATrackedObjectReturnsTheTrackedObject()
     {
-        var model = Model();
-        var ids = Seed(model);
+        var model = Model(Db);
+        var ids = Seed(model, Db);
         using var space = model.OpenObjectSpace(Db);
         var first = await space.GetObjectByKeyAsync<SrbTask>(ids[0]);
         Assert.NotNull(first);

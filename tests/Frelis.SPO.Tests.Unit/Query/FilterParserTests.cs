@@ -206,10 +206,16 @@ public sealed class FilterParserTests
     [Fact]
     public void LiteralsOutsideTheirFormOrRangeAreRefused()
     {
-        Fails("Rank eq 2147483648", SpoFilterSyntaxError.LiteralOutOfRange);
-        Fails("Size eq 9223372036854775808", SpoFilterSyntaxError.LiteralOutOfRange);
+        long outsideRank = 2_147_483_648L;
+        Assert.Equal(L(x => x.Rank == outsideRank), P("Rank eq 2147483648"));
+        Assert.Equal(L(x => x.Size == 9_223_372_036_854_775_808m), P("Size eq 9223372036854775808"));
         Fails("Ratio eq 1e999", SpoFilterSyntaxError.LiteralOutOfRange);
-        Fails("Rank eq 1.5", SpoFilterSyntaxError.InvalidLiteral);
+        Assert.Equal(L(x => x.Rank == 1.5), P("Rank eq 1.5"));
+        Assert.Equal(L(x => x.Rank > 3.5), P("Rank gt 35e-1"));
+        Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => P("Rank eq 1e-100")).Code);
+        var maximumDecimal = decimal.MaxValue;
+        Assert.Equal(L(x => x.Rank < maximumDecimal), P("Rank lt 79228162514264337593543950335"));
+        Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => P("Rank eq 7922816251426433759354395033.6")).Code);
         Fails("Rank eq '1'", SpoFilterSyntaxError.InvalidLiteral);
         // The declared scale is 2: at the scale it fits, above it is refused (also with trailing digits that change the value).
         Assert.Equal(L(x => x.Amount == 0.12m), P("Amount eq 0.12"));
@@ -285,7 +291,8 @@ public sealed class FilterParserTests
         Assert.Equal(21, Fails("Rank eq ? or Rank eq ?", SpoFilterSyntaxError.ArgumentCount, 1).Position);
         Assert.Equal(SpoFilterTokenKind.End, Fails("Rank eq ?", SpoFilterSyntaxError.ArgumentCount, 1, 2).TokenKind);
         Fails("Rank eq 1", SpoFilterSyntaxError.ArgumentCount, 1);
-        Fails("Rank eq ?", SpoFilterSyntaxError.ArgumentType, 1L);
+        Assert.Equal(P("Rank eq 1"), P("Rank eq ?", 1L));
+        Assert.Equal(P("Rank ge 3.5"), P("Rank ge ?", 3.5));
         Fails("Rank eq ?", SpoFilterSyntaxError.ArgumentType, "1");
         Fails("Level eq ?", SpoFilterSyntaxError.ArgumentType, 1);
         Fails("Due eq ?", SpoFilterSyntaxError.ArgumentType, new DateTime(2026, 1, 1));

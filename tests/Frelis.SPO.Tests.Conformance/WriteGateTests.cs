@@ -455,4 +455,129 @@ public abstract class WriteGateTests(ProviderFixture fixture) : ConformanceTests
         using var check = OpenCompanies(model, CompanyA);
         Assert.Equal(2, check.GetObjectByKey<CmLine>(1)!.Invoice!.Id);
     }
+
+    // ---- Company on the change entry ----
+
+    private sealed record Seen(string Type, SpoWriteOperation Operation, Guid? Company, Guid? Original);
+
+    /// <summary>A public gate that records the company values of the entry it is shown.</summary>
+    private sealed class CompanyGate(Action<SpoChangeEntry>? inspect = null) : ISpoWriteGate
+    {
+        public List<Seen> Entries { get; } = [];
+
+        public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context)
+        {
+            Entries.Add(new(change.Type.ClrName, change.Operation, change.CompanyId, change.OriginalCompanyId));
+            inspect?.Invoke(change);
+            return SpoGateResult.Allow;
+        }
+    }
+
+    /// <summary>The internal gate of the security package's kind: it receives the company values as arguments.</summary>
+    private sealed class CompanySpaceGate : ISpoSpaceWriteGate
+    {
+        public List<Seen> Entries { get; } = [];
+
+        public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context) => SpoGateResult.Allow;
+
+        public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId, Guid? originalCompanyId)
+        {
+            Entries.Add(new(change.Type.ClrName, change.Operation, companyId, originalCompanyId));
+            return SpoGateResult.Allow;
+        }
+    }
+
+    private (SpoModel Model, CompanyGate Public, CompanySpaceGate Space) CompanyGated(Action<SpoChangeEntry>? inspect = null)
+    {
+        var gate = new CompanyGate(inspect);
+        var spaceGate = new CompanySpaceGate();
+        var model = new SpoModelBuilder().AddModule<CompanyModeModule>().UseCompanyMode().UseWriteGate(spaceGate).UseWriteGate(gate).UseTrace(_trace).Build(NewProvider());
+        return (model, gate, spaceGate);
+    }
+
+    private void SeedCompanies()
+    {
+        var model = new SpoModelBuilder().AddModule<CompanyModeModule>().UseCompanyMode().Build(NewProvider());
+        foreach (var (company, at) in new[] { (CompanyA, 1), (CompanyB, 11) })
+        {
+            using var seed = OpenCompanies(model, company);
+            seed.CreateObject<CmInvoice>(at).Text = "i" + at.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            seed.CreateObject<CmInvoice>(at + 1).Text = "second";
+            seed.CommitChanges();
+        }
+    }
+
+    [ConformanceFact]
+    public void ThePublicGateSeesTheCompanyOfAnInsertAnUpdateAndADeleteAsTheInternalGateDoes()
+    {
+        SeedCompanies();
+        var (model, gate, spaceGate) = CompanyGated();
+        using var space = OpenCompanies(model, CompanyA, CompanyB);
+
+        space.CreateObject<CmInvoice>(3).Text = "new";
+        space.CommitChanges();
+        space.GetObjectByKey<CmInvoice>(1)!.Text = "changed a";
+        space.GetObjectByKey<CmInvoice>(11)!.Text = "changed b";
+        space.CommitChanges();
+        space.Delete(space.GetObjectByKey<CmInvoice>(12)!);
+        space.CommitChanges();
+
+        Assert.Contains(new Seen(CmInvoice.SpoMetadata.ClrName, SpoWriteOperation.Insert, CompanyA, null), gate.Entries);
+        Assert.Contains(new Seen(CmInvoice.SpoMetadata.ClrName, SpoWriteOperation.Update, CompanyA, CompanyA), gate.Entries);
+        Assert.Contains(new Seen(CmInvoice.SpoMetadata.ClrName, SpoWriteOperation.Update, CompanyB, CompanyB), gate.Entries);
+        Assert.Contains(new Seen(CmInvoice.SpoMetadata.ClrName, SpoWriteOperation.Delete, CompanyB, CompanyB), gate.Entries);
+        Assert.Equal(4, gate.Entries.Count);
+        Assert.Equal(spaceGate.Entries, gate.Entries);
+    }
+
+    [ConformanceFact]
+    public void ThePublicGateSeesNoCompanyForAClassWithoutOne()
+    {
+        SeedCompanies();
+        var (model, gate, spaceGate) = CompanyGated();
+        using var space = OpenCompanies(model, CompanyA);
+
+        space.CreateObject<CmCountry>(1).Name = "Land";
+        space.CommitChanges();
+        space.GetObjectByKey<CmCountry>(1)!.Name = "Country";
+        space.CommitChanges();
+
+        Assert.Equal(
+            [new Seen(CmCountry.SpoMetadata.ClrName, SpoWriteOperation.Insert, null, null), new Seen(CmCountry.SpoMetadata.ClrName, SpoWriteOperation.Update, null, null)],
+            gate.Entries);
+        Assert.Equal(spaceGate.Entries, gate.Entries);
+    }
+
+    [ConformanceFact]
+    public void AMovedChildIsSeenInTheCompanyOfItsNewOwnerAndAReferenceNeedsItsNavigationName()
+    {
+        SeedCompanies();
+        var seedModel = new SpoModelBuilder().AddModule<CompanyModeModule>().UseCompanyMode().Build(NewProvider());
+        using (var seed = OpenCompanies(seedModel, CompanyA))
+        {
+            seed.GetObjectByKey<CmInvoice>(1)!.Lines.Add(seed.CreateObject<CmLine>(1));
+            seed.CommitChanges();
+        }
+        object? original = null;
+        object? current = null;
+        Exception? byKeyProperty = null;
+        var (model, gate, spaceGate) = CompanyGated(change =>
+        {
+            if (change.Type.ClrName != CmLine.SpoMetadata.ClrName)
+                return;
+            original = change.Original<int>(nameof(CmLine.Invoice));
+            current = change.Current<int>(nameof(CmLine.Invoice));
+            byKeyProperty = Record.Exception(() => change.Original<int>("InvoiceId"));
+        });
+        using var space = OpenCompanies(model, CompanyA, CompanyB);
+
+        space.GetObjectByKey<CmLine>(1)!.Invoice = space.GetObjectByKey<CmInvoice>(2);
+        space.CommitChanges();
+
+        Assert.Equal(new Seen(CmLine.SpoMetadata.ClrName, SpoWriteOperation.Update, CompanyA, CompanyA), Assert.Single(gate.Entries));
+        Assert.Equal(spaceGate.Entries, gate.Entries);
+        Assert.Equal(1, Assert.IsType<int>(original)); // a reference reads as its key
+        Assert.Equal(2, Assert.IsType<int>(current));
+        Assert.IsType<ArgumentException>(byKeyProperty);
+    }
 }

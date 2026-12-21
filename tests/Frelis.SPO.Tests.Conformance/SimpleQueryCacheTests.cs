@@ -127,7 +127,7 @@ public abstract class SimpleQueryCacheTests(ProviderFixture fixture) : Conforman
     }
 
     [ConformanceFact]
-    public void AProjectionAGroupAndAnAggregateAreNotCachedAndCountedAsUncacheable()
+    public void AComputedProjectionAndAnAggregateTakeTheOrdinaryPath()
     {
         var model = Model();
         Seed(model);
@@ -135,11 +135,10 @@ public abstract class SimpleQueryCacheTests(ProviderFixture fixture) : Conforman
         using var space = Open(model);
         var before = cache.Uncacheable;
 
-        Assert.Equal(["a", "b", "c", "d"], space.Query<FoItem>().OrderBy(i => i.Name).Select(i => i.Name).ToList());
-        Assert.Equal(2, space.Query<FoItem>().GroupBy(i => i.Rank).Select(g => new { g.Key }).ToList().Count(g => g.Key is 5 or 7));
+        Assert.Equal(["a", "b", "c", "d"], space.Query<FoItem>().OrderBy(i => i.Name).Select(i => i.Name.Trim()).ToList());
         Assert.Equal(26, space.Query<FoItem>().Sum(i => i.Rank));
 
-        Assert.Equal(before + 3, cache.Uncacheable);
+        Assert.Equal(before + 2, cache.Uncacheable);
         Assert.Equal(0, cache.Count(StatementPartition.Queries));
     }
 

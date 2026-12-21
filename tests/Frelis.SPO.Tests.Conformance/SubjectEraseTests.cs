@@ -181,6 +181,10 @@ public abstract class SubjectEraseTests(ProviderFixture fixture) : ConformanceTe
             var loadedBefore = await sys.GetObjectByKeyAsync<ErasePerson>(new SpoKeyValue(aliceId));
             Assert.Equal("alice@example.com", loadedBefore!.Email);
 
+            _ = await sys.PersonalData.ExportSubjectAsync<ErasePerson>(new SpoKeyValue(aliceId));
+            var exportEntry = Assert.Single(await sys.Audit.Query().ByKind(SpoAuditKind.PrivacyExport).ToListAsync());
+            Assert.Equal(company, exportEntry.CompanyId);
+
             var result = await sys.PersonalData.EraseSubjectAsync<ErasePerson>(new SpoKeyValue(aliceId), "gdpr-art17");
             Assert.False(result.AlreadyErased);
             Assert.True(result.KeysDestroyed >= 1);
@@ -235,6 +239,7 @@ public abstract class SubjectEraseTests(ProviderFixture fixture) : ConformanceTe
             var eraseAudit = await space.Audit.Query().ByKind(SpoAuditKind.PrivacyErase).ToListAsync();
             Assert.Single(eraseAudit);
             Assert.Equal("gdpr-art17", eraseAudit[0].Reason);
+            Assert.Equal(company, eraseAudit[0].CompanyId);
 
             var aliceEntries = await space.Audit.ForObjectAsync(alice);
             var aliceDecrypted = await space.Audit.DecryptAsync(aliceEntries);

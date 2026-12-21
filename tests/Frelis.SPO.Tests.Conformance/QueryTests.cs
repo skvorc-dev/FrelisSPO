@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -115,6 +116,99 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
         var expected = _seed.Where(predicate.Compile()).Select(p => p.Name).Order(StringComparer.Ordinal);
         var actual = space.Query<Product>().Where(predicate).ToList().Select(p => p.Name).Order(StringComparer.Ordinal);
         Assert.Equal(expected, actual);
+    }
+
+    [ConformanceTheory]
+    [InlineData(2.5)]
+    [InlineData(3.5)]
+    [InlineData(-0.5)]
+    [InlineData(5_000_000_000.0)]
+    [InlineData(-5_000_000_000.0)]
+    [InlineData(2e19)]
+    [InlineData(-2e19)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void PromotedIntegerComparisonsMatchLinqToObjects(double value)
+    {
+        using var space = OpenSeeded();
+        _seed.Add(P(space, "negative", -1, -1, true, null, Tier.Basic, 7, 0));
+        _seed.Add(P(space, "zero", 0, 0, true, null, Tier.Basic, 8, 0));
+        space.CommitChanges();
+        Expression<Func<Product, bool>>[] predicates =
+        [
+            x => x.Qty == value, x => x.Qty != value, x => x.Qty < value, x => x.Qty <= value, x => x.Qty > value, x => x.Qty >= value,
+            x => value == x.Qty, x => value != x.Qty, x => value < x.Qty, x => value <= x.Qty, x => value > x.Qty, x => value >= x.Qty,
+            x => x.Rating == value, x => x.Rating != value, x => x.Rating < value, x => x.Rating <= value, x => x.Rating > value, x => x.Rating >= value,
+            x => value == x.Rating, x => value != x.Rating, x => value < x.Rating, x => value <= x.Rating, x => value > x.Rating, x => value >= x.Rating,
+        ];
+        foreach (var predicate in predicates)
+        {
+            var expected = _seed.Where(predicate.Compile()).Select(p => p.Name).Order(StringComparer.Ordinal);
+            var actual = space.Query<Product>().Where(predicate).ToList().Select(p => p.Name).Order(StringComparer.Ordinal);
+            Assert.True(expected.SequenceEqual(actual), $"{predicate}, constant {value}: expected {string.Join(',', expected)}, got {string.Join(',', actual)}");
+        }
+    }
+
+    [ConformanceFact]
+    public void AnIntegerColumnComparedWithAnOutOfRangeLongConstantMatchesLinqToObjects()
+    {
+        using var space = OpenSeeded();
+        long limit = 5_000_000_000L;
+        Expression<Func<Product, bool>>[] predicates =
+        [x => x.Qty < limit, x => x.Qty >= limit, x => limit == x.Qty, x => limit != x.Rating, x => x.Rating < limit];
+        foreach (var predicate in predicates)
+            Assert.Equal(_seed.Where(predicate.Compile()).Select(p => p.Name).Order(StringComparer.Ordinal),
+                space.Query<Product>().Where(predicate).ToList().Select(p => p.Name).Order(StringComparer.Ordinal));
+    }
+
+    [ConformanceFact]
+    public void ReusingAPromotedComparisonShapeDoesNotReuseTheRoundedValue()
+    {
+        using var space = OpenSeeded();
+        double value = 3;
+        Expression<Func<Product, bool>> predicate = x => x.Qty > value;
+        foreach (var next in new[] { 3.0, 3.5, 3.0, 2.5, 3.0 })
+        {
+            value = next;
+            Assert.Equal(_seed.Where(predicate.Compile()).Select(p => p.Name).Order(StringComparer.Ordinal),
+                space.Query<Product>().Where(predicate).ToList().Select(p => p.Name).Order(StringComparer.Ordinal));
+        }
+        Expression<Func<Product, bool>> equality = x => x.Qty == value;
+        foreach (var next in new[] { 3.0, 3.5, 3.0 })
+        {
+            value = next;
+            Assert.Equal(_seed.Where(equality.Compile()).Select(p => p.Name).Order(StringComparer.Ordinal),
+                space.Query<Product>().Where(equality).ToList().Select(p => p.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(_seed.SingleOrDefault(equality.Compile())?.Id, space.FindObject<Product>(equality)?.Id);
+        }
+    }
+
+    [ConformanceFact]
+    public void PromotedIntegerSinglePrecisionRefusesTheAmbiguousRange()
+    {
+        using var space = OpenSeeded();
+        float value = 3.5f;
+        Expression<Func<Product, bool>> predicate = x => x.Qty > value;
+        Assert.Equal(_seed.Where(predicate.Compile()).Select(p => p.Name).Order(StringComparer.Ordinal),
+            space.Query<Product>().Where(predicate).ToList().Select(p => p.Name).Order(StringComparer.Ordinal));
+        value = 16_777_216f;
+        var queryError = Assert.Throws<SpoQueryNotSupportedException>(() => space.Query<Product>().Where(predicate).ToList());
+        var filterError = Assert.Throws<SpoQueryNotSupportedException>(() => SpoFilter.FromLambda(predicate));
+        Assert.Equal("SPO1013", queryError.Code);
+        Assert.Equal(queryError.Code, filterError.Code);
+    }
+
+    [ConformanceFact]
+    public void NarrowingTheColumnNeverSilentlyChangesTheComparison()
+    {
+        using var space = OpenSeeded();
+        Expression<Func<Product, bool>> predicate = x => (int)x.Weight == 3;
+        var queryError = Assert.Throws<SpoQueryNotSupportedException>(() => space.Query<Product>().Where(predicate).ToList());
+        var filterError = Assert.Throws<SpoQueryNotSupportedException>(() => SpoFilter.FromLambda(predicate));
+        Assert.Equal("SPO1013", queryError.Code);
+        Assert.Equal(queryError.Code, filterError.Code);
+        Assert.Contains(nameof(Product.Weight), filterError.Message, StringComparison.Ordinal);
     }
 
     [ConformanceFact]

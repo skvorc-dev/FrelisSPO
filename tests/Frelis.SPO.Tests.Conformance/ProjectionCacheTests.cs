@@ -63,9 +63,11 @@ public abstract class ProjectionCacheTests(ProviderFixture fixture) : Conformanc
     private SpoModel? _model;
 
     // The model of the latest Open: the cache under test belongs to the model the ObjectSpace runs on (a remote ObjectSpace's is the client's).
-    private ISpoObjectSpace Open<TModule>() where TModule : ISpoModule, new()
+    private ISpoObjectSpace Open<TModule>(bool useQueryPlans = true) where TModule : ISpoModule, new()
     {
-        _model = new SpoModelBuilder().AddModule<TModule>().Build(NewProvider());
+        var definition = new SpoModelBuilder().AddModule<TModule>().Define();
+        _model = useQueryPlans ? definition.Bind(NewProvider())
+            : definition.Bind(NewProvider(), definition.Options with { StatementCacheSize = 0 });
         return _model.OpenObjectSpace(Db);
     }
 
@@ -162,7 +164,8 @@ public abstract class ProjectionCacheTests(ProviderFixture fixture) : Conformanc
             seed.CommitChanges();
         }
 
-        using var space = Open<WideModule>();
+        // Measure the independent selector cache's limit without the layer's whole-query plan cache.
+        using var space = Open<WideModule>(useQueryPlans: false);
         var cache = CacheOf(space, typeof(WideRecord));
         var shapes = Enumerable.Range(0, 20).SelectMany(a => Enumerable.Range(0, 20).Select(b => (a, b))).ToList();
 

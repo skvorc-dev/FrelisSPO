@@ -381,7 +381,8 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         var seal1 = await sys.Audit.SealAsync(ignoreLag: true);
         Assert.True(seal1.EntriesSealed > 0);
 
-        var cutoff = clock.GetUtcNow().UtcDateTime;
+        var firstCreation = Assert.Single(await sys.Audit.Query().ByEntity<AuditReadDoc>().ByKind(SpoAuditKind.Create).ToListAsync());
+        var cutoff = firstCreation.OccurredAtUtc.AddTicks(7);
 
         // Write a newer entry in seal batch 2
         clock.Advance(TimeSpan.FromMinutes(1));
@@ -396,7 +397,8 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         var seal2 = await sys.Audit.SealAsync(ignoreLag: true);
         Assert.True(seal2.EntriesSealed > 0);
 
-        // Purge everything before cutoff (only seal 1 qualifies; seal 2 stays)
+        // A whole batch exactly at the boundary stays; an additional seven ticks permits that batch, but not the newer seal.
+        Assert.Equal(0L, (await sys.Audit.PurgeAsync(firstCreation.OccurredAtUtc)).EntriesRemoved);
         var purge = await sys.Audit.PurgeAsync(cutoff);
         Assert.Equal(seal1.EntriesSealed, purge.EntriesRemoved);
         Assert.Equal(seal1.FromSequence, purge.FromSequence);

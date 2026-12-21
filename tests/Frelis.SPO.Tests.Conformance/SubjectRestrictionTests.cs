@@ -241,6 +241,7 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
             var audits = await sys.Audit.Query().ByKind(SpoAuditKind.PrivacyRestrict).ToListAsync();
             Assert.Single(audits);
             Assert.Equal("gdpr-art18", audits[0].Reason);
+            Assert.Equal(company, audits[0].CompanyId);
         }
 
         // 1. Update subject's own row -> SPO1482.
@@ -420,6 +421,7 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
             var liftAudits = await sys.Audit.Query().ByKind(SpoAuditKind.PrivacyLift).ToListAsync();
             Assert.Single(liftAudits);
             Assert.Equal("resolved", liftAudits[0].Reason);
+            Assert.Equal(company, liftAudits[0].CompanyId);
         }
 
         using (var space = factory.CreateObjectSpace(userOpts))

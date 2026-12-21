@@ -6,6 +6,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Tests.Unit.Entities;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Unit.Query;
@@ -17,6 +18,7 @@ public sealed class ProjectionTests
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public Uri? Endpoint { get; set; }
+        public string? OptionalName { get; set; }
     }
 
     private static EntityInfo BuildInfo()
@@ -28,6 +30,7 @@ public sealed class ProjectionTests
                 new PropertyMetadata(1_000_001, nameof(CustomRow.Id), typeof(Guid), isNullable: false),
                 new PropertyMetadata(1, nameof(CustomRow.Name), typeof(string), isNullable: false),
                 new PropertyMetadata(2, nameof(CustomRow.Endpoint), typeof(Uri), isNullable: true),
+                new PropertyMetadata(3, nameof(CustomRow.OptionalName), typeof(string), isNullable: true),
             ]);
         var table = new SchemaTable(
             "CustomRow",
@@ -35,6 +38,7 @@ public sealed class ProjectionTests
                 new SchemaColumn("Id", SpoStorageType.Guid, IsNullable: false),
                 new SchemaColumn("Name", SpoStorageType.String, IsNullable: false),
                 new SchemaColumn("Endpoint", SpoStorageType.String, IsNullable: true),
+                new SchemaColumn("OptionalName", SpoStorageType.String, IsNullable: true),
             ],
             ["Id"]);
         return new EntityInfo(metadata, table, new SpoBaseObjectOptions(), SpoNamingConvention.None);
@@ -90,6 +94,35 @@ public sealed class ProjectionTests
     }
 
     [Fact]
+    public void TheDirectReaderUsesConstructionOrderAndReusesRepeatedColumns()
+    {
+        Expression<Func<object?[], DirectResult>> registration = values => new DirectResult((Guid)values[0]!, (string)values[1]!, (Guid)values[2]!);
+        SpoGeneratedProjections.Register(registration,
+            static values => new DirectResult((Guid)values[0]!, (string)values[1]!, (Guid)values[2]!),
+            static (row, slots) => new DirectResult(row.GetGuid(slots[0]), row.GetString(slots[1]), row.GetGuid(slots[2])) { Direct = true });
+        Expression<Func<CustomRow, DirectResult>> select = row => new DirectResult(row.Id, row.Name, row.Id);
+        var projection = Projection.Parse(select, BuildInfo());
+        Assert.Equal(["Id", "Name"], projection.Columns);
+        var id = Guid.NewGuid();
+        var result = projection.Reader<DirectResult>()!(new FakeRow().Set(0, id).Set(1, "saved"));
+        Assert.Equal(new DirectResult(id, "saved", id) { Direct = true }, result);
+        Assert.False(Assert.IsType<DirectResult>(projection.Build([id, "saved"])).Direct);
+    }
+
+    [Fact]
+    public void ADirectFactoryFallsBackForNullableColumns()
+    {
+        Expression<Func<object?[], OptionalResult>> registration = values => new OptionalResult((string?)values[0]);
+        SpoGeneratedProjections.Register(registration,
+            static values => new OptionalResult((string?)values[0]),
+            static (row, slots) => new OptionalResult(row.GetString(slots[0])) { Direct = true });
+        Expression<Func<CustomRow, OptionalResult>> select = row => new OptionalResult(row.OptionalName);
+        var read = Projection.Parse(select, BuildInfo()).Reader<OptionalResult>()!;
+        Assert.Equal(new OptionalResult(null), read(new FakeRow().Set(0, null)));
+        Assert.Equal(new OptionalResult("saved"), read(new FakeRow().Set(0, "saved")));
+    }
+
+    [Fact]
     public void AnUnregisteredStructKeepsItsInitializerAssignments()
     {
         Expression<Func<CustomRow, StructResult>> select = row => new StructResult(row.Name) { Endpoint = row.Endpoint };
@@ -132,6 +165,16 @@ public sealed class ProjectionTests
         var projection = Projection.Parse(select, BuildInfo());
         var error = Assert.Throws<InvalidOperationException>(() => projection.Build(["test"]));
         Assert.Equal("test", error.Message);
+    }
+
+    private sealed record DirectResult(Guid Id, string Name, Guid Again)
+    {
+        public bool Direct { get; init; }
+    }
+
+    private sealed record OptionalResult(string? Name)
+    {
+        public bool Direct { get; init; }
     }
 
     internal sealed record GeneratedName(string Name);

@@ -145,6 +145,25 @@ public sealed class NewEntityIdCodeFixTests
         Assert.Contains(records, record => record is EntityIdRecord { Class: "Item", Status: IdRecordStatus.Active } entity && entity.Id == id);
     }
 
+    [Fact]
+    public async Task AssignsAViewIdAndPreservesTheExistingViewMapping()
+    {
+        using var workspace = new AdhocWorkspace();
+        var original = AddDocument(workspace, """
+            [SpoView(id: "invalid", Existing = true, IdColumn = "view_id")]
+            public partial class Report : SPOBaseView<int> { }
+            """);
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0100");
+        var action = Assert.Single(await ActionsAsync(new NewEntityIdCodeFix(), original, diagnostic));
+        var changed = Assert.IsAssignableFrom<Document>((await ApplyAsync(action)).GetDocument(original.Id));
+
+        var id = await IdOfAsync(changed, "Report");
+        Assert.True(Guid.TryParseExact(id, "D", out var parsed));
+        Assert.Equal(7, parsed.Version);
+        Assert.Contains("Existing = true, IdColumn = \"view_id\"", (await changed.GetTextAsync()).ToString(), StringComparison.Ordinal);
+        Assert.Empty(await DiagnosticsAsync(changed));
+    }
+
     private static async Task<string> IdOfAsync(Document document, string name)
     {
         var root = await document.GetSyntaxRootAsync();

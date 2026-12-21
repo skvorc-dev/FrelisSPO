@@ -1362,7 +1362,7 @@ internal static class GoldenSql
         var fromCol = Frelis.SPO.Core.PersonalData.RetentionSearch.ResolveRetentionFromColumn(model, info, emailCol.Protection.RetentionFrom)!;
         var cutoff = Frelis.SPO.Core.PersonalData.RetentionCutoff.ToParameterValue(new DateOnly(2024, 6, 1), Frelis.SPO.Abstractions.Schema.SpoStorageType.DateOnly);
         var cmd = Frelis.SPO.Core.PersonalData.RetentionEraser.BuildEraseCommand(
-            scope, info, [emailCol], fromCol, Guid.Empty, 3L, cutoff,
+            scope, info, [emailCol], fromCol, Guid.Empty, company, 3L, cutoff,
             new DateTime(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc), "system:sweep");
         return string.Join(";\n", renderer.Bulk(cmd).Select(static s => s.Text));
     }

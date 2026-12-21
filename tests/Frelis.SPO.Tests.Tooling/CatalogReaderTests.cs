@@ -58,6 +58,62 @@ public sealed class CatalogReaderTests
     }
 
     [Fact]
+    public async Task SQLiteForeignKeyTargetsUseTheSpellingOfTheCatalog()
+    {
+        await using var database = new SqliteConnection("Data Source=:memory:");
+        await database.OpenAsync();
+        await ExecuteAsync(database, """
+            CREATE TABLE Parent (Id INTEGER PRIMARY KEY, Code TEXT NOT NULL UNIQUE);
+            CREATE TABLE Child (Id INTEGER PRIMARY KEY, ParentId INTEGER REFERENCES PARENT(ID), ByCode TEXT REFERENCES parent(code), Implicit INTEGER REFERENCES parent);
+            """);
+
+        var model = await new SqliteCatalogReader().ReadAsync(database);
+
+        var keys = model.Tables.Single(table => table.Name == "Child").ForeignKeys;
+        Assert.All(keys, key => Assert.Equal("Parent", key.ReferencedTable));
+        Assert.Contains(keys, key => key.Columns.SequenceEqual(["ParentId"]) && key.ReferencedColumns.SequenceEqual(["Id"]));
+        Assert.Contains(keys, key => key.Columns.SequenceEqual(["ByCode"]) && key.ReferencedColumns.SequenceEqual(["Code"]));
+        Assert.Contains(keys, key => key.Columns.SequenceEqual(["Implicit"]) && key.ReferencedColumns.SequenceEqual(["Id"]));
+    }
+
+    [Fact]
+    public async Task SQLiteIdentifiersWithNonAsciiCharactersAreNotTakenForKeywords()
+    {
+        await using var database = new SqliteConnection("Data Source=:memory:");
+        await database.OpenAsync();
+        await ExecuteAsync(database, """
+            CREATE TABLE t😀AUTOINCREMENT(id INTEGER PRIMARY KEY);
+            CREATE TABLE u(x INTEGER);
+            CREATE INDEX i😀WHERE ON u(x) WHERE x > 0;
+            """);
+
+        var model = await new SqliteCatalogReader().ReadAsync(database);
+
+        Assert.Equal(CatalogKeyGeneration.RowId, model.Tables.Single(table => table.Name == "t😀AUTOINCREMENT").Columns.Single().KeyGeneration);
+        Assert.Equal("x > 0", model.Tables.Single(table => table.Name == "u").Indexes.Single().PredicateSql);
+    }
+
+    [PostgreSqlCatalogFact]
+    public async Task PostgreSqlIncludedIndexColumnsAreNotPrimaryKeyPositions()
+    {
+        var configured = Environment.GetEnvironmentVariable("FRANKENSPO_PG")
+            ?? throw new InvalidOperationException("Set FRANKENSPO_PG for the required catalog gate.");
+        var schema = "spo_include_" + Guid.NewGuid().ToString("N")[..16];
+        await using var admin = new NpgsqlConnection(configured);
+        await admin.OpenAsync();
+        try
+        {
+            await ExecuteAsync(admin, $"CREATE SCHEMA \"{schema}\"; CREATE TABLE \"{schema}\".item (id bigint, payload text, PRIMARY KEY (id) INCLUDE (payload));");
+            var model = await new PostgreSqlCatalogReader().ReadAsync(admin, new CatalogReadOptions { Schema = schema });
+            Assert.Equal(["id"], model.Tables.Single().PrimaryKey);
+        }
+        finally
+        {
+            await ExecuteAsync(admin, $"DROP SCHEMA IF EXISTS \"{schema}\" CASCADE;");
+        }
+    }
+
+    [Fact]
     public async Task SQLiteReadOnlyPhysicalConnectionDoesNotChangeTheFile()
     {
         var path = Path.Combine(Path.GetTempPath(), $"spo-catalog-{Guid.NewGuid():N}.sqlite");

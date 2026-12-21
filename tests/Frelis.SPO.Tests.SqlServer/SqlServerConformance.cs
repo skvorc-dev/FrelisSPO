@@ -17,6 +17,7 @@ public sealed class AggregateTests(SqlServerFixture fixture) : Conformance.Aggre
 public sealed class ObjectSpaceTests(SqlServerFixture fixture) : Conformance.ObjectSpaceTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ProjectionTests(SqlServerFixture fixture) : Conformance.ProjectionTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ProjectionCacheTests(SqlServerFixture fixture) : Conformance.ProjectionCacheTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class QueryCacheProjectionTests(SqlServerFixture fixture) : Conformance.QueryCacheProjectionTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class FindObjectTests(SqlServerFixture fixture) : Conformance.FindObjectTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class SpoFilterSqlTests(SqlServerFixture fixture) : Conformance.SpoFilterSqlTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class SpoFilterEquivalenceTests(SqlServerFixture fixture) : Conformance.SpoFilterEquivalenceTests(fixture), IClassFixture<SqlServerFixture>;
