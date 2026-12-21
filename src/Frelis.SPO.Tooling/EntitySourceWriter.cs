@@ -30,13 +30,13 @@ internal static class EntitySourceWriter
                 source.AppendLine("#pragma warning disable SPO0092 // SQLite and PostgreSQL support this existing unbounded text index.");
             var properties = string.Join(", ", index.Properties.Select(static property => $"nameof({property})"));
             var unique = index.Index.IsUnique ? ", Unique = true" : "";
-            var condition = index.NotDeleted ? ", Condition = SpoIndexCondition.NotDeleted" : "";
+            var condition = index.NotDeleted ? ", Condition = global::Frelis.SPO.Abstractions.Metadata.SpoIndexCondition.NotDeleted" : "";
             source.AppendLine($"[SpoIndex({properties}, Name = {Literal(index.Index.Name)}{unique}{condition})]");
             if (unboundedText)
                 source.AppendLine("#pragma warning restore SPO0092");
         }
 
-        var baseClass = entity.System is null ? "SPOLiteObject" : "SPOObject";
+        var baseClass = "global::Frelis.SPO.Abstractions.Entities." + (entity.System is null ? "SPOLiteObject" : "SPOObject");
         source.AppendLine($"public sealed partial class {entity.Name} : {baseClass}<{entity.KeyType}>");
         source.AppendLine("{");
         foreach (var field in entity.Fields)
@@ -69,7 +69,7 @@ internal static class EntitySourceWriter
         foreach (var inverse in entity.Inverse)
         {
             source.AppendLine($"    [SpoAssociation({Literal(inverse.Name)})]");
-            source.AppendLine($"    public partial SpoCollection<{inverse.Source.Name}> {inverse.Collection} {{ get; }}");
+            source.AppendLine($"    public partial global::Frelis.SPO.Abstractions.Entities.SpoCollection<{inverse.Source.Name}> {inverse.Collection} {{ get; }}");
             source.AppendLine();
         }
 
@@ -123,24 +123,24 @@ internal static class EntitySourceWriter
         source.AppendLine();
         source.AppendLine($"namespace {options.Namespace};");
         source.AppendLine();
-        source.AppendLine($"public sealed class {options.ModuleName} : ISpoModule");
+        source.AppendLine($"public sealed class {options.ModuleName} : global::Frelis.SPO.Abstractions.Modules.ISpoModule");
         source.AppendLine("{");
-        source.AppendLine("    public IEnumerable<EntityMetadata> Entities =>");
+        source.AppendLine("    public global::System.Collections.Generic.IEnumerable<global::Frelis.SPO.Abstractions.Metadata.EntityMetadata> Entities =>");
         source.AppendLine("    [");
         foreach (var entity in entities)
             source.AppendLine($"        {entity.Name}.SpoMetadata,");
         source.AppendLine("    ];");
         source.AppendLine();
-        source.AppendLine("    public static SpoModelBuilder Configure(SpoModelBuilder builder)");
+        source.AppendLine("    public static global::Frelis.SPO.Core.Model.SpoModelBuilder Configure(global::Frelis.SPO.Core.Model.SpoModelBuilder builder)");
         source.AppendLine("    {");
-        source.AppendLine("        ArgumentNullException.ThrowIfNull(builder);");
+        source.AppendLine("        global::System.ArgumentNullException.ThrowIfNull(builder);");
         if (entities.Any(static entity => entity.System is not null))
         {
             source.AppendLine("        builder.UseBaseObject(columns =>");
             source.AppendLine("        {");
-            source.AppendLine($"            columns.Column(SpoBaseColumn.CreatedBy, {Literal(options.SystemColumns.CreatedBy)});");
-            source.AppendLine($"            columns.Column(SpoBaseColumn.ModifiedBy, {Literal(options.SystemColumns.ModifiedBy)});");
-            source.AppendLine($"            columns.Column(SpoBaseColumn.DeletedBy, {Literal(options.SystemColumns.DeletedBy)});");
+            source.AppendLine($"            columns.Column(global::Frelis.SPO.Abstractions.Entities.SpoBaseColumn.CreatedBy, {Literal(options.SystemColumns.CreatedBy)});");
+            source.AppendLine($"            columns.Column(global::Frelis.SPO.Abstractions.Entities.SpoBaseColumn.ModifiedBy, {Literal(options.SystemColumns.ModifiedBy)});");
+            source.AppendLine($"            columns.Column(global::Frelis.SPO.Abstractions.Entities.SpoBaseColumn.DeletedBy, {Literal(options.SystemColumns.DeletedBy)});");
             source.AppendLine("        });");
         }
         source.AppendLine($"        return builder.AddModule<{options.ModuleName}>();");

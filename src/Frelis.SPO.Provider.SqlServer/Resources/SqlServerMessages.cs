@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.Provider.SqlServer.Resources;
 
@@ -79,6 +80,6 @@ internal static class SqlServerMessages
 
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(SqlServerMessages), name)
         ?? throw new InvalidOperationException($"Missing SQL Server provider resource '{name}'.");
 }

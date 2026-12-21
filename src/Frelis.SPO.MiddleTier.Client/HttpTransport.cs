@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Net;
 using System.Net.Http.Headers;
 using Frelis.SPO.Core.Remote;
@@ -193,19 +192,8 @@ internal sealed class HttpTransport : ISpoRemoteTransport, IDisposable
             : content.ReadAsStream(cancellationToken);
         await using (stream.ConfigureAwait(false))
         {
-            var buffer = new ArrayBufferWriter<byte>();
-            while (true)
-            {
-                var memory = buffer.GetMemory(16 * 1024);
-                var read = async
-                    ? await stream.ReadAsync(memory, cancellationToken).ConfigureAwait(false)
-                    : stream.Read(memory.Span);
-                if (read == 0)
-                    return buffer.WrittenSpan.ToArray();
-                buffer.Advance(read);
-                if (buffer.WrittenCount > maxResponseBytes)
-                    throw SpoMiddleTierClientException.TooLarge(maxResponseBytes);
-            }
+            return await BoundedWireBody.ReadAsync(stream, async, maxResponseBytes, cancellationToken).ConfigureAwait(false)
+                ?? throw SpoMiddleTierClientException.TooLarge(maxResponseBytes);
         }
     }
 

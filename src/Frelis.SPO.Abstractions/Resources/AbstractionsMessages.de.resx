@@ -524,4 +524,13 @@
     <value>Das Migrationsskript kann nicht erstellt werden, da für diese Schritte kein Skript für den konfigurierten Anbieter vorliegt: {0}.</value>
     <comment>Error codes: SPO1646</comment>
   </data>
+  <data name="LocalizationNamedCultureRequired" xml:space="preserve">
+    <value>Für Anwendungsübersetzungen ist eine benannte Kultur erforderlich.</value>
+  </data>
+  <data name="LocalizationUnknownKey" xml:space="preserve">
+    <value>Der Übersetzungsschlüssel ist kein Laufzeitressourcenschlüssel von Frelis SPO.</value>
+  </data>
+  <data name="LocalizationInvalidFormat" xml:space="preserve">
+    <value>Die Übersetzung für '{0}' darf nicht leer sein und muss ihre Formatelemente und Fehlercodes beibehalten.</value>
+  </data>
 </root>

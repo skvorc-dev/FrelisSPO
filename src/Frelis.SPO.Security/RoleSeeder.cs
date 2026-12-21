@@ -49,7 +49,7 @@ internal sealed class RoleSeeder(SecurityRealm realm, ISpoObjectSpaceFactory fac
 
     private async Task RequireRolesAsync(ISpoObjectSpace space, CancellationToken cancellationToken)
     {
-        var stored = await space.Query<SpoRole>().Where(role => role.IsCodeDefined).Select(role => new { role.Name, role.CodeHash }).ToListAsync(cancellationToken)
+        var stored = await space.Query<SpoRole>().Where(role => role.IsCodeDefined).Select(role => new StoredRoleHash(role.Name, role.CodeHash)).ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         foreach (var code in realm.CodeRoles)
             if (!stored.Any(role => string.Equals(role.Name, code.Name, StringComparison.Ordinal) && string.Equals(role.CodeHash, code.Hash, StringComparison.Ordinal)))

@@ -108,6 +108,9 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
     public Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         CreateSignIn().RegenerateRecoveryAsync(context, cancellationToken);
 
+    public Task<SpoRecoveryCodesResult> RegenerateRecoveryCodesWithContextAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        CreateSignIn().RegenerateRecoveryWithContextAsync(context, cancellationToken);
+
     public Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         CreateSignIn().BeginPasskeyRegistrationAsync(context, cancellationToken);
 
@@ -445,7 +448,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         // An administrator lock or a password lock that is still running: settling earlier work needs no execution context, and the
         // lock keeps refusing every new one.
         var account = await space.Query<SpoUser>().Where(user => user.Id == userKey && user.IsActive)
-            .Select(user => new { user.IsLocked }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            .Select(user => new UserLockRow(user.IsLocked)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         // The stamp is not checked here: the administrator lock itself rotates it, so the locked user's token is stale by design.
         if (account is null)
             return false;

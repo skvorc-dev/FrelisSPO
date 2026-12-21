@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
+using Frelis.SPO.Generators.Registry;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -42,6 +43,7 @@ public sealed partial class SpoMetadataGenerator
 
         var members = new List<ValueMemberModel>();
         var used = new HashSet<int>();
+        HashSet<int>? declared = null;
         foreach (var member in type.GetMembers().OfType<IPropertySymbol>())
         {
             ct.ThrowIfCancellationRequested();
@@ -55,7 +57,12 @@ public sealed partial class SpoMetadataGenerator
 
             if (number is < 1 or > MaxValueMemberNumber || !used.Add(number))
             {
-                diagnostics.Add(new(Diagnostics.InvalidValueType, location, Args(typeName, member.Name, owner.Name, "Number")));
+                declared ??= new HashSet<int>(type.GetMembers().OfType<IPropertySymbol>().Where(static item => !item.IsStatic && !item.IsIndexer)
+                    .SelectMany(static item => item.GetAttributes()).Where(static item => item.AttributeClass?.ToDisplayString() == FieldAttribute)
+                    .Select(static item => item.ConstructorArguments.FirstOrDefault().Value).OfType<int>());
+                var next = FieldNumberScope.Next(1, declared, MaxValueMemberNumber + 1);
+                diagnostics.Add(new(Diagnostics.InvalidValueType, location, Args(typeName, member.Name, owner.Name, "Number",
+                    next?.ToString(CultureInfo.InvariantCulture) ?? "")));
                 failed = true;
                 continue;
             }

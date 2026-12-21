@@ -1,5 +1,7 @@
 # Scaffold and check an existing SQLite database
 
+On main, ships with `0.1.0-alpha.7`.
+
 Use an empty output folder. The demo creates a database with two related tables. Omit
 `--demo` to read a database that already exists.
 

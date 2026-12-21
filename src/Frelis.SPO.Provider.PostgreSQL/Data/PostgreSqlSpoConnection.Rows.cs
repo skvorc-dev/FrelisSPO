@@ -114,16 +114,17 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         return values;
     }
 
-    public async ValueTask ReadRowAsync(bool async, SpoRowTable rows, SpoKeyValue key, Action<ISpoRowReader> onRow, CancellationToken cancellationToken,
-        StatementCacheEntry? cached = null, SchemaTable? keyed = null)
+    public async ValueTask<TResult?> ReadRowAsync<TState, TResult>(bool async, SpoRowTable rows, SpoKeyValue key, TState state,
+        Func<TState, ISpoRowReader, TResult> read, CancellationToken cancellationToken, StatementCacheEntry? cached = null, SchemaTable? keyed = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentNullException.ThrowIfNull(onRow);
+        ArgumentNullException.ThrowIfNull(read);
         var bound = (PostgreSqlRowTable)rows;
         // The cached statement binds typed parameters straight from the key; anything else takes the converter's path, which also
         // raises every error (card P1.F6.A15b).
         using var command = (cached is null ? null : TypedKeyCommand(bound, key, cached, keyed)) ?? KeyCommand(bound, key, cached, keyed);
         var traced = Trace?.Start(command);
+        TResult? result = default;
         try
         {
             var reader = async ? await command.ExecuteReaderAsync(cancellationToken) : command.ExecuteReader();
@@ -135,7 +136,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
                     traced?.FirstRow();
                     var row = new PostgreSqlRowReader(bound.Binding);
                     row.Attach(reader);
-                    onRow(row);
+                    result = read(state, row);
                 }
                 traced?.Finish(found ? 1 : 0);
             }
@@ -151,6 +152,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        return result;
     }
 
     public async ValueTask QueryAsync(bool async, SpoRowTable rows, SpoQuery query, Action<ISpoRowReader> onRow, CancellationToken cancellationToken)

@@ -455,10 +455,10 @@ internal sealed class PostgreSqlDialect : ISqlDialect
     internal static string DescribeTables(string namesMarker, bool qualified, bool readDefaults = false) =>
         DescribeTablesCore($"{namesMarker}::text[]", qualified, readDefaults);
 
-    // Catalog columns use the same ordinal for a primary key in both CheckOnly and tooling.
+    // Catalog columns use the same ordinal for a primary key in both CheckOnly and tooling; INCLUDE columns are not key positions.
     internal const string CatalogPrimaryKeyPosition =
         "COALESCE((SELECT k.position FROM pg_index i, unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, position) " +
-        "WHERE i.indrelid = c.oid AND i.indisprimary AND k.attnum = a.attnum), 0) ";
+        "WHERE i.indrelid = c.oid AND i.indisprimary AND k.position <= i.indnkeyatts AND k.attnum = a.attnum), 0) ";
 
     private static string DescribeTablesCore(string namesExpression, bool qualified = false, bool readDefaults = false) =>
         (qualified

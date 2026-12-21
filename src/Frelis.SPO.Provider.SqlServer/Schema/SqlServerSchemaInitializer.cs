@@ -333,7 +333,8 @@ internal static class SqlServerSchemaInitializer
                     SqlServerSchemaCheck.ActualType(reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), reader.IsDBNull(6) ? null : reader.GetString(6)),
                     reader.GetInt32(7) == 0, reader.GetInt32(8) != 0, reader.GetInt32(9),
                     readDefaults && !reader.IsDBNull(10) ? reader.GetString(10) : null,
-                    IsIdentity: readIdentity && reader.GetInt32(readDefaults ? 11 : 10) != 0);
+                    IsIdentity: readIdentity && reader.GetInt32(readDefaults ? 11 : 10) != 0,
+                    HasInsteadOfInsertTrigger: readIdentity && reader.GetInt32(readDefaults ? 12 : 11) != 0);
                 if (columns.TryGetValue(reader.GetString(0), out var ofTable))
                     ofTable[column.Name] = column;
             });

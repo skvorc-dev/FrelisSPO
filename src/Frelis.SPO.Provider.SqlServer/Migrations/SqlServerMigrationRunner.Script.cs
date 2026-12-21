@@ -124,10 +124,14 @@ internal static partial class SqlServerMigrationRunner
             sql.AddTransaction(statements, transactionBody);
         }
 
-        string InBatch(string statement) => statement.StartsWith("CREATE VIEW ", StringComparison.OrdinalIgnoreCase)
-            ? sql.DataStatement(statement)
-            : statement;
+        string InBatch(string statement) => NeedsOwnBatch(statement) ? sql.DataStatement(statement) : statement;
     }
+
+    // A view must start its batch, and a statement that declares local variables must not share one: the live executor runs each
+    // statement as its own command, so two operations may declare the same name; one script batch would reject the second.
+    internal static bool NeedsOwnBatch(string statement) =>
+        statement.StartsWith("CREATE VIEW ", StringComparison.OrdinalIgnoreCase)
+        || statement.StartsWith("DECLARE ", StringComparison.OrdinalIgnoreCase);
 
     private static string IsolateBatch(SqlServerDialect dialect, string sql) =>
         "EXEC sys.sp_executesql " + dialect.Literal(new SchemaColumn("batch", SpoStorageType.String, false), sql);

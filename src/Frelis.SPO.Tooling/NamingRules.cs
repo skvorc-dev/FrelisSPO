@@ -67,5 +67,11 @@ internal static class NamingRules
     {
         moduleName, "Con", "Prn", "Aux", "Nul", "Com1", "Com2", "Com3", "Com4", "Com5", "Com6", "Com7",
         "Com8", "Com9", "Lpt1", "Lpt2", "Lpt3", "Lpt4", "Lpt5", "Lpt6", "Lpt7", "Lpt8", "Lpt9",
+        // The generated attributes are written unqualified, so no entity may take the name of one (or of its Attribute class).
+        "SpoEntity", "SpoField", "SpoColumn", "SpoAssociation", "SpoMaxLength", "SpoPrecision", "SpoIndex", "SpoBaseObject",
+        "SpoDatabaseKey", "SpoSoftDelete", "SpoVersioning", "SpoLegacyColumns",
+        "SpoEntityAttribute", "SpoFieldAttribute", "SpoColumnAttribute", "SpoAssociationAttribute", "SpoMaxLengthAttribute",
+        "SpoPrecisionAttribute", "SpoIndexAttribute", "SpoBaseObjectAttribute", "SpoDatabaseKeyAttribute", "SpoSoftDeleteAttribute",
+        "SpoVersioningAttribute", "SpoLegacyColumnsAttribute", "SpoMetadata",
     };
 }

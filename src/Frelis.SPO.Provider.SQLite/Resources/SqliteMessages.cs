@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.Provider.SQLite.Resources;
 
@@ -29,6 +30,6 @@ internal static class SqliteMessages
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(UnknownColumn)), table, column);
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(SqliteMessages), name)
         ?? throw new InvalidOperationException($"Missing SQLite provider resource '{name}'.");
 }

@@ -6,7 +6,7 @@ namespace Frelis.SPO.Provider.SQLite.Migrations;
 
 internal static class SqliteGeneratedKeyMigration
 {
-    internal static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string table)
+    internal static void Run(SqliteConnection connection, SqliteTransaction transaction, SpoMigrationOperation operation, string table, Action<string>? write = null)
     {
         var column = operation.Column!;
         var kind = operation.Kind.ToString();
@@ -32,6 +32,6 @@ internal static class SqliteGeneratedKeyMigration
         {
             GeneratedKey = column.IsGenerated ? catalog.PrimaryKey[0] : null,
         };
-        Rebuild(connection, transaction, [table], [target], "spo_tmp_generated_key_", kind);
+        Rebuild(connection, transaction, [table], [target], "spo_tmp_generated_key_", kind, write);
     }
 }

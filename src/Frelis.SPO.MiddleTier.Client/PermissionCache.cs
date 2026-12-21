@@ -1,7 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using Frelis.SPO.Core.Remote;
-
 namespace Frelis.SPO.MiddleTier.Client;
 
 /// <summary>
@@ -15,14 +11,14 @@ namespace Frelis.SPO.MiddleTier.Client;
 internal sealed class PermissionCache
 {
     private readonly Lock gate = new();
-    private (string Key, SpoPermissionSnapshot Snapshot)? entry;
+    private (RemoteCacheKey Key, SpoPermissionSnapshot Snapshot)? entry;
 
     public SpoPermissionSnapshot? Find(string? token, IReadOnlyList<Guid> companies)
     {
-        var key = KeyOf(token, companies);
+        var key = RemoteCacheKey.Hash(token);
         lock (gate)
         {
-            if (entry is { } held && held.Key == key)
+            if (entry is { } held && held.Key.Matches(key, companies))
                 return held.Snapshot;
             entry = null; // another token or company selection drops the old snapshot
             return null;
@@ -31,7 +27,7 @@ internal sealed class PermissionCache
 
     public void Store(string? token, IReadOnlyList<Guid> companies, SpoPermissionSnapshot snapshot)
     {
-        var key = KeyOf(token, companies);
+        var key = RemoteCacheKey.Create(token, companies);
         lock (gate)
             entry = (key, snapshot);
     }
@@ -53,7 +49,4 @@ internal sealed class PermissionCache
         lock (gate)
             entry = null;
     }
-
-    private static string KeyOf(string? token, IReadOnlyList<Guid> companies) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token ?? ""))) + "|" + SpoWireProtocol.FormatCompanies(companies);
 }

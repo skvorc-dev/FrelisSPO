@@ -1,6 +1,8 @@
+using System.Collections.Generic;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 
-namespace Frelis.SPO.CodeFixes;
+namespace Frelis.SPO.Generators.Registry;
 
 internal static class RegistrySourceTypes
 {

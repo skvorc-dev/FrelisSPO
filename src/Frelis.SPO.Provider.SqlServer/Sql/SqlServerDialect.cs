@@ -683,7 +683,11 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         "ISNULL((SELECT CAST(ic.key_ordinal AS int) FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id " +
         "WHERE i.object_id = t.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id), 0) " +
         (readDefaults ? ", OBJECT_DEFINITION(c.default_object_id) " : "") +
-        (readIdentity ? ", CAST(c.is_identity AS int) " : "") +
+        // An enabled INSTEAD OF INSERT trigger runs the insert in its own scope: SCOPE_IDENTITY() is then NULL and OUTPUT INSERTED is
+        // refused (Msg 334), so no generated key can be read back. The schema check refuses such a table (fail closed).
+        (readIdentity ? ", CAST(c.is_identity AS int), CAST(CASE WHEN c.is_identity = 1 AND EXISTS (SELECT 1 FROM sys.triggers tr " +
+            "WHERE tr.parent_id = t.object_id AND tr.is_instead_of_trigger = 1 AND tr.is_disabled = 0 " +
+            "AND OBJECTPROPERTY(tr.object_id, 'ExecIsInsertTrigger') = 1) THEN 1 ELSE 0 END AS int) " : "") +
         "FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
         $"WHERE t.schema_id = SCHEMA_ID({SchemaLiteral}) AND {tableFilter}";
 

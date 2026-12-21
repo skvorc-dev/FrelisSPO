@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.Security.Resources;
 
@@ -117,7 +118,7 @@ internal static class SecurityMessages
     internal static string SecurityVersionInvalid => Get(nameof(SecurityVersionInvalid));
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(SecurityMessages), name)
         ?? throw new InvalidOperationException($"Missing Security resource '{name}'.");
 
     internal static string UserServiceSpaceRequired => Get(nameof(UserServiceSpaceRequired));

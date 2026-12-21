@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.MiddleTier.Resources;
 
@@ -56,6 +57,6 @@ internal static class MiddleTierMessages
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(SharedItemsTooLarge)), key, items, bytes);
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(MiddleTierMessages), name)
         ?? throw new InvalidOperationException($"Missing MiddleTier resource '{name}'.");
 }

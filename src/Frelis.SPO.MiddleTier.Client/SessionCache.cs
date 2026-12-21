@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Frelis.SPO.Core.Remote;
 
 namespace Frelis.SPO.MiddleTier.Client;
@@ -12,16 +10,16 @@ namespace Frelis.SPO.MiddleTier.Client;
 internal sealed class SessionCache(TimeSpan duration, TimeProvider clock)
 {
     private readonly Lock gate = new();
-    private (string Key, SpoRemoteSession Session, long Expires)? entry;
+    private (RemoteCacheKey Key, SpoRemoteSession Session, long Expires)? entry;
 
     public SpoRemoteSession? Find(string? token, IReadOnlyList<Guid> companies)
     {
         if (duration <= TimeSpan.Zero)
             return null;
-        var key = KeyOf(token, companies);
+        var key = RemoteCacheKey.Hash(token);
         lock (gate)
         {
-            if (entry is { } held && held.Key == key && clock.GetTimestamp() < held.Expires)
+            if (entry is { } held && held.Key.Matches(key, companies) && clock.GetTimestamp() < held.Expires)
                 return held.Session;
             entry = null; // another token or companies, or too old
             return null;
@@ -34,7 +32,7 @@ internal sealed class SessionCache(TimeSpan duration, TimeProvider clock)
             return;
         var expires = clock.GetTimestamp() + (long)(duration.TotalSeconds * clock.TimestampFrequency);
         lock (gate)
-            entry = (KeyOf(token, companies), session, expires);
+            entry = (RemoteCacheKey.Create(token, companies), session, expires);
     }
 
     public void Clear()
@@ -42,7 +40,4 @@ internal sealed class SessionCache(TimeSpan duration, TimeProvider clock)
         lock (gate)
             entry = null;
     }
-
-    private static string KeyOf(string? token, IReadOnlyList<Guid> companies) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token ?? ""))) + "|" + SpoWireProtocol.FormatCompanies(companies);
 }

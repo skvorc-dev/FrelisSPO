@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Frelis.SPO.Abstractions.Localization;
 
 namespace Frelis.SPO.Provider.PostgreSQL.Resources;
 
@@ -32,6 +33,6 @@ internal static class PostgreSqlMessages
         Get(nameof(ApplicationDatabaseNotCreated));
 
     private static string Get(string name) =>
-        Resources.GetString(name, CultureInfo.CurrentUICulture)
+        SpoLocalization.GetString(Resources, nameof(PostgreSqlMessages), name)
         ?? throw new InvalidOperationException($"Missing PostgreSQL provider resource '{name}'.");
 }

@@ -16,10 +16,11 @@ namespace Frelis.SPO.CodeFixes;
 internal sealed class NewEntityIdCodeFix : CodeFixProvider
 {
     private const string EntityAttributeName = "Frelis.SPO.Abstractions.Metadata.SpoEntityAttribute";
+    private const string ViewAttributeName = "Frelis.SPO.Abstractions.Metadata.SpoViewAttribute";
 
     public NewEntityIdCodeFix() { }
 
-    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ["SPO0002", "SPO0003", "SPO0043", "CS7036", "SPO0195"];
+    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ["SPO0002", "SPO0003", "SPO0043", "SPO0100", "CS7036", "SPO0195"];
 
     public override FixAllProvider? GetFixAllProvider() => null;
 
@@ -38,11 +39,16 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
             || model.GetDeclaredSymbol(declaration, ct) is not { } entity)
             return;
 
-        var attribute = declaration.AttributeLists.SelectMany(static list => list.Attributes).FirstOrDefault(candidate =>
-            model.GetTypeInfo(candidate, ct).Type?.ToDisplayString() == EntityAttributeName);
-        if (attribute is null || (context.Diagnostics.All(static diagnostic => diagnostic.Id == "CS7036")
-            && (!attribute.Span.IntersectsWith(context.Span) || IdArgument(attribute) is not null)))
+        var attributes = declaration.AttributeLists.SelectMany(static list => list.Attributes)
+            .Select(candidate => (Syntax: candidate, Name: model.GetTypeInfo(candidate, ct).Type?.ToDisplayString()))
+            .Where(static candidate => candidate.Name is EntityAttributeName or ViewAttributeName).Take(2).ToArray();
+        if (attributes.Length != 1)
             return;
+        var (attribute, name) = attributes[0];
+        if (context.Diagnostics.All(static diagnostic => diagnostic.Id == "CS7036")
+            && (!attribute.Span.IntersectsWith(context.Span) || IdArgument(attribute) is not null))
+            return;
+        var view = name == ViewAttributeName;
 
         var registries = RegistryEdit.Find(document.Project).ToArray();
         if (registries.Length > 1)
@@ -57,7 +63,7 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
         var typeName = entity.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
         var assembly = entity.ContainingAssembly.Name;
         // An invalid or missing source ID retires the one active record of the class; several of them are ambiguous, so no action.
-        var retiring = oldId is not null ? null : registry?.Registry.Records.Items.OfType<EntityIdRecord>()
+        var retiring = view || oldId is not null ? null : registry?.Registry.Records.Items.OfType<EntityIdRecord>()
             .Where(entry => entry.Status == IdRecordStatus.Active && entry.Class == typeName && entry.Assembly == assembly).ToArray();
         if (retiring is { Length: > 1 })
             return;
@@ -76,7 +82,8 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
             var id = assigned.ToString("D");
             var updated = UpdateAttribute(attribute, idArgument, id);
             var changed = document.WithSyntaxRoot(root.ReplaceNode(attribute, updated)).Project.Solution;
-            if (registry is not null)
+            // The registry tracks entity and shared base declarations. A view only changes in source.
+            if (!view && registry is not null)
             {
                 var records = registry.Registry.Records.Items.Select(record =>
                     record is EntityIdRecord entry && entry.Status == IdRecordStatus.Active

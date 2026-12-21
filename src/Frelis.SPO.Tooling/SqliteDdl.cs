@@ -72,5 +72,6 @@ internal static class SqliteDdl
         return sql.Length;
     }
 
-    private static bool Word(char character) => char.IsLetterOrDigit(character) || character is '_' or '$';
+    // SQLite takes every non-ASCII character as part of an unquoted identifier (the tokenizer's IdChar), emoji included.
+    private static bool Word(char character) => character > '\x7f' || char.IsAsciiLetterOrDigit(character) || character is '_' or '$';
 }

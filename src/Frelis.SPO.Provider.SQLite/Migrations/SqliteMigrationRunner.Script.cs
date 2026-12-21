@@ -56,7 +56,7 @@ internal static partial class SqliteMigrationRunner
 
         void Render(List<string> statements, SchemaHistoryMigration migration)
         {
-            SchemaScriptBuilder.CheckCatalogOrder(ref catalogChanged, migration.Operations, "SQLite", SqliteMigrationExecutor.IsDefaultRebuild, readsViews: true);
+            SchemaScriptBuilder.CheckCatalogOrder(ref catalogChanged, migration.Operations, "SQLite", static operation => operation.Kind == SpoMigrationOperationKind.ChangeGeneratedKey || SqliteMigrationExecutor.IsDefaultRebuild(operation), readsViews: true);
             SqliteMigrationExecutor.CheckVersion(connection, transaction, SqliteMigrationExecutor.MinimumVersion);
             statements.Add("PRAGMA defer_foreign_keys = ON");
             foreach (var (table, column) in model.SoftDeleteDroppedBy(migration.Operations, history.TablePrefix))
@@ -67,6 +67,8 @@ internal static partial class SqliteMigrationRunner
                     SqliteTenantSwitch.Run(connection, transaction, operation, history.TablePrefix, model.CompanyColumn, statements.Add);
                 else if (SchemaScriptBuilder.IsCompanySwitch(operation))
                     SqliteCompanySwitch.Run(connection, transaction, operation, history.TablePrefix, model.TenantColumn, statements.Add);
+                else if (operation.Kind == SpoMigrationOperationKind.ChangeGeneratedKey)
+                    SqliteGeneratedKeyMigration.Run(connection, transaction, operation, renderer.Table(operation.Table), statements.Add);
                 else if (SqliteMigrationExecutor.IsDefaultRebuild(operation))
                     SqliteDefaultMigration.Run(connection, transaction, operation, renderer.Table(operation.Table), statements.Add);
                 else if (operation.Kind == SpoMigrationOperationKind.Sql)
