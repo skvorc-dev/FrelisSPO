@@ -1,9 +1,9 @@
 # Filters and global query filters
 
 <!-- spo-feature: global_query_filters -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: `SpoFilter` and named global query filters are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 The text and JSON forms, the sort text and the lists that use them (`ToPage`, `ToPageAfter`, the server-mode collection) are described together in [Querying](querying.md#pages-with-topage); this page is the reference for the filter itself.
 

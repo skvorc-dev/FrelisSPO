@@ -1,9 +1,9 @@
 # Indexes and string lengths
 
 <!-- spo-feature: declared_indexes, max_length -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: declared indexes and declared string lengths are not in `0.1.0-alpha.2` or any earlier build, and may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A class declares its indexes with `[SpoIndex]` and the length of a text property with `[SpoMaxLength]`. Both become part of the schema: created with it, checked by `CheckOnly`, and changed by migrations. Examples below are taken from the tests named under each one.
 

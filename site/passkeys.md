@@ -1,7 +1,7 @@
 # Passkeys
 
 <!-- spo-feature: passkey_sign_in -->
-Since `0.1.0-alpha.6`
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.6`.
 
 Passkeys are available to built-in users when the model sets an RP ID and HTTPS origins. The browser
 uses [WebAuthn](https://www.w3.org/TR/webauthn-3/) to register a discoverable credential or prove

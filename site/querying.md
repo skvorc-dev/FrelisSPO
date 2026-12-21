@@ -1,9 +1,9 @@
 # Querying
 
 <!-- spo-feature: queries -->
-Since `0.1.0-alpha.1`
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: the sections on null columns, reference paths, lists, streaming, the server-mode collection, `ToSqlString`, conditions over children and `Distinct` are in `0.1.0-alpha.4.1` and are experimental. Loading related objects (lazy loading, `Include`, `Load`) is on the [associations](associations.md) page; read-only queries, `FindObject` and `OnlyDeleted()` are on the [ObjectSpace](objectspace.md) page.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). Loading related objects (lazy loading, `Include`, `Load`) is on the [associations](associations.md) page; read-only queries, `FindObject` and `OnlyDeleted()` are on the [ObjectSpace](objectspace.md) page.
 
 **Status: tested on SQLite.** The subset below is covered by tests in `tests/Frelis.SPO.Tests.Conformance/QueryTests.cs`, run on SQLite.
 Anything outside it fails with `SpoQueryNotSupportedException` (code `SPO1013`); nothing is evaluated on the client. PostgreSQL queries are planned.

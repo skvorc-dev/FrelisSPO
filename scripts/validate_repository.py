@@ -81,9 +81,43 @@ catalog_problems = validate_error_catalog(root)
 if catalog_problems:
     raise SystemExit("\n".join(catalog_problems))
 
+# Markdown tables: every row directly follows the header row (a comment in between ends the table) and has as many cells as the header.
+table_delimiter = re.compile(r"^\|(?:\s*:?-+:?\s*\|)+$")
+cell_border = re.compile(r"(?<!\\)\|")
+
+
+def check_tables(name, text):
+    """Returns the broken tables of a Markdown page; an empty list when every table renders."""
+    problems = []
+    code = False
+    lines = [line.rstrip() for line in text.splitlines()]
+    columns = 0
+    for number, line in enumerate(lines, 1):
+        if line.lstrip().startswith("```"):
+            code = not code
+        if code or not line.startswith("|"):
+            columns = 0
+            continue
+        if columns == 0:
+            if number >= len(lines) or not table_delimiter.match(lines[number]):
+                problems.append(f"{name}:{number}: a table row without a header row directly above it")
+            elif number + 1 >= len(lines) or not lines[number + 1].startswith("|"):
+                problems.append(f"{name}:{number}: a table header without rows directly below it")
+            columns = len(cell_border.findall(line))
+        elif len(cell_border.findall(line)) != columns:
+            problems.append(f"{name}:{number}: {len(cell_border.findall(line)) - 1} cells, the header has {columns - 1} (write \\| for a bar inside a cell)")
+    return problems
+
+
+table_problems = []
+for page in [root / "README.md", *sorted((root / "site").glob("*.md")), *sorted((root / "docs").glob("*.md"))]:
+    table_problems += check_tables(page.relative_to(root), page.read_text(encoding="utf-8"))
+if table_problems:
+    raise SystemExit("\n".join(table_problems))
+
 # Every page under site/ says which tagged build first carries what it describes (D-153, card P1.F9.5b). Under the title: a hidden
-# marker "<!-- spo-feature: key, key -->" naming features (or provider:<key>), then the visible line "Since `<version>`" for the
-# earliest 'since' of those keys, or "Planned, not released yet" when none of them is in a build. The tagged builds are listed here,
+# marker "<!-- spo-feature: key, key -->" naming features (or provider:<key>), then the visible line "Available since `<version>`. Current
+# pre-release: `<newest tagged build>`." for the earliest 'since' of those keys, or "Planned, not released yet" when none of them is in a build. The tagged builds are listed here,
 # because a CI checkout may have no tags.
 TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2", "0.1.0-alpha.5", "0.1.0-alpha.6")
 SITE_EXEMPT = {"index.md", "setup.md", "status.md", "comparison.md", "first-steps.md", "benchmarks.md"}
@@ -121,7 +155,7 @@ def check_since(manifest, site):
             if key.removeprefix("provider:") not in known:
                 problems.append(f"site/{page.name}: marker names {key}, which is not in features.json")
         versions = sorted((since[key] for key in keys if key in since), key=TAGGED_RELEASES.index)
-        expected = f"Since `{versions[0]}`" if versions else "Planned, not released yet"
+        expected = f"Available since `{versions[0]}`. Current pre-release: `{TAGGED_RELEASES[-1]}`." if versions else "Planned, not released yet"
         actual = rest[1] if len(rest) > 1 else ""
         if actual != expected:
             problems.append(f"site/{page.name}: the line under the marker must be '{expected}', found '{actual}'")

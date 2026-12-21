@@ -1,7 +1,7 @@
 # Existing databases
 
 <!-- spo-feature: schema_check_only, column_mapping, storage_formats -->
-Since `0.1.0-alpha.1`
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
 **Status: tested on SQLite.** The behaviour below is covered by `tests/Frelis.SPO.Tests.SQLite/SchemaCheckOnlyTests.cs`, `NamingConventionTests.cs`, `TablePrefixTests.cs`, `StorageFormatTests.cs`, `DateTimeTextUtcTests.cs`, `LiteObjectSaveTests.cs`, `PerEntityBaseObjectTests.cs`, `BaseObjectSwitchTests.cs`, `ColumnNameTests.cs` and `BaseColumnNameTests.cs`, and the name rules by `tests/Frelis.SPO.Tests.Unit/NameConversionTests.cs`.
 Frelis SPO can open a database whose schema is owned by your own migration scripts. It can also create the schema when the database is empty. Both modes check the model against the database and fail closed.
@@ -381,8 +381,8 @@ new SpoModelBuilder().AddModule<TModule>()
     .Build(new SqliteProvider());
 ```
 
-| Setting | Default | Other format | What it stores | Source |
-|---|---|---|---|---|
+| Setting | Default | Other format | Source |
+|---|---|---|---|
 | `Guid` | `BlobBigEndian` (16 bytes) | `TextLower` (lower-case, hyphenated text) | `StorageFormatTests.TextLowerStoresLowerCaseHyphenatedTextAndRoundTrips` |
 | `DateTimeOffset` | `TextRoundTrip` | `TextUtc` (27 characters, `yyyy-MM-ddTHH:mm:ss.ffffffZ`) | `StorageFormatTests.TextUtcStoresTwentySevenCharactersOfUtcText` |
 | `DateTime` | `Ticks` (an integer) | `TextUtc` (the same text) | `DateTimeTextUtcTests.UtcTextIsTwentySevenCharactersAndTheBaseAuditColumnsFollowIt` |

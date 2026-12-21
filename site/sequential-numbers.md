@@ -1,9 +1,9 @@
 # Sequential numbers
 
 <!-- spo-feature: sequential_numbers -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: sequential numbers are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 A sequential number is a property that the save fills with the next number of a series: 1, 2, 3, with no gap from a failed save. You declare it with `[SpoSequential]`; Frelis SPO keeps one counter per series in its own table and assigns the number inside the transaction of the commit. Examples below are taken from the tests named under each one.
 

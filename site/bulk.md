@@ -1,9 +1,9 @@
 # Bulk update and delete
 
 <!-- spo-feature: bulk_update_delete -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: `ExecuteUpdate` and `ExecuteDelete` are not in `0.1.0-alpha.2` or any earlier build. They are experimental: their shape may still change before the first preview.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 `ExecuteUpdate` and `ExecuteDelete` run a single set-based SQL statement immediately on the database. A bulk call **never** loads objects into memory, **never** refreshes tracked objects already in the ObjectSpace, **never** invokes lifecycle hooks (`OnSaving`, `OnDeleting`, `OnSavingServer`, `OnSaved`, `OnDeleted`) or `Committing`, and **never** records per-object old values. It **always** enforces tenant mode, company mode, soft delete, named global filters, registered query filters, field access, set-based write gates, version/modified/deleted stamps (no version for an update that sets only [`[SpoNotVersioned]`](transactions.md#fields-that-do-not-move-the-row-version) properties), the row limit (`BulkAuditRowLimit`) and the `BulkExecuted` event. On a class at audit level `Changes` or higher a bulk call writes **one audit entry per row it changed**, in the same transaction as the statement (see [Audit of bulk calls](#audit-of-bulk-calls)); at level `Basic` the stamps (`ModifiedAt`/`ModifiedBy`, `DeletedAt`/`DeletedBy`) are the audit.
 

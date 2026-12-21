@@ -1,16 +1,16 @@
 # Security
 
 <!-- spo-feature: security_rules -->
-Since `0.1.0-alpha.5`
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
 `Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
 a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
 with `SPO1295`.
 
-> **Experimental.** What is described below is implemented and tested for `0.1.0-alpha.5`: rules, roles, protected fields, named
+> **Experimental.** This page covers rules, roles, protected fields, named
 > operations, sealed contexts, audit access, and middle-tier integration in both **external identity mode** and **built-in mode**.
-> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) is new and experimental in
-> `0.1.0-alpha.6`, tested on SQLite; PostgreSQL and SQL Server conformance of these tests belongs to the live provider gate.
+> Built-in sign-in (passwords, user service, second factors, passkeys, and first-administrator onboarding) has been available since
+> `0.1.0-alpha.6`. The tests run on SQLite, PostgreSQL and SQL Server.
 
 ---
 

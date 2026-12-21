@@ -1,10 +1,9 @@
 # Associations
 
 <!-- spo-feature: associations, lazy_loading -->
-Since `0.1.0-alpha.1`
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows the association model of `0.1.0-alpha.3`. It replaces the one of
-> `0.1.0-alpha.2`; the release notes list what was removed and what replaces it.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 **Status: tested on SQLite and PostgreSQL.** References, collections, one-to-one, many-to-many, aggregated children, lazy and
 batched loading, `Include`, `Load`, joins on keys, save order and the delete guard are covered by shared conformance suites that

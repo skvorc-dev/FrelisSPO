@@ -1,9 +1,9 @@
 # The commit result and server changes
 
 <!-- spo-feature: commit_result -->
-Since `0.1.0-alpha.3`
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** This page shows `main`: the commit result is not in `0.1.0-alpha.2` or any earlier build. It is experimental.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 `CommitChanges()` and `CommitChangesAsync()` return a `SpoCommitResult`: what the commit saved. You may ignore it. Examples below are taken from the tests named under each one.
 

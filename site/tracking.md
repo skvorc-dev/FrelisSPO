@@ -1,9 +1,9 @@
 # Change tracking
 
 <!-- spo-feature: change_tracking -->
-Since `0.1.0-alpha.2`
+Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.6`.
 
-> **Alpha API.** These examples follow the current source checkout.
+> **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 Frelis SPO notices a change when a property is set, not by comparing copies of the rows at save time. This page explains what that means for your classes and your code. Examples are copied from the tests named under each one.
 
