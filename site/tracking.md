@@ -168,6 +168,3 @@ Only a successful save clears the change bits and the old values. After a failed
 An object belongs to the ObjectSpace that loaded it or that it was added to. Adding it to another ObjectSpace throws `SPO1074`. A new object deleted before its first save leaves its ObjectSpace and can be added elsewhere.
 
 An object is **not thread-safe**, and neither is its ObjectSpace: use both from one thread at a time.
-
-## Not here yet
-

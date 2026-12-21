@@ -7,7 +7,7 @@ Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
 
 The text and JSON forms, the sort text and the lists that use them (`ToPage`, `ToPageAfter`, the server-mode collection) are described together in [Querying](querying.md#pages-with-topage); this page is the reference for the filter itself.
 
-`SpoFilter` is the criteria model shared by [security seams](security-seams.md) (`ISpoQueryFilter`) and named global query filters (`[SpoGlobalFilter]`). Every `SpoFilter` compiles to the same SQL on all three providers and has a matching in-memory evaluator proven equivalent by a conformance suite.
+`SpoFilter` is the criteria model shared by [security seams](security-seams.md) (`ISpoQueryFilter`) and named global query filters (`[SpoGlobalFilter]`). The supported filter shapes compile to each provider's SQL. Many also have an explicitly invoked in-memory evaluator, compared with query results by the conformance suites. The limits of that evaluator are described below.
 
 ## Building a `SpoFilter` from a lambda
 
@@ -97,7 +97,7 @@ Every context value reaches SQL as a typed parameter, never interpolated into SQ
 
 ## Checking one object you hold
 
-`filter.ToPredicate<T>(model, context)` compiles a filter into a check of one object in memory. It answers what the SQL of the same filter would answer for the object's current values, runs no statement and loads nothing.
+`filter.ToPredicate<T>(model, context)` compiles a filter into a check of one object in memory. It evaluates the supported filter over the object's current values, runs no statement and loads nothing. The [numeric comparison issue in alpha.6](querying.md#where-operators) also affects saved filters, so use constants of the column's own type until the fix.
 
 ```csharp
 var overdue = SpoFilter.FromLambda<Invoice>(i => i.DueDate < today && !i.Paid);
@@ -108,8 +108,8 @@ if (isOverdue(invoice)) { /* highlight it */ }
 This is a check the application calls itself. **No query is ever evaluated in memory:** a query runs its SQL or fails.
 
 - It is the filter alone. Soft delete, global filters, query filters, tenant and company rules are not applied.
-- `SPO1013` when the check is made: a condition over the children of a collection or on the row's company, which one object cannot answer, and what the SQL side refuses too.
-- `SPO1013` when an object is checked: a reference path whose target is not loaded, is read-only or belongs to another ObjectSpace; a `DateTime` of kind `Unspecified`.
+- `SPO1013` when the check is made: a child total (`Sum`, `Min`, `Max`), a condition on the row's company, and constructs the in-memory evaluator does not support. A child `Any`, `All` or `Count` condition works on a loaded collection.
+- `SPO1013` when an object is checked: an unloaded child collection, a reference path whose target is not loaded, is read-only or belongs to another ObjectSpace; a `DateTime` of kind `Unspecified`.
 - A value loaded without its read grant is `SPO1169`; a delayed value nobody read is the typed navigation error. A class that is not in the model is `SPO1008`.
 - Context values come from the context you pass: use the one of the ObjectSpace the objects belong to.
 - One difference to SQL: a `decimal` stored as text on SQLite compares exactly here, while SQL refuses it.
@@ -120,7 +120,7 @@ The class may be an entity or a `[SpoNonPersistent]` class. Experimental. Source
 
 `SpoFilter` uses two-valued C# null semantics consistently in both SQL rendering and in-memory evaluation:
 - Equality with `null` matches `NULL` (`IS NULL` / `IS NOT NULL`), and `x.A != x.B` handles nullable operands without SQL three-valued `UNKNOWN` surprises.
-- String comparisons are ordinal (binary collation on PostgreSQL and SQL Server, `BINARY` on SQLite).
+- String comparisons use the provider's binary collation by default, or the declared collation when present. The binary UTF-8 order can differ from .NET UTF-16 ordinal order for supplementary characters. See [Text comparison](text-comparison.md).
 - `byte[]` equality compares exact byte sequences.
 - An empty `Contains` collection evaluates to `false` in memory and renders `FALSE` (`1 = 0` on SQL Server) in SQL.
 
@@ -141,15 +141,15 @@ condition  := name ( eq | ne | gt | ge | lt | le ) value
 value      := 'text' | number | true | false | null | ?
 ```
 
-- **Names** are matched against the model's stored fields and reference paths (`Customer.Name`, up to three references), ordinal, in one spelling. An unknown name, a collection used as a value and a property that is not stored are `SPO1230`. Keywords are ASCII and case-insensitive. `and` binds tighter than `or`, as `&&` and `||` do.
+- **Names** are matched against the model's stored fields, supported aliases and reference paths (`Customer.Name`, up to three references), ordinal, in one spelling. An unknown name, a collection used as a value and an unmapped property that is not a supported alias are `SPO1230`. Keywords are ASCII and case-insensitive. `and` binds tighter than `or`, as `&&` and `||` do.
 - **Values.** Text is single-quoted with `''` for a quote. A number uses the invariant culture. `?` takes the next of the arguments you pass, which are typed values and never text spliced into the filter: `SpoFilter.Parse<Invoice>("Total gt ? and Status eq 'Open'", [100m])`. A literal is typed by the field it is compared with (a `Guid`, a date, an enum member name, a `decimal`); one that does not fit is `SPO1230`. `eq null` and `ne null` are the only comparisons with `null`.
-- **Alias properties.** A boolean `[SpoAlias]` property is a condition on its own: `IsOpenUnpaid`, `not IsShort`, `IsShort and Qty gt 4`. It takes no operator and no value (`IsShort eq true` is `SPO1230`); in JSON it is `{ "alias": "IsShort" }`, in a lambda `x => x.IsShort`. It renders to the SQL of its expression, so the SQL equals the LINQ form and the field access, tenant and read-filter rules apply to its inputs. See [delayed and alias properties](delayed-and-alias.md).
+- **Alias properties.** A boolean `[SpoAlias]` property is a condition on its own: `IsOpenUnpaid`, `not IsShort`, `IsShort and Qty gt 4`. It takes no operator and no value (`IsShort eq true` is `SPO1230`); in JSON it is `{ "alias": "IsShort" }`, in a lambda `x => x.IsShort`. It renders to the SQL of its expression, so the SQL equals the LINQ form and the field access, tenant and read-filter rules apply to its inputs. A supported value alias can instead be compared with a value, for example `Net gt 100` or `OrderCount gt 0`. See [delayed and alias properties](delayed-and-alias.md).
 - **Matches** `contains`, `startswith` and `endswith` are ordinal and have no wildcards: `%`, `_` and `\` are ordinary characters. A match on a null text is false (the [null rule](querying.md#c-null-semantics)).
 - **Limits** (`SpoFilterOptions`, enforced while reading, so an oversized input is refused at the character where it crosses the limit): 4096 characters (UTF-8 bytes for JSON), depth 16 (each parenthesis and each `not`), 100 conditions, 1024 characters per literal or name, 1000 values in one `in`. Context values are refused unless `AllowContextValues` is set.
 - **Errors** are `SpoFilterSyntaxException` (`SPO1230`) with the position, the kind of token and a reason; the message never repeats the input. A hostile text stays a refusal or a literal, never SQL.
 - **JSON** is the same tree: `{ "field": "Total", "op": "gt", "value": 100 }`, `{ "logic": "and" | "or" | "not", "filters": [ ... ] }`, `{ "field": "Rank", "op": "lt", "column": "Limit" }` for two fields of the row, a condition over children and a subtype condition `{ "is": "CreditNote", "filter": { … } }` (above). Operator names are lower case and exact; an unknown, duplicate or missing member, a comment or a trailing comma is refused. `ToJson()` writes the versioned form `{"version":1,"filter":{...}}`.
 - **Scalar function comparisons** round-trip through `ToJson()`. For example, the lambda `x => x.Name.Trim().Length >= 3` writes a condition of the form `{"op":"ge","scalar":[{"Length":{"Trim":{"field":"Name"}}},{"value":3}]}`. Function names in JSON are exact and operands are checked against the model. Arithmetic uses a named operator and two operands, for example `{"Add":[{"field":"Rank"},{"value":2}]}`. The JSON form tags wide numeric literals so their types survive the round-trip.
-- **Sorts.** `OrderBy("Total desc, Customer.Name")` takes names (and paths) with an optional `asc` or `desc`, the same limits and the same `SPO1230`. An alias name is passed on and is `SPO1456`, as in the LINQ sort. A sort has no culture syntax; use the LINQ form (see [text comparison](text-comparison.md)). The primary key is always the last key.
+- **Sorts.** `OrderBy("Total desc, Customer.Name")` takes names (and paths) with an optional `asc` or `desc`, the same limits and the same `SPO1230`. A supported value alias can be an offset sort key, for example `OrderBy("Net desc, Id asc")`. A condition-only boolean alias is refused (`SPO1456`). Source: `AliasValueTests.TextFilterAndTextSortOnValueAliasesMatchLinqAndResistInjection`, `ChildAliasTests`. A sort has no culture syntax; use the LINQ form (see [text comparison](text-comparison.md)). The primary key is always the last key.
 - **What is refused:** a field the context may not read (`SPO1169`, also in sorts, cursor keys and totals), a collection or a name that is not stored, function calls in text filters, an operator the field's type does not take (for example an order on a `bool`), and, in memory, a path through a reference that is not loaded (never loaded for you).
 
 ## Querying with a `SpoFilter` and saving it

@@ -15,10 +15,10 @@ Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
 ## What Frelis SPO retries
 
-Only a **transaction block that asks for it**: `SpoTransactionOptions.Retries` (0 by default) runs the block again when it ends with one of the
+A **transaction block that asks for it**: `SpoTransactionOptions.Retries` (0 by default) runs the block again when it ends with one of the
 errors above before the commit. Before a new run the transaction is rolled back, the ObjectSpace's unsaved changes are discarded, and a short
 pause follows (about 50, 150 and 400 milliseconds). The block must be safe to run again. Only the outermost block of a transaction Frelis SPO
-opened may set it (`SPO1111`).
+opened may set it (`SPO1111`). A data layer can also opt in to retries outside a transaction block, as described below.
 
 ## What is never retried, and why
 

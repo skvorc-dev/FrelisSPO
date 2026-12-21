@@ -260,6 +260,7 @@ for expected_problem in (
 # - Generated site/comparison.md matches scripts/generate_comparison.py output.
 COMPARISON_ALLOWED_VALUES = {"yes", "partly", "no", "not applicable", "not verified"}
 COMPARISON_VERIFIED_SPO_STATUSES = {"tested", "provider-verified", "release-ready"}
+COMPARISON_PARTIAL_SPO_STATUSES = {"implemented", "experimental"}
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -318,13 +319,18 @@ def check_feature_comparison(comparison_data, features_manifest, generated_page_
             if status is None:
                 problems.append(f"comparison.json/{feature}: frankenspo_feature_key '{fkey}' not found in features.json")
             else:
-                expected_val = "yes" if status in COMPARISON_VERIFIED_SPO_STATUSES else "no"
+                if status in COMPARISON_VERIFIED_SPO_STATUSES:
+                    expected_val = "yes"
+                elif status in COMPARISON_PARTIAL_SPO_STATUSES:
+                    expected_val = "partly"
+                else:
+                    expected_val = "no"
                 if spo_cell.get("value") != expected_val:
                     problems.append(
                         f"comparison.json/{feature}/frankenspo: expected '{expected_val}' from features.json ({fkey}={status}), found '{spo_cell.get('value')}'"
                     )
-                if expected_val == "no" and not (spo_cell.get("note") or "").strip():
-                    problems.append(f"comparison.json/{feature}/frankenspo: 'no' cell requires a note explaining planned/unverified status")
+                if expected_val in {"no", "partly"} and not (spo_cell.get("note") or "").strip():
+                    problems.append(f"comparison.json/{feature}/frankenspo: '{expected_val}' cell requires a note explaining the scope or unavailable status")
 
     if generated_page_path is not None:
         import sys as _sys

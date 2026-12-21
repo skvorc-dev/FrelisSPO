@@ -73,7 +73,7 @@ users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`
 
 `Frelis.SPO.Provider.SqlServer` ships in `0.1.0-alpha.6` as an **experimental** provider: the shared conformance suites run on a
 real SQL Server in the test gate, but it is younger than SQLite and PostgreSQL and its API may change. Known limits (for
-example no database-generated keys and no automatic retry outside transaction blocks): [SQL Server](site/sql-server.md#known-limits).
+example no legacy delete marker or lock counter mappings): [SQL Server](site/sql-server.md#known-limits). On main, SQL Server identity keys are supported for new tables and ship with `0.1.0-alpha.7`.
 
 ### Speed
 
@@ -81,9 +81,9 @@ See [benchmarks](site/benchmarks.md) (SQLite, BenchmarkDotNet, with the scenario
 
 ### Not yet
 
-A stable release or NuGet package; stored procedures; composite keys; scaffolding classes from an existing database; web
+A stable release or NuGet package; stored procedures; composite keys on writable entities; web
 endpoints (OData, GraphQL; planned after `10.0.0-preview.1`); a middle tier that is complete (see its
-[limits](site/middle-tier.md)).
+[limits](site/middle-tier.md)). Scaffolding classes from an existing database is on main, ships with `0.1.0-alpha.7`. See the [scaffolding sample](samples/SpoExample.Scaffold/README.md).
 
 ## A first look
 

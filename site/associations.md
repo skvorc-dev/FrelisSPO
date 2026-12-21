@@ -330,14 +330,12 @@ space.Query<Order>().Where(o => o.CustomerId == id);
 
 - **A many-to-many association of a class with itself** (`SPO0049` at build time), and a link table with a chosen name or
   extra columns: declare a link class with two references.
-- **On SQL Server, a many-to-many association with a string key.** A string key without a declared length is too wide for
-  the key of the link table there, and the model is refused at activation (`SPO1104`). It works on SQLite and PostgreSQL;
-  a declared string length comes with a later step. Source: `ManyToManyTests.ALinkWithAStringKeyWorksWhereTheProviderCanIndexThePair`.
+- **On SQL Server, a many-to-many association with a string key that is too wide for the link-table index.** Without a declared length a string key uses 900 bytes and a second key can exceed the index limit (`SPO1104`). Declare `[SpoMaxLength(n)]` on the class with a string key so the pair fits. A bounded key works on all three providers. Source: `ManyToManyTests.ALinkWithAStringKeyWorksWhereTheProviderCanIndexThePair`.
 - **A collection in a query path** (`Where(o => o.Customer.Orders.Any())`) and the other limits of
   [reference paths](querying.md#reference-paths): `SPO1013`.
 - **`Query(parent, collection)` on a many-to-many collection:** `SPO1013`.
 - **`ON DELETE` actions.** Frelis SPO declares none; owned objects are deleted by the commit, not by the database.
 - **Existing databases.** Frelis SPO adds no foreign key and no index to a table it did not create. `CheckOnly` requires
-  the index of each reference column, by name and shape, and no foreign key. See [existing databases](existing-databases.md).
+  the index of each reference column, by name and shape. In tenant or company mode it also checks the foreign key by column shape (`ForeignKeyMissing`). See [existing databases](existing-databases.md).
 - **Composite keys in associations.** Every key is one column.
 - **`Include` after a projection.** `Include` works on entity queries only.

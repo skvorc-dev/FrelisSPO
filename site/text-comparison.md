@@ -5,7 +5,7 @@ Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.6`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). Collations work on SQLite, PostgreSQL and SQL Server.
 
-By default Frelis SPO compares text ordinally: by code point, case-sensitive, the same in every database and in memory. That is right for
+By default Frelis SPO compares text using the provider's case-sensitive binary order. For ordinary BMP characters this agrees with .NET ordinal ordering, but a UTF-8 database can order supplementary characters differently from .NET's UTF-16 ordinal comparer. See the [PostgreSQL example](postgresql.md#1-ordinal-text-collation-via-collate-c). That is right for
 codes and keys, and wrong for names a person reads in a list: SQLite would sort "Čarobnjak" after "Zorro", and "ČOKOLADA" would not equal
 "čokolada". `[SpoCollation]` on a `string` property gives its column a language's order and, if wanted, a case rule.
 
@@ -199,5 +199,4 @@ These fail when a query is translated, before any SQL runs:
 
 - A culture in the text sort `OrderBy(string)`, and an order by a culture the model does not declare.
 - Changing the collation of an existing column in a migration (a table rebuild).
-- A model-wide default collation.
 - Accent-insensitive comparison and sort-key columns (after `10.0.0`).

@@ -1,8 +1,8 @@
 # Feature comparison
 
-Last updated: `2026-11-28`.
+Last updated: `2026-12-21`.
 
-This table compares **documented features**, not product quality, performance, or suitability. Frelis SPO's column is derived directly from [`docs/compatibility/features.json`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) (**planned means unavailable**: only features marked `tested`, `provider-verified`, or `release-ready` appear as `yes`). Cells for other products stay `not verified` until checked against that product's current official documentation.
+This table compares **documented features**, not product quality, performance, or suitability. Frelis SPO's column is derived directly from [`docs/compatibility/features.json`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) (**planned means unavailable**: `tested`, `provider-verified`, and `release-ready` appear as `yes`; `implemented` and `experimental` appear as `partly`, with scope noted). Cells for other products stay `not verified` until checked against that product's current official documentation.
 
 Found a mistake or an outdated cell? Please [report a comparison correction](https://github.com/skvorc-dev/FrelisSPO/issues/new?template=comparison_correction.yml) with a link to the product's official documentation.
 
@@ -64,6 +64,6 @@ Found a mistake or an outdated cell? Please [report a comparison correction](htt
 | Existing-database schema check (CheckOnly) | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
 | Data layer configuration and DI hosting | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
 | Sync and async API with cancellation | [yes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
-| SQLite provider | [no](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) — Status in features.json: implemented (not yet marked provider-verified) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
-| PostgreSQL provider | [no](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) — Status in features.json: implemented (not yet marked provider-verified) | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
-| SQL Server provider | [no](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) — Planned | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
+| SQLite provider | [partly](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) — Implemented provider since alpha.1; shared conformance tests run on SQLite. Manifest status: implemented. | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
+| PostgreSQL provider | [partly](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) — Implemented provider since alpha.1; shared conformance tests run on PostgreSQL in the provider gate. Manifest status: implemented. | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |
+| SQL Server provider | [partly](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) — Experimental provider since alpha.6; shared conformance tests run on SQL Server 2022 in the gate. See the SQL Server guide for limits. | not verified | not verified | not verified | not verified | not verified | not verified | not verified | not verified |

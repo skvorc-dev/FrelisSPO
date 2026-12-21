@@ -6,7 +6,7 @@ Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
 Frelis SPO records who changed or read what and when at the level you choose, without requiring application-level audit code.
-Audit rows are written **on the server in the save's transaction**: a rolled-back save leaves zero audit rows, and a commit never succeeds without its audit rows.
+Audit rows for successful changes are written **on the server in the save's transaction**: a rolled-back save leaves no change entries, and a commit never succeeds without its required change entries. Security refusals and read auditing have separate rules described below.
 
 ## Levels
 

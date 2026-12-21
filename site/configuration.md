@@ -45,7 +45,7 @@ Keys ignore case. A value that is empty counts as not set.
 
 | Key | Values | Meaning |
 |---|---|---|
-| `Mode` | `Direct` | The layer talks to the database. `Remote` is reserved for a later version and is refused now (`SPO1137`). |
+| `Mode` | `Direct` | The layer talks to the database. `AddSpo` refuses `Remote` (`SPO1137`). For a remote client, register `AddSpoMiddleTierClient` as shown in [Middle tier](middle-tier.md#set-up-the-client). |
 | `Database` | `sqlite`, `postgresql`, `sqlserver` | The provider, by the key its package registers. An unknown key is `SPO1133`, which lists the registered keys. |
 | `ConnectionString` | text | Given to the provider as it is. |
 | `ConnectionStringName` | a name | A name in the configuration's `ConnectionStrings` section. A name that is not there is `SPO1140`. Set either this or `ConnectionString`; setting both is `SPO1139`. |

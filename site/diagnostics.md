@@ -77,6 +77,8 @@ category of its kind: `Frelis.SPO.Query` (get, query, load), `Frelis.SPO.Schema`
 | 2700 | `ColumnDefaultDiffers` | Warning | `Frelis.SPO.Diagnostics` |
 <!-- events:end -->
 
+`SecurityChangeSinkFailed` (2202) is on main, ships with `0.1.0-alpha.7`. It reports failures of security-change callbacks after a durable commit.
+
 A command event also says whether the statement cache had the statement, or the translated plan of its query (`SpoTraceCommand.CacheHit`;
 null when nothing was looked up).
 

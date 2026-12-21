@@ -170,9 +170,9 @@ An ObjectSpace with no link has **no database**: only the objects created in it 
 
 ### What a non-persistent ObjectSpace cannot do
 
-`ExecuteInTransaction`, `GetForUpdate`, `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSql` and the number administration (`AcceptSuppliedNumbers`, `SetNextNumber`, `CheckNumbers`) give `SPO1321` and send nothing. On a remote link the remote refusal comes first. The ObjectSpace is local: on a middle-tier client it never calls the server.
+`ExecuteInTransaction`, `GetForUpdate`, `ExecuteUpdate`, `ExecuteDelete`, `ExecuteSql` and the number administration (`AcceptSuppliedNumbers`, `SetNextNumber`, `CheckNumbers`) give `SPO1321` and send nothing. On a remote link the remote refusal comes first. The commit and its state changes are local. When linked to a remote ObjectSpace, a read may use the remote read routes through the link (`NonPersistentSpaceTests.AQueryThroughTheLinkIsAReadAndCopiesWhatTheLinkHolds`).
 
-**Files are not wired.** A non-persistent ObjectSpace cannot stage or read files today. The planned rule is that it can stage and read, never store.
+**File staging is refused** (`SPO1321`). Use a persistent root ObjectSpace for file storage and content handling. The non-persistent ObjectSpace tests do not establish file-content read support.
 
 Sources: `NonPersistentSpaceTests`, `NestedWiringTests` (`TheFactoryMakesANonPersistentObjectSpaceLinkedOrWithoutALink`, `ANonPersistentObjectSpaceWithoutALinkTakesTheTenantAndCompanyOfAContext`, `BlocksLocksAndNumberAdministrationAreTypedErrorsInAChildAndInAPreview`, `ANotGrantedFieldStaysNotGrantedInTheCopyAndIsNeverPartOfAMerge`), the isolation matrix rows of `IsolationMatrixTests`.
 

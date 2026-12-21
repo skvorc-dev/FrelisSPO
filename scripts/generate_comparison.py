@@ -53,7 +53,7 @@ def render_markdown(data: dict) -> str:
         "This table compares **documented features**, not product quality, performance, or suitability. "
         "Frelis SPO's column is derived directly from "
         "[`docs/compatibility/features.json`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) "
-        "(**planned means unavailable**: only features marked `tested`, `provider-verified`, or `release-ready` appear as `yes`). "
+        "(**planned means unavailable**: `tested`, `provider-verified`, and `release-ready` appear as `yes`; `implemented` and `experimental` appear as `partly`, with scope noted). "
         "Cells for other products stay `not verified` until checked against that product's current official documentation.",
         "",
         f"Found a mistake or an outdated cell? Please [report a comparison correction]({ISSUE_TEMPLATE_URL}) "

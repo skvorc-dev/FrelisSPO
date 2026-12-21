@@ -93,6 +93,8 @@ Source: `HierarchyAssociationTests`.
 - `ExecuteUpdate` and `ExecuteDelete` (purge included) run on a hierarchy with the type condition, one statement per changed table, and own tables deleted before the root. A statement that would select different rows in a later table (an assignment that reads a field of another table, a delete whose filter reads an own-table field) is `SPO1190`, before any SQL.
 - `GetForUpdate` locks the root row. A number series belongs to the declaring class and its descendants share it. A server change entry names the concrete class. Tenant and company columns are on own tables; `[SpoCompanyOwned]` is set at the root (`SPO1192` for hand-written metadata that differs).
 
+Keyed updates and deletes apply the concrete class's filter chain, including own-table conditions; keyed locks also respect the hierarchy read filter. A filtered row yields the ordinary missing-row or concurrency result. `CompanyHierarchyKeyedWriteFilterTests` exercises root and own-column updates, deletes, and root and derived locks in company mode with and without tenant mode.
+
 Source: `HierarchyFilterTests`, `HierarchyBulkTests`, `HierarchyWiringTests`, `HierarchyCounterTests`, `HierarchyVariantTests`.
 
 ## Migrations
@@ -104,6 +106,5 @@ Source: `HierarchyMigrationTests`.
 ## Not supported yet
 
 - Changing an object's class after it was saved, and switching a class between `ParentTable` and `OwnTable` on an existing database (`CheckOnly` names the difference; no migration for it).
-- Filters declared on a derived class in the keyed write statements (update, delete, lock) of that class: the statement carries the filter of the class that owns the table, and a filter declared further down is checked on load only (a known gap). Do not rely on a derived-class filter to stop a write by key.
 - Generic persistent classes.
-- Mapping onto an existing type column of another product.
+- Arbitrary discriminator formats are unavailable. [Existing integer hierarchy type columns](existing-databases.md#existing-integer-hierarchy-type-columns) can be mapped to an existing type table.

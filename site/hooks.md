@@ -40,8 +40,7 @@ public partial class Invoice : SPOBaseObject
 | `OnDeleted()` | a commit | Once per deleted object, after the commit succeeded |
 
 A class without an override pays nothing: the source generator records which hooks a class overrides, and a hook is called only
-for a class that has it. Metadata written by hand has no such record and gets no hook calls. A hook overridden only in a parent
-class from another assembly is not called yet (class inheritance across assemblies comes with a later step). Source:
+for a class that has it. Metadata without a hook mask gets no hook calls. A hook overridden only in a persistent parent class from another assembly is included in the derived class's hook mask (`HierarchyGenerationTests.AHookOverriddenOnlyInAParentOfAnotherAssemblyIsInTheDerivedMask`). Source:
 `HookMaskGenerationTests`, `SavingHookTests.MetadataWithoutAHookMaskRunsNoSavingHook`,
 `DeleteAndServerHookTests.MetadataWithoutAHookMaskRunsNoDeletingAndNoServerHook`, `SavedHookTests.MetadataWithoutAHookMaskRunsNeitherHook`.
 
@@ -239,13 +238,10 @@ All codes are in the [error code list](https://github.com/skvorc-dev/FrelisSPO/b
 ## Sides
 
 A hook can declare where it runs with `[SpoHook(SpoHookSide.Client)]`, `Server` or `Both` (the default). With a direct connection,
-which is all there is today, the client and the server are one process and every hook runs once whatever its side. The side
-matters only for a later remote mode.
+the hook runs once whatever its side. A [middle-tier ObjectSpace](middle-tier.md#hooks-and-the-execution-context) runs client and server hooks on their specified sides, including both sides for an unmarked hook. A server hook's async form runs on the server even for a synchronous client commit.
 
 ## Not there yet
 
-- The ObjectSpace events (`ObjectSaving`, `Committed` and the others) and the final ObjectSpace member names (`CommitChanges`,
-  `Rollback`): a later step. Until then a pending delete cannot be taken back.
-- Row locks asked for by a server hook, sequential numbers in front of `OnSavingServer` and the write gate behind it.
-- Hooks of a parent class from another assembly, and a remote client and server split.
-- An option for the pass limit.
+- An option for the saving pass limit. The limit is ten passes (`SPO1080`).
+
+See [ObjectSpace events](events.md) and [rollback and discard](objectspace.md#discarding-one-object) for reversing pending changes, including a delete, and [transactions](transactions.md#a-lock-in-front-of-a-server-hook) for row locks requested by server hooks.

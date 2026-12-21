@@ -313,7 +313,7 @@ Source: `SqliteWriteLockTests`.
 ## Not covered
 
 - Locking the rows of a query result or a list of keys; table locks; advisory locks.
-- Retrying a plain `CommitChanges`, and retrying after a lost connection.
+- A plain `CommitChanges` or buffered read retries only when the data layer opts in to `RetryOnTransientError` and the [retry conditions](resilience.md) hold. An uncertain commit is never retried.
 - Blocks on a nested or a remote ObjectSpace (later steps).
 - Distributed transactions across databases.
 - Reads that see changes pending in the ObjectSpace: queries read the database, as `Count` does (see [Querying](querying.md)).

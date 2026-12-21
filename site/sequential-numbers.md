@@ -169,5 +169,5 @@ Frelis SPO gives the number. Three things around it are business rules and stay 
 
 - The number and its series fields are in the same table as the class; a series field cannot be nullable or a reference.
 - A text series field with a case-insensitive collation is not supported: two values that differ only in case would be two series and one index entry. On SQL Server a text series field needs `[SpoMaxLength]`.
-- The values of the series fields of one object make a key of at most 440 characters (`SPO1123`).
-- Tenant and company as leading parts of a series come with a later step.
+- The values of the series fields of one object make a key of at most 440 characters without tenant or company mode, 432 with either mode, and 424 with both (`SPO1123`).
+- The tenant and, for company-owned classes, the company scope are part of the counter key. Each scope has its own series; an ordinary class in company mode shares the empty-company series. Sources: `TenantIsolationTests.EachTenantHasItsOwnSeriesOfSequentialNumbersStartingAtOne`, `CompanyCounterTests`.

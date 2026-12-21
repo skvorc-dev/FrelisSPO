@@ -11,7 +11,7 @@ explains what makes the calls fast and what is not done yet.
 Each data layer keeps one statement cache (`StatementCacheSize`, 1 024 shapes per partition; 0 switches it off).
 
 - **Get by key** of an entity read through its generated row code: the SQL text, in tenant and company mode too.
-- **Entity queries and `FindObject`:** eligible filters and sorts reuse their translation and SQL text. This includes saved filters, reference paths, `Include` and `ThenInclude` loads, `ToPage` with a count, and server-mode pages. Each execution binds its own filter, scope, keys and page size. Keyset pages reuse their SQL text across cursor values.
+- **Entity queries and `FindObject`:** eligible filters and sorts reuse their translation and SQL text. Simple filters, sorts, saved filters and `FindObject` are available in alpha.6. On main (ships with `0.1.0-alpha.7`), coverage extends to reference paths, `Include` and `ThenInclude` loads, `ToPage` with a count, and server-mode pages. Each execution binds its own filter, scope, keys and page size. Keyset pages reuse their SQL text across cursor values.
 
 The key of an entry is a **shape**, never a value: the operation, the entity, the modes, the lengths of lists, the form of the filter. It is
 compared in full on a hit (a hash only picks the bucket), and the tenant, the companies, the keys and the values of a filter are parameters

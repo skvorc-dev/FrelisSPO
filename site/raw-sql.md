@@ -10,7 +10,7 @@ Frelis SPO lets you run your own `SELECT` or `WITH` statement through `ISpoObjec
 ## Order of choices: LINQ, a view, then raw SQL
 
 1. **LINQ (`space.Query<T>()`)** first: type-safe, provider-portable, and automatically runs through tenant mode, company mode, soft delete, global filters, query filters and field access.
-2. **A mapped view** (planned) next, once available, for reusable read-only projections.
+2. **A [mapped view](views.md)** (available since `0.1.0-alpha.5`) next, for reusable read-only projections.
 3. **Raw SQL (`SqlQuery<T>`)** last, when you need window functions, CTEs, database-specific reporting SQL, or queries outside the LINQ subset.
 
 ## The trust boundary

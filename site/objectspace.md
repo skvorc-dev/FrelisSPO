@@ -127,7 +127,7 @@ Sources: `DeleteTests`, `RestoreAndPurgeTests`.
 
 `CommitChanges()` returns a `SpoCommitResult` that lists what the commit saved; you may ignore it ([Commit result and server changes](commit-result.md)). A commit with nothing to save opens no transaction.
 
-After a failed or cancelled commit nothing was written, and every object keeps its values, its change marks and its old values. You can fix the cause and commit again, or give the changes up with `Rollback()`.
+After a cancelled commit or a failure with a confirmed rollback, the pending edits and their old values remain. Fix the cause and commit again, or give the changes up with `Rollback()`. An uncertain commit (`SPO1014`) discards the ObjectSpace because the database outcome is unknown. A `SpoAfterCommitException` (`SPO1087`) reports a failure after the changes were committed. See [Transactions and concurrency](transactions.md).
 
 ## Rollback
 
@@ -253,18 +253,17 @@ Source: `CancellationTests`.
 
 ## Seeing what it does
 
-`SpoModelBuilder.UseTrace(trace)` sends every statement to your `ISpoTrace`: the operation (get, query, load, insert, update, delete, schema), the entity class, the SQL text, the parameter names and types, the rows and the time. **No event carries a value**: no parameter value, no key, and no database error text, because that may quote one.
+`SpoModelBuilder.UseTrace(trace)` sends every statement to your `ISpoTrace`: the operation (get, query, load, insert, update, delete, schema), the entity class, the SQL text, the parameter names and types, the rows and the time. **By default, no parameter values or database error text are logged.** A data layer can opt in to parameter values with redaction, as described in [Diagnostics](diagnostics.md#what-is-never-shown).
 
 - Without a trace, or while its `IsActive` is false, a statement costs one check.
 - An exception thrown by the trace never changes the result of a database call. Its type is reported once, on the next call.
 - Disposing an ObjectSpace with uncommitted changes leaves one line: how many, and of which classes.
-- Not traced yet: transaction statements, the catalog reads of the schema check, and migrations. An adapter to the host's logger comes later.
+- The Hosting package connects traces to the host's logger. Schema statements and migration spans appear in [Diagnostics](diagnostics.md).
 
 Source: `TraceTests`.
 
 ## Not covered
 
 - Blocks on a nested ObjectSpace: refused (`SPO1300`), see [Nested ObjectSpace](nested.md). Transactions that span several commits and row locks are on the [Transactions](transactions.md) page.
-- An ObjectSpace factory and dependency injection. Nested and non-persistent ObjectSpaces are on their own pages: [Nested ObjectSpace](nested.md), [Non-persistent classes and ObjectSpace](non-persistent.md).
-- A commit that returns what it saved. Use the `Committed` event until then.
+- The factory and dependency injection are described in [Data layers](data-layers.md). Nested and non-persistent ObjectSpaces are on their own pages: [Nested ObjectSpace](nested.md), [Non-persistent classes and ObjectSpace](non-persistent.md). The commit result is described [here](commit-result.md).
 - An opt-in for searches over pending changes is planned for the developer preview.

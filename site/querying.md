@@ -5,8 +5,7 @@ Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). Null-column rules, reference paths, lookup lists, streaming, cursor pages, the server-mode collection, `ToSqlString`, conditions over children and `Distinct` need `0.1.0-alpha.4.1` or later. Loading related objects (lazy loading, `Include`, `Load`) is on the [associations](associations.md) page; read-only queries, `FindObject` and `OnlyDeleted()` are on the [ObjectSpace](objectspace.md) page.
 
-**Status: tested on SQLite.** The subset below is covered by tests in `tests/Frelis.SPO.Tests.Conformance/QueryTests.cs`, run on SQLite.
-Anything outside it fails with `SpoQueryNotSupportedException` (code `SPO1013`); nothing is evaluated on the client. PostgreSQL queries are planned.
+**Status: tested.** The documented query subset is covered by `tests/Frelis.SPO.Tests.Conformance/QueryTests.cs`, run on SQLite and through its PostgreSQL and SQL Server wrappers in the provider gate. SQL Server is experimental. Unsupported query shapes fail with `SpoQueryNotSupportedException` (`SPO1013`); no query silently falls back to in-memory evaluation.
 
 `ISpoObjectSpace.Query<T>()` returns an `IQueryable<T>`. The chain is translated to SQL with bound parameters, so values
 never become SQL text. Examples below use an entity `Product` with a string `Name`, a nullable `int` `Rating`, a `bool`
@@ -47,6 +46,13 @@ space.Query<Product>().Where(x => x.Level > Tier.Basic);
 
 Sources: the `Predicates()` theory in `QueryTests`. `WhereMatchesLinqToObjects` compares each predicate's result with
 LINQ-to-objects on the same data.
+
+> **Known issue in `0.1.0-alpha.6`: comparing a whole-number column with a fractional constant can return wrong rows.** The constant is
+> rounded before the comparison: with an `int` column, `Qty == 3.5` finds the row with 4, and `Qty > 3.5` misses it. Casting a column
+> to a narrower type is affected too: `(int)Weight == 3` misses 3.5. The same conditions in `ExecuteUpdate` and `ExecuteDelete` can
+> change or delete the wrong rows. Comparing a column with a value of its own type is not affected.
+>
+> Until the fix, write the whole-number condition yourself (`Qty > 3` instead of `Qty > 3.5`) and do not cast the column.
 
 ## String matching
 
@@ -198,14 +204,14 @@ Assert.Equal(["gamma", "delta", "beta", "alpha", "O'Brien", "Alpha", ""],
 
 Source: `QueryTests.OrderByAndThenByUseColumns`.
 
-- Null values sort **first** when ascending and **last** when descending, as in LINQ to objects, on every provider. The provider renders `NULLS FIRST` / `NULLS LAST` explicitly, so the order never depends on a database default (`QueryTests.NullOrdersLikeLinqToObjects` compares against LINQ to objects for a nullable `int` and a nullable string).
-- Only a column of the entity can be the key. `OrderBy(x => x.Qty + 1)` and `OrderBy(x => x.Name.Length)` are not supported.
+- Null values sort **first** when ascending and **last** when descending, as in LINQ to objects, on every provider. SQLite and PostgreSQL render `NULLS FIRST` / `NULLS LAST` where needed. SQL Server uses its equivalent ordering of nulls (`QueryTests.NullOrdersLikeLinqToObjects` compares against LINQ to objects for a nullable `int` and a nullable string).
+- Sort keys can be stored columns, supported scalar functions such as `x.Name.Length`, supported numeric expressions such as `x.Qty + 1`, value aliases and child totals. See [built-in scalar functions](#built-in-scalar-functions) and [conditions over children](#conditions-over-children-any-all-and-count). Source: `QueryFunctionTests.AFunctionCanOrderRowsAndBreakTiesWithASecondKey`.
 - String order is ordinal (binary), so `"Alpha"` sorts before `"alpha"`, unless the column declares a collation or the query passes a culture comparer: `OrderBy(x => x.Name, StringComparer.Create(culture, ignoreCase))` sorts in that culture's order in SQL, on SQLite, PostgreSQL and SQL Server, when the model declares it (see [Text comparison and collations](text-comparison.md#order-one-query-by-a-culture)). Any other comparer is refused (`SPO1013`), never ignored.
 - With `OrderBy`, `Skip` or `Take`, the primary key is appended as the last key, so the order is deterministic. **Without `OrderBy`, rows come in database order**: no `ORDER BY` is sent (as in EF Core), so the order can differ between providers and plans; add an `OrderBy` wherever the order matters (`ToPage`, `ToPageAfter` and server-mode collections already require one). The key order of UUIDv7 keys is insertion order (`QueryTests.OrderByIdIsInsertionOrderForUuidV7`, which orders explicitly).
 - PostgreSQL renders `NULLS FIRST` / `NULLS LAST` only for a sort key that can be NULL (a nullable column, a column read through a reference path, or a column of an optional hierarchy level); on a key that cannot be NULL, plain `ASC` / `DESC` gives the same order and lets PostgreSQL use an index.
 - A `ThenBy` on a column that is already a sort key (with the same collation) is dropped: it cannot change the order, and SQL Server refuses a column repeated in `ORDER BY`. The first one stays, so `OrderBy(x => x.Qty).ThenByDescending(x => x.Qty)` sorts ascending.
-- Enums stored as text: `SpoEnumFormat.TextCamelCase` can be filtered only with `==` and `!=` and cannot be ordered, because its text order is not the value order. `SpoEnumFormat.TextPascalCase` (TY-03) orders by name, with the C collation on both providers, so `Tuesday` sorts after `Monday` and before `Wednesday` whatever the values are; it accepts every comparison. Integer enums (the default) keep their value order.
-- `byte[]` columns can be compared with `==` and `!=` (and `null`) on every provider, byte by byte (`QueryTests.BytesCompareByEqualityAndInequalityOnly`): a 32-byte hash lookup finds exactly its row, an empty array is a value and not null, and `!=` keeps the rows with null, as C# does. They cannot be ordered, ranged or searched with `Contains` (`SPO1013`), and a `decimal` column on SQLite unless the model stores decimals as `SpoDecimalFormat.ScaledInteger` (PostgreSQL always can). A `DateTimeOffset` column can be only with the `TextUtc` storage format (`SpoStorageFormats.DateTimeOffset`); with the default `TextRoundTrip` it cannot. A `DateTime` column can be ordered and filtered in both `SpoStorageFormats.DateTime` formats; with `TextUtc` the comparison is by instant. A `TextUtc` comparison is by instant, and a constant with sub-microsecond ticks makes the query fail. See [Not supported yet](#not-supported-yet).
+- Enums stored as text: `SpoEnumFormat.TextCamelCase` can be filtered only with `==` and `!=` and cannot be ordered, because its text order is not the value order. `SpoEnumFormat.TextPascalCase` (TY-03) orders by name, with the provider's ordinal/binary collation, so `Tuesday` sorts after `Monday` and before `Wednesday` whatever the values are; it accepts every comparison. Integer enums (the default) keep their value order.
+- `byte[]` columns can be compared with `==` and `!=` (and `null`) on every provider, byte by byte (`QueryTests.BytesCompareByEqualityAndInequalityOnly`): a 32-byte hash lookup finds exactly its row, an empty array is a value and not null, and `!=` keeps the rows with null, as C# does. They cannot be ordered, ranged or searched with `Contains` (`SPO1013`), and a `decimal` column on SQLite unless the model stores decimals as `SpoDecimalFormat.ScaledInteger` (PostgreSQL always can). On SQLite, a `DateTimeOffset` column is comparable only with the `TextUtc` storage format (`SpoStorageFormats.DateTimeOffset`); the default `TextRoundTrip` cannot be compared. PostgreSQL and SQL Server use native timestamp storage and compare the instant. A `DateTime` column can be ordered and filtered in both `SpoStorageFormats.DateTime` formats; with `TextUtc` the comparison is by instant. A `TextUtc` comparison is by instant, and a constant with sub-microsecond ticks makes the query fail. See [Not supported yet](#not-supported-yet).
 
 ## Skip and Take
 
@@ -494,7 +500,7 @@ Source: `AggregateTests`, which compares each result with LINQ-to-objects over t
 - `Min` and `Max` also work on `DateTime`, and on `DateTimeOffset` only with the `TextUtc` storage format.
 - `Sum` and `Average` also work on `decimal` where the column is queryable: `Average` is the exact sum divided by the count as a `decimal`, never floating point (`ScaledDecimalTests.AnAverageIsExactDecimalAndNeverFloatingPoint`).
 - **Limit on SQLite:** a `decimal` sum is the sum of the scaled integers in 64 bits, so its largest value is about 9.2 × 10^18 divided by 10^scale (about 92 000 000 000 000 000 at scale 2). Past that, `Sum`, `Average` (also when the mean itself would fit), their `GroupBy` forms and page totals throw `OverflowException`, never a wrong number. PostgreSQL and SQL Server sum wider and return the value (`ScaledDecimalTests.ASumPastTheScaledRangeOfSqliteIsAnOverflowAndNeverAWrongNumber`).
-- Refused with `SPO1013`: `decimal` columns on SQLite with the default `Text` format, `string` and `enum` columns (LINQ orders strings by culture, SQL by bytes), `bool`, ordering `byte[]` (equality is allowed), a `DateTimeOffset` with the default `TextRoundTrip` storage, a selector that converts the column (`x => (long)x.Qty`), and an aggregate after `Select`.
+- Refused with `SPO1013`: `decimal` columns on SQLite with the default `Text` format, `string` and `enum` columns (LINQ orders strings by culture, SQL by bytes), `bool`, ordering `byte[]` (equality is allowed), a SQLite `DateTimeOffset` with the default `TextRoundTrip` storage, a selector that converts the column (`x => (long)x.Qty`), and an aggregate after `Select`.
 - Known differences from LINQ, not covered by a test: an `int` `Sum` is checked against the column's type only at the end, so a sum that goes past `int.MaxValue` on the way and comes back inside it is accepted here and throws in LINQ. `Average` of large `long` values may differ in the last digits, because SQLite accumulates in floating point.
 - Like `Count`, an aggregate reads the database. An entity deleted in the ObjectSpace but not yet saved is still counted. Such rows should be left out; that gap is in `Count` and is not fixed by this change.
 
@@ -749,16 +755,16 @@ Two analyzer warnings help find slow patterns at build time (both are normal war
 
 Each of these fails with `SpoQueryNotSupportedException`, code `SPO1013` (see [error codes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md)):
 
-- Ordering `byte[]` columns, ranges and `Contains` over them (equality with `==` and `!=` is supported), and `decimal` columns on SQLite unless stored as `ScaledInteger`, and `DateTimeOffset` columns unless stored as `TextUtc`. Equality on the `decimal` and `DateTimeOffset` columns is rejected too.
+- Ordering `byte[]` columns, ranges and `Contains` over them (equality with `==` and `!=` is supported), and `decimal` columns on SQLite unless stored as `ScaledInteger`, and `DateTimeOffset` columns on SQLite unless stored as `TextUtc`. Equality on the `decimal` and `DateTimeOffset` columns is rejected too.
 - `Last`, `LastOrDefault`, `ElementAt` and `ElementAtOrDefault` without an explicit order. `Min` and `Max` require supported column types. See [Additional terminals](#additional-terminals) and [Aggregates](#aggregates).
 - `Select` with unsupported value expressions, and operators after `Select` outside the supported result and distinct forms (`ProjectionTests.RejectedShapesFailWithSpo1013`).
 - `Distinct` after `Skip` or `Take`, and every `GroupBy` shape not listed under [GroupBy](#groupby). Source: `ProjectionTests.RejectedShapesFailWithSpo1013`, `GroupByTests.EveryOtherShapeIsRefusedWithSpo1013`.
-- Collection predicates outside the [supported child conditions and totals](#conditions-over-children-any-all-and-count), and the reference paths listed under [Reference paths](#reference-paths); comparing the reference itself works, see [Comparing a reference](#comparing-a-reference). Left joins, more than one `Join`, and every join shape other than the one above. See [Join on keys](#join-on-keys).
+- Collection predicates outside the [supported child conditions and totals](#conditions-over-children-any-all-and-count), and the reference paths listed under [Reference paths](#reference-paths); comparing the reference itself works, see [Comparing a reference](#comparing-a-reference). Join shapes outside the supported inner and left joins and their chains (notably a `RightJoin` or a terminal operator between joins). See [Join on keys](#join-on-keys).
 - Column-to-column comparisons of different types or stored forms (`x.Qty == x.Rating` with `int` and `long`), and arithmetic and method calls outside the [supported scalar expressions](#arithmetic-projections-and-group-keys).
 
 ## Choosing LINQ, a view or raw SQL
 
 - Start with **LINQ** (`space.Query<T>()`): it is type-safe, portable across SQLite, PostgreSQL and SQL Server, and automatically applies tenant mode, company mode, soft delete, global filters, query filters and field access.
-- Use a **mapped view** (planned) once available for reusable read-only reporting shapes.
+- Use a **[mapped view](views.md)** (available since `0.1.0-alpha.5`) for reusable read-only reporting shapes.
 - Use **[raw SQL](raw-sql.md)** (`space.SqlQuery<T>`) when you need window functions, CTEs or database-specific SQL outside the LINQ subset. Raw SQL is an explicit trust boundary with its own rules and refusals.
 
