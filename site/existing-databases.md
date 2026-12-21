@@ -76,7 +76,7 @@ A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes noth
 | `KeyDiffers` | The primary key columns differ. |
 | `MissingIndex` | An index of the model does not exist under its name (`CheckOnly` and the migration modes; `SpoSchemaDifference.Index` names it). |
 | `IndexDiffers` | An index has other columns, another column order, another uniqueness or another condition. |
-| `ForeignKeyMissing` | Only in tenant mode (planned): no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
+| `ForeignKeyMissing` | Only in tenant or company mode, with `CheckOnly` and in the verification after a migration: no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
 | `GeneratedLinkTableHasExtraColumns` | A generated many-to-many link table contains more columns. Map the table as a link class. |
 | `ExtraColumn` | A column the model does not have, which is not allowed. |
 | `TypeRowMissing` | The existing hierarchy type table has no row for a model class. |
@@ -195,7 +195,7 @@ CREATE TABLE "media_items" ("id" BLOB NOT NULL, "created_at" INTEGER NOT NULL, "
 
 Put `[SpoDatabaseKey]` on a class with an `int` or `long` key, on the root
 when the class uses inheritance. SQLite accepts an existing rowid key. PostgreSQL accepts an identity, serial
-column or sequence default. The draft SQL Server path uses an identity column and validates it during
+column or sequence default. On main, ships with `0.1.0-alpha.7`: SQL Server uses an identity column and validates it during
 `CheckOnly`. SQL Server live conformance is checked in the provider gate. SQLite tenant mode
 refuses this mapping (SPO1492). See [generated-key migrations](migrations.md#generated-key-migrations).
 

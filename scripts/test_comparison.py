@@ -42,8 +42,20 @@ class FeatureComparisonTests(unittest.TestCase):
                 status = self.features["providers"][fkey.removeprefix("provider:")]
             else:
                 status = self.features["features"][fkey]
-            expected = "yes" if status in ("tested", "provider-verified", "release-ready") else "no"
+            if status in ("tested", "provider-verified", "release-ready"):
+                expected = "yes"
+            elif status in ("implemented", "experimental"):
+                expected = "partly"
+            else:
+                expected = "no"
             self.assertEqual(expected, row["cells"]["frankenspo"]["value"], msg=f"Mismatch on {fkey}")
+
+    def test_experimental_provider_needs_a_scope_note(self) -> None:
+        data = copy.deepcopy(self.comparison)
+        row = next(r for r in data["rows"] if r["frankenspo_feature_key"] == "provider:sqlserver")
+        row["cells"]["frankenspo"]["note"] = ""
+        problems = validate_repository.check_feature_comparison(data, self.features)
+        self.assertTrue(any("'partly' cell requires a note" in p for p in problems), msg=str(problems))
 
     def test_validator_rejects_missing_link_on_no_and_partly_and_yes(self) -> None:
         for bad_value in ("yes", "partly", "no", "not applicable"):

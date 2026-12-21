@@ -41,7 +41,7 @@ definition, so two layers of one definition always describe the same tables. A l
 ## The statement cache
 
 Each data layer keeps one statement cache. It holds the SQL text of **`GetObjectByKey`** on the typed row path (an entity read through its
-generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. This includes reference paths, keyed include loads, offset pages with a total count, and server-mode pages. It is automatic, bounded, and
+generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. On main, ships with `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, and server-mode pages. It is automatic, bounded, and
 safe by construction ([Speed](performance.md#what-is-cached-and-why-a-hit-cannot-be-wrong)):
 
 - **Cached plans hold structure.** The translation key covers the operation, entity, dialect and scope modes. The renderer checks the
@@ -77,8 +77,7 @@ tries again.
 
 ## Who migrates, and when
 
-Migrating is an explicit step that the application runs at install, at upgrade, or as its own command. It never happens at ordinary
-startup:
+Migrating is an explicit step that the application runs at install, at upgrade, or as its own command. Configure ordinary startup with `RequireCurrent` so it checks the schema without applying migrations:
 
 ```csharp
 var status = await factory.GetMigrationStatusAsync();   // read only: creates, stamps and migrates nothing
@@ -149,7 +148,7 @@ databases.
 
 - **Generic host** (`Frelis.SPO.Hosting`): `services.AddSpo(...)` registers the factory as a singleton, the default layer's
   `ISpoObjectSpace` as a scoped service, and each named layer's ObjectSpace under its name as a key
-  (`[FromKeyedServices("archive")]`). A hosted service activates every layer when the host starts, so a wrong or old schema makes
+  (`[FromKeyedServices("archive")]`). A hosted service activates every non-resolved layer when the host starts, so a wrong or old schema makes
   `Host.StartAsync` throw. With an `ILoggerFactory` in the container, the trace writes to the logger `Frelis.SPO`. See
   [Configuration](configuration.md).
 - **A plain service collection, no host**: the same `AddSpo` calls work. Nothing activates the layers for you, so call

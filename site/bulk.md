@@ -21,7 +21,8 @@ int removed = await space.Query<LogLine>()
 ```
 
 - Runs immediately — inside an open `ExecuteInTransaction` block behind a savepoint, or in its own transaction otherwise — never deferred to `CommitChanges`.
-- **Tracked objects are not refreshed:** if the ObjectSpace already holds an object whose row was modified by `ExecuteUpdate`, its next `CommitChanges` fails with `SpoConcurrencyException` because the database `Version` was incremented.
+- **Tracked objects are not refreshed:** a versioned bulk update moves the row version, so a later version-checked write from a stale tracked object fails with `SpoConcurrencyException`. An update of only `[SpoNotVersioned]` fields does not move the version, and a class without versioning has no such guard. Reload the affected tracked rows to read the new values. Source: `NotVersionedTests.ABulkUpdateOfOnlySuchFieldsRaisesNoVersionAndAnyOtherFieldDoes`.
+- **Known alpha.6 numeric predicate issue:** read the [querying warning](querying.md#where-operators) before using promoted numeric constants or narrowing casts in a bulk condition.
 - **Query shapes:** `Where`, `IncludeDeleted`, `OnlyDeleted` and `IgnoreFilter`; any other operator (`OrderBy`, `Skip`, `Take`, `Select`, `Join`, `GroupBy`, `Include`) fails with `SPO1013`.
 - **Set values (`SpoSetBuilder<T>`):** constants, captured values, fields of the same row, `+`, `-`, `*` on integers, `??`, and references (`Set(x => x.Customer, customer)` or `null`).
 - **Soft delete:** `ExecuteDelete` on a soft-delete class marks `IsDeleted = true`, stamps `DeletedAt`/`DeletedBy` and increments `Version`. On a hard-delete class it deletes many-to-many link rows first and then the entity rows.

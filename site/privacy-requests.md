@@ -7,7 +7,7 @@ Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
 
 Frelis SPO **supports personal-data requests**: inventorying declared fields, managing append-only retention policies per company, exporting a person's data as one consistent snapshot, permanently erasing non-retained personal data while keeping rows and foreign keys, restricting and lifting processing in the commit pipeline, and finding and explicitly erasing expired fields. The legal assessment, retention periods, and request workflows belong to the operator and the application.
 
-Every helper below requires a **system ObjectSpace** scoped to a single tenant and all companies (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`). With a normal local ObjectSpace the operation is refused with `SPO1421`. A middle-tier ObjectSpace refuses subject export with `SPO1216`.
+Every helper below requires a **system ObjectSpace** scoped to a single tenant and all companies (`CreateSystemObjectSpace(reason, SpoTenantScope.ForTenant(tenantId))`). With a normal local ObjectSpace the operation is refused with `SPO1421`. A middle-tier ObjectSpace refuses these personal-data administration operations with `SPO1216`.
 
 ## Describing fields and the inventory
 
@@ -60,7 +60,7 @@ Subject P (the person's own row)
 
 ## Export (access and portability)
 
-`sys.PersonalData.ExportSubjectAsync<T>(key, options)` / `ExportSubject<T>(key, options)` reads the subject set in **one snapshot transaction** (`RepeatableRead` on PostgreSQL, one read transaction on SQLite; refused inside an open transaction with `SPO1476`, missing subject `SPO1474`, row limit `SPO1475`).
+`sys.PersonalData.ExportSubjectAsync<T>(key, options)` / `ExportSubject<T>(key, options)` reads the subject set in **one snapshot transaction** (`RepeatableRead` on PostgreSQL, snapshot isolation on SQL Server, one read transaction on SQLite; refused inside an open transaction with `SPO1476`, missing subject `SPO1474`, row limit `SPO1475`).
 
 - Ignores global query filters and soft delete (stored = exported); tenant and company scopes always apply.
 - Excludes `[SpoPrivacy]` (confidential), `[SpoExportExclude]` / `ExportExclude = true`, and fields denied for `SpoOperation.Read` by `ISpoFieldAccess`. No tenant or company ids appear in the JSON. A subject class derived from `SpoUser` does not export its internal security stamp.

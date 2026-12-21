@@ -66,7 +66,7 @@ After the database committed. They observe: the data is stored and nothing a han
 
 - `CommitFailed`: the exception and the `Phase` it happened in (`Preparing`, `Saving`, `Server`, `Writing`). It is raised for every failure, the uncertain commit included ([Transactions and concurrency](transactions.md)).
 - `CommitCancelled`: the phase in which the cancellation was seen. It is never raised after the database committed ([Cancellation](objectspace.md#cancellation)).
-- After either, nothing was written and every object keeps its changes.
+- After a cancellation or a failure with a confirmed rollback, no changes were saved and the pending edits remain. For an uncertain commit (`SPO1014`), the outcome is unknown: `CommitFailed` runs before the ObjectSpace is discarded. An exception in an after-commit handler is reported as `SpoAfterCommitException` (`SPO1087`) after the data is saved. Source: `CommitEventTests.AnUncertainCommitRaisesCommitFailedOnceBeforeTheObjectSpaceIsDiscarded`.
 
 ## Changes and state
 

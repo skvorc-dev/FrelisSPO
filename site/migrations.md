@@ -37,6 +37,8 @@ that baseline. [Mapping and running alongside an older client](existing-database
 
 ## Export a pending migration script
 
+On main, ships with `0.1.0-alpha.7`.
+
 An administrator can generate SQL for a default or named SQLite, PostgreSQL, or SQL Server data layer. The factory
 reads the schema and migration history without activating the data layer or applying changes.
 

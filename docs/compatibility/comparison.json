@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-11-28",
+  "updated_on": "2026-12-21",
   "products": [
     {
       "id": "frankenspo",
@@ -1780,10 +1780,10 @@
       "frankenspo_feature_key": "provider:sqlite",
       "cells": {
         "frankenspo": {
-          "value": "no",
+          "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22",
-          "note": "Status in features.json: implemented (not yet marked provider-verified)"
+          "checked_on": "2026-12-21",
+          "note": "Implemented provider since alpha.1; shared conformance tests run on SQLite. Manifest status: implemented."
         },
         "efcore": {
           "value": "not verified",
@@ -1833,10 +1833,10 @@
       "frankenspo_feature_key": "provider:postgresql",
       "cells": {
         "frankenspo": {
-          "value": "no",
+          "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22",
-          "note": "Status in features.json: implemented (not yet marked provider-verified)"
+          "checked_on": "2026-12-21",
+          "note": "Implemented provider since alpha.1; shared conformance tests run on PostgreSQL in the provider gate. Manifest status: implemented."
         },
         "efcore": {
           "value": "not verified",
@@ -1886,10 +1886,10 @@
       "frankenspo_feature_key": "provider:sqlserver",
       "cells": {
         "frankenspo": {
-          "value": "no",
+          "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22",
-          "note": "Planned"
+          "checked_on": "2026-12-21",
+          "note": "Experimental provider since alpha.6; shared conformance tests run on SQL Server 2022 in the gate. See the SQL Server guide for limits."
         },
         "efcore": {
           "value": "not verified",

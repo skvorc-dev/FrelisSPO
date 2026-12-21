@@ -9,7 +9,7 @@ The `Committing` event of an ObjectSpace is raised when a commit starts, before 
 object the commit will write and may create more objects in the same ObjectSpace. They are written by the same commit, so an audit
 row commits or rolls back together with the change it describes.
 
-**Experimental.** The events may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). The behaviour below is covered by `CommitEventIntentTests`, which runs on SQLite and PostgreSQL. All events are described on the [Events](events.md) page.
+**Experimental.** The events may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). The event behavior below is covered by `CommitEventIntentTests`, with conformance wrappers on SQLite, PostgreSQL and SQL Server. All events are described on the [Events](events.md) page.
 
 ```csharp
 [SpoEntity("8c2f4a6e-1b3d-4e5f-9a7b-2c4e6f8a0b31")]
@@ -23,20 +23,39 @@ public partial class AuditRow : SPOBaseObject
 public static class Audit
 {
     // Call it where the application opens an ObjectSpace: events belong to one ObjectSpace, not to the model.
-    public static void Attach(ISpoObjectSpace space) => space.Committing += (sender, e) =>
+    public static void Attach(ISpoObjectSpace space)
     {
-        var own = (ISpoObjectSpace)sender!;
-        foreach (var obj in e.Pending)
+        var staged = new Dictionary<SPOLiteObject, AuditRow>(ReferenceEqualityComparer.Instance);
+        space.Committing += (sender, e) =>
         {
-            // The audit rows of an earlier, failed attempt are still pending: do not audit them, or their subjects, again.
-            if (obj is AuditRow || e.Pending.OfType<AuditRow>().Any(row => row.Subject == obj.GetType().Name))
-                continue;
-            var row = own.CreateObject<AuditRow>();
-            row.Subject = obj.GetType().Name;
-            row.Action = own.IsNewObject(obj) ? "Insert" : own.IsObjectToDelete(obj) ? "Delete" : "Update";
-            row.Who = own.Context.UserId ?? "system";
-        }
-    };
+            var own = (ISpoObjectSpace)sender!;
+            // A subject may have been discarded or saved since a previous attempt.
+            foreach (var pair in staged.ToArray())
+            {
+                if (e.Pending.Contains(pair.Key))
+                    continue;
+                if (e.Pending.Contains(pair.Value))
+                    own.Delete(pair.Value);
+                staged.Remove(pair.Key);
+            }
+            foreach (var obj in e.Pending)
+            {
+                if (obj is AuditRow)
+                    continue;
+                // Reuse only the row for this exact pending object after a failed attempt.
+                if (!staged.TryGetValue(obj, out var row) || !e.Pending.Contains(row))
+                {
+                    row = own.CreateObject<AuditRow>();
+                    staged[obj] = row;
+                }
+                row.Subject = obj.GetType().Name;
+                row.Action = own.IsNewObject(obj) ? "Insert" : own.IsObjectToDelete(obj) ? "Delete" : "Update";
+                row.Who = own.Context.UserId ?? "system";
+            }
+        };
+        space.Committed += (_, _) => staged.Clear();
+        space.RolledBack += (_, _) => staged.Clear();
+    }
 }
 
 using var space = model.OpenObjectSpace(connectionString, SpoExecutionContext.Create(b => b.UserId = "alice"));
@@ -63,4 +82,4 @@ What to know:
 - A commit with nothing pending still raises `Committing`, with an empty `Pending`.
 - [Bulk statements](bulk.md) (`ExecuteUpdate`, `ExecuteDelete`) and [raw SQL writes](raw-sql.md#raw-sql-writes-executesql--executesqlasync) (`ExecuteSql`) run outside `CommitChanges` and do not raise `Committing` or `ObjectSaving`. Bulk calls stamp `ModifiedAt`/`ModifiedBy` or `DeletedAt`/`DeletedBy`, enforce `BulkAuditRowLimit` (`SPO1178`), and raise `ISpoObjectSpace.BulkExecuted` with the affected row count.
 
-This example has no audit levels, no who-changed-what reports, no entries for bulk and raw writes, and no retention. For those use the built-in [audit trail](audit.md). For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).
+This example records pending intent when `Committing` runs. It labels an object by its class name and uses its instance to distinguish pending log rows. Later hooks and handlers can change the final write set. This example has no audit levels, no who-changed-what reports, no entries for bulk and raw writes, and no retention. For those use the built-in [audit trail](audit.md). For gating audit and privacy reads through `ISpoAuditAccess` (`audit.read`, `privacy.read`), see [Security](security.md).

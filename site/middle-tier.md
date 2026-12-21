@@ -13,8 +13,8 @@ query surface; the repository's tests keep it complete.
 
 ## Shape of an application
 
-- **One model assembly.** The business objects (and the one `ISpoModule` that lists them) live in one project that both the server and every client reference. The sample's `SpoExample.Module` is that project; there are no per-module model projects.
-- **The client uses a remote ObjectSpace.** It works with the same classes and the same API as against a local database: `CreateObject`, `Query`, `CommitChanges`. A client builds its model from the same module and sends the model's fingerprint with every request, so a client built from another model is refused.
+- **Shared model assemblies.** The server and every client reference the business objects and register the same model modules. The sample uses one shared project, `SpoExample.Module`. Applications can register more than one `ISpoModule`.
+- **The client uses a remote ObjectSpace.** It works with the same classes and the same API as against a local database: `CreateObject`, `Query`, `CommitChanges`. A client builds its model from the same modules and sends the model's fingerprint with every request. A mismatch is refused. On main, the fingerprint includes additional storage and wire details and ships with `0.1.0-alpha.7`: update the client and server together.
 - **There is no DTO layer.** The business objects are the contract; nothing maps them to a second set of types and back. A `Select` projection is only an optional read-only shape for speed.
 - **Named server actions are the exception.** Use one only for what a remote ObjectSpace refuses (see the [member reference](#member-reference)) or what must run on the server; its arguments and result are the only extra types an application writes (`MarkPaidArgs` and `MarkPaidResult` in the sample).
 
@@ -48,8 +48,8 @@ app.Run();
 
 - **A cursor key is required** outside the Development environment; without one the server refuses to start (`SPO1229`).
 - **Nothing is reachable by default.** A class that is not exposed is refused, and so is a caller for whom `MapIdentity` returns null.
-- **With built-in security** `MapIdentity` also returns the user's security stamp; see [the values the server sets](#values-the-server-sets).
-- Serve it over HTTPS. A client refuses plain `http` unless `AllowInsecureHttp` is set, which is for `localhost` only.
+- **With built-in security** on main (ships with `0.1.0-alpha.7`), `MapIdentity` also returns the user's security stamp; see [the values the server sets](#values-the-server-sets).
+- Serve it over HTTPS. A client refuses plain `http` unless `AllowInsecureHttp` is set, which is intended only for local testing. The option permits HTTP to any host, so leave it off in production.
 
 ## Set up the client
 
@@ -127,8 +127,8 @@ A remote client's user interface can ask the server what the signed-in user may 
 ```csharp
 var perms = await factory.GetPermissionsAsync([companyId], ct);
 var invoicePerms = perms.For<Invoice>();
-bool canCreate = invoicePerms?.Create != SpoPermissionGrant.Denied;
-bool canDelete = invoicePerms?.Delete != SpoPermissionGrant.Denied;
+bool canCreate = invoicePerms is not null && invoicePerms.Create != SpoPermissionGrant.Denied;
+bool canDelete = invoicePerms is not null && invoicePerms.Delete != SpoPermissionGrant.Denied;
 bool canPost   = perms.HasOperation("invoices.post");
 bool showCost  = invoicePerms?.CanReadField(nameof(Invoice.UnitCost)) ?? false;
 ```
@@ -141,12 +141,12 @@ answers from the same compiled permission set as every request:
 - **Named operations**: the named operations the caller holds in the current company (`HasOperation`).
 - **Nothing else**: unexposed classes, other users' data, role names and rule criteria never appear in the answer. With security enabled on the served model, the route refuses any context not sealed by the security service (`SPO1295`).
 
-**Hint only, never a security boundary.** A criteria rule answers `SpoPermissionGrant.SomeRows` because the client cannot evaluate server-side
+`For<T>()` returns null for an unexposed class. Treat a missing entry as denied. **Hint only, never a security boundary.** A criteria rule answers `SpoPermissionGrant.SomeRows` because the client cannot evaluate server-side
 criteria. The server still enforces every rule, row and field on every read, commit and server action regardless of what the UI displays.
 
 **Caching and refresh.** The scoped factory caches the snapshot per token and company selection. Every middle-tier response carries the
 tenant's `Spo-Security-Version` header when security is active; whenever any call returns a newer version, or when the caller switches company
-or token (or receives `401`/`403`), the client drops the cached snapshot so the next `GetPermissionsAsync` fetches a fresh one.
+or token (or receives `401`/`403`), the client drops the cached snapshot so the next `GetPermissionsAsync` fetches a fresh one. On main, a status-only commit receipt also drops the permission snapshot and session items (ships with `0.1.0-alpha.7`).
 
 ## Application items on the context
 
@@ -233,10 +233,10 @@ ObjectSpace of the server.
 - **Bulk statements and SQL:** `ExecuteUpdate`, `ExecuteDelete`, `SqlQuery`, `ExecuteSql` and `ToSqlString`. No SQL text crosses the wire.
 - **Server rules a client may not bypass:** `Purge`, `IgnoreFilter` and `WithoutHooks`.
 - **Number administration:** `SetNextNumber`, `CheckNumbers` and `AcceptSuppliedNumbers`.
-- **Query shapes other than member paths:** `Join`, `GroupJoin`, `GroupBy`, `SelectMany` and `Distinct`. A `Select` of member paths, `Count`,
-  `Any` and the aggregates work; a grouped result needs a server action.
+- **Unsupported query shapes:** `Join`, `GroupJoin`, `GroupBy`, `SelectMany` and `Distinct`. A `Select` of member paths, supported computed values and whole complex value types works, as do `Count`, `Any` and the supported aggregates; a grouped result needs a server action.
 - **A filter that reads a context value:** the server fills those values from the caller's identity, so a client never sends one.
-- **Copying a file:** `CopyAsync`. Taking content in and reading it work ([files](files.md)).
+- **Copying a file:** `CopyAsync`. Taking content in, reading it with `OpenReadAsync` and verifying it with `VerifyAsync` work ([files](files.md)).
+- **Personal data administration:** subject export, erasure, restriction, retention and key administration use a local ObjectSpace on the server.
 - **The totals form of `ToPage`:** `ToPage` without totals works; ask `Count` or an aggregate separately.
 - **On the client factory:** `CreateSystemObjectSpace`, a named data layer, and a context of your own in `SpoObjectSpaceOptions.Context`.
 
@@ -250,7 +250,7 @@ Not sent yet, and refused the same way:
 
 ### Limits of a query
 
-- Built-in scalar functions on stored fields work in filters and sorts over the wire. The server validates the field and the function, then computes the result in SQL. Computed sorts support offset paging. [Built-in scalar functions](querying.md#built-in-scalar-functions)
+- Built-in scalar functions on stored fields and supported arithmetic work in filters, sorts and projections over the wire. The server validates the field and the function, then computes the result in SQL. Computed sorts support offset paging. [Built-in scalar functions](querying.md#built-in-scalar-functions)
 - **Substring search** is opt-in per entity (`SPO1220`), as described above.
 - **One row budget per answer:** an answer holds at most `MaxPageSize` rows (1000 by default), the rows of its loads and includes counted with
   the query's own. Past it the request fails with `SPO1210`, never with a shorter list; a `Take` above `MaxPageSize + 1` is `SPO1210` too, where a
@@ -261,17 +261,17 @@ Not sent yet, and refused the same way:
 
 ### Values the server sets
 
-- A client never sets a value the server owns: a generated key, a sequential number and its frozen series fields, audit times and "by" columns,
+- A client never sets a value the server owns: a database-generated key, a sequential number and its frozen series fields, audit times and "by" columns,
   the version, the soft-delete flag, tenant and company. The server sets them during the commit and they are in your objects when
   `CommitChanges` returns; a value your code put there is refused (`SPO1218`).
 - With `KeepSuppliedAuditTimes`, an audit time or "by" value your code set is refused on the client (`SPO1218`) instead of being kept. An import
   that keeps its audit values runs on the server.
-- The "by" columns always hold the caller's user id, because every request has an authenticated user; locally they can be NULL.
+- The text "by" columns hold the authenticated caller's user ID. In built-in security mode the model also stores the user's Guid in its actor ID columns. Locally the actor can be absent.
 - A field the caller may not write is refused whenever a change carries it, whatever its value, as `SpoAccessDeniedException`
   (`spo.field-not-granted`), as a local commit does. A field the server sets stays `SPO1218`.
 - A reference to a row of another class of a hierarchy is `SPO1191` only for a caller who may read that class; for any other the reference
   loads empty, as for a key no row holds, so the error never tells that a row exists.
-- A failed remote commit changes nothing on your objects: a number or version the server set during it never reaches them.
+- When a remote commit fails, server-generated values from that failed transaction do not reach your objects. Your pending edits, including edits from client hooks, remain available.
 
 ### Hooks and the execution context
 
@@ -287,10 +287,10 @@ Not sent yet, and refused the same way:
 - **The context comes from the server.** `Context` is built from the caller's identity: user, roles, the tenant in tenant mode and the companies
   in company mode. Your own context instance and its items do not travel, and the context always has a user. Items your hooks need are added on
   the server: see [Application items on the context](#application-items-on-the-context).
-- **In built-in security mode the identity carries the security stamp.** `SpoRemoteIdentity.SecurityStamp` is required and must equal the
+- **In built-in security mode on main the identity carries the security stamp (ships with `0.1.0-alpha.7`).** `SpoRemoteIdentity.SecurityStamp` is required and must equal the
   user's current stamp, as sign-in returned it; the host writes the stamp of the sealed context into its token when it issues it after sign-in, and `MapIdentity` copies it back from the token. A missing stamp, or one from before a stamp rotation
   (password change, sign-out everywhere, a role change), is refused with `SPO1207`. The one exception is the status-only outcome read of a locked user, which does not check the stamp (a lock
-  rotates it). External mode ignores it. See [Security](security.md#middle-tier).
+  rotates it). External mode ignores it. In alpha.6 the middle tier validates the stored user and assignments but does not check the stamp supplied with the identity. See [Security](security.md#middle-tier).
 - **The server builds a new ObjectSpace for each request**, so query filters and field access are asked again on every request, not once per
   client ObjectSpace.
 
@@ -364,7 +364,7 @@ Every member of `ISpoObjectSpace` and of the query surface, and what a remote cl
 | `CancellationToken` | local |  |
 | `Cancel` | local |  |
 | `CreateObject` | local |  |
-| `Clone` | local | Copies the object graph into the client ObjectSpace. Reads use the existing read operations and persistence uses the normal commit. File and image content is excluded. |
+| `Clone` | local | Copies the object graph into the client ObjectSpace. Reads use the existing read operations and persistence uses the normal commit. Stored file and image content is read and uploaded as an independent copy. Attachment collections require explicit copying. |
 | `CloneAsync` | local | The asynchronous form uses the same reads and commit behavior. |
 | `CreateNestedObjectSpace` | local | A child lives on the client only: it copies the parent's objects and reads through the parent's seam; its commit merges into the parent and sends nothing, and only the root commits to the server. |
 | `Parent` | local |  |
@@ -374,7 +374,7 @@ Every member of `ISpoObjectSpace` and of the query surface, and what a remote cl
 | `Delete` | local |  |
 | `Restore` | local |  |
 | `Rollback` | local |  |
-| `Files` | refused | File maintenance runs where the files and the database are: on the server. Reading and uploading file content work remotely ([files](files.md)). |
+| `Files` | refused | File maintenance runs where the files and the database are: on the server. Reading, uploading and verifying file content work remotely ([files](files.md)). |
 | `Discard` | local |  |
 | `ModifiedObjects` | local |  |
 | `IsModified` | local |  |
@@ -386,7 +386,7 @@ Every member of `ISpoObjectSpace` and of the query surface, and what a remote cl
 | `IsGranted` | local |  |
 | `IsDelayedLoaded` | local | always true on a client in this build: a delayed value is not carried yet, see `LoadDelayed` |
 | `IsErased` | local | always false on a client in this build: the server sends an erased value as empty, and the flag does not travel yet |
-| `PersonalData` | local | the member exists on a client, but erasing a subject is refused there: it needs a system ObjectSpace on the server that holds the keys |
+| `PersonalData` | local | the accessor exists, but export, erasure, restriction, retention and key administration are refused remotely; run them on the server |
 | `GetTenantOf` | local |  |
 | `GetCompanyOf` | local | after a commit the company of a saved insert is kept; a saved row's company is read once |
 | `SetCompanyOf` | local |  |
@@ -436,7 +436,7 @@ Every member of `ISpoObjectSpace` and of the query surface, and what a remote cl
 | `Load` | read |  |
 | `LoadAsync` | read |  |
 | `Where` | read |  |
-| `Select` | read |  |
+| `Select` | read | member paths, supported computed values and whole complex value types |
 | `OrderBy` | read |  |
 | `OrderByDescending` | read |  |
 | `ThenBy` | read |  |
@@ -473,7 +473,7 @@ Every member of `ISpoObjectSpace` and of the query surface, and what a remote cl
 | `Average` | read |  |
 | `AverageAsync` | read |  |
 | `ToPage` | read | the totals form is refused (`SPO1216`) |
-| `ToPageAsync` | read |  |
+| `ToPageAsync` | read | the totals form is refused (`SPO1216`) |
 | `ToPageAfter` | read |  |
 | `ToPageAfterAsync` | read |  |
 | `ToLookupList` | read |  |

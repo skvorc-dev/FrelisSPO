@@ -100,13 +100,13 @@ While Frelis SPO provides portable semantics across both providers, the followin
 
 ### 1. Ordinal text collation via COLLATE "C"
 
-In C# and LINQ-to-objects, string comparison and sorting follow ordinal byte order (`StringComparer.Ordinal`). PostgreSQL databases default to locale-aware collations (such as `en_US.UTF-8` or `POSIX`), which sort letters differently from C# (e.g. ignoring case or punctuation differences in certain orders).
+PostgreSQL databases can use locale-aware collations, which sort letters differently from an ordinal comparer. In .NET, `StringComparer.Ordinal` compares UTF-16 code units, whereas the PostgreSQL `C` collation compares stored bytes. Without an explicit comparer, LINQ-to-objects string ordering uses the current culture.
 
-To guarantee portable query semantics across providers:
+For case-sensitive binary ordering of columns without a declared collation:
 - DDL creates collatable text columns with `COLLATE "C"`: `"name" text COLLATE "C" NOT NULL`.
 - `ORDER BY` queries explicitly append `COLLATE "C"` to collatable text keys: `"name" COLLATE "C" ASC NULLS FIRST`.
 
-Because `COLLATE "C"` is rendered in the query itself, ordinal sorting is preserved even when opening an existing application table created without explicit collation:
+Because `COLLATE "C"` is rendered in the query itself, binary ordering is preserved even when opening an existing application table created without an explicit collation:
 
 ```csharp
 // Table was created by the application with default database collation:
@@ -114,15 +114,15 @@ Because `COLLATE "C"` is rendered in the query itself, ordinal sorting is preser
 using var space = model.OpenObjectSpace();
 
 // The query renders: ORDER BY "Code" COLLATE "C" ASC NULLS FIRST
-// Results match LINQ-to-objects StringComparer.Ordinal ("a", "B", "b", "Z")
+// For these ASCII values, the order is "B", "Z", "a", "b", as with StringComparer.Ordinal.
 var ordered = space.Query<Shipment>().OrderBy(s => s.Code).Select(s => s.Code).ToList();
 ```
 
-Source: `PostgreSqlCheckOnlyCollationTests.OrderByOnCheckOnlyTableWithoutCollateMatchesLinqOrdinalOrder`.
+Source: `PostgreSqlCheckOnlyCollationTests.OrderByOnCheckOnlyTableWithoutCollateMatchesLinqOrdinalOrder`. Binary UTF-8 order can differ from .NET UTF-16 ordinal order for supplementary characters: U+E000 precedes U+10000 in UTF-8, while .NET ordinal orders U+10000 first. For language-sensitive order, use a declared [collation](text-comparison.md).
 
 ### 2. Queryable decimal and timestamptz
 
-On SQLite, `decimal` is stored as TEXT and `DateTimeOffset` is stored as round-trip text strings. Because SQLite cannot accurately compare numbers or time offsets in text format, filtering or sorting on those types raises `SpoQueryNotSupportedException` (`SPO1013`).
+By default on SQLite, `decimal` is stored as TEXT and `DateTimeOffset` is stored as round-trip text. Filtering or sorting on those default storage forms raises `SpoQueryNotSupportedException` (`SPO1013`). SQLite also supports queryable scaled-integer decimals and UTC text offsets when configured, as described in [storage formats](existing-databases.md#storage-formats).
 
 On PostgreSQL:
 - `decimal` is mapped to native `numeric`, which normalizes scale and precision.

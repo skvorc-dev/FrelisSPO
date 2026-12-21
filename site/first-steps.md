@@ -1,13 +1,15 @@
 # First steps
 
 A small, complete program: two classes, one factory, and the everyday calls of an ObjectSpace. It runs on SQLite with no
-setup; the same code runs on PostgreSQL or SQL Server with another `Use…` call.
+setup. PostgreSQL uses another provider configuration. For SQL Server, also declare a supported `[SpoPrecision]` on both decimal properties, for example `[SpoPrecision(19, 2)]`, and use the database settings in the [SQL Server guide](sql-server.md).
 
 > **In development.** There is no NuGet package yet: reference the projects from a clone of the
 > [repository](https://github.com/skvorc-dev/FrelisSPO) (`src/Frelis.SPO.Core`, `src/Frelis.SPO.Provider.SQLite`, and
 > `src/Frelis.SPO.Generators` as an analyzer), as [`samples/SpoExample.Console`](https://github.com/skvorc-dev/FrelisSPO/tree/main/samples/SpoExample.Console) does.
 
 ## Start with a template
+
+The templates are on main, ship with `0.1.0-alpha.7`.
 
 Build and pack `Frelis.SPO.Templates` from the repository with the matching Core, Abstractions and SQLite packages.
 Install the local template package and make the library packages available on a local NuGet feed. The same build and feed

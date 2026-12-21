@@ -65,7 +65,7 @@ Experimental.
 - **A delayed protected field** (`[SpoDelayed, SpoGdpr]` or `[SpoDelayed, SpoPrivacy]`) is left out of the default select like any delayed column. The first read loads it with one keyed statement and opens it with the key of its data subject; the plain value never reaches the trace. If the subject's key was destroyed the property reads as empty and `space.IsErased(obj, nameof(...))` is true, as for any protected field; the stored bytes are never returned.
 - **A delayed searchable field** (`Searchable = true`) is found through its hidden hash column without loading the value: `Where(p => p.Email == x)` does not load `Email`. A write without a read changes the ciphertext and the hash together.
 - **In a nested ObjectSpace** a not-loaded protected slot is copied as not loaded and the child loads and opens it itself; a slot the parent already loaded is copied loaded. After `Rollback` a written slot is not loaded again, not null.
-- **`[SpoDelayed]` on a field of a `[SpoBaseClass]` class is not supported yet**: the field is stored and read like an ordinary column (it is not left out of the select).
+- **`[SpoDelayed]` on a property of a `[SpoBaseClass]` is refused** at build time (`SPO0181`). Move the property to the persistent class or remove the attribute. Source: `DelayedDiagnosticTests.DelayedOnBaseClassPropertyIsAnError`.
 
 Source: `DelayedProtectedTests` (Tests.Conformance, run on SQLite; the PostgreSQL and SQL Server wrappers run in the test gate).
 
