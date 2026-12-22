@@ -4,9 +4,9 @@
     "net10.0": {
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.AspNetCore.TestHost": {
         "type": "Direct",
@@ -128,44 +128,44 @@
       "frelis.spo.abstractions": {
         "type": "Project"
       },
+      "Frelis.SPO.Conformance": {
+        "type": "Project",
+        "dependencies": {
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "xunit": "[2.9.3, )"
+        }
+      },
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )"
         }
       },
       "frelis.spo.middletier": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
-          "Frelis.SPO.Hosting": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Hosting": "[0.1.0-alpha.7, )"
         }
       },
       "frelis.spo.middletier.client": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )"
         }
       },
       "frelis.spo.security": {
         "type": "Project",
         "dependencies": {
           "Fido2": "[4.3.3, )",
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
           "NSec.Cryptography": "[26.4.0, )"
-        }
-      },
-      "frelis.spo.tests.conformance": {
-        "type": "Project",
-        "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
-          "xunit": "[2.9.3, )"
         }
       },
       "Fido2": {

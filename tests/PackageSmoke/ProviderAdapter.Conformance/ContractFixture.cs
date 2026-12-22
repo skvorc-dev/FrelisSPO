@@ -1,50 +1,86 @@
+using System.Globalization;
 using Frelis.SPO.Abstractions.Providers;
-using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Tests.Conformance;
+using Microsoft.Data.Sqlite;
 using Xunit;
-using SqliteDatabase = Frelis.SPO.Tests.SQLite.SqliteDatabase;
+using static Frelis.SPO.Abstractions.Providers.SpoCapability;
 
 namespace ProviderAdapter.Conformance;
 
-public sealed class ContractObjectSpaceTests(ContractFixture fixture) : ObjectSpaceTests(fixture), IClassFixture<ContractFixture>;
+public sealed class ContractObjectSpaceTests(ContractFixture fixture)
+    : ObjectSpaceTests(fixture), IClassFixture<ContractFixture>, IClassFixture<AuxiliaryFixture>;
+
+public sealed class AuxiliaryFixture;
 
 public sealed class ContractQueryTests(ContractFixture fixture) : QueryTests(fixture), IClassFixture<ContractFixture>
 {
     protected override bool HasNativeDecimalAndOffset => false;
 }
 
+[ConformanceProviderCapabilities(AtomicSaveChanges, Savepoints)]
 public sealed class ContractFixture : ProviderFixture
 {
     public override ProviderDatabase CreateDatabase() => new ContractDatabase();
 
     private sealed class ContractDatabase : ProviderDatabase
     {
-        private readonly SqliteDatabase raw = new();
+        private readonly string path = Path.Combine(Path.GetTempPath(), $"spo-provider-conformance-{Guid.NewGuid():N}.db");
 
-        public override string ConnectionString => raw.ConnectionString;
+        public override string ConnectionString => new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
         public override ISpoProvider CreateProvider() => new ContractProvider();
-        public override void Execute(string sql) => raw.Execute(sql);
-        public override object? Scalar(string sql) => raw.Scalar(sql);
-        public override IReadOnlyList<IReadOnlyList<object?>> Rows(string sql) => raw.Rows(sql);
-        public override string QueryPlan(string sql) => raw.QueryPlan(sql);
-        public override string GuidLiteral(Guid id) => raw.GuidLiteral(id);
-        public override Guid ToGuid(object stored) => raw.ToGuid(stored);
-        public override bool ToBoolean(object stored) => raw.ToBoolean(stored);
-        public override DateTime ToUtc(object stored) => raw.ToUtc(stored);
-        public override string SchemaFingerprint() => raw.SchemaFingerprint();
-        public override IReadOnlyList<string> TableNames() => raw.TableNames();
-        protected override void CreateStampedSchema(SchemaModel schema) => CreateStampedSchemaOf(raw, schema);
-        public override IReadOnlyList<string> ColumnNames(string table) => raw.ColumnNames(table);
-        public override void RenameForeignKey(string table, string name, string newName) => raw.RenameForeignKey(table, name, newName);
-        public override void DropForeignKeys(string table) => raw.DropForeignKeys(table);
-        public override void ExecuteWithoutForeignKeys(string table, string sql) => raw.ExecuteWithoutForeignKeys(table, sql);
-        public override IndexShape? IndexDescription(string table, string name) => raw.IndexDescription(table, name);
-        public override string UnrebuiltIndexSql(string name, string table, string column, string otherColumn) =>
-            raw.UnrebuiltIndexSql(name, table, column, otherColumn);
-        public override string? PrimaryKeyColumn(string table) => raw.PrimaryKeyColumn(table);
-        public override long StoredLength(string table, string column) => raw.StoredLength(table, column);
-        public override string ColumnType(string table, string column) => raw.ColumnType(table, column);
-        public override ValueFailure CaptureValueError(Action action) => raw.CaptureValueError(action);
-        public override void Dispose() => raw.Dispose();
+
+        public override void Execute(string sql)
+        {
+            using var connection = OpenRaw();
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+
+        public override object? Scalar(string sql)
+        {
+            using var connection = OpenRaw();
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return command.ExecuteScalar();
+        }
+
+        public override IReadOnlyList<IReadOnlyList<object?>> Rows(string sql)
+        {
+            using var connection = OpenRaw();
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            using var reader = command.ExecuteReader();
+            var rows = new List<IReadOnlyList<object?>>();
+            while (reader.Read())
+            {
+                var values = new object?[reader.FieldCount];
+                for (var index = 0; index < values.Length; index++)
+                    values[index] = reader.IsDBNull(index) ? null : reader.GetValue(index);
+                rows.Add(values);
+            }
+            return rows;
+        }
+
+        public override string GuidLiteral(Guid id) => $"X'{Convert.ToHexString(id.ToByteArray(bigEndian: true))}'";
+        public override Guid ToGuid(object stored) => new((byte[])stored, bigEndian: true);
+        public override bool ToBoolean(object stored) => Convert.ToInt64(stored, CultureInfo.InvariantCulture) != 0;
+        public override DateTime ToUtc(object stored) => new(Convert.ToInt64(stored, CultureInfo.InvariantCulture), DateTimeKind.Utc);
+        public override void Dispose() => File.Delete(path);
+
+        private SqliteConnection OpenRaw()
+        {
+            var connection = new SqliteConnection(ConnectionString);
+            try
+            {
+                connection.Open();
+                return connection;
+            }
+            catch
+            {
+                connection.Dispose();
+                throw;
+            }
+        }
     }
 }

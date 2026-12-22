@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: bash tests/PlatformSmoke/run.sh android-build|android-run|browser|browser-remote
+# Usage: bash tests/PlatformSmoke/run.sh android-build|android-run|ios-build|ios-run|browser|browser-remote
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/platforms/common.sh"
 
 # SHA-256 of beta:20|gamma:30|30|2:25|3:30 from the committed fixture.
@@ -49,6 +49,70 @@ case "${1:-}" in
     echo "Android SQLite run timed out waiting for its checksum" >&2
     exit 1
     ;;
+  ios-build)
+    project="$ROOT/tests/PlatformSmoke/iOS/IosSmoke.csproj"
+    test -f "$ROOT/tests/PlatformSmoke/iOS/packages.lock.json" \
+        || { echo "iOS SQLite: committed lock file required" >&2; exit 1; }
+    if ! capped dotnet build "$project" -c Release -m:1 --nologo -p:RestoreLockedMode=true >"$WORK/ios-build.log" 2>&1; then
+      tail -60 "$WORK/ios-build.log" >&2
+      echo "iOS SQLite Native AOT build FAILED" >&2
+      exit 1
+    fi
+    if grep -E 'warning (IL[23][0-9]{3}|MT[0-9]+|ILC)' "$WORK/ios-build.log"; then
+      echo "iOS SQLite build: trim or AOT warnings" >&2
+      exit 1
+    fi
+    app="$ROOT/tests/PlatformSmoke/iOS/bin/Release/net10.0-ios27.0/iossimulator-arm64/IosSmoke.app"
+    test -d "$app" || { echo "iOS SQLite: simulator app missing" >&2; exit 1; }
+    mkdir -p "$WORK/ios"
+    cp -R "$app" "$WORK/ios/"
+    ;;
+  ios-run)
+    package=dev.frelisspo.smoke
+    app="$WORK/ios/IosSmoke.app"
+    test -d "$app" || { echo "iOS SQLite: simulator app missing" >&2; exit 1; }
+    device=$(xcrun simctl list devices available -j | python3 -c '
+import json,sys
+items=json.load(sys.stdin)["devices"].get("com.apple.CoreSimulator.SimRuntime.iOS-27-0", [])
+for item in items:
+    if item.get("isAvailable") and item["name"].startswith("iPhone"):
+        print(item["udid"], item["state"])
+        break
+else:
+    sys.exit("No available iPhone running iOS 27.0")
+')
+    read -r simulator state <<<"$device"
+    started=false
+    cleanup_ios() {
+      xcrun simctl terminate "$simulator" "$package" >/dev/null 2>&1 || true
+      if [[ "$started" == true ]]; then xcrun simctl shutdown "$simulator" >/dev/null 2>&1 || true; fi
+    }
+    trap cleanup_ios EXIT
+    if [[ "$state" == Shutdown ]]; then
+      xcrun simctl boot "$simulator"
+      started=true
+    fi
+    xcrun simctl bootstatus "$simulator" -b
+    xcrun simctl uninstall "$simulator" "$package" >/dev/null 2>&1 || true
+    xcrun simctl install "$simulator" "$app"
+    container=$(xcrun simctl get_app_container "$simulator" "$package" data)
+    result="$container/Documents/spo-platform-smoke-result.txt"
+    test ! -e "$result" || { echo "iOS SQLite: stale result in new installation" >&2; exit 1; }
+    xcrun simctl launch "$simulator" "$package"
+    for _ in {1..90}; do
+      if [[ -f "$result" ]]; then
+        cp "$result" "$WORK/ios-run.log"
+        cat "$WORK/ios-run.log"
+        if [[ $(cat "$WORK/ios-run.log") == "OK $expected" ]]; then exit 0; fi
+        echo "iOS SQLite run failed or returned the wrong checksum" >&2
+        exit 1
+      fi
+      sleep 1
+    done
+    xcrun simctl spawn "$simulator" log show --last 2m --predicate 'process == "IosSmoke"' | tail -100 >&2 || true
+    echo "iOS SQLite run timed out waiting for its checksum" >&2
+    exit 1
+    ;;
   browser)
     SPO_REQUIRE_CLEAN_TRIM=1 bash "$ROOT/scripts/platforms/wasm-sqlite.sh"
     grep -Fx "PLATFORM-SQLITE $expected" "$WORK/browser-sqlite.log" \
@@ -58,7 +122,7 @@ case "${1:-}" in
     bash "$ROOT/scripts/platforms/wasm-roundtrip.sh"
     ;;
   *)
-    echo "Usage: $0 android-build|android-run|browser|browser-remote" >&2
+    echo "Usage: $0 android-build|android-run|ios-build|ios-run|browser|browser-remote" >&2
     exit 2
     ;;
 esac

@@ -1,6 +1,8 @@
 using System.Globalization;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.CodeFixes;
 using Frelis.SPO.Generators.Registry;
+using Frelis.SPO.Tooling;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
@@ -162,6 +164,38 @@ public sealed class NewEntityIdCodeFixTests
         Assert.Equal(7, parsed.Version);
         Assert.Contains("Existing = true, IdColumn = \"view_id\"", (await changed.GetTextAsync()).ToString(), StringComparison.Ordinal);
         Assert.Empty(await DiagnosticsAsync(changed));
+    }
+
+    [Fact]
+    public async Task ARepairedScaffoldedEntityKeepsItsClassIdAndFieldNumbersWhenScaffoldedAgain()
+    {
+        var catalog = new CatalogModel([new CatalogTable("main", "item_log", "item_log",
+            [new CatalogColumn("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, CatalogKeyGeneration.None, false),
+             new CatalogColumn("payload", "text", SpoStorageType.String, false, null, null, null, null, CatalogKeyGeneration.None, false)],
+            ["id"], [], [])], []);
+        ScaffoldOptions Options(string? registryJson) => new() { AssemblyName = AssemblyName, ExistingRegistryJson = registryJson, DefaultSchema = "main" };
+        var first = SpoScaffolder.Generate(catalog, Options(null));
+
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, "namespace Scaffolded; [SpoEntity(\"bad\")] public partial class ItemLog : SPOBaseObject { }");
+        var registry = document.Project.AddAdditionalDocument("spo-ids.json", SourceText.From(first.RegistryJson), filePath: "/consumer/spo-ids.json");
+        document = Assert.IsAssignableFrom<Document>(registry.Project.GetDocument(document.Id));
+        var diagnostic = (await DiagnosticsAsync(document)).First(d => d.Id == "SPO0002");
+        var action = Assert.Single(await ActionsAsync(new NewEntityIdCodeFix(), document, diagnostic));
+        var fixedSolution = await ApplyAsync(action);
+        var id = await IdOfAsync(fixedSolution.GetDocument(document.Id)!, "ItemLog");
+        var repaired = (await fixedSolution.GetAdditionalDocument(registry.Id)!.GetTextAsync()).ToString();
+
+        var again = SpoScaffolder.Generate(catalog, Options(repaired));
+
+        Assert.Equal(first.Files.Keys, again.Files.Keys);
+        Assert.Contains(id, again.Files["ItemLog.cs"], StringComparison.Ordinal);
+        var oldId = Assert.Single(Records(first.RegistryJson).OfType<EntityIdRecord>()).Id;
+        Assert.Equal(first.Files["ItemLog.cs"].Replace(oldId, id, StringComparison.Ordinal), again.Files["ItemLog.cs"]);
+        Assert.Equal(Records(first.RegistryJson).OfType<FieldIdRecord>(), Records(again.RegistryJson).OfType<FieldIdRecord>());
+        Assert.Equal(repaired, again.RegistryJson);
+
+        static IEnumerable<IdRecord> Records(string text) => IdRegistryReader.Read(text).Registry!.Records.Items;
     }
 
     private static async Task<string> IdOfAsync(Document document, string name)

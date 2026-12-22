@@ -71,8 +71,13 @@ public static class ConformanceEnvironment
         {
             if (!contract.IsGenericType || contract.GetGenericTypeDefinition() != typeof(IClassFixture<>))
                 continue;
-            var declared = contract.GetGenericArguments()[0]
-                .GetProperty("KnownFailures", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)?.GetValue(null) as IReadOnlyDictionary<string, string>;
+            var fixture = contract.GetGenericArguments()[0];
+            if (row is null && typeof(ProviderFixture).IsAssignableFrom(fixture)
+                && ConformanceRequirements.MissingCapability(method.DeclaringType, fixture) is { } missing)
+                return missing;
+
+            var declared = fixture.GetProperty("KnownFailures", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+                ?.GetValue(null) as IReadOnlyDictionary<string, string>;
             if (declared is null)
                 continue;
             foreach (var suite in suites)

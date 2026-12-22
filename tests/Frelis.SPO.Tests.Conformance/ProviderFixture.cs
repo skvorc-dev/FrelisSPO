@@ -7,6 +7,7 @@ namespace Frelis.SPO.Tests.Conformance;
 /// What a provider's test project supplies to run the conformance suite: one fixture per test class, one fresh database per test.
 /// </summary>
 /// <remarks>
+/// Decorate the fixture with <see cref="ConformanceProviderCapabilitiesAttribute"/> so discovery can select tests without opening a database.
 /// A provider plugs in by deriving one concrete class per abstract suite and passing its fixture. Everything the suites need to know
 /// about the provider sits behind this type and <see cref="ProviderDatabase"/>; the suites contain no provider types.
 /// </remarks>

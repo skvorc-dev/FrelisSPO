@@ -28,10 +28,12 @@ internal static class GeneratorHarness
 {
     // The test sources compile without Core, which this project references only to run activation over generated metadata: the
     // generator and the analyzers behave differently where Core is referenced, and some tests declare stand-ins for its types.
+    // Providers are left out too: the generator registers a referenced provider, and the tests add the ones they need.
     private static readonly ImmutableArray<MetadataReference> References =
         [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
-            .Where(path => Path.GetFileName(path) != "Frelis.SPO.Core.dll")
+            .Where(path => Path.GetFileName(path) != "Frelis.SPO.Core.dll"
+                && !Path.GetFileName(path).StartsWith("Frelis.SPO.Provider.", StringComparison.Ordinal))
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))];
 
     private const string DefaultAssemblyName = "GeneratorTestAssembly";

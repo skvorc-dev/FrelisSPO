@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios27.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>27.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>iossimulator-arm64</RuntimeIdentifier>
+    <ApplicationId>dev.frelisspo.smoke</ApplicationId>
+    <ApplicationTitle>Frelis SPO smoke</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <PublishAot>true</PublishAot>
+    <!-- Native AOT testing on the simulator uses Build with publishing analysis enabled, not the device-only Publish target. -->
+    <_IsPublishing>true</_IsPublishing>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SmokeModel.cs" Link="SmokeModel.cs" />
+    <Compile Include="../SqliteSmoke.cs" Link="SqliteSmoke.cs" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
