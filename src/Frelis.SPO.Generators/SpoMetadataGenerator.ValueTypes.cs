@@ -52,15 +52,21 @@ public sealed partial class SpoMetadataGenerator
             var field = member.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == FieldAttribute);
             if (field is null)
                 continue;
-            var location = member.Locations.Length > 0 && member.Locations[0].IsInSource ? LocationInfo.From(member.Locations[0]) : ownerLocation;
+            var inSource = member.Locations.Length > 0 && member.Locations[0].IsInSource;
+            var location = inSource ? LocationInfo.From(member.Locations[0]) : ownerLocation;
             var number = field.ConstructorArguments.Length > 0 && field.ConstructorArguments[0].Value is int n ? n : 0;
 
             if (number is < 1 or > MaxValueMemberNumber || !used.Add(number))
             {
-                declared ??= new HashSet<int>(type.GetMembers().OfType<IPropertySymbol>().Where(static item => !item.IsStatic && !item.IsIndexer)
-                    .SelectMany(static item => item.GetAttributes()).Where(static item => item.AttributeClass?.ToDisplayString() == FieldAttribute)
-                    .Select(static item => item.ConstructorArguments.FirstOrDefault().Value).OfType<int>());
-                var next = FieldNumberScope.Next(1, declared, MaxValueMemberNumber + 1);
+                int? next = null;
+                if (inSource)
+                {
+                    declared ??= new HashSet<int>(type.GetMembers().OfType<IPropertySymbol>().Where(static item => !item.IsStatic && !item.IsIndexer)
+                        .SelectMany(static item => item.GetAttributes()).Where(static item => item.AttributeClass?.ToDisplayString() == FieldAttribute)
+                        .Select(static item => item.ConstructorArguments.FirstOrDefault().Value).OfType<int>());
+                    next = FieldNumberScope.Next(1, declared, MaxValueMemberNumber + 1);
+                }
+                // For metadata the diagnostic points at the owning field, whose number is a separate stored identity.
                 diagnostics.Add(new(Diagnostics.InvalidValueType, location, Args(typeName, member.Name, owner.Name, "Number",
                     next?.ToString(CultureInfo.InvariantCulture) ?? "")));
                 failed = true;

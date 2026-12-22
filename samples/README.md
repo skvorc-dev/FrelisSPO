@@ -13,10 +13,10 @@ For a new mapped reference, `SPO0052` suggests the `[SpoField(n)]` attribute to 
 
 ## Override one German error message
 
-On main, ships with `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`.
 
 Register the translation at application startup. When the current UI culture is German, this replaces the lock timeout text.
-Other messages continue to use the bundled German resources.
+Other messages continue to use the bundled German resources. Use the runtime message key contract for overrides; error-code catalog descriptions with no runtime message are refused.
 
 ```csharp
 using System.Globalization;
@@ -219,7 +219,7 @@ To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a co
 The console sample opens a hand-written schema in `CheckOnly` mode. For an existing schema with different catalog
 types, compare the modeled fields with the [accepted existing column types](../site/existing-databases.md#accepted-types-for-existing-columns).
 
-On main, ships with `0.1.0-alpha.7`: for a read-only inventory of an existing SQLite or PostgreSQL schema, see the Tooling catalog example
+Since `0.1.0-alpha.7`: for a read-only inventory of an existing SQLite or PostgreSQL schema, see the Tooling catalog example
 in [Inspect an existing schema](../site/existing-databases.md#inspect-an-existing-schema).
 To export the pending SQL for an administrator, use the same factory and call `GenerateMigrationScriptAsync`.
 The [migration guide](../site/migrations.md#export-a-pending-migration-script) shows how to write the result to a file.
@@ -250,7 +250,7 @@ Run the [SQLite onboarding sample](SpoExample.Onboarding/README.md) to create th
 
 ## Generate a SQLite console sample
 
-On main, ships with `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`.
 
 [`templates/spo-app`](../templates/README.md) generates a console project that saves and reloads a note.
 `scripts/test-templates.sh` builds the packages for a local feed and runs the generated app.

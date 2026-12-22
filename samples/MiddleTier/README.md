@@ -36,6 +36,8 @@ dotnet run --project samples/MiddleTier/Client
 The demo users are `alice` / `alice-demo` (role `staff`, may run the action) and `bob` / `bob-demo` (no role). They are demo data in
 code; a real application uses its own user store.
 
+The sample uses the client's default HTTP handler. When you configure `SpoMiddleTierClientOptions.Timeout`, the deadline covers both the request and its response body, including a synchronous read (since `0.1.0-alpha.7`).
+
 ## What the client shows
 
 The client opens a remote ObjectSpace from its scoped factory. If you run several operations in parallel, open and
@@ -71,7 +73,7 @@ Refusal   InternalNote is not exposed: SPO1215
 
 - **Server only:** the database (SQLite), the allowlist (`Expose`), `MapIdentity`, the named action, the request log, the cursor keys, the signing key, and the server-side enforcement of model rules. Hooks run on their declared sides, with an unmarked hook running on both sides. The client never gets a connection string.
 - **Client only:** building queries and change sets, the local tracking of objects, the token callback.
-- The sample uses the default Basic audit level. On main (for `0.1.0-alpha.7`), a model configured with `UseAudit(SpoAuditLevel.Reads, ...)` also writes read audit entries on the server under each caller’s identity, including pages, includes and loads. Audit storage and failure mode are server settings. See [audit](../../site/audit.md#level-reads).
+- The sample uses the default Basic audit level. Since `0.1.0-alpha.7`, a model configured with `UseAudit(SpoAuditLevel.Reads, ...)` also writes read audit entries on the server under each caller’s identity, including pages, includes and loads. Audit storage and failure mode are server settings. See [audit](../../site/audit.md#level-reads).
 - **Sample-owned authentication:** the sign-in endpoint and demo user store live in `SampleAuth.cs`. The host can replace them with its identity provider or use Frelis SPO's built-in user and sign-in services (alpha.6). The host supplies its authentication scheme and `MapIdentity` that turns validated claims into `SpoRemoteIdentity`.
 
 ## Test and benchmark

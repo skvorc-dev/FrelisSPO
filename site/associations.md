@@ -1,7 +1,7 @@
 # Associations
 
 <!-- spo-feature: associations, lazy_loading -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 > The declarations on this page need `0.1.0-alpha.3` or later, which replaced the earlier model; see its
@@ -142,7 +142,7 @@ public partial class Tag : SPOBaseObject
 Frelis SPO generates the link table: named from the model's table prefix and the association name (`PostTags`), with one
 column per class holding its `Id`, the pair as primary key and a foreign key per column. Both classes must come from the
 same module (`SPO1109`). A link that needs fields of its own is an ordinary class with two references instead.
-With change auditing enabled, link additions and removals are recorded. On main (ships with `0.1.0-alpha.7`), a non-system audit reader sees these entries only when both endpoint classes pass the [audit read permission rule](audit.md#reading-decrypting-purging-reconstructing-reverting-and-custom-entries).
+With change auditing enabled, link additions and removals are recorded. Since `0.1.0-alpha.7`, a non-system audit reader sees these entries only when both endpoint classes pass the [audit read permission rule](audit.md#reading-decrypting-purging-reconstructing-reverting-and-custom-entries).
 Sources: `ManyToManyTests.TheLinkTableHasTwoKeyColumnsThePairAsPrimaryKeyAndTwoForeignKeys`,
 `ManyToManyTests.EndsInTwoMigrationStreamsFailActivationAndTheErrorNamesTheAssociation`.
 

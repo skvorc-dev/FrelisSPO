@@ -268,7 +268,8 @@ internal static class Program
             var savedCompactName = SpoFilter.FromJson<Customer>(byCompactName.ToJson());
             Console.WriteLine($"Saved    {summary.Query<Customer>().Where(savedCompactName).Single().Name}");
             var count = summary.Evaluate<Customer, int>(matching, q => q.Count());
-            // This expression's generated factory constructs CustomerLine without runtime expression compilation.
+            // This project does not run the source generator, so no factory is generated for CustomerLine: the projection is built at run time.
+            // Reference the generator as an analyzer (as SpoExample.Module does) to get a generated factory for such a constructor call.
             var lines = summary.Query<Customer>().OrderBy(c => c.Name).Select(c => new CustomerLine(c.Name, c.Credit)).ToList();
             Console.WriteLine($"First    {first.Name}, the first Gold customer by name");
             Console.WriteLine($"Count    {count} visible customers match the filter");

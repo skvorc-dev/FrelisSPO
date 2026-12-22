@@ -24,6 +24,41 @@ public sealed class BoundedWireBodyTests
         Assert.Equal(payload[..length], await BoundedWireBody.ReadAsync(smaller, async, length + 1L, default));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task TheDeadlineInterruptsASynchronousMainReadOrEndProbe(int prefixLength)
+    {
+        using var source = new CancellationTokenSource();
+        using var stopped = new ManualResetEventSlim();
+        using var body = new WaitingBody(prefixLength, source, stopped);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await BoundedWireBody.ReadAsync(body, false, 3, source.Token));
+        Assert.True(stopped.IsSet);
+    }
+
+    private sealed class WaitingBody(int prefixLength, CancellationTokenSource source, ManualResetEventSlim stopped)
+        : MemoryStream(new byte[prefixLength])
+    {
+        public override int Read(Span<byte> buffer)
+        {
+            var read = base.Read(buffer);
+            if (read != 0)
+                return read;
+            source.CancelAfter(TimeSpan.FromMilliseconds(20));
+            if (!stopped.Wait(TimeSpan.FromSeconds(3)))
+                throw new TimeoutException("The body read was not interrupted by the deadline.");
+            return 0;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                stopped.Set();
+            base.Dispose(disposing);
+        }
+    }
+
     [Fact]
     public async Task ACancelledReadStillReleasesItsBufferAndASecondReadWorks()
     {

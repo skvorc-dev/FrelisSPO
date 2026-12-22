@@ -9,9 +9,11 @@ namespace Frelis.SPO.Tests.Conformance;
 
 public abstract class QueryCacheProjectionTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
-    private SpoModel Seed()
+    private SpoModel Seed(bool useQueryPlans = true)
     {
-        var model = new SpoModelBuilder().AddModule<CacheModule>().Build(NewProvider());
+        var definition = new SpoModelBuilder().AddModule<CacheModule>().Define();
+        var model = useQueryPlans ? definition.Bind(NewProvider())
+            : definition.Bind(NewProvider(), definition.Options with { StatementCacheSize = 0 });
         using var space = Open(model);
         foreach (var (name, qty) in new[] { ("a", 1), ("b", 2), ("c", 2), ("d", 3), ("e", 3), ("f", 3) })
         {
@@ -68,6 +70,24 @@ public abstract class QueryCacheProjectionTests(ProviderFixture fixture) : Confo
             var result = Assert.Single(projection.ToList());
             return (result.Name, result.Total);
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACompoundCapturedOperandReadsItsGetterOncePerExecution(bool useQueryPlans)
+    {
+        var model = Seed(useQueryPlans);
+        using var space = Open(model);
+        var input = new CapturedIncrement { Increment = 10 };
+        var query = space.Query<CacheRecord>().Where(row => row.Qty == 1)
+            .Select(row => row.Qty + (input.Current + 1));
+
+        Assert.Equal(12, query.Single());
+        Assert.Equal(1, input.Reads);
+        input.Increment = 20;
+        Assert.Equal(22, query.Single());
+        Assert.Equal(2, input.Reads);
     }
 
     [ConformanceFact]

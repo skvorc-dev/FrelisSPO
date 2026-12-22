@@ -1,7 +1,7 @@
 # Filters and global query filters
 
 <!-- spo-feature: global_query_filters -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -97,7 +97,7 @@ Every context value reaches SQL as a typed parameter, never interpolated into SQ
 
 ## Checking one object you hold
 
-`filter.ToPredicate<T>(model, context)` compiles a filter into a check of one object in memory. It evaluates the supported filter over the object's current values, runs no statement and loads nothing. The [numeric comparison issue in `0.1.0-alpha.6`](querying.md#where-operators) also affected saved filters. Fixed on main, ships with `0.1.0-alpha.7`; while using alpha.6, compare with constants of the column’s own type.
+`filter.ToPredicate<T>(model, context)` compiles a filter into a check of one object in memory. It evaluates the supported filter over the object's current values, runs no statement and loads nothing. The [numeric comparison issue in `0.1.0-alpha.6`](querying.md#where-operators) also affected saved filters. Fixed in `0.1.0-alpha.7`; while using alpha.6, compare with constants of the column’s own type.
 
 ```csharp
 var overdue = SpoFilter.FromLambda<Invoice>(i => i.DueDate < today && !i.Paid);
@@ -142,7 +142,7 @@ value      := 'text' | number | true | false | null | ?
 ```
 
 - **Names** are matched against the model's stored fields, supported aliases and reference paths (`Customer.Name`, up to three references), ordinal, in one spelling. An unknown name, a collection used as a value and an unmapped property that is not a supported alias are `SPO1230`. Keywords are ASCII and case-insensitive. `and` binds tighter than `or`, as `&&` and `||` do.
-- **Values.** Text is single-quoted with `''` for a quote. A number uses the invariant culture. `?` takes the next of the arguments you pass, which are typed values and never text spliced into the filter: `SpoFilter.Parse<Invoice>("Total gt ? and Status eq 'Open'", [100m])`. A literal is normally typed by the field it is compared with (a `Guid`, a date, an enum member name, a `decimal`); one that does not fit is `SPO1230`. On main, ships with `0.1.0-alpha.7`: a whole-number field also takes an exact numeric literal or numeric argument of another type. Fractional equality matches nothing and ordering uses the equivalent whole-number comparison. A text number that cannot be held exactly, or a numeric argument whose promotion cannot be made exact, gives `SPO1013`. `eq null` and `ne null` are the only comparisons with `null`.
+- **Values.** Text is single-quoted with `''` for a quote. A number uses the invariant culture. `?` takes the next of the arguments you pass, which are typed values and never text spliced into the filter: `SpoFilter.Parse<Invoice>("Total gt ? and Status eq 'Open'", [100m])`. A literal is normally typed by the field it is compared with (a `Guid`, a date, an enum member name, a `decimal`); one that does not fit is `SPO1230`. Since `0.1.0-alpha.7`: a whole-number field also takes an exact numeric literal or numeric argument of another type. Fractional equality matches nothing and ordering uses the equivalent whole-number comparison. A text number that cannot be held exactly, or a numeric argument whose promotion cannot be made exact, gives `SPO1013`. `eq null` and `ne null` are the only comparisons with `null`.
 - **Alias properties.** A boolean `[SpoAlias]` property is a condition on its own: `IsOpenUnpaid`, `not IsShort`, `IsShort and Qty gt 4`. It takes no operator and no value (`IsShort eq true` is `SPO1230`); in JSON it is `{ "alias": "IsShort" }`, in a lambda `x => x.IsShort`. It renders to the SQL of its expression, so the SQL equals the LINQ form and the field access, tenant and read-filter rules apply to its inputs. A supported value alias can instead be compared with a value, for example `Net gt 100` or `OrderCount gt 0`. See [delayed and alias properties](delayed-and-alias.md).
 - **Matches** `contains`, `startswith` and `endswith` are ordinal and have no wildcards: `%`, `_` and `\` are ordinary characters. A match on a null text is false (the [null rule](querying.md#c-null-semantics)).
 - **Limits** (`SpoFilterOptions`, enforced while reading, so an oversized input is refused at the character where it crosses the limit): 4096 characters (UTF-8 bytes for JSON), depth 16 (each parenthesis and each `not`), 100 conditions, 1024 characters per literal or name, 1000 values in one `in`. Context values are refused unless `AllowContextValues` is set.
@@ -203,6 +203,7 @@ var allItems = await space.Query<Item>()
 ```
 
 - Calling `.IgnoreFilter("unknown")` throws `SPO1165`; calling `.IgnoreFilter("level")` on a filter with `CanIgnore = false` (the default) throws `SPO1166`.
+- Since `0.1.0-alpha.7`, a mandatory global row filter also hides the class’s complete [audit history](audit.md) from ordinary readers, including inheritance. A system ObjectSpace may read it; use `CanIgnore = true` for a convenience filter that should leave history visible. Registered query filters still restrict audit history. This changes the alpha.6 audit behavior for mandatory filters.
 - A malformed `[SpoGlobalFilter]` declaration fails at build time (`SPO0071`–`SPO0073`) or at model activation (`SPO1167`).
 - A system ObjectSpace (`CreateSystemObjectSpace`) bypasses named global filters.
 

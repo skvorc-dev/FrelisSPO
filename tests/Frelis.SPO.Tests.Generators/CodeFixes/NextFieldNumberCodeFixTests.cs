@@ -316,6 +316,32 @@ public sealed class NextFieldNumberCodeFixTests
         Assert.Empty(await DiagnosticsAsync(changed));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task AValueMemberInMetadataDoesNotOfferToRenumberTheOwningField(int number)
+    {
+        using var workspace = new AdhocWorkspace();
+        var library = GeneratorHarness.NamedReferenceOf("ExternalValues", Usings + $$"""
+            [SpoValueType]
+            public sealed record Address([property: SpoField(1)] string Street, [property: SpoField({{number}})] string City);
+            """);
+        var document = AddDocument(workspace, $$"""
+            [SpoEntity("{{RootId}}")]
+            public partial class Customer : SPOBaseObject
+            {
+                [SpoField(20)] public Address Shipping { get => field; set => SetPropertyValue(ref field, value); }
+            }
+            """);
+        var original = document.Project.AddMetadataReference(library).GetDocument(document.Id)!;
+        var diagnostic = Assert.Single(await DiagnosticsAsync(original), static diagnostic => diagnostic.Id == "SPO0087");
+        Assert.Equal(original.FilePath, diagnostic.Location.GetLineSpan().Path);
+        Assert.Equal("Shipping", (await original.GetTextAsync()).ToString(diagnostic.Location.SourceSpan));
+        Assert.Empty(await ActionsAsync(new NextFieldNumberCodeFix(), original, diagnostic));
+        Assert.DoesNotContain("valueMemberNumber", diagnostic.Properties.Keys);
+        Assert.Equal(20, await NumberAsync(original, "Shipping"));
+    }
+
     private static SourceText RegistryText(params IdRecord[] records) => SourceText.From(IdRegistryWriter.Write(records));
 
     private static async Task<int> NumberAsync(Document document, string propertyName)

@@ -43,6 +43,8 @@ internal sealed class HttpTransport : ISpoRemoteTransport, IDisposable
                     AllowAutoRedirect = false,
                     AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
                     UseCookies = false,
+                    // A timed-out synchronous read closes the response. Do not drain it while the read is blocked.
+                    MaxResponseDrainSize = 0,
                 });
         client.Timeout = System.Threading.Timeout.InfiniteTimeSpan; // per request, below, so that a sync call has the same bound
     }

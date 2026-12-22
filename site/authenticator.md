@@ -1,7 +1,7 @@
 # Authenticator and recovery codes
 
 <!-- spo-feature: authenticator_recovery -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.7`.
 
 Call `RequireMfa` in the built-in security model. Configure a tenant key provider on the bound
 data layer with `UseTenantKeys` when enabling authenticators or recovery codes. Tenants may
@@ -28,7 +28,7 @@ When sign-in returns `SecondFactorRequired`, call `CompleteWithTotpAsync` or
 `CompleteWithRecoveryCodeAsync`. The latter accepts lowercase and hyphenated forms.
 `RegenerateRecoveryCodesAsync` replaces the ten recovery codes for an enrolled user and
 returns the new codes once. Deliver them privately and let the user save them before leaving
-the page. Regeneration rotates the session stamp. On main (ships with `0.1.0-alpha.7`), `RegenerateRecoveryCodesWithContextAsync` returns the codes and a fresh context when the user still qualifies for one. The codes are returned even when context issuance is refused. Each code has a fresh salted Argon2id verifier of a user-bound keyed digest, using the bounded password-hashing service and its configured costs. Codes can be consumed once across instances. Any previously generated codes from development builds using the earlier verifier format must be regenerated.
+the page. Regeneration rotates the session stamp. Since `0.1.0-alpha.7`, `RegenerateRecoveryCodesWithContextAsync` returns the codes and a fresh context when the user still qualifies for one. The codes are returned even when context issuance is refused. Each code has a fresh salted Argon2id verifier of a user-bound keyed digest, using the bounded password-hashing service and its configured costs. Codes can be consumed once across instances. Any previously generated codes from development builds using the earlier verifier format must be regenerated.
 
 Invalid codes during a valid continuation count toward sign-in lockout in the same transaction that records the continuation refusal. A busy hashing service returns a generic failure without consuming a code or advancing the counters. When the tenant key
 cannot be opened, verification returns `Failed` with `FailureReason = KeyUnavailable`

@@ -4,6 +4,9 @@ The local tool gives an MCP client access to the public Frelis SPO documentation
 The client starts the tool as a subprocess and communicates over standard input and output.
 The tool supports MCP 2026-07-28 discovery and the 2025-11-25 handshake over
 [standard streams](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio).
+The 2026-07-28 request must declare its protocol version and client capabilities; it may omit client identity.
+Discovery and tool listing carry `ttlMs: 0` and `cacheScope: "private"`. A known tool with invalid input values returns
+`isError: true` and text feedback. Malformed RPC requests and unknown tools use JSON-RPC errors.
 
 ## Install from a local build
 
@@ -59,6 +62,7 @@ The tool reads that registry on each allocation. Restart it after rebuilding the
 - `validate_model` runs FrankenSPO's provider-free validation and includes the diagnostic code when validation fails.
 - `next_field_number` takes an `entity` name from `list_model`. It accounts for the compiled hierarchy and the configured
   registry, including retired numbers. A configured registry must be readable and valid before suggesting a number.
+  If several loaded entities have the same CLR name, the tool reports ambiguity.
 - `new_entity_id` returns a new UUIDv7 and checks it against the configured model and registry.
 
 Both allocation tools return suggestions. Apply them to your model and registry through your usual development workflow.

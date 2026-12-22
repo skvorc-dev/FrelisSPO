@@ -9,7 +9,7 @@ setup. PostgreSQL uses another provider configuration. For SQL Server, also decl
 
 ## Start with a template
 
-The templates are on main, ship with `0.1.0-alpha.7`.
+The templates are available since `0.1.0-alpha.7`.
 
 Build and pack `Frelis.SPO.Templates` from the repository with the matching Core, Abstractions and SQLite packages.
 Install the local template package and make the library packages available on a local NuGet feed. The same build and feed

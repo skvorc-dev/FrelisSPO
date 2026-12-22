@@ -4,6 +4,10 @@
 
 The IDE actions for assigning entity IDs, choosing field numbers and synchronizing the ID registry are already available from the analyzer package. The completion trial exercises a separate Roslyn entry point, invoked at the caret before a diagnostic or code action is needed.
 
+**This is a record of a trial, not a procedure you can repeat from this repository.** The trial assembly and the fixture used
+for it are not part of the repository, and no source or download location is published here. The steps below describe what a
+Visual Studio check would need; they cannot be run until a trial project is written or added.
+
 ## Workspace result
 
 The Linux trial built a .NET Standard 2.0 analyzer against Roslyn 5.0.0 NuGet packages and used the Roslyn 5.0.0 workspace and C# completion assemblies bundled with .NET SDK 10.0.116. An isolated workspace added the experimental assembly to the project as an `AnalyzerFileReference`. The workspace loaded the assembly once and offered these items when completion was invoked:

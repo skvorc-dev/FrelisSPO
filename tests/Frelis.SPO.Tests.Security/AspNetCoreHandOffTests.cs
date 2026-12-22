@@ -530,6 +530,39 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
         Assert.Throws<ArgumentException>(() => new SpoBuiltInIdentity(identity.UserKey, Guid.Empty));
     }
 
+    [ConformanceFact]
+    public async Task SignInEndpointStaysReachableWhenMiddlewareCoversOnlyProtectedPaths()
+    {
+        // The documented host layout (site/security.md): the middleware is applied to /api only.
+        await using var env = Wrap(BuildBuiltIn());
+        var reached = new List<string>();
+        var app = new ApplicationBuilder(env.Value.Services);
+        app.UseWhen(c => c.Request.Path.StartsWithSegments("/api"), b => b.UseSpoAuthentication());
+        app.Run(ctx =>
+        {
+            reached.Add(ctx.Request.Path.Value!);
+            return Task.CompletedTask;
+        });
+        var pipeline = app.Build();
+
+        async Task<int> SendAsync(string path)
+        {
+            await using var scope = env.Value.Services.CreateAsyncScope();
+            var http = new DefaultHttpContext
+            {
+                RequestServices = scope.ServiceProvider,
+                User = new ClaimsPrincipal(new ClaimsIdentity()),
+            };
+            http.Request.Path = path;
+            await pipeline(http);
+            return http.Response.StatusCode;
+        }
+
+        Assert.Equal(StatusCodes.Status200OK, await SendAsync("/signin"));
+        Assert.Equal(StatusCodes.Status401Unauthorized, await SendAsync("/api/orders"));
+        Assert.Equal(["/signin"], reached);
+    }
+
     private static AsyncDisposable<BuiltInEnv> Wrap(BuiltInEnv env) => new(env, env.Services);
 
     private readonly struct AsyncDisposable<T>(T value, IAsyncDisposable inner) : IAsyncDisposable

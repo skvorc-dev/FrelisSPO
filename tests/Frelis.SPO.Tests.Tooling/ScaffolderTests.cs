@@ -182,6 +182,103 @@ public sealed class ScaffolderTests
         factory.Activate();
     }
 
+    [Fact]
+    public void ANewTableThatSortsFirstKeepsTheExistingClassIdAndFields()
+    {
+        var first = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log")), Options(null));
+        var both = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log"), ("main", "ItemLog")), Options(first.RegistryJson));
+
+        Assert.Equal(first.Files["ItemLog.cs"], both.Files["ItemLog.cs"]);
+        Assert.Contains("Table = \"ItemLog\"", both.Files["ItemLog2.cs"], StringComparison.Ordinal);
+        using var records = JsonDocument.Parse(both.RegistryJson);
+        AssertTableBinding(records, "main", "item_log", "Scaffolded.ItemLog");
+        AssertTableBinding(records, "main", "ItemLog", "Scaffolded.ItemLog2");
+        var again = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log"), ("main", "ItemLog")), Options(both.RegistryJson));
+        Assert.Equal(both.RegistryJson, again.RegistryJson);
+        Assert.Equal(both.Files.ToArray(), again.Files.ToArray());
+        _ = Compile(again);
+    }
+
+    [Fact]
+    public void DifferentPhysicalSchemasKeepDistinctTableBindings()
+    {
+        var first = SpoScaffolder.Generate(CollisionCatalog(("sales", "item")), Options(null, defaultSchema: null));
+        var both = SpoScaffolder.Generate(CollisionCatalog(("catalog", "item"), ("sales", "item")), Options(first.RegistryJson, defaultSchema: null));
+
+        Assert.Equal(first.Files["Item.cs"], both.Files["Item.cs"]);
+        Assert.Contains("Schema = \"catalog\"", both.Files["Item2.cs"], StringComparison.Ordinal);
+        using var records = JsonDocument.Parse(both.RegistryJson);
+        AssertTableBinding(records, "sales", "item", "Scaffolded.Item");
+        AssertTableBinding(records, "catalog", "item", "Scaffolded.Item2");
+        _ = Compile(both);
+    }
+
+    [Fact]
+    public void ATableOutsideTheRegenSelectionDoesNotLoseItsRegisteredClass()
+    {
+        var first = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log")), Options(null));
+        var newOnly = SpoScaffolder.Generate(CollisionCatalog(("main", "ItemLog")), Options(first.RegistryJson));
+        Assert.DoesNotContain("ItemLog.cs", newOnly.Files.Keys);
+        Assert.Contains("ItemLog2.cs", newOnly.Files.Keys);
+        var restored = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log"), ("main", "ItemLog")), Options(newOnly.RegistryJson));
+        Assert.Equal(first.Files["ItemLog.cs"], restored.Files["ItemLog.cs"]);
+    }
+
+    [Fact]
+    public void UnambiguousLegacyRegistryIsUpgradedButAmbiguousLegacyNamesStillRefuse()
+    {
+        var first = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log")), Options(null));
+        var legacy = LegacyRegistry(first.RegistryJson);
+        var same = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log")), Options(legacy));
+        Assert.Equal(first.Files["ItemLog.cs"], same.Files["ItemLog.cs"]);
+        using var upgraded = JsonDocument.Parse(same.RegistryJson);
+        AssertTableBinding(upgraded, "main", "item_log", "Scaffolded.ItemLog");
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            SpoScaffolder.Generate(CollisionCatalog(("main", "item_log"), ("main", "ItemLog")), Options(legacy)));
+        Assert.Contains("cannot tell which table owns", error.Message, StringComparison.Ordinal);
+
+        var complete = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log"), ("main", "ItemLog")), Options(null));
+        var again = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log"), ("main", "ItemLog")), Options(LegacyRegistry(complete.RegistryJson)));
+        Assert.Equal(complete.Files.ToArray(), again.Files.ToArray());
+        Assert.Equal(complete.RegistryJson, again.RegistryJson);
+    }
+
+    [Fact]
+    public void LegacyClassNamesThatOnlyDifferInCaseAreStillAmbiguous()
+    {
+        var first = SpoScaffolder.Generate(CollisionCatalog(("main", "item_log")), Options(null));
+        var legacy = LegacyRegistry(first.RegistryJson);
+        var error = Assert.Throws<InvalidOperationException>(() => SpoScaffolder.Generate(
+            CollisionCatalog(("main", "item_log"), ("main", "ITEM_LOG")), Options(legacy)));
+        Assert.Contains("cannot tell which table owns", error.Message, StringComparison.Ordinal);
+    }
+
+    private static CatalogModel CollisionCatalog(params (string Schema, string Name)[] names) => new(
+        [.. names.Select(name => new CatalogTable(name.Schema, name.Name, name.Name,
+            [new CatalogColumn("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, CatalogKeyGeneration.None, false),
+             new CatalogColumn("payload", "text", SpoStorageType.String, false, null, null, null, null, CatalogKeyGeneration.None, false)],
+            ["id"], [], []))], []);
+
+    private static string LegacyRegistry(string text)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject();
+        foreach (var record in root["records"]!.AsArray())
+        {
+            record!.AsObject().Remove("tableSchema");
+            record.AsObject().Remove("tableName");
+        }
+        return root.ToJsonString();
+    }
+
+    private static void AssertTableBinding(JsonDocument records, string schema, string table, string className)
+    {
+        var entry = Assert.Single(records.RootElement.GetProperty("records").EnumerateArray(),
+            record => record.GetProperty("kind").GetString() == "entity" && record.GetProperty("class").GetString() == className);
+        Assert.Equal(schema, entry.GetProperty("tableSchema").GetString());
+        Assert.Equal(table, entry.GetProperty("tableName").GetString());
+    }
+
     private const string AuditColumns = """
         CreatedAt TEXT NOT NULL, ModifiedAt TEXT NOT NULL, CreatedBy TEXT, ModifiedBy TEXT,
         """;
@@ -258,20 +355,60 @@ public sealed class ScaffolderTests
         }
     }
 
-    [Fact]
-    public async Task AQuotedSoftDeletePredicateBecomesTheNotDeletedCondition()
+    [Theory]
+    [InlineData("\"IsDeleted\" = 0", true)]
+    [InlineData("\"IsDeleted\" = FaLsE", true)]
+    [InlineData("nOt \"IsDeleted\"", true)]
+    [InlineData("isDeleted = 0", true)]
+    [InlineData("\"isDeleted\" = 0", false)]
+    [InlineData("\"isDeleted\" = FaLsE", false)]
+    [InlineData("nOt \"isDeleted\"", false)]
+    public async Task QuotedSoftDeletePredicatesRequireTheExactColumnName(string predicate, bool matches)
     {
         var (database, _) = await OpenSqliteAsync($"""
             CREATE TABLE audit_note (id INTEGER PRIMARY KEY, {AuditColumns} IsDeleted INTEGER NOT NULL, DeletedAt TEXT, DeletedBy TEXT,
                 Version INTEGER NOT NULL, title TEXT NOT NULL);
-            CREATE UNIQUE INDEX ux_audit_note_title ON audit_note (title) WHERE "IsDeleted" = 0;
+            CREATE UNIQUE INDEX ux_audit_note_title ON audit_note (title) WHERE {predicate};
             """);
         await using (database)
         {
             var result = SpoScaffolder.Generate(await new SqliteCatalogReader().ReadAsync(database), Options(null));
+            var source = result.Files["AuditNote.cs"];
+            if (matches)
+            {
+                Assert.Empty(result.Report.Issues);
+                Assert.Contains("SpoIndexCondition.NotDeleted", source, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Single(result.Report.Issues);
+                Assert.DoesNotContain("SpoIndexCondition.NotDeleted", source, StringComparison.Ordinal);
+            }
+        }
+    }
 
-            Assert.Empty(result.Report.Issues);
-            Assert.Contains("SpoIndexCondition.NotDeleted", result.Files["AuditNote.cs"], StringComparison.Ordinal);
+    [Fact]
+    public async Task QuotedPredicateForADistinctCaseSensitiveColumnIsNotASoftDeleteIndex()
+    {
+        var (database, _) = await OpenSqliteAsync($"""
+            CREATE TABLE audit_note (id INTEGER PRIMARY KEY, {AuditColumns} IsDeleted INTEGER NOT NULL, DeletedAt TEXT, DeletedBy TEXT,
+                Version INTEGER NOT NULL, title TEXT NOT NULL);
+            """);
+        await using (database)
+        {
+            var table = Assert.Single((await new SqliteCatalogReader().ReadAsync(database)).Tables);
+            // A case-sensitive catalog (such as PostgreSQL) can contain both quoted column names.
+            var distinctFlag = new CatalogColumn("isDeleted", "boolean", SpoStorageType.Boolean, false,
+                null, null, null, null, CatalogKeyGeneration.None, false);
+            var caseSensitive = new CatalogTable("scaffold_fixture", table.Name, table.UnprefixedName,
+                [.. table.Columns, distinctFlag], table.PrimaryKey, table.ForeignKeys,
+                [new CatalogIndex("ux_audit_note_title", true, [new CatalogIndexColumn("title", false, false)], "\"isDeleted\" = false")]);
+            var result = SpoScaffolder.Generate(new CatalogModel([caseSensitive], []), Options(null, defaultSchema: "scaffold_fixture"));
+
+            var source = result.Files["AuditNote.cs"];
+            Assert.Contains("SpoColumn(\"isDeleted\")", source, StringComparison.Ordinal);
+            Assert.Single(result.Report.Issues);
+            Assert.DoesNotContain("SpoIndexCondition.NotDeleted", source, StringComparison.Ordinal);
         }
     }
 

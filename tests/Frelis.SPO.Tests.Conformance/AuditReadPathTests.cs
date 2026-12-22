@@ -55,7 +55,7 @@ public abstract class AuditReadPathTests(ProviderFixture fixture) : ConformanceT
             Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" = 'get-by-key'"));
         }
 
-        // 2. Streaming writes 1 stream row with final count = 2.
+        // 2. Streaming writes a zero-row start before the query and an end with final count = 2.
         using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
         {
             var streamed = 0;
@@ -63,7 +63,9 @@ public abstract class AuditReadPathTests(ProviderFixture fixture) : ConformanceT
                 streamed++;
             Assert.Equal(2, streamed);
         }
-        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" LIKE 'stream%' AND \"row_count\" = 2"));
+        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE (\"filter_text\" = 'stream' OR \"filter_text\" LIKE 'stream: %') AND \"row_count\" = 2"));
+        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" LIKE 'stream-start%' AND \"row_count\" = 0"));
+        Assert.Equal(2L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" LIKE 'stream%'"));
 
         // 3. Raw SQL read WITHOUT Tables on a model with a Reads-level class -> SPO1384 before any SQL.
         using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))

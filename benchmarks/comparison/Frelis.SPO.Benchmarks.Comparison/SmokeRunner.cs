@@ -224,7 +224,11 @@ public static class SmokeRunner
         _ => provider.ToString().ToLowerInvariant()
     };
 
-    private static (double ElapsedNs, long AllocatedBytes) ExecuteOnce(
+    /// <summary>
+    /// Times one operation on a new subject. Except for <see cref="ComparisonScenario.ColdStart"/>, the same operation runs once before the
+    /// stopwatch starts, so the first use (schema check, first connection, first translation) is not counted as the cost of an operation.
+    /// </summary>
+    public static (double ElapsedNs, long AllocatedBytes) ExecuteOnce(
         Func<IComparisonSubject> factory,
         ComparisonScenario scenario,
         ComparisonProvider provider,
@@ -247,8 +251,30 @@ public static class SmokeRunner
             _ => null
         };
 
+        if (scenario != ComparisonScenario.ColdStart)
+        {
+            Run(subject, scenario, target, insertRows);
+            if (insertRows is not null || scenario is ComparisonScenario.Update1 or ComparisonScenario.Update100 or ComparisonScenario.Delete100)
+            {
+                SeedData.RestoreRows(target);
+            }
+
+            // A long-lived unit of work must not answer from the objects the warm-up loaded.
+            subject.ResetLongLivedState();
+        }
+
         var allocBefore = GC.GetAllocatedBytesForCurrentThread();
         var sw = Stopwatch.StartNew();
+        Run(subject, scenario, target, insertRows);
+        sw.Stop();
+        var allocAfter = GC.GetAllocatedBytesForCurrentThread();
+        var elapsedNs = sw.Elapsed.TotalNanoseconds;
+        var allocated = Math.Max(0L, allocAfter - allocBefore);
+        return (elapsedNs, allocated);
+    }
+
+    private static void Run(IComparisonSubject subject, ComparisonScenario scenario, DatabaseTarget target, IReadOnlyList<OrderRow>? insertRows)
+    {
         switch (scenario)
         {
             case ComparisonScenario.GetByKeyHit:
@@ -298,12 +324,6 @@ public static class SmokeRunner
             default:
                 throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null);
         }
-
-        sw.Stop();
-        var allocAfter = GC.GetAllocatedBytesForCurrentThread();
-        var elapsedNs = sw.Elapsed.TotalNanoseconds;
-        var allocated = Math.Max(0L, allocAfter - allocBefore);
-        return (elapsedNs, allocated);
     }
 
     private static void WriteCorrectnessJson(

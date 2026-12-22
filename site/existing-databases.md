@@ -1,14 +1,14 @@
 # Existing databases
 
 <!-- spo-feature: schema_check_only, column_mapping, storage_formats -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
 
 **Status: tested on SQLite.** The behaviour below is covered by `tests/Frelis.SPO.Tests.SQLite/SchemaCheckOnlyTests.cs`, `NamingConventionTests.cs`, `TablePrefixTests.cs`, `StorageFormatTests.cs`, `DateTimeTextUtcTests.cs`, `LiteObjectSaveTests.cs`, `PerEntityBaseObjectTests.cs`, `BaseObjectSwitchTests.cs`, `ColumnNameTests.cs` and `BaseColumnNameTests.cs`, and the name rules by `tests/Frelis.SPO.Tests.Unit/NameConversionTests.cs`.
 Frelis SPO can open a database whose schema is owned by your own migration scripts. It can also create the schema when the database is empty. Both modes check the model against the database and fail closed.
 
 ## Inspect an existing schema
 
-Catalog inspection and source scaffolding are on main, ship with `0.1.0-alpha.7`.
+Catalog inspection and source scaffolding are available since `0.1.0-alpha.7`.
 
 Add `Frelis.SPO.Tooling` to an inspection or scaffolding project. Pass an open SQLite or PostgreSQL
 connection that can read the catalog. The caller owns the connection.
@@ -29,6 +29,8 @@ Console.WriteLine(catalog.ToJson());
 name is available as `UnprefixedName`. Views are listed for the selected schema.
 
 The result includes ordered columns and keys, indexes and their filters, generated keys, and view columns.
+SQLite foreign-key target column names use the spelling from the catalog, with ASCII-only case-insensitive matching.
+Columns such as `Ä` and `ä` remain distinct.
 An unsupported type keeps its native name and appears as `"unsupported"` in JSON. The output describes
 the schema and any declared defaults. It contains no application rows.
 
@@ -38,12 +40,15 @@ the schema and any declared defaults. It contains no application rows.
 `SpoScaffolder.Generate` turns a catalog into attributed entity classes, a module and `spo-ids.json`.
 Keep the registry and pass its contents in `ScaffoldOptions.ExistingRegistryJson` on the next run to retain
 the entity IDs and field numbers.
+Scaffolded entity records store the exact physical schema and table name. The registered table keeps its class name, entity ID and field numbers when a new table would become the same class. New tables get free class names, including when a previously registered table is outside the current catalog selection.
+Older registry files without physical bindings still load. If their class names map unambiguously, regeneration adds the physical bindings. If several tables would become the same class and the older registry knows only some of those names, or a legacy class name matches only by case, `Generate` throws instead of guessing which table owns which ID. If a migration deliberately renames a table or moves it to another schema, review and update its recorded physical binding before regenerating.
 
 Review `ScaffoldResult.Report` before using the classes. The writer reports identifiers the runtime rejects,
 unsupported column types, missing or composite primary keys, and foreign keys that need a manual mapping.
 `UnmappedColumns` controls whether a table with an unmappable column is skipped or has a comment at that
 column. Physical names are preserved in attributes for accepted C# renames. Use the generated module's
 `Configure` method to register its entities and any configured audit column names.
+A quoted identifier in a recognized soft-delete partial index must exactly match the configured delete column name, including case. Other filters appear in the report for manual mapping.
 
 The [SQLite scaffold sample](https://github.com/skvorc-dev/FrelisSPO/blob/main/samples/SpoExample.Scaffold/README.md) builds the generated code with
 registry enforcement and checks it against the existing database with `CheckOnly` and an adoption baseline. See the [tooling guide](tooling.md#scaffold-source-from-an-existing-database) for mapping and report rules.
@@ -197,7 +202,7 @@ CREATE TABLE "media_items" ("id" BLOB NOT NULL, "created_at" INTEGER NOT NULL, "
 
 Put `[SpoDatabaseKey]` on a class with an `int` or `long` key, on the root
 when the class uses inheritance. SQLite accepts an existing rowid key. PostgreSQL accepts an identity, serial
-column or sequence default. On main, ships with `0.1.0-alpha.7`: SQL Server uses an identity column and validates it during
+column or sequence default. Since `0.1.0-alpha.7`: SQL Server uses an identity column and validates it during
 `CheckOnly`. SQL Server live conformance is checked in the provider gate. SQLite tenant mode
 refuses this mapping (SPO1492). See [generated-key migrations](migrations.md#generated-key-migrations).
 

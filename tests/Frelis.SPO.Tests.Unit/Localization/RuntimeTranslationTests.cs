@@ -129,6 +129,13 @@ public sealed class RuntimeTranslationTests
         InCulture("it-IT", () => Assert.Equal("Il testo della chiave non è valido (SPO1505).", AbstractionsMessages.KeyTextInvalid));
     }
 
+    [Theory]
+    [InlineData("CoreMessages.SPO1226_Description")]
+    [InlineData("CoreMessages.SPO1350_Description")]
+    public void RefusesTranslationsForCatalogOnlyErrorDescriptions(string key) =>
+        Assert.Throws<ArgumentException>("translations", () => SpoLocalization.RegisterCulture(CultureInfo.GetCultureInfo("nl"),
+            new Dictionary<string, string> { [key] = "Application description." }));
+
     private static void InCulture(string name, Action action)
     {
         var previous = CultureInfo.CurrentUICulture;

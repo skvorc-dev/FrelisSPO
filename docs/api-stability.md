@@ -61,20 +61,30 @@ members only with a default implementation.
 
 - `new SqliteProvider()`, `new SqliteProvider(o => o.OnConnectionOpened(...))`, `SpoConnectionHookException`.
 
+**Provider authors** (`Frelis.SPO.Abstractions`)
+
+- The [provider contract member index](architecture/providers.md#public-member-index) defines the locked provider-facing
+  APIs. It covers the provider, factory, connection, transaction, capabilities and limits, portable schema and query,
+  row access, adoption probe, and error mapping contracts.
+- Additions to these interfaces need a default implementation that preserves existing behavior or refuses the unsupported
+  operation with its documented error. The Core SQL renderer, optimized row binding and migration integrations remain
+  internal. See the [provider contract](architecture/providers.md#in-repository-integration-seams).
+- Public API compatibility for P1.F24.2 is additive. The four constraint-specific exceptions and the five lock, retry
+  and transient exceptions listed in the member index gain constructors that use the existing localized diagnostics.
+  The original driver exception is available as `InnerException`. Core adds the public value-error factories
+  `SpoValueException.NullInNotNull` and `StoredValueInvalid`, and the portable query refusal
+  `SpoQueryNotSupportedException.ForOperator`.
+
 ## Settling
 
 | API | Why it is not locked yet |
 |-----|--------------------------|
 | `SpoModel.OpenObjectSpace(string)` | Kept for providers requiring a connection string (SQLite); source-owning providers use OpenObjectSpace(). |
 | `Guid Id` on `SpoChangeSummary` and `SpoConcurrencyException` | Composite keys make `Key` the real identity; `Id` may become `[Obsolete]`. `Key` itself is locked. |
-| `ISpoProvider`, `ISpoConnection`, `ISpoTransaction`, `SpoColumnValue`, `SpoCapability` | The provider contract; the PostgreSQL provider still shapes it. Applications do not implement it. |
-| `SpoQuery`, the predicate records (including `SpoKeyInPredicate`), `SpoJoin`, `SpoOrdering`, `SpoAggregate`, `SpoStringMatchKind` | The provider-neutral query model; GroupBy added `SpoQuery.Grouping`. |
-| `SchemaModel`, `SchemaTable`, `SchemaColumn`, `SpoStorageType`, `SpoSchemaMismatchKind` | Grow with sizes, schema names and new types. |
 | `EntityMetadata`, `PropertyMetadata`, `EntityId`, `SpoEnumMember`, `SpoBaseObjectSettings` | Generator output, read by Core; associations add members. Applications should not build them by hand. |
 | `SpoModel.Entities` | Follows `EntityMetadata`. |
 | `PostgreSqlProvider` | Shipped since `poc.4`; waiting for a consumer on PostgreSQL. |
 | `SqlIdentifier` | A building block that may become internal. |
-| `SpoConstraintViolationException` and its four subclasses (`Frelis.SPO.Abstractions.Exceptions`, SPO1027–SPO1031) | Typed constraint violations, tested on both providers and shipped in `poc.4`; waiting for a consumer to rely on them. |
 | Associations (first shipped in `poc.5`): `AssociationKind`, `AssociationMetadata`, `EntityMetadata.Associations`, `SpoNavigationNotLoadedException` (SPO1033), `Include`/`ThenInclude` and `ISpoIncludableQueryable`, `Load`/`LoadAsync` and `Query(parent, x => x.Collection)` on `ISpoObjectSpace`, LINQ `Join` on keys to a DTO | Tested on both providers with save order and foreign keys and used by a consumer on `poc.5`; moved from experimental in `0.1.0-alpha.1`. This group changed once on the alpha line: the new association model replaced the declaring attributes and the constructor of `AssociationMetadata` (see Unreleased), and loading changed too. Composite keys may still add members. |
 
 ## Experimental
@@ -267,7 +277,8 @@ member, `[Obsolete]` comes first. At each published build the maintainer moves `
 - Runtime message localization is additive and experimental. `Frelis.SPO.Abstractions.Localization.SpoLocalization.RegisterCulture`
   registers application text keyed by a named culture and a stable runtime resource key. The format items, literal error codes and
   structured error codes are preserved. Existing runtime message selection uses its normal bundled fallback when a key has no application
-  translation. Roslyn compiler and IDE resources continue to select their own host culture.
+  translation. Catalog-only code descriptions without a runtime lookup are outside the application registration contract.
+  Roslyn compiler and IDE resources continue to select their own host culture.
 
 - **Tracked value properties:** source compatibility changes for alpha entities that rely on a generated setter for a plain single-column `[SpoField]`. Remove `partial` from the property and call `SetPropertyValue` in its setter. The new protected `GetPropertyValue<T>(string propertyName, ref T field)` overload checks the field's read grant without boxing.
 

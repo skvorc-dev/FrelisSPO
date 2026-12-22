@@ -7,3 +7,4 @@ public sealed class AuditLinkTests(SqlServerFixture fixture) : global::Frelis.SP
 public sealed class AuditOnBehalfTests(SqlServerFixture fixture) : global::Frelis.SPO.Tests.Conformance.AuditOnBehalfTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class AuditCoverageTests(SqlServerFixture fixture) : global::Frelis.SPO.Tests.Conformance.AuditCoverageTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class AuditLinkVisibilityTests(SqlServerFixture fixture) : global::Frelis.SPO.Tests.Conformance.AuditLinkVisibilityTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class AuditClassGateTests(SqlServerFixture fixture) : global::Frelis.SPO.Tests.Conformance.AuditClassGateTests(fixture), IClassFixture<SqlServerFixture>;

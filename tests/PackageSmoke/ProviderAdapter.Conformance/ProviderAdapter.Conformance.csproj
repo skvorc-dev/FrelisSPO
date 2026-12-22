@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <ProjectReference Include="../ProviderAdapter/ProviderAdapter.csproj" />
+    <!-- The suite and its raw database fixture are test infrastructure only. The adapter references public packages. -->
+    <Reference Include="Frelis.SPO.Tests.Conformance">
+      <HintPath>../../Frelis.SPO.Tests.Conformance/bin/$(Configuration)/net10.0/Frelis.SPO.Tests.Conformance.dll</HintPath>
+    </Reference>
+    <Reference Include="Frelis.SPO.Tests.SQLite">
+      <HintPath>../../Frelis.SPO.Tests.SQLite/bin/$(Configuration)/net10.0/Frelis.SPO.Tests.SQLite.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

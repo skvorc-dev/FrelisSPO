@@ -93,6 +93,24 @@ public sealed class CatalogReaderTests
         Assert.Equal("x > 0", model.Tables.Single(table => table.Name == "u").Indexes.Single().PredicateSql);
     }
 
+    [Fact]
+    public async Task SQLiteKeepsDistinctNonAsciiForeignKeyTargetNames()
+    {
+        await using var database = new SqliteConnection("Data Source=:memory:");
+        await database.OpenAsync();
+        await ExecuteAsync(database, """
+            CREATE TABLE Parent (Id INTEGER PRIMARY KEY, "Ä" TEXT UNIQUE, "ä" TEXT UNIQUE, Code TEXT UNIQUE);
+            CREATE TABLE Child (Id INTEGER PRIMARY KEY, Upper TEXT REFERENCES Parent("Ä"),
+                Lower TEXT REFERENCES Parent("ä"), Ascii TEXT REFERENCES PARENT(CODE));
+            """);
+        var model = await new SqliteCatalogReader().ReadAsync(database);
+        var child = model.Tables.Single(table => table.Name == "Child");
+        var references = child.ForeignKeys.ToDictionary(key => Assert.Single(key.Columns), key => Assert.Single(key.ReferencedColumns));
+        Assert.Equal("Ä", references["Upper"]);
+        Assert.Equal("ä", references["Lower"]);
+        Assert.Equal("Code", references["Ascii"]);
+    }
+
     [PostgreSqlCatalogFact]
     public async Task PostgreSqlIncludedIndexColumnsAreNotPrimaryKeyPositions()
     {
