@@ -1,6 +1,6 @@
 # Scaffold and check an existing SQLite database
 
-On main, ships with `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`.
 
 Use an empty output folder. The demo creates a database with two related tables. Omit
 `--demo` to read a database that already exists.
@@ -13,7 +13,9 @@ dotnet run --project samples/SpoExample.Scaffold -- \
 
 Read the mapping report, then review the generated classes, module and `spo-ids.json`.
 Keep the registry in the output folder if you regenerate the source so the next run
-can reuse the identifiers and field numbers.
+can reuse the identifiers, field numbers and class names by matching the physical schema and table. The first unambiguous regeneration of an older registry adds the physical bindings. Review a refusal caused by ambiguous old class names before regenerating.
+In a soft-delete partial index, use the exact column name when quoting it.
+SQLite foreign-key targets use the spelling of the catalog, keeping non-ASCII case variants distinct.
 
 ```bash
 dotnet run --project samples/SpoExample.Scaffold/Verify \

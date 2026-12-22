@@ -52,6 +52,8 @@ internal sealed partial class SpoObjectSpace
 
         /// <summary>The savepoints created so far; with <see cref="Depth"/> it makes every name of the transaction distinct.</summary>
         public int Sequence { get; set; }
+        // A debt paid inside the block may have been taken back by an inner savepoint rollback.
+        public int ReadAuditRollbackVersion { get; set; }
 
         /// <summary>
         /// What the commits inside the block wrote: one layer for the block and one more for each running block inside it. A layer
@@ -285,6 +287,7 @@ internal sealed partial class SpoObjectSpace
         {
             var token = cancellation.Source.Token;
             await EnsureOpenAsync(async, token);
+            await PayBlockReadAuditAsync(async, token).ConfigureAwait(false);
             transaction = await BeginOwnAsync(async, start, token);
             var flow = new object();
             (blockFlow ??= new AsyncLocal<object?>()).Value = flow;
@@ -293,6 +296,7 @@ internal sealed partial class SpoObjectSpace
             result = await body(running.Scope);
             ObjectDisposedException.ThrowIf(disposed, this);
             running.Failure?.Throw();
+            await PayBlockReadAuditAsync(async, token).ConfigureAwait(false);
             // The last point where cancellation is observed; once the commit has started it runs to its end (D-29). A block that
             // swallowed the cancellation of one of its calls is still a cancelled block.
             ThrowIfBlockCancelled(ct, token);
@@ -345,6 +349,7 @@ internal sealed partial class SpoObjectSpace
             if (failed && !uncertain && running is not null)
                 for (var i = running.Layers.Count - 1; i >= 0; i--)
                     UndoWritten(running.Layers[i], ref restoredReads);
+            FinishReadAuditTransaction(transaction, !failed && !uncertain);
             block = null;
             running?.Keys?.Dispose();
             if (failed || uncertain)
@@ -454,6 +459,7 @@ internal sealed partial class SpoObjectSpace
             try
             {
                 result = await body(outer.Scope);
+                await PayBlockReadAuditAsync(async, token).ConfigureAwait(false);
                 ThrowIfBlockCancelled(ct, token);
             }
             catch (Exception failure)
@@ -547,6 +553,7 @@ internal sealed partial class SpoObjectSpace
     private static async Task UndoSavepointAsync(bool async, TransactionBlock running, SpoSavepoint savepoint, Exception cause)
     {
         running.Depth--;
+        running.ReadAuditRollbackVersion++;
         try
         {
             if (async) await running.Transaction.RollbackToSavepointAsync(savepoint, CancellationToken.None);

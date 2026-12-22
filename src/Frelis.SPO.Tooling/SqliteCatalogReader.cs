@@ -73,7 +73,7 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
                 }
                 var targetColumns = await ColumnsAsync(targetTable).ConfigureAwait(false);
                 targets = targets.Select(target => target is null ? null
-                    : targetColumns.FirstOrDefault(column => string.Equals(column.Name, target, StringComparison.OrdinalIgnoreCase))?.Name ?? target).ToArray();
+                    : targetColumns.FirstOrDefault(column => IdentifierEquals(column.Name, target))?.Name ?? target).ToArray();
                 foreignKeys.Add(new CatalogForeignKey(null, group.Select(static edge => edge.Column).ToArray(),
                     "main", targetTable, targets, reference.OnUpdate, reference.OnDelete));
             }
@@ -104,6 +104,23 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
             columnsByTable.Add(name, columns);
             return columns;
         }
+    }
+
+    // SQLite folds only ASCII letters in identifiers; non-ASCII characters must match exactly.
+    private static bool IdentifierEquals(string left, string right)
+    {
+        if (left.Length != right.Length)
+            return false;
+        for (var index = 0; index < left.Length; index++)
+        {
+            var a = left[index];
+            var b = right[index];
+            if (a == b)
+                continue;
+            if (!char.IsAsciiLetter(a) || !char.IsAsciiLetter(b) || char.ToUpperInvariant(a) != char.ToUpperInvariant(b))
+                return false;
+        }
+        return true;
     }
 
     private static IEnumerable<string> PrimaryKey(IEnumerable<Column> columns) =>

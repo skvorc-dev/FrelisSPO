@@ -244,6 +244,9 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         TimeSpan SealIntervalValue,
         int SealBatchSizeValue)
     {
+        // One extra key proves truncation. No list can hold more than Int32.MaxValue keys.
+        internal int ReadKeyProbeLimit => ReadKeyCapValue == int.MaxValue ? int.MaxValue : ReadKeyCapValue + 1;
+
         internal static readonly AuditSettings Default = new(
             Frelis.SPO.Abstractions.Audit.SpoAuditFailure.Block,
             Frelis.SPO.Abstractions.Audit.SpoAuditOptions.DefaultReadKeyCap,

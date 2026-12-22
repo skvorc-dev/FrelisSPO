@@ -187,7 +187,7 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.6, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
         }
       },
       "Microsoft.Bcl.Cryptography": {

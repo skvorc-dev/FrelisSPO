@@ -1,7 +1,7 @@
 # Data layers
 
 <!-- spo-feature: data_layer_configuration -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
 
 An application has one ObjectSpace factory (`ISpoObjectSpaceFactory`). The factory holds one or more data layers. Each layer
 binds a model definition to a provider and a database.
@@ -41,7 +41,7 @@ definition, so two layers of one definition always describe the same tables. A l
 ## The statement cache
 
 Each data layer keeps one statement cache. It holds the SQL text of **`GetObjectByKey`** on the typed row path (an entity read through its
-generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. On main, ships with `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, server-mode pages, direct cursor pages, and supported projections and grouped queries. It is automatic, bounded, and
+generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. Since `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, server-mode pages, direct cursor pages, and supported projections and grouped queries. It is automatic, bounded, and
 safe by construction ([Speed](performance.md#what-is-cached-and-why-a-hit-cannot-be-wrong)):
 
 - **Cached plans hold structure.** The translation key covers the operation, entity, dialect and scope modes. The renderer checks the

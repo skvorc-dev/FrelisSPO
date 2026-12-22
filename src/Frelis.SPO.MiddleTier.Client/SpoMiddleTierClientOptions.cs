@@ -21,6 +21,8 @@ public sealed class SpoMiddleTierClientOptions
     /// <summary>
     /// The handler that sends the requests; null (the default) uses a handler that follows no redirect and decompresses answers. A handler you pass must
     /// implement both <c>Send</c> and <c>SendAsync</c> (the synchronous forms of the ObjectSpace use <c>Send</c>) and must not follow redirects itself: an <c>HttpClientHandler</c> or <c>SocketsHttpHandler</c> (also inside a <c>DelegatingHandler</c> chain) with <c>AllowAutoRedirect</c> true is refused (<c>SPO1240</c>); the client cannot see inside any other handler, so any other handler must not follow redirects.
+    /// A synchronous response stream it returns must interrupt a pending read when disposed, so the request deadline can end it.
+    /// A custom <c>SocketsHttpHandler</c> should use <c>MaxResponseDrainSize = 0</c> to close incomplete responses promptly.
     /// It is not disposed by the client.
     /// </summary>
     public HttpMessageHandler? Handler { get; set; }

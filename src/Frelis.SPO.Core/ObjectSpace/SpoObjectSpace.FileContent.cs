@@ -32,7 +32,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         var nested = Enter(CallKind.Read, "FromStream");
         try
         {
-            var ct = BeginCall(nested, cancellationToken, async, "FromStreamAsync");
+            var ct = await BeginReadCallAsync(nested, cancellationToken, async, "FromStreamAsync").ConfigureAwait(false);
             var limits = storage.Limits.And(FileDeclarations.LimitsOf(InfoFor(type).Metadata));
             if (most is { } bound)
                 limits = limits with { MaxSize = Math.Min(limits.MaxSize ?? long.MaxValue, bound) };
@@ -160,7 +160,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         var nested = Enter(CallKind.Read, member);
         try
         {
-            var ct = BeginCall(nested, cancellationToken, async, member + "Async");
+            var ct = await BeginReadCallAsync(nested, cancellationToken, async, member + "Async").ConfigureAwait(false);
             return new VerifyingStream(await remote!.OpenFileAsync(async, request, ct).ConfigureAwait(false), size, sha256, store); // Safe: asked for a remote one only
         }
         finally

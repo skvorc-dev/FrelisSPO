@@ -19,15 +19,15 @@ It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 
 
 ## Try it
 
-The packages are on the [0.1.0-alpha.6 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.6), not on NuGet.
+The packages are on the [0.1.0-alpha.7 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.7), not on NuGet.
 
 ```bash
 # Create the project outside any clone of this repository: its nuget.config allows nuget.org only.
 # download the .nupkg files from the release into ./frelis-packages, then:
 dotnet nuget add source "$PWD/frelis-packages" -n frelis-local
 dotnet new console -n TryFrelis && cd TryFrelis
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.6
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.6
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.7
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.7
 ```
 
 The source generator ships inside `Frelis.SPO.Core` as an analyzer, so there is nothing else to install. Paste the
@@ -67,13 +67,14 @@ non-persistent ObjectSpace tests run on SQLite only; their PostgreSQL and SQL Se
 
 Features first shipped in these builds: transaction blocks, row locks, sequential numbers, tenant and company mode and security
 seams in `0.1.0-alpha.3`; inheritance and complex value types in `0.1.0-alpha.4.1`; the middle tier in `0.1.0-alpha.4.2`;
-users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`; built-in sign-in in `0.1.0-alpha.6`.
+users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`; built-in sign-in in `0.1.0-alpha.6`;
+templates, scaffolding and migration scripts in `0.1.0-alpha.7`.
 
 ### SQL Server
 
-`Frelis.SPO.Provider.SqlServer` ships in `0.1.0-alpha.6` as an **experimental** provider: the shared conformance suites run on a
+`Frelis.SPO.Provider.SqlServer` ships since `0.1.0-alpha.6` as an **experimental** provider: the shared conformance suites run on a
 real SQL Server in the test gate, but it is younger than SQLite and PostgreSQL and its API may change. Known limits (for
-example no legacy delete marker or lock counter mappings): [SQL Server](site/sql-server.md#known-limits). On main, SQL Server identity keys are supported for new tables and ship with `0.1.0-alpha.7`.
+example no legacy delete marker or lock counter mappings): [SQL Server](site/sql-server.md#known-limits). Identity keys for new tables are supported since `0.1.0-alpha.7`.
 
 ### Speed
 
@@ -83,12 +84,13 @@ See [benchmarks](site/benchmarks.md) (SQLite, BenchmarkDotNet, with the scenario
 
 A stable release or NuGet package; stored procedures; composite keys on writable entities; web
 endpoints (OData, GraphQL; planned after `10.0.0-preview.1`); a middle tier that is complete (see its
-[limits](site/middle-tier.md)). Scaffolding classes from an existing database is on main, ships with `0.1.0-alpha.7`. See the [scaffolding sample](samples/SpoExample.Scaffold/README.md).
+[limits](site/middle-tier.md)).
 
 ## Start with the SQLite template
 
-On main, ships with `0.1.0-alpha.7`. Build and install the template package from the repository's local feed, then run `dotnet new spo-app -n Notes`.
-The [tooling guide](site/tooling.md#start-with-a-template) shows the exact commands and how to add entities or modules. The guide also covers export of pending migration SQL and scaffolding of existing databases.
+Available since `0.1.0-alpha.7`. Build and install the template package from the repository's local feed, then run `dotnet new spo-app -n Notes`.
+The [tooling guide](site/tooling.md#start-with-a-template) shows the exact commands and how to add entities or modules. The guide also covers export of pending migration SQL and scaffolding of existing databases
+([scaffolding sample](samples/SpoExample.Scaffold/README.md)).
 
 ## A first look
 
@@ -139,7 +141,7 @@ Data layers, configuration from `appsettings.json` and the generic host are expe
 ([data layers](site/data-layers.md), [configuration](site/configuration.md)).
 
 The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
-in the [release notes](docs/release-notes/0.1.0-alpha.6.md).
+in the [release notes](docs/release-notes/0.1.0-alpha.7.md).
 
 ## Development
 

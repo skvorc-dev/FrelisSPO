@@ -106,7 +106,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "OpenRead");
         try
         {
-            ct = BeginCall(nested, ct, async, "OpenReadAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "OpenReadAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = ContentOf(InfoFor(fileClass));
             var rows = await PieceRowsAsync(async, info, fileId, seq, info.FindColumnByNumber(FilesModule.ContentDataNumber), ct);
@@ -154,7 +154,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "Verify");
         try
         {
-            ct = BeginCall(nested, ct, async, "VerifyAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "VerifyAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = ContentOf(InfoFor(fileClass));
             var column = info.FindColumnByNumber(FilesModule.ContentSeqNumber);

@@ -428,6 +428,17 @@ internal sealed partial class SpoObjectSpace
         return null;
     }
 
+    // A normal commit's server phase is already inside its transaction even without ExecuteInTransaction. A nested hook
+    // read belongs to that same transaction; before/after phases keep the ordinary immediate read-audit behavior.
+    private ISpoTransaction? ReadAuditTransaction
+    {
+        get
+        {
+            var root = RootSpace;
+            return root.readAuditState?.CommitTransaction ?? root.block?.Transaction;
+        }
+    }
+
     private bool AuditsReads(EntityInfo info) =>
         remote is null && model.AuditReadTable is not null && model.ResolveAuditLevel(info.Metadata) >= SpoAuditLevel.Reads;
 
@@ -450,7 +461,7 @@ internal sealed partial class SpoObjectSpace
             async,
             model,
             connection,
-            block?.Transaction,
+            ReadAuditTransaction,
             model.ReadAuditChannel,
             context,
             SystemReason,
@@ -459,7 +470,8 @@ internal sealed partial class SpoObjectSpace
             filterText,
             rowCount,
             keys,
-            ct);
+            ct,
+            this);
     }
 
     private ValueTask RecordEntityListReadAuditAsync<T>(
@@ -473,8 +485,7 @@ internal sealed partial class SpoObjectSpace
         if (items.Count == 0 || !AuditsReads(info))
             return ValueTask.CompletedTask;
 
-        var cap = model.AuditOptions.ReadKeyCapValue;
-        var limit = Math.Min(items.Count, cap + 1); // +1 so ReadAuditRecorder detects truncation accurately
+        var limit = Math.Min(items.Count, model.AuditOptions.ReadKeyProbeLimit);
         var keys = new List<string>(limit);
         for (var i = 0; i < limit; i++)
         {
@@ -499,6 +510,7 @@ internal sealed partial class SpoObjectSpace
         var filterText = $"raw-read: hash={hash}{reasonSuffix}";
 
         var recorded = new HashSet<Guid>();
+        var entries = new List<ReadAuditRecord>();
         for (var i = 0; i < tables.Count; i++)
         {
             if (model.FindEntity(tables[i]) is not { } info)
@@ -507,21 +519,10 @@ internal sealed partial class SpoObjectSpace
                 continue;
             if (!recorded.Add(info.Metadata.Id.Value))
                 continue;
-            await ReadAuditRecorder.RecordAsync(
-                async,
-                model,
-                connection,
-                block?.Transaction,
-                model.ReadAuditChannel,
-                context,
-                SystemReason,
-                info.Metadata.Id.Value,
-                info.Metadata.ClrName,
-                filterText,
-                rowCount,
-                null,
-                ct).ConfigureAwait(false);
+            entries.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
+                filterText, rowCount, null));
         }
+        await RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, entries, ct).ConfigureAwait(false);
     }
 
     // The audit trail lives on the server: a remote client is refused before any call (site/middle-tier.md member table).
@@ -534,9 +535,38 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // Use this ObjectSpace's ordinary cached row and field decisions, including the security runtime's context knowledge.
+    internal bool AuditMayReadEveryRow(EntityMetadata metadata) =>
+        IsSystem || (model.FindEntity(metadata.Id.Value) is { } info && (BaseScope.Seam?.AllowsEveryRow(info) ?? true));
+
+    internal bool AuditMayReadField(EntityMetadata? metadata, int fieldNumber)
+    {
+        if (IsSystem || BaseScope.Grants is not { } grants)
+            return true;
+        if (metadata is null || model.FindEntity(metadata.Id.Value) is not { } info)
+            return false;
+        for (var i = 0; i < info.ColumnProperties.Count; i++)
+            if (info.ColumnProperties[i].Number == fieldNumber)
+                return grants.Of(info)?.ReadDenied[i] != true
+                    && grants.Withheld(info.Table)?.Contains(info.Table.Columns[i].Name) != true;
+        return false;
+    }
+
     private async ValueTask<ISpoConnection> OpenForAuditAsync(bool async, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (RootSpace.readAuditState?.Owed is not null)
+        {
+            var nested = Enter(CallKind.Read, "Audit");
+            try
+            {
+                await BeginReadCallAsync(nested, ct, async, "Audit").ConfigureAwait(false);
+            }
+            finally
+            {
+                Leave(nested);
+            }
+        }
         if (async)
         {
             await EnsureOpenAsync(true, ct).ConfigureAwait(false);
@@ -553,8 +583,8 @@ internal sealed partial class SpoObjectSpace
         var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         return await AuditReader.ForObjectAsync(
-            async, model, conn, block?.Transaction, context, SystemReason, IsSystem, KeyTenant,
-            info, keyText, includeAggregated, ct).ConfigureAwait(false);
+            async, model, conn, ReadAuditTransaction, context, SystemReason, IsSystem, KeyTenant,
+            info, keyText, includeAggregated, ct, this).ConfigureAwait(false);
     }
 
     internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditQueryAsync(
@@ -579,9 +609,9 @@ internal sealed partial class SpoObjectSpace
         var entries = await AuditReader.ReadEntriesAsync(
             async, model, conn, context, IsSystem, KeyTenant, pred,
             [new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.OccurredAt, true), new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.Id, true)],
-            skip, take, includeValues, ct).ConfigureAwait(false);
-        await AuditReader.RecordAuditSelfReadAsync(async, model, conn, block?.Transaction, context, SystemReason,
-            "audit-read: Query", entries.Count, ct).ConfigureAwait(false);
+            skip, take, includeValues, ct, this).ConfigureAwait(false);
+        await AuditReader.RecordAuditSelfReadAsync(async, model, conn, ReadAuditTransaction, context, SystemReason,
+            "audit-read: Query", entries.Count, ct, this).ConfigureAwait(false);
         return entries;
     }
 
@@ -601,7 +631,7 @@ internal sealed partial class SpoObjectSpace
         await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "Query.Count", ct).ConfigureAwait(false);
         var pred = BuildAuditQueryPredicate(actor, kind, entityType, entityKey, transactionId, fromUtc, toUtc, customCode);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReader.VisibleCountAsync(async, model, conn, pred, context, IsSystem, ct).ConfigureAwait(false);
+        return await AuditReader.VisibleCountAsync(async, model, conn, pred, context, IsSystem, ct, this).ConfigureAwait(false);
     }
 
     private Frelis.SPO.Abstractions.Query.SpoPredicate? BuildAuditQueryPredicate(
@@ -656,14 +686,14 @@ internal sealed partial class SpoObjectSpace
         var keyText = raw is Guid g ? g.ToString("D") : Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         return await AuditReader.ReadsOfAsync(
-            async, model, conn, block?.Transaction, context, SystemReason, IsSystem, KeyTenant, info, keyText, ct).ConfigureAwait(false);
+            async, model, conn, ReadAuditTransaction, context, SystemReason, IsSystem, KeyTenant, info, keyText, ct, this).ConfigureAwait(false);
     }
 
     internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditDecryptAsync(bool async, IEnumerable<SpoAuditEntry> entries, CancellationToken ct)
     {
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         return await AuditReader.DecryptAsync(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, entries, ct).ConfigureAwait(false);
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, entries, ct, this).ConfigureAwait(false);
     }
 
     internal async ValueTask<SpoAuditPurgeResult> AuditPurgeAsync(bool async, DateTime olderThanUtc, CancellationToken ct)
@@ -699,7 +729,7 @@ internal sealed partial class SpoObjectSpace
         var keyVal = info.KeyOf(obj);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         return await AuditReconstructor.GetStateAtAsync(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyVal, keyText, atUtc, ct).ConfigureAwait(false);
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyVal, keyText, atUtc, ct, this).ConfigureAwait(false);
     }
 
     internal async ValueTask AuditRevertAsync<T>(bool async, T obj, Guid transactionId, bool force, CancellationToken ct) where T : SPOLiteObject
@@ -712,7 +742,7 @@ internal sealed partial class SpoObjectSpace
         var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         await AuditReconstructor.RevertAsync(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyText, transactionId, force, ct).ConfigureAwait(false);
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyText, transactionId, force, ct, this).ConfigureAwait(false);
     }
 
     internal void AuditWritePending(string code, string? message, SPOLiteObject? about)

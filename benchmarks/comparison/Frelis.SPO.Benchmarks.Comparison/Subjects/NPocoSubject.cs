@@ -1,3 +1,4 @@
+using System.Data.Common;
 using NPoco;
 
 namespace Frelis.SPO.Benchmarks.Comparison.Subjects;
@@ -87,7 +88,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public IReadOnlyList<OrderRow> List(int count)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         var sql = provider == ComparisonProvider.SqlServer
             ? "SELECT TOP (@0) id, name, category, amount, priority FROM comp_orders ORDER BY id"
             : "SELECT id, name, category, amount, priority FROM comp_orders ORDER BY id LIMIT @0";
@@ -98,7 +100,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public IReadOnlyList<OrderProjection> Projection(string category)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         return db.Fetch<OrderProjection>(
             "SELECT id AS \"Id\", name AS \"Name\", amount AS \"Amount\" FROM comp_orders WHERE category = @0 ORDER BY id",
             category);
@@ -106,7 +109,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public IReadOnlyList<OrderRow> FilterOrderPage(string category, int minAmount, int skip, int take)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         if (provider == ComparisonProvider.SqlServer)
         {
             return db.Fetch<NpCompOrder>(
@@ -143,7 +147,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public IReadOnlyList<OrderWithLines> Include10x10(int maxOrderId)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         var parents = db.FetchOneToMany<NpCompOrder>(
             o => o.Lines,
             """
@@ -172,7 +177,8 @@ public sealed class NPocoSubject : IComparisonSubject
     public int Insert(IReadOnlyList<OrderRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         using var tx = db.GetTransaction();
         for (var i = 0; i < rows.Count; i++)
         {
@@ -193,7 +199,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public int Update1(int id, string newName, int amountDelta)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         using var tx = db.GetTransaction();
         var entity = db.SingleOrDefaultById<NpCompOrder>(id);
         if (entity is null)
@@ -211,7 +218,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public int Update100(int minId, int maxId, int amountDelta)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         using var tx = db.GetTransaction();
         var entities = db.Fetch<NpCompOrder>(
             "SELECT id, name, category, amount, priority FROM comp_orders WHERE id >= @0 AND id <= @1 ORDER BY id",
@@ -231,7 +239,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     public int Delete100(int minId, int maxId)
     {
-        using var db = OpenDatabase(provider, connectionString);
+        using var connection = DatabaseTarget.OpenConnection(provider, connectionString);
+        using var db = CreateDatabase(provider, connection);
         using var tx = db.GetTransaction();
         var affected = db.Execute("DELETE FROM comp_orders WHERE id >= @0 AND id <= @1", minId, maxId);
         tx.Complete();
@@ -248,9 +257,9 @@ public sealed class NPocoSubject : IComparisonSubject
     {
     }
 
-    private static Database OpenDatabase(ComparisonProvider targetProvider, string cs)
+    // NPoco does not close a connection it was given, so every caller disposes the connection itself.
+    private static Database CreateDatabase(ComparisonProvider targetProvider, DbConnection connection)
     {
-        var connection = DatabaseTarget.OpenConnection(targetProvider, cs);
         var dbType = targetProvider switch
         {
             ComparisonProvider.Sqlite => DatabaseType.SQLite,
@@ -263,7 +272,8 @@ public sealed class NPocoSubject : IComparisonSubject
 
     private static OrderRow? ReadByKey(ComparisonProvider targetProvider, string cs, int id)
     {
-        using var db = OpenDatabase(targetProvider, cs);
+        using var connection = DatabaseTarget.OpenConnection(targetProvider, cs);
+        using var db = CreateDatabase(targetProvider, connection);
         var entity = db.SingleOrDefaultById<NpCompOrder>(id);
         return entity is null ? null : ToRow(entity);
     }

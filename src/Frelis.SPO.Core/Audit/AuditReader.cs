@@ -81,20 +81,8 @@ internal static class AuditReader
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditNotEnabled, CoreMessages.AuditNotEnabled());
     }
 
-    // An audit entry holds no row a rule could be evaluated on, so any read restriction of the class (constant false or a row predicate)
-    // hides all of its entries from a non-system reader. A filter every row matches (SpoFilter.True) restricts nothing.
-    internal static bool IsEntityDeniedByReadGate(SpoModel model, EntityMetadata metadata, ISpoExecutionContext? context, bool isSystem)
-    {
-        if (isSystem || model.QueryFilters.Count == 0)
-            return false;
-        var ctx = context ?? SpoExecutionContext.Empty;
-        for (var i = 0; i < model.QueryFilters.Count; i++)
-        {
-            if (model.QueryFilters[i].FilterFor(metadata, SpoOperation.Read, ctx) is { Root: not SpoFilterConstant { Value: true } })
-                return true;
-        }
-        return false;
-    }
+    // An audit entry holds no row on which a read rule could be evaluated.
+    internal static bool IsEntityDeniedByReadGate(SpoObjectSpace space, EntityMetadata metadata) => !space.AuditMayReadEveryRow(metadata);
 
     /// <summary>
     /// The one rule of what a reader sees of the audit entries, as SQL, so that a page (skip and take) and a count agree and a short page or a
@@ -103,38 +91,27 @@ internal static class AuditReader
     /// of such a class (a raw write entry names several tables under the first audited class, so a reader who may not read one of them does not learn it was named). A raw write whose table list lost its
     /// end (cut by the limit of the reason) cannot prove which tables it named: it counts for every table.
     /// </summary>
-    internal static SpoPredicate? VisibleEntries(SpoModel model, ISpoExecutionContext? context, bool isSystem)
+    internal static SpoPredicate? VisibleEntries(SpoModel model, SpoObjectSpace space, bool isSystem)
     {
-        if (isSystem || model.QueryFilters.Count == 0)
+        if (isSystem || (model.QueryFilters.Count == 0 && !model.HasGlobalFilters))
             return null;
-        var denied = model.Entities.Where(e => IsEntityDeniedByReadGate(model, e, context, isSystem)).ToList();
+        var denied = model.Entities.Where(e => IsEntityDeniedByReadGate(space, e)).ToList();
         if (denied.Count == 0)
             return null;
 
         // An entry about no object (entity_id NULL) is no class's: kept (a negated IN alone is unknown for NULL).
+        var restrictedIds = denied.Select(static e => (IReadOnlyList<object>)[e.Id.Value]).ToArray();
         SpoPredicate visible = new SpoOrPredicate(
             new SpoNullCheckPredicate(AuditTables.EntityId, true),
-            new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], denied.Select(static e => (IReadOnlyList<object>)[e.Id.Value]).ToList())));
+            new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], restrictedIds)));
 
-        // A link identifies two classes. Carry read restrictions down to the concrete descendants, whose reads inherit them,
-        // and up to association-declared ancestors: an unloaded end has no concrete type in the audit row.
-        var linkRestricted = denied.Select(e => e.Id.Value).ToHashSet();
-        foreach (var entity in denied)
-        {
-            if (model.FindEntity(entity.Id.Value) is not { Levels: not null } info)
-                continue;
-            foreach (var below in model.ClassesOf(info))
-                linkRestricted.Add(below.Metadata.Id.Value);
-            foreach (var above in model.AncestorsOf(info))
-                linkRestricted.Add(above.Metadata.Id.Value);
-        }
-        var linkIds = linkRestricted.Order().Select(id => (IReadOnlyList<object>)[id]).ToArray();
+        // A class's ordinary read seam already includes inherited and descendant restrictions. Both ends of a link use the same IDs.
         var linkKind = new SpoOrPredicate(
             new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.LinkAdded),
             new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.LinkRemoved));
         var restrictedEnd = new SpoOrPredicate(
-            new SpoKeyInPredicate([AuditTables.EntityId], linkIds),
-            new SpoKeyInPredicate([AuditTables.RelatedEntityId], linkIds));
+            new SpoKeyInPredicate([AuditTables.EntityId], restrictedIds),
+            new SpoKeyInPredicate([AuditTables.RelatedEntityId], restrictedIds));
         visible = new SpoAndPredicate(visible, new SpoNotPredicate(new SpoAndPredicate(linkKind, restrictedEnd)));
 
         var tables = denied.Select(e => model.FindEntity(e.Id.Value)?.Table.Name).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -147,29 +124,8 @@ internal static class AuditReader
         return new SpoAndPredicate(visible, new SpoNotPredicate(namesDeniedTable));
     }
 
-    internal static bool IsFieldDeniedByAccess(SpoModel model, EntityMetadata? metadata, int fieldNumber, ISpoExecutionContext? context, bool isSystem)
-    {
-        if (isSystem || metadata is null || model.FieldAccess.Count == 0)
-            return false;
-        PropertyMetadata? property = null;
-        for (var i = 0; i < metadata.Properties.Count; i++)
-        {
-            if (metadata.Properties[i].Number == fieldNumber)
-            {
-                property = metadata.Properties[i];
-                break;
-            }
-        }
-        if (property is null)
-            return false;
-        var ctx = context ?? SpoExecutionContext.Empty;
-        for (var i = 0; i < model.FieldAccess.Count; i++)
-        {
-            if (model.FieldAccess[i].Grant(metadata, property, SpoOperation.Read, ctx) == SpoFieldGrant.Denied)
-                return true;
-        }
-        return false;
-    }
+    internal static bool IsFieldDeniedByAccess(SpoObjectSpace space, EntityMetadata? metadata, int fieldNumber) =>
+        !space.AuditMayReadField(metadata, fieldNumber);
 
     internal static SpoPredicate? BuildScopePredicate(
         SpoModel model,
@@ -221,12 +177,13 @@ internal static class AuditReader
         EntityInfo info,
         string entityKey,
         bool includeAggregated,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace space)
     {
         EnsureAuditEnabled(model);
         await EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "ForObject", cancellationToken).ConfigureAwait(false);
 
-        if (IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+        if (IsEntityDeniedByReadGate(space, info.Metadata))
             return [];
 
         var entityId = info.Metadata.Id.Value;
@@ -247,10 +204,10 @@ internal static class AuditReader
         var entries = await ReadEntriesAsync(
             async, model, connection, context, isSystem, tenantId, fullPred,
             [new SpoOrdering(AuditTables.OccurredAt, true), new SpoOrdering(AuditTables.Id, true)],
-            null, null, includeValues: true, cancellationToken).ConfigureAwait(false);
+            null, null, includeValues: true, cancellationToken, space).ConfigureAwait(false);
 
         await RecordAuditSelfReadAsync(async, model, connection, activeTransaction, context, systemReason,
-            $"audit-read: ForObject({info.Metadata.ClrName})", entries.Count, cancellationToken).ConfigureAwait(false);
+            $"audit-read: ForObject({info.Metadata.ClrName})", entries.Count, cancellationToken, space).ConfigureAwait(false);
 
         return entries;
     }
@@ -268,13 +225,14 @@ internal static class AuditReader
         int? take,
         bool includeValues,
         CancellationToken cancellationToken,
+        SpoObjectSpace space,
         bool ignoreReadGate = false)
     {
         var auditTable = model.AuditTable!;
         var valueTable = model.AuditValueTable!;
         // ignoreReadGate: the history barrier of a raw write (see AuditReconstructor); the caller never hands such entries on.
         // The visibility rule is part of the WHERE clause, so skip and take count only entries the reader sees.
-        if (!ignoreReadGate && VisibleEntries(model, context, isSystem) is { } visible)
+        if (!ignoreReadGate && VisibleEntries(model, space, isSystem) is { } visible)
             predicate = predicate is null ? visible : new SpoAndPredicate(predicate, visible);
         var query = new SpoQuery(auditTable, predicate, orderings, skip, take);
         var rows = async
@@ -309,7 +267,7 @@ internal static class AuditReader
                 {
                     var list = new List<SpoAuditValue>(valRows.Count);
                     for (var v = 0; v < valRows.Count; v++)
-                        list.Add(ReadAuditValue(model, valueTable, valRows[v], entityMeta, context, isSystem));
+                        list.Add(ReadAuditValue(valueTable, valRows[v], entityMeta, space));
                     values = list;
                 }
             }
@@ -332,9 +290,10 @@ internal static class AuditReader
         SpoPredicate? predicate,
         ISpoExecutionContext? context,
         bool isSystem,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace space)
     {
-        if (VisibleEntries(model, context, isSystem) is { } visible)
+        if (VisibleEntries(model, space, isSystem) is { } visible)
             predicate = predicate is null ? visible : new SpoAndPredicate(predicate, visible);
         var query = new SpoQuery(model.AuditTable!, predicate, [], null, null);
         return async
@@ -353,12 +312,13 @@ internal static class AuditReader
         Guid tenantId,
         EntityInfo info,
         string entityKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace space)
     {
         EnsureReadAuditEnabled(model);
         await EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "ReadsOf", cancellationToken).ConfigureAwait(false);
 
-        if (IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+        if (IsEntityDeniedByReadGate(space, info.Metadata))
             return [];
 
         var readKeyTable = model.AuditReadKeyTable!;
@@ -379,7 +339,7 @@ internal static class AuditReader
         if (keyRows.Count == 0)
         {
             await RecordAuditSelfReadAsync(async, model, connection, activeTransaction, context, systemReason,
-                $"audit-read: ReadsOf({info.Metadata.ClrName})", 0, cancellationToken).ConfigureAwait(false);
+                $"audit-read: ReadsOf({info.Metadata.ClrName})", 0, cancellationToken, space).ConfigureAwait(false);
             return [];
         }
 
@@ -409,7 +369,7 @@ internal static class AuditReader
             result.Add(ReadAuditReadEntry(readTable, model.CompanyMode, readRows[i]));
 
         await RecordAuditSelfReadAsync(async, model, connection, activeTransaction, context, systemReason,
-            $"audit-read: ReadsOf({info.Metadata.ClrName})", result.Count, cancellationToken).ConfigureAwait(false);
+            $"audit-read: ReadsOf({info.Metadata.ClrName})", result.Count, cancellationToken, space).ConfigureAwait(false);
 
         return result;
     }
@@ -423,7 +383,8 @@ internal static class AuditReader
         bool isSystem,
         Guid tenantId,
         IEnumerable<SpoAuditEntry> entries,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace space)
     {
         ArgumentNullException.ThrowIfNull(entries);
         EnsureAuditEnabled(model);
@@ -433,10 +394,20 @@ internal static class AuditReader
         var decrypted = new List<SpoAuditEntry>();
         var decryptedEntryIds = new List<Guid>();
 
-        foreach (var entry in entries)
+        var requested = entries.Where(static entry => entry is not null).ToList();
+        if (!isSystem && requested.Count != 0)
         {
-            if (entry is null)
-                continue;
+            // Entries may have come from an earlier permission snapshot or a different ObjectSpace. Check their stored IDs
+            // through the same visibility predicate as a query, including company scope, related ends and raw write tables.
+            var ids = requested.Select(static entry => entry.Id).Distinct().Select(id => (IReadOnlyList<object>)[id]).ToArray();
+            SpoPredicate predicate = new SpoKeyInPredicate([AuditTables.Id], ids);
+            if (BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true) is { } scope)
+                predicate = new SpoAndPredicate(scope, predicate);
+            if (await VisibleCountAsync(async, model, connection, predicate, context, isSystem, cancellationToken, space).ConfigureAwait(false) != ids.Length)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied("Decrypt"));
+        }
+        foreach (var entry in requested)
+        {
             // Tenant isolation: never decrypt entries belonging to another tenant.
             if (model.TenantMode && entry.TenantId != tenantId)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied("Decrypt"));
@@ -448,9 +419,9 @@ internal static class AuditReader
             for (var i = 0; i < entry.Values.Count; i++)
             {
                 var val = entry.Values[i];
-                if (val.IsFieldDenied || IsFieldDeniedByAccess(model, entityMeta, val.FieldNumber, context, isSystem))
+                if (val.IsFieldDenied || IsFieldDeniedByAccess(space, entityMeta, val.FieldNumber))
                 {
-                    newValues.Add(val);
+                    newValues.Add(val.IsFieldDenied ? val : DeniedValue(val.FieldNumber, val.FieldName, val.Treatment, val.OldValue, val.NewValue));
                     continue;
                 }
 
@@ -594,14 +565,15 @@ internal static class AuditReader
         string? systemReason,
         string filterText,
         int rowCount,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace space)
     {
         if (model.AuditReadTable is null)
             return ValueTask.CompletedTask;
         return ReadAuditRecorder.RecordAsync(
             async, model, connection, activeTransaction, model.ReadAuditChannel,
             context, systemReason, AuditLogEntityId, AuditTables.AuditName,
-            filterText, rowCount, null, cancellationToken);
+            filterText, rowCount, null, cancellationToken, space);
     }
 
     private static Dictionary<Guid, EntityMetadata> BuildEntityByIdMap(SpoModel model)
@@ -613,12 +585,10 @@ internal static class AuditReader
     }
 
     private static SpoAuditValue ReadAuditValue(
-        SpoModel model,
         SchemaTable table,
         IReadOnlyList<object?> row,
         EntityMetadata? entityMeta,
-        ISpoExecutionContext? context,
-        bool isSystem)
+        SpoObjectSpace space)
     {
         var fieldNumber = Convert.ToInt32(row[AuditSealer.ColumnIndexOf(table, AuditTables.FieldNumber)]!, CultureInfo.InvariantCulture);
         var fieldName = (string)row[AuditSealer.ColumnIndexOf(table, AuditTables.FieldName)]!;
@@ -629,15 +599,9 @@ internal static class AuditReader
         var newHint = row[AuditSealer.ColumnIndexOf(table, AuditTables.NewHint)] as string;
         var keyId = row[AuditSealer.ColumnIndexOf(table, AuditTables.KeyId)] as Guid?;
 
-        if (IsFieldDeniedByAccess(model, entityMeta, fieldNumber, context, isSystem))
+        if (IsFieldDeniedByAccess(space, entityMeta, fieldNumber))
         {
-            return new SpoAuditValue(
-                fieldNumber, fieldName, treatment,
-                storedOld is null ? null : "[denied]",
-                storedNew is null ? null : "[denied]",
-                null, null, null,
-                isDecrypted: false, isErased: false, isFieldDenied: true,
-                storedOldValue: null, storedNewValue: null);
+            return DeniedValue(fieldNumber, fieldName, treatment, storedOld, storedNew);
         }
 
         var shownOld = AuditValueFormatter.FormatShown(treatment, storedOld, oldHint);
@@ -648,6 +612,10 @@ internal static class AuditReader
             isDecrypted: false, isErased: false, isFieldDenied: false,
             storedOldValue: storedOld, storedNewValue: storedNew);
     }
+
+    private static SpoAuditValue DeniedValue(int number, string name, SpoAuditTreatment treatment, string? oldValue, string? newValue) =>
+        new(number, name, treatment, oldValue is null ? null : "[denied]", newValue is null ? null : "[denied]",
+            null, null, null, isDecrypted: false, isErased: false, isFieldDenied: true, storedOldValue: null, storedNewValue: null);
 
     private static SpoAuditEntry ReadAuditEntry(
         SchemaTable table,

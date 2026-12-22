@@ -42,7 +42,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "Clone");
         try
         {
-            var readToken = BeginCall(nested, ct, async, "CloneAsync");
+            var readToken = await BeginReadCallAsync(nested, ct, async, "CloneAsync").ConfigureAwait(false);
             RefuseAllTenants();
             graph = [new(CloneSource(source))];
             var owned = new Dictionary<SPOLiteObject, CloneNode>(ReferenceEqualityComparer.Instance) { [source] = graph[0] };

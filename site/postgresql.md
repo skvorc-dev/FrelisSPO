@@ -1,7 +1,7 @@
 # PostgreSQL
 
 <!-- spo-feature: provider:postgresql -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
 
 **Status: tested on PostgreSQL.** The behaviour below is covered by `tests/Frelis.SPO.Tests.PostgreSQL`: `PostgreSqlConformance.cs` (all conformance suites), `PostgreSqlCheckOnlyTests.cs`, `PostgreSqlCheckOnlyCollationTests.cs`, `PostgreSqlConnectionHookTests.cs`, and `PostgreSqlSecurityConformance.cs`.
 

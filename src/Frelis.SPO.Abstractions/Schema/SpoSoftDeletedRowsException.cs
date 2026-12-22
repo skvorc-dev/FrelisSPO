@@ -6,7 +6,7 @@ namespace Frelis.SPO.Abstractions.Schema;
 /// Soft delete is switched off for a file table that still holds soft-deleted rows (D-90, card P1.F5d.1a): the column that says which
 /// rows are deleted would go, and they would come back as live rows. Raised by the schema check and by a migration run; nothing is changed.
 /// </summary>
-/// <remarks>Experimental (D-64). The application purges the deleted rows first, then runs again.</remarks>
+/// <remarks>The application purges the deleted rows first, then runs again.</remarks>
 public sealed class SpoSoftDeletedRowsException : Exception
 {
     /// <summary>The stable error code.</summary>

@@ -58,6 +58,9 @@ internal static class PlanSelectorShape
                     return true;
                 case BinaryExpression binary when !grouped && operands is not null
                     && (binary.Type == typeof(int) || binary.Type == typeof(long))
+                    // The translator folds a closed arithmetic operand as one value. Never scan its individual
+                    // captured members: that would call a getter again during the actual translation.
+                    && (ReferenceEquals(binary, lambda.Body) || QueryTranslator.Uses(binary, parameters[^1]))
                     && ScalarFunctions.ArithmeticOperator(binary.NodeType) is
                         SpoArithmeticOperator.Add or SpoArithmeticOperator.Subtract or SpoArithmeticOperator.Multiply:
                     // The translator deduplicates identical SQL expressions. A single computed output keeps its SQL

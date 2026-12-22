@@ -3,7 +3,7 @@ namespace Frelis.SPO.Abstractions.Providers;
 /// <summary>Creates a provider from settings, for a data layer chosen by key (D-85, card P1.F9.2).</summary>
 /// <remarks>
 /// <para>
-/// Experimental (D-64). A provider package ships one factory and marks it with <see cref="SpoProviderFactoryAttribute"/>; the
+/// A provider package ships one factory and marks it with <see cref="SpoProviderFactoryAttribute"/>; the
 /// FrankenSPO generator then registers it in every project that references the package, without reflection.
 /// </para>
 /// <para>

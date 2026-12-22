@@ -175,12 +175,20 @@ internal sealed class Projection
         // The column the last Column(...) call read, for the members of an object initializer (card P1.F19.2); null when it read several.
         string? current = null;
         var memberColumns = new List<(string Member, string? Column)>();
+        Dictionary<Expression, SpoValueExpression>? boundComputed = null;
 
         ColumnReader Column(Expression e)
         {
+            // The row-materializer pass reads the expression that the SQL-column pass already bound.
+            // Do not run captured user code again, even for an uncached query.
+            if (boundComputed?.TryGetValue(e, out var bound) == true)
+                return ReadComputed(e.Type, bound);
             if (translator is not null && sources.Length == 1
                 && (translator.ChildTotal(e, sources[0].Parameter) as SpoValueExpression ?? translator.ComputedExpression(e, sources[0].Parameter)) is { } computed)
+            {
+                (boundComputed ??= new(ReferenceEqualityComparer.Instance)).Add(e, computed);
                 return ReadComputed(e.Type, computed);
+            }
 
             // SpoFilterContext.RowTenant (card P1.F10.10): the hidden tenant column of the stored table, read as a Guid.
             if (e is MemberExpression { Expression: null, Member: var marker } && marker.DeclaringType == typeof(Frelis.SPO.Abstractions.Query.SpoFilterContext)

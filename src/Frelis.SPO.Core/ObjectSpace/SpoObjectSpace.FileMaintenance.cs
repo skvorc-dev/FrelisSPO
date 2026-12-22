@@ -145,7 +145,7 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         var nested = Enter(CallKind.Commit, "CleanupOrphanFiles");
         try
         {
-            var ct = BeginCall(nested, cancellationToken, async, "CleanupOrphanFilesAsync");
+            var ct = await BeginCommitCallAsync(nested, cancellationToken, async, "CleanupOrphanFilesAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             // In tenant mode content outside the database is explained by the rows of every tenant, or not at all.
             // The same holds for company-owned file tables: content of a company the context does not see has no row in this view.
@@ -399,7 +399,7 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         var nested = Enter(CallKind.Read, "PurgeOrphanFileRowsAsync");
         try
         {
-            var ct = BeginCall(nested, cancellationToken, true, "PurgeOrphanFileRowsAsync");
+            var ct = await BeginReadCallAsync(nested, cancellationToken, true, "PurgeOrphanFileRowsAsync").ConfigureAwait(false);
             var id = new SpoComparisonPredicate(row.Root.Table.PrimaryKey[0], SpoComparisonOperator.Equal, row.Id);
             var where = new SpoAndPredicate(id, OlderFileRows(row.Root, cutoff));
             var matches = await UnfilteredRowsAsync(true, row.Root, where, OrphanColumns(row.Root), 1, ct);
@@ -416,7 +416,7 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         var nested = Enter(CallKind.Read, "FindOrphanFileRows");
         try
         {
-            var ct = BeginCall(nested, cancellationToken, true, "FindOrphanFileRowsAsync");
+            var ct = await BeginReadCallAsync(nested, cancellationToken, true, "FindOrphanFileRowsAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             long count = 0;
             var rows = new List<OrphanFileRow>();
@@ -488,7 +488,7 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         var nested = Enter(CallKind.Commit, "MoveFiles");
         try
         {
-            var ct = BeginCall(nested, cancellationToken, true, "MoveFilesAsync");
+            var ct = await BeginCommitCallAsync(nested, cancellationToken, true, "MoveFilesAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             RefuseAllTenants();
             foreach (var info in FileRoots())

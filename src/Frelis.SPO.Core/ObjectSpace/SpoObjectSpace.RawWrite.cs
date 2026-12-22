@@ -51,7 +51,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "ExecuteSql");
         try
         {
-            ct = BeginCall(nested, ct, async, "ExecuteSqlAsync");
+            ct = await BeginCommitCallAsync(nested, ct, async, "ExecuteSqlAsync").ConfigureAwait(false);
             RefuseAllTenants();
             var unfiltered = RefuseRaw(options?.AcceptUnfiltered == true, options?.Reason, write: true);
             RawSqlGuard.Check(parts, write: true);

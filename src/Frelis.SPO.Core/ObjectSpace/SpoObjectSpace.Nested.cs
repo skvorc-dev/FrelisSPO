@@ -103,6 +103,8 @@ internal sealed partial class SpoObjectSpace
             child.Close();
         ReleaseAllStaged(); // staged file content goes with the ObjectSpace (card P1.F5d.3)
         disposed = true;
+        if (parent is null)
+            DiscardReadAuditDebt();
         DropLoadGroups();
         TraceDiscardedChanges();
         ClearEventHandlers();

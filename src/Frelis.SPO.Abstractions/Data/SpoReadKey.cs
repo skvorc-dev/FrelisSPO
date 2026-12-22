@@ -6,6 +6,6 @@ namespace Frelis.SPO.Abstractions.Data;
 /// <param name="reader">The row, bound to the entity's table.</param>
 /// <param name="isDeleted">Whether the row is soft-deleted; always false for an entity without a soft-delete column.</param>
 /// <returns>The key.</returns>
-/// <remarks>Bound by generated metadata to the entity's generated <c>ReadKey</c>; Core calls it. Hidden and experimental like <see cref="ISpoRowReader"/>.</remarks>
+/// <remarks>Bound by generated metadata to the entity's generated <c>ReadKey</c>; Core calls it. Hidden like <see cref="ISpoRowReader"/>.</remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public delegate object SpoReadKey(ISpoRowReader reader, out bool isDeleted);

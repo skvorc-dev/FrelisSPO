@@ -1,7 +1,9 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Abstractions.Entities;
 
 namespace Frelis.SPO.Core.Audit;
@@ -25,11 +27,26 @@ internal static class ReadAuditRecorder
         string? filterText,
         int rowCount,
         IReadOnlyList<string>? returnedKeys,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace? owner = null)
     {
         if (model.AuditReadTable is null)
             return ValueTask.CompletedTask;
 
+        var record = Prepare(model, context, systemReason, entityId, entityName, filterText, rowCount, returnedKeys);
+        return RecordPreparedAsync(async, model, connection, activeTransaction, logChannel, record, cancellationToken, owner);
+    }
+
+    internal static ReadAuditRecord Prepare(
+        SpoModel model,
+        ISpoExecutionContext? context,
+        string? systemReason,
+        Guid entityId,
+        string entityName,
+        string? filterText,
+        int rowCount,
+        IReadOnlyList<string>? returnedKeys)
+    {
         var now = model.TimeProvider.GetUtcNow();
         var occurredAtUtc = AuditWriter.WholeMicroseconds(now);
         var cap = model.AuditOptions.ReadKeyCapValue;
@@ -44,7 +61,8 @@ internal static class ReadAuditRecorder
             cappedKeys = slice;
         }
 
-        var record = new ReadAuditRecord(
+        return new ReadAuditRecord(
+            Id: model.AuditOptions.FailureMode == SpoAuditFailure.Block ? SpoGuid.NewVersion7(model.TimeProvider, now) : Guid.Empty,
             TenantId: context?.TenantId ?? Guid.Empty,
             CompanyId: model.CompanyMode ? context?.CurrentCompanyId : null,
             OccurredAtUtc: occurredAtUtc,
@@ -58,14 +76,27 @@ internal static class ReadAuditRecorder
             Keys: cappedKeys,
             CorrelationId: AuditEntryBuilder.CorrelationOf(context, null),
             ClientInfo: AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo));
+    }
 
+    internal static ValueTask RecordPreparedAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        ISpoTransaction? activeTransaction,
+        ReadAuditChannel? logChannel,
+        ReadAuditRecord record,
+        CancellationToken cancellationToken,
+        SpoObjectSpace? owner)
+    {
         if (model.AuditOptions.FailureMode == SpoAuditFailure.Log && logChannel is not null)
         {
             logChannel.Enqueue(in record);
             return ValueTask.CompletedTask;
         }
 
-        // Block mode (default, fail closed): write on the read's own connection before returning results.
+        // Block mode (default, fail closed): a failed write leaves a record owed on the ObjectSpace.
+        if (model.AuditOptions.FailureMode == SpoAuditFailure.Block && owner is not null)
+            return owner.WriteReadAuditAsync(async, connection, activeTransaction, record, cancellationToken);
         return WriteOneAsync(async, model, connection, activeTransaction, record, cancellationToken);
     }
 
@@ -80,13 +111,14 @@ internal static class ReadAuditRecorder
         tx.Commit();
     }
 
-    private static async ValueTask WriteOneAsync(
+    internal static async ValueTask WriteOneAsync(
         bool async,
         SpoModel model,
         ISpoConnection connection,
         ISpoTransaction? activeTransaction,
         ReadAuditRecord record,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool retry = false)
     {
         if (model.AuditReadTable is not { } readTable)
             return;
@@ -94,7 +126,8 @@ internal static class ReadAuditRecorder
 
         if (activeTransaction is not null)
         {
-            await InsertRecordAsync(async, model, connection, activeTransaction, readTable, keyTable, record, cancellationToken).ConfigureAwait(false);
+            if (!retry || !await ExistsAsync(async, model, connection, readTable, record, cancellationToken).ConfigureAwait(false))
+                await InsertRecordAsync(async, model, connection, activeTransaction, readTable, keyTable, record, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -104,7 +137,8 @@ internal static class ReadAuditRecorder
             ownedTx = async
                 ? await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
                 : connection.BeginTransaction();
-            await InsertRecordAsync(async, model, connection, ownedTx, readTable, keyTable, record, cancellationToken).ConfigureAwait(false);
+            if (!retry || !await ExistsAsync(async, model, connection, readTable, record, cancellationToken).ConfigureAwait(false))
+                await InsertRecordAsync(async, model, connection, ownedTx, readTable, keyTable, record, cancellationToken).ConfigureAwait(false);
             if (async)
                 await ownedTx.CommitAsync(cancellationToken).ConfigureAwait(false);
             else
@@ -122,6 +156,21 @@ internal static class ReadAuditRecorder
         }
     }
 
+    // A previous attempt can have committed before its acknowledgement failed. The complete header and keys are inserted
+    // atomically, so a header with the original ID in this transaction means that entry is already present.
+    private static async ValueTask<bool> ExistsAsync(
+        bool async, SpoModel model, ISpoConnection connection, Frelis.SPO.Abstractions.Schema.SchemaTable table,
+        ReadAuditRecord record, CancellationToken ct)
+    {
+        SpoPredicate predicate = new SpoComparisonPredicate(AuditTables.Id, SpoComparisonOperator.Equal, record.Id);
+        if (model.TenantMode)
+            predicate = new SpoAndPredicate(predicate, new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, record.TenantId));
+        var query = new SpoQuery(table, predicate, [], null, null);
+        return async
+            ? await connection.AnyAsync(query, ct).ConfigureAwait(false)
+            : connection.Any(query);
+    }
+
     private static async ValueTask InsertRecordAsync(
         bool async,
         SpoModel model,
@@ -133,7 +182,7 @@ internal static class ReadAuditRecorder
         CancellationToken cancellationToken)
     {
         var now = model.TimeProvider.GetUtcNow();
-        var readId = SpoGuid.NewVersion7(model.TimeProvider, now);
+        var readId = record.Id == Guid.Empty ? SpoGuid.NewVersion7(model.TimeProvider, now) : record.Id;
         var readRow = BuildReadRow(model.TenantMode, model.CompanyMode, readId, in record);
         if (async)
             await connection.InsertAsync(tx, readTable, readRow, cancellationToken).ConfigureAwait(false);

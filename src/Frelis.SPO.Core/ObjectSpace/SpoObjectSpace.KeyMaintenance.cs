@@ -31,7 +31,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "RotateTenantRoot");
         try
         {
-            ct = BeginCall(nested, ct, true, "RotateTenantRootAsync");
+            ct = await BeginCommitCallAsync(nested, ct, true, "RotateTenantRootAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             Checkpoint(ct); // a statement boundary (D-81)
             trace?.Set(SpoTraceOperation.Update, model.KeyTable!.Name);
@@ -66,7 +66,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "RotateDataKeys");
         try
         {
-            ct = BeginCall(nested, ct, true, "RotateDataKeysAsync");
+            ct = await BeginCommitCallAsync(nested, ct, true, "RotateDataKeysAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             var replaced = 0;
             if (!options.ResumeOnly)
@@ -136,7 +136,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "CheckKeys");
         try
         {
-            ct = BeginCall(nested, ct, true, "CheckKeysAsync");
+            ct = await BeginReadCallAsync(nested, ct, true, "CheckKeysAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             Checkpoint(ct);
             trace?.Set(SpoTraceOperation.Query, model.KeyTable!.Name);

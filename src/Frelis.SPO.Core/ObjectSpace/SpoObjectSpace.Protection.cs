@@ -27,7 +27,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "KeyStore");
         try
         {
-            ct = BeginCall(nested, ct, true, "KeyStoreAsync");
+            ct = await BeginReadCallAsync(nested, ct, true, "KeyStoreAsync").ConfigureAwait(false);
             trace?.Set(SpoTraceOperation.Insert, table.Name);
             var store = new KeyStore(table, Context.TenantId ?? Guid.Empty, model.TimeProvider);
             return await work(store, connection, running.Transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), ct);
@@ -61,7 +61,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "KeyChain");
         try
         {
-            ct = BeginCall(nested, ct, true, "KeyChainAsync");
+            ct = await BeginReadCallAsync(nested, ct, true, "KeyChainAsync").ConfigureAwait(false);
             trace?.Set(SpoTraceOperation.Insert, table.Name);
             return await work(chain, connection, running.Transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), Context.TenantId ?? Guid.Empty, ct);
         }
@@ -136,7 +136,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "KeyChain");
         try
         {
-            ct = BeginCall(nested, ct, true, "KeyChainAsync");
+            ct = await BeginReadCallAsync(nested, ct, true, "KeyChainAsync").ConfigureAwait(false);
             trace?.Set(SpoTraceOperation.Query, table.Name);
             return await work(chain, connection, Context.TenantId ?? Guid.Empty, ct);
         }

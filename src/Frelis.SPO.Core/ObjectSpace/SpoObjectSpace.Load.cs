@@ -54,7 +54,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "Load");
         try
         {
-            ct = BeginCall(nested, ct, async, "LoadAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "LoadAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = InfoFor(typeof(T));
             var association = Navigation(info, navigation);

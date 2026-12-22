@@ -1,7 +1,7 @@
 # Clone an object
 
 <!-- spo-feature: objectspace_clone -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
 `Clone` and `CloneAsync` create a new tracked instance of the source's concrete class in the same ObjectSpace. The source must be tracked and live. The copy and its new owned objects are saved by the next commit.
 

@@ -20,7 +20,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "RefreshUnchanged");
         try
         {
-            ct = BeginCall(nested, ct, async, "RefreshUnchangedAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "RefreshUnchangedAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var tracked = TrackedOf(obj);
             if (remote is not null || tracked.IsNew || tracked.PendingDelete || tracked.PendingRestore || obj.SpoHasChanges || IsWrittenInBlock(obj))

@@ -2,6 +2,8 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Tests.Conformance;
 
@@ -38,6 +40,9 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     /// </summary>
     public bool RefuseOverlappingReads { get; set; }
 
+    /// <summary>Runs while the stream is open, immediately before each row is returned.</summary>
+    public Action? OnStreamRow { get; set; }
+
     /// <summary>
     /// Runs in front of every typed read (a row by key, a query of rows, a projection) of a connection that has typed row access, so a test can make a read
     /// fail as a connection would (card P1.F23.5). Not set: nothing runs.
@@ -59,9 +64,14 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     public ISpoConnection Open(string connectionString) => Wrap(inner.Open(connectionString));
 
     // With onRows the connection also has typed row access, so a test sees the batches of the object space and can make one fail (card P1.F6.10).
-    private ISpoConnection Wrap(ISpoConnection opened) => onRows is not null && opened is Frelis.SPO.Core.Data.ISpoRowConnection
-        ? new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnRead = OnRead }
-        : new Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads };
+    private ISpoConnection Wrap(ISpoConnection opened)
+    {
+        if (onRows is not null && opened is ISpoRowConnection)
+            return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
+        if (opened is IRawReadConnection raw)
+            return new RawReadConnection(opened, raw, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
+        return new Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
+    }
 
     private class Connection(ISpoConnection inner, Action? beforeCommit, Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock) : ISpoConnection, Frelis.SPO.Core.Data.IRowLockConnection
     {
@@ -70,6 +80,8 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
         public bool SeesRequestLog { get; init; }
 
         public bool RefuseOverlappingReads { get; init; }
+
+        public Action? OnStreamRow { get; init; }
 
         public Action? OnRead { get; init; }
 
@@ -97,7 +109,10 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
             try
             {
                 foreach (var row in rows)
+                {
+                    OnStreamRow?.Invoke();
                     yield return row;
+                }
             }
             finally
             {
@@ -115,7 +130,10 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
             try
             {
                 foreach (var row in rows)
+                {
+                    OnStreamRow?.Invoke();
                     yield return row;
+                }
             }
             finally
             {
@@ -182,6 +200,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
         // The write log names the statement, the table and, for an update, the columns it sets; never a value.
         private void Wrote(string statement, SchemaTable table, IReadOnlyList<SpoColumnValue>? changes = null)
         {
+            CheckNoOpenStream();
             if (!IsServerTable(table))
                 onWrite?.Invoke(changes is null ? $"{statement} {table.Name}" : $"{statement} {table.Name}: {string.Join(",", changes.Select(c => c.Column))}");
         }
@@ -298,6 +317,17 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
             onDispose?.Invoke(true);
             return inner.DisposeAsync();
         }
+    }
+
+    // Preserve raw-read capability when the wrapped provider has it, so fault injection can also cover the audit write after a raw read.
+    private sealed class RawReadConnection(ISpoConnection opened, IRawReadConnection raw, Action? beforeCommit, Action? afterCommit,
+        Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock)
+        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IRawReadConnection
+    {
+        public bool EnforcesReadOnly => raw.EnforcesReadOnly;
+        public Task<IReadOnlyList<object?[]>> QueryRawAsync(bool async, IReadOnlyList<RawPart> parts,
+            Func<IReadOnlyList<string>, IReadOnlyList<SchemaColumn>> columns, int? maxRows, CancellationToken cancellationToken) =>
+            raw.QueryRawAsync(async, parts, columns, maxRows, cancellationToken);
     }
 
     // Typed row access over the wrapped connection. Writes are reported as "insert", "update" or "delete" with the number of rows of the statement, and a

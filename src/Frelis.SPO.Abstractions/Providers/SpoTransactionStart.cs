@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Abstractions.Providers;
 
 /// <summary>What FrankenSPO asks of a provider transaction when it starts one (D-86).</summary>
-/// <remarks>Experimental (D-64). Later steps add members; a provider reads the ones it knows.</remarks>
+/// <remarks>Later steps add members; a provider reads the ones it knows.</remarks>
 public readonly record struct SpoTransactionStart
 {
     /// <summary>Creates the value.</summary>

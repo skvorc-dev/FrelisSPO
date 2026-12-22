@@ -206,7 +206,9 @@ public sealed class SpoCollection<T> : SpoCollection, IList<T>, IReadOnlyList<T>
     /// </remarks>
     /// <exception cref="SpoNavigationNotLoadedException">The owner belongs to no ObjectSpace, or its ObjectSpace was disposed (SPO1033).</exception>
     public Task LoadAsync(CancellationToken cancellationToken = default) =>
-        IsLoaded ? Task.CompletedTask : Owner.SpoLoadNavigationAsync(PropertyName, cancellationToken);
+        IsLoaded
+            ? (Owner.SpoOwner as ISpoObjectOwner)?.CheckReadAuditAsync(cancellationToken) ?? Task.CompletedTask
+            : Owner.SpoLoadNavigationAsync(PropertyName, cancellationToken);
 
     /// <summary>Whether <paramref name="item"/> is in the collection, by instance.</summary>
     /// <param name="item">The object to look for.</param>
@@ -347,6 +349,8 @@ public sealed class SpoCollection<T> : SpoCollection, IList<T>, IReadOnlyList<T>
     // The content for a read: a collection that is not loaded is loaded by the owner's ObjectSpace first (D-83), or the read is SPO1033.
     private List<T> Loaded()
     {
+        if (Owner.SpoOwner is ISpoObjectOwner space)
+            space.CheckReadAudit();
         if (!IsLoaded)
         {
             Owner.SpoLoadNavigation(PropertyName);

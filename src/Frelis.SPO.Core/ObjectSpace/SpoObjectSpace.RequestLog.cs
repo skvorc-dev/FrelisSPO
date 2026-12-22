@@ -44,7 +44,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "RequestLog");
         try
         {
-            ct = BeginCall(nested, ct, async, "RequestLogAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "RequestLogAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             TraceRequestLog(traceAs);
             if (!transactional)
@@ -93,7 +93,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "RequestLog");
         try
         {
-            ct = BeginCall(nested, ct, true, "RequestLogAsync");
+            ct = await BeginReadCallAsync(nested, ct, true, "RequestLogAsync").ConfigureAwait(false);
             TraceRequestLog(SpoTraceOperation.Insert);
             await work(connection, running.Transaction, ct);
         }

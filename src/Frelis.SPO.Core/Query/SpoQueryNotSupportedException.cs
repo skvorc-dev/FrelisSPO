@@ -17,7 +17,9 @@ public sealed class SpoQueryNotSupportedException : Exception
     /// <summary>The operator, method or member that is not supported.</summary>
     public string Operator { get; }
 
-    internal static SpoQueryNotSupportedException ForOperator(string operatorName) =>
+    /// <summary>Creates a localized refusal for an operator the provider cannot translate exactly.</summary>
+    /// <param name="operatorName">The logical operator or member name, without SQL or operand values.</param>
+    public static SpoQueryNotSupportedException ForOperator(string operatorName) =>
         new(operatorName, CoreMessages.QueryNotSupported(operatorName));
 
     internal static SpoQueryNotSupportedException ForColumn(string column, string typeName) =>

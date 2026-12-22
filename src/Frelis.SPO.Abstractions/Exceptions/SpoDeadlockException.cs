@@ -9,7 +9,9 @@ public sealed class SpoDeadlockException : SpoTransientLockException
     /// <summary>The stable error code.</summary>
     public const string ErrorCode = "SPO1114";
 
-    internal SpoDeadlockException(Exception? innerException = null)
+    /// <summary>Maps a provider error to a localized FrankenSPO exception.</summary>
+    /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
+    public SpoDeadlockException(Exception? innerException = null)
         : base(ErrorCode, AbstractionsMessages.Deadlock, innerException)
     {
     }

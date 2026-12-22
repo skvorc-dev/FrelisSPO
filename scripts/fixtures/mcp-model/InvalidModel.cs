@@ -26,3 +26,17 @@ public sealed class DuplicateModule : ISpoModule
         }
     }
 }
+
+public static class AmbiguousModel
+{
+    public static SpoModelDefinition Define() => new SpoModelBuilder().AddModule<AmbiguousModule>().Define();
+}
+
+public sealed class AmbiguousModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        new(new EntityId(Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3701")), "McpFixtures.Ambiguous", [], tableName: "first_item"),
+        new(new EntityId(Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3702")), "McpFixtures.Ambiguous", [], tableName: "second_item"),
+    ];
+}

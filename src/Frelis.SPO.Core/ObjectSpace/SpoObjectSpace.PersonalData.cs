@@ -259,7 +259,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "PersonalData.Policies.Set");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.SetAsync" : "PersonalData.Policies.Set");
+            ct = await BeginCommitCallAsync(nested, ct, async, async ? "PersonalData.Policies.SetAsync" : "PersonalData.Policies.Set").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct).ConfigureAwait(false);
             return await PolicyStore.SetAsync(
                 async, model, connection, block?.Transaction, context, SystemReason, KeyTenant,
@@ -279,7 +279,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "PersonalData.Policies.GetEffective");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.GetEffectiveAsync" : "PersonalData.Policies.GetEffective");
+            ct = await BeginReadCallAsync(nested, ct, async, async ? "PersonalData.Policies.GetEffectiveAsync" : "PersonalData.Policies.GetEffective").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct).ConfigureAwait(false);
             return await PolicyStore.GetEffectiveAsync(async, model, connection, KeyTenant, companyId, purpose, date, ct).ConfigureAwait(false);
         }
@@ -297,7 +297,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "PersonalData.Policies.List");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.ListAsync" : "PersonalData.Policies.List");
+            ct = await BeginReadCallAsync(nested, ct, async, async ? "PersonalData.Policies.ListAsync" : "PersonalData.Policies.List").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct).ConfigureAwait(false);
             return await PolicyStore.ListAsync(async, model, connection, KeyTenant, ct).ConfigureAwait(false);
         }
@@ -315,7 +315,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "PersonalData.Policies.Check");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.Policies.CheckAsync" : "PersonalData.Policies.Check");
+            ct = await BeginReadCallAsync(nested, ct, async, async ? "PersonalData.Policies.CheckAsync" : "PersonalData.Policies.Check").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct).ConfigureAwait(false);
             return await PolicyStore.CheckAsync(async, model, connection, KeyTenant, ct).ConfigureAwait(false);
         }
@@ -375,16 +375,18 @@ internal sealed partial class SpoObjectSpace
         if (model.AuditReadTable is null)
             return;
         // A privacy export records its reads in this transaction even when the ordinary read logger uses a background channel.
-        var cap = model.AuditOptions.ReadKeyCapValue + 1;
+        var cap = model.AuditOptions.ReadKeyProbeLimit;
+        var entries = new List<ReadAuditRecord>();
         foreach (var group in set.RelatedRows.Prepend(set.OwnRow).GroupBy(row => row.Entity))
         {
             var metadata = group.Key.Metadata;
             if (model.ResolveAuditLevel(metadata) < SpoAuditLevel.Reads)
                 continue;
             var keys = group.Take(cap).Select(row => BoundData.RowKeyText(row.Key.ValueAt(0)!)).ToArray();
-            await ReadAuditRecorder.RecordAsync(async, model, conn, tx, null, context, SystemReason, metadata.Id.Value, metadata.ClrName,
-                "privacy-export", group.Count(), keys, ct).ConfigureAwait(false);
+            entries.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, metadata.Id.Value, metadata.ClrName,
+                "privacy-export", group.Count(), keys));
         }
+        await RecordReadAuditBatchAsync(async, conn, tx, null, entries, ct).ConfigureAwait(false);
     }
 
     private async Task<SpoSubjectEraseResult> EraseSubjectCoreAsync<T>(bool async, SpoKeyValue key, string reason, CancellationToken ct)
@@ -406,7 +408,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "PersonalData.EraseSubject");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.EraseSubjectAsync" : "PersonalData.EraseSubject");
+            ct = await BeginCommitCallAsync(nested, ct, async, async ? "PersonalData.EraseSubjectAsync" : "PersonalData.EraseSubject").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
 
             // Verify subject exists (ignoring global filters and soft delete) and capture its scoped row company.
@@ -485,7 +487,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "PersonalData.RestrictSubject");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.RestrictSubjectAsync" : "PersonalData.RestrictSubject");
+            ct = await BeginCommitCallAsync(nested, ct, async, async ? "PersonalData.RestrictSubjectAsync" : "PersonalData.RestrictSubject").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
 
             var companyId = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
@@ -539,7 +541,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "PersonalData.LiftRestriction");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.LiftRestrictionAsync" : "PersonalData.LiftRestriction");
+            ct = await BeginCommitCallAsync(nested, ct, async, async ? "PersonalData.LiftRestrictionAsync" : "PersonalData.LiftRestriction").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
 
             var companyId = await VerifySubjectAndReadCompanyAsync(async, info, rowKey, ct);
@@ -628,7 +630,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "PersonalData.FindExpired");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.FindExpiredAsync" : "PersonalData.FindExpired");
+            ct = await BeginReadCallAsync(nested, ct, async, async ? "PersonalData.FindExpiredAsync" : "PersonalData.FindExpired").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             return await RetentionSearch.FindExpiredAsync(async, model, rowScope, connection, KeyTenant, asOf, ct);
         }
@@ -653,7 +655,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "PersonalData.EraseExpired");
         try
         {
-            ct = BeginCall(nested, ct, async, async ? "PersonalData.EraseExpiredAsync" : "PersonalData.EraseExpired");
+            ct = await BeginCommitCallAsync(nested, ct, async, async ? "PersonalData.EraseExpiredAsync" : "PersonalData.EraseExpired").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             if (connection is not IBulkConnection)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused("PersonalData", "provider"));
@@ -732,7 +734,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "PersonalData.DestroySubjectKey");
         try
         {
-            ct = BeginCall(nested, ct, true, "PersonalData.DestroySubjectKeyAsync");
+            ct = await BeginCommitCallAsync(nested, ct, true, "PersonalData.DestroySubjectKeyAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             var tracked = TrackedOf(subject);
             if (tracked.IsNew)
@@ -785,7 +787,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "DestroyTenantKeys");
         try
         {
-            ct = BeginCall(nested, ct, true, "DestroyTenantKeysAsync");
+            ct = await BeginCommitCallAsync(nested, ct, true, "DestroyTenantKeysAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
             Checkpoint(ct);
             trace?.Set(SpoTraceOperation.Update, model.KeyTable!.Name);

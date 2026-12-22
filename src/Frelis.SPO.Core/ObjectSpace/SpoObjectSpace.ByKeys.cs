@@ -35,7 +35,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "GetObjectsByKey");
         try
         {
-            ct = BeginCall(nested, ct, async, "GetObjectsByKeyAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "GetObjectsByKeyAsync").ConfigureAwait(false);
             // Card P1.F5b.11: a source is asked in this process; no connection is opened.
             if (SourceFor(typeof(T)) is null)
                 await EnsureOpenAsync(async, ct);

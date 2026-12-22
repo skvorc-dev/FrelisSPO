@@ -1,7 +1,7 @@
 # Middle tier
 
 <!-- spo-feature: middle_tier -->
-Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.7`.
 
 The middle tier lets a .NET client use the same ObjectSpace API against a server instead of a database.
 It is experimental; the API may still change. What works through it today: reads and commits, LINQ queries with paging and aggregates, saved
@@ -14,7 +14,7 @@ query surface; the repository's tests keep it complete.
 ## Shape of an application
 
 - **Shared model assemblies.** The server and every client reference the business objects and register the same model modules. The sample uses one shared project, `SpoExample.Module`. Applications can register more than one `ISpoModule`.
-- **The client uses a remote ObjectSpace.** It works with the same classes and the same API as against a local database: `CreateObject`, `Query`, `CommitChanges`. A client builds its model from the same modules and sends the model's fingerprint with every request. A mismatch is refused. On main, the fingerprint includes additional storage and wire details and ships with `0.1.0-alpha.7`: update the client and server together.
+- **The client uses a remote ObjectSpace.** It works with the same classes and the same API as against a local database: `CreateObject`, `Query`, `CommitChanges`. A client builds its model from the same modules and sends the model's fingerprint with every request. A mismatch is refused. Since `0.1.0-alpha.7` the fingerprint includes additional storage and wire details: update the client and server together.
 - **There is no DTO layer.** The business objects are the contract; nothing maps them to a second set of types and back. A `Select` projection is only an optional read-only shape for speed.
 - **Named server actions are the exception.** Use one only for what a remote ObjectSpace refuses (see the [member reference](#member-reference)) or what must run on the server; its arguments and result are the only extra types an application writes (`MarkPaidArgs` and `MarkPaidResult` in the sample).
 
@@ -48,7 +48,7 @@ app.Run();
 
 - **A cursor key is required** outside the Development environment; without one the server refuses to start (`SPO1229`).
 - **Nothing is reachable by default.** A class that is not exposed is refused, and so is a caller for whom `MapIdentity` returns null.
-- **With built-in security** on main (ships with `0.1.0-alpha.7`), `MapIdentity` also returns the user's security stamp; see [the values the server sets](#values-the-server-sets).
+- **With built-in security** (since `0.1.0-alpha.7`), `MapIdentity` also returns the user's security stamp; see [the values the server sets](#values-the-server-sets).
 - Serve it over HTTPS. A client refuses plain `http` unless `AllowInsecureHttp` is set, which is intended only for local testing. The option permits HTTP to any host, so leave it off in production.
 
 ## Set up the client
@@ -74,6 +74,8 @@ if (order is not null)
 
 A query without a limit is refused when it finds more rows than the server's `MaxPageSize`; ask for one row or a page.
 The factory carries the signed-in user's session, so resolve it from a service scope, never from the root provider.
+
+`SpoMiddleTierClientOptions.Timeout` bounds the complete ordinary response, including the body and its final size check. Since `0.1.0-alpha.7`, the default HTTP handler also interrupts a waiting synchronous body read at the deadline. If you supply a handler, its synchronous response stream must unblock a pending read when disposed. For a custom `SocketsHttpHandler`, set `MaxResponseDrainSize = 0` so closing an incomplete response does not wait to drain it.
 
 ## Moving a local database to a server
 
@@ -146,7 +148,7 @@ criteria. The server still enforces every rule, row and field on every read, com
 
 **Caching and refresh.** The scoped factory caches the snapshot per token and company selection. Every middle-tier response carries the
 tenant's `Spo-Security-Version` header when security is active; whenever any call returns a newer version, or when the caller switches company
-or token (or receives `401`/`403`), the client drops the cached snapshot so the next `GetPermissionsAsync` fetches a fresh one. On main, a status-only commit receipt also drops the permission snapshot and session items (ships with `0.1.0-alpha.7`).
+or token (or receives `401`/`403`), the client drops the cached snapshot so the next `GetPermissionsAsync` fetches a fresh one. Since `0.1.0-alpha.7`, a status-only commit receipt also drops the permission snapshot and session items.
 
 ## Application items on the context
 
@@ -208,9 +210,9 @@ protected override void OnSaving(SpoSavingContext save)
 
 ## Audit reason and correlation id
 
-> **Known issue in `0.1.0-alpha.6`:** `Reads`-level auditing missed remote read answers, and get-by-key on an audited model could throw `SPO1217` after the answer. Fixed on main, ships with `0.1.0-alpha.7`.
+> **Known issue in `0.1.0-alpha.6`:** `Reads`-level auditing missed remote read answers, and get-by-key on an audited model could throw `SPO1217` after the answer. Fixed in `0.1.0-alpha.7`.
 
-On main the server records the read answers it sends under the caller’s context, including association loads, includes and the public refresh (also used for get-by-keys). The selected server audit level and failure mode decide whether an entry is written and whether an audit storage failure blocks the read. See [Level `Reads`](audit.md#level-reads).
+Since `0.1.0-alpha.7` the server records the read answers it sends under the caller’s context, including association loads, includes and the public refresh (also used for get-by-keys). The selected server audit level and failure mode decide whether an entry is written and whether an audit storage failure blocks the read. See [Level `Reads`](audit.md#level-reads).
 
 A client sets `space.AuditReason` and `space.AuditCorrelationId` like a local application ([audit](audit.md)); they travel with the commit and, as locally, are cleared when it succeeds and kept when it fails.
 The server checks length and characters again (`SPO1393`, before anything is read or written) and uses the two values as audit text and for
@@ -291,7 +293,7 @@ Not sent yet, and refused the same way:
 - **The context comes from the server.** `Context` is built from the caller's identity: user, roles, the tenant in tenant mode and the companies
   in company mode. Your own context instance and its items do not travel, and the context always has a user. Items your hooks need are added on
   the server: see [Application items on the context](#application-items-on-the-context).
-- **In built-in security mode on main the identity carries the security stamp (ships with `0.1.0-alpha.7`).** `SpoRemoteIdentity.SecurityStamp` is required and must equal the
+- **In built-in security mode the identity carries the security stamp (since `0.1.0-alpha.7`).** `SpoRemoteIdentity.SecurityStamp` is required and must equal the
   user's current stamp, as sign-in returned it; the host writes the stamp of the sealed context into its token when it issues it after sign-in, and `MapIdentity` copies it back from the token. A missing stamp, or one from before a stamp rotation
   (password change, sign-out everywhere, a role change), is refused with `SPO1207`. The one exception is the status-only outcome read of a locked user, which does not check the stamp (a lock
   rotates it). External mode ignores it. In alpha.6 the middle tier validates the stored user and assignments but does not check the stamp supplied with the identity. See [Security](security.md#middle-tier).

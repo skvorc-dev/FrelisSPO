@@ -5,7 +5,7 @@ namespace Frelis.SPO.Abstractions.Providers;
 /// <summary>A savepoint inside a provider transaction, named by its place: <c>spo_&lt;depth&gt;_&lt;sequence&gt;</c> (D-86).</summary>
 /// <remarks>
 /// The name is built from two numbers and nothing else, so it never carries input text into SQL. FrankenSPO creates the values; a
-/// provider only renders <see cref="Name"/>. Experimental (D-64).
+/// provider only renders <see cref="Name"/>.
 /// </remarks>
 public readonly record struct SpoSavepoint
 {

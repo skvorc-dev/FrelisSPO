@@ -679,7 +679,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var nested = Enter(CallKind.Read, "Query");
         try
         {
-            ct = BeginCall(nested, ct, async, "ToListAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "ToListAsync").ConfigureAwait(false);
             // Card P1.F5b.11: a source is asked in this process; no connection is opened and nothing goes over the wire.
             if (model.FindEntity(entityType) is { } sourced && SourceOf(sourced) is { } source)
                 return await SourceListAsync<T>(async, sourced, source, expression, ct);
@@ -717,8 +717,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 var projected = await ProjectAsync<T>(async, query, projection, ct);
                 if (model.AuditReadTable is not null && projected.Count > 0)
                 {
-                    await RecordReadAuditAsync(async, info, "projection", query.Where, projected.Count, null, ct);
-                    await RecordJoinedReadAuditAsync(async, projection, query, "projection", projected.Count, ct);
+                    await RecordProjectionReadAuditAsync(async, info, projection, query, "projection", projected.Count, null, ct);
                 }
                 return projected;
             }
@@ -785,7 +784,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         try
         {
             // The async twin of the terminal the query ends in: First -> FirstAsync, Count -> CountAsync.
-            ct = BeginCall(nested, ct, async, ((expression as MethodCallExpression)?.Method.Name ?? "ToList") + "Async");
+            ct = await BeginReadCallAsync(nested, ct, async, ((expression as MethodCallExpression)?.Method.Name ?? "ToList") + "Async").ConfigureAwait(false);
             if (model.FindEntity(entityType) is { } sourced && SourceOf(sourced) is { } source)
                 return await SourceScalarAsync<TResult>(async, sourced, source, expression, ct);
             await EnsureOpenAsync(async, ct);
@@ -884,8 +883,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         var projected = await ProjectAsync<TResult>(async, limited, projection, ct);
                         if (model.AuditReadTable is not null && projected.Count > 0)
                         {
-                            await RecordReadAuditAsync(async, info, "projection", query.Where, projected.Count, null, ct);
-                            await RecordJoinedReadAuditAsync(async, projection, query, "projection", projected.Count, ct);
+                            await RecordProjectionReadAuditAsync(async, info, projection, query, "projection", projected.Count, null, ct);
                         }
                         if (projected.Count == 0)
                             return terminal is QueryTerminal.First or QueryTerminal.Single
@@ -1610,7 +1608,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var nested = Enter(CallKind.Read, "GetObjectByKey");
         try
         {
-            ct = BeginCall(nested, ct, async, handleInfo is null ? "GetObjectByKeyAsync" : "GetObjectByHandleAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, handleInfo is null ? "GetObjectByKeyAsync" : "GetObjectByHandleAsync").ConfigureAwait(false);
             if (handleInfo is not null || SourceFor(typeof(T)) is null)
                 await EnsureOpenAsync(async, ct);
             var info = handleInfo ?? InfoFor(typeof(T));
@@ -1675,7 +1673,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var nested = Enter(CallKind.Read, "GetObject");
         try
         {
-            ct = BeginCall(nested, ct, async, "GetObjectAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "GetObjectAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = InfoFor(obj.GetType());
             var name = info.Metadata.ClrName;
@@ -1917,7 +1915,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         long retryStarted = 0;
         try
         {
-            ct = BeginCall(nested, ct, async, "CommitChangesAsync");
+            ct = await BeginCommitCallAsync(nested, ct, async, "CommitChangesAsync").ConfigureAwait(false);
             if (model.TransientRetry is not null)
                 retryStarted = model.TimeProvider.GetTimestamp(); // the per-call timeout covers all attempts together
             await EnsureOpenAsync(async, ct);
@@ -1942,6 +1940,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             phase = SpoCommitPhase.Saving;
             if (await RunSavingPassesAsync(async, ct))
                 ApplyKeyRules();
+            if (readAuditState?.Owed is not null)
+                await PayOwedReadAuditAsync(async, ct).ConfigureAwait(false);
             // A hook of the last pass may have cancelled: seen here, before a transaction exists.
             Checkpoint(ct);
 
@@ -2000,6 +2000,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             {
                 if (retries > 0)
                     await EnsureOpenAsync(async, ct); // a new connection; an open that fails transiently is one more attempt
+                if (readAuditState?.Owed is not null)
+                    await PayOwedReadAuditAsync(async, ct).ConfigureAwait(false);
                 // D-90, card P1.F5d.5a: "stage out", behind the saving passes and in front of the transaction.
                 if (StagedFiles is not null)
                 {
@@ -2009,6 +2011,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 // undoes this commit's statements only and the block stays usable.
                 var running = block;
                 var kept = false;
+                var auditCommitted = false;
                 var keyMark = running?.Keys?.Count ?? 0; // the keys made after this point go with the savepoint if it is undone (card P1.F16.4)
                 SpoSavepoint savepoint = default;
                 ISpoTransaction transaction;
@@ -2021,6 +2024,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 }
                 try
                 {
+                    if (model.AuditReadTable is not null)
+                        (readAuditState ??= new ReadAuditState()).CommitTransaction = transaction;
                     // D-80: the baseline of the server changes; from here on every real slot write of the commit's objects is recorded.
                     BeginServerCapture();
                     // The server phase (D-123): inside the transaction, in front of the first statement. A server
@@ -2042,6 +2047,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         Checkpoint(ct);
                     }
 
+                    if (readAuditState?.Owed is not null)
+                        await PayOwedReadAuditAsync(async, ct).ConfigureAwait(false);
                     // Behind every hook and before the first statement: the system fields only a save sets (D-110).
                     RefuseSystemFieldChanges();
                     if (serverTargets is not null)
@@ -2419,6 +2426,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     // D-80: the result is built once, now that the statements are done; the return value, the Committed event and the
                     // errors behind this point all carry this instance.
                     result = BuildResult(pending, writtenLinks, running is not null);
+                    if (readAuditState?.Owed is not null)
+                        await PayOwedReadAuditAsync(async, ct).ConfigureAwait(false);
                     if (running is not null)
                     {
                         // The block's own commit decides; what this commit wrote is on record for an uncertain outcome (D-29).
@@ -2431,6 +2440,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     {
                         if (async) await transaction.CommitAsync(CancellationToken.None);
                         else transaction.Commit();
+                        auditCommitted = true;
                         PublishCommitKeys(); // the keys the commit made exist now (card P1.F16.4)
                         Core.Audit.AuditCustomEntries.Clear(this);
                     }
@@ -2471,6 +2481,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 }
                 finally
                 {
+                    if (running is null)
+                        FinishReadAuditTransaction(transaction, auditCommitted);
+                    EndCommitReadAuditTransaction();
                     ReleaseSealedContent(); // card P1.F5d.11
                     // Without a commit, disposing rolls the transaction back. After a failed commit the driver may fail again; the
                     // uncertain-commit exception is the one that matters.

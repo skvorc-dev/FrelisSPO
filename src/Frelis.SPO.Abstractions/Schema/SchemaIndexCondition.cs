@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.Schema;
 
 /// <summary>The rows an index covers: one or more terms over columns of the index's table, all of which must hold (<c>AND</c>).</summary>
 /// <remarks>
-/// Experimental (D-64). A small structured value, never SQL text: each dialect renders it as the <c>WHERE</c> of the index. A term is
+/// A small structured value, never SQL text: each dialect renders it as the <c>WHERE</c> of the index. A term is
 /// "the column has a value" or "the column equals or differs from a constant", with a <see cref="bool"/> or integer constant. It has
 /// no <c>OR</c>, no other operator, no expression and no text constant. Immutable; two conditions with the same terms in the same
 /// order are equal.

@@ -16,7 +16,9 @@ public sealed class SpoLockConflictException : Exception
     /// <summary>The stable error code.</summary>
     public const string ErrorCode = "SPO1116";
 
-    internal SpoLockConflictException(Exception? innerException = null)
+    /// <summary>Maps a provider error to a localized FrankenSPO exception.</summary>
+    /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
+    public SpoLockConflictException(Exception? innerException = null)
         : base(AbstractionsMessages.LockConflict, innerException)
     {
     }

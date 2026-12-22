@@ -121,6 +121,8 @@ internal sealed partial class SpoObjectSpace
         {
             // No database call, so a sync commit runs in a browser too; the async flag only decides which hook forms are called.
             ct = BeginCall(nested, ct, async: true, "CommitChangesAsync");
+            if (RootSpace.readAuditState?.Owed is not null)
+                await PayMemoryCommitReadAuditAsync(async, ct).ConfigureAwait(false);
             ApplyKeyRules();
             if (Committing is not null)
             {
@@ -130,6 +132,8 @@ internal sealed partial class SpoObjectSpace
             phase = SpoCommitPhase.Saving;
             if (await RunSavingPassesAsync(async, ct))
                 ApplyKeyRules();
+            if (RootSpace.readAuditState?.Owed is not null)
+                await PayMemoryCommitReadAuditAsync(async, ct).ConfigureAwait(false);
             Checkpoint(ct);
             if (!async)
                 RefuseAsyncOnlyAfterCommitHooks();

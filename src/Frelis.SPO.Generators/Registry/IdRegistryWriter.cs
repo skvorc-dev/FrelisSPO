@@ -61,7 +61,11 @@ internal static class IdRegistryWriter
                     .Append(",\"class\":").Append(Text(entity.Class))
                     .Append(",\"assembly\":").Append(Text(entity.Assembly))
                     .Append(",\"status\":").Append(Status(entity.Status))
-                    .Append(",\"created\":").Append(Day(entity.CreatedOn)).Append('}');
+                    .Append(",\"created\":").Append(Day(entity.CreatedOn));
+                if (entity.TableSchema is not null && entity.TableName is not null)
+                    builder.Append(",\"tableSchema\":").Append(Text(entity.TableSchema))
+                        .Append(",\"tableName\":").Append(Text(entity.TableName));
+                builder.Append('}');
                 break;
             case FieldIdRecord field:
                 builder.Append("{\"kind\":\"field\",\"owner\":").Append(Text(field.Owner))

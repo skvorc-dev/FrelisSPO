@@ -60,7 +60,7 @@ internal sealed partial class SpoObjectSpace
             var nested = Enter(CallKind.Read, "PersonalData.ExportSubject");
             try
             {
-                cancellationToken = BeginCall(nested, cancellationToken, async, async ? "PersonalData.ExportSubjectAsync" : "PersonalData.ExportSubject");
+                cancellationToken = await BeginReadCallAsync(nested, cancellationToken, async, async ? "PersonalData.ExportSubjectAsync" : "PersonalData.ExportSubject").ConfigureAwait(false);
                 await EnsureOpenAsync(async, cancellationToken);
                 var exportGrants = FieldGrants.ForExport(model, Context, this);
                 var result = await ReadSubjectSetInSnapshotAsync(async, subjectInfo, key, rowKey, maxRows, exportGrants, cancellationToken);

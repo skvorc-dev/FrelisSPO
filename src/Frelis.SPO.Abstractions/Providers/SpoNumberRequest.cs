@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.Providers;
 
 /// <summary>What a connection needs to take the next numbers of one series of a sequential property (D-87).</summary>
 /// <remarks>
-/// Experimental (D-64). Core builds it; a provider turns it into one statement on the counter table. Every value in it is passed
+/// Core builds it; a provider turns it into one statement on the counter table. Every value in it is passed
 /// to the database as a parameter, the series key included; the names come from the model.
 /// </remarks>
 /// <param name="Counters">The counter table: entity id, field number, series key, next number, in that column order.</param>

@@ -1,7 +1,7 @@
 # Configuration
 
 <!-- spo-feature: data_layer_configuration -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
 
 A data layer can be set up from `IConfiguration`, such as `appsettings.json` or environment variables, through the
 `Frelis.SPO.Hosting` package. It can also be set up in code; see [Data layers](data-layers.md).

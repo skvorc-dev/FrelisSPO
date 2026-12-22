@@ -8,7 +8,13 @@ public sealed class SpoNotNullViolationException : SpoConstraintViolationExcepti
     /// <summary>The stable error code.</summary>
     public new const string ErrorCode = "SPO1030";
 
-    internal SpoNotNullViolationException(
+    /// <summary>Maps a provider constraint error to a localized FrankenSPO exception.</summary>
+    /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
+    /// <param name="table">The validated table name, or null when unknown.</param>
+    /// <param name="constraint">The validated constraint name, or null when unknown.</param>
+    /// <param name="columns">The validated column names in constraint order, or null when unknown.</param>
+    /// <param name="entity">The model entity name, or null when unknown.</param>
+    public SpoNotNullViolationException(
         Exception? innerException = null,
         string? table = null,
         string? constraint = null,

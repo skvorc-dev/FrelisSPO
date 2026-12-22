@@ -88,7 +88,7 @@ internal sealed partial class SpoObjectSpace
         try
         {
             // In a browser host a sync database call would block the only thread: the typed error names the async way (P1.F5.3).
-            ct = BeginCall(nested, ct, async, "LoadDelayedAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "LoadDelayedAsync").ConfigureAwait(false);
             await LoadDelayedInCallAsync(async, entities, type, propertyName, ct, byRead);
         }
         catch (Exception failure) when (LockError(failure) is { } locked)
@@ -159,7 +159,7 @@ internal sealed partial class SpoObjectSpace
             // The delayed projection starts with the stored key. Audit before its values are made accessible on the tracked object.
             if (AuditsReads(info) && rows.Count > 0)
             {
-                var limit = Math.Min(rows.Count, model.AuditOptions.ReadKeyCapValue + 1);
+                var limit = Math.Min(rows.Count, model.AuditOptions.ReadKeyProbeLimit);
                 var readKeys = new List<string>(limit);
                 for (var i = 0; i < limit; i++)
                     if (Audit.AuditEntryBuilder.KeyTextOf([rows[i][0]], 1) is { } text)

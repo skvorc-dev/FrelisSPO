@@ -81,6 +81,7 @@ internal static class IdRegistryReader
         if (!cursor.Literal("{"))
             return Stop("Record");
         string? kind = null, id = null, cls = null, assembly = null, owner = null, root = null, rootAssembly = null, name = null, created = null, retired = null;
+        string? tableSchema = null, tableName = null;
         IdRecordStatus? status = null;
         int? number = null;
         var seen = new HashSet<string>();
@@ -136,6 +137,17 @@ internal static class IdRegistryReader
                     if (cursor.String("Value") is not { } read)
                         return null;
                     assembly = read;
+                    break;
+                }
+                case "tableSchema":
+                case "tableName":
+                {
+                    if (cursor.String("Value") is not { } read)
+                        return null;
+                    if (key == "tableSchema")
+                        tableSchema = read;
+                    else
+                        tableName = read;
                     break;
                 }
                 case "owner":
@@ -218,8 +230,14 @@ internal static class IdRegistryReader
             // A shared base class without an entity id of its own is keyed 'clr:' + its full name (card P1.F2c-2.1a).
             if (!Guid.TryParse(id, out _) && (!id.StartsWith("clr:", StringComparison.Ordinal) || id.Length == 4))
                 return Stop("Id");
-            return new EntityIdRecord(id, cls, assembly, status.Value, created);
+            if ((tableSchema is null) != (tableName is null))
+                return Stop("Missing");
+            if (tableName is not null && (tableName.Length == 0 || !Guid.TryParse(id, out _)))
+                return Stop("Value");
+            return new EntityIdRecord(id, cls, assembly, status.Value, created, tableSchema, tableName);
         }
+        if (tableSchema is not null || tableName is not null)
+            return Stop("Record");
         if (owner is null || root is null || name is null || number is null || status is null)
             return Stop("Missing");
         return new FieldIdRecord(owner, root, number.Value, name, status.Value, retired, rootAssembly);

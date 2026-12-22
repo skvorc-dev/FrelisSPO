@@ -701,3 +701,6 @@ static Frelis.SPO.Core.Query.SpoQueryFunctions.Call<TResult>(string! name, param
 const Frelis.SPO.Core.Data.SpoValueException.ValueOutsideColumnRangeCode = "SPO1506" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.ColumnDefaultInvalid = "SPO1510" -> string!
 Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ColumnDefaultDiffers = 2700 -> Frelis.SPO.Core.Diagnostics.SpoTraceEvent
+static Frelis.SPO.Core.Data.SpoValueException.NullInNotNull(string! table, string! column) -> Frelis.SPO.Core.Data.SpoValueException!
+static Frelis.SPO.Core.Data.SpoValueException.StoredValueInvalid(string! table, string! column) -> Frelis.SPO.Core.Data.SpoValueException!
+static Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(string! operatorName) -> Frelis.SPO.Core.Query.SpoQueryNotSupportedException!

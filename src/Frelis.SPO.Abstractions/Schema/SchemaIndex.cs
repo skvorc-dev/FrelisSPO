@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.Schema;
 
 /// <summary>One index of a <see cref="SchemaTable"/>: its name, its columns in order, whether it is unique, and the rows it covers.</summary>
 /// <remarks>
-/// Experimental (D-64). A created schema gets the index, a migration creates it, and <c>CheckOnly</c> requires one with this name
+/// A created schema gets the index, a migration creates it, and <c>CheckOnly</c> requires one with this name
 /// and this shape. The name is unique in the database schema, so it includes the table. It describes no expression, no descending
 /// column and no included column. Immutable.
 /// </remarks>

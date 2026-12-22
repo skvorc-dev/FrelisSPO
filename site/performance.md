@@ -1,7 +1,7 @@
 # Speed: caching, batching and measured numbers
 
 <!-- spo-feature: query_cache, batched_inserts, batched_updates_deletes -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
 
 **Experimental.** The measured numbers, against EF Core, Dapper and hand-written ADO.NET, are on [Benchmarks](benchmarks.md). This page
 explains what makes the calls fast and what is not done yet.
@@ -10,10 +10,10 @@ explains what makes the calls fast and what is not done yet.
 
 Each data layer keeps one statement cache (`StatementCacheSize`, 1 024 shapes per partition; 0 switches it off).
 
-- **Get by key** of an entity read through its generated row code: the SQL text, in tenant and company mode too. On main, ships with `0.1.0-alpha.7`: a typed keyed read returns the materialized row directly from the provider, with the key kept in its typed identity-map form.
-- **Entity queries and `FindObject`:** eligible filters and sorts reuse their translation and SQL text. Simple filters, sorts, saved filters and `FindObject` are available in alpha.6. On main (ships with `0.1.0-alpha.7`), coverage extends to reference paths, `Include` and `ThenInclude` loads, `ToPage` with a count, and server-mode pages. Each execution binds its own filter, scope, keys and page size. Keyset pages reuse their SQL text across cursor values.
+- **Get by key** of an entity read through its generated row code: the SQL text, in tenant and company mode too. Since `0.1.0-alpha.7`: a typed keyed read returns the materialized row directly from the provider, with the key kept in its typed identity-map form.
+- **Entity queries and `FindObject`:** eligible filters and sorts reuse their translation and SQL text. Simple filters, sorts, saved filters and `FindObject` are available in alpha.6. Since `0.1.0-alpha.7`, coverage extends to reference paths, `Include` and `ThenInclude` loads, `ToPage` with a count, and server-mode pages. Each execution binds its own filter, scope, keys and page size. Keyset pages reuse their SQL text across cursor values.
 
-On main, ships with `0.1.0-alpha.7`: a middle-tier get by key can reuse the typed statement on the server for an ordinary entity in a fresh request space. Reads that include deleted rows, views, hierarchies and boxed rows keep the general keyed query. The server and client also reuse temporary HTTP body buffers, and cached sessions and permission snapshots compare the token digest and ordered company IDs without formatting strings.
+Since `0.1.0-alpha.7`: a middle-tier get by key can reuse the typed statement on the server for an ordinary entity in a fresh request space. Reads that include deleted rows, views, hierarchies and boxed rows keep the general keyed query. The server and client also reuse temporary HTTP body buffers, and cached sessions and permission snapshots compare the token digest and ordered company IDs without formatting strings.
 
 The key of an entry is a **shape**, never a value: the operation, the entity, the modes, the lengths of lists, the form of the filter. It is
 compared in full on a hit (a hash only picks the bucket), and the tenant, the companies, the keys and the values of a filter are parameters
@@ -22,7 +22,7 @@ counted as uncacheable; it is never cached under a coarser key. The test suites 
 and fails on any difference.
 
 - **Projections, groups and cursor pages:** a mapped-column selector reuses its plan and SQL template. Eligible integer projection operands
-  and grouped filter values bind on each call. Cursor pages reuse the definition's translation and check signed cursors against the
+  and grouped filter values bind on each call. A compound closed arithmetic operand such as `settings.Offset + 1` is bound once by ordinary translation instead of being walked by the cache scan, so a captured property getter runs once per execution. Cursor pages reuse the definition's translation and check signed cursors against the
   fingerprint of the current scoped query. Grouped and computed projection statements still render their SQL on each call.
 
 Explicit joins, standalone aggregates, and projection or grouping shapes outside the supported subset take the ordinary translation

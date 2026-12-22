@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Frelis.SPO.Abstractions.Audit;
@@ -7,6 +8,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -172,6 +174,25 @@ public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : Con
         var file = Assert.Single(json.RootElement.GetProperty("files").EnumerateArray());
         Assert.Equal(ownCase.Id.ToString("D"), file.GetProperty("owner").GetProperty("key").GetString());
         Assert.Equal("Own scan", Encoding.UTF8.GetString(Content(file)));
+    }
+
+    [ConformanceFact]
+    public async Task MaximumReadKeyCapKeepsTheExportedSubjectsAuditKey()
+    {
+        var definition = new SpoModelBuilder().AddModule<SeModule>()
+            .UseAudit(SpoAuditLevel.Reads, audit => audit.NoSeals().ReadKeyCap(int.MaxValue)).Define();
+        using var factory = Db.CreateFactory(definition, options =>
+        {
+            options.AllowSystemObjectSpace = true;
+            options.UseTenantKeys(new FixedRoot());
+        });
+        using var system = factory.CreateSystemObjectSpace("export a subject");
+        var subject = system.CreateObject<SeCustomer>();
+        system.CommitChanges();
+        _ = await system.PersonalData.ExportSubjectAsync<SeCustomer>(new SpoKeyValue(subject.Id));
+
+        var count = Db.Scalar($"SELECT COUNT(*) FROM \"{AuditTables.ReadKeyName}\" k JOIN \"{AuditTables.ReadName}\" r ON k.\"read_id\" = r.\"id\" WHERE r.\"filter_text\" = 'privacy-export'");
+        Assert.Equal(1, Convert.ToInt32(count, CultureInfo.InvariantCulture));
     }
 
     [ConformanceFact]

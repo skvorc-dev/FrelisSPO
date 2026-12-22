@@ -17,7 +17,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "Query");
         try
         {
-            ct = BeginCall(nested, ct, async, "ToPageAfterAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "ToPageAfterAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var remotePlan = RefuseRemoteQuery(expression, cursor, size);
             if (remotePlan is not null)

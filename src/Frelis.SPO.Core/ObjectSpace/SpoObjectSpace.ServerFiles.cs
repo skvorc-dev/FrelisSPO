@@ -23,7 +23,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "ServerOpenFile");
         try
         {
-            var token = BeginCall(nested, ct, true, "ServerOpenFileAsync");
+            var token = await BeginReadCallAsync(nested, ct, true, "ServerOpenFileAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, token);
             if (await StoredFileAsync(info, id, token) is { } found && exposed(InfoFor(found.GetType()).Metadata.Id.Value)
                 && await HasReadableOwnerAsync(found, exposed, token))
