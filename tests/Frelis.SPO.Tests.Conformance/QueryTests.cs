@@ -36,6 +36,8 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
 {
     private static readonly DateTime Base = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
+    protected virtual bool HasNativeDecimalAndOffset => NewProvider().Name != "SQLite";
+
     private readonly FakeTime _time = new(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero));
 
     // The seeded products, in key order: the objects of the seeding ObjectSpace, read as plain data by the expectations.
@@ -410,7 +412,7 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
             ("byte[] in OrderBy", () => q.OrderBy(x => x.Photo).ToList()),
             ("byte[] in OrderByDescending", () => q.OrderByDescending(x => x.Photo).ToList()),
         };
-        if (NewProvider().Name == "SQLite") // a native decimal and time type are queryable (PostgreSQL, SQL Server)
+        if (!HasNativeDecimalAndOffset)
         {
             cases.AddRange([
                 ("decimal in Where", () => q.Where(x => x.Price > 2m).ToList()),
@@ -431,7 +433,7 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
     [ConformanceFact]
     public void DecimalAndDateTimeOffsetAreQueryableWhenProviderAllows()
     {
-        if (NewProvider().Name == "SQLite")
+        if (!HasNativeDecimalAndOffset)
             return;
 
         using var space = OpenSeeded();

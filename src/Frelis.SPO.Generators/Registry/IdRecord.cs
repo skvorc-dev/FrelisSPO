@@ -33,7 +33,10 @@ internal abstract record IdRecord
 /// <param name="Assembly">The simple name of the assembly that declares the class.</param>
 /// <param name="Status">Whether the id is in use or retired.</param>
 /// <param name="CreatedOn">The day the id was created, 'yyyy-MM-dd', or null when no day was recorded.</param>
-internal sealed record EntityIdRecord(string Id, string Class, string Assembly, IdRecordStatus Status, string? CreatedOn) : IdRecord
+/// <param name="TableSchema">The physical schema of a scaffolded entity, or null in an older or non-scaffolded record.</param>
+/// <param name="TableName">The physical table of a scaffolded entity, or null together with <paramref name="TableSchema"/>.</param>
+internal sealed record EntityIdRecord(string Id, string Class, string Assembly, IdRecordStatus Status, string? CreatedOn,
+    string? TableSchema = null, string? TableName = null) : IdRecord
 {
     /// <inheritdoc />
     public override IdRecordKind Kind => IdRecordKind.Entity;

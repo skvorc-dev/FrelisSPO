@@ -103,9 +103,10 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
             if (requestedVersion != ModernVersion)
                 return Error(id, -32022, "Unsupported protocol version.",
                     new { supported = new[] { ModernVersion, LegacyVersion }, requested = requestedVersion });
-            if (!IsClientInfo(Property(meta, MetaPrefix + "clientInfo"))
+            var clientInfo = Property(meta, MetaPrefix + "clientInfo");
+            if ((clientInfo.ValueKind != JsonValueKind.Undefined && !IsClientInfo(clientInfo))
                 || Property(meta, MetaPrefix + "clientCapabilities").ValueKind != JsonValueKind.Object)
-                return Error(id, -32602, "Supply client identity and capabilities in request metadata.");
+                return Error(id, -32602, "Supply client capabilities in request metadata and valid client identity if provided.");
             return DispatchTools(id, name, parameters, modern: true);
         }
 
@@ -136,11 +137,11 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
         name switch
         {
             "ping" => Complete(id, modern),
-            "server/discover" when modern => Complete(id, modern,
+            "server/discover" when modern => CacheableComplete(id, modern,
                 ("supportedVersions", new[] { ModernVersion }),
                 ("capabilities", Capabilities),
                 ("_meta", new Dictionary<string, object> { [MetaPrefix + "serverInfo"] = ServerInfo })),
-            "tools/list" => Complete(id, modern, ("tools", Tools)),
+            "tools/list" => CacheableComplete(id, modern, ("tools", Tools)),
             "tools/call" => CallTool(id, parameters, modern),
             _ => Error(id, -32601, "Method not found."),
         };
@@ -149,15 +150,17 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
     {
         var name = StringProperty(parameters, "name");
         var arguments = Property(parameters, "arguments");
+        if (modern && arguments.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+            return Error(id, -32602, "Tool arguments must be an object.");
         switch (name)
         {
             case SearchTool:
                 return ReadArgument(arguments, "query", DocumentationCatalog.MaximumQueryLength) is { } query
                     ? ToolResult(id, modern, catalog.Search(query))
-                    : Error(id, -32602, $"Supply a nonempty search query of at most {DocumentationCatalog.MaximumQueryLength} characters.");
+                    : ToolInputError(id, modern, $"Supply a nonempty search query of at most {DocumentationCatalog.MaximumQueryLength} characters.");
             case FetchTool:
                 if (ReadArgument(arguments, "page", DocumentationCatalog.MaximumPageIdLength) is not { } page)
-                    return Error(id, -32602, $"Supply a page ID of at most {DocumentationCatalog.MaximumPageIdLength} characters.");
+                    return ToolInputError(id, modern, $"Supply a page ID of at most {DocumentationCatalog.MaximumPageIdLength} characters.");
                 return catalog.Fetch(page) is { } content
                     ? ToolResult(id, modern, content)
                     : ToolResult(id, modern, "Document not found. Use search_docs to find an embedded page ID.", isError: true);
@@ -170,7 +173,7 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
             case NextFieldTool:
                 return ReadArgument(arguments, "entity", MaximumEntityNameLength) is { } entity
                     ? ModelResult(id, modern, () => models.NextFieldNumber(entity))
-                    : Error(id, -32602, "Supply the entity name returned by list_model.");
+                    : ToolInputError(id, modern, "Supply the entity name returned by list_model.");
             default:
                 return Error(id, -32602, "Tool not found.");
         }
@@ -180,7 +183,7 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
         arguments.ValueKind == JsonValueKind.Undefined
             || arguments.ValueKind == JsonValueKind.Object && !arguments.EnumerateObject().Any()
             ? ModelResult(id, modern, invoke)
-            : Error(id, -32602, "This tool takes no arguments.");
+            : ToolInputError(id, modern, "This tool takes no arguments.");
 
     private static object ModelResult(JsonElement id, bool modern, Func<object> invoke)
     {
@@ -239,6 +242,12 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
 
     private static object ToolResult(JsonElement id, bool modern, string text, bool isError = false) =>
         Complete(id, modern, ("content", new[] { new { type = "text", text } }), ("isError", isError));
+
+    private static object ToolInputError(JsonElement id, bool modern, string message) =>
+        modern ? ToolResult(id, modern, message, isError: true) : Error(id, -32602, message);
+
+    private static object CacheableComplete(JsonElement id, bool modern, params (string Name, object Value)[] fields) =>
+        Complete(id, modern, modern ? [.. fields, ("ttlMs", 0), ("cacheScope", "private")] : fields);
 
     private static object Complete(JsonElement id, bool modern, params (string Name, object Value)[] fields)
     {

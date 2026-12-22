@@ -12,7 +12,7 @@ password replacement and assigns the administrative role in each company. The sa
 completes the mandatory password replacement, checks both companies through the stored grants,
 prints the result, and removes the database.
 
-The sample uses company mode together with `Values` auditing. On main (ships with `0.1.0-alpha.7`), a company-owned business row and its link changes are audited under the company of the actual row, including when a system administrator saves work for several active companies. See [company-owned audit entries](../../site/audit.md#company-owned-changes). On main, the audit APIs accept sub-microsecond UTC time boundaries consistently across providers. Ordinary audit readers must also have unrestricted read access to both endpoint classes of a link entry.
+The sample uses company mode together with `Values` auditing. Since `0.1.0-alpha.7`, a company-owned business row and its link changes are audited under the company of the actual row, including when a system administrator saves work for several active companies. See [company-owned audit entries](../../site/audit.md#company-owned-changes). The audit APIs accept sub-microsecond UTC time boundaries consistently across providers. Ordinary audit readers must have unrestricted row read access to a class (both endpoint classes for a link entry). The audit reader applies the same role and field permissions as the ordinary ObjectSpace.
 
 ## Add an authenticator to a signed-in user
 
@@ -33,9 +33,9 @@ if (result.Context is { } confirmed)
 }
 ```
 
-Show the recovery codes once through the same private UI. Regenerating recovery codes rotates the security stamp, so the existing context expires. On main (ships with `0.1.0-alpha.7`), `RegenerateRecoveryCodesWithContextAsync` can return the new codes with a fresh context. Later sign-ins with this
+Show the recovery codes once through the same private UI. Regenerating recovery codes rotates the security stamp, so the existing context expires. Since `0.1.0-alpha.7`, `RegenerateRecoveryCodesWithContextAsync` can return the new codes with a fresh context. Later sign-ins with this
 authenticator require `CompleteWithTotpAsync` or `CompleteWithRecoveryCodeAsync`.
 
 For a browser-hosted sign-in after onboarding, see the [passkey guide](../../site/passkeys.md) for relying-party configuration and enrollment.
 
-The onboarding sample uses `SpoAuditLevel.Values`. On main (ships with `0.1.0-alpha.7`), a model opting into `SpoAuditLevel.Reads` also records local bounded queries, materialized association and delayed loads, and refreshes under the reader’s context. See [audit](../../site/audit.md#level-reads).
+The onboarding sample uses `SpoAuditLevel.Values`. At `Reads` level, audited reads inside security saving hooks use the active commit transaction when it is open. With the default Block failure mode, subsequent data-returning ObjectSpace reads and commits retry any failed read audit entries first, including memory-only query results and already-loaded generated navigation values. Physical streams write a zero-row start entry before reading data and an end entry with the rows yielded, including when a consumer stops early. Since `0.1.0-alpha.7`, a model opting into `SpoAuditLevel.Reads` also records local bounded queries, materialized association and delayed loads, and refreshes under the reader’s context. See [audit](../../site/audit.md#level-reads).

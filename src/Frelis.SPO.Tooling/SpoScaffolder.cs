@@ -24,7 +24,7 @@ public static class SpoScaffolder
             ArgumentException.ThrowIfNullOrWhiteSpace(assembly);
 
         var registry = new ScaffoldRegistry(options.ExistingRegistryJson, options.AssemblyName ?? options.Namespace);
-        var planner = new Planner(options);
+        var planner = new Planner(options, registry);
         foreach (var table in catalog.Tables)
             planner.Add(table);
         foreach (var view in catalog.Views)
@@ -32,12 +32,14 @@ public static class SpoScaffolder
         planner.MapRelationships();
         planner.MapIndexes();
 
+        RefuseAmbiguousNames(registry, planner, options.Namespace);
+
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var entities = planner.Entities.Where(static entity => !entity.Skipped).ToArray();
         foreach (var entity in entities)
         {
             var fullName = options.Namespace + "." + entity.Name;
-            var id = registry.Entity(fullName);
+            var id = registry.Entity(fullName, entity.Table);
             var fields = registry.Fields(fullName, entity.Fields.Select(static field => field.Name));
             files.Add(entity.Name + ".cs", EntitySourceWriter.Entity(options, entity, id, fields));
         }
@@ -45,11 +47,37 @@ public static class SpoScaffolder
         return new ScaffoldResult(files, registry.ToJson(), new ScaffoldReport(planner.Report()));
     }
 
-    private sealed class Planner(ScaffoldOptions options)
+    // Older registry records have only the class name. Among the tables without a physical binding, keep the old refusal when the registry
+    // knows only some of the colliding names: it cannot tell which table owns which entity ID.
+    private static void RefuseAmbiguousNames(ScaffoldRegistry registry, Planner planner, string @namespace)
     {
-        private readonly HashSet<string> names = NamingRules.FileNames(options.ModuleName);
+        foreach (var group in planner.Entities.GroupBy(static entity => NamingRules.Member(entity.Table.UnprefixedName, "Entity"), StringComparer.OrdinalIgnoreCase))
+        {
+            var members = group.Where(entity => registry.MappedName(entity.Table, @namespace) is null).ToArray();
+            var known = members.Count(entity => registry.HasLegacyEntity(@namespace + "." + entity.Name, StringComparison.OrdinalIgnoreCase));
+            var exact = members.Count(entity => registry.HasLegacyEntity(@namespace + "." + entity.Name, StringComparison.Ordinal));
+            if (known != 0 && (known != members.Length || exact != known))
+                throw new InvalidOperationException(
+                    $"The identifier registry has ambiguous legacy class names for tables {string.Join(", ", members.Select(static entity => entity.Table.Name))} (normalized name {group.Key}). " +
+                    "It cannot tell which table owns which entity ID. Rename the new table or add the verified physical table bindings to the existing registry records before generating again.");
+        }
+    }
+
+    private sealed class Planner
+    {
+        private readonly ScaffoldOptions options;
+        private readonly ScaffoldRegistry registry;
+        private readonly HashSet<string> names;
         private readonly Dictionary<(string Schema, string Table), EntityScaffoldPlan> tables = [];
         private readonly HashSet<(string Schema, string Table, string? Column, string Reason)> issues = [];
+
+        internal Planner(ScaffoldOptions options, ScaffoldRegistry registry)
+        {
+            this.options = options;
+            this.registry = registry;
+            names = NamingRules.FileNames(options.ModuleName);
+            registry.ReserveMappedNames(options.Namespace, names);
+        }
 
         internal IEnumerable<EntityScaffoldPlan> Entities => tables.Values;
 
@@ -80,7 +108,7 @@ public static class SpoScaffolder
                 return;
             }
 
-            var name = NamingRules.Unique(NamingRules.Member(table.UnprefixedName, "Entity"), names);
+            var name = registry.MappedName(table, options.Namespace) ?? NamingRules.Unique(NamingRules.Member(table.UnprefixedName, "Entity"), names);
             var system = SystemScaffoldPlan.Match(table, options.SystemColumns);
             var entity = new EntityScaffoldPlan(table, name, key, ClrType(key.StorageType) ?? throw new InvalidOperationException(), system);
             tables.Add((table.Schema, table.Name), entity);
@@ -222,10 +250,13 @@ public static class SpoScaffolder
             while (condition.StartsWith('(') && condition.EndsWith(')'))
                 condition = condition[1..^1].Trim();
             var quoted = "\"" + name + "\"";
-            return new[] { name, quoted }.Any(identifier =>
-                string.Equals(condition, identifier + " = 0", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(condition, identifier + " = false", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(condition, "NOT " + identifier, StringComparison.OrdinalIgnoreCase));
+            return Matches(name, StringComparison.OrdinalIgnoreCase) || Matches(quoted, StringComparison.Ordinal);
+
+            bool Matches(string identifier, StringComparison comparison) =>
+                (condition.StartsWith(identifier, comparison)
+                    && (condition.AsSpan(identifier.Length).Equals(" = 0", StringComparison.OrdinalIgnoreCase)
+                        || condition.AsSpan(identifier.Length).Equals(" = false", StringComparison.OrdinalIgnoreCase)))
+                || (condition.StartsWith("NOT ", StringComparison.OrdinalIgnoreCase) && condition.AsSpan(4).Equals(identifier, comparison));
         }
 
         private void Omit(EntityScaffoldPlan entity, string column, string reason)

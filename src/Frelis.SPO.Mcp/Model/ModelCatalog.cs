@@ -63,8 +63,13 @@ internal sealed class ModelCatalog(ModelInputs inputs)
     {
         var loaded = model.Value;
         var entities = Entities(loaded).ToArray();
-        var entity = entities.SingleOrDefault(candidate => candidate.ClrName == name)
-            ?? throw new ModelToolException("Choose an entity name returned by list_model.");
+        var matches = entities.Where(candidate => candidate.ClrName == name).Take(2).ToArray();
+        var entity = matches.Length switch
+        {
+            0 => throw new ModelToolException("Choose an entity name returned by list_model."),
+            1 => matches[0],
+            _ => throw new ModelToolException("The selected entity name is ambiguous in the configured model."),
+        };
         var rootId = entity.Hierarchy?.RootId ?? entity.Id;
         var root = entities.SingleOrDefault(candidate => candidate.Id == rootId)
             ?? throw new ModelToolException("The selected entity has no loaded hierarchy root.");

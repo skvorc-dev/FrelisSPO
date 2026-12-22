@@ -1,6 +1,8 @@
 from pathlib import Path
 import json
 
+from provider_contract_reference import check_reference
+
 root = Path(__file__).resolve().parents[1]
 required = ["README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md", "docs/ROADMAP.md", "docs/compatibility/features.json"]
 missing = [p for p in required if not (root / p).is_file()]
@@ -46,6 +48,8 @@ placeholder = re.compile(r"\{\d+(?::[^}]*)?\}")
 runtime_format_item = re.compile(r"\{\{|\{[0-9]+(?: *, *-?[0-9]+)? *(?::[^{}]*)?\}")
 runtime_error_code = re.compile(r"\bSPO[0-9]{4}\b")
 compiler_resource_groups = {"DiagnosticMessages", "CodeFixMessages"}
+# These descriptions register code-only errors in the error catalog; no runtime accessor requests them.
+catalog_only_runtime_keys = {"CoreMessages.SPO1226_Description", "CoreMessages.SPO1350_Description"}
 
 
 def resource_keys(path):
@@ -65,6 +69,8 @@ for neutral in sorted((root / "src").rglob("*.resx")):
             raise SystemExit(f"{neutral.relative_to(root)}: neutral value for '{key}' is empty")
         if neutral.stem not in compiler_resource_groups:
             qualified = f"{neutral.stem}.{key}"
+            if qualified in catalog_only_runtime_keys:
+                continue
             if qualified in runtime_message_keys:
                 raise SystemExit(f"{neutral.relative_to(root)}: duplicate runtime message key '{qualified}'")
             items = (item for item in runtime_format_item.findall(value) if item != "{{")
@@ -149,7 +155,7 @@ if table_problems:
 # marker "<!-- spo-feature: key, key -->" naming features (or provider:<key>), then the visible line "Available since `<version>`. Current
 # pre-release: `<newest tagged build>`." for the earliest 'since' of those keys, or "Planned, not released yet" when none of them is in a build. The tagged builds are listed here,
 # because a CI checkout may have no tags.
-TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2", "0.1.0-alpha.5", "0.1.0-alpha.6")
+TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2", "0.1.0-alpha.5", "0.1.0-alpha.6", "0.1.0-alpha.7")
 SITE_EXEMPT = {"index.md", "setup.md", "status.md", "comparison.md", "first-steps.md", "benchmarks.md"}
 RELEASED_STATUSES = ("implemented", "tested", "provider-verified", "release-ready", "experimental")
 feature_marker = re.compile(r"^<!-- spo-feature: ([a-z0-9_:, ]+) -->$")
@@ -399,6 +405,9 @@ neg_data = {
 neg_problems = check_feature_comparison(neg_data, capabilities)
 if not any("requires an https:// source link" in p for p in neg_problems):
     raise SystemExit(f"The feature comparison rule did not reject a 'no' cell without a source link: {neg_problems}")
+
+if problem := check_reference():
+    raise SystemExit(problem)
 
 print("FrankenSPO repository validation passed")
 

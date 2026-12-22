@@ -122,6 +122,46 @@ public static class SeedData
             ddl.ExecuteNonQuery();
         }
 
+        InsertSeedRows(connection);
+
+        if (verifyFileDurability && target.FilePath is not null)
+        {
+            using var guard = connection.CreateCommand();
+            // The trigger checks the actual writer, including connections opened privately by an ORM.
+            // These triggers exist only during correctness runs and are absent from timed databases.
+            var expected = target.StorageMode == SqliteStorageMode.TempFileNormal ? 1 : 2;
+            foreach (var operation in new[] { "INSERT", "UPDATE", "DELETE" })
+            {
+                guard.CommandText = $"""
+                    CREATE TRIGGER check_synchronous_{operation} BEFORE {operation} ON comp_orders
+                    WHEN (SELECT synchronous FROM pragma_synchronous) <> {expected}
+                    BEGIN
+                        SELECT RAISE(ABORT, 'The SQLite comparison connection has the wrong synchronous level');
+                    END;
+                    """;
+                guard.ExecuteNonQuery();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts the seed rows back after a warm-up operation. The tables stay, so prepared statements and cached plans of the subject stay valid.
+    /// </summary>
+    public static void RestoreRows(DatabaseTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        using var connection = target.OpenConnection();
+        using (var delete = connection.CreateCommand())
+        {
+            delete.CommandText = "DELETE FROM comp_order_lines; DELETE FROM comp_orders;";
+            delete.ExecuteNonQuery();
+        }
+
+        InsertSeedRows(connection);
+    }
+
+    private static void InsertSeedRows(DbConnection connection)
+    {
         using var tx = connection.BeginTransaction();
 
         using (var insertOrder = connection.CreateCommand())
@@ -177,25 +217,6 @@ public static class SeedData
         }
 
         tx.Commit();
-
-        if (verifyFileDurability && target.FilePath is not null)
-        {
-            using var guard = connection.CreateCommand();
-            // The trigger checks the actual writer, including connections opened privately by an ORM.
-            // These triggers exist only during correctness runs and are absent from timed databases.
-            var expected = target.StorageMode == SqliteStorageMode.TempFileNormal ? 1 : 2;
-            foreach (var operation in new[] { "INSERT", "UPDATE", "DELETE" })
-            {
-                guard.CommandText = $"""
-                    CREATE TRIGGER check_synchronous_{operation} BEFORE {operation} ON comp_orders
-                    WHEN (SELECT synchronous FROM pragma_synchronous) <> {expected}
-                    BEGIN
-                        SELECT RAISE(ABORT, 'The SQLite comparison connection has the wrong synchronous level');
-                    END;
-                    """;
-                guard.ExecuteNonQuery();
-            }
-        }
     }
 
     private static DbParameter AddParameter(DbCommand command, string name, DbType dbType)

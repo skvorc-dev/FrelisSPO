@@ -223,29 +223,29 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.6, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
         }
       },
       "frelis.spo.middletier.client": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.6, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )"
         }
       },
       "platforms.shared": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.6, )",
-          "Frelis.SPO.MiddleTier.Client": "[0.1.0-alpha.6, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.MiddleTier.Client": "[0.1.0-alpha.7, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.16, )",
-          "SpoExample.Module": "[0.1.0-alpha.6, )"
+          "SpoExample.Module": "[0.1.0-alpha.7, )"
         }
       },
       "spoexample.module": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.6, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
         }
       },
       "Microsoft.Extensions.Configuration": {

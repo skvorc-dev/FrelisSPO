@@ -48,6 +48,28 @@ public sealed class IdRegistryFormatTests
     }
 
     [Fact]
+    public void EntityRecordsRoundTripTheirOptionalPhysicalTableIdentity()
+    {
+        var mappedCustomer = Customer[..^1] + ",\"tableSchema\":\"business\",\"tableName\":\"customers\"}";
+        var text = Canonical(mappedCustomer, SharedBase, Rating);
+        var read = IdRegistryReader.Read(text);
+
+        Assert.False(read.IsMalformed);
+        Assert.Equal(text, Written([.. read.Registry!.Records.Items]));
+    }
+
+    [Theory]
+    [InlineData(",\"tableSchema\":\"business\"")]
+    [InlineData(",\"tableName\":\"customers\"")]
+    [InlineData(",\"tableSchema\":\"business\",\"tableName\":\"\"")]
+    public void APhysicalTableRecordRequiresBothPartsAndANonemptyTableName(string parts) =>
+        Assert.True(IdRegistryReader.Read(Canonical(Customer[..^1] + parts + "}")).IsMalformed);
+
+    [Fact]
+    public void PhysicalTableIdentityIsOnlyForEntityRecords() =>
+        Assert.True(IdRegistryReader.Read(Canonical(Rating[..^1] + ",\"tableSchema\":\"main\",\"tableName\":\"customers\"}")).IsMalformed);
+
+    [Fact]
     public void UnsortedInputIsWrittenSortedWithTheFixedKeyOrder()
     {
         // A hand edit: the records in the wrong order, the keys of each record shuffled, whitespace between the tokens.

@@ -70,6 +70,9 @@ class McpToolTests(unittest.TestCase):
         ])
         self.assertEqual([1, 2, 3, 4], [reply["id"] for reply in (initialized, listing, search, article)])
         self.assertEqual(LEGACY, initialized["result"]["protocolVersion"])
+        for reply in (initialized, listing):
+            self.assertNotIn("ttlMs", reply["result"])
+            self.assertNotIn("cacheScope", reply["result"])
         tools = listing["result"]["tools"]
         self.assertEqual(TOOL_NAMES, {tool["name"] for tool in tools})
         self.assertTrue(all(tool["annotations"]["readOnlyHint"] for tool in tools))
@@ -87,12 +90,71 @@ class McpToolTests(unittest.TestCase):
             modern_request("empty", "tools/call", {"name": "search_docs", "arguments": {"query": "frankenspo-no-such-topic"}}),
         ])
         self.assertEqual([MODERN], discovery["result"]["supportedVersions"])
+        for reply in (discovery, listing):
+            with self.subTest(id=reply["id"]):
+                self.assertEqual((0, "private"), (reply["result"].get("ttlMs"), reply["result"].get("cacheScope")))
         self.assertEqual("Frelis.SPO.Mcp", discovery["result"]["_meta"][META_PREFIX + "serverInfo"]["name"])
         self.assertEqual("list", listing["id"])
         self.assertEqual(TOOL_NAMES, {tool["name"] for tool in listing["result"]["tools"]})
         self.assertIn("# Middle tier", article["result"]["content"][0]["text"])
         self.assertEqual("No documentation pages match.", empty["result"]["content"][0]["text"])
         self.assertTrue(all(reply["result"]["resultType"] == "complete" for reply in (discovery, listing, article, empty)))
+
+    def test_modern_client_identity_is_optional_but_must_be_valid_if_supplied(self):
+        discovery = modern_request(1, "server/discover")
+        listing = modern_request(2, "tools/list")
+        calling = modern_request(3, "tools/call", {"name": "search_docs", "arguments": {"query": "query"}})
+        for message in (discovery, listing, calling):
+            del message["params"]["_meta"][META_PREFIX + "clientInfo"]
+        malformed = modern_request(4, "tools/list")
+        malformed["params"]["_meta"][META_PREFIX + "clientInfo"] = {}
+        absent_capabilities = modern_request(5, "tools/list")
+        del absent_capabilities["params"]["_meta"][META_PREFIX + "clientCapabilities"]
+        replies = self.exchange([discovery, listing, calling, malformed, absent_capabilities])
+        self.assertEqual([1, 2, 3, 4, 5], [reply["id"] for reply in replies])
+        for reply in replies[:3]:
+            with self.subTest(id=reply["id"]):
+                self.assertIn("result", reply)
+                self.assertEqual("complete", reply["result"]["resultType"])
+        for reply in replies[3:]:
+            self.assertEqual(-32602, reply["error"]["code"])
+
+    def test_modern_known_tool_invalid_values_are_tool_errors_but_bad_envelopes_are_protocol_errors(self):
+        mistakes = [
+            {"name": "search_docs"},
+            {"name": "search_docs", "arguments": {}},
+            {"name": "search_docs", "arguments": {"query": 3}},
+            {"name": "search_docs", "arguments": {"query": " "}},
+            {"name": "fetch_doc", "arguments": {"page": "x" * 1000}},
+            {"name": "next_field_number", "arguments": {"entity": "Customer", "extra": True}},
+            {"name": "list_model", "arguments": {"extra": True}},
+        ]
+        malformed = [
+            {"name": "search_docs", "arguments": []},
+            {"name": "search_docs", "arguments": None},
+            {"name": 3, "arguments": {}},
+            {"name": "not_a_tool", "arguments": {}},
+        ]
+        replies = self.exchange([modern_request(i, "tools/call", value) for i, value in enumerate(mistakes + malformed)])
+        for reply in replies[:len(mistakes)]:
+            with self.subTest(id=reply["id"]):
+                self.assertIn("result", reply)
+                self.assertTrue(reply["result"]["isError"])
+                self.assertEqual("complete", reply["result"]["resultType"])
+                self.assertTrue(reply["result"]["content"][0]["text"])
+        for reply in replies[len(mistakes):]:
+            self.assertEqual(-32602, reply["error"]["code"])
+
+    def test_legacy_invalid_tool_arguments_keep_protocol_error_answers(self):
+        initialized, mismatch, extra = self.exchange([
+            legacy_initialize(),
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            request(2, "tools/call", {"name": "search_docs", "arguments": {"query": 3}}),
+            request(3, "tools/call", {"name": "list_model", "arguments": {"extra": True}}),
+        ])
+        self.assertEqual(LEGACY, initialized["result"]["protocolVersion"])
+        self.assertEqual(-32602, mismatch["error"]["code"])
+        self.assertEqual(-32602, extra["error"]["code"])
 
     def test_invalid_requests_preserve_framing_and_refuse_unknown_paths_and_tools(self):
         malformed, wrong_version, missing, outside, wrong_argument, unknown = self.exchange([
@@ -110,7 +172,9 @@ class McpToolTests(unittest.TestCase):
         for reply in (missing, outside):
             self.assertTrue(reply["result"]["isError"])
             self.assertNotIn("Local-only sentinel", reply["result"]["content"][0]["text"])
-        self.assertEqual(-32602, wrong_argument["error"]["code"])
+        self.assertIn("result", wrong_argument)
+        self.assertTrue(wrong_argument["result"]["isError"])
+        self.assertEqual("complete", wrong_argument["result"]["resultType"])
         self.assertEqual(-32602, unknown["error"]["code"])
 
 
@@ -148,7 +212,9 @@ class McpToolTests(unittest.TestCase):
         self.assertEqual({"valid": True}, self.model_result(validation))
         self.assertEqual({"entity": CUSTOMER, "number": 5}, self.model_result(field))
         self.assertIn("list_model", self.model_result(unknown, is_error=True)["message"])
-        self.assertEqual(-32602, unexpected["error"]["code"])
+        self.assertIn("result", unexpected)
+        self.assertTrue(unexpected["result"]["isError"])
+        self.assertEqual("complete", unexpected["result"]["resultType"])
 
     def test_registry_reserves_active_and_retired_fields_across_root_renames(self):
         assembly = "SpoExample.Module"
@@ -162,7 +228,8 @@ class McpToolTests(unittest.TestCase):
                 data["rootAssembly"] = root_assembly
             return data
         records = [
-            {"kind": "entity", "id": CUSTOMER_ID, "class": old, "assembly": assembly, "status": "active"},
+            {"kind": "entity", "id": CUSTOMER_ID, "class": old, "assembly": assembly, "status": "active",
+             "tableSchema": "public", "tableName": "customer"},
             {"kind": "entity", "id": "01910abc-1234-7000-8000-0123456789ab", "class": "Retired", "assembly": assembly, "status": "retired"},
             field(5, old, "retired", assembly),
             field(6, CUSTOMER, "active", assembly),
@@ -205,6 +272,21 @@ class McpToolTests(unittest.TestCase):
         invalid, ping = self.exchange([self.model_call(1, "validate_model"), modern_request(2, "ping")], args)
         self.assertEqual("SPO1002", self.model_result(invalid, is_error=True)["code"])
         self.assertEqual(2, ping["id"])
+
+    def test_ambiguous_entity_name_is_a_tool_error_and_the_connection_stays_usable(self):
+        if self.invalid_model is None:
+            self.skipTest("Pass --invalid-model with the compiled MCP negative fixture.")
+        args = ["--model-assembly", str(self.invalid_model), "--model-factory", "McpFixtures.AmbiguousModel::Define"]
+        name = "McpFixtures.Ambiguous"
+        listing, ambiguous, ping = self.exchange([
+            self.model_call(1, "list_model"),
+            self.model_call(2, "next_field_number", {"entity": name}),
+            modern_request(3, "ping"),
+        ], args)
+        entries = self.model_result(listing)["entities"]
+        self.assertEqual(2, len([entry for entry in entries if entry["name"] == name]))
+        self.assertIn("ambiguous", self.model_result(ambiguous, is_error=True)["message"].lower())
+        self.assertEqual(3, ping["id"])
 
     def test_docs_work_without_a_configured_model(self):
         invalid, proposed, article = self.exchange([

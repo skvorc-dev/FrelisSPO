@@ -1,6 +1,8 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -39,9 +41,9 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
 
     // The manager reads and changes every document and its secret; the clerk reads and changes the small ones and never the secret; the reader reads only the
     // shared class. Nobody reads the hidden class or the lines.
-    private async Task<Env> MakeAsync(SecurityCase shape)
+    private async Task<Env> MakeAsync(SecurityCase shape, bool audit = false, SpoAuditLevel auditLevel = SpoAuditLevel.Reads)
     {
-        var definition = new SpoModelBuilder().UseSecurity(o =>
+        var builder = new SpoModelBuilder().UseSecurity(o =>
         {
             if (shape == SecurityCase.External)
                 o.ExternalIdentity();
@@ -55,9 +57,17 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
                 r.Add("Qf.Deleter").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete);
                 r.Add("Qf.SecurityManager").AllowOperation("security.manage");
             });
-        }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace).Define();
+        }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace);
+        if (audit)
+            builder.UseAudit(auditLevel, a => a.NoSeals());
+        var definition = builder.Define();
         var provider = NewProvider();
-        var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+        var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o =>
+        {
+            o.AllowSystemObjectSpace = true;
+            if (audit)
+                o.UseAuditAccess(new AuditReadAccess());
+        }));
         var security = SpoSecurity.Create(definition, factory);
         await security.SeedRolesAsync(null);
         await SeedAsync(factory);
@@ -146,6 +156,118 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
     private static ISpoObjectSpace Open(Env env, SpoSecurityContext context) => env.Factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
 
     private static List<string> Titles(ISpoObjectSpace space) => [.. space.Query<QfDoc>().OrderBy(d => d.Title).ToList().Select(d => d.Title)];
+
+    private sealed class AuditReadAccess : ISpoAuditAccess
+    {
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(permission is SpoAuditPermission.Read or SpoAuditPermission.Decrypt);
+    }
+
+    [ConformanceTheory]
+    [InlineData("Qf.Manager", true, true)]
+    [InlineData("Qf.Deleter", true, false)]
+    [InlineData("Qf.Clerk", false, false)]
+    [InlineData("Qf.Reader", false, false)]
+    [InlineData("", false, false)]
+    public async Task AuditUsesTheSameClassAndFieldGrantsAsPhysicalReads(string role, bool historyVisible, bool secretVisible)
+    {
+        using var env = await MakeAsync(SecurityCase.External, audit: true);
+        using var sys = env.Factory.CreateSystemObjectSpace("audit-gate-system", SpoTenantScope.ForCompanies([CompanyA]));
+        var doc = await sys.Query<QfDoc>().SingleAsync(d => d.Title == "a-small");
+        var original = Assert.Single(await sys.Audit.Query().ByEntity<QfDoc>().ByEntityKey(doc.Id.ToString("D")).IncludeValues().ToListAsync());
+        using var space = Open(env, await ActorAsync(env, role.Length == 0 ? [] : [role], [], bothActive: false));
+        // The audit query can be the first call on the ObjectSpace. It must see the same permission snapshot as a physical read.
+        var query = space.Audit.Query().ByEntity<QfDoc>().ByEntityKey(doc.Id.ToString("D")).IncludeValues();
+        var history = await query.ToListAsync();
+        Assert.Equal(historyVisible ? 1L : 0L, await query.CountAsync());
+        Assert.Equal(historyVisible ? 1 : 0, history.Count);
+        if (role is "Qf.Manager" or "Qf.Deleter" or "Qf.Clerk")
+        {
+            var actual = await space.GetObjectByKeyAsync<QfDoc>(doc.Id);
+            Assert.NotNull(actual);
+            if (secretVisible)
+                Assert.Equal(doc.Secret, actual.Secret);
+            else
+                Assert.Throws<SpoFieldNotGrantedException>(() => _ = actual.Secret);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<SpoAccessDeniedException>(() => space.Query<QfDoc>().ToListAsync());
+        }
+        if (historyVisible)
+        {
+            var values = Assert.Single(history).Values;
+            Assert.NotEqual("[denied]", Assert.Single(values, v => v.FieldNumber == 1).NewValue);
+            Assert.Equal(secretVisible ? "1" : "[denied]", Assert.Single(values, v => v.FieldNumber == 3).NewValue);
+            var decrypted = Assert.Single(await space.Audit.DecryptAsync([original]));
+            Assert.Equal(secretVisible ? "1" : "[denied]", Assert.Single(decrypted.Values, v => v.FieldNumber == 3).NewValue);
+        }
+        else
+        {
+            Assert.Empty(await space.Audit.ReadsOfAsync<QfDoc>(doc.Id));
+            await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.DecryptAsync([original]));
+        }
+    }
+
+    [ConformanceFact]
+    public async Task AuditAndPhysicalReadsSharePermissionChangesInstalledByCommitRecheck()
+    {
+        using var env = await MakeAsync(SecurityCase.External, audit: true, auditLevel: SpoAuditLevel.Values);
+        const string roleName = "Qf.AuditMutable";
+        using (var setup = env.Factory.CreateSystemObjectSpace("class-gate-role-setup"))
+        {
+            var role = setup.CreateObject<SpoRole>();
+            role.Name = roleName;
+            await setup.CommitChangesAsync();
+            var rule = setup.CreateObject<SpoAccessRule>();
+            rule.Role = role;
+            rule.EntityId = QfDoc.SpoMetadata.Id.Value;
+            rule.Operations = (int)(SpoOperations.Read | SpoOperations.Write);
+            await setup.CommitChangesAsync();
+        }
+        using var reader = Open(env, await ActorAsync(env, [roleName], [], bothActive: false));
+        var doc = await reader.Query<QfDoc>().SingleAsync(d => d.Title == "a-small");
+        var history = reader.Audit.Query().ByEntity<QfDoc>().ByEntityKey(doc.Id.ToString("D"));
+        Assert.NotEmpty(await history.ToListAsync());
+        var entityId = QfDoc.SpoMetadata.Id.Value;
+        using (var elsewhere = env.Factory.CreateSystemObjectSpace("class-gate-rule-change"))
+        {
+            var rule = await elsewhere.Query<SpoAccessRule>().SingleAsync(r => r.Role.Name == roleName && r.EntityId == entityId);
+            rule.Criteria = SpoFilter.FromLambda<QfDoc>(d => d.Amount < 100).ToJson();
+            await elsewhere.CommitChangesAsync();
+        }
+        // The new row rule still permits this tracked row. Its commit refreshes the permission snapshot and both read-decision caches.
+        doc.Title = "a-small-after";
+        await reader.CommitChangesAsync();
+        Assert.Equal(["a-small-after"], Titles(reader));
+        Assert.Empty(await history.ToListAsync());
+        Assert.Equal(0L, await history.CountAsync());
+    }
+
+
+    [ConformanceFact]
+    public async Task SecurityRolesUsersAndRulesCanCommitWithReadAuditEnabled()
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn, audit: true);
+        const string roleName = "Qf.ReadsHookRole";
+        using (var setup = env.Factory.CreateSystemObjectSpace("audit-security-role-setup"))
+        {
+            var role = setup.CreateObject<SpoRole>();
+            role.Name = roleName;
+            await setup.CommitChangesAsync();
+            var rule = setup.CreateObject<SpoAccessRule>();
+            rule.Role = role;
+            rule.EntityId = QfDoc.SpoMetadata.Id.Value;
+            rule.Operations = (int)SpoOperations.Read;
+            await setup.CommitChangesAsync();
+        }
+        using var space = Open(env, await ActorAsync(env, [roleName], [], bothActive: false));
+        Assert.Equal(["a-big", "a-small"], Titles(space));
+        using var sys = env.Factory.CreateSystemObjectSpace("audit-security-check");
+        Assert.NotEmpty(await sys.Audit.Query().ByEntity<SpoRole>().ByKind(SpoAuditKind.Create).ToListAsync());
+        Assert.NotEmpty(await sys.Audit.Query().ByEntity<SpoAccessRule>().ByKind(SpoAuditKind.Create).ToListAsync());
+        Assert.NotEmpty(await sys.Audit.Query().ByEntity<SpoUser>().ByKind(SpoAuditKind.Create).ToListAsync());
+    }
 
     // ---- rows by company groups ----
 

@@ -23,7 +23,47 @@ internal sealed class ScaffoldRegistry
         records = [.. parsed.Records.Items];
     }
 
-    internal string Entity(string fullName)
+    private IEnumerable<EntityIdRecord> MappedEntities => records.OfType<EntityIdRecord>()
+        .Where(record => record.Assembly == assembly && record.TableName is not null);
+
+    internal bool HasLegacyEntity(string fullName, StringComparison comparison) => records.OfType<EntityIdRecord>().Any(record => record.Status == IdRecordStatus.Active
+        && string.Equals(record.Class, fullName, comparison) && record.Assembly == assembly && record.TableName is null);
+
+    // Reserve physical bindings even for tables outside this catalog selection. A newly seen table must not take their class or field numbers.
+    internal void ReserveMappedNames(string @namespace, HashSet<string> names)
+    {
+        var mapped = MappedEntities.Select(record => (Record: record, Name: LocalName(record.Class, @namespace)))
+            .Where(item => item.Name is not null).GroupBy(item => item.Name!, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in mapped)
+        {
+            if (group.Count(item => item.Record.Status == IdRecordStatus.Active) > 1 || !NamingRules.IsCSharpName(group.Key) || !names.Add(group.Key))
+                throw new InvalidOperationException($"The identifier registry has a conflicting scaffolded class name {group.Key}.");
+        }
+    }
+
+    internal string? MappedName(CatalogTable table, string @namespace)
+    {
+        var matches = MappedEntities.Where(record => record.Status == IdRecordStatus.Active
+            && record.TableSchema == table.Schema && record.TableName == table.Name).Take(2).ToArray();
+        if (matches.Length == 0)
+            return null;
+        if (matches.Length > 1)
+            throw new InvalidOperationException($"The identifier registry has more than one active binding for table {table.Schema}.{table.Name}.");
+        if (LocalName(matches[0].Class, @namespace) is not { } name || !NamingRules.IsCSharpName(name))
+            throw new InvalidOperationException($"The registered class {matches[0].Class} cannot be generated in namespace {@namespace}.");
+        return name;
+    }
+
+    private static string? LocalName(string fullName, string @namespace)
+    {
+        var prefix = @namespace + ".";
+        if (!fullName.StartsWith(prefix, StringComparison.Ordinal))
+            return null;
+        var name = fullName[prefix.Length..];
+        return name.Contains('.') ? null : name;
+    }
+
+    internal string Entity(string fullName, CatalogTable table)
     {
         var existing = records.OfType<EntityIdRecord>().SingleOrDefault(record => record.Status == IdRecordStatus.Active
             && record.Class == fullName && record.Assembly == assembly);
@@ -31,11 +71,15 @@ internal sealed class ScaffoldRegistry
         {
             if (!Guid.TryParseExact(existing.Id, "D", out _))
                 throw new ArgumentException($"The identifier registry has no entity GUID for {fullName}.");
+            if (existing.TableName is null)
+                records[records.IndexOf(existing)] = existing with { TableSchema = table.Schema, TableName = table.Name };
+            else if (existing.TableSchema != table.Schema || existing.TableName != table.Name)
+                throw new InvalidOperationException($"The registered class {fullName} already belongs to table {existing.TableSchema}.{existing.TableName}.");
             return existing.Id;
         }
 
         var id = SpoGuid.NewVersion7().ToString("D");
-        records.Add(new EntityIdRecord(id, fullName, assembly, IdRecordStatus.Active, null));
+        records.Add(new EntityIdRecord(id, fullName, assembly, IdRecordStatus.Active, null, table.Schema, table.Name));
         return id;
     }
 

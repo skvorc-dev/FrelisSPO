@@ -302,6 +302,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
     {
         var (freshModel, freshDataSource) = BuildModel(targetProvider, targetConnectionString, storageMode);
         using var dsGuard = freshDataSource;
+        using var modelGuard = freshModel;
         using var space = OpenSpace(freshModel, targetProvider, targetConnectionString);
         if (Tracking == TrackingMode.Untracked)
         {
@@ -366,6 +367,8 @@ public sealed class FrankenSpoSubject : IComparisonSubject
     {
         longLivedSpace?.Dispose();
         longLivedSpace = null;
+        model?.Dispose(); // closes the idle connections the model keeps for the next ObjectSpace
+        model = null;
         pgDataSource?.Dispose();
         pgDataSource = null;
     }
