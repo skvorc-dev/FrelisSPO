@@ -1,9 +1,9 @@
 # Entity and migration tooling
 
 <!-- spo-feature: id_tooling, id_registry_checks, id_registry_ide_fixes, dotnet_templates, migration_scripts, catalog_reader, entity_scaffolder -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
-The registry checks and IDE code actions have been available since `0.1.0-alpha.5`. The templates, migration export and database scaffolding are on main, ship with `0.1.0-alpha.7`.
+The registry checks and IDE code actions have been available since `0.1.0-alpha.5`. The templates, migration export and database scaffolding are available since `0.1.0-alpha.7`.
 
 ## Start with a template
 
@@ -118,7 +118,7 @@ var result = SpoScaffolder.Generate(catalog, new ScaffoldOptions
 
 Read the report before compiling. Review the marked columns and constraints with the database owner.
 A database can expose a differently named column through an application-owned view where that is a
-better mapping. Keep the registry and pass it back as `ExistingRegistryJson` on the next generation. The current registry matches generated class and assembly names, so retaining IDs assumes the same names still map to the same physical tables. Review the class-to-table mapping if a new table normalizes to the same C# name as an existing one.
+better mapping. Keep the registry and pass it back as `ExistingRegistryJson` on the next generation. For scaffolded records the registry matches the physical schema and table within the assembly, keeping the registered class name, entity ID and field numbers. New tables get free class names. Older files without physical bindings are upgraded on an unambiguous regeneration; a partial set of colliding legacy class names requires a manual mapping. Upgrade older analyzer/tool builds before committing a file with the new `tableSchema` and `tableName` keys.
 
 Use the generated module to open the existing schema in `CheckOnly` mode. Export and review a
 baseline snapshot before adopting it into migrations. Follow the [schema check](existing-databases.md#check-the-schema-instead-of-creating-it)

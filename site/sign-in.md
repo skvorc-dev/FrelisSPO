@@ -1,7 +1,7 @@
 # Built-in sign-in
 
 <!-- spo-feature: password_external_signin -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.7`.
 
 Configure [password policy and hashing](password-policy.md) for a built-in model, then use
 `ISpoSecurity.SignInWithPasswordAsync` to validate a password. For an external provider,
@@ -27,7 +27,7 @@ if (result.Status == SpoSignInStatus.Succeeded)
 Outside company mode, use the returned context directly. Token or cookie issuance belongs to
 the host. The first-factor sequence checks the [authenticator or recovery code](authenticator.md) before
 password replacement and enrollment when the user has an enrolled factor. A [passkey](passkeys.md)
-can satisfy the second-factor continuation or sign in independently. On main, ships with `0.1.0-alpha.7`: completing a passkey registration returns a
+can satisfy the second-factor continuation or sign in independently. Since `0.1.0-alpha.7`: completing a passkey registration returns a
 `SpoPasskeyRegistrationResult` (alpha.6 returned `SpoSignInResult`): `Registered` (the credential is stored) is reported separately from `SignIn` (the session was
 granted or refused, and why), so a refusal after the commit never hides a stored passkey.
 
@@ -40,7 +40,7 @@ enrollment.
 
 ## Token or cookie issuance belongs to the host
 
-After a `Succeeded` result the host starts its own session. On main, ships with `0.1.0-alpha.7`: `SpoSecurityContext.SecurityStamp` is the stamp read when the context was issued, and
+After a `Succeeded` result the host starts its own session. Since `0.1.0-alpha.7`: `SpoSecurityContext.SecurityStamp` is the stamp read when the context was issued, and
 `SpoBuiltInIdentity.FromContext` turns the context into the identity that `ToClaims()` writes into the host's cookie:
 
 ```csharp
@@ -52,14 +52,14 @@ await httpContext.SignInAsync(
 ```
 
 The cookie must be signed or encrypted and must not be readable by scripts (`HttpOnly`, `Secure`). With the middleware in
-[built-in mode](security.md#aspnet-core-in-built-in-mode) every request then checks the user and the stamp again. In alpha.6 the host implements its own session validation using the security service; the built-in middleware and identity helpers above are unreleased.
+[built-in mode](security.md#aspnet-core-in-built-in-mode) every request then checks the user and the stamp again. In alpha.6 the host implements its own session validation using the security service; the built-in middleware and identity helpers above are available since `0.1.0-alpha.7`.
 
 ## Lockout and continuations
 
 The fifth qualifying password failure locks access for 15 minutes. A correct password receives
 `LockedOut` during that period. A wrong password receives the same `Failed` result as an unknown
 identity and leaves the existing deadline intact. Password verification uses bounded Argon2id work
-and a fixed-time tag comparison. An eligible credential cost upgrade happens only after the account checks succeed and does not revoke existing sessions or log a password change. On main (ships with `0.1.0-alpha.7`), the upgraded hash is computed before the write transaction opens, so the Argon2id work does not hold the row lock or the database write lock; the transaction applies it only if the stored hash and the account are still the verified ones. A qualifying failure is persisted in its own short transaction
+and a fixed-time tag comparison. An eligible credential cost upgrade happens only after the account checks succeed and does not revoke existing sessions or log a password change. Since `0.1.0-alpha.7`, the upgraded hash is computed before the write transaction opens, so the Argon2id work does not hold the row lock or the database write lock; the transaction applies it only if the stored hash and the account are still the verified ones. A qualifying failure is persisted in its own short transaction
 after the response status has been selected.
 
 A password-change continuation is tenant-bound, tied to the user's security stamp and expires
@@ -72,12 +72,17 @@ stamp. It refuses unknown, inactive or locked users, stale stamps, and disallowe
 
 ## A failing change sink after a commit
 
-On main, ships with `0.1.0-alpha.7`. A credential or security change is durable once its transaction commits. If a security change sink of the host (`UseSecurityChangeSink`) or another
+Available since `0.1.0-alpha.7`. A credential or security change is durable once its transaction commits. If a security change sink of the host (`UseSecurityChangeSink`) or another
 after-commit hook then throws, the sign-in and password calls still return their committed result (a password change, a passkey registration, a
 second-factor step): the change is not rolled back and not retried, and the host's other sinks still ran. The failure is not lost: the
 package emits the trace event `SpoTraceEvent.SecurityChangeSinkFailed` (2202, Warning, logger `Frelis.SPO.Security`) with the number of failures and
 their exception types, never a message or a value. Watch for it and repair the sink's own state (for example, invalidate the host cache again);
 do not repeat the credential operation.
+
+The event is emitted only through the trace of the model definition, the one `SpoModelBuilder.UseTrace(trace)` sets and `SpoSecurity.Create` reads.
+Without a trace there, or with an inactive one, nothing is emitted. The logger that `AddSpo` installs is attached to the data layer, not to the
+model definition, so it does not carry event 2202 on its own. A host that relies on this signal calls `UseTrace` on the model with a trace it
+monitors (for example one that writes to its logger); otherwise the failure of a sink is lost.
 
 ## Host request limits
 

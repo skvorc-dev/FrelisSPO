@@ -58,6 +58,8 @@ entity records name exactly one assembly for the root, and write it in every new
 assemblies register stays without it. An older build of the tools rejects a file that carries the key (unknown key, SPO0097),
 so upgrade the tools of the whole team before committing a synchronized file.
 
+Scaffolded entity records additionally carry the optional `tableSchema` and `tableName` strings together, identifying the physical table within the declaring assembly. The scaffolder reserves registered class names even if the table is outside the current catalog selection, so a newly added table cannot acquire its identity. Older entity records without the pair remain readable and are bound on an unambiguous regeneration. Older tool builds reject the new keys; use a compatible analyzer and tooling version for the solution before committing an upgraded registry.
+
 Use **Assign the next free field number** for a missing, conflicting, reserved or retired field number. It also adds
 `[SpoField]` to a mapped reference that has `[SpoAssociation]` and reports `SPO0052`. For example, an `Order.Customer`
 reference without a field attribute can report `Add [SpoField(3)]` when 1 and 2 are already in use.

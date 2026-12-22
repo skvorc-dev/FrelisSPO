@@ -1,7 +1,7 @@
 # SQL Server
 
 <!-- spo-feature: provider:sqlserver -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The SQL Server provider is in the package `Frelis.SPO.Provider.SqlServer`, in the tagged builds since `0.1.0-alpha.6`, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `experimental`: it is tested against a real server, but it is younger than SQLite and PostgreSQL and its API may change. See the [known limits](#known-limits).
 
@@ -157,7 +157,7 @@ filters out null hashes so erased rows can coexist. [File storage and reads](fil
 
 ## Known limits
 
-- In alpha.6, database-generated keys are unavailable on SQL Server. On main, ships with `0.1.0-alpha.7`: SQL Server supports identity keys for new tables, including tenant mode. Existing tables must have a compatible identity column. See `DatabaseKeyTests`, `DatabaseKeyReferenceTests`, `DatabaseKeySchemaTests` and `SqlServerGeneratedKeyMigrationGoldenTests`.
+- In alpha.6, database-generated keys are unavailable on SQL Server. Since `0.1.0-alpha.7`: SQL Server supports identity keys for new tables, including tenant mode. Existing tables must have a compatible identity column. See `DatabaseKeyTests`, `DatabaseKeyReferenceTests`, `DatabaseKeySchemaTests` and `SqlServerGeneratedKeyMigrationGoldenTests`.
 - The legacy delete marker and lock counter mappings remain unavailable on SQL Server. A legacy integer hierarchy type table can be read, but the application must insert missing type rows. See [existing databases](existing-databases.md#existing-integer-hierarchy-type-columns).
 
 The audit guard is available in alpha.6. A trigger protects audit rows from an unauthorized update or delete, with the typed error `SPO1381`; the sealer and the authorized purge path can make their permitted changes. New audit tables receive the trigger; existing tables do not receive it automatically. `SqlServerAuditGuardTests` and `SqlServerAuditGuardGoldenTests` cover these rules. Security role seeding also works, including concurrent attempts (`RoleSeedingConcurrencyTests`).

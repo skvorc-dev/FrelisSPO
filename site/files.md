@@ -1,7 +1,7 @@
 # Files and images
 
 <!-- spo-feature: files_images -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -149,6 +149,8 @@ that fails after content was written to a folder or a store of your own leaves i
 
 
 ### Purge orphan file rows
+
+Available since `0.1.0-alpha.7`.
 
 `PurgeOrphanFileRowsAsync()` defaults to a read-only preview. It lists old file rows whose known owner's property no longer points
 at them. The grace period is measured from the file row's last update. It defaults to 24 hours and has a one-hour minimum. Rows

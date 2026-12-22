@@ -1,7 +1,7 @@
 # Complex value types
 
 <!-- spo-feature: complex_value_types -->
-Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -48,6 +48,8 @@ Source: `ValueTypeSchemaTests`.
 - The same value type may be used by several properties and several entities. `[SpoMaxLength]` and `[SpoPrecision]` on a member apply to its column.
 - A nullable property (`VtAddress?`) makes every member column nullable. It reads as null when **all** its member columns are NULL, and it is stored as all NULL when it is null. So a nullable property needs a type with at least one member that cannot be null; otherwise the generator reports `SPO0089`.
 - Not allowed in this version: a reference, a collection, another value type, a sequential field or a key member inside a value type (`SPO0088`); a type that is not a `readonly record struct` or sealed record, has no member, or a member with a bad number or a setter that is not `init` (`SPO0087`). A collection of value types and storing a value type as JSON are not available.
+
+A bad member number in a referenced assembly is reported on the owning property (`SPO0087`); fix the member in that assembly. The code fix offers a number only for a member declared in source, so the owning field number stays intact.
 
 ## Read, write and track
 

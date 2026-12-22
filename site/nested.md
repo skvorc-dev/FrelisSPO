@@ -1,7 +1,7 @@
 # Nested ObjectSpace
 
 <!-- spo-feature: nested_objectspace -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). The tests run on SQLite, PostgreSQL and SQL Server, and through the middle tier.
 

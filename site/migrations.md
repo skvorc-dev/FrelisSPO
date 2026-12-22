@@ -1,7 +1,7 @@
 # Migrations
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
 
 This page covers how to scaffold the next migration from the model, two checks an application runs in its own tests, and how a stream
 declares its oldest supported version. The
@@ -37,7 +37,7 @@ that baseline. [Mapping and running alongside an older client](existing-database
 
 ## Export a pending migration script
 
-On main, ships with `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`.
 
 An administrator can generate SQL for a default or named SQLite, PostgreSQL, or SQL Server data layer. The factory
 reads the schema and migration history without activating the data layer or applying changes.
@@ -60,6 +60,10 @@ for that provider. The script runs the SQL in that step's transaction and writes
 Returning null leaves that provider undeclared. The factory raises `SpoMigrationScriptException` (`SPO1646`) with every
 pending step without a declaration. Each configured update scope uses the declared SQL for its scheduled invocation.
 The application authors the SQL to have the same effect as the C# step and leaves transaction control to the script.
+`GetScriptSql` receives only the provider name, and the SQL is asked for once per step. The generator reuses that same text for every
+configured update scope, so exported script SQL gets no tenant or company scope and cannot differ per scope. When the effect of a step
+depends on the tenant or company it runs for, return null from `GetScriptSql` and apply the step with `Migrate`, which runs the C# step in
+each scope.
 A rebuild or mode switch that needs a catalog changed by an earlier pending operation also raises `SPO1646`
 with the migration name. Run `Migrate`, or script in two passes using the intermediate model for the first pass.
 Run the script in a client configured to stop at the first SQL error. For catalog inspection and
