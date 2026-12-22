@@ -94,7 +94,7 @@ the client sends the model fingerprint at the start; a mismatch is a typed error
   security denials, value errors (`SpoValueException` with its code, named by entity id and field number on the wire and by the
   client's own table and column names in the exception), the model errors SPO1164, SPO1170 and SPO1188, and an integer
   overflow of a count or sum (`OverflowException`) arrive as the same exception types the local ObjectSpace throws.
-- **The .NET client** takes a token callback or an `HttpMessageHandler` and stores no credentials.
+- **The .NET client** takes a token callback or an `HttpMessageHandler` and stores no credentials. The ordinary request deadline includes response-body reads and the size-limit probe. The default handler interrupts a synchronous read by closing the incomplete response. A caller-provided synchronous response stream must unblock reads on disposal.
 - **Transport behind an interface**, so a gRPC transport can be added later for desktop and server-to-server use.
   Browsers reach gRPC only through gRPC-Web (one-shot calls and server streaming only), so HTTP and JSON stay the default.
 - Later: change notifications over WebSockets or server-sent events.

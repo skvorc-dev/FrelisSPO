@@ -2,7 +2,7 @@
 
 **In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases, and the alpha API still changes from build to build.
 
-The tested subset runs on SQLite and PostgreSQL. An experimental [SQL Server](sql-server.md) provider ships in the `0.1.0-alpha.6` pre-release, with [known limits](sql-server.md#known-limits). The packages are on the GitHub release page, not on NuGet; nothing is production-ready. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** features with `planned`, `specified`, `external-planned` or `unsupported` are unavailable. `Implemented`, `experimental`, `tested`, `provider-verified` and `release-ready` describe different stages of availability and verification. The `since` entry identifies the first tagged release, and features without it may exist only on main.
+The tested subset runs on SQLite and PostgreSQL. An experimental [SQL Server](sql-server.md) provider ships since `0.1.0-alpha.6`, with [known limits](sql-server.md#known-limits). The packages are on the GitHub release page, not on NuGet; nothing is production-ready. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** features with `planned`, `specified`, `external-planned` or `unsupported` are unavailable. `Implemented`, `experimental`, `tested`, `provider-verified` and `release-ready` describe different stages of availability and verification. The `since` entry identifies the first tagged release, and features without it may exist only on main.
 
 This documentation site does not imply a stable release, a NuGet package, a server or SDK, or a stable API.
 
@@ -22,6 +22,7 @@ What each build added, all experimental:
 | `0.1.0-alpha.4.2` | [Middle tier](middle-tier.md) |
 | `0.1.0-alpha.5` | [Users, roles and rules](security.md), [audit trail](audit.md), [encrypted personal data](personal-data.md), [privacy requests](privacy-requests.md), [files and images](files.md), [views](views.md), [nested](nested.md) and [non-persistent](non-persistent.md) ObjectSpace; the middle tier carries files, audit reasons and permission snapshots |
 | `0.1.0-alpha.6` | [Built-in sign-in](sign-in.md) with [second factors](authenticator.md) and [passkeys](passkeys.md), [SQL Server](sql-server.md) provider |
+| `0.1.0-alpha.7` | [Templates](tooling.md), [scaffolding](existing-databases.md) from an existing database, [migration scripts](migrations.md) for administrators, complete [read auditing](audit.md), sign-in with built-in users in [ASP.NET Core](security.md), [trimming and Native AOT](aot.md), a contract for [providers](provider-guide.md) |
 
 ## Feature status values
 

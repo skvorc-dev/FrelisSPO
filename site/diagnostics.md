@@ -1,7 +1,7 @@
 # Logging, spans and metrics
 
 <!-- spo-feature: diagnostics -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
 **Experimental.** The API may still change before the developer preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -77,7 +77,7 @@ category of its kind: `Frelis.SPO.Query` (get, query, load), `Frelis.SPO.Schema`
 | 2700 | `ColumnDefaultDiffers` | Warning | `Frelis.SPO.Diagnostics` |
 <!-- events:end -->
 
-`SecurityChangeSinkFailed` (2202) is on main, ships with `0.1.0-alpha.7`. It reports a failure after the security data was saved: in a security-change callback, or in a `Committed` handler of the host during sign-in. An ordinary `CommitChanges` reports such a failure as `SpoAfterCommitException` instead.
+`SecurityChangeSinkFailed` (2202) is available since `0.1.0-alpha.7`. It reports a failure after the security data was saved: in a security-change callback, or in a `Committed` handler of the host during sign-in. An ordinary `CommitChanges` reports such a failure as `SpoAfterCommitException` instead.
 
 A command event also says whether the statement cache had the statement, or the translated plan of its query (`SpoTraceCommand.CacheHit`;
 null when nothing was looked up).

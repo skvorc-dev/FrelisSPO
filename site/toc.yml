@@ -54,6 +54,8 @@
   href: update-scripts.md
 - name: Shipping an app on SQLite
   href: shipping-sqlite-apps.md
+- name: Writing a database provider
+  href: provider-guide.md
 - name: Speed
   href: performance.md
 - name: Benchmarks

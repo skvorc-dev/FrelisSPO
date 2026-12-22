@@ -1,7 +1,7 @@
 # Security
 
 <!-- spo-feature: security_rules -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
 `Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
 a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
@@ -65,7 +65,7 @@ Create the security service once per data-layer factory:
 
 `UseSecurity` automatically registers the security module's tables (`spo_role`, `spo_role_implies`, `spo_access_rule`, `spo_protected_field`,
 `spo_member_grant`, `spo_operation_grant`, `spo_security_version`, and in built-in mode `spo_user`, `spo_user_role`, `spo_user_company`)
-plus the query filter, field access, write gate, and security data hooks.
+plus the query filter, field access, write gate, and security data hooks. Since `0.1.0-alpha.7`, audit reads use the same ObjectSpace's row and field permissions. A separate audit permission is still required. Class history is visible only when every row of that class is readable, and withheld fields remain masked. See [audit](audit.md#reading-decrypting-purging-reconstructing-reverting-and-custom-entries).
 
 ---
 
@@ -110,19 +110,19 @@ context = context.WithCompany(companyA);
   stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
 - **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
   sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
-- `RegenerateRecoveryCodesAsync` rotates the stamp and so refuses the context that asked. On main, ships with `0.1.0-alpha.7`: `RegenerateRecoveryCodesWithContextAsync` returns the codes together with a fresh context for the same user, tenant and company selection; if that context is refused after the commit its `Context` is null and the codes are still returned.
+- `RegenerateRecoveryCodesAsync` rotates the stamp and so refuses the context that asked. Since `0.1.0-alpha.7`: `RegenerateRecoveryCodesWithContextAsync` returns the codes together with a fresh context for the same user, tenant and company selection; if that context is refused after the commit its `Context` is null and the codes are still returned.
 
 #### What is built, and what the host still does
 
 Built since `0.1.0-alpha.6`: users, roles and company memberships in the database; their administration; password, external, second-factor,
-authenticator, recovery-code and passkey sign-in; security stamps and `CreateContextAsync`. On main, ships with `0.1.0-alpha.7`: the ASP.NET Core middleware in built-in mode (below) and the middle tier's
+authenticator, recovery-code and passkey sign-in; security stamps and `CreateContextAsync`. Since `0.1.0-alpha.7`: the ASP.NET Core middleware in built-in mode (below) and the middle tier's
 stamp check. Not built yet:
 
 - **Screens.** There are no built-in sign-in or user administration screens; the package provides the services, the host the UI.
 
 ### ASP.NET Core in built-in mode
 
-On main, ships with `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`.
 
 `Frelis.SPO.Security.AspNetCore` also hands a built-in user to the request. Configure `BuiltInIdentity` instead of `ExternalIdentity`
 (configuring both, or neither, throws at `AddSpoAuthentication`), and place `UseSpoAuthentication()` after `UseAuthentication()`:
@@ -145,10 +145,23 @@ locking a user, or anything that rotates the stamp, ends the session on its next
 | Unknown, inactive or locked user, stale stamp, refused tenant (`SPO1298`, `SpoSecurityException`, `SpoSecurityContextExpiredException`) | 401 |
 | A company the user does not belong to (`SelectCompany`, `SelectActiveCompanies`) | 403 |
 
+Apply the middleware only to the endpoints that need a user. An anonymous request has no mapped identity, so a global `UseSpoAuthentication()`
+answers 401 before a sign-in or continuation endpoint can run and issue a cookie. Branch the pipeline so the middleware does not see those paths:
+
+```csharp
+var app = WebApplication.CreateBuilder().Build();
+app.UseAuthentication();
+app.UseWhen(http => http.Request.Path.StartsWithSegments("/api"), api => api.UseSpoAuthentication());
+app.MapPost("/signin", () => "signed in");          // anonymous: reachable, no SPO context
+app.MapGet("/api/orders", () => "orders");       // protected: 401 without a signed-in user
+```
+
+Anything that resolves `ISpoObjectSpace` for a user belongs under the branch. A test of this layout is `SignInEndpointStaysReachableWhenMiddlewareCoversOnlyProtectedPaths`.
+
 The next delegate never runs after a refusal. A 401 lets the host's cookie scheme challenge or sign out. Without `SelectCompany` no company
 is selected; the middleware does not guess one for a built-in user. External mode keeps answering 403 for every refusal.
 
-On main, ships with `0.1.0-alpha.7`: `SpoSecurityContext.SecurityStamp` is the stamp read when the context was issued (null for an external identity). The host puts it into its
+Since `0.1.0-alpha.7`: `SpoSecurityContext.SecurityStamp` is the stamp read when the context was issued (null for an external identity). The host puts it into its
 protected cookie with `SpoBuiltInIdentity.FromContext(context)!.ToClaims()`; see
 [built-in sign-in](sign-in.md#token-or-cookie-issuance-belongs-to-the-host). It is not a credential on its own, but keep it out of logs and URLs.
 Sign-in endpoints, cookie issuance and request limits stay the host's.
@@ -200,7 +213,7 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
   throw `SpoAccessDeniedException` (`SPO1168`) with a structured `SpoDenialExplanation` carrying stable reason codes and never field values.
   A bulk purge (`OnlyDeleted().ExecuteDelete(purge: true)`) is decided by the `Purge` grant: it removes only the rows the purge rules of
   the active companies grant and is refused when none grants it.
-- **Company on the change entry** (on main, ships with `0.1.0-alpha.7`): a public `ISpoWriteGate` reads `change.CompanyId` (the target company) and `change.OriginalCompanyId` (the company before an update, delete, restore or purge) from the `SpoChangeEntry`. Both are null outside company mode and for a class without a company, and equal what the security package's own gate decides on.
+- **Company on the change entry** (since `0.1.0-alpha.7`): a public `ISpoWriteGate` reads `change.CompanyId` (the target company) and `change.OriginalCompanyId` (the company before an update, delete, restore or purge) from the `SpoChangeEntry`. Both are null outside company mode and for a class without a company, and equal what the security package's own gate decides on.
 - **Pre-flight checks (`CanAsync`)**: call `await security.CanAsync(context, SpoOperations.Delete, typeof(Invoice), ct)` (or pass a loaded
   instance / field name) to ask the same compiled permission set whether an operation is allowed before offering a command.
 
@@ -239,7 +252,7 @@ When a served model has `UseSecurity`:
   - **External mode**: seals the mapped `UserId`, `TenantId`, `Roles`, and `AllowedCompanyIds` for the requested companies.
   - **Built-in mode**: parses `UserId` as `Guid`, verifies the active `SpoUser`, ignores mapped role names in favor of stored assignments,
     and intersects `AllowedCompanyIds` with `spo_user_company` (refusing unknown/inactive users with `SPO1207`).
-    On main (ships with `0.1.0-alpha.7`), it also compares `SpoRemoteIdentity.SecurityStamp` with the user's current stamp in constant time. A missing or stale stamp is refused
+    Since `0.1.0-alpha.7`, it also compares `SpoRemoteIdentity.SecurityStamp` with the user's current stamp in constant time. A missing or stale stamp is refused
     with `SPO1207`, so a token issued before a password change, a sign-out everywhere or a role change stops working at the next request.
     `MapIdentity` must copy the stamp from the token: when the host issues its token after sign-in, it writes the stamp of the sealed context (`context.SecurityStamp`) into the token, and `MapIdentity` copies it back into `SpoRemoteIdentity.SecurityStamp`; the status-only outcome read of
     a locked user does not check it, because an administrator lock rotates the stamp itself. In external mode the stamp is ignored.

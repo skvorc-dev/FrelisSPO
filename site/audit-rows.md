@@ -1,7 +1,7 @@
 # Writing audit rows in the same commit
 
 <!-- spo-feature: objectspace_events -->
-Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Use the built-in [audit trail](audit.md) first.** It records changes with levels, reads and a hash chain, and has been available since `0.1.0-alpha.5`. This page shows how an application writes rows of its own in the same commit, for example a business log with its own wording.
 

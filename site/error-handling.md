@@ -1,7 +1,7 @@
 # Error handling
 
 <!-- spo-feature: objectspace_crud -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
 
 Look up the cause and how to resolve a code in the [error-code catalog](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
 
@@ -9,7 +9,7 @@ Frelis SPO translates database constraint violations into provider-neutral, type
 
 ## Runtime message translations
 
-**Experimental, on main, ships with `0.1.0-alpha.7`.** Runtime messages use the current UI culture. English is the neutral fallback, and German, Croatian
+**Experimental, since `0.1.0-alpha.7`.** Runtime messages use the current UI culture. English is the neutral fallback, and German, Croatian
 and Spanish ship with the libraries. Register trusted application text at startup to add a culture or override individual messages.
 
 ```csharp
@@ -30,6 +30,7 @@ it supplies for that culture. With ASP.NET Core, set the UI culture using the ap
 Keys have the case-sensitive form `ResourceGroup.ResourceName`. The contract lists the composite format items and literal error codes
 for every key. An override may reorder items, but must keep every item, including repetitions, and every literal error code. Invalid
 registrations publish no entries. The existing message arguments and structured exception codes stay the same.
+Code-only descriptions registered for the error catalog have no runtime message lookup and are refused as translation keys.
 [Runtime message key contract](https://github.com/skvorc-dev/FrelisSPO/blob/main/src/Frelis.SPO.Abstractions/Resources/RuntimeMessageKeys.txt)
 
 Roslyn diagnostics and code fixes keep their compiler-host culture and resource lookup. The runtime catalog is used by Abstractions,

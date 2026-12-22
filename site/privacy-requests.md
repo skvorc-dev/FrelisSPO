@@ -1,7 +1,7 @@
 # Personal-data requests
 
 <!-- spo-feature: compliance_helpers -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -113,7 +113,7 @@ When read audit is enabled, `IncludeReads` adds a `reads` array containing recor
 Nothing expires or is erased automatically in the background: search reports, and erasure is an explicit call.
 
 - **`FindExpiredAsync(asOf)` / `FindExpired(asOf)`** (read-only): computes calendar-clamped cut-offs (`today - effectivePeriod`: 31 March minus 1 month = 28/29 February; 29 February minus 1 year = 28 February) using the effective policy per company and purpose, compared as typed SQL parameters. Null `RetentionFrom` values never expire; purposes without a period appear in `PurposesWithoutPeriod`; erased subjects are excluded except for their retained fields; restricted subjects are marked (`IsRestricted == true`); `SubjectsWithNothingLeft` lists non-erased subjects with no non-null personal fields left.
-- **`EraseExpiredAsync(items, reason, batchSize)` / `EraseExpired`**: processes items in batches (each in its own transaction). Per item, executes one parameterized `UPDATE` setting the expired fields and their search hashes to `NULL`, incrementing `Version`, and stamping `ModifiedAt`/`ModifiedBy`, with both the report's `Version` and the re-evaluated cut-off in `WHERE`. On main (ships with `0.1.0-alpha.7`), the same statement also checks the report item's company for an owned row. An altered or obsolete company cannot select a different company's retention policy for the row. Rows changed concurrently or no longer qualifying are skipped (`SkippedChangedOrNoLongerExpired`), and restricted subjects are skipped unless overridden (`SkippedRestricted`). Writes one `SpoAuditKind.PrivacyRetentionErase` entry per erased row (reason only, no values). In company mode on main, system privacy operations record the company of the affected owned row in the audit trail. **Never destroys any key.** A stale concurrent save with the old version fails with `SpoConcurrencyException`.
+- **`EraseExpiredAsync(items, reason, batchSize)` / `EraseExpired`**: processes items in batches (each in its own transaction). Per item, executes one parameterized `UPDATE` setting the expired fields and their search hashes to `NULL`, incrementing `Version`, and stamping `ModifiedAt`/`ModifiedBy`, with both the report's `Version` and the re-evaluated cut-off in `WHERE`. Since `0.1.0-alpha.7`, the same statement also checks the report item's company for an owned row. An altered or obsolete company cannot select a different company's retention policy for the row. Rows changed concurrently or no longer qualifying are skipped (`SkippedChangedOrNoLongerExpired`), and restricted subjects are skipped unless overridden (`SkippedRestricted`). Writes one `SpoAuditKind.PrivacyRetentionErase` entry per erased row (reason only, no values). In company mode, since `0.1.0-alpha.7`, system privacy operations record the company of the affected owned row in the audit trail. **Never destroys any key.** A stale concurrent save with the old version fails with `SpoConcurrencyException`.
 
 ## Error codes
 

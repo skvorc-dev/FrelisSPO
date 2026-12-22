@@ -1,7 +1,7 @@
 # Inheritance mapping
 
 <!-- spo-feature: inheritance_mapping -->
-Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 

@@ -1,7 +1,7 @@
 # Security seams
 
 <!-- spo-feature: security_seams -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.6`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -43,7 +43,7 @@ public interface ISpoWriteGate
 ```
 
 - **Place in the commit pipeline:** transaction opens → row locks → sequential numbers → `OnSavingServer` → **write gate** → SQL statements.
-- `Check` runs for every inserted, updated, deleted, restored and purged object (in save order) and receives `SpoChangeEntry` with `Operation`, `Type`, `Object`, `Original<T>(property)`, `Current<T>(property)` and `IsChanged(property)`. On main (ships with `0.1.0-alpha.7`), the entry also has `CompanyId` and `OriginalCompanyId`: both are null outside company mode and for a class without a company.
+- `Check` runs for every inserted, updated, deleted, restored and purged object (in save order) and receives `SpoChangeEntry` with `Operation`, `Type`, `Object`, `Original<T>(property)`, `Current<T>(property)` and `IsChanged(property)`. Since `0.1.0-alpha.7`, the entry also has `CompanyId` and `OriginalCompanyId`: both are null outside company mode and for a class without a company.
 - Returning `SpoGateResult.Deny(reasonCode)` aborts the commit, rolls back the transaction, and throws `SpoAccessDeniedException` (`SPO1168`), naming the entity, operation and reason code (never field values).
 - **Reference visibility rule:** every non-null reference set on an inserted or updated object must point to a row the context is allowed to read (checked inside the transaction before the statements run, throwing `SPO1168` if not). **Accepted race:** under snapshot/MVCC isolation without locking the referenced row, a concurrent transaction could modify the referenced row's filterable field after the visibility check; applications that need strict serialization lock the target row with `GetForUpdate`.
 - **Administrative number calls:** in a model with tenant mode, company mode or a write gate, `SetNextNumber`, `CheckNumbers` and `AcceptSuppliedNumbers` from a non-system ObjectSpace call `CheckAdministration(type, SpoOperation.AdministerNumbers, context)`. The default interface implementation denies (`SPO1176`).
