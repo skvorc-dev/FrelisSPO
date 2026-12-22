@@ -123,7 +123,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "FindObject");
         try
         {
-            ct = BeginCall(nested, ct, async, "FindObjectAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "FindObjectAsync").ConfigureAwait(false);
             if (model.FindEntity(typeof(T)) is { } sourced && SourceOf(sourced) is { } source)
                 return await SourceFindObjectAsync(async, sourced, source, predicate, filter, ct);
             await EnsureOpenAsync(async, ct);

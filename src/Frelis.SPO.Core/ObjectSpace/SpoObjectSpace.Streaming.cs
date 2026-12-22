@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Diagnostics;
@@ -100,21 +101,73 @@ internal sealed partial class SpoObjectSpace
             throw new SpoObjectSpaceException(SpoObjectSpaceException.HookCallRefused, CoreMessages.ObjectSpaceHookCallRefused("AsEnumerable", tree.userCodeName ?? string.Empty));
     }
 
+    private async ValueTask RecordStreamStartAsync(bool async, StreamPlan plan, CancellationToken ct)
+    {
+        try
+        {
+            var starts = PrepareProjectionReadAudits(plan.Info, plan.Projection, plan.Query, "stream-start", 0, null);
+            try
+            {
+                await RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, starts, ct).ConfigureAwait(false);
+            }
+            catch when (model.AuditOptions.FailureMode == SpoAuditFailure.Block)
+            {
+                // The batch already retained all unwritten start entries. A refused start also owes a zero-row end for each
+                // class, including a start whose commit acknowledgement was lost. This is one failed stream attempt.
+                var root = RootSpace;
+                var now = model.TimeProvider.GetUtcNow();
+                foreach (var start in starts)
+                    root.readAuditState!.Owed!.Add(start with
+                    {
+                        Id = SpoGuid.NewVersion7(model.TimeProvider, now),
+                        OccurredAtUtc = Audit.AuditWriter.WholeMicroseconds(now),
+                        FilterText = "stream" + start.FilterText!["stream-start".Length..],
+                    });
+                throw;
+            }
+        }
+        catch when (model.AuditOptions.FailureMode == SpoAuditFailure.Log)
+        {
+            // Log is best effort. No read is refused because its start entry could not be recorded.
+        }
+    }
+
+    private async ValueTask RecordStreamEndAsync(bool async, StreamPlan plan, int count, IReadOnlyList<string>? keys, bool completed)
+    {
+        try
+        {
+            // The reader is closed before this runs. Even a cancelled stream needs its final count and capped keys.
+            await RecordProjectionReadAuditAsync(async, plan.Info, plan.Projection, plan.Query, "stream", count, keys, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch when (!completed || model.AuditOptions.FailureMode == SpoAuditFailure.Log)
+        {
+            // Preserve a consumer/reader exception or cancellation, and let disposal finish. A failed Block entry is owed
+            // on the ObjectSpace by the ordinary read recorder. Normal completion propagates its audit failure.
+        }
+    }
+
     /// <summary>Streams the query's objects: the ObjectSpace is busy until the sequence is disposed.</summary>
     internal IEnumerable<T> StreamQuery<T>(Type entityType, Expression expression)
     {
         RefuseRemote("AsEnumerable");
         var nested = Enter(CallKind.Read, "AsEnumerable");
         StreamPlan? plan = null;
+        var auditStarted = false;
+        var completed = false;
         var count = 0;
         List<string>? keys = null;
         try
         {
             RefuseNestedStream(nested);
-            var ct = BeginCall(nested, default, false, "AsAsyncEnumerable");
+            var ct = BeginReadCallAsync(nested, default, false, "AsAsyncEnumerable").GetAwaiter().GetResult();
             plan = PlanStream(entityType, expression);
-            var auditReads = model.AuditReadTable is not null && model.ResolveAuditLevel(plan.Info.Metadata) >= Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Reads;
+            var auditReads = AuditsReads(plan.Info);
             var cap = model.AuditOptions.ReadKeyCapValue;
+            if (model.AuditReadTable is not null)
+            {
+                RecordStreamStartAsync(false, plan, ct).GetAwaiter().GetResult();
+                auditStarted = true;
+            }
             using (var rows = connection.Stream(plan.Query).GetEnumerator())
             {
                 while (true)
@@ -132,14 +185,20 @@ internal sealed partial class SpoObjectSpace
                     }
                 }
             }
-            if (auditReads && count > 0)
-                RecordReadAuditAsync(false, plan.Info, "stream", plan.Query.Where, count, keys, default).GetAwaiter().GetResult();
-            if (count > 0)
-                RecordJoinedReadAuditAsync(false, plan.Projection, plan.Query, "stream", count, default).GetAwaiter().GetResult();
+            Checkpoint(ct);
+            completed = true;
         }
         finally
         {
-            Leave(nested);
+            try
+            {
+                if (auditStarted)
+                    RecordStreamEndAsync(false, plan!, count, keys, completed).GetAwaiter().GetResult();
+            }
+            finally
+            {
+                Leave(nested);
+            }
         }
     }
 
@@ -149,16 +208,23 @@ internal sealed partial class SpoObjectSpace
         RefuseRemote("AsAsyncEnumerable");
         var nested = Enter(CallKind.Read, "AsAsyncEnumerable");
         StreamPlan? plan = null;
+        var auditStarted = false;
+        var completed = false;
         var count = 0;
         List<string>? keys = null;
         try
         {
             RefuseNestedStream(nested);
-            var ct = BeginCall(nested, cancellationToken, true, "AsAsyncEnumerable");
+            var ct = await BeginReadCallAsync(nested, cancellationToken, true, "AsAsyncEnumerable").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct).ConfigureAwait(false);
             plan = PlanStream(entityType, expression);
-            var auditReads = model.AuditReadTable is not null && model.ResolveAuditLevel(plan.Info.Metadata) >= Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Reads;
+            var auditReads = AuditsReads(plan.Info);
             var cap = model.AuditOptions.ReadKeyCapValue;
+            if (model.AuditReadTable is not null)
+            {
+                await RecordStreamStartAsync(true, plan, ct).ConfigureAwait(false);
+                auditStarted = true;
+            }
             await foreach (var read in connection.StreamAsync(plan.Query, ct).ConfigureAwait(false))
             {
                 Checkpoint(ct);
@@ -171,14 +237,20 @@ internal sealed partial class SpoObjectSpace
                     yield return item;
                 }
             }
-            if (auditReads && count > 0)
-                await RecordReadAuditAsync(true, plan.Info, "stream", plan.Query.Where, count, keys, ct).ConfigureAwait(false);
-            if (count > 0)
-                await RecordJoinedReadAuditAsync(true, plan.Projection, plan.Query, "stream", count, ct).ConfigureAwait(false);
+            Checkpoint(ct);
+            completed = true;
         }
         finally
         {
-            Leave(nested);
+            try
+            {
+                if (auditStarted)
+                    await RecordStreamEndAsync(true, plan!, count, keys, completed).ConfigureAwait(false);
+            }
+            finally
+            {
+                Leave(nested);
+            }
         }
     }
 }

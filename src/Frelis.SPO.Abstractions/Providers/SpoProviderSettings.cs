@@ -6,7 +6,7 @@ namespace Frelis.SPO.Abstractions.Providers;
 /// <summary>The settings a provider factory creates a provider from: the connection string and the provider's options (card P1.F9.2).</summary>
 /// <remarks>
 /// <para>
-/// Experimental (D-64). A flat, read-only view of keys and values; keys are compared without regard to case. It is copied when it
+/// A flat, read-only view of keys and values; keys are compared without regard to case. It is copied when it
 /// is created, so a later change to the source does not reach it, and it offers no way to change it.
 /// </para>
 /// <para>

@@ -30,7 +30,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "GetForUpdate");
         try
         {
-            ct = BeginCall(nested, ct, async, "GetForUpdateAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "GetForUpdateAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             // Fail closed before anything is read: a provider that cannot keep the promise of the mode does not get to ignore it.
             var locks = connection as IRowLockConnection;

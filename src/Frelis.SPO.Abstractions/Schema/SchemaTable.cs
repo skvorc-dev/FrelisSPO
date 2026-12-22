@@ -25,7 +25,7 @@ public sealed class SchemaTable
     /// <summary>The table name; for a table in a named schema the key <c>schema.table</c>, as every statement and migration names it (D-135).</summary>
     public string Name { get; }
 
-    /// <summary>The named schema of the table, or null for the provider's default schema (D-135). Experimental (D-64).</summary>
+    /// <summary>The named schema of the table, or null for the provider's default schema (D-135).</summary>
     public string? Schema => QualifiedName.SchemaOf(Name);
 
     /// <summary>The columns in order.</summary>
@@ -56,8 +56,7 @@ public sealed class SchemaTable
     /// <summary>The indexes of the table; empty when there are none.</summary>
     /// <remarks>
     /// One per reference column that has a foreign key (D-83), so the rows that refer to a target are found without a scan; unique
-    /// for a one-to-one reference, and then only over rows that are not soft-deleted when the class has soft delete. Experimental
-    /// (D-64).
+    /// for a one-to-one reference, and then only over rows that are not soft-deleted when the class has soft delete.
     /// </remarks>
     public IReadOnlyList<SchemaIndex> Indexes
     {

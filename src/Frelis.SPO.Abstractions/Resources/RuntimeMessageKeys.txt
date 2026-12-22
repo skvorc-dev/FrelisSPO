@@ -430,8 +430,6 @@ CoreMessages.RetentionBackdateRequired|{0}|
 CoreMessages.RetentionCompanyModeRequired||
 CoreMessages.RetentionPolicyExists|{0}{1}|
 CoreMessages.RetentionPurposeInvalid||
-CoreMessages.SPO1226_Description||
-CoreMessages.SPO1350_Description||
 CoreMessages.ScaffoldChangeRefused|{0}{1}{2}|
 CoreMessages.ScaffoldRefused|{0}{1}|
 CoreMessages.ScaffoldSnapshotInvalid||

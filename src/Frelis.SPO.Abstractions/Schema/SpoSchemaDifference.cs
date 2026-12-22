@@ -2,7 +2,7 @@ namespace Frelis.SPO.Abstractions.Schema;
 
 /// <summary>One difference between a database and the model, as <see cref="SpoSchemaMismatchException.Differences"/> lists it.</summary>
 /// <remarks>
-/// Experimental (CHK-01). It names the table, the column (or null for a table-level difference) and the kind; a difference of an
+/// It names the table, the column (or null for a table-level difference) and the kind; a difference of an
 /// index names the index, and a difference of a primary or unique key names the key's columns in order, separated by <c>", "</c>
 /// (P1.F9.1c). It never contains SQL text or values.
 /// </remarks>

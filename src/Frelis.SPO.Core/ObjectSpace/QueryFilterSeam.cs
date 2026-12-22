@@ -179,6 +179,49 @@ internal sealed class QueryFilterSeam
         return granted;
     }
 
+    /// <summary>Whether the current read seam permits every row of this class, disregarding named filters that a query can ignore.</summary>
+    internal bool AllowsEveryRow(EntityInfo info)
+    {
+        if (info.Levels is null)
+            return AllowsEveryOwnRow(info);
+        foreach (var ancestor in model.AncestorsOf(info))
+            if (!AllowsEveryOwnRow(ancestor))
+                return false;
+        foreach (var descendant in model.ClassesOf(info))
+            if (!ReferenceEquals(descendant, info) && !AllowsEveryOwnRow(descendant))
+                return false;
+        return true;
+    }
+
+    private bool AllowsEveryOwnRow(EntityInfo info)
+    {
+        if (!GrantsRead(info))
+            return false;
+        var own = Own(info, SpoOperation.Read);
+        if (!info.GlobalFilters.Any(static filter => filter.CanIgnore))
+            return own.Predicate is null || ConstantValue(own.Predicate) == true;
+
+        // The ordinary cached answer includes the convenience filters. Re-render only mandatory globals and the
+        // registered filters already used in that answer; never ask a registered filter again or suppress its restriction.
+        foreach (var global in info.GlobalFilters)
+            if (!global.CanIgnore && ConstantValue(RenderFilter(global.Filter, info)) != true)
+                return false;
+        foreach (var filter in own.Filters)
+            if (ConstantValue(RenderFilter(filter, info)) != true)
+                return false;
+        return true;
+    }
+
+    // Only structural constants are proved here. Anything depending on a row remains restricted.
+    private static bool? ConstantValue(SpoPredicate predicate) => predicate switch
+    {
+        SpoConstantPredicate c => c.Value,
+        SpoAndPredicate a => ConstantValue(a.Left) & ConstantValue(a.Right),
+        SpoOrPredicate o => ConstantValue(o.Left) | ConstantValue(o.Right),
+        SpoNotPredicate n => !ConstantValue(n.Operand),
+        _ => null,
+    };
+
     // Card P1.F14.6: a filter that reads what the ObjectSpace knows of its context is asked after the ObjectSpace's first database call has refreshed that
     // knowledge; a sync call reaches the seam before it opens its connection (the plan key of FindObject, for one), so the seam opens it first.
     private ISpoExecutionContext Ready(ISpoObjectSpace target)
@@ -214,6 +257,13 @@ internal sealed class QueryFilterSeam
     {
         if (ignored is not null)
             return RenderOwn(info, operation, ignored, used);
+        var own = Own(info, operation);
+        used?.AddRange(own.Filters);
+        return own.Predicate;
+    }
+
+    private (SpoPredicate? Predicate, SpoFilter[] Filters) Own(EntityInfo info, SpoOperation operation)
+    {
         (SpoPredicate? Predicate, SpoFilter[] Filters) own;
         lock (gate)
             own = owns.TryGetValue((info, operation), out var known) ? known : default;
@@ -224,9 +274,11 @@ internal sealed class QueryFilterSeam
             lock (gate)
                 owns[(info, operation)] = own;
         }
-        used?.AddRange(own.Filters);
-        return own.Predicate;
+        return own;
     }
+
+    private SpoPredicate RenderFilter(SpoFilter filter, EntityInfo info) =>
+        FilterRenderer.Render(filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity);
 
     private SpoPredicate? RenderOwn(EntityInfo info, SpoOperation operation, IReadOnlyList<string>? ignored, List<SpoFilter>? used)
     {
@@ -236,7 +288,7 @@ internal sealed class QueryFilterSeam
             {
                 if (ignored is not null && ignored.Contains(global.Name, StringComparer.Ordinal))
                     continue;
-                var predicate = FilterRenderer.Render(global.Filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity);
+                var predicate = RenderFilter(global.Filter, info);
                 combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
             }
         // A system ObjectSpace skips the registered query filters, a security seam (card P1.F10.10); the named global filters of the
@@ -263,7 +315,7 @@ internal sealed class QueryFilterSeam
             if (answer is not { } filter)
                 continue;
             Check(source, filter, info);
-            var predicate = FilterRenderer.Render(filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity);
+            var predicate = RenderFilter(filter, info);
             used?.Add(filter);
             combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
         }

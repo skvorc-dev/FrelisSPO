@@ -8,7 +8,7 @@ namespace Frelis.SPO.Abstractions.Providers;
 /// <remarks>
 /// Values are CLR values of the column's <see cref="SpoStorageType"/> (<c>int</c> for Int32, <c>long</c> for Int64, and so on) in schema column
 /// order; enums arrive already converted to their integer. Every value reaches the database as a parameter. A connection is not thread-safe.
-/// This is not a query API and takes no SQL.
+/// Query operations take the portable query model. New members are added only with default implementations (D-64).
 /// </remarks>
 public interface ISpoConnection : IDisposable, IAsyncDisposable
 {
@@ -31,7 +31,7 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <summary>Starts a transaction with what FrankenSPO asks of it, the lock wait first of all (D-86).</summary>
     /// <param name="start">The wishes for this transaction.</param>
     /// <remarks>
-    /// Experimental (D-64). The default implementation starts a plain transaction and the provider's own lock wait applies; it
+    /// The default implementation starts a plain transaction and the provider's own lock wait applies; it
     /// refuses an isolation level (<see cref="SpoCapabilityMissingException"/>, <see cref="SpoCapability.TransactionIsolation"/>),
     /// because it has no way to set one.
     /// </remarks>
@@ -60,7 +60,7 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <param name="transaction">The transaction to run in.</param>
     /// <param name="table">The table.</param>
     /// <param name="values">One value per column, in schema column order.</param>
-    /// <returns>One value per column the database generated for this row, in schema column order; empty when it generated none (always, until generated keys exist).</returns>
+    /// <returns>One value per column the database generated for this row, in schema column order; empty when it generated none.</returns>
     IReadOnlyList<object?> Insert(ISpoTransaction transaction, SchemaTable table, IReadOnlyList<object?> values);
 
     /// <summary>Inserts one row.</summary>
@@ -68,7 +68,7 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <param name="table">The table.</param>
     /// <param name="values">One value per column, in schema column order.</param>
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
-    /// <returns>One value per column the database generated for this row, in schema column order; empty when it generated none (always, until generated keys exist).</returns>
+    /// <returns>One value per column the database generated for this row, in schema column order; empty when it generated none.</returns>
     Task<IReadOnlyList<object?>> InsertAsync(ISpoTransaction transaction, SchemaTable table, IReadOnlyList<object?> values, CancellationToken cancellationToken);
 
     /// <summary>Changes the given columns of the row with the given key.</summary>
@@ -182,7 +182,7 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <param name="transaction">The transaction of the save.</param>
     /// <param name="request">The series and how many numbers to take.</param>
     /// <returns>The first number; the others follow it without a gap.</returns>
-    /// <remarks>Experimental (D-64). The default implementation says that the provider does not assign sequential numbers.</remarks>
+    /// <remarks>The default implementation says that the provider does not assign sequential numbers.</remarks>
     long TakeNumbers(ISpoTransaction transaction, SpoNumberRequest request) =>
         throw new NotSupportedException($"{GetType().Name} does not assign sequential numbers.");
 

@@ -4,6 +4,12 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <remarks>Internal: only Core implements it.</remarks>
 internal interface ISpoObjectOwner
 {
+    /// <summary>Pays a failed Block-mode read audit before a navigation value can be returned.</summary>
+    void CheckReadAudit() { }
+
+    /// <summary>Asynchronous form of the same check, including a collection that was already loaded.</summary>
+    Task CheckReadAuditAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
     /// <summary>
     /// Called by the <c>Id</c> setter of a real change, before the value is stored: the owner re-keys its identity map at once, or throws
     /// to refuse the value (for example a duplicate key), and then nothing is stored.

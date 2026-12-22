@@ -630,6 +630,8 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
         where TTarget : SPOLiteObject<TKey>
         where TKey : notnull
     {
+        if (owner is ISpoObjectOwner space)
+            space.CheckReadAudit();
         if (!reference.IsLoaded)
         {
             SpoLoadNavigation(propertyName);

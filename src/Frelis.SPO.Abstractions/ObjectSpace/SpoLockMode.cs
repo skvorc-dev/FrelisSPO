@@ -3,7 +3,7 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// <summary>How <c>GetForUpdate</c> locks the row it reads, until the transaction ends (D-86).</summary>
 /// <remarks>
 /// PostgreSQL and SQL Server lock the row. SQLite has no row locks: a transaction block there holds the database write lock from its
-/// start, which is stronger than either mode, so both are satisfied. Experimental (D-64).
+/// start, which is stronger than either mode, so both are satisfied.
 /// </remarks>
 public enum SpoLockMode
 {

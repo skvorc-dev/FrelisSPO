@@ -47,13 +47,13 @@ public enum SpoSchemaMismatchKind
     /// </summary>
     CollationVersionChanged,
 
-    /// <summary>A model view does not exist in the database (card P1.F19.5b, D-100). Experimental (D-64).</summary>
+    /// <summary>A model view does not exist in the database (card P1.F19.5b, D-100).</summary>
     MissingView,
 
-    /// <summary>A model view exists in the database with different columns, column order, or storage types (card P1.F19.5b, D-100). Experimental (D-64).</summary>
+    /// <summary>A model view exists in the database with different columns, column order, or storage types (card P1.F19.5b, D-100).</summary>
     ViewDiffers,
 
-    /// <summary>A schema the model names does not exist in the database (D-135). The difference names the schema. Experimental (D-64).</summary>
+    /// <summary>A schema the model names does not exist in the database (D-135). The difference names the schema.</summary>
     MissingSchema,
 
     /// <summary>A generated many-to-many link table holds additional columns. Map the table as an entity with two references.</summary>

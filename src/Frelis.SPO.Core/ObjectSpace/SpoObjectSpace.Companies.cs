@@ -37,7 +37,7 @@ internal sealed partial class SpoObjectSpace
     public Guid GetCompanyOf(SPOLiteObject obj)
     {
         ArgumentNullException.ThrowIfNull(obj);
-        var nested = Enter(CallKind.Read, "GetCompanyOf");
+        var nested = EnterMemoryRead("GetCompanyOf");
         try
         {
             var tracked = TrackedOf(obj);

@@ -58,7 +58,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "FromStream");
         try
         {
-            var ct = BeginCall(nested, cancellationToken, async, "FromStreamAsync");
+            var ct = await BeginReadCallAsync(nested, cancellationToken, async, "FromStreamAsync").ConfigureAwait(false);
             var request = new SpoRemoteUploadRequest { Entity = info.Metadata.Id.Value, FileName = fileName, MimeType = mimeType };
             answer = await remote!.UploadAsync(async, request, content, ct).ConfigureAwait(false); // Safe: asked for a remote one only
         }
@@ -133,7 +133,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Commit, call);
         try
         {
-            var token = BeginCall(nested, ct, true, call + "Async");
+            var token = await BeginCommitCallAsync(nested, ct, true, call + "Async").ConfigureAwait(false);
             await EnsureOpenAsync(true, token);
             return await step(token);
         }

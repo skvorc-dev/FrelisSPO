@@ -38,7 +38,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, call);
         try
         {
-            ct = BeginCall(nested, ct, async, call + "Async");
+            ct = await BeginCommitCallAsync(nested, ct, async, call + "Async").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             RefuseAllTenants();
             expression = BulkTranslator.StripWithoutHooks(expression, out var withoutHooks);

@@ -113,7 +113,10 @@ public sealed class SpoValueException : Exception
     internal static SpoValueException TextContainsNul(string table, string column) =>
         new(TextContainsNulCode, CoreMessages.TextContainsNul(table, column), table, column);
 
-    internal static SpoValueException StoredValueInvalid(string table, string column) =>
+    /// <summary>Creates a localized error for a stored value that has no valid representation in its column type.</summary>
+    /// <param name="table">The validated table name.</param>
+    /// <param name="column">The validated column name.</param>
+    public static SpoValueException StoredValueInvalid(string table, string column) =>
         new(StoredValueInvalidCode, CoreMessages.StoredValueInvalid(table, column), table, column);
 
     internal static SpoValueException ValueOutsideColumnRange(string table, string column) =>
@@ -152,7 +155,10 @@ public sealed class SpoValueException : Exception
     internal static SpoValueException RequiredValueNull(string table, string column, string entity, string property) =>
         new(RequiredValueNullCode, CoreMessages.RequiredValueNull(table, column, entity, property), table, column);
 
-    internal static SpoValueException NullInNotNull(string table, string column) =>
+    /// <summary>Creates a localized error for a stored NULL in a column a reader requires to be non-null.</summary>
+    /// <param name="table">The validated table name.</param>
+    /// <param name="column">The validated column name.</param>
+    public static SpoValueException NullInNotNull(string table, string column) =>
         new(NullInNotNullCode, CoreMessages.NullInNotNull(table, column), table, column);
 
     /// <summary>Whether <paramref name="code"/> is one of the codes of this type.</summary>

@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Abstractions.Providers;
 
 /// <summary>A storage provider as seen by Core.</summary>
-/// <remarks>It declares what it can enforce and opens connections. Sync and async members do the same work; the async ones never block on async code.</remarks>
+/// <remarks>It declares what it can enforce and opens connections. Sync and async members do the same work. New members are added only with default implementations (D-64).</remarks>
 public interface ISpoProvider
 {
     /// <summary>A short provider name, used in messages.</summary>
@@ -25,14 +25,14 @@ public interface ISpoProvider
 
     /// <summary>Opens a connection with the provider's settings applied.</summary>
     /// <param name="connectionString">The provider's connection string.</param>
-    /// <remarks>Raw SQL is not part of this contract; the connection offers row access only.</remarks>
+    /// <remarks>The connection offers row access and portable queries.</remarks>
     ISpoConnection Open(string connectionString);
 
     /// <summary>The async twin of <see cref="Open()"/>: opens a connection from the provider's connection source without blocking (D-59, D-81).</summary>
     /// <param name="cancellationToken">Cancels the open, before it starts and while it runs.</param>
     /// <returns>A connection with the provider's settings applied.</returns>
     /// <remarks>
-    /// Experimental (D-64). The default calls <see cref="Open()"/> after checking the token: right for an in-process database such as
+    /// The default calls <see cref="Open()"/> after checking the token: right for an in-process database such as
     /// SQLite. A provider that opens over a network overrides it with the driver's async open.
     /// </remarks>
     ValueTask<ISpoConnection> OpenAsync(CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ public interface ISpoProvider
     /// <param name="connectionString">The provider's connection string.</param>
     /// <param name="cancellationToken">Cancels the open, before it starts and while it runs.</param>
     /// <returns>A connection with the provider's settings applied.</returns>
-    /// <remarks>Experimental (D-64). The default calls <see cref="Open(string)"/> after checking the token, as <see cref="OpenAsync(CancellationToken)"/> does.</remarks>
+    /// <remarks>The default calls <see cref="Open(string)"/> after checking the token, as <see cref="OpenAsync(CancellationToken)"/> does.</remarks>
     ValueTask<ISpoConnection> OpenAsync(string connectionString, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

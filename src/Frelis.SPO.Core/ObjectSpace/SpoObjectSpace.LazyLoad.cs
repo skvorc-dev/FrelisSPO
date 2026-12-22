@@ -93,7 +93,7 @@ internal sealed partial class SpoObjectSpace
         try
         {
             // In a browser host a sync database call would block the only thread: the typed error names the async way (P1.F5.3).
-            ct = BeginCall(nested, ct, async, "LoadAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "LoadAsync").ConfigureAwait(false);
             await LoadNavigationInCallAsync(async, entity, propertyName, ct);
         }
         catch (Exception failure) when (LockError(failure) is { } locked)

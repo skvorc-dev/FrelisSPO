@@ -41,7 +41,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Commit, "ReloadObject");
         try
         {
-            ct = BeginCall(nested, ct, async, "ReloadObjectAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "ReloadObjectAsync").ConfigureAwait(false);
             CheckLink();
             if (parent is null)
                 await EnsureOpenAsync(async, ct);
@@ -152,7 +152,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Commit, "Refresh");
         try
         {
-            ct = BeginCall(nested, ct, async, "RefreshAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "RefreshAsync").ConfigureAwait(false);
             CheckLink();
             if (parent is null)
                 await EnsureOpenAsync(async, ct);

@@ -54,12 +54,13 @@ internal static class AuditReconstructor
         SpoKeyValue key,
         string entityKeyText,
         DateTime atUtc,
-        CancellationToken cancellationToken) where T : SPOLiteObject
+        CancellationToken cancellationToken,
+        SpoObjectSpace space) where T : SPOLiteObject
     {
         AuditReader.EnsureAuditEnabled(model);
         await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "GetStateAt", cancellationToken).ConfigureAwait(false);
 
-        if (AuditReader.IsEntityDeniedByReadGate(model, info.Metadata, context, isSystem))
+        if (AuditReader.IsEntityDeniedByReadGate(space, info.Metadata))
             return null;
 
         var targetUtc = atUtc.Kind == DateTimeKind.Utc
@@ -81,7 +82,7 @@ internal static class AuditReconstructor
         var entries = await AuditReader.ReadEntriesAsync(
             async, model, connection, context, isSystem, tenantId, pred,
             [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
-            null, null, includeValues: true, cancellationToken).ConfigureAwait(false);
+            null, null, includeValues: true, cancellationToken, space).ConfigureAwait(false);
 
         // If the object's Create entry is after atUtc, it did not exist yet.
         for (var i = 0; i < entries.Count; i++)
@@ -105,7 +106,7 @@ internal static class AuditReconstructor
                 continue;
             propByNumber[prop.Number] = prop;
 
-            if (AuditReader.IsFieldDeniedByAccess(model, info.Metadata, prop.Number, context, isSystem))
+            if (AuditReader.IsFieldDeniedByAccess(space, info.Metadata, prop.Number))
             {
                 statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "denied");
             }
@@ -118,7 +119,7 @@ internal static class AuditReconstructor
 
         // A raw SQL write (card P1.F22.4) names tables, not rows, and records no value: it joins the walk as a step that leaves every field of
         // the class unknown. Entries older than it still tell what the fields were before them.
-        var rawWrites = await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, targetUtc, null, cancellationToken).ConfigureAwait(false);
+        var rawWrites = await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, targetUtc, null, cancellationToken, space).ConfigureAwait(false);
         if (rawWrites.Count > 0)
         {
             var merged = new List<SpoAuditEntry>(entries.Count + rawWrites.Count);
@@ -239,10 +240,13 @@ internal static class AuditReconstructor
         string entityKeyText,
         Guid transactionId,
         bool force,
-        CancellationToken cancellationToken) where T : SPOLiteObject
+        CancellationToken cancellationToken,
+        SpoObjectSpace space) where T : SPOLiteObject
     {
         AuditReader.EnsureAuditEnabled(model);
         await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "Revert", cancellationToken).ConfigureAwait(false);
+        if (AuditReader.IsEntityDeniedByReadGate(space, info.Metadata))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied("Revert"));
 
         // Load all entries for this object ordered oldest -> newest.
         SpoPredicate pred = new SpoAndPredicate(
@@ -255,7 +259,7 @@ internal static class AuditReconstructor
         var entries = await AuditReader.ReadEntriesAsync(
             async, model, connection, context, isSystem, tenantId, pred,
             [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
-            null, null, includeValues: true, cancellationToken).ConfigureAwait(false);
+            null, null, includeValues: true, cancellationToken, space).ConfigureAwait(false);
 
         SpoAuditEntry? target = null;
         var targetIndex = -1;
@@ -282,7 +286,7 @@ internal static class AuditReconstructor
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a bulk change recorded no old values"));
 
         // A raw SQL write since then may have changed any field of the class and recorded none of it: going back across it would be a guess, forced or not.
-        if ((await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, target.OccurredAtUtc, target.Id, cancellationToken).ConfigureAwait(false)).Count > 0)
+        if ((await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, target.OccurredAtUtc, target.Id, cancellationToken, space).ConfigureAwait(false)).Count > 0)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a raw SQL write changed the table since, and recorded no values"));
 
         await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
@@ -450,7 +454,8 @@ internal static class AuditReconstructor
         EntityInfo info,
         DateTime afterUtc,
         Guid? afterId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SpoObjectSpace space)
     {
         SpoPredicate pred = new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.RawWrite);
         var scope = AuditReader.BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true);
@@ -459,7 +464,7 @@ internal static class AuditReconstructor
         var found = await AuditReader.ReadEntriesAsync(
             async, model, connection, context, isSystem, tenantId, pred,
             [new SpoOrdering(AuditTables.OccurredAt, false), new SpoOrdering(AuditTables.Id, false)],
-            null, null, includeValues: false, cancellationToken, ignoreReadGate: true).ConfigureAwait(false);
+            null, null, includeValues: false, cancellationToken, space, ignoreReadGate: true).ConfigureAwait(false);
         var result = new List<SpoAuditEntry>();
         foreach (var entry in found)
         {

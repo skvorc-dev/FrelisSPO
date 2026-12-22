@@ -85,13 +85,35 @@ internal sealed partial class SpoObjectSpace
             CheckReadGranted(joined);
     }
 
-    // Card P1.F18.29: a class read through a join and audited at level Reads records the read as a query of it would, with its side's filter.
-    private async ValueTask RecordJoinedReadAuditAsync(bool async, Frelis.SPO.Core.Query.Projection? projection, Abstractions.Query.SpoQuery query, string accessKind, int rowCount, CancellationToken ct)
+    // A projection may expose several audited classes in one physical read. If one record fails, later class records also remain owed.
+    private ValueTask RecordProjectionReadAuditAsync(bool async, EntityInfo info, Frelis.SPO.Core.Query.Projection? projection,
+        Abstractions.Query.SpoQuery query, string accessKind, int rowCount, IReadOnlyList<string>? keys, CancellationToken ct)
     {
-        if (projection is not { JoinedEntities.Count: > 0 } || model.AuditReadTable is null)
-            return;
+        if (model.AuditReadTable is null)
+            return ValueTask.CompletedTask;
+        if (projection is not { JoinedEntities.Count: > 0 })
+            return RecordReadAuditAsync(async, info, accessKind, query.Where, rowCount, keys, ct);
+        var entries = PrepareProjectionReadAudits(info, projection, query, accessKind, rowCount, keys);
+        return RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, entries, ct);
+    }
+
+    private List<Core.Audit.ReadAuditRecord> PrepareProjectionReadAudits(EntityInfo info, Frelis.SPO.Core.Query.Projection? projection,
+        Abstractions.Query.SpoQuery query, string accessKind, int rowCount, IReadOnlyList<string>? keys)
+    {
+        var entries = new List<Core.Audit.ReadAuditRecord>();
+        if (AuditsReads(info))
+            entries.Add(Core.Audit.ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
+                Core.Audit.FilterTextWriter.Format(accessKind, query.Where), rowCount, keys));
+        if (projection is not { JoinedEntities.Count: > 0 })
+            return entries;
         var joins = Frelis.SPO.Core.Sql.SqlRenderer.Joins(query).ToList();
         for (var i = 0; i < projection.JoinedEntities.Count && i < joins.Count; i++)
-            await RecordReadAuditAsync(async, projection.JoinedEntities[i], accessKind, joins[i].Inner.Where, rowCount, null, ct);
+        {
+            var joined = projection.JoinedEntities[i];
+            if (AuditsReads(joined))
+                entries.Add(Core.Audit.ReadAuditRecorder.Prepare(model, context, SystemReason, joined.Metadata.Id.Value, joined.Metadata.ClrName,
+                    Core.Audit.FilterTextWriter.Format(accessKind, joins[i].Inner.Where), rowCount, null));
+        }
+        return entries;
     }
 }

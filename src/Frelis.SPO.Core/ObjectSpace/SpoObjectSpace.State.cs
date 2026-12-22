@@ -13,7 +13,7 @@ internal sealed partial class SpoObjectSpace
     {
         get
         {
-            var nested = Enter(CallKind.Read, "ModifiedObjects");
+            var nested = EnterMemoryRead("ModifiedObjects");
             try
             {
                 // A new array per call: the caller may delete, create or change objects while it walks the list.
@@ -222,7 +222,7 @@ internal sealed partial class SpoObjectSpace
     public object? GetOriginalValue(SPOLiteObject obj, string propertyName)
     {
         ArgumentException.ThrowIfNullOrEmpty(propertyName);
-        var nested = Enter(CallKind.Read, "GetOriginalValue");
+        var nested = EnterMemoryRead("GetOriginalValue");
         try
         {
             var tracked = TrackedOf(obj);

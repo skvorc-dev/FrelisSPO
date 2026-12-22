@@ -419,7 +419,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "ApplyChangeSet");
         try
         {
-            ct = BeginCall(nested, ct, async, "ApplyChangeSetAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "ApplyChangeSetAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             foreach (var ((info, hideDeleted), keys) in wanted)
             {

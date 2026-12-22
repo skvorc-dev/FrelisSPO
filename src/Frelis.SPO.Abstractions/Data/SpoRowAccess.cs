@@ -10,7 +10,7 @@ namespace Frelis.SPO.Abstractions.Data;
 /// <c>WriteOwn</c> even where they are private (a sealed class); the entity gains no public member for it. Hand-written metadata has none,
 /// and Core then reads and writes the entity through the boxed property delegates.
 /// </para>
-/// <para>Hidden and experimental like <see cref="ISpoRowReader"/> and <see cref="ISpoRowWriter"/>; it is not meant to be called by applications.</para>
+/// <para>Hidden like <see cref="ISpoRowReader"/> and <see cref="ISpoRowWriter"/>; it is not meant to be called by applications.</para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class SpoRowAccess

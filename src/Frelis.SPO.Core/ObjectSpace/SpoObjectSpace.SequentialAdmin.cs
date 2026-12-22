@@ -57,7 +57,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Change, "SetNextNumber");
         try
         {
-            ct = BeginCall(nested, ct, async, "SetNextNumberAsync");
+            ct = await BeginCommitCallAsync(nested, ct, async, "SetNextNumberAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = model.FindEntity(series.EntityId.Value);
             var sequential = info is { IsUsable: true } ? info.Sequentials.FirstOrDefault(s => s.Property.Number == series.FieldNumber) : null;
@@ -203,7 +203,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(repair ? CallKind.Change : CallKind.Read, "CheckNumbers");
         try
         {
-            ct = BeginCall(nested, ct, async, "CheckNumbersAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "CheckNumbersAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = InfoFor(type);
             var name = property.Body is MemberExpression { Member: System.Reflection.PropertyInfo member, Expression: var owner } && owner == property.Parameters[0]

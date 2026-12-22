@@ -356,7 +356,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "SqlQuery");
         try
         {
-            ct = BeginCall(nested, ct, async, "SqlQueryAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "SqlQueryAsync").ConfigureAwait(false);
             // D-92, card P1.F15.9: on a model with any Reads-level class, a raw read without Tables is refused before any SQL.
             if (model.AuditReadTable is not null && (options?.Tables is null || options.Tables.Count == 0))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.RawReadTablesRequired, CoreMessages.RawReadTablesRequired());

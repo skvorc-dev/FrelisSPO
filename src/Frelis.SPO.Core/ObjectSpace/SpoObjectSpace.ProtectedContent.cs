@@ -109,7 +109,7 @@ internal sealed partial class SpoObjectSpace
         Guid contentId;
         try
         {
-            ct = BeginCall(nested, ct, async, "OpenReadAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "OpenReadAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = InfoFor(file.GetType());
             company = info.Table.CompanyColumn is null ? Guid.Empty
@@ -171,7 +171,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "OpenRead");
         try
         {
-            ct = BeginCall(nested, ct, async, "OpenReadAsync");
+            ct = await BeginReadCallAsync(nested, ct, async, "OpenReadAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             return await chain.GetKeyAsync(async, connection, KeyTenant, keyId, ct).ConfigureAwait(false);
         }

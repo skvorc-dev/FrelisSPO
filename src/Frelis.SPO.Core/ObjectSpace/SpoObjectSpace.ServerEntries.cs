@@ -497,7 +497,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, call);
         try
         {
-            ct = BeginCall(nested, ct, async, call + "Async");
+            ct = await BeginReadCallAsync(nested, ct, async, call + "Async").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             CheckReadGranted(info); // D-178 (1): a class with no read grant is refused before any statement, as a local read is (card P1.F14.6b)
             var rows = new ServerRowsBuilder();

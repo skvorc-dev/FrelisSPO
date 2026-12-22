@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// <remarks>
 /// A block that asks for none runs at the database's default: read committed on PostgreSQL and SQL Server, SQLite's single writer
 /// (which is serializable). A provider gives the level asked for or a stronger one, never a weaker one; a provider that cannot set
-/// a level refuses the block before a transaction opens. Experimental (D-64).
+/// a level refuses the block before a transaction opens.
 /// </remarks>
 public enum SpoIsolationLevel
 {
