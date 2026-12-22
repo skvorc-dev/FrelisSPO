@@ -3,7 +3,7 @@
 **Status: tested** for SQLite and PostgreSQL through one shared conformance suite. The SQL Server provider is being
 built: it creates and checks the schema, applies migrations, and reads and writes objects; the first half
 of the shared suite runs on it, the rest follows, and it is not released. The provider author contract below covers
-portable row access, querying, transactions and schema checks. The public conformance package is planned.
+portable row access, querying, transactions and schema checks. The shared conformance tests can be packed from source.
 
 What a database provider must offer, how its capabilities are declared and checked, and how the three in-repository
 providers differ. User guides: [site/postgresql.md](../../site/postgresql.md).
@@ -111,9 +111,9 @@ What the two built providers do today, and what stays the application's choice.
 
 - **Available:** one provider-neutral suite (`tests/Frelis.SPO.Tests.Conformance`) that SQLite and PostgreSQL both
   run, plus injection regression cases and golden SQL per provider.
-- **Planned:** the suite becomes a package a provider outside this repository can
-  run. A provider implements one fixture; every conformance class states the capability it needs, and a provider that
-  lacks it gets the class skipped with the reason shown, never silently passed.
+- Build `Frelis.SPO.Conformance` from this repository and reference the same version as the libraries under test.
+  The fixture declares the provider's capabilities. The runner reports unsupported suites as skipped and names the
+  missing capability. The package includes the entity model, injection and isolation cases, and a golden-file helper.
 - The package-only adapter in [ProviderAdapter](../../tests/PackageSmoke/ProviderAdapter/Program.cs) exercises the public interfaces
   against SQLite. The shared ObjectSpace and query classes run through this adapter. The provider guide shows how to run them.
   [Provider author guide](https://spo.frelis.dev/provider-guide.html)

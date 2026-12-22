@@ -1,4 +1,4 @@
-# Frelis SPO documentation MCP tool
+# Frelis SPO MCP tool
 
 The local tool gives an MCP client access to the public Frelis SPO documentation bundled with its installed version.
 The client starts the tool as a subprocess and communicates over standard input and output.
@@ -66,3 +66,26 @@ The tool reads that registry on each allocation. Restart it after rebuilding the
 - `new_entity_id` returns a new UUIDv7 and checks it against the configured model and registry.
 
 Both allocation tools return suggestions. Apply them to your model and registry through your usual development workflow.
+
+## SQLite development tools
+
+- `query_sql` shows the SQLite SQL and parameter names and types for a compiled LINQ query. Add `--linq-query` with a public
+  static method in the same assembly as the model factory. It takes an `ISpoObjectSpace` and returns the composed
+  `IQueryable`. The command renders the query without opening a connection. Try
+  `SpoExample.ConsoleApp.Program::PreviewDocumentationQuery` with the console sample.
+- `migration_preview` compares the configured model with a committed snapshot and returns SQLite SQL and refused changes.
+  Add `--migration-snapshot` with the snapshot's absolute path. With no snapshot, the preview starts from an empty schema.
+  Review the result as a preview. The tool does not write migration files or apply changes.
+- `read_only_query` runs one `SELECT` on an existing local file you designate as a development database with
+  `--development-sqlite /absolute/path/to/development.db`. The tool opens the file read-only. SQLite authorizes reads of
+  mapped, non-protected model columns and standard read functions. Scoped or access-controlled models, views, generated columns and
+  internal or unmapped tables are refused. Results are limited to 100 rows.
+
+Send values in the `parameters` object using SQLite names that start with `@`.
+
+```json
+{
+  "sql": "SELECT Name FROM Customer WHERE Name = @name",
+  "parameters": {"@name": "Ada Lovelace"}
+}
+```

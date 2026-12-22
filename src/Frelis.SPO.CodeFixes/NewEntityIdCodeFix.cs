@@ -85,13 +85,21 @@ internal sealed class NewEntityIdCodeFix : CodeFixProvider
             // The registry tracks entity and shared base declarations. A view only changes in source.
             if (!view && registry is not null)
             {
+                // The repaired class keeps its table: a scaffold of the same table finds the new record. The retired record keeps the
+                // binding too, so its name stays reserved; only the active record claims the table.
+                EntityIdRecord? mapped = null;
                 var records = registry.Registry.Records.Items.Select(record =>
-                    record is EntityIdRecord entry && entry.Status == IdRecordStatus.Active
-                        && entry.Class == typeName && entry.Assembly == assembly
-                        && (retiringId is not null ? entry.Id == retiringId : Guid.TryParse(entry.Id, out var existing) && existing == oldId)
-                        ? entry with { Status = IdRecordStatus.Retired }
-                        : record).ToList();
-                records.Add(new EntityIdRecord(id, typeName, assembly, IdRecordStatus.Active, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+                {
+                    if (record is not EntityIdRecord entry || entry.Status != IdRecordStatus.Active
+                        || entry.Class != typeName || entry.Assembly != assembly
+                        || !(retiringId is not null ? entry.Id == retiringId : Guid.TryParse(entry.Id, out var existing) && existing == oldId))
+                        return record;
+                    if (entry.TableName is not null)
+                        mapped = entry;
+                    return entry with { Status = IdRecordStatus.Retired };
+                }).ToList();
+                records.Add(new EntityIdRecord(id, typeName, assembly, IdRecordStatus.Active, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    mapped?.TableSchema, mapped?.TableName));
                 changed = registry.Apply(changed, records);
             }
             return Task.FromResult(changed);

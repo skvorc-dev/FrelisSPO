@@ -64,7 +64,7 @@ using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context 
 - **New top-level rows** are stamped with `CurrentCompanyId`. Before the first save, `space.SetCompanyOf(obj, companyB)` can place a new top-level row into another of the context's active companies (`SPO1160` if the company is not active, `SPO1161` if the class is not company-owned).
 - **Owned rows** (aggregated children and many-to-many link rows between company-owned classes) automatically take their **owner's** company, even when `CurrentCompanyId` differs. Calling `SetCompanyOf` on an owned row is refused (`SPO1163`).
 - **A saved row keeps its company:** calling `SetCompanyOf` on a saved row is refused (`SPO1162`) and nothing is written. To move data to another company, copy it into the target company with new `Id`s and delete the old rows.
-- `space.GetCompanyOf(obj)` returns the company `Guid` of a tracked company-owned object (`SPO1161` for a shared class).
+- `space.GetCompanyOf(obj)` returns the company `Guid` of a tracked company-owned object (`SPO1161` for a shared class). In a child ObjectSpace this and `SetCompanyOf` also work on an object the parent has not saved yet; the child's commit takes the choice to the parent.
 - **Sequential numbers:** counters for company-owned classes are stored per company in `spo_sequence` (shared classes use `Guid.Empty`).
 
 ## Company-owned audit entries

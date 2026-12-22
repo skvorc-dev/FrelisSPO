@@ -109,6 +109,8 @@ internal static class BulkTranslator
                     sets.Add(new BulkAssignment(column.Name, Constant(info, index, null)));
                 continue;
             }
+            if (expression is not null)
+                new ProtectedReads(expression.Parameters[0], info, infoFor).Visit(expression.Body);
             sets.Add(new BulkAssignment(column.Name, expression is null ? Constant(info, index, value) : Operand(expression.Body, expression.Parameters[0], info, index)));
         }
         return sets;
@@ -160,6 +162,32 @@ internal static class BulkTranslator
             return new BulkColumn(info.Table.Columns[index].Name);
         }
         throw SpoQueryNotSupportedException.ForOperator(e.NodeType.ToString());
+    }
+
+    // Every read of an encrypted value in a right side, whatever wraps it (a function, a condition, a cast, a reference path), is refused by
+    // name before anything else looks at the expression: the statement would copy the ciphertext, or a value made from it (D-93).
+    private sealed class ProtectedReads(ParameterExpression x, EntityInfo info, Func<Type, EntityInfo?> infoFor) : ExpressionVisitor
+    {
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (QueryTranslator.MemberOf(node, x) is { } own && info.FindColumn(own) is var index && info.IsProtectedColumn(index))
+                throw SpoQueryNotSupportedException.ForProtected(own);
+            if (node.Expression is { } holder && Referenced(holder) is var (target, path) && target.IsProtectedColumn(target.FindColumn(node.Member.Name)))
+                throw SpoQueryNotSupportedException.ForProtected(path + "." + node.Member.Name);
+            return base.VisitMember(node);
+        }
+
+        // The class a chain of references from the row ends in (x.Reference, x.Reference.Reference), and the path to it.
+        private (EntityInfo Info, string Path)? Referenced(Expression e)
+        {
+            while (e is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked or ExpressionType.TypeAs } u)
+                e = u.Operand;
+            if (e is not MemberExpression { Expression: { } holder, Member: var member })
+                return null;
+            var (owner, path) = holder == x ? (info, "") : Referenced(holder) is var (above, to) ? (above, to + ".") : default;
+            var column = owner?.FindColumn(member.Name) ?? -1;
+            return column >= 0 && owner!.PropertyAt(column).ReferencedType is { } type && infoFor(type) is { } target ? (target, path + member.Name) : null;
+        }
     }
 
     // Integer arithmetic only: a decimal or floating-point operator, or text concatenation, would differ between providers.

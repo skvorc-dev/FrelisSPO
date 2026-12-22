@@ -61,12 +61,13 @@ internal sealed partial class SpoObjectSpace
             var tracked = TrackedOf(obj);
             var info = tracked.Info;
             CompanyOwned(info);
-            // Moving a saved row, with its owned rows, is card P1.F10.5b.
-            if (!tracked.IsNew || IsInsertedInBlock(obj))
+            // Moving a saved row, with its owned rows, is card P1.F10.5b. A child's copy of an unsaved object is not a saved row (D-82).
+            var copy = !tracked.IsNew && HasNoRow(tracked);
+            if ((!tracked.IsNew && !copy) || IsInsertedInBlock(obj))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfSavedRow, CoreMessages.CompanyOfSavedRow(info.Metadata.ClrName));
             if (!rowScope.IsActive(companyId))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyNotActive, CoreMessages.CompanyNotActive(info.Metadata.ClrName));
-            if (OwnerOf(info, obj) is not null)
+            if (OwnerOf(info, obj) is not null || (copy && IsOwnedAbove(info, tracked)))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfOwnedRow, CoreMessages.CompanyOfOwnedRow(info.Metadata.ClrName));
             CompaniesW.AddOrUpdate(obj, companyId);
         }
@@ -92,6 +93,18 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // Whether an ObjectSpace above knows an owner for the object a copy stands for, which the child may not have copied.
+    private static bool IsOwnedAbove(EntityInfo info, Tracked tracked)
+    {
+        while (tracked is NestedTracked { Source: { Entity.SpoOwner: SpoObjectSpace above } source })
+        {
+            if (above.OwnerOf(info, source.Entity) is not null)
+                return true;
+            tracked = source;
+        }
+        return false;
+    }
+
     private void CompanyOwned(EntityInfo info)
     {
         if (!model.CompanyMode || info.Table.CompanyColumn is null)
@@ -107,16 +120,27 @@ internal sealed partial class SpoObjectSpace
         if (TryGetCompany(entity, out var known))
             return (Guid)known;
         if (TryTracked(entity, out var tracked) && !tracked.IsNew)
-            return await ReadCompanyAsync(async, info, tracked.Key, entity, ct);
+        {
+            if (!HasNoRow(tracked))
+                return await ReadCompanyAsync(async, info, tracked.Key, entity, ct);
+            // A child's copy of an unsaved object follows the owner this ObjectSpace knows for it; otherwise it is what the ObjectSpace it was
+            // copied from says, which holds the choice made there (D-82). Not kept here, so a later choice there still counts.
+            if (OwnerOf(info, entity) is null && tracked is NestedTracked { Source: { Entity.SpoOwner: SpoObjectSpace above } source })
+                return await above.CompanyOfAsync(async, info, source.Entity, depth, ct);
+        }
         var current = rowScope.CurrentCompany
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement((info.Table.StoredTable ?? info.Table).Name));
         if (depth >= MaxOwnerDepth || OwnerOf(info, entity) is not { } owner)
             return current;
         if (owner.Owner is null && map.TryGetValue((owner.Info.Identity, new SpoKeyValue(owner.Key!)), out var trackedOwner))
             owner = (owner.Info, trackedOwner.Entity, null);
-        var company = owner.Owner is { } ownerEntity
-            ? await CompanyOfAsync(async, owner.Info, ownerEntity, depth + 1, ct)
-            : await ReadCompanyAsync(async, owner.Info, new SpoKeyValue(owner.Key!), null, ct);
+        Guid? company;
+        if (owner.Owner is { } ownerEntity)
+            company = await CompanyOfAsync(async, owner.Info, ownerEntity, depth + 1, ct);
+        else if (ChainSource(owner.Info.Identity, new SpoKeyValue(owner.Key!), out _, includeNew: true) is { Entity.SpoOwner: SpoObjectSpace holder } held && HasNoRow(held))
+            company = await holder.CompanyOfAsync(async, owner.Info, held.Entity, depth + 1, ct); // unsaved, and not copied into this child
+        else
+            company = await ReadCompanyAsync(async, owner.Info, new SpoKeyValue(owner.Key!), null, ct);
         // An owner that is not visible gives no company; the database refuses the reference if the current one is not its owner's.
         return company ?? current;
     }

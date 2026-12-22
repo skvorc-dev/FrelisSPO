@@ -63,4 +63,4 @@ Start with the interpreted build: it is smaller and starts faster.
 
 The public repository's **Platform smoke** workflow is configured to run trimmed interpreted and AOT builds in headless Chrome and
 compare their SQLite checksums with the same fixture used on Android. A separate step starts the sample server and runs the middle-tier browser
-round trip. Both platform checks are advisory while the public workflow records its first two successful runs.
+round trip. Both platform checks passed twice on 2026-12-21; see [Trimming and Native AOT](aot.md#android-and-webassembly-smoke-checks) for the runs.

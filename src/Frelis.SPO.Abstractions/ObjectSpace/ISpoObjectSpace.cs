@@ -936,7 +936,8 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <returns>The series whose counter is behind (or was repaired), and those that have numbers and no counter yet.</returns>
     /// <remarks>
     /// An administrative call. It reads every series of the property (one grouped query) and its counters. A repair never lowers
-    /// a counter and is safe against a saver at work; it runs in its own transaction, or in the block it is called in. Experimental (D-64).
+    /// a counter and is safe against a saver at work; it runs in its own transaction, or in the block it is called in. An all-tenants system
+    /// ObjectSpace is refused (<c>SPO1172</c>), with or without <paramref name="repair"/>: counters are per tenant. Experimental (D-64).
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="property"/> is not a sequential property of <typeparamref name="T"/>.</exception>
     [UnsupportedOSPlatform("browser")]

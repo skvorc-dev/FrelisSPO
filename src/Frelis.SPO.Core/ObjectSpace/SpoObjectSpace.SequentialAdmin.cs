@@ -203,6 +203,8 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(repair ? CallKind.Change : CallKind.Read, "CheckNumbers");
         try
         {
+            // Counters are per tenant and a report names no tenant, so across tenants there is nothing true to report or repair (D-88).
+            RefuseAllTenants();
             ct = await BeginReadCallAsync(nested, ct, async, "CheckNumbersAsync").ConfigureAwait(false);
             await EnsureOpenAsync(async, ct);
             var info = InfoFor(type);

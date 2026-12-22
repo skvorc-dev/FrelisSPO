@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
+    <!-- Raise the runtime dependency floor for consumers as well as local restores. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" IncludeAssets="runtime" />
   </ItemGroup>
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />

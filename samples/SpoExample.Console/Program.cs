@@ -149,6 +149,12 @@ internal static class Program
 
     public static SpoModelDefinition DefineDocumentationModel() => SampleModel().Define();
 
+    public static IQueryable<Customer> PreviewDocumentationQuery(ISpoObjectSpace space)
+    {
+        var tier = CustomerTier.Gold;
+        return space.Query<Customer>().Where(customer => customer.Tier == tier).OrderBy(customer => customer.Name).Take(5);
+    }
+
     private static SpoModelBuilder SampleModel() => new SpoModelBuilder()
         .AddModule<SampleModule>()
         .RegisterQueryFunction(new SpoQueryFunctionRegistration("StripText", typeof(string), [typeof(string), typeof(string)],

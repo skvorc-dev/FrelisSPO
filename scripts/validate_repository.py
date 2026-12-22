@@ -1,9 +1,13 @@
 from pathlib import Path
 import json
+import sys
+
+from smoke_samples import main as run_sample_smoke, validate_inventory
 
 from provider_contract_reference import check_reference
 
 root = Path(__file__).resolve().parents[1]
+validate_inventory(root)
 required = ["README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md", "docs/ROADMAP.md", "docs/compatibility/features.json"]
 missing = [p for p in required if not (root / p).is_file()]
 if missing:
@@ -410,6 +414,11 @@ if problem := check_reference():
     raise SystemExit(problem)
 
 print("FrankenSPO repository validation passed")
+
+if sys.argv[1:]:
+    if sys.argv[1] != "--sample-smoke":
+        raise SystemExit("Usage: python3 scripts/validate_repository.py [--sample-smoke [options]]")
+    run_sample_smoke(sys.argv[2:])
 
 # The shared conformance suites run on every provider, also where a provider's server is missing: a plain [Fact] or [Theory]
 # there fails instead of skipping, so they use [ConformanceFact] and [ConformanceTheory] (the public CI has no SQL Server).

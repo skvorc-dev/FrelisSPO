@@ -11,6 +11,10 @@
   <PropertyGroup Condition="'$(SPO_WASM_AOT)' == '1'">
     <RunAOTCompilation>true</RunAOTCompilation>
   </PropertyGroup>
+  <!-- Debug includes the SDK's browser Hot Reload dependency, so Release uses its own restore graph. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.release.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../tests/PlatformSmoke/SmokeModel.cs" Link="SmokeModel.cs" />
     <Compile Include="../../tests/PlatformSmoke/SqliteSmoke.cs" Link="SqliteSmoke.cs" />

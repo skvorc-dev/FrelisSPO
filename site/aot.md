@@ -22,7 +22,7 @@ WebAssembly and additional runtime identifiers are tracked separately.
 The public repository's **Platform smoke** workflow is configured to install and launch a trimmed Release APK in an Android x64
 emulator and run trimmed Blazor WebAssembly in headless Chrome with both interpreted and AOT builds. Both platforms run the
 same SQLite scenario and must report the checksum of its committed rows, projection and second page. Chrome also runs a remote ObjectSpace round trip against a loopback sample
-server. The checks are advisory until both have passed twice on the public workflow.
+server. Both platform jobs passed their build and checksum checks in two public PR runs on 2026-12-21 ([first run](https://github.com/skvorc-dev/FrelisSPO/actions/runs/50842545449), [second run](https://github.com/skvorc-dev/FrelisSPO/actions/runs/50863712540)). Required-check configuration is managed separately.
 
 To run the checks locally, install the `android` and `wasm-tools` workloads, start an Android x64 emulator and set `ANDROID_SERIAL`
 if ADB sees more than one device. Use the same `SPO_PLATFORMS_WORK` directory for the Android build and run.
@@ -36,6 +36,12 @@ bash tests/PlatformSmoke/run.sh browser-remote
 ```
 
 The separate middle-tier Android sample builds an AOT APK with `scripts/platforms/android-build.sh --aot`.
+
+## iOS simulator smoke
+
+The public **Platform smoke** workflow also defines an advisory iOS arm64 simulator check. It builds the shared SQLite smoke app with Native AOT and the UIKit scene lifecycle on Xcode 27.0, using the same checksum as Android and WebAssembly. The build rejects trimming or AOT warnings, and the simulator app checks that dynamic code is unavailable before saving and reading the SQLite fixture.
+
+The first run is pending the reviewed, simulator-target NuGet lock file. The separate manual **iOS smoke lock bootstrap** workflow produces only that lock file as an artifact; the regular iOS job waits for it to be committed and thereafter always restores in locked mode. No iOS simulator build or run has been verified locally on Linux. Platform smoke checks remain advisory until their public runs satisfy the acceptance criteria.
 
 ## Run the Linux smoke test
 

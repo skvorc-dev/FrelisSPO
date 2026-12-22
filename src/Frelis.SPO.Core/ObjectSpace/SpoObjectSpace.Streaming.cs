@@ -14,6 +14,9 @@ namespace Frelis.SPO.Core.ObjectSpace;
 // sequence is disposed, so every other call is SPO1010 (Cancel() and the token getter never enter); the loop's own hooks are fine.
 internal sealed partial class SpoObjectSpace
 {
+    // Bounds the write of a stream's end entry when the ObjectSpace has no per-call timeout.
+    private static readonly TimeSpan StreamEndAuditTimeout = TimeSpan.FromSeconds(30);
+
     private sealed record StreamPlan(SpoQuery Query, Projection? Projection, Func<IReadOnlyList<object?>, object?>? Project, EntityInfo Info, bool ReadOnly);
 
     private StreamPlan PlanStream(Type entityType, Expression expression)
@@ -136,8 +139,11 @@ internal sealed partial class SpoObjectSpace
     {
         try
         {
-            // The reader is closed before this runs. Even a cancelled stream needs its final count and capped keys.
-            await RecordProjectionReadAuditAsync(async, plan.Info, plan.Projection, plan.Query, "stream", count, keys, CancellationToken.None).ConfigureAwait(false);
+            // The reader is closed before this runs. Even a cancelled stream needs its final count and capped keys, so the write does not
+            // follow the caller's token; it has a deadline of its own, so closing a stream cannot wait on a blocked insert for good.
+            using var deadline = new CancellationTokenSource(callTimeout is { } timeout && timeout > TimeSpan.Zero ? timeout : StreamEndAuditTimeout,
+                CallTimeoutClock);
+            await RecordProjectionReadAuditAsync(async, plan.Info, plan.Projection, plan.Query, "stream", count, keys, deadline.Token).ConfigureAwait(false);
         }
         catch when (!completed || model.AuditOptions.FailureMode == SpoAuditFailure.Log)
         {

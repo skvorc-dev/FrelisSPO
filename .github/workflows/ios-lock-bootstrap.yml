@@ -1,0 +1,38 @@
+name: iOS smoke lock bootstrap
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lock:
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Select Xcode 27.0
+        run: |
+          test -d /Applications/Xcode_27.0.app/Contents/Developer
+          printf 'DEVELOPER_DIR=%s\n' /Applications/Xcode_27.0.app/Contents/Developer >> "$GITHUB_ENV"
+      - name: Install iOS workload
+        run: |
+          xcode_version=$(xcodebuild -version)
+          printf '%s\n' "$xcode_version"
+          grep -Fx 'Xcode 27.0' <<<"$xcode_version"
+          dotnet workload install ios --version 10.0.112.1
+      - name: Restore once to create the iOS simulator lock file
+        run: |
+          test ! -f tests/PlatformSmoke/iOS/packages.lock.json
+          dotnet restore tests/PlatformSmoke/iOS/IosSmoke.csproj -p:Configuration=Release -p:RestoreLockedMode=false
+          test -f tests/PlatformSmoke/iOS/packages.lock.json
+          git diff --exit-code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-smoke-packages-lock
+          path: tests/PlatformSmoke/iOS/packages.lock.json
+          if-no-files-found: error

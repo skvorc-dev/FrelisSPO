@@ -36,7 +36,7 @@ dotnet run --project samples/MiddleTier/Client
 The demo users are `alice` / `alice-demo` (role `staff`, may run the action) and `bob` / `bob-demo` (no role). They are demo data in
 code; a real application uses its own user store.
 
-The sample uses the client's default HTTP handler. When you configure `SpoMiddleTierClientOptions.Timeout`, the deadline covers both the request and its response body, including a synchronous read (since `0.1.0-alpha.7`).
+`SpoMiddleTierClientOptions.Timeout` covers both the request and its response body. For a synchronous read this is guaranteed with the client's default HTTP handler only (since `0.1.0-alpha.7`). The sample sets its own handler chain (`LosingHandler` over a `SocketsHttpHandler`), so it does not show that guarantee. The response stream of a custom handler must interrupt a pending synchronous read when it is disposed.
 
 ## What the client shows
 

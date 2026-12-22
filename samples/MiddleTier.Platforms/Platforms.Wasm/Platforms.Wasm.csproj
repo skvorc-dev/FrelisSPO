@@ -5,6 +5,10 @@
     <!-- The sample proves the client in the browser: trimming is on in publish (the default), and the app must be warning-free. -->
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <!-- Debug includes the SDK's browser Hot Reload dependency, so Release uses its own restore graph. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.release.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
     <ProjectReference Include="../Platforms.Shared/Platforms.Shared.csproj" />
