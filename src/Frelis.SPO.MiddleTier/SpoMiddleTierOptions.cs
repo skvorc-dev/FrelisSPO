@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Remote;
 using Frelis.SPO.MiddleTier.Pipeline;
 
 namespace Frelis.SPO.MiddleTier;
@@ -36,7 +37,7 @@ public sealed class SpoMiddleTierOptions
     private TimeSpan cursorLifetime = TimeSpan.FromHours(24);
     private int minSearchTermLength = 3;
     private int maxSearchClauses = 4;
-    private int maxSharedItemBytes = 64 * 1024;
+    private int maxSharedItemBytes = SpoRemoteItems.DefaultMaxSharedBytes;
     private TimeSpan fileTimeout = TimeSpan.FromMinutes(10);
     private int maxFileTransfersPerUser = 4;
     private long maxUploadBytes = 128L * 1024 * 1024;

@@ -190,6 +190,9 @@ internal sealed record AssociationModel(
     /// <summary><c>Index = false</c> on a plain reference (card P1.F8.7).</summary>
     public bool NoIndex { get; init; }
 
+    /// <summary><c>ForeignKey = false</c> on a stored reference (card P1.F20.12).</summary>
+    public bool NoForeignKey { get; init; }
+
     /// <summary>The field a reference keeps its target in (D-180, card P1.F5c.12), or null.</summary>
     public string? BackingField { get; init; }
 

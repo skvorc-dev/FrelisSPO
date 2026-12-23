@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Data;
@@ -28,6 +29,7 @@ internal sealed partial class SpoObjectSpace
             throw new ArgumentOutOfRangeException(nameof(mode));
         // A read for the rules of D-123: allowed from OnSavingServer, where the commit's transaction is open.
         var nested = Enter(CallKind.Read, "GetForUpdate");
+        EntityInfo? asked = null;
         try
         {
             ct = await BeginReadCallAsync(nested, ct, async, "GetForUpdateAsync").ConfigureAwait(false);
@@ -36,7 +38,7 @@ internal sealed partial class SpoObjectSpace
             var locks = connection as IRowLockConnection;
             if (mode != SpoLockMode.None && (locks is null || !model.Provider.Capabilities.Contains(SpoCapability.RowLocks)))
                 throw new SpoCapabilityMissingException(SpoCapability.RowLocks, model.Provider.Name);
-            var info = InfoFor(typeof(T));
+            var info = asked = InfoFor(typeof(T));
             if (!info.Fits(key))
                 throw new ArgumentException(CoreMessages.ObjectSpaceKeyMismatch(info.Metadata.ClrName), nameof(key));
             CheckReadGranted(info); // D-178 (1): before the identity map and any statement
@@ -49,7 +51,7 @@ internal sealed partial class SpoObjectSpace
             if (tracked is not null && tracked.Entity is not T)
                 return null;
             if (tracked is not null)
-                info = tracked.Info;
+                info = asked = tracked.Info;
             var name = info.Metadata.ClrName;
             // A new object the transaction has not written has no row to lock.
             if (tracked is { IsNew: true })
@@ -66,20 +68,7 @@ internal sealed partial class SpoObjectSpace
                 var bound = wait ?? new SpoLockWait(block?.LockWait ?? model.LockWait);
                 lockWait = bound;
                 // Safe: checked above for every mode but None.
-                try
-                {
-                    row = async ? await rowScope.ReadRowLockedAsync(locks!, info.Table, key, mode, bound, ct) : rowScope.ReadRowLocked(locks!, info.Table, key, mode, bound);
-                }
-                catch (Frelis.SPO.Abstractions.Exceptions.SpoLockTimeoutException) when (model.AuditTable is not null)
-                {
-                    await RecordSecurityAuditAsync(
-                        async,
-                        Frelis.SPO.Abstractions.Audit.SpoAuditKind.LockTimeout,
-                        info.Metadata,
-                        key.ToString(),
-                        Frelis.SPO.Abstractions.Exceptions.SpoLockTimeoutException.ErrorCode).ConfigureAwait(false);
-                    throw;
-                }
+                row = async ? await rowScope.ReadRowLockedAsync(locks!, info.Table, key, mode, bound, ct) : rowScope.ReadRowLocked(locks!, info.Table, key, mode, bound);
             }
 
             await OpenRowAsync(async, info, row, ct); // D-93, card P1.F16.4
@@ -135,6 +124,12 @@ internal sealed partial class SpoObjectSpace
         }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {
+            // D-92, card P1.F15.5: written when the block has ended, under the key text every other entry of the row has, so its history finds
+            // it. A server hook of a plain commit has no block and its transaction is still open: the commit records its own failure.
+            if (locked is SpoLockTimeoutException && block is not null && asked is not null)
+                await RecordSecurityAuditAsync(
+                    async, Abstractions.Audit.SpoAuditKind.LockTimeout, asked.Metadata, Audit.AuditEntryBuilder.KeyTextOf([.. key.Values], key.Count),
+                    SpoLockTimeoutException.ErrorCode).ConfigureAwait(false);
             throw locked; // D-86: the provider's lock error as the typed one, with the provider's exception inside
         }
         finally

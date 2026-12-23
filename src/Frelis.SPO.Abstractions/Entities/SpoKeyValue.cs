@@ -151,5 +151,8 @@ public sealed class SpoKeyValue : IEquatable<SpoKeyValue>
     }
 
     /// <summary>The values, comma-separated in parentheses, for diagnostics.</summary>
-    public override string ToString() => composite is null ? "(" + first + ")" : "(" + string.Join(", ", composite) + ")";
+    public override string ToString() => composite is null ? "(" + Text(first) + ")" : "(" + string.Join(", ", composite.Select(Text)) + ")";
+
+    // A key is an identifier: the same key reads the same under every culture (some write a negative number with U+2212).
+    private static string? Text(object value) => Convert.ToString(value, CultureInfo.InvariantCulture);
 }

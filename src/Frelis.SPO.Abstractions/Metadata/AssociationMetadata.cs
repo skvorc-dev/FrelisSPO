@@ -71,6 +71,9 @@ public sealed class AssociationMetadata
     /// <summary>Whether a reference gets the default index on its key column; false after <see cref="SpoAssociationAttribute.Index"/> = false. Always true for a collection and for a unique reference.</summary>
     public bool HasIndex { get; init; } = true;
 
+    /// <summary>Whether the schema declares a foreign-key constraint for this stored reference.</summary>
+    public bool HasForeignKeyConstraint { get; init; } = true;
+
     /// <summary>Whether the other side belongs to this object (<see cref="SpoAggregatedAttribute"/>). The owned objects are deleted, purged and restored with it.</summary>
     public bool IsAggregated { get => aggregated; init => aggregated = value; }
 

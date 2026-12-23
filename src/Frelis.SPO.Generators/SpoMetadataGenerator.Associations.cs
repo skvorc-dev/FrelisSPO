@@ -296,6 +296,9 @@ public sealed partial class SpoMetadataGenerator
             var hasField = NavigationAttribute(property, FieldAttribute) is not null;
             var propertyType = property.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
             var element = CollectionElement(propertyType);
+            var noForeignKey = association.NamedArguments.FirstOrDefault(a => a.Key == "ForeignKey").Value.Value is false;
+            if (noForeignKey && (element is not null || IsNonPersistentClass(symbol)))
+                diagnostics.Add(new(Diagnostics.ForeignKeyOptOutNotAllowed, location, Args(displayName, name)));
 
             if (element is null)
             {
@@ -327,6 +330,7 @@ public sealed partial class SpoMetadataGenerator
                     FileLimit = FileLimitExpression(NavigationAttribute(property, FileLimitAttribute)),
                     ContentProtection = ContentProtectionOf(semanticModel.Compilation.Assembly, symbol, property, displayName, location, diagnostics, ct),
                     NoIndex = association.NamedArguments.FirstOrDefault(a => a.Key == "Index").Value.Value is false,
+                    NoForeignKey = noForeignKey,
                     BackingField = reference.BackingField,
                 });
                 continue;
@@ -742,6 +746,8 @@ public sealed partial class SpoMetadataGenerator
                     initializers.Add("IsUnique = true");
                 if (a.NoIndex && !a.IsUnique)
                     initializers.Add("HasIndex = false");
+                if (a.NoForeignKey)
+                    initializers.Add("HasForeignKeyConstraint = false");
                 if (a.KeyPropertyName is not null)
                     initializers.Add("KeyPropertyName = " + SymbolDisplay.FormatLiteral(a.KeyPropertyName, quote: true));
             }

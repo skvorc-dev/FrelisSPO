@@ -264,4 +264,12 @@
     <value>Für diese Quelle oder diesen Mandanten sind zu viele Passkey-Anmeldeanfragen aktiv (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
+  <data name="ContextItemInvalid" xml:space="preserve">
+    <value>Ein Eintrag des lokalen Sicherheitskontexts hat einen ungültigen Schlüssel oder Wert (SPO1394).</value>
+    <comment>Error codes: SPO1394</comment>
+  </data>
+  <data name="ContextItemLimit" xml:space="preserve">
+    <value>Die Einträge des lokalen Sicherheitskontexts überschreiten das Limit von 64 Einträgen oder 64 KiB (SPO1395).</value>
+    <comment>Error codes: SPO1395</comment>
+  </data>
 </root>

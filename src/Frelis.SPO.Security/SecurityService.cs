@@ -25,7 +25,13 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
     private SpoModel? evaluationModel;
 
     /// <inheritdoc />
-    public SpoSecurityContext CreateContext(SpoExternalIdentity identity)
+    public SpoSecurityContext CreateContext(SpoExternalIdentity identity) => CreateContext(identity, null);
+
+    /// <inheritdoc />
+    public SpoSecurityContext CreateContext(SpoExternalIdentity identity, Guid? companyId, IEnumerable<Guid>? activeCompanyIds = null) =>
+        AddLocalItems(CreateExternalBaseContext(identity).WithInitialCompanies(companyId, activeCompanyIds));
+
+    private SpoSecurityContext CreateExternalBaseContext(SpoExternalIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);
         if (!realm.IsExternal)
@@ -71,9 +77,25 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         }
         var handle = new SecurityContextHandle(realm, userKey.ToString("D"), userKey, securityStamp, tenant, CheckCompanies(allowed, fromStore: true), FrozenSet<string>.Empty);
         var context = new SpoSecurityContext(handle, null, FrozenSet<Guid>.Empty);
-        if (companyId is { } company)
-            context = context.WithCompany(company);
-        return activeCompanyIds is null ? context : context.WithActiveCompanies(activeCompanyIds);
+        return AddLocalItems(context.WithInitialCompanies(companyId, activeCompanyIds));
+    }
+
+    private SpoSecurityContext AddLocalItems(SpoSecurityContext context)
+    {
+        if (realm.ContextItems is not { } configure)
+            return context;
+
+        var items = new SpoSecurityContextItems();
+        try
+        {
+            configure(context, items);
+            var frozen = items.Freeze();
+            return frozen.Count == 0 ? context : context.WithItems(frozen);
+        }
+        finally
+        {
+            items.Close();
+        }
     }
 
     public Task<SpoSignInResult> SignInWithPasswordAsync(Guid? tenantId, string userName, string password, CancellationToken cancellationToken = default) =>
@@ -405,7 +427,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             else
                 effectiveAllowed = allowedCompanies;
 
-            var ctx = CreateContext(new SpoExternalIdentity
+            var ctx = CreateExternalBaseContext(new SpoExternalIdentity
             {
                 UserId = userId,
                 TenantId = tenantMode ? tenantId : null,

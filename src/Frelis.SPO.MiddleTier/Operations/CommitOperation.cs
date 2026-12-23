@@ -79,31 +79,31 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
         {
             // The commit is durable and its marker exists; only an after-commit hook failed. The answer comes from the marker.
             DiscardPending(request, space);
-            if (await InFreshSpaceAsync(request, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { Void: false } written)
+            if (await InFreshSpaceAsync(request, allowlist, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { Void: false } written)
                 throw;
-            return Write(await InFreshSpaceAsync(request, s => FromMarkerAsync(s, set.RequestId, written, hash, ct), ct).ConfigureAwait(false));
+            return Write(await InFreshSpaceAsync(request, allowlist, s => FromMarkerAsync(s, set.RequestId, written, hash, ct), ct).ConfigureAwait(false));
         }
         catch (Exception failure) when (collided && failure is not OperationCanceledException)
         {
             // The marker insert met a marker written meanwhile; the commit rolled back. The request's ObjectSpace holds the failed commit, so a
             // fresh one reads the winner under the same context.
-            if (await InFreshSpaceAsync(request, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { } winner)
+            if (await InFreshSpaceAsync(request, allowlist, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { } winner)
                 throw;
-            return Write(await InFreshSpaceAsync(request, s => FromMarkerAsync(s, set.RequestId, winner, hash, ct), ct).ConfigureAwait(false));
+            return Write(await InFreshSpaceAsync(request, allowlist, s => FromMarkerAsync(s, set.RequestId, winner, hash, ct), ct).ConfigureAwait(false));
         }
         // Card P1.F5d.10: an upload that is gone may be one the same request claimed a moment ago; then its marker holds the answer.
         catch (SpoFileStoreException gone) when (gone.Code == SpoFileStoreException.ContentNotStored)
         {
-            if (await InFreshSpaceAsync(request, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { } winner)
+            if (await InFreshSpaceAsync(request, allowlist, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { } winner)
                 throw;
-            return Write(await InFreshSpaceAsync(request, s => FromMarkerAsync(s, set.RequestId, winner, hash, ct), ct).ConfigureAwait(false));
+            return Write(await InFreshSpaceAsync(request, allowlist, s => FromMarkerAsync(s, set.RequestId, winner, hash, ct), ct).ConfigureAwait(false));
         }
         // Card P1.F26.24b: a key held by a soft-deleted row is SPO1071, as locally, only for a caller who may read that row (its class exposed for
         // read, the row through the caller's filters); for any other it stays the plain unique violation, so a hidden row cannot be probed.
         catch (SpoObjectSpaceException held) when (held.Code == SpoObjectSpaceException.IdHeldByDeletedRow && EntryOf(set, space, held) is { } index)
         {
             var entry = set.Entries[index];
-            if (allowlist.Allows(entry.Entity, SpoRemoteAccess.Read) && await InFreshSpaceAsync(request, async s =>
+            if (allowlist.Allows(entry.Entity, SpoRemoteAccess.Read) && await InFreshSpaceAsync(request, allowlist, async s =>
                     (await s.ServerRefreshAsync(true, new SpoRemoteRefresh { Entity = entry.Entity, Keys = [entry.Key] }, ct).ConfigureAwait(false)).Rows.Count > 0,
                     ct).ConfigureAwait(false))
                 throw new RemoteError(StatusCodes.Status409Conflict, new SpoWireError { Code = held.Code, Entity = entry.Entity, Index = index });
@@ -287,7 +287,7 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
     private static string KeyText(SpoWireValue key) => JsonSerializer.Serialize(key, RequestLogJsonContext.Default.SpoWireValue);
 
     // A second ObjectSpace of the request's identity, for the reads after the request's own ObjectSpace failed or committed.
-    internal static async Task<T> InFreshSpaceAsync<T>(RemoteRequest request, Func<SpoObjectSpace, Task<T>> work, CancellationToken ct)
+    internal static async Task<T> InFreshSpaceAsync<T>(RemoteRequest request, RemoteAllowlist allowlist, Func<SpoObjectSpace, Task<T>> work, CancellationToken ct)
     {
         var scope = request.Http.RequestServices.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
@@ -296,6 +296,7 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
             // Safe: the scoped ObjectSpace of the default layer is the Core ObjectSpace, as in ReadOperations.SpaceOf.
             var space = (SpoObjectSpace)scope.ServiceProvider.GetRequiredService<ISpoObjectSpace>();
             space.RunningSide = SpoHookSide.Server;
+            space.RevealsRowsOf = entity => allowlist.Allows(entity, SpoRemoteAccess.Read); // as ReadOperations.SpaceOf
             return await work(space).ConfigureAwait(false);
         }
     }

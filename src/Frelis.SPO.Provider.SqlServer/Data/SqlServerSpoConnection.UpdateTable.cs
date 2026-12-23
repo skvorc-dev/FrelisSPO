@@ -28,6 +28,9 @@ internal sealed partial class SqlServerSpoConnection
         }
     }
 
+    // Update scripts may run for a while, so an instance that starts meanwhile waits longer than for a schema lock; the same on every provider.
+    private static readonly TimeSpan UpdateLockTimeout = TimeSpan.FromSeconds(30);
+
     public IDisposable AcquireUpdateLock(SchemaTable table)
     {
         var resource = SqlServerMigrationRunner.LockName(provider.Dialect, "updates:" + table.Name);
@@ -37,7 +40,8 @@ internal sealed partial class SqlServerSpoConnection
             "EXEC @spo_result = sp_getapplock @Resource = @resource, @LockMode = N'Exclusive', @LockOwner = N'Session', @LockTimeout = @timeout; " +
             "SELECT @spo_result";
         cmd.Parameters.Add(new SqlParameter("@resource", System.Data.SqlDbType.NVarChar, 255) { Value = resource });
-        cmd.Parameters.Add(new SqlParameter("@timeout", System.Data.SqlDbType.Int) { Value = (int)SqlServerMigrationExecutor.DefaultLockTimeout.TotalMilliseconds });
+        cmd.Parameters.Add(new SqlParameter("@timeout", System.Data.SqlDbType.Int) { Value = (int)UpdateLockTimeout.TotalMilliseconds });
+        cmd.CommandTimeout = (int)UpdateLockTimeout.TotalSeconds + 15; // the lock's own timeout answers first
         var result = Convert.ToInt32(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
         if (result < 0)
             throw new SpoMigrationRunException(SpoMigrationRunKind.LockNotAcquired);

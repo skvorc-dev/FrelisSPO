@@ -173,4 +173,5 @@ SPO0198 | Frelis.SPO | Error | An existing view also declares a Define member
 SPO0199 | Frelis.SPO | Warning | A declared default is trusted SQL emitted in schema DDL
 SPO0200 | Frelis.SPO | Error | A declared column default is not on a stored field
 SPO0201 | Frelis.SPO | Error | A secret field requires export and audit exclusions or a reasoned exemption
+SPO0202 | Frelis.SPO | Error | Foreign-key suppression requires a stored reference
 SPO1003 | Frelis.SPO | Error | An existing view contains an invalid SQL identifier

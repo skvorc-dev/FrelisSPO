@@ -32,6 +32,8 @@ internal partial class SpoUserRole : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         CompanyRule.Check(save, Company);
         if (!save.IsNew)
         {
@@ -46,6 +48,8 @@ internal partial class SpoUserRole : SPOBaseObject
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         CompanyRule.Check(save, Company);
         if (!save.IsNew)
         {
@@ -67,12 +71,14 @@ internal partial class SpoUserRole : SPOBaseObject
     protected override void OnSavingServer(SpoSavingContext save) => SecurityDataRules.OnSaving(save, this);
 
     /// <inheritdoc />
-    protected override ValueTask OnSavingServerAsync(SpoSavingContext save) => SecurityDataRules.OnSavingAsync(save, this);
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save) => await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
 
     /// <inheritdoc />
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         delete.Space.Load(this, r => r.User);
         delete.Space.Load(this, r => r.Role);
         SecurityVersions.TouchOriginalUser(delete.Space, this, User, nameof(UserId));
@@ -83,6 +89,8 @@ internal partial class SpoUserRole : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         await delete.Space.LoadAsync(this, r => r.User, delete.CancellationToken).ConfigureAwait(false);
         await delete.Space.LoadAsync(this, r => r.Role, delete.CancellationToken).ConfigureAwait(false);
         await SecurityVersions.TouchOriginalUserAsync(delete.Space, this, User, nameof(UserId), delete.CancellationToken).ConfigureAwait(false);

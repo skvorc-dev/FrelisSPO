@@ -1201,6 +1201,12 @@
   <data name="SPO0201_Message" xml:space="preserve">
     <value>'{0}.{1}' zahtijeva izuzimanje iz izvoza ([SpoExportExclude] ili [SpoGdpr(ExportExclude = true)] na klasi izvan hijerarhije nasljeđivanja) i [SpoAuditExclude] ili [SpoSecretFieldExemption] s nepraznim obrazloženjem</value>
   </data>
+  <data name="SPO0202_Title" xml:space="preserve">
+    <value>Izostavljanje stranog ključa zahtijeva pohranjenu referencu</value>
+  </data>
+  <data name="SPO0202_Message" xml:space="preserve">
+    <value>Kraj veze '{0}.{1}' mora biti pohranjena referenca za postavku ForeignKey = false.</value>
+  </data>
   <data name="ReplaceFieldNumber" xml:space="preserve">
     <value>Upotrijebite [SpoField({0})].</value>
   </data>

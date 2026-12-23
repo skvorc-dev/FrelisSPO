@@ -33,6 +33,8 @@ internal partial class SpoRole : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         RoleRules.CheckRole(save, this);
         SecurityVersions.Raise(save.Space, save.ExecutionContext);
     }
@@ -41,6 +43,8 @@ internal partial class SpoRole : SPOBaseObject
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         RoleRules.CheckRole(save, this);
         await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
     }
@@ -49,6 +53,8 @@ internal partial class SpoRole : SPOBaseObject
     protected override void OnSavingServer(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         RoleRules.CheckNameCase(save, this);
         SecurityDataRules.OnSaving(save, this);
     }
@@ -57,6 +63,8 @@ internal partial class SpoRole : SPOBaseObject
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         await RoleRules.CheckNameCaseAsync(save, this).ConfigureAwait(false);
         await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
     }
@@ -65,6 +73,8 @@ internal partial class SpoRole : SPOBaseObject
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         RoleRules.CheckRoleDelete(delete, this);
         SecurityVersions.Raise(delete.Space, delete.ExecutionContext);
         SecurityDataRules.OnDeleting(delete, this);
@@ -74,6 +84,8 @@ internal partial class SpoRole : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         RoleRules.CheckRoleDelete(delete, this);
         await SecurityVersions.RaiseAsync(delete.Space, delete.ExecutionContext, delete.CancellationToken).ConfigureAwait(false);
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);

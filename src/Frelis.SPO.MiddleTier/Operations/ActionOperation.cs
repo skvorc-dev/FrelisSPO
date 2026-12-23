@@ -62,14 +62,14 @@ internal sealed class ActionOperation(SpoMiddleTierOptions options, RemoteAllowl
         {
             CommitOperation.DiscardPending(request, space);
             // The block is durable with its marker; only an after-commit hook failed. The answer is the stored result.
-            if (await CommitOperation.InFreshSpaceAsync(request, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { Void: false } written)
+            if (await CommitOperation.InFreshSpaceAsync(request, allowlist, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { Void: false } written)
                 throw;
             return FromMarker(written, name, hash, request.RequestId);
         }
         catch (Exception failure) when (collided && failure is not OperationCanceledException)
         {
             // The marker insert met a marker written meanwhile (a concurrent repeat, or outcome's void marker); the block rolled back.
-            if (await CommitOperation.InFreshSpaceAsync(request, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { } winner)
+            if (await CommitOperation.InFreshSpaceAsync(request, allowlist, s => RequestLog.ReadAsync(s, key, ct), ct).ConfigureAwait(false) is not { } winner)
                 throw;
             return FromMarker(winner, name, hash, request.RequestId);
         }

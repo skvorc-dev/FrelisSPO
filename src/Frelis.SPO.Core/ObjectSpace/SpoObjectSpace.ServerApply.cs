@@ -147,6 +147,8 @@ internal sealed partial class SpoObjectSpace
                     (used ??= []).Add(upload);
                 }
             CheckFrozenSeries(entries);
+            // D-180: the rows read above are loaded objects, so their backing-field references are filled, for the hooks of the apply.
+            await FillApplyAsync(async, entries, ct);
 
             // 3. The baseline of the server changes: from here on every real slot write of these objects is recorded, sink or no sink.
             var capture = serverCapture ??= new ServerCapture();
@@ -162,6 +164,9 @@ internal sealed partial class SpoObjectSpace
                     BeginApplyCapture(capture, entry.Tracked!.Entity); // Safe: PreparePendingInserts created every pending insert.
             foreach (var entry in entries)
                 await ApplyEntryAsync(async, entry, capture, run, ct);
+            // The client sent keys: a reference set to a key has no target yet, and a new object none at all. Filled once every insert of
+            // the set is tracked, so a reference to an object created in the same commit is that object (the identity map comes first).
+            await FillApplyAsync(async, entries, ct);
 
             // 4. What the client sent is not a server change: the bits of values equal to the client's are cleared.
             foreach (var entry in entries)
@@ -504,6 +509,39 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // Fills the backing-field references of the objects of the entries (D-180) as a load does: identity map first, then the keyed load under
+    // the caller's row restrictions and field grants, so a target the caller may not read stays null and its stored key stays. It is no change
+    // and marks no server bit. A model without the form costs nothing.
+    private async ValueTask FillApplyAsync(bool async, List<ApplyEntry> entries, CancellationToken ct)
+    {
+        if (!FillsRelated)
+            return;
+        var owners = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var entry in entries)
+        {
+            if (entry.Tracked is { } tracked)
+                owners.Add(tracked.Entity);
+            if (entry.Owner is { } owner)
+                owners.Add(owner);
+            if (entry.Target is { } target)
+                owners.Add(target);
+        }
+        var nested = Enter(CallKind.Read, "ApplyChangeSet");
+        try
+        {
+            ct = await BeginReadCallAsync(nested, ct, async, "ApplyChangeSetAsync").ConfigureAwait(false);
+            await FillAtLoadAsync(async, [.. owners], ct);
+        }
+        catch (Exception failure) when (LockError(failure) is { } locked)
+        {
+            throw locked;
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
     private static void BeginApplyCapture(ServerCapture capture, SPOLiteObject entity)
     {
         if (entity.SpoHasServerCapture)
@@ -548,7 +586,10 @@ internal sealed partial class SpoObjectSpace
             case SpoChangeDelete:
                 // A soft delete writes the fields the client changed first with the mark, as a local soft delete of a changed object does.
                 if (entry.Fields is not null)
+                {
                     SetApplyFields(entry, entry.Tracked!.Entity, markWritten: true);
+                    await FillApplyAsync(async, [entry], ct); // OnDeleting runs in Delete
+                }
                 Delete(entry.Tracked!.Entity);
                 break;
             case SpoChangeRestore:

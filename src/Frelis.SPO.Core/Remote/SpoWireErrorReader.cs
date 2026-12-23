@@ -26,14 +26,14 @@ internal static class SpoWireErrorReader
 
     /// <summary>
     /// The reason code of a rebuilt <see cref="SpoAccessDeniedException"/> when the server sends none (card P1.F26.24b sends it), and the code of a
-    /// rebuilt <see cref="SpoRejection"/>: the server does not send the hook's code.
+    /// rebuilt <see cref="SpoRejection"/> whose hook code the server does not send (<see cref="IsSentRejectionCode"/>).
     /// </summary>
     internal const string NotReported = "spo.not-reported";
 
     /// <summary>The operator named by a rebuilt <see cref="SpoQueryNotSupportedException"/> when the server sends no refused column: it does not send which part was refused.</summary>
     internal const string OperatorNotReported = "(not reported by the server)";
 
-    /// <summary>The operation of a rebuilt <see cref="SpoAccessDeniedException"/> when the server does not send which write was denied.</summary>
+    /// <summary>The operation of a rebuilt <see cref="SpoAccessDeniedException"/> or restriction when the server does not send which write was refused.</summary>
     internal const SpoWriteOperation DeniedOperation = SpoWriteOperation.Update;
 
     /// <summary>The exception a local ObjectSpace throws for <paramref name="error"/>, or null when its code has no local exception type.</summary>
@@ -71,8 +71,14 @@ internal static class SpoWireErrorReader
             case SpoAccessDeniedException.ErrorCode:
                 // Card P1.F26.24b: the write and the reason code the server sent; a reason that is no stable code is not reported.
                 return new SpoAccessDeniedException(entityName ?? UnknownName,
-                    error.Operation is { } operation && Enum.IsDefined((SpoWriteOperation)operation) ? (SpoWriteOperation)operation : DeniedOperation,
+                    Operation(error),
                     IsReasonCode(error.Reason) ? error.Reason! : NotReported); // Safe: IsReasonCode is false for null
+            // D-94: a write on a restricted or erased person's row, with the client's own names for the classes and the field the server named.
+            case SpoSubjectRestrictedException.ErrorCode:
+                return new SpoSubjectRestrictedException(entityName ?? UnknownName, Operation(error), SubjectName(model, error));
+            case SpoSubjectErasedException.ErrorCode:
+                return new SpoSubjectErasedException(entityName ?? UnknownName,
+                    PropertyName(info, error.Field) ?? AssociationName(info, error.Association) ?? UnknownName, SubjectName(model, error));
             case SpoConcurrencyException.ErrorCode:
                 return new SpoConcurrencyException(entityName ?? UnknownName, Key(info, error.Key));
             // Card P1.F26.47: a client of this version checks the texts itself, so the server refuses only what skipped that check.
@@ -85,6 +91,18 @@ internal static class SpoWireErrorReader
             case "SPO1603" or "SPO1604" or "SPO1605" or "SPO1606" or "SPO1607" or "SPO1608" or "SPO1627" or "SPO1628"
                 when Enum.TryParse<SpoFileRejection>(error.Reason, out var refusal) && Enum.IsDefined(refusal):
                 return Files.FileErrors.Rejected(refusal, string.Empty);
+            // Erased content: the file is the one the client asked for, whose id it put on the error itself; the server sends none.
+            case SpoContentErasedException.ErrorCode:
+                return new SpoContentErasedException(Key(info, error.Key).Values[0] is Guid erasedFile ? erasedFile : Guid.Empty);
+            // The commit's file guards and the personal-data check: the server sends the code only, so the message names no class or property.
+            case SpoObjectSpaceException.FileAlreadyOwned:
+                return new SpoObjectSpaceException(error.Code, CoreMessages.ObjectSpaceFileAlreadyOwned(UnknownName));
+            case SpoObjectSpaceException.FileWithoutOwner:
+                return new SpoObjectSpaceException(error.Code, CoreMessages.ObjectSpaceFileWithoutOwner(UnknownName));
+            case SpoObjectSpaceException.FileWithoutContent:
+                return new SpoObjectSpaceException(error.Code, CoreMessages.ObjectSpaceFileWithoutContent(UnknownName));
+            case SpoObjectSpaceException.SubjectMissing:
+                return new SpoObjectSpaceException(error.Code, CoreMessages.ObjectSpaceSubjectMissing(UnknownName, UnknownName));
             case SpoObjectSpaceException.RowMissing:
                 return new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(entityName ?? UnknownName),
                     error.Key is null ? null : Key(info, error.Key));
@@ -96,7 +114,8 @@ internal static class SpoWireErrorReader
                 if (info?.Metadata.CreateInstance?.Invoke() is not SPOLiteObject instance)
                     return null;
                 // The hook's message is not sent; the rejection's text is empty rather than invented.
-                var rejection = new SpoRejection(instance, info.Metadata.ClrName, Key(info, error.Key), NotReported, string.Empty, PropertyName(info, error.Field));
+                var rejection = new SpoRejection(instance, info.Metadata.ClrName, Key(info, error.Key),
+                    IsSentRejectionCode(error.Reason) ? error.Reason! : NotReported, string.Empty, PropertyName(info, error.Field)); // Safe: the check is false for null
                 return new SpoCommitRejectedException([rejection]);
             case SpoFieldRefusedException.ErrorCode:
                 return error is { Index: { } index, Entity: { } entity, Field: { } field }
@@ -162,8 +181,31 @@ internal static class SpoWireErrorReader
         }
     }
 
+    /// <summary>
+    /// The rejection codes of the security package that the server sends, as the reason of a rejected commit: each says only that the caller's own change
+    /// is not valid or not allowed. Every other code stays on the server: an application's may carry a value, and SPO1301, SPO1302, SPO1303 and
+    /// SPO1310 tell about stored roles, and a server's system ObjectSpace answers them without asking for the right to manage them.
+    /// </summary>
+    internal static bool IsSentRejectionCode(string? code) => code is "SPO1304" or "SPO1305" or "SPO1306" or "SPO1307" or "SPO1308" or "SPO1309";
+
+    /// <summary>
+    /// The code of the client's own exception for an error <see cref="ToException"/> cannot build. A rejected commit that names no class the client has (a
+    /// security class is never exposed) has no object to reject, so the rejection's sent code is the exception's code.
+    /// </summary>
+    internal static string UntypedCode(SpoWireError error) =>
+        error.Code == SpoCommitRejectedException.ErrorCode && IsSentRejectionCode(error.Reason) ? error.Reason! : error.Code; // Safe: the check is false for null
+
     /// <summary>The code of a <c>scalar</c> answer that does not fit its type (the server's <c>OverflowException</c>).</summary>
     internal const string ScalarOverflowCode = "SPO1226";
+
+    private static SpoWriteOperation Operation(SpoWireError error) =>
+        error.Operation is { } operation && Enum.IsDefined((SpoWriteOperation)operation) ? (SpoWriteOperation)operation : DeniedOperation;
+
+    private static string SubjectName(SpoModel model, SpoWireError error) =>
+        (error.SubjectEntity is { } id ? model.FindEntity(id)?.Metadata.ClrName : null) ?? UnknownName;
+
+    private static string? AssociationName(EntityInfo? info, string? name) =>
+        name is not null && info?.Metadata.Associations.Any(a => string.Equals(a.Name, name, StringComparison.Ordinal)) == true ? name : null;
 
     // A gate's reason code as SpoGateResult defines it: a short stable text, never a value; a longer or control-character text is not one.
     private static bool IsReasonCode(string? reason) =>

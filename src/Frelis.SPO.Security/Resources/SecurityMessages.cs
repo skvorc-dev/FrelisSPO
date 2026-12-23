@@ -14,6 +14,10 @@ internal static class SecurityMessages
     internal static string ExternalIdentityWithBuiltInOption(string option) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ExternalIdentityWithBuiltInOption)), option);
 
+    internal static string ContextItemInvalid => Get(nameof(ContextItemInvalid));
+
+    internal static string ContextItemLimit => Get(nameof(ContextItemLimit));
+
     internal static string AlreadyConfigured => Get(nameof(AlreadyConfigured));
 
     internal static string UserTypeConflict(string first, string second) =>

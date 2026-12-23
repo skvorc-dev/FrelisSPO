@@ -204,8 +204,8 @@ protected override void OnSaving(SpoSavingContext save)
   not checked again.
 - **Items count in your rules.** A query filter that reads an item (`SpoFilterContext.Item`) and a write gate see them on the server, so this
   function is part of your trusted code.
-- **With `UseSecurity`** the items are added to the sealed context; `WithCompany` and `WithActiveCompanies` return a context without them. A
-  local application cannot add items to a sealed context.
+- **With `UseSecurity`**, items are added to the sealed context. `WithCompany` and `WithActiveCompanies` return a context without them.
+  A local host supplies its own [application items at issuance](security.md#local-application-items).
 - **Same version:** a client older than the server refuses a session answer that has items (`SPO1200`).
 
 ## Audit reason and correlation id
@@ -289,7 +289,12 @@ Not sent yet, and refused the same way:
   refuse a synchronous commit (`SPO1082` locally).
 - **A failure inside a server hook** (an exception, a `Cancel()` of the server's ObjectSpace, a call the commit refuses) is `SPO1225`: the commit
   rolls back and your objects keep their changes. A hook's rejection arrives as `SpoCommitRejectedException` (`SPO1081`) with the code
-  `spo.not-reported`, no text and without the rejected object, since the server sends neither.
+  `spo.not-reported`, no text and without the rejected object, since the server sends neither. Of the security package's rejection codes,
+  `SPO1304` to `SPO1309` travel (never their text) and are the rejection's code, as locally; `SPO1301`, `SPO1302`, `SPO1303` and `SPO1310`
+  do not, because they tell about stored roles.
+- **A rejected change of security data** (for example in a server action that commits a user): a security class is never exposed, so there is
+  no object to reject. The client throws `SpoMiddleTierClientException` whose `Code` is the first rejection's code when it is `SPO1304` to
+  `SPO1309`, and `SPO1081` otherwise.
 - **The context comes from the server.** `Context` is built from the caller's identity: user, roles, the tenant in tenant mode and the companies
   in company mode. Your own context instance and its items do not travel, and the context always has a user. Items your hooks need are added on
   the server: see [Application items on the context](#application-items-on-the-context).
@@ -311,6 +316,7 @@ Not sent yet, and refused the same way:
   the count of hidden referrers is not sent (`HiddenCount` is 0).
 - **A key held by a soft-deleted row** is `SPO1071` only for a caller who may read that row; any other caller gets the plain unique violation
   (`SPO1028`).
+- **A sign-in that expires during a request** is `SPO1311` with HTTP 401 (`SpoMiddleTierClientException`): ask the user to sign in again.
 - **An error the server has no code for** is `SPO1225`, with a log entry on the server and no SQL, values or stack trace in the answer. The log
   entry has the types of the exception and its inner exceptions, the Frelis SPO code if there is one, and the stack traces, never a message: a
   database's message may quote a value (see [Error handling](error-handling.md)). To record the message of an exception your own action or hook

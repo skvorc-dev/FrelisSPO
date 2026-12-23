@@ -91,7 +91,8 @@ public partial class SpoUser : SPOBaseObject
         ArgumentNullException.ThrowIfNull(save);
         if (!PrepareServerCredential(save))
             return;
-        SecurityDataRules.OnSaving(save, this);
+        if (!SecurityDataRules.OnSaving(save, this))
+            return;
         PrimaryFactors.CheckSaved(save, this, async: false).GetAwaiter().GetResult();
         StageAccessEvents(save);
     }
@@ -102,7 +103,8 @@ public partial class SpoUser : SPOBaseObject
         ArgumentNullException.ThrowIfNull(save);
         if (!PrepareServerCredential(save))
             return;
-        await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
+        if (!await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false))
+            return;
         await PrimaryFactors.CheckSaved(save, this, async: true).ConfigureAwait(false);
         StageAccessEvents(save);
     }

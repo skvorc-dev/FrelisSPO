@@ -1201,6 +1201,12 @@
   <data name="SPO0201_Message" xml:space="preserve">
     <value>'{0}.{1}' requiere la exclusión de exportación ([SpoExportExclude] o [SpoGdpr(ExportExclude = true)] en una clase fuera de una jerarquía de herencia) y [SpoAuditExclude] o [SpoSecretFieldExemption] con una justificación no vacía</value>
   </data>
+  <data name="SPO0202_Title" xml:space="preserve">
+    <value>Omitir una clave foránea requiere una referencia almacenada</value>
+  </data>
+  <data name="SPO0202_Message" xml:space="preserve">
+    <value>El extremo de la asociación '{0}.{1}' debe ser una referencia almacenada para establecer ForeignKey = false.</value>
+  </data>
   <data name="ReplaceFieldNumber" xml:space="preserve">
     <value>Usa [SpoField({0})].</value>
   </data>

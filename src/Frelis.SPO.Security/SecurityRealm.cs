@@ -16,7 +16,8 @@ namespace Frelis.SPO.Security;
 /// </remarks>
 internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> codeRoles, IReadOnlyList<CodeProtectedField> codeProtectedFields,
     TimeSpan refreshInterval, int cacheSize, SpoPasswordPolicy? passwordPolicy, PasswordHashSettings passwordHashSettings, SpoPasswordLogin? passwordLoginMode,
-    SpoMfaRequirement? mfaRequirement, SpoExternalLoginMfa? externalMfa, PasskeyOptions? passkeys, bool removePasswordOnPasskey) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
+    SpoMfaRequirement? mfaRequirement, SpoExternalLoginMfa? externalMfa, PasskeyOptions? passkeys, bool removePasswordOnPasskey,
+    Action<SpoSecurityContext, SpoSecurityContextItems>? contextItems) : ISpoContextAdmission, ISpoSecurityChangeSink, ISpoPermissionSnapshotProvider
 {
     private const int AccessRead = 1;
     private const int AccessCreate = 2;
@@ -38,6 +39,8 @@ internal sealed class SecurityRealm(bool isExternal, IReadOnlyList<CodeRole> cod
 
     /// <summary>The most compiled permission sets the cache keeps.</summary>
     internal int CacheSize { get; } = cacheSize;
+
+    internal Action<SpoSecurityContext, SpoSecurityContextItems>? ContextItems { get; } = contextItems;
 
     internal SpoMfaRequirement MfaRequirement { get; } = mfaRequirement ?? SpoMfaRequirement.Off;
 

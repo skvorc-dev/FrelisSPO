@@ -49,7 +49,8 @@ public partial class Order : SPOBaseObject
   only has ids. It reads without loading the customer.
 - **The collection** is the other end: the orders whose reference points to the customer. It has no column. A reference
   without a collection is allowed; a collection needs its reference.
-- A created schema gives the column a foreign key to the target's `Id` (no `ON DELETE`) and a plain index.
+- A created schema gives the column a foreign key to the target's `Id` and a plain index by default. A stored reference can set
+  `ForeignKey = false` for an [adopted table that has orphan rows](existing-databases.md#associations-on-an-existing-schema).
 
 Sources: `ReferenceColumnTests.AReferenceIsOneColumnWithTheTargetsKeyTypeAndTheNullabilityOfTheProperty`,
 `ReferenceColumnTests.AReferenceColumnHasAForeignKeyToTheTargetsIdAndAPlainIndex`,
@@ -337,6 +338,6 @@ space.Query<Order>().Where(o => o.CustomerId == id);
 - **`Query(parent, collection)` on a many-to-many collection:** `SPO1013`.
 - **`ON DELETE` actions.** Frelis SPO declares none; owned objects are deleted by the commit, not by the database.
 - **Existing databases.** Frelis SPO adds no foreign key and no index to a table it did not create. `CheckOnly` requires
-  the index of each reference column, by name and shape. In tenant or company mode it also checks the foreign key by column shape (`ForeignKeyMissing`). See [existing databases](existing-databases.md).
+  the index of each reference column, by name and shape. In tenant or company mode it also checks each generated foreign key by column shape (`ForeignKeyMissing`); a reference with `ForeignKey = false` has none. See [existing databases](existing-databases.md).
 - **Composite keys in associations.** Every key is one column.
 - **`Include` after a projection.** `Include` works on entity queries only.

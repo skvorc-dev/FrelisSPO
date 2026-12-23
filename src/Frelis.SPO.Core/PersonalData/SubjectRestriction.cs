@@ -146,6 +146,62 @@ internal static class SubjectRestriction
         return (new SpoQuery(RowScope.StoredOf(holder.Table), where, [], null, null), firstSubjectRoot);
     }
 
+    /// <summary>The restricted subjects' keys per subject root, parsed to the key column's type.</summary>
+    internal static Dictionary<Guid, IReadOnlyList<object>> KeysByRoot(SpoModel model, IReadOnlyList<SubjectStateRow> restricted)
+    {
+        var lists = new Dictionary<Guid, List<object>>();
+        foreach (var row in restricted)
+        {
+            if (model.FindEntity(row.EntityId) is not { } subject || ParseSubjectKey(subject, row.SubjectKey) is not { } key)
+                continue;
+            if (!lists.TryGetValue(row.EntityId, out var list))
+                lists[row.EntityId] = list = [];
+            list.Add(key);
+        }
+        return lists.ToDictionary(static p => p.Key, static p => (IReadOnlyList<object>)p.Value);
+    }
+
+    /// <summary>
+    /// The condition "<paramref name="column"/> holds the key of a <paramref name="end"/> row in a restricted subject's set": the subject's own
+    /// key, or a row on a subject path. Null when no restricted subject's set can hold a row of that class.
+    /// </summary>
+    internal static (SpoPredicate Predicate, Guid FirstSubjectRootId)? InRestrictedSet(
+        SpoModel model,
+        RowScope rowScope,
+        string column,
+        EntityMetadata end,
+        IReadOnlyDictionary<Guid, IReadOnlyList<object>> restrictedByRoot)
+    {
+        var endRootId = (end.Hierarchy?.RootId ?? end.Id).Value;
+        SpoPredicate? condition = null;
+        var firstSubjectRoot = Guid.Empty;
+        foreach (var (subjectRootId, restrictedKeys) in restrictedByRoot)
+        {
+            if (endRootId == subjectRootId)
+                Add(InPredicate(column, restrictedKeys), subjectRootId);
+
+            foreach (var entry in model.SubjectPaths.EntriesOf(new EntityId(subjectRootId)))
+            {
+                var holder = entry.Holder;
+                if ((holder.Metadata.Hierarchy?.RootId ?? holder.Metadata.Id).Value != endRootId)
+                    continue;
+                var rows = PathInCondition(model, rowScope, holder, entry.Path, 0, restrictedKeys);
+                if (holder.Table.TypeFilter is { } typeFilter)
+                    rows = new SpoAndPredicate(typeFilter, rows);
+                Add(new SpoSubqueryPredicate(column, RowScope.StoredOf(holder.Table), holder.Table.Columns[holder.KeyColumns[0]].Name,
+                    rowScope.Where(holder.Table, rows, filtered: false)), subjectRootId);
+            }
+        }
+        return condition is null ? null : (condition, firstSubjectRoot);
+
+        void Add(SpoPredicate predicate, Guid subjectRootId)
+        {
+            condition = condition is null ? predicate : new SpoOrPredicate(condition, predicate);
+            if (firstSubjectRoot == Guid.Empty)
+                firstSubjectRoot = subjectRootId;
+        }
+    }
+
     /// <summary>Parses a stored <c>spo_subject_state.subject_key</c> text back to the key column's CLR type.</summary>
     internal static object? ParseSubjectKey(EntityInfo subjectInfo, string keyText)
     {

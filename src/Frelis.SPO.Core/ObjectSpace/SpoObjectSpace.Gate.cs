@@ -702,6 +702,10 @@ internal sealed partial class SpoObjectSpace
             }
         }
 
+        // 4. The link rows a hard delete takes with it: their other end may be in a restricted subject's set (SpoObjectSpace.LinkRestrictions.cs).
+        if (hit is null && model.Links.Count > 0)
+            hit = await CheckRemovedLinksRestrictionAsync(async, targets, linked, restrictedKeysByRoot, ct);
+
         if (hit is null)
             return;
 

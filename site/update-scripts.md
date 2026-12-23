@@ -67,8 +67,8 @@ public sealed class CustomersModule : ISpoModule
 ### What is not atomic
 
 The whole update runs under an exclusive cross-instance update lock (file lock on SQLite, advisory lock on PostgreSQL, application lock
-on SQL Server) so two application instances starting together never run a script or seeder twice; the second instance waits and sees
-the records written by the first. SQLite removes the temporary `.lock` sidecar when it releases the update lock. Each script is atomic
+on SQL Server) so two application instances starting together never run a script or seeder twice; the second instance waits up to
+30 seconds and sees the records written by the first; after that it stops with `SPO1057`, changes nothing and can be started again. SQLite removes the temporary `.lock` sidecar when it releases the update lock. Each script is atomic
 with its record, and the migrations are atomic together. The whole update is
 not: if a migration fails after a `BeforeSchema` script committed, that script stays recorded and the migrations roll back. If an
 `AfterSchema` script fails, the new structure stays and `RequireCurrent` fails closed (`SPO1364`) until the script has run. A process

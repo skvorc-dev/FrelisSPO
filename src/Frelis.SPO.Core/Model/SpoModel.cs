@@ -520,7 +520,7 @@ public sealed partial class SpoModel
             if (values[column] is null && denied?[column] != true)
             {
                 var (table, name) = concrete.StoredName(column);
-                throw Data.SpoValueException.NullInNotNull(table, name);
+                throw Data.SpoValueException.NullInNotNull(table, name).For(concrete.Metadata.ClrName);
             }
         }
         return (concrete, values);

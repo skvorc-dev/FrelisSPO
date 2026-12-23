@@ -131,7 +131,7 @@ internal static class BulkTranslator
             return column.IsNullable ? new BulkConstant(null) : throw SpoQueryNotSupportedException.ForValue(column.Name);
         var stored = QueryTranslator.ComparisonValue(column, isEnum: false, info.ToStored(index, raw));
         if (stored is string { } text && column.MaxLength is { } max && text.Length > max)
-            throw Data.SpoValueException.TextTooLong(info.Table.Name, column.Name, max);
+            throw Data.SpoValueException.TextTooLong(info.Table.Name, column.Name, max).For(info.Metadata.ClrName);
         return new BulkConstant(stored);
     }
 

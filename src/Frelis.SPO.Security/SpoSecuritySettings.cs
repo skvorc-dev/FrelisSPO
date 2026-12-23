@@ -71,6 +71,8 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         RoleRules.CheckTenantRow(save, Tenant, nameof(Tenant));
         if (CheckPasswordPolicy(save) & CheckMfa(save))
             SecurityVersions.Raise(save.Space, save.ExecutionContext);
@@ -80,6 +82,8 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         RoleRules.CheckTenantRow(save, Tenant, nameof(Tenant));
         if (CheckPasswordPolicy(save) & CheckMfa(save))
             await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
@@ -103,6 +107,8 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         SecurityVersions.Raise(delete.Space, delete.ExecutionContext);
         SecurityDataRules.OnDeleting(delete, this);
         if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
@@ -113,6 +119,8 @@ internal partial class SpoSecuritySettings : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         await SecurityVersions.RaiseAsync(delete.Space, delete.ExecutionContext, delete.CancellationToken).ConfigureAwait(false);
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
         if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)

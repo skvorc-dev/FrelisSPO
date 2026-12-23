@@ -521,6 +521,8 @@ SecurityMessages.CodeRoleLocked||SPO1301
 SecurityMessages.CompanyNotAllowed||SPO1297
 SecurityMessages.CompanyWithoutCompanyMode||
 SecurityMessages.ContextExpired||SPO1311
+SecurityMessages.ContextItemInvalid||SPO1394
+SecurityMessages.ContextItemLimit||SPO1395
 SecurityMessages.ContextRefused||SPO1298
 SecurityMessages.ExternalIdentityWithBuiltInOption|{0}|
 SecurityMessages.ExternalLoginInvalid||

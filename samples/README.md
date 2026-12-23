@@ -231,6 +231,10 @@ To use PostgreSQL, set `Database` to `postgresql` and `ConnectionString` to a co
 The console sample opens a hand-written schema in `CheckOnly` mode. For an existing schema with different catalog
 types, compare the modeled fields with the [accepted existing column types](../site/existing-databases.md#accepted-types-for-existing-columns).
 
+For an adopted table with archived references, declare the stored end with
+`[SpoAssociation("Archive-Customer", ForeignKey = false)]` alongside its `[SpoField]`. The
+[existing-database example](../site/existing-databases.md#associations-on-an-existing-schema) shows the reference declaration.
+
 Since `0.1.0-alpha.7`: for a read-only inventory of an existing SQLite or PostgreSQL schema, see the Tooling catalog example
 in [Inspect an existing schema](../site/existing-databases.md#inspect-an-existing-schema).
 To export the pending SQL for an administrator, use the same factory and call `GenerateMigrationScriptAsync`.
@@ -266,6 +270,9 @@ Available since `0.1.0-alpha.7`.
 
 [`templates/spo-app`](../templates/README.md) generates a console project that saves and reloads a note.
 `scripts/test-templates.sh` builds the packages for a local feed and runs the generated app.
+
+For local security examples, see the [context items walkthrough](../site/security.md#local-application-items).
+It shows how to attach the selected company during issuance and read it from the resulting context.
 
 ## Frelis SPO documentation tool
 

@@ -51,7 +51,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
 
     protected override void OnSavingServer(SpoSavingContext save)
     {
-        SecurityDataRules.OnSaving(save, this);
+        if (!SecurityDataRules.OnSaving(save, this))
+            return;
         if (User is { } user)
         {
             PrimaryFactors.CheckLinked(save, user, async: false).GetAwaiter().GetResult();
@@ -61,7 +62,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
 
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
     {
-        await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
+        if (!await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false))
+            return;
         if (User is { } user)
         {
             await PrimaryFactors.CheckLinked(save, user, async: true).ConfigureAwait(false);
@@ -71,6 +73,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
 
     protected override void OnDeleting(SpoDeletingContext delete)
     {
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         SecurityDataRules.OnDeleting(delete, this);
         delete.Space.Load(this, login => login.User);
         if (User is { } user)
@@ -84,6 +88,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
 
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
         await delete.Space.LoadAsync(this, login => login.User, delete.CancellationToken).ConfigureAwait(false);
         if (User is { } user)

@@ -115,8 +115,11 @@ internal sealed class SpoObjectSpaceFactory : ISpoObjectSpaceFactory
         if ((scope.TenantId is not null && !model.TenantMode) || (scope.CompanyIds is not null && !model.CompanyMode) || (scope.IsAllTenants && !model.TenantMode))
             throw new SpoModelException(SpoModelException.SystemScopeInvalid, CoreMessages.ModelSystemScopeInvalid(name));
         var space = layer.CreateObjectSpace(null, isSystem: true, systemReason: cleaned, systemScope: scope);
-        return Notify(layer.Options, space, name, KindOf(scope), cleaned);
+        return Notify(layer.Options, space, layer.Name ?? SinkDefaultDataLayer, KindOf(scope), cleaned);
     }
+
+    // What a sink records and compares (SpoSystemObjectSpaceCreation.DataLayer), so never translated; messages use DefaultDataLayer.
+    private const string SinkDefaultDataLayer = "(default)";
 
     private static SpoSystemScopeKind KindOf(SpoTenantScope scope) =>
         scope.IsAllTenants ? SpoSystemScopeKind.AllTenants
@@ -153,7 +156,7 @@ internal sealed class SpoObjectSpaceFactory : ISpoObjectSpaceFactory
         if (!layer.Options.AllowSystemObjectSpace)
             throw new SpoModelException(SpoModelException.SystemObjectSpaceNotAllowed, CoreMessages.ModelSystemObjectSpaceNotAllowed(layer.DisplayName));
         var space = layer.CreateSystemObjectSpace(targetKey, cleaned);
-        return Notify(layer.Options, space, layer.DisplayName, SpoSystemScopeKind.Unscoped, cleaned);
+        return Notify(layer.Options, space, layer.Name ?? SinkDefaultDataLayer, SpoSystemScopeKind.Unscoped, cleaned);
     }
 
     // The reason goes into logs and the audit trail (steps F10, F15): control characters are removed, so it cannot forge a log line,

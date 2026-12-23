@@ -46,7 +46,8 @@ internal static class SchemaBuilder
     /// </remarks>
     public static SchemaModel Build(CompiledModel model, out IReadOnlyList<SchemaLink> links, SpoNamingConvention convention = SpoNamingConvention.None,
         SpoStorageFormats? formats = null, SpoBaseObjectOptions? baseObject = null, string? tablePrefix = null, bool requireTablePrefix = false,
-        bool tenantMode = false, bool companyMode = false, (string Name, bool IgnoreCase)? defaultCollation = null, string? schema = null)
+        bool tenantMode = false, bool companyMode = false, (string Name, bool IgnoreCase)? defaultCollation = null, string? schema = null,
+        List<(string Table, SchemaForeignKey Key)>? omittedForeignKeys = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (schema is not null)
@@ -154,7 +155,7 @@ internal static class SchemaBuilder
             tables.Add(new SchemaTable(draft.Name, draft.Columns, draft.PrimaryKey) { TenantColumn = tenant, CompanyColumn = draft.Company, CompanyMode = companyMode, UniqueKeys = uniqueKeys });
             columnOfNumber.Add(draft.Numbers);
         }
-        var all = WithConstraints(model, tables, columnOfNumber, tenant, map);
+        var all = WithConstraints(model, tables, columnOfNumber, tenant, map, omittedForeignKeys);
         links = LinkTables(model, all, names, convention, tablePrefix, tenant, map, schema);
         all.AddRange(links.Select(static link => link.Table));
         return new SchemaModel(all) { TenantColumn = tenant, CompanyColumn = companyColumn, SoftDeleteOff = softDeleteOff };
@@ -481,7 +482,8 @@ internal static class SchemaBuilder
     // and every index leads with the tenant column: a key or a number is unique per tenant, and every statement filters by tenant first.
     // D-156: a foreign key to a company-owned table is ([tenant,] company, ref) -> its unique key ([tenant,] company, key); every other
     // index of a company-owned table leads with ([tenant,] company), so a declared unique value or a number is unique per company.
-    private static List<SchemaTable> WithConstraints(CompiledModel model, List<SchemaTable> tables, List<Dictionary<int, string>> columnOfNumber, string? tenant, TableMap map)
+    private static List<SchemaTable> WithConstraints(CompiledModel model, List<SchemaTable> tables, List<Dictionary<int, string>> columnOfNumber,
+        string? tenant, TableMap map, List<(string Table, SchemaForeignKey Key)>? omittedForeignKeys)
     {
         string[] tenantLead = tenant is null ? [] : [tenant];
         var indexOf = new Dictionary<EntityId, int>();
@@ -540,10 +542,17 @@ internal static class SchemaBuilder
                     .. association.ForeignKeyFieldNumbers.Select(n => columnOfNumber[t][n])];
                 if (referenced.Count != columns.Length)
                     continue;
-                foreignKeys[t].Add(new SchemaForeignKey(columns, tables[target].Name, referenced)
+                if (association.HasForeignKeyConstraint || omittedForeignKeys is not null)
                 {
-                    Name = SchemaNames.ForeignKey(table.Name, columns, model.MaxIdentifierLength),
-                });
+                    var key = new SchemaForeignKey(columns, tables[target].Name, referenced)
+                    {
+                        Name = SchemaNames.ForeignKey(table.Name, columns, model.MaxIdentifierLength),
+                    };
+                    if (association.HasForeignKeyConstraint)
+                        foreignKeys[t].Add(key);
+                    else
+                        omittedForeignKeys!.Add((table.Name, key));
+                }
                 // D-130: a reference column holds the target's key, so it has the key's declared length.
                 for (var c = 0; c < columns.Length; c++)
                 {

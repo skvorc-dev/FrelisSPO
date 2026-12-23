@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <Description>Frelis SPO ObjectSpace and the SQLite provider in one package reference.</Description>
+    <PackageTags>orm;sqlite;source-generator</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" PrivateAssets="none" />
+    <ProjectReference Include="../Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Update="_._" Pack="true" PackagePath="lib/$(TargetFramework)/_._" />
+  </ItemGroup>
+</Project>

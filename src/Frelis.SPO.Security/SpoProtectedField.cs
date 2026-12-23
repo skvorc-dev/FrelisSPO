@@ -24,6 +24,9 @@ internal partial class SpoProtectedField : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        // Before the version row is raised, so the refusal names this row and not that one.
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         SecurityVersions.Raise(save.Space, save.ExecutionContext);
     }
 
@@ -31,6 +34,9 @@ internal partial class SpoProtectedField : SPOBaseObject
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        // Before the version row is raised, so the refusal names this row and not that one.
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
     }
 
@@ -38,7 +44,7 @@ internal partial class SpoProtectedField : SPOBaseObject
     protected override void OnSavingServer(SpoSavingContext save) => SecurityDataRules.OnSaving(save, this);
 
     /// <inheritdoc />
-    protected override ValueTask OnSavingServerAsync(SpoSavingContext save) => SecurityDataRules.OnSavingAsync(save, this);
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save) => await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
 
     /// <inheritdoc />
     protected override void OnDeleting(SpoDeletingContext delete)
