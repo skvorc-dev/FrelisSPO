@@ -192,7 +192,8 @@ public sealed partial class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Da
 
     bool Frelis.SPO.Core.Data.ISpoAvailabilityProbe.IsUnreachable(Exception exception) => exception switch
     {
-        SqlException server => server.Errors.Cast<SqlError>().Any(static error => UnreachableErrors.Contains(error.Number)) || UnreachableErrors.Contains(server.Number),
+        SqlException server => server.Errors.Cast<SqlError>().Any(static error => UnreachableErrors.Contains(error.Number)) || UnreachableErrors.Contains(server.Number)
+            || (server.Class >= 20 && Data.SqlServerErrorMap.MapOpenError(server) is not null),
         System.IO.IOException or System.Net.Sockets.SocketException or TimeoutException => true,
         _ => false,
     };

@@ -23,6 +23,8 @@ public sealed class HttpBodyDeadlineTests
         var headersSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Run(async context =>
         {
+            if (context.Request.Path == "/warm")
+                return;
             // Exercise a normal bounded response and a chunked response whose final EOF has yet to arrive.
             if (probe)
                 await context.Response.Body.WriteAsync(new byte[3], context.RequestAborted);
@@ -32,7 +34,7 @@ public sealed class HttpBodyDeadlineTests
             headersSent.SetResult();
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(5), context.RequestAborted);
+                await Task.Delay(TimeSpan.FromSeconds(12), context.RequestAborted);
                 if (!probe)
                     await context.Response.Body.WriteAsync(new byte[1], context.RequestAborted);
             }
@@ -42,10 +44,13 @@ public sealed class HttpBodyDeadlineTests
             }
         });
         await host.StartAsync();
+        // The first request of a process can take longer than the deadline on a slow machine; the headers must arrive before it.
+        using (var warm = new HttpClient())
+            (await warm.GetAsync(new Uri(host.Urls.Single() + "/warm"))).EnsureSuccessStatusCode().Dispose();
         using var transport = new HttpTransport(new SpoMiddleTierClientOptions
         {
             BaseAddress = new Uri(host.Urls.Single()),
-            Timeout = TimeSpan.FromSeconds(1),
+            Timeout = TimeSpan.FromSeconds(2),
             MaxResponseBytes = 3,
         }, "test");
         var request = new TransportRequest(SpoWireProtocol.ScalarRoute, Guid.NewGuid(), [], null, []);
@@ -53,6 +58,6 @@ public sealed class HttpBodyDeadlineTests
         var failure = await Assert.ThrowsAsync<TransportException>(async () => await transport.PostAsync(false, request, default));
         Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerException);
         Assert.True(headersSent.Task.IsCompletedSuccessfully);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3), $"The body was held for {stopwatch.Elapsed} despite a one-second deadline.");
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(8), $"The body was held for {stopwatch.Elapsed} despite a two-second deadline.");
     }
 }

@@ -4,9 +4,9 @@
     "net10.0": {
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
@@ -240,14 +240,14 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.5, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
         }
       },
       "frelis.spo.security": {
         "type": "Project",
         "dependencies": {
           "Fido2": "[4.3.3, )",
-          "Frelis.SPO.Core": "[0.1.0-alpha.5, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
           "NSec.Cryptography": "[26.4.0, )"
         }

@@ -42,9 +42,15 @@ public abstract class AuditStreamReadsTests(ProviderFixture fixture) : Conforman
         }
     }
 
-    private ISpoObjectSpaceFactory Factory(AuditFault faults, Action? onQuery = null, SpoAuditFailure mode = SpoAuditFailure.Block, Action? onStreamRow = null)
+    private ISpoObjectSpaceFactory Factory(AuditFault faults, Action? onQuery = null, SpoAuditFailure mode = SpoAuditFailure.Block, Action? onStreamRow = null,
+        Action? onAuditWrite = null)
     {
-        var provider = CommitFaultProvider.Wrap(NewProvider(), onWrite: faults.BeforeWrite, afterCommit: faults.AfterCommit, onQuery: _ => onQuery?.Invoke());
+        var provider = CommitFaultProvider.Wrap(NewProvider(), onWrite: statement =>
+        {
+            faults.BeforeWrite(statement);
+            if (statement == "insert " + AuditTables.ReadName)
+                onAuditWrite?.Invoke();
+        }, afterCommit: faults.AfterCommit, onQuery: _ => onQuery?.Invoke());
         provider.RefuseOverlappingReads = true;
         provider.OnStreamRow = onStreamRow;
         var definition = new SpoModelBuilder().AddModule<AuditReadsModule>().AddModule<AuditHookModule>()
@@ -78,6 +84,67 @@ public abstract class AuditStreamReadsTests(ProviderFixture fixture) : Conforman
     private int KeyCount() => Convert.ToInt32(Db.Scalar($"SELECT COUNT(*) FROM \"{AuditTables.ReadKeyName}\""), CultureInfo.InvariantCulture);
     private int Starts() => Count("\"filter_text\" LIKE 'stream-start%' AND \"row_count\" = 0");
     private int Ends(int rows) => Count($"(\"filter_text\" = 'stream' OR \"filter_text\" LIKE 'stream: %') AND \"row_count\" = {rows}");
+
+    // Fires the newest timer when advanced: the deadline of the end entry's write is created last.
+    private sealed class EndClock : TimeProvider
+    {
+        private TimerCallback? callback;
+        private object? state;
+        private TimeSpan due;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            (this.callback, this.state, due) = (callback, state, dueTime);
+            return new NoTimer();
+        }
+
+        public void Advance(TimeSpan span)
+        {
+            if (span >= due)
+                callback?.Invoke(state);
+        }
+
+        private sealed class NoTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData(null, 30)]
+    [InlineData(5, 5)]
+    public async Task ABlockedEndEntryIsGivenUpAfterItsOwnDeadlineAndStaysOwed(int? timeoutSeconds, int boundSeconds)
+    {
+        var faults = new AuditFault();
+        var clock = new EndClock();
+        var ending = false;
+        using var factory = Factory(faults, onAuditWrite: () =>
+        {
+            if (ending)
+                clock.Advance(TimeSpan.FromSeconds(boundSeconds));
+        });
+        Seed(factory);
+        using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(b => b.UserId = "stream-reader"),
+            Timeout = timeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
+        });
+        ((SpoObjectSpace)space).CallTimeoutClock = clock;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var _ in space.Query<AuditPatient>().AsAsyncEnumerable())
+                ending = true;
+        });
+        Assert.Equal(0, Ends(3));
+
+        ending = false;
+        Assert.Equal(3, space.Query<AuditPatient>().ToList().Count);
+        Assert.Equal(1, Ends(3));
+        Assert.Equal(1, Count("\"row_count\" = 3 AND \"filter_text\" NOT LIKE 'query%' AND \"truncated\" = TRUE"));
+    }
 
     [ConformanceTheory]
     [InlineData(false, 0)]

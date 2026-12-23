@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup Condition="'$(UsePackagedConformance)' == 'true'">
+    <ConformancePackageVersion>$(VersionPrefix)</ConformancePackageVersion>
+    <ConformancePackageVersion Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</ConformancePackageVersion>
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)PackageSmoke/nuget.config</RestoreConfigFile>
+    <!-- Fresh local packages share their version with earlier packs. Keep this restore outside the pinned source-build graph. -->
+    <RestoreLockedMode>false</RestoreLockedMode>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'packaged-conformance.lock.json'))</NuGetLockFilePath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UsePackagedConformance)' != 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackagedConformance)' == 'true'">
+    <PackageVersion Include="Frelis.SPO.Conformance" Version="$(ConformancePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.Conformance" />
+  </ItemGroup>
+</Project>

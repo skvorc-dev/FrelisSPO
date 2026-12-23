@@ -5,7 +5,6 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj" />
-    <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
     <ProjectReference Include="../Frelis.SPO.Tests.Remote/Frelis.SPO.Tests.Remote.csproj" />
     <ProjectReference Include="../Frelis.SPO.Tests.Security/Frelis.SPO.Tests.Security.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
@@ -30,4 +29,5 @@
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/InListGolden.cs" Link="Golden/InListGolden.cs" />
     <None Include="Golden/*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="../ConformanceReference.props" />
 </Project>

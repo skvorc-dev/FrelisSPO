@@ -10,5 +10,6 @@
     <ProjectReference Include="../../src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" />
+    <ProjectReference Include="../../src/Frelis.SPO.Tooling/Frelis.SPO.Tooling.csproj" />
   </ItemGroup>
 </Project>
