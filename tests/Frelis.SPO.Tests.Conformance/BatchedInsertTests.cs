@@ -462,7 +462,7 @@ public abstract class BatchedInsertTests(ProviderFixture fixture) : ConformanceT
             single.Select(s => s.Replace("|c2", "|c1", StringComparison.Ordinal)),
             batched);
         Assert.Equal(40, batched.Count);
-        Assert.Contains("|-1|", batched[0]);
+        Assert.Contains($"|{-1}|", batched[0]);
         Assert.Contains("||", batched[11]); // row 12: Number NULL, Time NULL and more
     }
 

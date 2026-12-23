@@ -1,6 +1,7 @@
 using System.Text;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -81,6 +82,25 @@ public sealed class ReadErrorsTests
         Assert.Equal(fileTable, imageTable);
         var error = Envelope(SpoValueException.StoredValueInvalid(imageTable, width));
         Assert.Equal((ImageId, 3), (error.Entity, error.Field));
+    }
+
+    // Card P1.F26.42: the classes of a hierarchy share the path column; the error names its class, only when the caller may read that class.
+    [Fact]
+    public void AColumnSharedByAHierarchyNamesTheClassOfTheValueWhenTheCallerMayReadIt()
+    {
+        var (table, path) = Stored(typeof(MtFile), 1);
+        SpoValueException OfImage() => SpoValueException.TextTooLong(table, path, 10).For(MtImage.SpoMetadata.ClrName);
+
+        Assert.Equal((ImageId, 1), (Envelope(OfImage()).Entity, Envelope(OfImage()).Field));
+        foreach (var access in new SpoRemoteAccess[] { 0, SpoRemoteAccess.Create })
+        {
+            var allowed = new Dictionary<Guid, SpoRemoteAccess> { [FileId] = SpoRemoteAccess.Read };
+            if (access != 0)
+                allowed[ImageId] = access;
+            var error = Envelope(OfImage(), new RemoteAllowlist(allowed));
+            Assert.Equal((FileId, 1), (error.Entity, error.Field));
+            Assert.DoesNotContain(ImageId.ToString(), Body(error), StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]
@@ -168,7 +188,7 @@ public sealed class ReadErrorsTests
             Definition, Allowlist, () => Model));
 
     // Card P1.F26.27: an entity id and field number travel only for an exposed class, on every branch that carries one.
-    public static TheoryData<string> ClassBranches() => ["notGranted", "refused", "concurrency", "unique", "referenced"];
+    public static TheoryData<string> ClassBranches() => ["notGranted", "refused", "concurrency", "unique", "referenced", "rejected", "restricted", "erased"];
 
     private static Exception Failure(string branch, string clrName, Guid id) => branch switch
     {
@@ -176,6 +196,9 @@ public sealed class ReadErrorsTests
         "refused" => new SpoFieldRefusedException(0, id, clrName, 1),
         "concurrency" => new SpoConcurrencyException(clrName, new SpoKeyValue(1L)),
         "unique" => new SpoUniqueViolationException(null, "t", "ix", ["c"], clrName),
+        "restricted" => new Frelis.SPO.Abstractions.Exceptions.SpoSubjectRestrictedException(clrName, SpoWriteOperation.Update, clrName),
+        "erased" => new Frelis.SPO.Abstractions.Exceptions.SpoSubjectErasedException(clrName, "Name", clrName),
+        "rejected" => new SpoCommitRejectedException([new SpoRejection(null!, clrName, new SpoKeyValue(1L), "no", "not reported", "Name")]), // the mapping reads no entity
         _ => new SpoReferencedObjectException(clrName, new SpoKeyValue(1L), "not reported"),
     };
 
@@ -189,6 +212,7 @@ public sealed class ReadErrorsTests
         Assert.Equal(FolderId, exposed.Entity);
         Assert.Null(hidden.Entity);
         Assert.Null(hidden.Field);
+        Assert.Null(hidden.SubjectEntity);
         Assert.DoesNotContain(PageId.ToString(), Body(hidden), StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Frelis.SPO.Abstractions.Entities;
@@ -98,8 +97,24 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         });
     }
 
-    private static string GoldenPath([CallerFilePath] string sourceFile = "") =>
-        Path.Combine(Path.GetDirectoryName(sourceFile)!, "Golden", "subject-export-v1.json");
+    private const string GoldenName = "subject-export-v1.json";
+
+    private static string ReadGolden()
+    {
+        using var stream = typeof(SubjectExportTests).Assembly.GetManifestResourceStream(GoldenName);
+        Assert.True(stream is not null, $"The golden file {GoldenName} is not in the assembly.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd().Replace("\r\n", "\n");
+    }
+
+    // Only for SPO_UPDATE_GOLDEN=1, in a checkout: the source folder above the test output.
+    private static string GoldenSourcePath()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+            if (Path.Combine(folder.FullName, "tests", "Frelis.SPO.Tests.Conformance", "Golden", GoldenName) is var path && File.Exists(path))
+                return path;
+        throw new InvalidOperationException($"The golden file {GoldenName} can be updated only in a checkout of the repository.");
+    }
 
     private static async Task<string> ExportJsonAsync(SpoSubjectExport export)
     {
@@ -176,18 +191,10 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(1, export.LinkCount);
         Assert.Equal(1, export.ReferenceCount);
 
-        var path = GoldenPath();
         if (Environment.GetEnvironmentVariable("SPO_UPDATE_GOLDEN") == "1")
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        }
+            await File.WriteAllTextAsync(GoldenSourcePath(), json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         else
-        {
-            Assert.True(File.Exists(path), $"Missing golden JSON file: {path}");
-            var expected = (await File.ReadAllTextAsync(path)).Replace("\r\n", "\n");
-            Assert.Equal(expected, json.Replace("\r\n", "\n"));
-        }
+            Assert.Equal(ReadGolden(), json.Replace("\r\n", "\n"));
 
         // Confidential and excluded fields must not appear anywhere in the JSON
         Assert.DoesNotContain("CONFIDENTIAL-HIGH", json, StringComparison.Ordinal);

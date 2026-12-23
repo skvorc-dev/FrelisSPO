@@ -64,7 +64,7 @@ internal sealed partial class RsActionJsonContext : JsonSerializerContext;
 /// identity through the security service instead of building a context itself, rules travel over the wire in external and
 /// built-in modes, named actions share the sealed context, and a served model with security but no service fails at start.
 /// </summary>
-public abstract class RemoteSecurityTests(ProviderFixture fixture) : ConformanceTests(fixture)
+public abstract partial class RemoteSecurityTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
     private const string Scheme = "RemoteSecTest";
     private const string SentinelTitle = "SENTINEL-WIRE-SECRET-883";
@@ -153,7 +153,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
     }
 
     private async Task<SecurityHost> StartHostAsync(bool external, bool createService = true, TimeSpan? refreshInterval = null,
-        Action<SpoMiddleTierOptions>? middleTier = null)
+        Action<SpoMiddleTierOptions>? middleTier = null, Action<SpoSecurityOptions>? localSecurity = null)
     {
         var clock = new ManualClock();
         var tokens = new Dictionary<string, SpoRemoteIdentity>(StringComparer.Ordinal);
@@ -175,6 +175,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
                     r.Add("Rs.Manager").Allow<RsDoc>(SpoOperations.All).AllowField<RsDoc>(d => d.Secret, SpoOperations.Read | SpoOperations.Write);
                     r.Add("Rs.Clerk").Allow<RsDoc>(SpoOperations.Read | SpoOperations.Write, d => d.Amount < 100);
                 });
+                localSecurity?.Invoke(o);
             });
         var definition = builder.Define();
 
@@ -524,6 +525,10 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
     [InlineData(false)]
     public async Task ContextItemsAreAddedToTheSealedContextAndDroppedWhenItIsNarrowed(bool external)
     {
+        static bool HasCountPermission(ISpoExecutionContext context) =>
+            context.TryGetItem<IReadOnlySet<string>>("rs.permissions", out var granted) && granted!.Contains("docs.count");
+
+        var localCalls = 0;
         await using var host = await StartHostAsync(external, middleTier: o =>
         {
             o.UseContextItems((request, _) =>
@@ -538,13 +543,19 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
                 var narrowed = (context as SpoSecurityContext)?.WithCompany(CompanyA);
                 return Task.FromResult(new RsItemsResult(
                     context is SpoSecurityContext,
-                    context.TryGetItem<IReadOnlySet<string>>("rs.permissions", out var granted) && granted!.Contains("docs.count"),
+                    HasCountPermission(context),
                     context.TryGetItem<RsServerGrant>("rs.server", out var server) && server!.User == ctx.Identity.UserId,
                     context.TryGetItem<Guid>("spo.user_key", out var key) ? key.ToString("D") : null,
                     narrowed is not null && (narrowed.TryGetItem<object>("rs.permissions", out _) || narrowed.TryGetItem<object>("rs.server", out _))));
             }, RsActionJsonContext.Default, "AnyAuth");
-        });
+        }, localSecurity: o => o.UseContextItems((context, items) =>
+        {
+            localCalls++;
+            Assert.Equal(CompanyA, context.CurrentCompanyId);
+            items.SetItem("rs.permissions", new HashSet<string> { "docs.count" });
+        }));
         var user = "u-external";
+        SpoSecurityContext local;
         Guid? stamp = null;
         if (!external)
         {
@@ -558,13 +569,26 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             await sys.CommitChangesAsync();
             user = stored.Id.ToString("D", CultureInfo.InvariantCulture);
             stamp = stored.SecurityStamp;
+            local = await host.Security.CreateContextAsync(TenantA, stored.Id, stored.SecurityStamp, CompanyA);
         }
+        else
+        {
+            local = host.Security.CreateContext(new SpoExternalIdentity
+            {
+                UserId = user,
+                TenantId = TenantA,
+                Roles = ["Rs.Clerk"],
+                AllowedCompanyIds = [CompanyA],
+            }, CompanyA);
+        }
+        Assert.True(HasCountPermission(local));
+        Assert.False(HasCountPermission(local.WithCompany(CompanyA)));
         host.Tokens["items"] = new SpoRemoteIdentity { UserId = user, SecurityStamp = stamp, TenantId = TenantA, Roles = ["Rs.Clerk"], AllowedCompanyIds = [CompanyA] };
 
         // The sealed context with items still passes the model's admission on reads, the permissions route and actions.
         await using (var space = await host.OpenClientAsync("items"))
         {
-            Assert.True(space.Context.TryGetItem<IReadOnlySet<string>>("rs.permissions", out var shared) && shared!.Contains("docs.count"));
+            Assert.True(HasCountPermission(space.Context));
             Assert.False(space.Context.TryGetItem<object>("rs.server", out _));
             Assert.Equal("small", Assert.Single(await Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync(space.Query<RsDoc>())).Title);
         }
@@ -574,6 +598,7 @@ public abstract class RemoteSecurityTests(ProviderFixture fixture) : Conformance
             "items", new RsEmptyRequest(), RsActionJsonContext.Default, new SpoServerActionOptions { CompanyIds = [CompanyA] });
 
         Assert.Equal(new RsItemsResult(true, true, true, external ? null : user, false), result);
+        Assert.Equal(1, localCalls);
     }
 
     [ConformanceFact]

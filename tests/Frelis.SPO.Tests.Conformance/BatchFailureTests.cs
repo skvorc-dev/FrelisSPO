@@ -303,7 +303,7 @@ public abstract class BatchFailureTests(ProviderFixture fixture) : ConformanceTe
 
         Assert.Equal(single, batched);
         Assert.Equal(40, batched.Count);
-        Assert.Contains("|-1|", batched[0]);
+        Assert.Contains($"|{-1}|", batched[0]);
         Assert.Contains("||", batched[11]); // row 12: Number NULL, Time NULL and more
     }
 

@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Xunit;
 
@@ -101,6 +103,31 @@ public abstract class RowLockTests(ProviderFixture fixture) : ConformanceTests(f
             var fresh = space.GetForUpdate<Person>(id, SpoLockMode.Exclusive);
             Assert.Equal("held", fresh!.Name);
         });
+    }
+
+    [ConformanceFact]
+    public void ALockTimeoutIsAuditedUnderTheSameKeyTextAsTheOtherEntriesOfTheRow()
+    {
+        var model = new SpoModelBuilder().AddModule<AuditSecurityModule>().UseAudit(SpoAuditLevel.Basic, a => a.NoSeals()).Build(NewProvider());
+        Guid id;
+        using (var seed = model.OpenObjectSpace(Db))
+        {
+            var created = seed.CreateObject<AuditSecureRecord>();
+            created.Label = "ann";
+            seed.CommitChanges();
+            id = created.Id;
+        }
+        using var other = Db.OpenApplicationConnection();
+        other.Begin();
+        other.Execute("UPDATE \"AuditSecureRecord\" SET \"Label\" = 'held' WHERE " + Row(id)); // holds the row until its commit
+
+        using (var space = model.OpenObjectSpace(Db))
+            Assert.Throws<SpoLockTimeoutException>(() => space.ExecuteInTransaction(_ => space.GetForUpdate<AuditSecureRecord>(id, SpoLockMode.Exclusive, SpoLockWait.NoWait)));
+        other.Commit();
+
+        object? KeyOf(SpoAuditKind kind) => Db.Scalar($"SELECT MIN(\"entity_key\") FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)kind}");
+        Assert.Equal(id.ToString("D"), KeyOf(SpoAuditKind.Create));
+        Assert.Equal(id.ToString("D"), KeyOf(SpoAuditKind.LockTimeout));
     }
 
     [ConformanceFact]

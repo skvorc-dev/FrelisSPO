@@ -282,6 +282,7 @@ public sealed class ViewQueryTests(SqliteFixture fixture) : Conformance.ViewQuer
 public sealed class RetentionPolicyTests(SqliteFixture fixture) : Conformance.RetentionPolicyTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class SubjectEraseTests(SqliteFixture fixture) : Conformance.SubjectEraseTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class SubjectRestrictionTests(SqliteFixture fixture) : Conformance.SubjectRestrictionTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class LinkRestrictionTests(SqliteFixture fixture) : Conformance.LinkRestrictionTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class RetentionTests(SqliteFixture fixture) : Conformance.RetentionTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class ViewSecurityTests(SqliteFixture fixture) : Conformance.ViewSecurityTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class ViewMigrationTests(SqliteFixture fixture) : Conformance.ViewMigrationTests(fixture), IClassFixture<SqliteFixture>;

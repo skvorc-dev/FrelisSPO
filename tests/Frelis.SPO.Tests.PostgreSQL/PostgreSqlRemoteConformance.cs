@@ -34,6 +34,7 @@ public sealed class CollectionPendingTests(PostgreSqlRemoteFixture fixture) : Co
 public sealed class CollectionSyncTests(PostgreSqlRemoteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class CommitCollectionHandlerTests(PostgreSqlRemoteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class HandWrittenAssociationTests(PostgreSqlRemoteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+public sealed class LinkRestrictionTests(PostgreSqlRemoteFixture fixture) : Conformance.LinkRestrictionTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class BackingFieldReferenceTests(PostgreSqlRemoteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class AddNewTests(PostgreSqlRemoteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class CommitEventIntentTests(PostgreSqlRemoteFixture fixture) : Conformance.CommitEventIntentTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;

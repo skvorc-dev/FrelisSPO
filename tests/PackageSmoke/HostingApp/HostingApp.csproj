@@ -9,10 +9,21 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <RestoreLockedMode>false</RestoreLockedMode>
+    <SmokePackageVersion>$(VersionPrefix)</SmokePackageVersion>
+    <SmokePackageVersion Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</SmokePackageVersion>
+    <DefineConstants Condition="'$(IncludeReleasePrerequisites)' == 'true'">$(DefineConstants);SPO_RELEASE_PREREQUISITES</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Frelis.SPO.Hosting" Version="$(VersionPrefix)-$(VersionSuffix)" />
-    <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(VersionPrefix)-$(VersionSuffix)" />
+    <PackageReference Include="Frelis.SPO.Hosting" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.Provider.SQLite" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.MiddleTier" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.MiddleTier.Client" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.Security" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.Security.AspNetCore" Version="$(SmokePackageVersion)" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeReleasePrerequisites)' == 'true'">
+    <PackageReference Include="Frelis.SPO.Conformance" Version="$(SmokePackageVersion)" />
+    <PackageReference Include="Frelis.SPO.Tooling" Version="$(SmokePackageVersion)" />
   </ItemGroup>
 </Project>

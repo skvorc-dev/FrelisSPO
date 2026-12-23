@@ -128,11 +128,11 @@ public sealed class MaxLengthDiagnosticTests
     [InlineData(int.MaxValue)]
     public void ALengthOutOfRangeIsSpo0061OnAPropertyAndOnAClass(int length)
     {
-        var onProperty = Only(Source($"[SpoField(1), SpoMaxLength({length})] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\";"));
+        var onProperty = Only(Source($"[SpoField(1), SpoMaxLength({length.ToString(CultureInfo.InvariantCulture)})] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\";"));
         Assert.Equal("SPO0061", onProperty.Id);
         Assert.Contains(length.ToString(CultureInfo.InvariantCulture), onProperty.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
-        var onClass = Only(Source("[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", $"[SpoMaxLength({length})]"));
+        var onClass = Only(Source("[SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = \"\";", $"[SpoMaxLength({length.ToString(CultureInfo.InvariantCulture)})]"));
         Assert.Equal("SPO0061", onClass.Id);
     }
 

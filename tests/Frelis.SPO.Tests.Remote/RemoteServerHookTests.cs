@@ -191,6 +191,25 @@ public abstract class RemoteServerHookTests(ProviderFixture fixture) : Conforman
         Assert.Equal(2L, Number("SELECT sum(\"Version\") FROM \"DhDoc\""));
     }
 
+    // A code of the fixed list arrives as the server's local commit has it; an application's code, or a listed look-alike, does not.
+    [ConformanceTheory]
+    [InlineData("SPO1307", "SPO1307")]
+    [InlineData("SPO1309", "SPO1309")]
+    [InlineData("SPO1310", SpoWireErrorReader.NotReported)]
+    [InlineData("PERIOD-2026-17", SpoWireErrorReader.NotReported)]
+    public void AServerHooksRejectionKeepsOnlyACodeOfTheFixedList(string code, string expected)
+    {
+        var model = HookModel();
+        using var space = model.OpenObjectSpace(Db);
+        space.CreateObject<DhDoc>().Number = "A";
+        Script.Server = (_, save) => save.Reject(code, "SECRET-TEXT", nameof(DhDoc.Number));
+
+        var error = Assert.Throws<SpoCommitRejectedException>(space.CommitChanges);
+
+        var rejection = Assert.Single(error.Rejections);
+        Assert.Equal((expected, string.Empty, nameof(DhDoc.Number)), (rejection.Code, rejection.Message, rejection.PropertyName));
+    }
+
     [ConformanceFact]
     public void ASyncClientCommitRunsTheAsyncFormOfAServerHook()
     {

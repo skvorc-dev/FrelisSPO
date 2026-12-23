@@ -114,6 +114,7 @@ public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : Con
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public async Task AnOwnedPersonalFileIsDecryptedOnlyForTheStreamAndBudgetFailureWritesNothing()
     {
         using var factory = FileFactory();

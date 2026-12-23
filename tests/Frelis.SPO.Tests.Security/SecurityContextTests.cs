@@ -501,6 +501,117 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
             Assert.ThrowsAsync<SpoSecurityException>(() => SpoSecurity.Create(external).CreateContextAsync(null, Guid.CreateVersion7(), Guid.CreateVersion7())).Result.Code);
     }
 
+    private sealed class NoteItemsFilter : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == SecNote.SpoMetadata.Id && operation == SpoOperation.Read
+                ? context.TryGetItem<string>("notes.title", out var title)
+                    ? SpoFilter.FromLambda<SecNote>(note => note.Title == title)
+                    : SpoFilter.FromLambda<SecNote>(note => note.Id == Guid.Empty)
+                : null;
+    }
+
+    [ConformanceFact]
+    public async Task LocalItemsUseTheValidatedCompanyScopeAndAreImmutableToTheReadHook()
+    {
+        var calls = 0;
+        var permissions = new HashSet<string> { "read" };
+        SpoSecurityContextItems? captured = null;
+        var definition = SecuritySchemaCases.Builder(SecurityCase.External, tenantMode: true, companyMode: true, configure: options =>
+        {
+            NoteRules(options);
+            options.UseContextItems((context, items) =>
+            {
+                calls++;
+                Assert.Equal(TenantA, context.TenantId);
+                Assert.Equal(CompanyA, context.CurrentCompanyId);
+                Assert.True(context.ActiveCompanyIds.SetEquals([CompanyA, CompanyB]));
+                captured = items;
+                items.SetItem("notes.title", "visible");
+                items.SetItem("notes.permissions", permissions);
+            });
+        }).AddModule<SecNoteModule>().Define();
+        using var factory = Factory(definition, o => o.UseQueryFilter(new NoteItemsFilter()));
+        var security = SpoSecurity.Create(definition, factory);
+        await security.SeedRolesAsync(TenantA);
+        var identity = Ana(TenantA, CompanyA, CompanyB);
+        Assert.Equal(SpoSecurityException.CompanyNotAllowed,
+            Assert.Throws<SpoSecurityException>(() => security.CreateContext(identity, CompanyOther)).Code);
+        Assert.Equal(SpoSecurityException.CompanyNotAllowed,
+            Assert.Throws<SpoSecurityException>(() => security.CreateContext(identity, CompanyA, [CompanyOther])).Code);
+        Assert.Equal(0, calls);
+
+        var issued = security.CreateContext(identity, CompanyA, [CompanyB]);
+        permissions.Clear();
+        Assert.True(issued.TryGetItem<IReadOnlySet<string>>("notes.permissions", out var snapshot));
+        Assert.Equal("read", Assert.Single(snapshot!));
+        Assert.False(issued.TryGetItem<string>("Notes.Title", out _));
+        Assert.Throws<InvalidOperationException>(() => captured!.SetItem("notes.title", "changed"));
+        Assert.False(issued.WithCompany(CompanyB).TryGetItem<string>("notes.title", out _));
+        Assert.False(issued.WithActiveCompanies([]).TryGetItem<string>("notes.title", out _));
+
+        using var space = Open(factory, issued);
+        space.CreateObject<SecNote>().Title = "visible";
+        space.CreateObject<SecNote>().Title = "hidden";
+        await space.CommitChangesAsync();
+        Assert.Equal("visible", Assert.Single(await space.Query<SecNote>().ToListAsync()).Title);
+        Assert.Equal(1, calls);
+    }
+
+    [ConformanceTheory]
+    [InlineData("reserved", SpoSecurityException.ContextItemInvalid)]
+    [InlineData("wrong-type", SpoSecurityException.ContextItemInvalid)]
+    [InlineData("null", SpoSecurityException.ContextItemInvalid)]
+    [InlineData("set-comparer", SpoSecurityException.ContextItemInvalid)]
+    [InlineData("string-budget", SpoSecurityException.ContextItemLimit)]
+    [InlineData("escaped-budget", SpoSecurityException.ContextItemLimit)]
+    [InlineData("set-budget", SpoSecurityException.ContextItemLimit)]
+    [InlineData("item-count", SpoSecurityException.ContextItemLimit)]
+    public void InvalidLocalContextItemsAreRefusedWithoutTheKeyOrValue(string scenario, string code)
+    {
+        const string sentinel = "context-item-sensitive-text";
+        SpoSecurityContextItems? captured = null;
+        var definition = SecuritySchemaCases.Builder(SecurityCase.External, configure: options =>
+            options.UseContextItems((_, items) =>
+            {
+                captured = items;
+                switch (scenario)
+                {
+                    case "reserved": items.SetItem("SpO." + sentinel, sentinel); break;
+                    case "wrong-type": items.SetItem(sentinel, new Uri("https://example.test/" + sentinel)); break;
+                    case "null": items.SetItem<string?>(sentinel, null); break;
+                    case "set-comparer": items.SetItem(sentinel, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { sentinel }); break;
+                    case "string-budget": items.SetItem(sentinel, sentinel + new string('x', 65536)); break;
+                    case "escaped-budget": items.SetItem(sentinel, new string('<', 12000)); break;
+                    case "set-budget": items.SetItem(sentinel, new HashSet<string> { new('x', 33000), new('y', 33000) }); break;
+                    case "item-count":
+                        for (var i = 0; i < 65; i++)
+                            items.SetItem(sentinel + i, true);
+                        break;
+                }
+            })).Define();
+        var exception = Assert.Throws<SpoSecurityException>(() => SpoSecurity.Create(definition).CreateContext(Ana()));
+        Assert.Equal(code, exception.Code);
+        Assert.DoesNotContain(sentinel, exception.ToString(), StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => captured!.SetItem("closed", true));
+    }
+
+    [ConformanceFact]
+    public void ReplacingALocalItemReleasesItsOldByteBudget()
+    {
+        var definition = SecuritySchemaCases.Builder(SecurityCase.External, configure: options =>
+            options.UseContextItems((_, items) =>
+            {
+                items.SetItem("a", new string('a', 45000));
+                items.SetItem("a", "small");
+                items.SetItem("b", new string('b', 45000));
+            })).Define();
+        var context = SpoSecurity.Create(definition).CreateContext(Ana());
+        Assert.True(context.TryGetItem<string>("a", out var value));
+        Assert.Equal("small", value);
+        Assert.True(context.TryGetItem<string>("b", out _));
+    }
+
     [ConformanceTheory]
     [InlineData(nameof(ISpoSecurity.CheckRulesAsync))]
     [InlineData(nameof(ISpoSecurity.HasPermissionAsync))]
