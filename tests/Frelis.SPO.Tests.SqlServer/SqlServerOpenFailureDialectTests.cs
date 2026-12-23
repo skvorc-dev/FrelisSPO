@@ -32,7 +32,11 @@ public sealed class SqlServerOpenFailureDialectTests
         {
             var numbers = string.Join(", ", unmapped.Errors.Cast<SqlError>().Select(e => $"{e.Number}/{e.Class}"));
             var nativeCode = (unmapped.InnerException as Win32Exception)?.NativeErrorCode;
-            Assert.Fail($"Unmapped SqlClient open error. Number/class: {numbers}. Native code: {nativeCode}.");
+            var causes = new List<string>();
+            for (var cause = unmapped.InnerException; cause is not null; cause = cause.InnerException)
+                causes.Add(cause is SocketException socket ? $"{nameof(SocketException)} {socket.SocketErrorCode}" : cause.GetType().Name);
+            var states = string.Join(", ", unmapped.Errors.Cast<SqlError>().Select(e => e.State));
+            Assert.Fail($"Unmapped SqlClient open error. Number/class: {numbers}. State: {states}. Native code: {nativeCode}. Causes: {string.Join(" > ", causes)}. Driver: {unmapped.Message}");
         }
         var transient = Assert.IsType<SpoTransientException>(error);
         Assert.Equal(("SPO1260", SpoTransientPhase.BeforeSend), (transient.Code, transient.Phase));
