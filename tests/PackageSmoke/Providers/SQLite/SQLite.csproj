@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../ProviderSmoke.props" />
+  <ItemGroup>
+    <PackageReference Include="Frelis.SPO" Version="$(SmokePackageVersion)" />
+  </ItemGroup>
+</Project>

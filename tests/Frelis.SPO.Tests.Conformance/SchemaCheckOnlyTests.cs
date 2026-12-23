@@ -184,6 +184,7 @@ public abstract class SchemaCheckOnlyTests(ProviderFixture fixture) : Conformanc
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public void EveryDifferenceIsListedInModelOrderAndNothingIsWritten()
     {
         // No Depot table; Shipment.Code has the wrong type and Shipment.Weight is missing.

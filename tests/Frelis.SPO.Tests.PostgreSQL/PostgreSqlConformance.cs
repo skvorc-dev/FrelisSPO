@@ -304,6 +304,7 @@ public sealed class ViewQueryTests(PostgreSqlFixture fixture) : Conformance.View
 public sealed class RetentionPolicyTests(PostgreSqlFixture fixture) : Conformance.RetentionPolicyTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class SubjectEraseTests(PostgreSqlFixture fixture) : Conformance.SubjectEraseTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class SubjectRestrictionTests(PostgreSqlFixture fixture) : Conformance.SubjectRestrictionTests(fixture), IClassFixture<PostgreSqlFixture>;
+public sealed class LinkRestrictionTests(PostgreSqlFixture fixture) : Conformance.LinkRestrictionTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class RetentionTests(PostgreSqlFixture fixture) : Conformance.RetentionTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class ViewSecurityTests(PostgreSqlFixture fixture) : Conformance.ViewSecurityTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class ViewMigrationTests(PostgreSqlFixture fixture) : Conformance.ViewMigrationTests(fixture), IClassFixture<PostgreSqlFixture>;

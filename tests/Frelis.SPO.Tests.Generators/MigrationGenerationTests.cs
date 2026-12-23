@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Frelis.SPO.Generators;
@@ -13,6 +14,21 @@ public sealed class MigrationGenerationTests
         $"{attribute} {modifiers} class {name} : SpoMigration {{ {body} }}\n";
 
     private static GeneratorRun Run(params string[] declarations) => GeneratorHarness.Run(Usings + string.Concat(declarations));
+
+    // SPO0036 and SPO0037 carry a reason the generator words while it runs, in the compiler's UI language.
+    private static GeneratorRun RunInEnglish(params string[] declarations)
+    {
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+            return Run(declarations);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
 
     [Fact]
     public void AMigrationIsListedWithItsAttributeFacts()
@@ -62,11 +78,11 @@ public sealed class MigrationGenerationTests
     [InlineData("public sealed class First : SpoMigration { private First() { } protected override void Up(SpoMigrationBuilder m) { } }", "parameterless constructor")]
     public void AnInvalidMigrationClassIsReportedAndNothingIsEmitted(string declaration, string expected)
     {
-        var run = Run("[SpoMigration(\"app\", 1, \"First\")] " + declaration + "\n");
+        var run = RunInEnglish("[SpoMigration(\"app\", 1, \"First\")] " + declaration + "\n");
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0036", diagnostic.Id);
-        Assert.Contains(expected, diagnostic.GetMessage());
-        Assert.Contains("First", diagnostic.GetMessage());
+        Assert.Contains(expected, diagnostic.GetMessage(CultureInfo.InvariantCulture));
+        Assert.Contains("First", diagnostic.GetMessage(CultureInfo.InvariantCulture));
         Assert.Empty(run.GeneratedTrees);
     }
 
@@ -88,10 +104,10 @@ public sealed class MigrationGenerationTests
     [InlineData("\"app\", 1, \"n\", After = \"crm:x\"", "stream:version")]
     public void InvalidAttributeArgumentsAreReported(string arguments, string expected)
     {
-        var run = Run(Migration($"[SpoMigration({arguments})]"));
+        var run = RunInEnglish(Migration($"[SpoMigration({arguments})]"));
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0037", diagnostic.Id);
-        Assert.Contains(expected, diagnostic.GetMessage());
+        Assert.Contains(expected, diagnostic.GetMessage(CultureInfo.InvariantCulture));
         Assert.Empty(run.GeneratedTrees);
     }
 

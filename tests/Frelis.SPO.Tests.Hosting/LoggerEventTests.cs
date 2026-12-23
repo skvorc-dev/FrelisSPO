@@ -102,34 +102,44 @@ public sealed class LoggerEventTests
     [InlineData(true)]
     public void RootKeysInTheDatabaseWithoutAServerKeyWarnAtStartOnly(bool withServerKey)
     {
-        using var db = new TempDatabase(Marker);
-        var capture = new LogCapture();
-        var definition = new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<HostingModule>().UseKeyTable().Define();
-        using (var provider = new ServiceCollection()
-            .AddLogging(l => l.SetMinimumLevel(LogLevel.Trace).AddProvider(capture))
-            .AddSpo(definition, o =>
-            {
-                (o.Database, o.ConnectionString) = ("sqlite", db.ConnectionString);
-                o.UseTenantKeys(Frelis.SPO.Core.Protection.SpoTenantKeys.StoredInDatabase(withServerKey ? new byte[32] : (ReadOnlyMemory<byte>?)null));
-            })
-            .BuildServiceProvider())
+        // Log messages are translated; this test reads the English text.
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+        try
         {
-            for (var i = 0; i < 2; i++)
+            using var db = new TempDatabase(Marker);
+            var capture = new LogCapture();
+            var definition = new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<HostingModule>().UseKeyTable().Define();
+            using (var provider = new ServiceCollection()
+                .AddLogging(l => l.SetMinimumLevel(LogLevel.Trace).AddProvider(capture))
+                .AddSpo(definition, o =>
+                {
+                    (o.Database, o.ConnectionString) = ("sqlite", db.ConnectionString);
+                    o.UseTenantKeys(Frelis.SPO.Core.Protection.SpoTenantKeys.StoredInDatabase(withServerKey ? new byte[32] : (ReadOnlyMemory<byte>?)null));
+                })
+                .BuildServiceProvider())
             {
-                using var space = Open(provider);
-                _ = space.Query<HsNote>().ToList();
+                for (var i = 0; i < 2; i++)
+                {
+                    using var space = Open(provider);
+                    _ = space.Query<HsNote>().ToList();
+                }
             }
-        }
 
-        var warnings = capture.Lines.Where(l => l.Id.Id == (int)SpoTraceEvent.TenantKeysUnprotected).ToList();
-        if (withServerKey)
-        {
-            Assert.Empty(warnings);
-            return;
+            var warnings = capture.Lines.Where(l => l.Id.Id == (int)SpoTraceEvent.TenantKeysUnprotected).ToList();
+            if (withServerKey)
+            {
+                Assert.Empty(warnings);
+                return;
+            }
+            var warning = Assert.Single(warnings);
+            Assert.Equal((LogLevel.Warning, "Frelis.SPO.Security"), (warning.Level, warning.Category));
+            Assert.Contains("server key", warning.Text, StringComparison.Ordinal);
         }
-        var warning = Assert.Single(warnings);
-        Assert.Equal((LogLevel.Warning, "Frelis.SPO.Security"), (warning.Level, warning.Category));
-        Assert.Contains("server key", warning.Text, StringComparison.Ordinal);
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]

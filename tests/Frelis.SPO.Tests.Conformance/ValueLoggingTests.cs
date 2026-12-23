@@ -524,6 +524,7 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public void TheStartupWarningIsSaidOnceForTheLayer()
     {
         using var layer = Open();

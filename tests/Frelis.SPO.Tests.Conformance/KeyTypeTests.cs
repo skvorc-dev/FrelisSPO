@@ -92,7 +92,7 @@ public abstract class KeyTypeTests(ProviderFixture fixture) : ConformanceTests(f
 
         using (var space = model.OpenObjectSpace(Db))
         {
-            Assert.Equal("n-5", space.GetObjectByKey<KeyCounter>(-5)!.Label);
+            Assert.Equal($"n{-5}", space.GetObjectByKey<KeyCounter>(-5)!.Label);
             Assert.Equal("n0", space.GetObjectByKey<KeyCounter>(0)!.Label);
             space.GetObjectByKey<KeyCounter>(42)!.Label = "changed";
             space.CommitChanges();

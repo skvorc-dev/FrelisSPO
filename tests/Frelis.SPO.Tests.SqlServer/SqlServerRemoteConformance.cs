@@ -38,6 +38,7 @@ public sealed class CollectionPendingTests(SqlServerRemoteFixture fixture) : Con
 public sealed class CollectionSyncTests(SqlServerRemoteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class CommitCollectionHandlerTests(SqlServerRemoteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class HandWrittenAssociationTests(SqlServerRemoteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+public sealed class LinkRestrictionTests(SqlServerRemoteFixture fixture) : Conformance.LinkRestrictionTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class BackingFieldReferenceTests(SqlServerRemoteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class AddNewTests(SqlServerRemoteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class CommitEventIntentTests(SqlServerRemoteFixture fixture) : Conformance.CommitEventIntentTests(fixture), IClassFixture<SqlServerRemoteFixture>;

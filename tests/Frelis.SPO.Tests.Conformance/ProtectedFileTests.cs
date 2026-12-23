@@ -424,6 +424,7 @@ public abstract class ProtectedFileTests : ConformanceTests, IDisposable
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public async Task APreReleaseFileSchemaNamesTheMissingColumnAndAsksForRecreate()
     {
         Model();

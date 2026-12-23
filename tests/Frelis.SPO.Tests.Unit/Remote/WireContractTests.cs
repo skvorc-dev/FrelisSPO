@@ -381,6 +381,7 @@ public sealed class WireContractTests
             Association = "Tags",
             Limit = "MaxPageSize",
             Index = 2,
+            SubjectEntity = CustomerId,
             RequestId = RequestId,
         }, SpoWireJsonContext.Default.SpoWireError);
 
