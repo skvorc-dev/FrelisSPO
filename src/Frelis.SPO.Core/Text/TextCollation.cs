@@ -35,7 +35,7 @@ internal sealed class TextCollation
         this.compareInfo = compareInfo;
         IgnoreCase = ignoreCase;
         options = ignoreCase ? CompareOptions.IgnoreCase : CompareOptions.None;
-        Version = string.Create(CultureInfo.InvariantCulture, $"{compareInfo.Version.FullVersion}/{compareInfo.Version.SortId}");
+        Version = VersionOf(() => compareInfo.Version);
         Comparison = Compare;
     }
 
@@ -48,7 +48,7 @@ internal sealed class TextCollation
     /// <summary>Whether two texts that differ only in case are equal.</summary>
     public bool IgnoreCase { get; }
 
-    /// <summary>The version of the collation data (ICU version and sort id) this process compares with.</summary>
+    /// <summary>The version of the collation data (ICU version and sort id, or the operating system's version) this process compares with.</summary>
     public string Version { get; }
 
     /// <summary><see cref="Compare"/> as a delegate, made once.</summary>
@@ -57,6 +57,24 @@ internal sealed class TextCollation
     /// <summary>Whether this process runs with invariant globalization, where every culture compares by code point.</summary>
     /// <remarks>Probed by behavior, so it holds however the mode was set (project property, runtime config or environment).</remarks>
     internal static bool InvariantGlobalization { get; } = CultureInfo.InvariantCulture.CompareInfo.Compare("a", "B", CompareOptions.None) > 0;
+
+    /// <summary>The recorded version of a culture's order.</summary>
+    /// <param name="sortVersion">Reads the culture's sort version.</param>
+    /// <returns>ICU version and sort id; where .NET compares with the operating system's own functions (iOS), that system's version.</returns>
+    internal static string VersionOf(Func<SortVersion> sortVersion)
+    {
+        try
+        {
+            var version = sortVersion();
+            return string.Create(CultureInfo.InvariantCulture, $"{version.FullVersion}/{version.SortId}");
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // Hybrid globalization, the default on iOS, has no sort version. The order belongs to the system and can change only with it, so
+            // indexes are rebuilt after a system update.
+            return string.Create(CultureInfo.InvariantCulture, $"os/{Environment.OSVersion.Version}");
+        }
+    }
 
     /// <summary>The SQL name of a collation, without resolving the culture: <c>spo_</c>, the name in lower case with <c>-</c> as <c>_</c>, and <c>_ci</c> when it ignores case.</summary>
     /// <param name="name">A name that passed <see cref="IsValidName"/>.</param>

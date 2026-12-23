@@ -152,4 +152,21 @@ public sealed class TextCollationTests
         public void Use(TextCollation collation) { }
         public ISpoConnection Open(string connectionString) => throw new InvalidOperationException("opened");
     }
+
+    [Fact]
+    public void TheVersionIsTheSystemsWhereDotNetHasNoSortVersion()
+    {
+        // What .NET does on iOS, where it compares with the system's own functions.
+        var version = TextCollation.VersionOf(() => throw new PlatformNotSupportedException());
+
+        Assert.Equal($"os/{Environment.OSVersion.Version}", version);
+    }
+
+    [Fact]
+    public void TheVersionHoldsTheSortVersionAndIdOfDotNet()
+    {
+        var sort = System.Globalization.CultureInfo.InvariantCulture.CompareInfo.Version;
+
+        Assert.Equal($"{sort.FullVersion}/{sort.SortId}", TextCollation.VersionOf(() => sort));
+    }
 }

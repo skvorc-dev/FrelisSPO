@@ -110,6 +110,9 @@ the order it was built with. Frelis SPO records the version of each collation it
   check's or the upgrade's transaction;
 - `CheckOnly` changes nothing and reports each such index as `SpoSchemaMismatchKind.CollationVersionChanged`.
 
+On iOS .NET compares with the functions of the operating system and has no version for them. The recorded version is then that of the
+system (`os/27.0`), so the indexes are rebuilt after a system update, and when a file moves between iOS and another platform.
+
 A database created by `Migrate` (or stamped) records the versions when its tables are created. Tested in `CollationTests` and
 `CollationMigrationTests`.
 
