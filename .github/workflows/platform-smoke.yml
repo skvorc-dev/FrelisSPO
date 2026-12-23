@@ -55,26 +55,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check committed iOS lock
-        id: lock
-        run: |
-          if [[ -f tests/PlatformSmoke/iOS/packages.lock.json ]]; then
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'ready=false' >> "$GITHUB_OUTPUT"
-            echo 'iOS smoke awaits the reviewed lock artifact from the manual bootstrap.'
-          fi
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: steps.lock.outputs.ready == 'true'
         with:
           global-json-file: global.json
       - name: Select Xcode 27.0 and output directory
-        if: steps.lock.outputs.ready == 'true'
         run: |
           test -d /Applications/Xcode_27.0.app/Contents/Developer
           printf 'DEVELOPER_DIR=%s\nSPO_PLATFORMS_WORK=%s\n' /Applications/Xcode_27.0.app/Contents/Developer "$RUNNER_TEMP/spo-platform-smoke" >> "$GITHUB_ENV"
       - name: Install iOS workload
-        if: steps.lock.outputs.ready == 'true'
         # This workload set carries Microsoft.iOS 27.0.10722 for Xcode 27.0.
         run: |
           xcode_version=$(xcodebuild -version)
@@ -82,10 +70,8 @@ jobs:
           grep -Fx 'Xcode 27.0' <<<"$xcode_version"
           dotnet workload install ios --version 10.0.112.1
       - name: Build full Native AOT simulator app with locked dependencies
-        if: steps.lock.outputs.ready == 'true'
         run: bash tests/PlatformSmoke/run.sh ios-build
       - name: Check SQLite checksum in arm64 iOS simulator
-        if: steps.lock.outputs.ready == 'true'
         run: bash tests/PlatformSmoke/run.sh ios-run
   browser:
     name: Browser SQLite and middle tier

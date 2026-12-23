@@ -1,4 +1,5 @@
-name: iOS smoke lock bootstrap
+# The iOS lock file can be made only on macOS. Run this after a .NET patch or a package update, review the artifact and commit it.
+name: iOS smoke lock refresh
 on:
   workflow_dispatch:
 permissions:
@@ -25,12 +26,12 @@ jobs:
           printf '%s\n' "$xcode_version"
           grep -Fx 'Xcode 27.0' <<<"$xcode_version"
           dotnet workload install ios --version 10.0.112.1
-      - name: Restore once to create the iOS simulator lock file
+      - name: Restore once without the committed lock file to create a new one
         run: |
-          test ! -f tests/PlatformSmoke/iOS/packages.lock.json
+          rm -f tests/PlatformSmoke/iOS/packages.lock.json
           dotnet restore tests/PlatformSmoke/iOS/IosSmoke.csproj -p:Configuration=Release -p:RestoreLockedMode=false
           test -f tests/PlatformSmoke/iOS/packages.lock.json
-          git diff --exit-code
+          git diff --exit-code -- ':!tests/PlatformSmoke/iOS/packages.lock.json'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-smoke-packages-lock
