@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
     <Compile Include="../Frelis.SPO.CodeFixes/Guid7.cs" Link="Model/Registry/Guid7.cs" />
     <Compile Include="../Frelis.SPO.Generators/EquatableArray.cs" Link="Model/Registry/EquatableArray.cs" />
     <Compile Include="../Frelis.SPO.Generators/Registry/FieldNumberPolicy.cs" Link="Model/Registry/FieldNumberPolicy.cs" />
@@ -16,6 +17,7 @@
     <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistry.cs" Link="Model/Registry/IdRegistry.cs" />
     <Compile Include="../Frelis.SPO.Generators/Registry/IdRegistryReader.cs" Link="Model/Registry/IdRegistryReader.cs" />
     <None Update="README.md" Pack="true" PackagePath="\" />
+    <None Include="../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <EmbeddedResource Include="../../site/**/*.md" LogicalName="McpDocs/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

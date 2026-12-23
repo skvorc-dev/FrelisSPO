@@ -6,6 +6,8 @@ namespace Frelis.SPO.Tests.Conformance;
 
 /// <summary>One database (file, schema or catalog) that belongs to a single test, with raw access to inspect or tamper with it.</summary>
 /// <remarks>
+/// A fixture implements the abstract members first and overrides additional helpers for the suites it registers.
+/// Optional helpers raise <see cref="NotSupportedException"/> when called without an override.
 /// Raw SQL passed to <see cref="Execute"/> and <see cref="Scalar"/> must be portable: double-quoted identifiers, single-quoted
 /// strings, no provider functions. Anything that is not portable goes behind one of the members below.
 /// </remarks>
@@ -75,7 +77,7 @@ public abstract class ProviderDatabase : IDisposable
     /// The plan the database chooses for a query, as text that names the indexes it uses. The statement is written by the test
     /// with literals; where a small table would make the database prefer a scan, the provider asks it not to.
     /// </summary>
-    public abstract string QueryPlan(string sql);
+    public virtual string QueryPlan(string sql) => throw new NotSupportedException();
 
     /// <summary>The stored form of a GUID key as a SQL literal, for raw statements that address one row.</summary>
     public abstract string GuidLiteral(Guid id);
@@ -127,16 +129,16 @@ public abstract class ProviderDatabase : IDisposable
     public virtual int? IndexableTextLength => null;
 
     /// <summary>Tables and indexes with their definitions, sorted, for tests that compare two schemas (names are provider-neutral).</summary>
-    public abstract string SchemaFingerprint();
+    public virtual string SchemaFingerprint() => throw new NotSupportedException();
 
     /// <summary>The names of all tables FrankenSPO created, sorted.</summary>
-    public abstract IReadOnlyList<string> TableNames();
+    public virtual IReadOnlyList<string> TableNames() => throw new NotSupportedException();
 
     /// <summary>Creates the model's tables and the migration history with its install stamp, in an empty database (MG-03).</summary>
     public void CreateStamped(SpoModel model) => CreateStampedSchema(model.Schema);
 
     /// <summary>The provider's own creation of a stamped schema.</summary>
-    protected abstract void CreateStampedSchema(Frelis.SPO.Abstractions.Schema.SchemaModel schema);
+    protected virtual void CreateStampedSchema(Frelis.SPO.Abstractions.Schema.SchemaModel schema) => throw new NotSupportedException();
 
     /// <summary>
     /// Runs migration operations through the provider's own internal executor in one transaction: all of them, or none (MG-05).
@@ -177,13 +179,13 @@ public abstract class ProviderDatabase : IDisposable
     protected virtual ApplicationConnection OpenApplicationConnectionCore() => throw new NotSupportedException();
 
     /// <summary>The columns of a table in declaration order.</summary>
-    public abstract IReadOnlyList<string> ColumnNames(string table);
+    public virtual IReadOnlyList<string> ColumnNames(string table) => throw new NotSupportedException();
 
     /// <summary>Gives a foreign key of a table another name and keeps its shape, rows and indexes, as an adopted schema may name it (P1.F10.2).</summary>
-    public abstract void RenameForeignKey(string table, string name, string newName);
+    public virtual void RenameForeignKey(string table, string name, string newName) => throw new NotSupportedException();
 
     /// <summary>Removes every foreign key of a table and keeps its columns, rows and indexes, as a database made by hand may lack them (card P1.F14.20).</summary>
-    public abstract void DropForeignKeys(string table);
+    public virtual void DropForeignKeys(string table) => throw new NotSupportedException();
 
     /// <summary>Runs a statement with foreign-key enforcement on, as an application connection has it (SQLite turns it on per connection).</summary>
     public virtual void ExecuteWithForeignKeys(string sql) => Execute(sql);
@@ -192,16 +194,16 @@ public abstract class ProviderDatabase : IDisposable
     /// Runs a statement while the foreign keys of <paramref name="table"/> do not check it, so it can write a row that refers to nothing.
     /// The keys stay on the table afterwards, without checking the rows that are there (card P1.F10.3b-2).
     /// </summary>
-    public abstract void ExecuteWithoutForeignKeys(string table, string sql);
+    public virtual void ExecuteWithoutForeignKeys(string table, string sql) => throw new NotSupportedException();
 
     /// <summary>The key columns and the condition text of an index, as the catalog reports them, or null when the table has no index of that name.</summary>
-    public abstract IndexShape? IndexDescription(string table, string name);
+    public virtual IndexShape? IndexDescription(string table, string name) => throw new NotSupportedException();
 
     /// <summary>
     /// A statement that creates an index the tenant switch does not rebuild: an expression index where the database has no
     /// <c>INCLUDE</c>, else one with an included column (card P1.F10.3b-2).
     /// </summary>
-    public abstract string UnrebuiltIndexSql(string name, string table, string column, string otherColumn);
+    public virtual string UnrebuiltIndexSql(string name, string table, string column, string otherColumn) => throw new NotSupportedException();
 
     /// <summary>
     /// Adds a foreign key with <c>ON DELETE CASCADE</c> to an existing table, which FrankenSPO never writes; false where the database
@@ -214,19 +216,19 @@ public abstract class ProviderDatabase : IDisposable
     }
 
     /// <summary>The name of the first primary-key column of a table.</summary>
-    public abstract string? PrimaryKeyColumn(string table);
+    public virtual string? PrimaryKeyColumn(string table) => throw new NotSupportedException();
 
     /// <summary>The stored length of the first row's value: bytes for binary columns, characters for text.</summary>
-    public abstract long StoredLength(string table, string column);
+    public virtual long StoredLength(string table, string column) => throw new NotSupportedException();
 
     /// <summary>The declared length of a text column in the database, or null when the column is not bounded (always on SQLite, whose text has no length).</summary>
     public virtual int? ColumnLength(string table, string column) => null;
 
     /// <summary>The stored type of a column as one of the neutral names <c>TEXT</c>, <c>INTEGER</c> or <c>BLOB</c> (binary or native GUID).</summary>
-    public abstract string ColumnType(string table, string column);
+    public virtual string ColumnType(string table, string column) => throw new NotSupportedException();
 
     /// <summary>Runs an action that must fail with the provider's value error (D-42) and describes that failure.</summary>
-    public abstract ValueFailure CaptureValueError(Action action);
+    public virtual ValueFailure CaptureValueError(Action action) => throw new NotSupportedException();
 
     /// <summary>False if the database keeps only the instant of a <c>DateTimeOffset</c> and reads it back with offset zero.</summary>
     /// <summary>Whether the provider sends a one-column key list as one array parameter (card P1.F5c.2); then a keyed load is one statement for any number of owners.</summary>

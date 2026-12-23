@@ -205,6 +205,8 @@ internal static class SqlServerErrorMap
 
     // Managed SNI can report a refused connection as number 0 with a SocketException. Native SNI can report Win32
     // connection refusal (1225) or wait timeout (258). The SQL engine also uses 1225 for an invalid application lock mode (severity 16).
+    // On macOS the driver reports number 0 with a TimeoutException, or with no cause at all: then only its own error 40 tells a connection
+    // that was never opened from a failed handshake or a refused certificate, which stay the driver's error.
     internal static SpoTransientException? MapOpenError(IReadOnlyList<int> numbers, byte severity, Exception? cause, Exception exception)
     {
         if (numbers.Any(static n => n is CannotOpenDatabase or LoginFailed))
@@ -212,8 +214,19 @@ internal static class SqlServerErrorMap
         var unreachable = numbers.Any(IsTransientErrorNumber)
             || (severity >= 20 && (numbers.Any(static n => n is Win32ConnectionRefused or Win32WaitTimeout)
                 || (numbers.All(static n => n == 0)
-                    && cause is System.Net.Sockets.SocketException or Win32Exception { NativeErrorCode: Win32ConnectionRefused or Win32WaitTimeout })));
+                    && (cause is System.Net.Sockets.SocketException or TimeoutException
+                        or Win32Exception { NativeErrorCode: Win32ConnectionRefused or Win32WaitTimeout }
+                        || (cause is null && IsNoConnection(exception))))));
         return unreachable ? new SpoTransientException(exception, SpoTransientPhase.BeforeSend) : null;
+    }
+
+    // The words around the provider name and the number are localized, so only those two are read.
+    private static bool IsNoConnection(Exception exception)
+    {
+        const string Provider = "TCP Provider, ";
+        var start = exception.Message.LastIndexOf(Provider, StringComparison.Ordinal);
+        return start >= 0 && exception.Message.AsSpan(start + Provider.Length).IndexOf(" 40 - ", StringComparison.Ordinal) is var at and >= 0
+            && exception.Message.AsSpan(start + Provider.Length, at).IndexOf(" - ", StringComparison.Ordinal) < 0;
     }
 
     internal static bool IsTransientErrorNumber(int number) => TransientNumbers.Contains(number);

@@ -1,9 +1,13 @@
+using Frelis.SPO.Tests.Conformance;
 using Frelis.SPO.Tests.Remote;
 using Xunit;
+using static Frelis.SPO.Abstractions.Providers.SpoCapability;
 
 namespace Frelis.SPO.Tests.SQLite.Remote;
 
 /// <summary>The SQLite fixture behind a middle-tier client and an in-process test server (card P1.F26.12a).</summary>
+[ConformanceProviderCapabilities(AtomicSaveChanges, Savepoints, TransactionIsolation, RowLocks,
+    TenantPolicy, RowPolicy, FieldPolicy)]
 public sealed class SqliteRemoteFixture() : RemoteFixture(new SqliteFixture(), providerHoldsConnection: false);
 
 // The shared conformance suites in remote mode on SQLite: every ObjectSpace a suite opens is a middle-tier client's. Each class keeps the suite's

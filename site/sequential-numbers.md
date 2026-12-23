@@ -141,7 +141,7 @@ if (check.HasCountersBehind)
     space.CheckNumbers<Invoice>(i => i.Number, repair: true);
 ```
 
-`CheckNumbers` compares every counter with the highest stored number of its series (soft-deleted rows count). It lists the counters that are behind their numbers, and the series that have numbers and no counter yet (`StartsOnFirstUse`, which is not an error). With `repair: true` it raises every counter that is behind; it never lowers one.
+`CheckNumbers` compares every counter with the highest stored number of its series (soft-deleted rows count). It lists the counters that are behind their numbers, and the series that have numbers and no counter yet (`StartsOnFirstUse`, which is not an error). With `repair: true` it raises every counter that is behind; it never lowers one. An all-tenants system ObjectSpace refuses the call with `SPO1172`, with or without `repair`: counters are per tenant.
 
 Source: `SequentialAdminTests.CheckNumbersReportsACounterBehindAndASeriesWithoutOneAndRepairRaisesOnlyWhatIsBehind`.
 

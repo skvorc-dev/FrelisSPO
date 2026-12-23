@@ -221,8 +221,8 @@ internal sealed partial class SpoObjectSpace
         _ = TrackLoaded(source.Info, copy, key, from);
     }
 
-    // Whether the object has no row to be read yet: new here, or the copy of an object that is new in an ancestor.
-    private static bool HasNoRow(Tracked tracked) => tracked.IsNew || tracked is NestedTracked { Source.IsNew: true };
+    // Whether the object has no row to be read yet: new here, or the copy (of a copy) of an object that is new in an ancestor.
+    private static bool HasNoRow(Tracked tracked) => tracked.IsNew || tracked is NestedTracked { Source: { } source } && HasNoRow(source);
 
     // The source object's change version, which a child commit compares with. The source's ObjectSpace has a child, so it counts (card P1.F5b.2a).
     private static uint ChangeVersionOf(Tracked source) => source.Entity.SpoChangeVersion;
@@ -313,6 +313,7 @@ internal sealed partial class SpoObjectSpace
         entity.SpoBeginLoading();
         NoteReload(info, entity); // written again, for a child of this one
         entity.SpoSetNotGranted(null);
+        companyTable?.Remove(entity); // a company chosen here goes with the other changes; the source's counts again
         entity.SpoCopyFrom(from.Entity);
         CloneArrays(info, entity);
         entity.SpoEndLoading();

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,10 @@ LEGACY = "2025-11-25"
 MODERN = "2026-07-28"
 CLIENT = {"name": "frankenspo-package-check", "version": "1.0"}
 META_PREFIX = "io.modelcontextprotocol/"
-TOOL_NAMES = {"search_docs", "fetch_doc", "list_model", "next_field_number", "new_entity_id", "validate_model"}
+TOOL_NAMES = {
+    "search_docs", "fetch_doc", "list_model", "next_field_number", "new_entity_id", "validate_model",
+    "query_sql", "migration_preview", "read_only_query",
+}
 CUSTOMER = "SpoExample.Module.Customer"
 CUSTOMER_ID = "3c0a1f7e-5b2d-4e8a-9f61-7d2c4b8e0a15"
 
@@ -297,6 +301,90 @@ class McpToolTests(unittest.TestCase):
         self.assertIn("--model-factory", self.model_result(invalid, is_error=True)["message"])
         self.assertEqual(7, uuid.UUID(self.model_result(proposed)["id"]).version)
         self.assertIn("# First steps", article["result"]["content"][0]["text"])
+
+
+    def test_preview_renders_compiled_linq_and_migration_without_a_database(self):
+        args = [*self.sample_args(), "--linq-query", "SpoExample.ConsoleApp.Program::PreviewDocumentationQuery"]
+        sql_result, migration = self.exchange([
+            self.model_call(1, "query_sql"),
+            self.model_call(2, "migration_preview"),
+        ], args)
+        sql = self.model_result(sql_result)
+        self.assertIn("SELECT ", sql["sql"])
+        self.assertIn("ORDER BY", sql["sql"])
+        self.assertTrue(sql["parameters"])
+        self.assertTrue(all(set(parameter) == {"name", "type"} for parameter in sql["parameters"]))
+        self.assertNotIn("Gold", sql["sql"])
+        preview = self.model_result(migration)
+        self.assertIn("CREATE TABLE", preview["sql"])
+        self.assertTrue(preview["changes"])
+
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "snapshot.json"
+            snapshot.write_text("{", encoding="utf-8")
+            invalid, = self.exchange([self.model_call(1, "migration_preview")],
+                                     [*args, "--migration-snapshot", str(snapshot)])
+            self.assertEqual("SPO1143", self.model_result(invalid, is_error=True)["code"])
+            self.assertEqual("{", snapshot.read_text(encoding="utf-8"))
+            self.assertEqual(["snapshot.json"], [file.name for file in snapshot.parent.iterdir()])
+
+    def test_development_read_binds_values_and_refuses_other_operations(self):
+        if self.invalid_model is None:
+            self.skipTest("Pass --invalid-model with the compiled MCP model fixtures.")
+        value = "O'Reilly; example"
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "development.db"
+            with sqlite3.connect(database) as connection:
+                connection.execute("CREATE TABLE Inspection (Id BLOB, PublicName TEXT, Sensitive BLOB, "
+                                   "Computed TEXT GENERATED ALWAYS AS (upper(PublicName)) VIRTUAL)")
+                connection.executemany("INSERT INTO Inspection (Id, PublicName, Sensitive) VALUES (?, ?, ?)", [
+                    (b"\x01", value, b"protected-sentinel"),
+                    (b"\x02", "Other value", b"another-protected-value"),
+                ])
+            connection.close()
+            before = database.read_bytes()
+            args = [
+                "--model-assembly", str(self.invalid_model),
+                "--model-factory", "McpFixtures.DevelopmentModel::Define",
+                "--development-sqlite", str(database),
+            ]
+            valid, stacked, write, protected, aggregate, unknown, cte, generated = self.exchange([
+                self.model_call(1, "read_only_query", {
+                    "sql": "SELECT PublicName FROM Inspection WHERE PublicName = @name",
+                    "parameters": {"@name": value},
+                }),
+                self.model_call(2, "read_only_query", {"sql": "SELECT PublicName FROM Inspection; SELECT 2"}),
+                self.model_call(3, "read_only_query", {"sql": "UPDATE Inspection SET PublicName = 'other'"}),
+                self.model_call(4, "read_only_query", {"sql": "SELECT Sensitive FROM Inspection"}),
+                self.model_call(5, "read_only_query", {"sql": "SELECT COUNT(*) AS Total FROM Inspection"}),
+                self.model_call(6, "read_only_query", {"sql": "SELECT name FROM sqlite_schema"}),
+                self.model_call(7, "read_only_query", {"sql": "WITH Rows AS (SELECT 1) SELECT * FROM Rows"}),
+                self.model_call(8, "read_only_query", {"sql": "SELECT Computed FROM Inspection"}),
+            ], args)
+            scope = [*args]
+            scope[3] = "McpFixtures.DevelopmentModel::DefineScoped"
+            restricted, = self.exchange([
+                self.model_call(1, "read_only_query", {"sql": "SELECT PublicName FROM Inspection"}),
+            ], scope)
+            missing_file, = self.exchange([
+                self.model_call(1, "read_only_query", {"sql": "SELECT PublicName FROM Inspection"}),
+            ], [*args[:-1], str(database.parent / "missing.db")])
+            self.assertEqual(before, database.read_bytes())
+            self.assertEqual(["development.db"], [file.name for file in database.parent.iterdir()])
+
+        self.assertEqual({"columns": ["PublicName"], "rows": [[value]], "limited": False}, self.model_result(valid))
+        for rejected in (stacked, write, cte):
+            self.assertIn("one SELECT", self.model_result(rejected, is_error=True)["message"])
+        for rejected in (protected, unknown, generated):
+            self.assertIn("allowed model columns", self.model_result(rejected, is_error=True)["message"])
+            self.assertNotIn("protected-sentinel", json.dumps(rejected))
+        self.assertEqual([[2]], self.model_result(aggregate)["rows"])
+        self.assertIn("unrestricted development model", self.model_result(restricted, is_error=True)["message"])
+        self.assertIn("SQLite refused", self.model_result(missing_file, is_error=True)["message"])
+
+    def test_no_development_database_is_opened_without_startup_opt_in(self):
+        missing, = self.exchange([self.model_call(1, "read_only_query", {"sql": "SELECT 1"})])
+        self.assertIn("--development-sqlite", self.model_result(missing, is_error=True)["message"])
 
 
 if __name__ == "__main__":

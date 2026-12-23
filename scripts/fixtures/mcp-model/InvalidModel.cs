@@ -1,5 +1,7 @@
+using System.Reflection;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using SpoExample.Module;
 
@@ -25,6 +27,41 @@ public sealed class DuplicateModule : ISpoModule
             return [customer, customer];
         }
     }
+}
+
+public static class DevelopmentModel
+{
+    public static SpoModelDefinition DefineScoped() => new SpoModelBuilder().AddModule<DevelopmentModule>().UseTenantMode().Define();
+
+    public static SpoModelDefinition Define()
+    {
+        var builder = new SpoModelBuilder().AddModule<DevelopmentModule>();
+        var method = typeof(SpoModelBuilder).GetMethod("UseTenantKeys", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("The protection configuration method is missing.");
+        method.Invoke(builder, [new UnreadableTestKeys(), null, null]);
+        return builder.Define();
+    }
+
+    private sealed class UnreadableTestKeys : ISpoTenantKeyProvider
+    {
+        public byte[]? GetRootKey(Guid tenantId) => throw new InvalidOperationException("Development inspection checked a key.");
+        public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Development inspection checked a key.");
+    }
+}
+
+public sealed class DevelopmentModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        new(new EntityId(Guid.Parse("0191ab10-1234-7000-8000-0123456789ab")), "McpFixtures.Inspection",
+        [
+            new(1000001, "Id", typeof(Guid), false, columnName: "Id"),
+            new(1, "PublicName", typeof(string), false, columnName: "PublicName"),
+            new(2, "Sensitive", typeof(string), true, columnName: "Sensitive") { Protection = new ProtectionMetadata(false) },
+            new(3, "Computed", typeof(string), true, columnName: "Computed"),
+        ], tableName: "Inspection"),
+    ];
 }
 
 public static class AmbiguousModel

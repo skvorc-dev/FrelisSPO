@@ -4,9 +4,9 @@
     "net10.0": {
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.AspNetCore.App.Internal.Assets": {
         "type": "Direct",
@@ -26,6 +26,12 @@
           "Microsoft.Extensions.Logging": "10.0.16",
           "Microsoft.JSInterop.WebAssembly": "10.0.16"
         }
+      },
+      "Microsoft.DotNet.HotReload.WebAssembly.Browser": {
+        "type": "Direct",
+        "requested": "[10.0.116, )",
+        "resolved": "10.0.116",
+        "contentHash": "TtmdVsOkSnEKdjxy7/tJ835A0v4bDOcMCDZhWVtbhQl/XojkwotjB/8zi9Pvd0uoouM1nUejduieYp2H3f/qnw=="
       },
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",

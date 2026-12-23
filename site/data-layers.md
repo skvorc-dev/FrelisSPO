@@ -41,7 +41,7 @@ definition, so two layers of one definition always describe the same tables. A l
 ## The statement cache
 
 Each data layer keeps one statement cache. It holds the SQL text of **`GetObjectByKey`** on the typed row path (an entity read through its
-generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. Since `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, server-mode pages, direct cursor pages, and supported projections and grouped queries. It is automatic, bounded, and
+generated row code, with no query filter on it) and the translation and SQL templates for supported **entity queries, `FindObject` and saved filters**. Since `0.1.0-alpha.7`: coverage also includes reference paths, keyed include loads, offset pages with a total count, server-mode pages, direct cursor pages, and supported projections and grouped queries. Grouped queries and computed projections reuse only the translation; their SQL is rendered on each call. The cache is automatic, bounded, and
 safe by construction ([Speed](performance.md#what-is-cached-and-why-a-hit-cannot-be-wrong)):
 
 - **Cached plans hold structure.** The translation key covers the operation, entity, dialect and scope modes. The renderer checks the

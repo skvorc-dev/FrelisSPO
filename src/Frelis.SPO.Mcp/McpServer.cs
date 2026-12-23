@@ -1,10 +1,12 @@
 using System.Reflection;
 using System.Text.Json;
+using Frelis.SPO.Mcp.Development;
 using Frelis.SPO.Mcp.Model;
 
 namespace Frelis.SPO.Mcp;
 
-internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog models, TextReader input, TextWriter output)
+internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog models, DevelopmentPreviews previews,
+    DevelopmentRead reads, TextReader input, TextWriter output)
 {
     private const string ModernVersion = "2026-07-28";
     private const string LegacyVersion = "2025-11-25";
@@ -15,6 +17,9 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
     private const string NextFieldTool = "next_field_number";
     private const string NewEntityIdTool = "new_entity_id";
     private const string ValidateModelTool = "validate_model";
+    private const string QuerySqlTool = "query_sql";
+    private const string MigrationPreviewTool = "migration_preview";
+    private const string ReadOnlyQueryTool = "read_only_query";
     private const int MaximumEntityNameLength = 500;
 
     private static readonly object ServerInfo = new
@@ -37,6 +42,14 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
             "entity", "The entity name returned by list_model.", MaximumEntityNameLength),
         DescribeTool(NewEntityIdTool, "Suggest a new UUIDv7 entity ID.", idempotent: false),
         DescribeTool(ValidateModelTool, "Validate the configured model with FrankenSPO."),
+        DescribeTool(QuerySqlTool, "Preview the SQLite SQL and parameter types of the configured LINQ query."),
+        DescribeTool(MigrationPreviewTool, "Preview SQLite migration SQL from the configured model and optional snapshot."),
+        DescribeTool(ReadOnlyQueryTool, "Run a SELECT against the configured read-only development SQLite database.",
+            new Dictionary<string, object>
+            {
+                ["sql"] = new { type = "string", minLength = 1, maxLength = DevelopmentRead.MaximumSqlLength },
+                ["parameters"] = new { type = "object", description = "Scalar JSON values by SQLite @name parameter." },
+            }, ["sql"], idempotent: true),
     ];
 
     private bool legacyInitializing;
@@ -170,6 +183,12 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
                 return CallWithoutArguments(id, modern, arguments, models.Validate);
             case NewEntityIdTool:
                 return CallWithoutArguments(id, modern, arguments, models.NewEntityId);
+            case QuerySqlTool:
+                return CallWithoutArguments(id, modern, arguments, previews.QuerySql);
+            case MigrationPreviewTool:
+                return CallWithoutArguments(id, modern, arguments, previews.MigrationPreview);
+            case ReadOnlyQueryTool:
+                return CallReadOnlyQuery(id, modern, arguments);
             case NextFieldTool:
                 return ReadArgument(arguments, "entity", MaximumEntityNameLength) is { } entity
                     ? ModelResult(id, modern, () => models.NextFieldNumber(entity))
@@ -177,6 +196,17 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
             default:
                 return Error(id, -32602, "Tool not found.");
         }
+    }
+
+    private object CallReadOnlyQuery(JsonElement id, bool modern, JsonElement arguments)
+    {
+        var sql = StringProperty(arguments, "sql");
+        var parameters = Property(arguments, "parameters");
+        if (string.IsNullOrWhiteSpace(sql) || sql.Length > DevelopmentRead.MaximumSqlLength
+            || parameters.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object)
+            || arguments.EnumerateObject().Count() != (parameters.ValueKind == JsonValueKind.Object ? 2 : 1))
+            return Error(id, -32602, "Supply sql and optional parameters for a read-only query.");
+        return ModelResult(id, modern, () => reads.Query(sql, parameters));
     }
 
     private static object CallWithoutArguments(JsonElement id, bool modern, JsonElement arguments, Func<object> invoke) =>
@@ -216,7 +246,11 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
         var properties = new Dictionary<string, object>();
         if (argument is not null)
             properties.Add(argument, new { type = "string", description = argumentDescription, minLength = 1, maxLength = length });
-        return new
+        return DescribeTool(name, description, properties, properties.Keys.ToArray(), idempotent);
+    }
+
+    private static object DescribeTool(string name, string description, Dictionary<string, object> properties, string[] required, bool idempotent) =>
+        new
         {
             name,
             description,
@@ -224,12 +258,11 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
             {
                 type = "object",
                 properties,
-                required = properties.Keys.ToArray(),
+                required,
                 additionalProperties = false,
             },
             annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = idempotent, openWorldHint = false },
         };
-    }
 
     private static JsonElement Property(JsonElement value, string name) =>
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var property) ? property : default;

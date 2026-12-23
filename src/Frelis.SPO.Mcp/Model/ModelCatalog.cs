@@ -9,6 +9,8 @@ internal sealed class ModelCatalog(ModelInputs inputs)
 {
     private readonly Lazy<ModelInputs.LoadedModel> model = new(inputs.Load);
 
+    internal ModelInputs.LoadedModel Configured => model.Value;
+
     internal object List()
     {
         var definition = model.Value.Definition;

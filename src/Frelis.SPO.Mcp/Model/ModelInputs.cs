@@ -5,7 +5,8 @@ using Frelis.SPO.Core.Model;
 
 namespace Frelis.SPO.Mcp.Model;
 
-internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string? RegistryPath)
+internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string? RegistryPath,
+    string? LinqQuery, string? MigrationSnapshot, string? DevelopmentDatabase)
 {
     internal static ModelInputs? Parse(string[] args)
     {
@@ -13,7 +14,8 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
         for (int index = 0; index < args.Length; index += 2)
         {
             var name = args[index];
-            if (name is not ("--model-assembly" or "--model-factory" or "--id-registry")
+            if (name is not ("--model-assembly" or "--model-factory" or "--id-registry" or "--linq-query"
+                or "--migration-snapshot" or "--development-sqlite")
                 || index + 1 == args.Length || string.IsNullOrWhiteSpace(args[index + 1])
                 || !options.TryAdd(name, args[index + 1]))
                 return null;
@@ -25,11 +27,26 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
         if ((assembly is null) != (factory is null))
             return null;
 
-        var separator = factory?.IndexOf("::", StringComparison.Ordinal) ?? -1;
-        if (factory is not null && (separator <= 0 || separator + 2 == factory.Length
-            || factory.IndexOf("::", separator + 2, StringComparison.Ordinal) >= 0))
+        var query = options.GetValueOrDefault("--linq-query");
+        if (!IsMethodName(factory) || !IsMethodName(query))
             return null;
-        return new ModelInputs(assembly, factory, registry);
+        return new ModelInputs(assembly, factory, registry, query, options.GetValueOrDefault("--migration-snapshot"),
+            options.GetValueOrDefault("--development-sqlite"));
+    }
+
+    private static bool IsMethodName(string? name)
+    {
+        if (name is null)
+            return true;
+        var separator = name.IndexOf("::", StringComparison.Ordinal);
+        return separator > 0 && separator + 2 < name.Length && name.IndexOf("::", separator + 2, StringComparison.Ordinal) < 0;
+    }
+
+    internal static MethodInfo? FindMethod(Assembly assembly, string name, Type[] parameters)
+    {
+        var separator = name.IndexOf("::", StringComparison.Ordinal);
+        return assembly.GetType(name[..separator])?.GetMethod(name[(separator + 2)..],
+            BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly, parameters);
     }
 
     internal LoadedModel Load()
@@ -44,15 +61,13 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
             var fullPath = Path.GetFullPath(path);
             var context = new ModelLoadContext(fullPath);
             var assembly = context.LoadFromAssemblyPath(fullPath);
-            var separator = factory.IndexOf("::", StringComparison.Ordinal);
-            var type = assembly.GetType(factory[..separator]);
-            var method = type?.GetMethod(factory[(separator + 2)..], BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly, []);
+            var method = FindMethod(assembly, factory, []);
             if (method is null || method.IsGenericMethod || method.ReturnType != typeof(SpoModelDefinition))
                 throw new ModelToolException("Choose a public static parameterless factory that returns SpoModelDefinition.");
 
             if (method.Invoke(null, null) is not SpoModelDefinition definition)
                 throw new ModelToolException("The configured factory returned no model definition.");
-            return new LoadedModel(definition, context);
+            return new LoadedModel(definition, context, assembly);
         }
         catch (TargetInvocationException error) when (error.InnerException is SpoModelException model)
         {
@@ -68,7 +83,7 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
         }
     }
 
-    internal sealed record LoadedModel(SpoModelDefinition Definition, AssemblyLoadContext Context)
+    internal sealed record LoadedModel(SpoModelDefinition Definition, AssemblyLoadContext Context, Assembly Assembly)
     {
         internal Type? FindType(string clrName)
         {

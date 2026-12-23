@@ -19,6 +19,8 @@ internal static class RawSqlGuard
 {
     public static void Check(IReadOnlyList<RawPart> parts) => Check(parts, write: false);
 
+    internal static void CheckSelect(string sql) => Scan(sql, write: false, selectOnly: true);
+
     /// <summary>
     /// The same guard for a raw write (card P1.F22.4): the text must start with <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c>, <c>MERGE</c>,
     /// <c>REPLACE</c> or <c>WITH</c>; a statement that changes the schema (<c>CREATE</c>, <c>ALTER</c>, <c>DROP</c>, <c>TRUNCATE</c>) or any
@@ -44,7 +46,7 @@ internal static class RawSqlGuard
         return (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16], text.Length);
     }
 
-    private static void Scan(string sql, bool write)
+    private static void Scan(string sql, bool write, bool selectOnly = false)
     {
         var i = 0;
         var first = true;
@@ -104,8 +106,9 @@ internal static class RawSqlGuard
                         if (!IsWriteStart(word))
                             throw Refused(WriteStartRule, write);
                     }
-                    else if (!(word.Equals("SELECT", StringComparison.OrdinalIgnoreCase) || word.Equals("WITH", StringComparison.OrdinalIgnoreCase)))
-                        throw Refused(write ? WriteStartRule : StartRule, write);
+                    else if (!word.Equals("SELECT", StringComparison.OrdinalIgnoreCase)
+                        && (selectOnly || !word.Equals("WITH", StringComparison.OrdinalIgnoreCase)))
+                        throw Refused(selectOnly ? "a development read starts with SELECT" : StartRule, write);
                     first = false;
                 }
                 else if (write && IsSchemaWord(word))

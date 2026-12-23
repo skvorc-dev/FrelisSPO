@@ -1,6 +1,6 @@
 # Writing a database provider
 
-<!-- spo-feature: provider_author_contract -->
+<!-- spo-feature: provider_author_contract, provider_conformance_package -->
 Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.7`.
 
 Put the driver adapter in its own library and put database provisioning and raw verification queries in a test project.
@@ -26,25 +26,25 @@ listed in the [provider contract reference](https://github.com/skvorc-dev/Frelis
 
 ## Run conformance tests
 
-The repository's shared tests live in
-[`tests/Frelis.SPO.Tests.Conformance`](https://github.com/skvorc-dev/FrelisSPO/tree/main/tests/Frelis.SPO.Tests.Conformance).
-The test fixture provisions a disposable database, returns the provider under test, and opens an independent raw
-connection to verify the result. Run the CRUD and portable query tests first, then the schema, injection, and isolation
-tests that apply to the capabilities you declare. Exercise quotes and SQL punctuation in bound values and verify that
-only the intended rows match. The public `Frelis.SPO.Conformance` package is a follow-up.
+The `Frelis.SPO.Conformance` package is newer than `0.1.0-alpha.7`. Until the next pre-release, pack it from a checkout.
 
-For the adapter smoke test, pack `Frelis.SPO.Abstractions`, `Frelis.SPO.Core` and `Frelis.SPO.Provider.SQLite` from
-the same checkout to `artifacts/packages`. Then run
-`dotnet run --project tests/PackageSmoke/ProviderAdapter -c Release`. Use a fresh NuGet package cache when repacking
-the same version. The adapter exposes the public provider and connection interfaces over a disposable SQLite
-database and checks model activation, CRUD, schema checks, portable filtering, savepoints, and error construction.
-After building `tests/Frelis.SPO.Tests.SQLite` in Release, run
-`dotnet test tests/PackageSmoke/ProviderAdapter.Conformance -c Release` to exercise the shared ObjectSpace and query
-classes through the package adapter.
+Reference `Frelis.SPO.Conformance` at the same version as your Frelis SPO libraries. Implement one `ProviderFixture`
+to provision a disposable database and one `ProviderDatabase` to open an independent raw connection for verifying
+results. Declare the provider's guarantees with `ConformanceProviderCapabilities`. A suite that needs an omitted
+capability is skipped with that capability named in the test result.
 
-Keep golden SQL alongside your provider tests. A golden test compares the command shape with the checked-in text and
-asserts parameter order and values separately. Review a diff before updating its golden file. Keep the tests for
-actual driver behavior in the disposable-database fixture.
+Derive one xUnit wrapper per suite you run. Start with ObjectSpace and query tests, then add schema, injection, and
+isolation coverage for the capabilities your provider implements. Record the package version with the results.
+The [conformance README](https://github.com/skvorc-dev/FrelisSPO/tree/main/tests/Frelis.SPO.Tests.Conformance)
+shows how to implement a fixture and run the test suites.
+
+To try the package-only SQLite example, pack Abstractions, Core, SQLite and Conformance from the same checkout to
+`artifacts/packages`. Run `dotnet test tests/PackageSmoke/ProviderAdapter.Conformance -c Release`. Use a fresh NuGet
+package cache when repacking the same version.
+
+Keep golden SQL alongside your tests and copy it to the test output under `Golden/`. Call
+`GoldenFile.Verify(caseName, renderedSql)` to compare command shape and assert parameter order and values separately.
+Review the diff when updating a golden file. Use the disposable-database fixture for tests of actual driver behavior.
 
 Preserve applicable licenses and attribution for adapted source. Record its origin and license with your package and
 see FrankenSPO's [third-party notices](https://github.com/skvorc-dev/FrelisSPO/blob/main/THIRD-PARTY-NOTICES.md) for

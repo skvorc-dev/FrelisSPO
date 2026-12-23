@@ -16,6 +16,8 @@ Licences were read from the `.nuspec` of each package on nuget.org. Versions are
 the `SQLitePCLRaw.*` packages are transitive through `Microsoft.Data.Sqlite` and are listed with the version
 restored into the build. The optional Security package lists the versions resolved for the Security build from its lock file; they are not versions fixed for consuming applications, whose own lock files show what they resolve. The declared MIT and ISC licenses of those dependencies were checked for use restrictions; none were found.
 
+The local Frelis SPO MCP tool bundles the same SQLite provider, Microsoft.Data.Sqlite and its native SQLite dependencies for development queries.
+
 | Package | Version | Licence (SPDX) | Use |
 |---------|---------|----------------|-----|
 | `Fido2` | 4.3.3 | MIT | runtime (optional Security package, WebAuthn verification) |
@@ -52,8 +54,6 @@ restored into the build. The optional Security package lists the versions resolv
 | `Microsoft.Extensions.Logging.Abstractions` | 11.0.0 | MIT | runtime (transitive through `Npgsql`) |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 11.0.0 | MIT | runtime (transitive through `Npgsql`) |
 | `System.Diagnostics.DiagnosticSource` | 11.0.0 | MIT | runtime (transitive through `Npgsql` logging) |
-| `Microsoft.Extensions.Logging.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
 | `Microsoft.Extensions.Configuration.Abstractions` | 10.0.14 | MIT | runtime (Hosting package) |
 | `Microsoft.Extensions.Primitives` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Configuration.Abstractions`) |
@@ -62,35 +62,30 @@ restored into the build. The optional Security package lists the versions resolv
 | `Microsoft.Extensions.Diagnostics.Abstractions` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Hosting.Abstractions`) |
 | `Microsoft.Extensions.FileProviders.Abstractions` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Hosting.Abstractions`) |
 | `Microsoft.Extensions.Options` | 10.0.14 | MIT | runtime (transitive through `Microsoft.Extensions.Hosting.Abstractions`) |
-| `Microsoft.Data.SqlClient` | 7.1.2 | MIT | runtime (SQL Server provider; the provider is in development) |
-| `Microsoft.Data.SqlClient.Extensions.Abstractions` | 7.1.2 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Data.SqlClient.Internal.Logging` | 7.1.2 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Data.SqlClient.SNI.runtime` | 7.1.2 | Microsoft Software License Terms (not an open-source licence; `LICENSE.txt` in the package) | runtime (transitive through `Microsoft.Data.SqlClient`: the driver's native network library, used on Windows only) |
+| `Microsoft.Data.SqlClient` | 8.0.0 | MIT | runtime (SQL Server provider; the provider is in development) |
+| `Microsoft.Data.SqlClient.Extensions.Abstractions` | 8.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Data.SqlClient.Internal.Logging` | 8.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Data.SqlClient.SNI.runtime` | 8.0.0 | Microsoft Software License Terms (not an open-source licence; `LICENSE.txt` in the package) | runtime (transitive through `Microsoft.Data.SqlClient`: the driver's native network library, used on Windows only) |
 | `Microsoft.SqlServer.Server` | 1.0.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Bcl.Cryptography` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Extensions.Caching.Abstractions` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Extensions.Caching.Memory` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Extensions.Options` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.Extensions.Primitives` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.IdentityModel.Abstractions` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.IdentityModel.JsonWebTokens` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.IdentityModel.Logging` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.IdentityModel.Protocols` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.IdentityModel.Protocols.OpenIdConnect` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `Microsoft.IdentityModel.Tokens` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `System.Configuration.ConfigurationManager` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `System.Diagnostics.EventLog` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `System.IdentityModel.Tokens.Jwt` | 8.16.0 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `System.Security.Cryptography.Pkcs` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `System.Security.Cryptography.ProtectedData` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
-| `System.Threading.RateLimiting` | 9.0.21 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Bcl.Cryptography` | 10.0.16 | MIT | runtime security floor for `Microsoft.Data.SqlClient` |
+| `Microsoft.Extensions.Caching.Abstractions` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Caching.Memory` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Logging.Abstractions` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Options` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `Microsoft.Extensions.Primitives` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Configuration.ConfigurationManager` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Diagnostics.EventLog` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Security.Cryptography.Pkcs` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Security.Cryptography.ProtectedData` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
+| `System.Threading.RateLimiting` | 10.0.15 | MIT | runtime (transitive through `Microsoft.Data.SqlClient`) |
 | `Microsoft.CodeAnalysis.CSharp` | 5.0.0 | MIT | build only (source generator with `PrivateAssets="all"`; also the generator test project) |
 | `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 5.6.0 | MIT | build only (enforces public API surface for `src/` projects with `PrivateAssets="all"`) |
 | `Roslynator.Analyzers` | 5.1.0 | Apache-2.0 | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
-| `Meziantou.Analyzer` | 3.0.357 | MIT | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
+| `Meziantou.Analyzer` | 3.0.359 | MIT | build only (compiler analyzer with `PrivateAssets="all"` and `IncludeAssets="analyzers"`, excluded from distributed packages) |
 | `Microsoft.NET.Test.Sdk` | 18.11.0 | MIT | build/test only |
 | `Microsoft.TemplateEngine.Authoring.TemplateVerifier` | 10.0.115 | MIT | test only (template snapshots); transitive packages are pinned in the template test lock file |
-| `xunit` | 2.9.3 | Apache-2.0 | build/test only |
+| `xunit` | 2.9.3 | Apache-2.0 | test framework dependency of `Frelis.SPO.Conformance`; repository tests |
 | `xunit.runner.visualstudio` | 4.0.1 | Apache-2.0 | build/test only |
 | `Microsoft.Extensions.Configuration` | 10.0.14 | MIT | build/test only (Hosting tests); samples (transitive in `samples/SpoExample.Migrate`) |
 | `Microsoft.Extensions.DependencyInjection` | 10.0.14 | MIT | build/test only (Hosting tests); samples (`samples/SpoExample.Migrate`) |

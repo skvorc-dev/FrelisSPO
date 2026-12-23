@@ -1,18 +1,59 @@
-# Conformance suite
+# Frelis.SPO.Conformance
 
-Shared, abstract xUnit classes that every provider runs. This project is a library, not a test project: it has no runner, so
-the provider's test project runs the suites.
+Use this xUnit package to run the shared Frelis SPO provider tests against a real database. Reference
+`Frelis.SPO.Conformance` from your test project at the same version as the Frelis SPO libraries you are testing.
+Your test project supplies the xUnit runner and owns the provider and database configuration. Record the conformance
+package version with any test results you publish.
 
-To plug a provider in (see `tests/Frelis.SPO.Tests.SQLite/SqliteConformance.cs`):
+1. Derive `ProviderDatabase` to describe a disposable database, schema, or file and supply independent raw SQL access
+   for verifying rows. Implement its abstract members first and override optional helpers for the suites you register.
+2. Derive `ProviderFixture` to create the database and decorate it with `ConformanceProviderCapabilities`. List
+   capabilities the provider can enforce. Discovery skips the suites that require an omitted capability and names
+   the missing capability before opening a database.
+3. Derive one concrete xUnit class per suite you plan to run. Start with the ObjectSpace and query suites.
+4. If the server can be unavailable on a developer machine, add
+   `[assembly: ConformanceEnvironment(typeof(MyEnvironment))]` with a static `SkipReason` property. It returns
+   `null` when the tests can run. Configure your test gate to require the database.
 
-1. Derive `ProviderDatabase` (one database, schema or file per test, removed on `Dispose`) and `ProviderFixture` (creates it).
-   Everything provider-specific lives there: raw SQL access, key literals, schema inspection, the value-error type.
-2. Derive one concrete class per suite: `public sealed class XTests(MyFixture f) : Conformance.XTests(f), IClassFixture<MyFixture>;`
-3. If the server may be missing, add `[assembly: ConformanceEnvironment(typeof(MyEnvironment))]` with a static `SkipReason`
-   property; the suites then skip with that message. Return `null` when the suite can run (and never skip in CI).
+```csharp
+using Frelis.SPO.Tests.Conformance;
+using Xunit;
+using static Frelis.SPO.Abstractions.Providers.SpoCapability;
 
-Raw SQL in the suites uses double-quoted identifiers and neutral `TEXT`/`INTEGER`/`BLOB` column types in hand-written DDL
-(`ProviderDatabase.Ddl` translates them). Tests that need a provider-only seam stay in that provider's test project.
+[ConformanceProviderCapabilities(AtomicSaveChanges, Savepoints)]
+public sealed class ExampleFixture : ProviderFixture
+{
+    public override ProviderDatabase CreateDatabase() => new ExampleDatabase();
+}
+
+public sealed class ExampleObjectSpaceTests(ExampleFixture fixture)
+    : ObjectSpaceTests(fixture), IClassFixture<ExampleFixture>;
+```
+
+See the [package-only SQLite example](https://github.com/skvorc-dev/FrelisSPO/tree/main/tests/PackageSmoke/ProviderAdapter.Conformance)
+for a fixture that creates and checks its own database. Use `ConformanceRequirements.ForSuite(typeof(ObjectSpaceTests))`
+to inspect a suite's requirements. Suites that need specialized migration, renderer, or other internal runtime
+integrations are appropriate once the provider offers those integrations. The [provider contract](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/providers.md)
+documents the available seams. Raw verification SQL uses double-quoted identifiers and neutral types such as
+`TEXT`, `INTEGER`, and `BLOB`. Override `ProviderDatabase.Ddl` to translate those types.
+
+Copy your golden files to the test output under `Golden/` and call `GoldenFile.Verify(caseName, renderedSql)` with
+parameterized command text. Set `SPO_UPDATE_GOLDEN=1` for a deliberate local update. The helper uses the calling test's
+source directory for the updated baseline. Each provider owns its baselines.
+
+## Building the package in this repository
+
+Pack Abstractions, Core, the provider package and this project from the same commit to `artifacts/packages`. Use a fresh
+NuGet cache when packing the same version again.
+
+```sh
+dotnet pack FrankenSPO.slnx -c Release -o artifacts/packages
+dotnet test tests/PackageSmoke/ProviderAdapter.Conformance -c Release
+dotnet test tests/Frelis.SPO.Tests.SQLite -c Release -p:UsePackagedConformance=true
+```
+
+The PostgreSQL and SQL Server test projects accept the same property. Supply their database configuration to run the
+live suites. The regular repository build uses the same conformance assembly from its source project.
 
 A provider that is still being brought up can list known failures: give the environment type a static
 `IReadOnlyDictionary<string, string> KnownFailures` from `Suite.TestName` to the reason. Those tests are skipped with

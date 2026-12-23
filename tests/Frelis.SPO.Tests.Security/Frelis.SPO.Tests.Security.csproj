@@ -9,7 +9,6 @@
     <ProjectReference Include="../../src/Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Security.AspNetCore/Frelis.SPO.Security.AspNetCore.csproj" />
-    <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
@@ -18,4 +17,5 @@
     <InternalsVisibleTo Include="Frelis.SPO.Tests.PostgreSQL" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />
   </ItemGroup>
+  <Import Project="../ConformanceReference.props" />
 </Project>

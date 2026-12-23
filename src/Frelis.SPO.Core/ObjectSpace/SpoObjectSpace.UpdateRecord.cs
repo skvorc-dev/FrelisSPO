@@ -21,7 +21,7 @@ internal sealed partial class SpoObjectSpace
         var nested = Enter(CallKind.Read, "UpdateRecord");
         try
         {
-            ct = await BeginReadCallAsync(nested, ct, async, "UpdateRecordAsync").ConfigureAwait(false);
+            ct = await BeginCommitCallAsync(nested, ct, async, "UpdateRecordAsync").ConfigureAwait(false);
             if (async)
                 await connection.InsertAsync(running.Transaction, table, values, ct);
             else

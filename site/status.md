@@ -22,7 +22,7 @@ What each build added, all experimental:
 | `0.1.0-alpha.4.2` | [Middle tier](middle-tier.md) |
 | `0.1.0-alpha.5` | [Users, roles and rules](security.md), [audit trail](audit.md), [encrypted personal data](personal-data.md), [privacy requests](privacy-requests.md), [files and images](files.md), [views](views.md), [nested](nested.md) and [non-persistent](non-persistent.md) ObjectSpace; the middle tier carries files, audit reasons and permission snapshots |
 | `0.1.0-alpha.6` | [Built-in sign-in](sign-in.md) with [second factors](authenticator.md) and [passkeys](passkeys.md), [SQL Server](sql-server.md) provider |
-| `0.1.0-alpha.7` | [Templates](tooling.md), [scaffolding](existing-databases.md) from an existing database, [migration scripts](migrations.md) for administrators, complete [read auditing](audit.md), sign-in with built-in users in [ASP.NET Core](security.md), [trimming and Native AOT](aot.md), a contract for [providers](provider-guide.md) |
+| `0.1.0-alpha.7` | [Templates](tooling.md), [scaffolding](existing-databases.md) from an existing database, [migration scripts](migrations.md) for administrators, wider [read auditing](audit.md), sign-in with built-in users in [ASP.NET Core](security.md), [trimming and Native AOT](aot.md), a contract for [providers](provider-guide.md) |
 
 ## Feature status values
 

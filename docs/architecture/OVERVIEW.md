@@ -62,6 +62,7 @@ flowchart TB
 
 | Area | Page | Today |
 |---|---|---|
+| Public API compatibility | [Preview.1 API inventory](api-review-10.0.md) | Review draft for the owner’s lock decision |
 | Entity classes, base classes, properties, inheritance, value types, indexes | [Entity model](entity-model.md) | Available; inheritance, value types and indexes experimental |
 | Keys | [Keys](keys.md) | Application-assigned single keys available; database-generated keys experimental |
 | Change tracking in the setter | [Tracking](tracking.md) | Available |

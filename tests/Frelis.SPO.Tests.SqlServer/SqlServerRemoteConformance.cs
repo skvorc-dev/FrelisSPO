@@ -1,9 +1,13 @@
+using Frelis.SPO.Tests.Conformance;
 using Frelis.SPO.Tests.Remote;
 using Xunit;
+using static Frelis.SPO.Abstractions.Providers.SpoCapability;
 
 namespace Frelis.SPO.Tests.SqlServer.Remote;
 
 /// <summary>The SqlServer fixture behind a middle-tier client and an in-process test server (card P1.F26.12a).</summary>
+[ConformanceProviderCapabilities(AtomicSaveChanges, Savepoints, TransactionIsolation, RowLocks,
+    TenantPolicy, RowPolicy, FieldPolicy)]
 public sealed class SqlServerRemoteFixture() : RemoteFixture(new SqlServerFixture(), providerHoldsConnection: true)
 {
     /// <summary>The shared skips; SQL Server needs none of its own since card P1.F26.24b (a commit cancelled by the timeout throws the cancellation).</summary>

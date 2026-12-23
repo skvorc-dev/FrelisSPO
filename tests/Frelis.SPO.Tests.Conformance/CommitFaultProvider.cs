@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
+using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -28,6 +29,9 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     private sealed class Microsecond(ISpoProvider inner, Action? beforeCommit, Action? afterCommit, Action<SpoQuery>? onQuery, int? maxParameters,
         Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock, Action<string, int>? onRows)
         : CommitFaultProvider(inner, beforeCommit, afterCommit, onQuery, maxParameters, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows), Frelis.SPO.Core.Model.IMicrosecondTimestamps;
+
+    /// <summary>Whether the connection keeps what update scripts need, so a test can fail a write of a script (card CR-29).</summary>
+    public bool ForwardsUpdates { get; set; }
 
     /// <summary>
     /// Whether the callbacks also see the statements on the middle tier's request log (spo_requests); false leaves them out (card P1.F26.24b).
@@ -66,6 +70,8 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     // With onRows the connection also has typed row access, so a test sees the batches of the object space and can make one fail (card P1.F6.10).
     private ISpoConnection Wrap(ISpoConnection opened)
     {
+        if (ForwardsUpdates && opened is IUpdateTableConnection tables && opened is IMigrationStateConnection state)
+            return new UpdateConnection(opened, tables, state, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog };
         if (onRows is not null && opened is ISpoRowConnection)
             return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
         if (opened is IRawReadConnection raw)
@@ -419,6 +425,20 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
                 affected[i] = wrapped.Delete(Unwrap(transaction), rows.Table, keys[i], versionColumn, expectedVersions?[i]);
             return ValueTask.CompletedTask;
         }
+    }
+
+    private sealed class UpdateConnection(ISpoConnection opened, IUpdateTableConnection tables, IMigrationStateConnection state, Action? beforeCommit,
+        Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint,
+        Action<SpoKeyValue>? onLock)
+        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IUpdateTableConnection, IMigrationStateConnection
+    {
+        public bool UpdateTableExists(SchemaTable table) => tables.UpdateTableExists(table);
+
+        public void EnsureUpdateTable(SchemaTable table) => tables.EnsureUpdateTable(table);
+
+        public IDisposable AcquireUpdateLock(SchemaTable table) => tables.AcquireUpdateLock(table);
+
+        public MigrationDatabaseState ReadMigrationState(SchemaModel model) => state.ReadMigrationState(model);
     }
 
     private sealed class Transaction(ISpoTransaction inner, Action? beforeCommit, Action? afterCommit, Action<string>? onSavepoint) : ISpoTransaction

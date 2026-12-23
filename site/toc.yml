@@ -24,6 +24,8 @@
   href: aot.md
 - name: In the browser (WebAssembly)
   href: browser.md
+- name: Platforms
+  href: platforms.md
 - name: PostgreSQL
   href: postgresql.md
 - name: SQL Server

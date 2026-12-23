@@ -149,7 +149,11 @@ Apply the middleware only to the endpoints that need a user. An anonymous reques
 answers 401 before a sign-in or continuation endpoint can run and issue a cookie. Branch the pipeline so the middleware does not see those paths:
 
 ```csharp
-var app = WebApplication.CreateBuilder().Build();
+var builder = WebApplication.CreateBuilder();
+// Also register AddSpo, AddSpoSecurity and the authentication scheme of the host here.
+builder.Services.AddSpoAuthentication(o => o.BuiltInIdentity(SpoBuiltInIdentity.FromPrincipal));
+
+var app = builder.Build();
 app.UseAuthentication();
 app.UseWhen(http => http.Request.Path.StartsWithSegments("/api"), api => api.UseSpoAuthentication());
 app.MapPost("/signin", () => "signed in");          // anonymous: reachable, no SPO context

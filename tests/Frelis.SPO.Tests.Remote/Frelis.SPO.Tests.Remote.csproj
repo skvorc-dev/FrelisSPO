@@ -8,10 +8,10 @@
     <Compile Include="../Shared/TestServerRequestScopes.cs" Link="TestServerRequestScopes.cs" />
     <PackageReference Include="xunit" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
-    <ProjectReference Include="../Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.MiddleTier.Client/Frelis.SPO.MiddleTier.Client.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <Import Project="../ConformanceReference.props" />
 </Project>

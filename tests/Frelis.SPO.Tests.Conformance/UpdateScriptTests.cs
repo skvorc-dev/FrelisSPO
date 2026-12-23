@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Migrations;
@@ -5,6 +6,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Abstractions.Updates;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Xunit;
 
@@ -182,6 +184,46 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
         Assert.True(Convert.ToInt64(row[6]) >= 0);
         Assert.Equal(1L, Convert.ToInt64(row[7]));
         Assert.NotNull(row[8]);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AScriptThatReachedTheFailedReadLimitStillWritesItsRecordAfterRepaying(bool async)
+    {
+        static void Audited(SpoModelBuilder b) => b.AddModule<AuditReadsModule>().UseAudit(SpoAuditLevel.Basic, o => o.NoSeals());
+        UpdateNoteModule.Scripts.Value = null;
+        UpdateNoteModule.SeederList.Value = null;
+        Db.ApplyMigrations(Builder(false, Audited).Build(NewProvider()));
+        var outage = false;
+        var provider = CommitFaultProvider.Wrap(NewProvider(), onWrite: statement =>
+        {
+            if (outage && statement == "insert " + AuditTables.ReadName)
+                throw new InvalidOperationException("audit store away");
+        });
+        provider.ForwardsUpdates = true;
+        UpdateNoteModule.Scripts.Value = [Script("audited-reads", 1, SpoUpdatePhase.AfterSchema, c =>
+        {
+            c.ObjectSpace.CreateObject<AuditPatient>().Code = "one";
+            c.ObjectSpace.CommitChanges();
+            for (var i = 0; i < 100; i++)
+            {
+                outage = true;
+                Assert.Throws<InvalidOperationException>(() => c.ObjectSpace.Query<AuditPatient>().ToList());
+                outage = false;
+                if (i < 99)
+                    Assert.Single(c.ObjectSpace.Query<AuditPatient>().ToList());
+            }
+        })];
+        var model = Builder(false, Audited).Build(provider);
+
+        if (async)
+            await Db.ApplyMigrationsAsync(model);
+        else
+            Db.ApplyMigrations(model);
+
+        Assert.Equal(1, Count(RecordTable));
+        Assert.Equal(199, Count(AuditTables.ReadName));
     }
 
     [ConformanceFact]

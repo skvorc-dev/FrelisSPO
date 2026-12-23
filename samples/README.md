@@ -40,6 +40,18 @@ Console.WriteLine($"{preview.Count} file rows eligible for purge");
 ```
 
 For a tenant model, create the system ObjectSpace with that tenant's scope. [File maintenance guide](../site/files.md#purge-orphan-file-rows)
+## Headless smoke check
+
+Run the sample smoke from the repository root. The validator checks that its inventory includes every sample project, and this command builds and runs the sample applications and checks their output. The shared libraries build through their consumers.
+
+```bash
+python3 scripts/validate_repository.py --sample-smoke
+```
+
+The full run uses SQLite, loopback servers, .NET 10 with the `wasm-tools` and `android` workloads, Node.js 22 or later, Chrome or Chromium, and an Android SDK with the command-line tools, an emulator, and the API 36 default x86-64 system image. Set `CHROME`, `ANDROID_HOME`, or `SPO_ANDROID_SYSTEM_IMAGE` to select an installed alternative. The Android check boots a disposable virtual device without a window. The runner prints the path to its logs. The two WebAssembly projects keep separate Debug and Release lock files because Debug includes the SDK’s Hot Reload package.
+
+- Use `--managed-only` after `--sample-smoke` on a machine without the platform workloads. This runs the console, migration, onboarding and scaffolding samples, and the middle-tier server and console client.
+- The provider gate can add `--provider-gate` to run the PostgreSQL paths. Pass its usual `FRANKENSPO_PG` for the console sample, which creates and cleans up its own schemas. The migration sample needs a separate empty disposable database in `FRANKENSPO_SAMPLE_MIGRATE_PG`. The samples do not expose a SQL Server mode. The normal smoke run uses no live PostgreSQL or SQL Server connection.
 
 ## SpoExample
 

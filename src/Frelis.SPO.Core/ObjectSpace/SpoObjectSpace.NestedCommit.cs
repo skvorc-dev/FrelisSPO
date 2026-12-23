@@ -355,6 +355,7 @@ internal sealed partial class SpoObjectSpace
                     DropRemovedFromCollections(held, record);
                     (held.Purge ? purged ??= [] : deleted ??= []).Add(record.Entity);
                 }
+            MergeChosenCompanies();
             // The links last: both ends have their instance of the parent by now.
             if (changes.Links.Count > 0)
                 mergedLinks = MergeLinks(changes, inserted);
@@ -506,6 +507,9 @@ internal sealed partial class SpoObjectSpace
             if (slot >= 0)
                 seen[slot] = unseen is not null && unseen[slot] ? -1 : record.Entity.SpoSlotVersion(slot);
         held.Source = record;
+        // An unsaved object is the parent's from here on: its company is asked there, so a later choice there counts.
+        if (HasNoRow(record))
+            companyTable?.Remove(held.Entity);
         held.Seen = seen;
         held.Stamp = record.Entity.SpoChangeVersion;
     }
@@ -540,6 +544,20 @@ internal sealed partial class SpoObjectSpace
         foreach (var property in info.ColumnProperties.Where(static p => p.ClrType == typeof(byte[])))
             if (property.GetValue!(entity) is byte[] bytes) // Safe: a stored property has a getter and a setter.
                 property.SetValue!(entity, bytes.Clone());
+    }
+
+    // The company this child chose for its copy of an unsaved object goes to the parent's object, which alone is committed.
+    private void MergeChosenCompanies()
+    {
+        if (companyTable is null)
+            return;
+        foreach (var tracked in map.Values)
+            if (tracked is NestedTracked { IsNew: false, PendingDelete: false } held && HasNoRow(held) && TryGetCompany(held.Entity, out var company)
+                && ParentRecordOf(held) is { } record)
+            {
+                parent!.CompaniesW.AddOrUpdate(record.Entity, company); // Safe: only a nested ObjectSpace commits here.
+                companyTable.Remove(held.Entity);
+            }
     }
 
     private void CopyCompany(SPOLiteObject from, SPOLiteObject to)
