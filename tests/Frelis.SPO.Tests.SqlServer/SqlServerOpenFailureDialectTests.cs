@@ -58,6 +58,16 @@ public sealed class SqlServerOpenFailureDialectTests
     }
 
     [Fact]
+    public async Task TheAvailabilityProbeSeesARefusedConnectionAsUnreachable()
+    {
+        Frelis.SPO.Core.Data.ISpoAvailabilityProbe probe = new SqlServerProvider(To(1));
+
+        var error = await Assert.ThrowsAsync<SqlException>(() => probe.ProbeAsync(CancellationToken.None));
+
+        Assert.True(probe.IsUnreachable(error));
+    }
+
+    [Fact]
     public void ALoginThatTimesOutIsTheTransientError()
     {
         // A listener that never answers the login.
@@ -116,6 +126,25 @@ public sealed class SqlServerOpenFailureDialectTests
 
         Assert.Equal(SpoTransientPhase.BeforeSend, Assert.IsType<SpoTransientException>(mapped).Phase);
         Assert.Null(SqlServerErrorMap.MapOpenError([0], 20, new Win32Exception(5), nativeFailure));
+    }
+
+    // What the driver reports on macOS: number 0 and no socket error.
+    [Theory]
+    [InlineData("(provider: TCP Provider, error: 40 - Could not open a connection to SQL Server)", true)]
+    [InlineData("(Anbieter: TCP Provider, Fehler: 40 - Verbindung konnte nicht geöffnet werden)", true)]
+    [InlineData("(provider: TCP Provider, error: 35 - An internal exception was caught)", false)]
+    [InlineData("(provider: TCP Provider, error: 35 - step 40 - failed)", false)]
+    [InlineData("(provider: SSL Provider, error: 40 - The certificate chain was issued by an authority that is not trusted)", false)]
+    [InlineData("", false)]
+    public void AZeroNumberWithoutACauseIsTransientOnlyWhenNoConnectionWasOpened(string details, bool transient)
+    {
+        var error = new InvalidOperationException("A network-related or instance-specific error occurred. " + details);
+
+        Assert.Equal(transient, SqlServerErrorMap.MapOpenError([0], 20, null, error) is { Phase: SpoTransientPhase.BeforeSend });
+        Assert.Null(SqlServerErrorMap.MapOpenError([0], 20, new System.Security.Authentication.AuthenticationException(), error));
+        Assert.Null(SqlServerErrorMap.MapOpenError([0], 16, null, error));
+        Assert.Null(SqlServerErrorMap.MapOpenError([18456], 20, null, error));
+        Assert.NotNull(SqlServerErrorMap.MapOpenError([0], 20, new TimeoutException(), error));
     }
 
     [Fact]
