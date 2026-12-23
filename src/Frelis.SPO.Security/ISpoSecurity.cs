@@ -5,7 +5,7 @@ namespace Frelis.SPO.Security;
 /// <summary>The security service of one model: it seals every execution context its ObjectSpaces take (D-149, D-177, card P1.F14.2).</summary>
 /// <remarks>
 /// <para>Experimental (D-64). Made with <see cref="SpoSecurity.Create"/> from the model's definition. With <c>ExternalIdentity()</c> an
-/// application supplies who the user is and calls <see cref="CreateContext"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
+/// application supplies who the user is and calls <see cref="CreateContext(SpoExternalIdentity)"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
 /// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
 /// <see cref="SpoSecurityException"/> (SPO1299).</para>
 /// <para>Built-in context creation checks administrator locks and temporary sign-in lockout. Password and host-verified external sign-in
@@ -15,10 +15,19 @@ public interface ISpoSecurity
 {
     /// <summary>Seals the identity an application supplied into an execution context, with no database call (external mode).</summary>
     /// <param name="identity">The user id, role names, tenant and allowed companies from the application's own sign-in.</param>
-    /// <returns>The sealed context; call <see cref="SpoSecurityContext.WithCompany"/> on it in company mode.</returns>
+    /// <returns>The sealed context without a current company. Use the overload that takes a company to set its scope at issuance.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="identity"/> is null.</exception>
     /// <exception cref="SpoSecurityException">The identity is not valid (SPO1296): a blank or over-long user id, a blank role name, an empty key, a missing tenant in tenant mode or companies without company mode; or the model has built-in users (SPO1299).</exception>
     SpoSecurityContext CreateContext(SpoExternalIdentity identity);
+
+    /// <summary>Seals an external identity with its initial company selection and local application items.</summary>
+    /// <param name="identity">The verified identity supplied by the host.</param>
+    /// <param name="companyId">The current company, or null. Company mode requires one before the context can open an ObjectSpace.</param>
+    /// <param name="activeCompanyIds">The companies whose rows reads see, or null for the current company only.</param>
+    /// <returns>The sealed context for the validated scope.</returns>
+    /// <exception cref="SpoSecurityException">The identity is invalid (SPO1296), a company is not allowed (SPO1297), or the model uses built-in users (SPO1299).</exception>
+    SpoSecurityContext CreateContext(SpoExternalIdentity identity, Guid? companyId, IEnumerable<Guid>? activeCompanyIds = null) =>
+        CreateContext(identity).WithInitialCompanies(companyId, activeCompanyIds);
 
     /// <summary>Reads a built-in user and seals a context for it (built-in mode); the server trust boundary of a host that validated a token itself.</summary>
     /// <param name="tenantId">The user's tenant; required in tenant mode.</param>

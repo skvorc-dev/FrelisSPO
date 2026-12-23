@@ -89,7 +89,7 @@ internal sealed class EntitySnapshot
     /// <summary>The fields, one per column.</summary>
     public IReadOnlyList<FieldSnapshot> Fields { get; }
 
-    /// <summary>The foreign keys (D-63), without an <c>ON DELETE</c> action.</summary>
+    /// <summary>The references, including those whose generated foreign-key constraint is suppressed.</summary>
     public IReadOnlyList<ForeignKeySnapshot> ForeignKeys { get; }
 
     /// <summary>The field sets of the unique indexes that cover every row and have the name of the convention (one-to-one references, D-66), each in declared order.</summary>
@@ -169,7 +169,10 @@ internal sealed record FieldSnapshot(int Number, string Column, string StorageTy
 /// </summary>
 internal sealed record LinkSnapshot(string Association, string Table, Guid First, string FirstColumn, Guid Second, string SecondColumn);
 
-internal sealed record ForeignKeySnapshot(IReadOnlyList<int> Fields, Guid References, IReadOnlyList<int> ReferencedFields);
+internal sealed record ForeignKeySnapshot(IReadOnlyList<int> Fields, Guid References, IReadOnlyList<int> ReferencedFields)
+{
+    internal bool GenerateConstraint { get; init; } = true;
+}
 
 /// <summary>Builds the snapshot of a stream from the compiled model, through the same schema the database would get (D-34).</summary>
 internal static class StreamSnapshotBuilder
@@ -191,7 +194,9 @@ internal static class StreamSnapshotBuilder
         ArgumentNullException.ThrowIfNull(baseObject);
 
         // No application prefix: the schema is built without one, so every name is the model's own (D-56).
-        var schema = SchemaBuilder.Build(model, out var links, convention, formats, baseObject, schema: databaseSchema);
+        var omitted = new List<(string Table, SchemaForeignKey Key)>();
+        var schema = SchemaBuilder.Build(model, out var links, convention, formats, baseObject, schema: databaseSchema, omittedForeignKeys: omitted);
+        var omittedByTable = omitted.ToLookup(static pair => pair.Table, static pair => pair.Key, StringComparer.Ordinal);
         var entities = model.Entities;
 
         // Field number of each column, and the entity behind each table. SchemaBuilder emits one table per root and per own-table class, in order;
@@ -255,14 +260,14 @@ internal static class StreamSnapshotBuilder
                 ColumnDefault = column.DeclaredDefault,
             });
 
-            var foreignKeys = table.ForeignKeys.Select(key =>
-            {
-                var target = entityByTable[key.ReferencedTable];
-                return new ForeignKeySnapshot(
-                    key.Columns.Select(column => numbers[column]).ToArray(),
-                    target.Id.Value,
-                    key.ReferencedColumns.Select(column => numbersByTable[key.ReferencedTable][column]).ToArray());
-            });
+            ForeignKeySnapshot Reference(SchemaForeignKey key, bool generateConstraint) =>
+                new(key.Columns.Select(column => numbers[column]).ToArray(),
+                    entityByTable[key.ReferencedTable].Id.Value,
+                    key.ReferencedColumns.Select(column => numbersByTable[key.ReferencedTable][column]).ToArray())
+                { GenerateConstraint = generateConstraint };
+
+            var foreignKeys = table.ForeignKeys.Select(key => Reference(key, true))
+                .Concat(omittedByTable[table.Name].Select(key => Reference(key, false)));
 
             var primaryKey = table.PrimaryKey.Select(column => numbers[column]);
             var uniqueKeys = new List<IEnumerable<int>>();

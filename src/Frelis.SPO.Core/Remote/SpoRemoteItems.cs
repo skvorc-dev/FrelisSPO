@@ -16,6 +16,9 @@ internal static class SpoRemoteItems
     /// <summary>The most shared items of one context.</summary>
     public const int MaxShared = 64;
 
+    /// <summary>The default UTF-8 JSON budget for shared items.</summary>
+    public const int DefaultMaxSharedBytes = 64 * 1024;
+
     /// <summary>The longest key, in characters.</summary>
     public const int MaxKeyLength = 128;
 
@@ -35,6 +38,20 @@ internal static class SpoRemoteItems
         _ when AsSet<int>(value) is { } numbers => numbers.Count,
         _ => null,
     };
+
+    // Each UTF-16 code unit needs at least one UTF-8 JSON byte. Bound the text before copying a set or encoding it.
+    internal static bool SharedTextExceedsLimit(object? value, int limit)
+    {
+        if (value is string text)
+            return text.Length > limit;
+        if (AsSet<string>(value) is not { } strings)
+            return false;
+
+        foreach (var member in strings)
+            if (member is not null && (limit -= member.Length) < 0)
+                return true;
+        return false;
+    }
 
     /// <summary>Makes the wire form and the canonical value of a shared item.</summary>
     /// <returns>False for a type, comparer or content outside the closed set (a null, a null element, text that is not well-formed UTF-16).</returns>

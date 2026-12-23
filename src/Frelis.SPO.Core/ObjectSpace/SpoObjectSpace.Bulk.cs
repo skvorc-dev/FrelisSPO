@@ -79,6 +79,7 @@ internal sealed partial class SpoObjectSpace
             // statement adds its stamps to the assignments.
             var audit = PlanBulkAudit(info, purge, sets, set?.Entries);
             var command = BuildBulk(info, where, sets, purge);
+            await CheckBulkLinkRestrictionsAsync(async, info, operation, command, ct);
             (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns = null;
             if (audit is not null)
             {
@@ -363,7 +364,7 @@ internal sealed partial class SpoObjectSpace
     {
         var user = Context.UserId;
         if (user is { Length: > EntityInfo.MaxByLength })
-            throw Data.SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[column].Name, EntityInfo.MaxByLength);
+            throw Data.SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[column].Name, EntityInfo.MaxByLength).For(info.Metadata.ClrName);
         return new BulkConstant(user);
     }
 
@@ -385,6 +386,10 @@ internal sealed partial class SpoObjectSpace
                 }
                 else
                     affected = async ? await bulk.ExecuteBulkAsync(transaction, command, ct) : bulk.ExecuteBulk(transaction, command);
+            }
+            catch (Exception ex) when (NoteClass(ex, info))
+            {
+                throw;
             }
             catch (Exception ex) when (MapViolation(ex, info) is { } violation)
             {

@@ -121,7 +121,7 @@ public abstract class BaseKeyTests(ProviderFixture fixture) : ConformanceTests(f
 
         using (var space = model.OpenObjectSpace(Db))
         {
-            Assert.Equal("n-5", space.GetObjectByKey<BkRank>(-5)!.Label);
+            Assert.Equal($"n{-5}", space.GetObjectByKey<BkRank>(-5)!.Label);
             space.GetObjectByKey<BkRank>(42)!.Label = "changed";
             space.Delete(space.GetObjectByKey<BkRank>(0)!);
             space.CommitChanges();

@@ -25,10 +25,19 @@ internal sealed record SpoWireError
     /// <summary>The index of the change-set entry the error belongs to.</summary>
     public int? Index { get; init; }
 
-    /// <summary>The write a denial (<c>SPO1168</c>) refused, as the value of <c>SpoWriteOperation</c> (card P1.F26.24b).</summary>
+    /// <summary>
+    /// The data-subject class of a restricted or erased person's row (<c>SPO1482</c>, <c>SPO1481</c>), sent only when the caller's allowlist exposes
+    /// it; never the subject's key.
+    /// </summary>
+    public Guid? SubjectEntity { get; init; }
+
+    /// <summary>The write a denial (<c>SPO1168</c>) or a restriction (<c>SPO1482</c>) refused, as the value of <c>SpoWriteOperation</c> (card P1.F26.24b).</summary>
     public int? Operation { get; init; }
 
-    /// <summary>The reason code of a denial (<c>SPO1168</c>): a built-in <c>spo.</c> code or the write gate's own stable code, never a value (card P1.F26.24b).</summary>
+    /// <summary>
+    /// The reason code of a denial (<c>SPO1168</c>): a built-in <c>spo.</c> code or the write gate's own stable code, never a value (card P1.F26.24b).
+    /// Of a rejected commit (<c>SPO1081</c>), the first rejection's code when it is one the server sends.
+    /// </summary>
     public string? Reason { get; init; }
 
     /// <summary>The exposed classes whose rows block a delete (<c>SPO1110</c>, card P1.F26.24b), with the keys the caller may read; never a count of hidden rows.</summary>

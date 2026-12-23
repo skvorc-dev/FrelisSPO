@@ -87,7 +87,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         var dropped = previous.Entities.Where(e => !after.ContainsKey(e.Id)).ToList();
         while (dropped.Count > 0)
         {
-            var free = dropped.FirstOrDefault(e => !dropped.Any(other => other != e && other.ForeignKeys.Any(k => k.References == e.Id))) ?? dropped[0];
+            var free = dropped.FirstOrDefault(e => !dropped.Any(other => other != e && other.ForeignKeys.Any(k => k.GenerateConstraint && k.References == e.Id))) ?? dropped[0];
             dropped.Remove(free);
             Add(dropTables, m => m.DropTable(free.Table), free.Table, null, null);
         }
@@ -306,7 +306,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             uniqueKeys = [Columns(entity, [.. primaryKey.Take(primaryKey.Count - 1), Schema.BaseFieldNumbers.CompanyId, primaryKey[^1]])];
         }
         var keys = new List<SpoMigrationForeignKey>();
-        foreach (var key in entity.ForeignKeys)
+        foreach (var key in entity.ForeignKeys.Where(static key => key.GenerateConstraint))
         {
             if (!after.TryGetValue(key.References, out var target))
             {
@@ -358,15 +358,15 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         var oldFields = old.Fields.ToDictionary(static f => f.Number);
         var newFields = entity.Fields.ToDictionary(static f => f.Number);
         var altered = new HashSet<int>();
-        string? ReferenceOf(EntitySnapshot e, Dictionary<Guid, EntitySnapshot> all, int number) =>
+        static string? ReferenceOf(EntitySnapshot e, int number) =>
             e.ForeignKeys.FirstOrDefault(k => k.Fields.Contains(number)) is { } key
-                ? key.References + ":" + string.Join(",", key.Fields) + ":" + string.Join(",", key.ReferencedFields)
+                ? key.References + ":" + string.Join(",", key.Fields) + ":" + string.Join(",", key.ReferencedFields) + ":" + key.GenerateConstraint
                 : null;
 
         foreach (var field in old.Fields.Where(f => !newFields.ContainsKey(f.Number)))
         {
             // A removed reference would need its foreign key dropped first, which SQLite cannot do without rebuilding the table.
-            if (ReferenceOf(old, before, field.Number) is not null)
+            if (old.ForeignKeys.Any(key => key.GenerateConstraint && key.Fields.Contains(field.Number)))
                 Refuse(SpoScaffoldRefusalKind.ForeignKeyChange, name, field.Column, entity.Table, field.Column);
             else
                 Add(dropColumns, m => m.DropColumn(entity.Table, field.Column), name, field.Column, field.Column);
@@ -387,8 +387,8 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             }
             if (was.EnumMembers is { } members && !members.All(member => field.EnumMembers?.Contains(member) == true))
                 Refuse(SpoScaffoldRefusalKind.EnumMembersChange, name, property, entity.Table, field.Column);
-            var reference = ReferenceOf(entity, after, field.Number);
-            if (ReferenceOf(old, before, field.Number) != reference)
+            var reference = ReferenceOf(entity, field.Number);
+            if (ReferenceOf(old, field.Number) != reference)
             {
                 Refuse(SpoScaffoldRefusalKind.ForeignKeyChange, name, property, entity.Table, field.Column);
                 continue;
@@ -427,6 +427,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
                 }
             }
         }
+        CheckSuppressedReferenceIndexes(old, entity, before, after);
         if (Refused.Count > refusals)
             return;
 
@@ -443,6 +444,29 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             CreateIndex(entity, index, name);
     }
 
+    private void CheckSuppressedReferenceIndexes(EntitySnapshot old, EntitySnapshot entity, Dictionary<Guid, EntitySnapshot> before,
+        Dictionary<Guid, EntitySnapshot> after)
+    {
+        if (!entity.CompanyOwned)
+            return;
+
+        // Provider ownership switches infer a plain reference index's scope from the live foreign key.
+        foreach (var key in entity.ForeignKeys)
+        {
+            if (key.GenerateConstraint || !old.Indexes.Any(index => index.SequenceEqual(key.Fields))
+                || !entity.Indexes.Any(index => index.SequenceEqual(key.Fields)) || !after.TryGetValue(key.References, out var target) || !before.TryGetValue(key.References, out var oldTarget))
+                continue;
+            var markingSharedReference = !old.CompanyOwned && !target.CompanyOwned;
+            var targetChangedOwnership = old.CompanyOwned && oldTarget.CompanyOwned != target.CompanyOwned;
+            if (markingSharedReference || targetChangedOwnership)
+            {
+                var field = entity.Fields.First(field => field.Number == key.Fields[0]);
+                Refuse(SpoScaffoldRefusalKind.ForeignKeyChange, EntityName(entity.Id, entity.Table),
+                    PropertyName(entity.Id, field.Number, field.Column), entity.Table, field.Column);
+            }
+        }
+    }
+
     private void AddColumn(EntitySnapshot entity, FieldSnapshot field, Dictionary<Guid, EntitySnapshot> after, string name, string property)
     {
         var column = Column(field);
@@ -453,7 +477,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             column = column with { DefaultValue = entity.Id };
         else if (!field.Nullable && field.ColumnDefault is null)
             column = column with { DefaultValue = SpoMigrationDefaultPlaceholder.Instance };
-        if (entity.ForeignKeys.FirstOrDefault(k => k.Fields.Contains(field.Number)) is { } key)
+        if (entity.ForeignKeys.FirstOrDefault(k => k.GenerateConstraint && k.Fields.Contains(field.Number)) is { } key)
         {
             if (key.Fields.Count != 1 || !after.TryGetValue(key.References, out var target))
             {

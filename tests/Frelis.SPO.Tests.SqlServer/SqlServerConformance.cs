@@ -278,6 +278,7 @@ public sealed class ViewQueryTests(SqlServerFixture fixture) : Conformance.ViewQ
 public sealed class RetentionPolicyTests(SqlServerFixture fixture) : Conformance.RetentionPolicyTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class SubjectEraseTests(SqlServerFixture fixture) : Conformance.SubjectEraseTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class SubjectRestrictionTests(SqlServerFixture fixture) : Conformance.SubjectRestrictionTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class LinkRestrictionTests(SqlServerFixture fixture) : Conformance.LinkRestrictionTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class RetentionTests(SqlServerFixture fixture) : Conformance.RetentionTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ViewSecurityTests(SqlServerFixture fixture) : Conformance.ViewSecurityTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ViewMigrationTests(SqlServerFixture fixture) : Conformance.ViewMigrationTests(fixture), IClassFixture<SqlServerFixture>;

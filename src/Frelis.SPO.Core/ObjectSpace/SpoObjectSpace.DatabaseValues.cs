@@ -57,7 +57,7 @@ internal sealed partial class SpoObjectSpace
             {
                 var property = info.PropertyAt(parts[i].Index);
                 if (row[i] is null && !property.IsNullable)
-                    throw SpoValueException.RequiredValueNull(table.Name, parts[i].Stored.Column, info.Metadata.ClrName, property.ClrName);
+                    throw SpoValueException.RequiredValueNull(table.Name, parts[i].Stored.Column, info.Metadata.ClrName, property.ClrName).For(info.Metadata.ClrName);
             }
             StoreDatabaseValues(entity, info, [.. parts.Select(c => c.Index)], row, read.Changed);
         }

@@ -14,8 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The model library, its app (P1.F9.2) and the Hosting app (P1.F9.4) are projects of their own. -->
-    <Compile Remove="Library/**;LibraryApp/**;HostingApp/**;ProviderAdapter/**;ProviderAdapter.Conformance/**" />
-    <None Remove="Library/**;LibraryApp/**;HostingApp/**;ProviderAdapter/**;ProviderAdapter.Conformance/**" />
+    <Compile Remove="Library/**;LibraryApp/**;HostingApp/**;Providers/**;ProviderAdapter/**;ProviderAdapter.Conformance/**" />
+    <None Remove="Library/**;LibraryApp/**;HostingApp/**;Providers/**;ProviderAdapter/**;ProviderAdapter.Conformance/**" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

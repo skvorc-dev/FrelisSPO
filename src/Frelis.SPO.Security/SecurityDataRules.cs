@@ -15,6 +15,9 @@ namespace Frelis.SPO.Security;
 /// The roles are read through the commit's own ObjectSpace inside its transaction, so the answer is the one of the data the commit writes into; no cache
 /// is involved (card P1.F14.5 brings the compiled set and re-checks inside the commit).</para>
 /// <para>What it reads is the stored state of the actor's roles, never the changes of the commit itself: a commit cannot give itself the right it needs.</para>
+/// <para><b>Order.</b> A hook that rejects on, loads or compares with stored data asks <see cref="Admits(SpoSavingContext, SPOLiteObject)"/> first, so a caller
+/// without the right gets <see cref="SpoSecurityException.SecurityDataDenied"/> alone, whatever the data is. That early question only refuses: the server and
+/// delete hooks still decide with <see cref="OnSaving"/> and <see cref="OnDeleting"/>.</para>
 /// </remarks>
 internal static class SecurityDataRules
 {
@@ -30,36 +33,105 @@ internal static class SecurityDataRules
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ISpoObjectSpace, HashSet<SPOLiteObject>> Verified = new();
 
-    internal static void OnSaving(SpoSavingContext save, SPOLiteObject target)
+    // The actor's facts once per hook context (one per commit and phase), for the early question only.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Facts> Asked = new();
+
+    /// <summary>
+    /// Whether the caller may change <paramref name="target"/> at all, asked before a check that reads or compares stored data; rejects with
+    /// <see cref="SpoSecurityException.SecurityDataDenied"/> if not. It marks nothing as verified.
+    /// </summary>
+    internal static bool Admits(SpoSavingContext save, SPOLiteObject target)
+    {
+        if (!Asks(save.Space, save.ExecutionContext))
+            return true;
+        if (!Asked.TryGetValue(save, out var facts))
+            Asked.Add(save, facts = Load(save.Space, save.ExecutionContext, null));
+        return Admit(save, target, facts);
+    }
+
+    /// <inheritdoc cref="Admits(SpoSavingContext, SPOLiteObject)"/>
+    internal static async ValueTask<bool> AdmitsAsync(SpoSavingContext save, SPOLiteObject target)
+    {
+        if (!Asks(save.Space, save.ExecutionContext))
+            return true;
+        if (!Asked.TryGetValue(save, out var facts))
+            Asked.Add(save, facts = await LoadAsync(save.Space, save.ExecutionContext, null, save.CancellationToken).ConfigureAwait(false));
+        return Admit(save, target, facts);
+    }
+
+    /// <inheritdoc cref="Admits(SpoSavingContext, SPOLiteObject)"/>
+    internal static bool Admits(SpoDeletingContext delete, SPOLiteObject target)
+    {
+        if (!Asks(delete.Space, delete.ExecutionContext))
+            return true;
+        if (!Asked.TryGetValue(delete, out var facts))
+            Asked.Add(delete, facts = Load(delete.Space, delete.ExecutionContext, null));
+        return Admit(delete, target, facts);
+    }
+
+    /// <inheritdoc cref="Admits(SpoSavingContext, SPOLiteObject)"/>
+    internal static async ValueTask<bool> AdmitsAsync(SpoDeletingContext delete, SPOLiteObject target)
+    {
+        if (!Asks(delete.Space, delete.ExecutionContext))
+            return true;
+        if (!Asked.TryGetValue(delete, out var facts))
+            Asked.Add(delete, facts = await LoadAsync(delete.Space, delete.ExecutionContext, null, delete.CancellationToken).ConfigureAwait(false));
+        return Admit(delete, target, facts);
+    }
+
+    // A remote client's ObjectSpace holds no security tables to ask: its server runs the hooks again.
+    private static bool Asks(ISpoObjectSpace space, ISpoExecutionContext context) =>
+        Applies(context) && space is not Frelis.SPO.Core.ObjectSpace.SpoObjectSpace { IsRemote: true };
+
+    private static bool Admit(SpoSavingContext save, SPOLiteObject target, Facts facts)
+    {
+        if (MayManage(save.ExecutionContext, TargetCompanies(save.Space, target), facts, out _))
+            return true;
+        Report(save, Verdict.NeedsManage);
+        return false;
+    }
+
+    private static bool Admit(SpoDeletingContext delete, SPOLiteObject target, Facts facts)
+    {
+        if (MayManage(delete.ExecutionContext, TargetCompanies(delete.Space, target), facts, out _))
+            return true;
+        Report(delete, Verdict.NeedsManage);
+        return false;
+    }
+
+    // Returns false only when the caller may not manage this row: the hook then runs no further check.
+    internal static bool OnSaving(SpoSavingContext save, SPOLiteObject target)
     {
         if (!Applies(save.ExecutionContext))
-            return;
+            return true;
         if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save, user))
         {
             MarkVerified(save.Space, target);
-            return;
+            return true;
         }
         var facts = Load(save.Space, save.ExecutionContext, target);
         var verdict = Decide(save.Space, save.ExecutionContext, target, isDeleting: false, facts);
         if (verdict == Verdict.Allowed)
             MarkVerified(save.Space, target);
         Report(save, verdict);
+        return verdict != Verdict.NeedsManage;
     }
 
-    internal static async ValueTask OnSavingAsync(SpoSavingContext save, SPOLiteObject target)
+    internal static async ValueTask<bool> OnSavingAsync(SpoSavingContext save, SPOLiteObject target)
     {
         if (!Applies(save.ExecutionContext))
-            return;
+            return true;
         if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save, user))
         {
             MarkVerified(save.Space, target);
-            return;
+            return true;
         }
         var facts = await LoadAsync(save.Space, save.ExecutionContext, target, save.CancellationToken).ConfigureAwait(false);
         var verdict = Decide(save.Space, save.ExecutionContext, target, isDeleting: false, facts);
         if (verdict == Verdict.Allowed)
             MarkVerified(save.Space, target);
         Report(save, verdict);
+        return verdict != Verdict.NeedsManage;
     }
 
     // Returns whether the deletion stands: a denied one must not go on to stage dependent deletions.
@@ -214,25 +286,33 @@ internal static class SecurityDataRules
     private static Verdict Decide(ISpoObjectSpace space, ISpoExecutionContext context, SPOLiteObject? target, bool isDeleting, Facts facts,
         Guid? specifiedCompany = null)
     {
-        if (context is not SpoSecurityContext sealedContext)
+        var companies = specifiedCompany is { } companyId ? [companyId] : TargetCompanies(space, target);
+        if (!MayManage(context, companies, facts, out var anyMissingAdmin))
             return Verdict.NeedsManage;
+        if (!anyMissingAdmin)
+            return Verdict.Allowed;
+        return target is not null && NeedsAdministrator(space, target, isDeleting, facts) ? Verdict.NeedsAdministrator : Verdict.Allowed;
+    }
+
+    private static bool MayManage(ISpoExecutionContext context, Guid[] companies, Facts facts, out bool anyMissingAdmin)
+    {
+        anyMissingAdmin = false;
+        if (context is not SpoSecurityContext sealedContext)
+            return false;
         // Names are compared ordinally, in memory: the column's collation must not decide who may manage.
         var managers = facts.Operations.Where(o => OperationNames.IsManage(o.Operation)).Select(o => o.RoleId).ToHashSet();
         // D-182: delegated management stays inside its company; tenant-wide rows (and empty-company rows) need the right held for Guid.Empty,
         // and moving a row between companies needs the right on both sides.
-        var anyMissingAdmin = false;
-        foreach (var company in specifiedCompany is { } companyId ? [companyId] : TargetCompanies(space, target))
+        foreach (var company in companies)
         {
             var held = RoleResolver.Combine(facts.Roles, facts.Edges, sealedContext, RoleResolver.ForCompany(facts.Assigned, company), company);
             if (held.HoldsAdministrative)
                 continue;
             anyMissingAdmin = true;
             if (!held.RoleIds.Overlaps(managers))
-                return Verdict.NeedsManage;
+                return false;
         }
-        if (!anyMissingAdmin)
-            return Verdict.Allowed;
-        return target is not null && NeedsAdministrator(space, target, isDeleting, facts) ? Verdict.NeedsAdministrator : Verdict.Allowed;
+        return true;
     }
 
     private static Guid[] TargetCompanies(ISpoObjectSpace space, SPOLiteObject? target)

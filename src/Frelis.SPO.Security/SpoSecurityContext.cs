@@ -7,7 +7,7 @@ namespace Frelis.SPO.Security;
 
 /// <summary>The execution context the security service of a model issues: the only kind an ObjectSpace of a model with security takes (D-177, card P1.F14.2).</summary>
 /// <remarks>
-/// <para>Experimental (D-64). It is sealed and has no public constructor: it comes from <see cref="ISpoSecurity.CreateContext"/> (an external
+/// <para>Experimental (D-64). It is sealed and has no public constructor: it comes from <see cref="ISpoSecurity.CreateContext(SpoExternalIdentity)"/> (an external
 /// identity) or <see cref="ISpoSecurity.CreateContextAsync"/> (a built-in user), and carries a handle an application cannot make, naming the
 /// service that issued it. A context of another model's service, or one built with <see cref="SpoExecutionContext.Create"/>, is refused
 /// when the ObjectSpace is created (SPO1295), with no database call.</para>
@@ -15,9 +15,9 @@ namespace Frelis.SPO.Security;
 /// narrow within the companies the user may use, which were fixed when the context was issued.</para>
 /// <para>What it does not do yet: <see cref="Roles"/> of a built-in user is empty until the cards that compile roles (P1.F14.3, P1.F14.5);
 /// <see cref="SecurityVersion"/> is 0. The text <see cref="UserId"/> of a built-in user is the user's key as text.</para>
-/// <para>An application cannot add items to it. A middle-tier server adds the items of its <c>UseContextItems</c> hook to the context of a
-/// request; <see cref="WithCompany"/> and <see cref="WithActiveCompanies"/> return a context without them, since an item may belong to a
-/// company.</para>
+/// <para>At issuance the local security service can add items through <see cref="SpoSecurityOptions.UseContextItems"/>. A middle-tier
+/// server has its own request hook. <see cref="WithCompany"/> and <see cref="WithActiveCompanies"/> return a context without application
+/// items, since an item may belong to a company.</para>
 /// </remarks>
 public sealed class SpoSecurityContext : ISpoExecutionContext, ISpoApplicationItemsContext
 {
@@ -87,7 +87,16 @@ public sealed class SpoSecurityContext : ISpoExecutionContext, ISpoApplicationIt
     }
 
     ISpoExecutionContext ISpoApplicationItemsContext.WithApplicationItems(FrozenDictionary<string, object?> applicationItems) =>
-        new SpoSecurityContext(Handle, CurrentCompanyId, active, applicationItems);
+        WithItems(applicationItems);
+
+    internal SpoSecurityContext WithItems(FrozenDictionary<string, object?> applicationItems) =>
+        new(Handle, CurrentCompanyId, active, applicationItems);
+
+    internal SpoSecurityContext WithInitialCompanies(Guid? companyId, IEnumerable<Guid>? activeCompanyIds)
+    {
+        var selected = companyId is { } company ? WithCompany(company) : this;
+        return activeCompanyIds is null ? selected : selected.WithActiveCompanies(activeCompanyIds);
+    }
 
     /// <summary>Makes the same context with <paramref name="companyId"/> as its current company.</summary>
     /// <param name="companyId">A company the user may use.</param>

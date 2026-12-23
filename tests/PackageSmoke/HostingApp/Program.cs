@@ -7,6 +7,25 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Hosting;
+using Frelis.SPO.MiddleTier;
+using Frelis.SPO.MiddleTier.Client;
+using Frelis.SPO.Security;
+using Frelis.SPO.Security.AspNetCore;
+
+var modules = new[]
+{
+    typeof(SpoMiddleTierOptions).Assembly.GetName().Name,
+    typeof(SpoMiddleTierClientOptions).Assembly.GetName().Name,
+    typeof(SpoSecurityOptions).Assembly.GetName().Name,
+    typeof(SpoAuthenticationOptions).Assembly.GetName().Name,
+};
+Console.WriteLine($"Restored optional modules: {string.Join(", ", modules)}.");
+
+#if SPO_RELEASE_PREREQUISITES
+var tooling = System.Reflection.Assembly.Load("Frelis.SPO.Tooling");
+var conformance = typeof(Frelis.SPO.Tests.Conformance.ProviderFixture).Assembly;
+Console.WriteLine($"Restored release test and tooling packages: {tooling.GetName().Name}, {conformance.GetName().Name}.");
+#endif
 
 // The data layer comes from configuration only: the application names the provider by its key (D-85).
 var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());

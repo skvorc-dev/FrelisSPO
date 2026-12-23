@@ -127,7 +127,7 @@ internal sealed partial class SpoObjectSpace
         if (value is null or string { Length: 0 } || value.GetType() != property.ClrType)
             throw CloneKeyRequired(info);
         if (value is string text && info.Table.Columns[column].MaxLength is { } length && text.Length > length)
-            throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[column].Name, length);
+            throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[column].Name, length).For(info.Metadata.ClrName);
         return new SpoKeyValue(value);
     }
 

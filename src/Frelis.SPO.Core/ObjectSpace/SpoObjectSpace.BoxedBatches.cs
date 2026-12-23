@@ -86,7 +86,14 @@ internal sealed partial class SpoObjectSpace
                 batch[i] = rowScope.Stamp(level.Table, row, companies[i]);
             }
             TraceAs(SpoTraceOperation.Insert, info);
-            await InsertBoxedManyAsync(async, transaction, BoxedRowsFor(RowScope.StoredOf(level.Table)), batch, ct);
+            try
+            {
+                await InsertBoxedManyAsync(async, transaction, BoxedRowsFor(RowScope.StoredOf(level.Table)), batch, ct);
+            }
+            catch (Exception ex) when (NoteClass(ex, info))
+            {
+                throw;
+            }
         }
     }
 

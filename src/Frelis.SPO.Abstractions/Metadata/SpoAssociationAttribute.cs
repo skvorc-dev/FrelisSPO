@@ -37,4 +37,8 @@ public sealed class SpoAssociationAttribute : Attribute
     /// <see cref="SpoIndexAttribute"/> without a condition already starts with the reference's columns.
     /// </remarks>
     public bool Index { get; set; } = true;
+
+    /// <summary>Whether a stored reference gets a database foreign-key constraint. The default is true.</summary>
+    /// <remarks>Set false on the reference when adopting a table that permits orphan rows.</remarks>
+    public bool ForeignKey { get; set; } = true;
 }

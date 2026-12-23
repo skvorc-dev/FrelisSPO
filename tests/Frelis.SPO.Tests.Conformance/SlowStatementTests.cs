@@ -91,6 +91,7 @@ public abstract class SlowStatementTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public void JustUnderTheThresholdNothingIsWarnedAndJustOverOneWarningIs()
     {
         var (model, clock, trace) = Setup(threshold: null); // the default: one second

@@ -10,6 +10,8 @@
     <!-- Card P1.F26.12b: the remote isolation rows reuse the isolation scenario. -->
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Remote" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.Security" />
+    <!-- Inside the assembly: a packaged suite has no source folder, and a deterministic build maps the source path away. -->
+    <EmbeddedResource Include="Golden/subject-export-v1.json" LogicalName="subject-export-v1.json" />
     <PackageReference Include="xunit" />
     <None Include="$(SpoPackageIcon)" Pack="true" PackagePath="icon.png" Visible="false" />
     <None Update="README.md" Pack="true" PackagePath="/" />

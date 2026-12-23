@@ -229,7 +229,14 @@ internal sealed partial class SpoObjectSpace
         var values = new object[sequential.SeriesColumns.Count];
         for (var s = 0; s < values.Length; s++)
             values[s] = info.ValueOf(tracked.Entity, sequential.SeriesColumns[s])!; // a null is refused by the key, as an unsupported value
-        return SeriesKey.Build(values, info.Table.Name, info.Table.Columns[sequential.Column].Name, SeriesKey.MaxLengthFor(model.TenantMode, model.CompanyMode));
+        try
+        {
+            return SeriesKey.Build(values, info.Table.Name, info.Table.Columns[sequential.Column].Name, SeriesKey.MaxLengthFor(model.TenantMode, model.CompanyMode));
+        }
+        catch (Exception ex) when (NoteClass(ex, info))
+        {
+            throw;
+        }
     }
 
     private static SpoObjectSpaceException NumberChanged(Tracked tracked, SequentialColumn sequential) => new(

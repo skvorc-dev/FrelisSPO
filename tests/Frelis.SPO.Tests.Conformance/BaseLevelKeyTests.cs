@@ -200,7 +200,7 @@ public abstract class BaseLevelKeyTests(ProviderFixture fixture) : ConformanceTe
         using (var space = model.OpenObjectSpace(Db))
         {
             Assert.Equal("n0", space.GetObjectByKey<BlRank>(0)!.Label);
-            Assert.Equal("n-5", space.GetObjectByKey<BlRank>(-5)!.Label);
+            Assert.Equal($"n{-5}", space.GetObjectByKey<BlRank>(-5)!.Label);
             space.GetObjectByKey<BlRank>(42)!.Label = "changed";
             space.Delete(space.GetObjectByKey<BlRank>(int.MaxValue)!);
             space.CommitChanges();

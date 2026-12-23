@@ -34,6 +34,7 @@ public sealed class CollectionPendingTests(SqliteRemoteFixture fixture) : Confor
 public sealed class CollectionSyncTests(SqliteRemoteFixture fixture) : Conformance.CollectionSyncTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class CommitCollectionHandlerTests(SqliteRemoteFixture fixture) : Conformance.CommitCollectionHandlerTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class HandWrittenAssociationTests(SqliteRemoteFixture fixture) : Conformance.HandWrittenAssociationTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class LinkRestrictionTests(SqliteRemoteFixture fixture) : Conformance.LinkRestrictionTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class BackingFieldReferenceTests(SqliteRemoteFixture fixture) : Conformance.BackingFieldReferenceTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class AddNewTests(SqliteRemoteFixture fixture) : Conformance.AddNewTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class CommitEventIntentTests(SqliteRemoteFixture fixture) : Conformance.CommitEventIntentTests(fixture), IClassFixture<SqliteRemoteFixture>;

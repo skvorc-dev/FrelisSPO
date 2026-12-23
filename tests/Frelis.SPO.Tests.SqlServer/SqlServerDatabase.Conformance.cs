@@ -139,12 +139,16 @@ public sealed partial class SqlServerDatabase
 
     public override string Ddl(string neutralSql) => SqlServerPortableSql.Ddl(neutralSql);
 
+    // The run's database holds the tables of thousands of tests. From this schema's tables to their columns by key, whatever the statistics of
+    // the catalog say: reading every column of the database first can take longer than the 30 seconds a command has.
+    private const string FromTheSchema = " OPTION (FORCE ORDER, LOOP JOIN)";
+
     public override string SchemaFingerprint() => string.Join("\n",
         CatalogRows("SELECT CONCAT('column|', t.name, '|', c.name, '|', ty.name, '|', c.max_length, '|', c.is_nullable) FROM sys.tables t " +
              "JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.system_type_id " +
-             $"WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY t.name, c.column_id").Select(r => (string)r[0]!)
+             $"WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY t.name, c.column_id" + FromTheSchema).Select(r => (string)r[0]!)
         .Concat(CatalogRows("SELECT CONCAT('index|', t.name, '|', i.name, '|', i.is_unique, '|', i.filter_definition) FROM sys.tables t " +
-                     $"JOIN sys.indexes i ON i.object_id = t.object_id AND i.name IS NOT NULL WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY i.name").Select(r => (string)r[0]!)));
+                     $"JOIN sys.indexes i ON i.object_id = t.object_id AND i.name IS NOT NULL WHERE t.schema_id = SCHEMA_ID(N'{Schema}') ORDER BY i.name" + FromTheSchema).Select(r => (string)r[0]!)));
 
     protected override void ApplyOperationsCore(IReadOnlyList<Frelis.SPO.Abstractions.Migrations.SpoMigrationOperation> operations, string? tablePrefix)
     {

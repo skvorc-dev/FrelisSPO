@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization.Metadata;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Abstractions.Entities;
@@ -66,7 +67,7 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
             throw SpoMiddleTierClientException.Unreached(e.InnerException);
         }
         if (answer.Content is not { } content)
-            throw Failure(new TransportAnswer(answer.Status, answer.Body));
+            throw Failure(new TransportAnswer(answer.Status, answer.Body), file: request);
         core.Monitor.ReportSuccess();
         return content;
     }
@@ -255,7 +256,7 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
         throw Failure(answer, changes);
     }
 
-    private Exception Failure(TransportAnswer answer, SpoChangeSet? changes = null)
+    private Exception Failure(TransportAnswer answer, SpoChangeSet? changes = null, SpoRemoteFileRequest? file = null)
     {
         if (answer.Status is 401 or 403)
         {
@@ -275,7 +276,10 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
         if (error.Index is { } index && changes is not null && index >= 0 && index < changes.Entries.Count
             && changes.Entries[index] is { } entry and not (SpoChangeLink or SpoChangeUnlink) && (error.Entity is null || error.Entity == entry.Entity))
             error = error with { Entity = entry.Entity, Key = error.Key ?? entry.Key };
+        // Erased content is about the file this client asked for; the server sends no id.
+        if (file is not null && error.Code == SpoContentErasedException.ErrorCode)
+            error = error with { Entity = file.Entity, Key = SpoWireValue.From(file.Id) };
         return SpoWireErrorReader.ToException(error, core.Model)
-            ?? SpoMiddleTierClientException.FromServer(error.Code, answer.Status, error.Entity, error.Field ?? error.Fields?.FirstOrDefault(), error.Limit);
+            ?? SpoMiddleTierClientException.FromServer(SpoWireErrorReader.UntypedCode(error), answer.Status, error.Entity, error.Field ?? error.Fields?.FirstOrDefault(), error.Limit);
     }
 }

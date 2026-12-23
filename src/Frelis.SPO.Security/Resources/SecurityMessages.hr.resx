@@ -264,4 +264,12 @@
     <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovaj izvor ili ovog klijenta (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
+  <data name="ContextItemInvalid" xml:space="preserve">
+    <value>Stavka lokalnog sigurnosnog konteksta ima nevaljan ključ ili vrijednost (SPO1394).</value>
+    <comment>Error codes: SPO1394</comment>
+  </data>
+  <data name="ContextItemLimit" xml:space="preserve">
+    <value>Stavke lokalnog sigurnosnog konteksta premašuju ograničenje od 64 stavke ili 64 KiB (SPO1395).</value>
+    <comment>Error codes: SPO1395</comment>
+  </data>
 </root>

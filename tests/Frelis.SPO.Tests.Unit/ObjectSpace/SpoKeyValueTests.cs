@@ -17,6 +17,24 @@ public sealed class SpoKeyValueTests
     }
 
     [Fact]
+    public void KeyTextDoesNotFollowTheCurrentCulture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NegativeSign = "\u2212";
+            CultureInfo.CurrentCulture = culture;
+            Assert.Equal("(-5)", ((SpoKeyValue)(-5)).ToString());
+            Assert.Equal("(-5, -6)", new SpoKeyValue(-5, -6L).ToString());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
     public void UnsupportedKeyTextFailsWithoutEchoingTheInput()
     {
         Assert.Equal("SPO1505", Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoKeyTextException>(() =>

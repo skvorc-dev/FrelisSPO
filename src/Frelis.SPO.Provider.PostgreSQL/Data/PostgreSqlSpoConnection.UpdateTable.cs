@@ -27,10 +27,13 @@ internal sealed partial class PostgreSqlSpoConnection
         }
     }
 
+    // Update scripts may run for a while, so an instance that starts meanwhile waits longer than for a schema lock; the same on every provider.
+    private static readonly TimeSpan UpdateLockTimeout = TimeSpan.FromSeconds(30);
+
     public IDisposable AcquireUpdateLock(SchemaTable table)
     {
         var key = PostgreSqlMigrationRunner.LockKey(Connection, null, "updates:" + table.Name);
-        var milliseconds = (int)PostgreSqlMigrationExecutor.DefaultLockTimeout.TotalMilliseconds;
+        var milliseconds = (int)UpdateLockTimeout.TotalMilliseconds;
         using (var setTimeout = Connection.CreateCommand())
         {
             setTimeout.CommandText = $"SET lock_timeout = '{milliseconds}ms'";
@@ -40,6 +43,7 @@ internal sealed partial class PostgreSqlSpoConnection
         {
             using var lockCmd = Connection.CreateCommand();
             lockCmd.CommandText = "SELECT pg_advisory_lock($1)";
+            lockCmd.CommandTimeout = (int)UpdateLockTimeout.TotalSeconds + 15; // the server's lock timeout answers first
             lockCmd.Parameters.Add(new NpgsqlParameter { Value = key });
             lockCmd.ExecuteNonQuery();
         }

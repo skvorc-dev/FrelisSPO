@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -102,7 +103,7 @@ public sealed class CommitInLoopAnalyzerTests
     {
         var found = await AnalyzeAsync("foreach (var i in items) { space.CommitChanges(); await space.CommitChangesAsync(); }");
         Assert.Equal(2, found.Length);
-        var message = found[0].GetMessage();
+        var message = found[0].GetMessage(CultureInfo.InvariantCulture);
         Assert.Contains("CommitChanges", message, StringComparison.Ordinal);
         Assert.Contains("once after", message, StringComparison.Ordinal);
         Assert.Contains("ExecuteInTransaction", message, StringComparison.Ordinal);

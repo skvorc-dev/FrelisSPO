@@ -20,6 +20,22 @@ public sealed class SpoSecurityOptions
     private readonly List<CodeProtectedField> protectedFields = [];
     private Type? userType;
 
+    internal Action<SpoSecurityContext, SpoSecurityContextItems>? ContextItems { get; private set; }
+
+    /// <summary>Sets the host callback that supplies application items when a local context is issued.</summary>
+    /// <param name="configure">A synchronous callback invoked once after the identity and initial company selection are validated.</param>
+    /// <returns>These options, for chaining.</returns>
+    /// <remarks>
+    /// Experimental. The callback sees the validated scope and adds immutable items with <see cref="SpoSecurityContextItems.SetItem{T}"/>.
+    /// A middle-tier request uses its own context item hook. Narrowing a context drops its application items.
+    /// </remarks>
+    public SpoSecurityOptions UseContextItems(Action<SpoSecurityContext, SpoSecurityContextItems> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        ContextItems = configure;
+        return this;
+    }
+
     internal SpoSecurityOptions()
     {
     }

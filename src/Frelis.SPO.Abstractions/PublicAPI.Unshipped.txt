@@ -2679,6 +2679,10 @@ Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.get -> Freli
 Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn.ColumnDefault.init -> void
 Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind.ChangeColumnDefault = 21 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind
 Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder.ChangeColumnDefault(string! table, Frelis.SPO.Abstractions.Migrations.SpoMigrationColumn! column, string? schema = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationBuilder!
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.HasForeignKeyConstraint.get -> bool
+Frelis.SPO.Abstractions.Metadata.AssociationMetadata.HasForeignKeyConstraint.init -> void
+Frelis.SPO.Abstractions.Metadata.SpoAssociationAttribute.ForeignKey.get -> bool
+Frelis.SPO.Abstractions.Metadata.SpoAssociationAttribute.ForeignKey.set -> void
 Frelis.SPO.Abstractions.Exceptions.SpoCheckViolationException.SpoCheckViolationException(System.Exception? innerException = null, string? table = null, string? constraint = null, System.Collections.Generic.IReadOnlyList<string!>? columns = null, string? entity = null) -> void
 Frelis.SPO.Abstractions.Exceptions.SpoDeadlockException.SpoDeadlockException(System.Exception? innerException = null) -> void
 Frelis.SPO.Abstractions.Exceptions.SpoForeignKeyViolationException.SpoForeignKeyViolationException(System.Exception? innerException = null, string? table = null, string? constraint = null, System.Collections.Generic.IReadOnlyList<string!>? columns = null, string? entity = null) -> void

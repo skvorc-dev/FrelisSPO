@@ -65,6 +65,7 @@ public abstract class RepeatedStatementWarningTests(ProviderFixture fixture) : C
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public void AReferenceLoadedForObjectsLoadedOneByOneWarnsOnceNamingTheEntityAndTheAssociation()
     {
         var ids = SeedOrders();
@@ -97,6 +98,7 @@ public abstract class RepeatedStatementWarningTests(ProviderFixture fixture) : C
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public void ADelayedPropertyReadOnTwentyObjectsOneByOneWarnsOnceNamingTheProperty()
     {
         SeedScans();

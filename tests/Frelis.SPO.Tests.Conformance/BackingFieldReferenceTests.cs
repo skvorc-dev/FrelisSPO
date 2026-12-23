@@ -62,6 +62,16 @@ public partial class BfOrder : SPOBaseObject
     public BfRep? Rep { get => rep; set => SetPropertyValue(nameof(Rep), ref rep, value); }
 
     [SpoKeyOf(nameof(Customer))] public partial Guid? CustomerId { get; }
+
+    /// <summary>What the running test does in the server hook of an order; null for every test that does not look.</summary>
+    internal static readonly AsyncLocal<Action<BfOrder>?> SavingServer = new();
+
+    protected override void OnSavingServer(SpoSavingContext save) => SavingServer.Value?.Invoke(this);
+
+    /// <summary>The same for the delete hook, which runs where Delete is called: on the client and again on the server.</summary>
+    internal static readonly AsyncLocal<Action<BfOrder>?> Deleting = new();
+
+    protected override void OnDeleting(SpoDeletingContext delete) => Deleting.Value?.Invoke(this);
 }
 
 public sealed class BackingFieldModule : ISpoModule
@@ -376,6 +386,81 @@ public abstract class BackingFieldReferenceTests(ProviderFixture fixture) : Conf
         public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
             operation == SpoOperation.Read && type.ClrName == BfRep.SpoMetadata.ClrName && field.ClrName == nameof(BfRep.Name)
                 ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
+    }
+
+    private static string Seen(BfOrder o) => $"{o.Number}: {o.Customer?.Name}/{o.Customer?.Region?.Name}/{o.Rep?.Name}";
+
+    // Card P1.F26.41: on a remote commit the server loads the saved objects itself, and their fields are filled as on any load (D-180).
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AServerHookReadsTheReferencesOfTheObjectBeingSaved(bool async)
+    {
+        Db.ServerSharesTheTestFlow = true;
+        var model = Model();
+        Seed(model);
+        await using var space = OpenAs(model);
+        var orders = Orders(space);
+        var customers = space.Query<BfCustomer>().ToList();
+        var seen = new List<string>();
+        BfOrder.SavingServer.Value = order => seen.Add(Seen(order));
+
+        orders[0].Number = 100; // unchanged references
+        orders[2].Customer = customers.Single(c => c.Name == "c5"); // changed
+        orders[4].Rep = null; // set to null
+        var added = space.CreateObject<BfOrder>(); // created before the customer it refers to
+        var customer = space.CreateObject<BfCustomer>();
+        (customer.Name, customer.Region) = ("new", orders[0].Customer!.Region);
+        (added.Number, added.Customer) = (200, customer);
+        orders[6].Customer = customer; // a saved order moves to the new customer
+
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+
+        Assert.Equal(["100: c0/north/r1", "11: c5/south/r1", "200: new/north/", "21: c2/north/", "31: new/north/r1"], seen.Order(StringComparer.Ordinal));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADeleteHookReadsTheReferencesOfTheDeletedObject(bool changeFirst)
+    {
+        Db.ServerSharesTheTestFlow = true;
+        var model = Model();
+        Seed(model);
+        using var space = OpenAs(model);
+        var order = Orders(space)[0];
+        if (changeFirst)
+            order.Customer = space.Query<BfCustomer>().Single(c => c.Name == "c5");
+        var seen = new List<string>();
+        BfOrder.Deleting.Value = o => seen.Add(Seen(o));
+
+        space.Delete(order);
+        space.CommitChanges();
+
+        var expected = changeFirst ? "1: c5/south/r1" : "1: c0/north/r1";
+        Assert.NotEmpty(seen);
+        Assert.All(seen, s => Assert.Equal(expected, s));
+    }
+
+    [ConformanceFact]
+    public void AServerHookDoesNotSeeATargetTheCallerMayNotReadAndTheStoredKeyStays()
+    {
+        Db.ServerSharesTheTestFlow = true;
+        Seed(Model());
+        using var space = OpenAs(Model(filter: new NoReps()));
+        var order = Orders(space)[0];
+        var seen = new List<string>();
+        BfOrder.SavingServer.Value = o => seen.Add(Seen(o));
+
+        order.Number = 100;
+        space.CommitChanges();
+
+        Assert.Equal(["100: c0/north/"], seen);
+        using var all = OpenAs(Model());
+        Assert.Equal("r1", all.GetObjectByKey<BfOrder>(order.Id)!.Rep!.Name);
     }
 
     [ConformanceFact]

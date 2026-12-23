@@ -264,4 +264,12 @@
     <value>Hay demasiadas solicitudes activas de inicio de sesión con llave de acceso para este origen o este inquilino (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
+  <data name="ContextItemInvalid" xml:space="preserve">
+    <value>Un elemento del contexto de seguridad local tiene una clave o un valor no válido (SPO1394).</value>
+    <comment>Error codes: SPO1394</comment>
+  </data>
+  <data name="ContextItemLimit" xml:space="preserve">
+    <value>Los elementos del contexto de seguridad local superan el límite de 64 elementos o 64 KiB (SPO1395).</value>
+    <comment>Error codes: SPO1395</comment>
+  </data>
 </root>

@@ -177,6 +177,7 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
     }
 
     [ConformanceFact]
+    [EnglishMessages]
     public void UnsupportedTypesNameTheColumnAndTheAcceptedFormsBeforeReadingRows()
     {
         var shape = Shape(0);

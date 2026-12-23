@@ -1,5 +1,7 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Xunit;
@@ -121,5 +123,34 @@ public abstract class TransientErrorTests(ProviderFixture fixture) : Conformance
         Assert.Equal("SPO1113", error.Code);
         Assert.IsNotType<SpoTransientException>(error);
         Assert.DoesNotContain(Marker, error.Message, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public async Task ALockTimeoutOfAPlainSaveIsAudited()
+    {
+        var failures = 2;
+        var provider = CommitFaultProvider.Wrap(NewProvider(), onRows: (_, _) =>
+        {
+            if (failures-- > 0)
+                throw LockTimeout();
+        });
+        var model = new SpoModelBuilder().AddModule<AuditSecurityModule>().UseAudit(SpoAuditLevel.Basic, a => a.NoSeals()).Build(provider);
+        using (var space = Open(model))
+        {
+            space.CreateObject<AuditSecureRecord>().Label = "ann";
+
+            Assert.Throws<SpoLockTimeoutException>(space.CommitChanges);
+            Assert.Equal(1, Entries(SpoAuditKind.LockTimeout));
+            await Assert.ThrowsAsync<SpoLockTimeoutException>(() => space.CommitChangesAsync());
+            Assert.Equal(2, Entries(SpoAuditKind.LockTimeout));
+            Assert.Equal(0, Entries(SpoAuditKind.Create)); // nothing was saved
+
+            space.CommitChanges(); // the ObjectSpace stays usable and the save can be repeated
+        }
+        Assert.Equal(1, Entries(SpoAuditKind.Create));
+        Assert.Equal(2, Entries(SpoAuditKind.LockTimeout));
+
+        long Entries(SpoAuditKind kind) => Convert.ToInt64(
+            Db.Scalar($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)kind}"), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

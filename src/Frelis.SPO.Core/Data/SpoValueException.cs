@@ -98,6 +98,16 @@ public sealed class SpoValueException : Exception
     /// <summary>The column that got the value.</summary>
     public string Column { get; }
 
+    // Card P1.F26.42: the CLR name of the class whose value it is, where the thrower knows it. Several classes of a hierarchy can share one
+    // table and column; the middle tier names this one. Never in the message.
+    internal string? Entity { get; private set; }
+
+    internal SpoValueException For(string clrName)
+    {
+        Entity ??= clrName;
+        return this;
+    }
+
     internal static SpoValueException DateTimeNotUtc(string table, string column) =>
         new(DateTimeNotUtcCode, CoreMessages.DateTimeNotUtc(table, column), table, column);
 

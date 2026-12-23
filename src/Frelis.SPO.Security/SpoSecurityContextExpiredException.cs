@@ -11,7 +11,7 @@ namespace Frelis.SPO.Security;
 /// <para>Only built-in users can expire this way. An external identity has no stamp, active flag or lockout in FrankenSPO: ending its access is the
 /// application's own sign-in's job, and its context lives as long as the application keeps it.</para>
 /// </remarks>
-public sealed class SpoSecurityContextExpiredException : Exception
+public sealed class SpoSecurityContextExpiredException : Exception, Frelis.SPO.Core.Model.ISpoWireSecurityFailure
 {
     /// <summary>The stable error code of the exception.</summary>
     public const string ErrorCode = "SPO1311";

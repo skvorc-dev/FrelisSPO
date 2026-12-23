@@ -83,7 +83,7 @@ A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes noth
 | `KeyDiffers` | The primary key columns differ. |
 | `MissingIndex` | An index of the model does not exist under its name (`CheckOnly` and the migration modes; `SpoSchemaDifference.Index` names it). |
 | `IndexDiffers` | An index has other columns, another column order, another uniqueness or another condition. |
-| `ForeignKeyMissing` | Only in tenant or company mode, with `CheckOnly` and in the verification after a migration: no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. |
+| `ForeignKeyMissing` | Only in tenant or company mode, with `CheckOnly` and in the verification after a migration: no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. A reference with `ForeignKey = false` is not checked. |
 | `GeneratedLinkTableHasExtraColumns` | A generated many-to-many link table contains more columns. Map the table as a link class. |
 | `ExtraColumn` | A column the model does not have, which is not allowed. |
 | `TypeRowMissing` | The existing hierarchy type table has no row for a model class. |
@@ -487,8 +487,8 @@ Source: `BaseColumnNameTests`, the `Invoice` class and the model. `Invoice` stor
 A reference property is one column that holds the target's `Id`, named after the property (`Customer`) or by `[SpoColumn]`
 ([associations](associations.md)). On a schema Frelis SPO did not create:
 
-- **`CheckOnly` asks for the column**, with the target's key type and the nullability of the property, and names it when it is
-  missing. It does not require the foreign key and does not check it.
+- **`CheckOnly` asks for the column**, with the target's key type and the nullability of the property. In tenant or company mode
+  it also checks generated foreign keys by shape. Set `ForeignKey = false` on a stored reference to adopt a table that permits orphan rows.
 - **`CheckOnly` asks for the index of the column**, under the name Frelis SPO gives it: `ix_<table>_<column>`, or the unique
   index `ux_<table>_<column>` of a one-to-one reference, which on a class with soft delete covers only the rows that are not
   soft-deleted (`WHERE <IsDeleted column> = false`; on SQL Server also `<column> IS NOT NULL` for a nullable column). A
@@ -509,9 +509,24 @@ A reference property is one column that holds the target's `Id`, named after the
 - **A many-to-many association needs its link table**: the name Frelis SPO derives from the table prefix and the
   association name, one column per class named after the class, with the key type of that class, and the pair as primary
   key. The schema check names a missing link table. Source: `ManyToManyTests.AMissingLinkTableIsNamedByTheSchemaCheck`.
-- A migration adds a reference column with its foreign key and its index
-  (`ReferenceColumnTests.AMigrationThatAddsAReferenceColumnWithItsIndexReplaysToTheModel`) and creates a link table like any
-  table (`ManyToManyTests.AMigrationThatCreatesTheLinkTablesReplaysToTheModel`).
+- A scaffolded migration includes the declared reference column and index, along with its foreign key when enabled.
+  Changing constraint generation for an existing column uses the existing foreign-key change refusal. Changing company ownership
+  also needs an application migration when the index scope would otherwise be inferred from an omitted constraint.
+
+```csharp
+private Customer? historicalCustomer;
+
+[SpoField(3), SpoAssociation("Archive-Customer", ForeignKey = false)]
+public Customer? HistoricalCustomer
+{
+    get => historicalCustomer;
+    set => SetPropertyValue(nameof(HistoricalCustomer), ref historicalCustomer, value);
+}
+```
+
+This reference still participates in query scoping and in the ObjectSpace delete guard. An existing row may keep an orphan key.
+Loading its optional reference yields null when the target is missing from its scope. The database no longer enforces that
+reference at write time when the adopted table lacks the constraint. Other stored references retain their own declarations.
 
 ## Indexes and string lengths on an existing schema
 

@@ -355,7 +355,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.KeyRequired, CoreMessages.ObjectSpaceKeyRequired(info.Metadata.ClrName));
                 // D-130: a key longer than the class declares is refused before the instance exists.
                 if (value is string text && info.Table.Columns[info.KeyColumns[0]].MaxLength is { } keyLength && text.Length > keyLength)
-                    throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[info.KeyColumns[0]].Name, keyLength);
+                    throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[info.KeyColumns[0]].Name, keyLength).For(info.Metadata.ClrName);
                 if (value is Guid guid && guid == Guid.Empty)
                     key = null; // filled below, by AddCore
                 else if (!deferKeyCollision && map.ContainsKey((info.Identity, key)))
@@ -2517,7 +2517,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     await RecordSecurityAuditAsync(async, Frelis.SPO.Abstractions.Audit.SpoAuditKind.Denied, deniedMeta, null, denied.ReasonCode).ConfigureAwait(false);
                 throw;
             }
-            catch (SpoLockTimeoutException) when (model.AuditTable is not null)
+            // Outside a block the failure is still the provider's own exception here; it is mapped on its way out of the call.
+            catch (Exception failure) when (model.AuditTable is not null && IsLockTimeout(failure))
             {
                 // D-92, card P1.F15.5: record LockTimeout outside the rolled-back transaction (or defer to block end).
                 if (FindFirstSecurityAuditedPendingEntity() is { } lockedMeta)
@@ -2693,6 +2694,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // The exact DateTime comparison of D-45: ticks and kind.
     private static bool SameInstant(DateTime a, DateTime b) => a.Ticks == b.Ticks && a.Kind == b.Kind;
 
+    // Card P1.F26.42: an exception filter that notes on a value error which class's values were being written; it never catches.
+    private static bool NoteClass(Exception failure, EntityInfo info)
+    {
+        if (failure is SpoValueException value)
+            value.For(info.Metadata.ClrName);
+        return false;
+    }
+
     // D-130: every text that this commit writes into a column with a declared length is counted once, as .NET counts it
     // (string.Length): all such properties of a new object, the changed ones of a loaded object. Nothing was written and nothing
     // in memory changes: the object keeps its value and its change bit. The message names table, column and limit, never the value.
@@ -2710,7 +2719,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 if (tracked.Info.ValueOf(tracked.Entity, column) is string { Length: var length } && length > maxLength)
                 {
                     var (table, name) = tracked.Info.StoredName(column);
-                    throw SpoValueException.TextTooLong(table, name, maxLength);
+                    throw SpoValueException.TextTooLong(table, name, maxLength).For(tracked.Info.Metadata.ClrName);
                 }
             }
         }
@@ -2732,7 +2741,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 if (tracked.Info.ValueOf(tracked.Entity, column) is null)
                 {
                     var (table, name) = tracked.Info.StoredName(column);
-                    throw SpoValueException.RequiredValueNull(table, name, tracked.Info.Metadata.ClrName, tracked.Info.PropertyAt(column).ClrName);
+                    throw SpoValueException.RequiredValueNull(table, name, tracked.Info.Metadata.ClrName, tracked.Info.PropertyAt(column).ClrName)
+                        .For(tracked.Info.Metadata.ClrName);
                 }
             }
         }
@@ -2757,7 +2767,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private static void CheckByLength(EntityInfo info, int column, string? value)
     {
         if (column >= 0 && value is { Length: > EntityInfo.MaxByLength })
-            throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[column].Name, EntityInfo.MaxByLength);
+            throw SpoValueException.TextTooLong(info.Table.Name, info.Table.Columns[column].Name, EntityInfo.MaxByLength).For(info.Metadata.ClrName);
     }
 
     private static bool IsStamped(EntityInfo info, StampedColumns moved, int column) =>
@@ -2856,8 +2866,16 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // Both boxed insert paths use the same stored values for every row, including encrypted fields and file names.
     private object?[] BoxedInsertValues(EntityInfo info, SPOLiteObject entity)
     {
-        var values = ApplySealed(info, entity, info.ReadValues(entity));
-        ApplySealedFileName(info, entity, values);
+        object?[] values;
+        try
+        {
+            values = ApplySealed(info, entity, info.ReadValues(entity));
+            ApplySealedFileName(info, entity, values);
+        }
+        catch (Exception ex) when (NoteClass(ex, info))
+        {
+            throw;
+        }
         if (info.HasVersion)
             values[info.VersionColumn] = info.FirstVersion;
         if (info.HasDeleteMarker)
@@ -2876,16 +2894,23 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             foreach (var (column, _) in emptied)
                 values[column] = null;
         var company = await StampedCompanyAsync(async, info, entity, ct);
-        if (info.Levels is { } levels)
+        try
         {
-            await InsertLevelsAsync(async, transaction, info, entity, levels, values, company, ct);
-            return;
+            if (info.Levels is { } levels)
+            {
+                await InsertLevelsAsync(async, transaction, info, entity, levels, values, company, ct);
+                return;
+            }
+            var generated = async
+                ? await rowScope.InsertAsync(connection, transaction, info.Table, values, company, ct)
+                : rowScope.Insert(connection, transaction, info.Table, values, company);
+            if (info.Metadata.KeyGeneratedByDatabase)
+                AcceptGeneratedKey(info, entity, generated);
         }
-        var generated = async
-            ? await rowScope.InsertAsync(connection, transaction, info.Table, values, company, ct)
-            : rowScope.Insert(connection, transaction, info.Table, values, company);
-        if (info.Metadata.KeyGeneratedByDatabase)
-            AcceptGeneratedKey(info, entity, generated);
+        catch (Exception ex) when (NoteClass(ex, info))
+        {
+            throw;
+        }
     }
 
     // D-84, card P1.F2b.4: the root row first, with the concrete class's entity id in spo_type (written here, never by generated code), then the
@@ -3000,7 +3025,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var entity = writeEntity!;
         writeInfo = null;
         writeEntity = null;
-        info.Metadata.Rows!.Write(entity, writer, false);
+        try
+        {
+            info.Metadata.Rows!.Write(entity, writer, false);
+        }
+        catch (Exception ex) when (NoteClass(ex, info))
+        {
+            throw;
+        }
         if (info.HasVersion)
             writer.WriteInt64(info.RowSlot(info.VersionColumn), FirstVersion);
         // D-88: the tenant is stamped by the row scope, a system value the application never sets.
@@ -3052,22 +3084,30 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         string? versionColumn, long? expectedVersion, CancellationToken ct)
     {
         var entity = tracked.Entity;
-        var changes = new List<SpoColumnValue>(columns.Count);
-        foreach (var column in columns)
-            changes.Add(new(info.Table.Columns[column].Name,
-                column == info.VersionColumn ? expectedVersion + 1
-                : column == info.IsDeletedColumn && info.HasDeleteMarker ? MarkerValue(entity.SystemIsDeleted)
-                : SealedOr(info, entity, column, info.ToStored(column, info.PropertyAt(column).GetValue!(entity)))));
-        if (info.HasProtected)
-            AddHashChanges(info, entity, changes);
-        AddSealedFileNameChanges(info, entity, changes, columns);
-        // A pending delete on this path is a soft delete: the query filter of a delete applies (card P1.F10.7).
-        var operation = tracked.PendingDelete ? SpoOperation.Delete : SpoOperation.Update;
-        if (info.Levels is { } levels)
-            return await UpdateLevelsAsync(async, transaction, info, levels, tracked, changes, columns, versionColumn, expectedVersion, operation, ct);
-        return async
-            ? await rowScope.UpdateAsync(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, ct, operation)
-            : rowScope.Update(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, operation);
+        try
+        {
+            var changes = new List<SpoColumnValue>(columns.Count);
+            foreach (var column in columns)
+                changes.Add(new(info.Table.Columns[column].Name,
+                    column == info.VersionColumn ? expectedVersion + 1
+                    : column == info.IsDeletedColumn && info.HasDeleteMarker ? MarkerValue(entity.SystemIsDeleted)
+                    : SealedOr(info, entity, column, info.ToStored(column, info.PropertyAt(column).GetValue!(entity)))));
+            if (info.HasProtected)
+                AddHashChanges(info, entity, changes);
+            AddSealedFileNameChanges(info, entity, changes, columns);
+            // A pending delete on this path is a soft delete: the query filter of a delete applies (card P1.F10.7).
+            var operation = tracked.PendingDelete ? SpoOperation.Delete : SpoOperation.Update;
+            if (info.Levels is { } levels)
+                return await UpdateLevelsAsync(async, transaction, info, levels, tracked, changes, columns, versionColumn, expectedVersion, operation, ct);
+            return async
+                ? await rowScope.UpdateAsync(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, ct, operation)
+                : rowScope.Update(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, operation);
+
+        }
+        catch (Exception ex) when (NoteClass(ex, info))
+        {
+            throw;
+        }
     }
 
     private void WriteUpdateRow(ISpoRowWriter writer)
@@ -3078,9 +3118,16 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var expectedVersion = writeExpectedVersion;
         writeInfo = null;
         writeEntity = null;
-        info.Metadata.Rows!.Write(entity, writer, true);
-        if (moved != StampedColumns.None)
-            WriteStamped(info, entity, writer, moved);
+        try
+        {
+            info.Metadata.Rows!.Write(entity, writer, true);
+            if (moved != StampedColumns.None)
+                WriteStamped(info, entity, writer, moved);
+        }
+        catch (Exception ex) when (NoteClass(ex, info))
+        {
+            throw;
+        }
         if (expectedVersion is { } version)
             writer.WriteInt64(info.RowSlot(info.VersionColumn), version + 1);
     }
@@ -3896,6 +3943,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             SpoMetrics.NoteLockTimeout(model.Provider.Name, model.DataLayerName); // card P1.F23.3
         return mapped;
     }
+
+    // Typed already or still the provider's own; unlike LockError it counts nothing.
+    private bool IsLockTimeout(Exception exception) =>
+        exception is SpoLockTimeoutException || OpenedDialect?.MapLockError(exception) is SpoLockTimeoutException;
 
     // D-84: table is the real table of a hierarchy class's level the statement went to; the class named is always the saved object's.
     private SpoConstraintViolationException? MapViolation(Exception ex, EntityInfo? info, Abstractions.Schema.SchemaTable? table = null)

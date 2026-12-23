@@ -26,7 +26,8 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
     private static readonly Guid CompanyA = new("0195f3a0-0000-7000-8000-00000001413b");
     private static readonly Guid CompanyB = new("0195f3a0-0000-7000-8000-00000001413c");
 
-    private ServiceProvider BuildServices(SecurityCase shape, bool tenantAndCompany = false, Action<SpoAuthenticationOptions>? auth = null, bool passwords = false)
+    private ServiceProvider BuildServices(SecurityCase shape, bool tenantAndCompany = false, Action<SpoAuthenticationOptions>? auth = null, bool passwords = false,
+        Action<SpoSecurityOptions>? extraSecurity = null)
     {
         Action<SpoSecurityOptions> security = o =>
         {
@@ -55,6 +56,7 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
                     r.Add("Ho.Clerk").Allow<RuleEmployee>(SpoOperations.Read);
                 }
             });
+            extraSecurity?.Invoke(o);
         };
         var builder = passwords ? new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, security) : new SpoModelBuilder().UseSecurity(security);
         if (tenantAndCompany)
@@ -201,7 +203,7 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
                 var raw = http.Request.Headers["X-Company"].FirstOrDefault();
                 return Guid.TryParse(raw, out var g) ? g : CompanyA;
             });
-        });
+        }, extraSecurity: o => o.UseContextItems((context, items) => items.SetItem("handoff.company", context.CurrentCompanyId!.Value)));
 
         var security = sp.GetRequiredService<ISpoSecurity>();
         var factory = sp.GetRequiredService<ISpoObjectSpaceFactory>();
@@ -235,6 +237,8 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
             endpointReached = true;
             var space = ctx.RequestServices.GetRequiredService<ISpoObjectSpace>();
             Assert.IsType<SpoSecurityContext>(space.Context);
+            Assert.True(space.Context.TryGetItem<Guid>("handoff.company", out var activeCompany));
+            Assert.Equal(CompanyA, activeCompany);
             var docs = space.Query<QfDoc>().OrderBy(d => d.Title).ToList();
             seenTitles = docs.Select(d => d.Title).ToList();
             try

@@ -146,6 +146,12 @@ const Frelis.SPO.Security.SpoSecurityOperations.PrivacyRestrict = "privacy.restr
 const Frelis.SPO.Security.SpoSecurityOperations.SecurityManage = "security.manage" -> string!
 Frelis.SPO.Security.ISpoSecurity.CanAsync(Frelis.SPO.Security.SpoSecurityContext! context, Frelis.SPO.Security.SpoOperations operation, Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Frelis.SPO.Security.ISpoSecurity.CanAsync(Frelis.SPO.Security.SpoSecurityContext! context, Frelis.SPO.Security.SpoOperations operation, System.Type! entityType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Frelis.SPO.Security.ISpoSecurity.CreateContext(Frelis.SPO.Security.SpoExternalIdentity! identity, System.Guid? companyId, System.Collections.Generic.IEnumerable<System.Guid>? activeCompanyIds = null) -> Frelis.SPO.Security.SpoSecurityContext!
+Frelis.SPO.Security.SpoSecurityOptions.UseContextItems(System.Action<Frelis.SPO.Security.SpoSecurityContext!, Frelis.SPO.Security.SpoSecurityContextItems!>! configure) -> Frelis.SPO.Security.SpoSecurityOptions!
+Frelis.SPO.Security.SpoSecurityContextItems
+Frelis.SPO.Security.SpoSecurityContextItems.SetItem<T>(string! key, T value) -> void
+const Frelis.SPO.Security.SpoSecurityException.ContextItemInvalid = "SPO1394" -> string!
+const Frelis.SPO.Security.SpoSecurityException.ContextItemLimit = "SPO1395" -> string!
 Frelis.SPO.Security.SpoPasswordPolicy
 Frelis.SPO.Security.SpoPasswordPolicy.CheckPolicy(string! password) -> bool
 Frelis.SPO.Security.SpoPasswordPolicy.GeneratePassword(int? length = null) -> string!

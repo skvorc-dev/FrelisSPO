@@ -239,6 +239,7 @@ public abstract class LegacyLinkShapeTests(ProviderFixture fixture) : Conformanc
     [ConformanceTheory]
     [InlineData("int NULL")]
     [InlineData("int NOT NULL DEFAULT 0")]
+    [EnglishMessages]
     public void CheckOnlyNamesAnExtendedLinkTableAndSuggestsMappingALinkClass(string column)
     {
         var builder = new SpoModelBuilder().AddModule<ManyToManyModule>();

@@ -1201,6 +1201,12 @@
   <data name="SPO0201_Message" xml:space="preserve">
     <value>'{0}.{1}' requires export exclusion ([SpoExportExclude], or [SpoGdpr(ExportExclude = true)] on a class outside an inheritance hierarchy) and [SpoAuditExclude] or [SpoSecretFieldExemption] with a non-empty reason</value>
   </data>
+  <data name="SPO0202_Title" xml:space="preserve">
+    <value>Foreign-key suppression requires a stored reference</value>
+  </data>
+  <data name="SPO0202_Message" xml:space="preserve">
+    <value>The association end '{0}.{1}' must be a stored reference to set ForeignKey = false.</value>
+  </data>
   <data name="ReplaceFieldNumber" xml:space="preserve">
     <value>Use [SpoField({0})].</value>
   </data>

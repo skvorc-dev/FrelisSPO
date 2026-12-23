@@ -18,6 +18,9 @@
     <PackageProjectUrl>https://github.com/skvorc-dev/FrelisSPO</PackageProjectUrl>
     <RepositoryUrl>https://github.com/skvorc-dev/FrelisSPO</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
     <!-- The package icon; the middle-tier packages set their own (branding/BRAND.md). -->

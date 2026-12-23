@@ -8,8 +8,7 @@ namespace Frelis.SPO.Security.AspNetCore;
 /// on the request's <see cref="SpoScopeOverride"/> before any ObjectSpace is created (D-89, D-149, card P1.F14.13).
 /// </summary>
 /// <remarks>
-/// Fail closed: if the configured mapper returns <see langword="null"/>, or <see cref="ISpoSecurity.CreateContext"/> /
-/// <see cref="SpoSecurityContext.WithCompany"/> / <see cref="SpoSecurityContext.WithActiveCompanies"/> refuses the identity
+/// Fail closed: if the configured mapper returns <see langword="null"/>, or the security service refuses the identity or scope
 /// (<see cref="SpoSecurityException"/>), the middleware ends the request with 403 Forbidden and never invokes the next delegate.
 /// <para>Built-in mode (<see cref="SpoAuthenticationOptions.BuiltInIdentity"/>) calls <see cref="ISpoSecurity.CreateContextAsync"/> on every request.
 /// No usable identity, or a user, tenant or stamp the service refuses (<see cref="SpoSecurityException"/>,
@@ -47,14 +46,11 @@ internal sealed class SpoAuthenticationMiddleware(RequestDelegate next, SpoAuthe
         SpoSecurityContext sealedContext;
         try
         {
-            sealedContext = security.CreateContext(identity);
             var company = options.CompanySelector is { } selectCompany
                 ? selectCompany(httpContext)
                 : (identity.AllowedCompanyIds is { Count: 1 } single ? single.First() : (Guid?)null);
-            if (company is { } currentCompany)
-                sealedContext = sealedContext.WithCompany(currentCompany);
-            if (options.ActiveCompaniesSelector?.Invoke(httpContext) is { Count: > 0 } activeCompanies)
-                sealedContext = sealedContext.WithActiveCompanies(activeCompanies);
+            var active = options.ActiveCompaniesSelector?.Invoke(httpContext);
+            sealedContext = security.CreateContext(identity, company, active is { Count: > 0 } ? active : null);
         }
         catch (SpoSecurityException)
         {

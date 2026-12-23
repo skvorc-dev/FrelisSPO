@@ -24,6 +24,8 @@ internal partial class SpoOperationGrant : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         if (!OperationNames.IsValid(Operation))
             save.Reject(SpoSecurityException.OperationNameInvalid, SecurityMessages.OperationGrantNameInvalid, nameof(Operation));
         if (!save.IsNew)
@@ -36,6 +38,8 @@ internal partial class SpoOperationGrant : SPOBaseObject
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         if (!OperationNames.IsValid(Operation))
             save.Reject(SpoSecurityException.OperationNameInvalid, SecurityMessages.OperationGrantNameInvalid, nameof(Operation));
         if (!save.IsNew)
@@ -48,12 +52,14 @@ internal partial class SpoOperationGrant : SPOBaseObject
     protected override void OnSavingServer(SpoSavingContext save) => SecurityDataRules.OnSaving(save, this);
 
     /// <inheritdoc />
-    protected override ValueTask OnSavingServerAsync(SpoSavingContext save) => SecurityDataRules.OnSavingAsync(save, this);
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save) => await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
 
     /// <inheritdoc />
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         delete.Space.Load(this, e => e.Role);
         RuleRows.CheckOwnerDelete(delete, Role);
         SecurityVersions.Raise(delete.Space, delete.ExecutionContext);
@@ -64,6 +70,8 @@ internal partial class SpoOperationGrant : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         await delete.Space.LoadAsync(this, e => e.Role, delete.CancellationToken).ConfigureAwait(false);
         RuleRows.CheckOwnerDelete(delete, Role);
         await SecurityVersions.RaiseAsync(delete.Space, delete.ExecutionContext, delete.CancellationToken).ConfigureAwait(false);

@@ -15,7 +15,8 @@ namespace Frelis.SPO.MiddleTier.Operations;
 /// The errors an operation's ObjectSpace raises that travel to the client by their code (D-164, cards P1.F26.8 and 9): the field-access error with the
 /// entity id and field number, an unsupported query, a refused change-set field with its index, a denied write, and the commit's failures: the
 /// concurrency conflict and the lost row, a hook's rejection (the first rejection's entity id and field number), a lock timeout, deadlock or lock
-/// conflict, and a constraint violation (its code and entity id). Card P1.F26.19 adds, by their code only: a value the database cannot take
+/// conflict, and a constraint violation (its code and entity id). A rejection also carries, as its reason, the hook's code when it is one of the
+/// security package's listed codes (<see cref="SpoWireErrorReader.IsSentRejectionCode"/>). Card P1.F26.19 adds, by their code only: a value the database cannot take
 /// (<see cref="SpoValueException"/>, 400), an inconsistent hierarchy reference (SPO1191, code only, and only for a class the caller may read, else the reference loads empty), a transient database failure
 /// (503), a company that is not owned or not active (403), a context the ObjectSpace refuses (SPO1144 to SPO1147, 403) and an answer past its row
 /// budget (SPO1210 for <c>MaxPageSize</c>). Card P1.F26.24b adds the server's uncertain commit (SPO1014, 500), which the client settles with outcome. Card P1.F26.20 adds a delete blocked by referrers (SPO1110) and
@@ -27,8 +28,11 @@ namespace Frelis.SPO.MiddleTier.Operations;
 /// entity id and field number of a column the server refuses by the local translator's rule (an aggregate over a column that does not compare in
 /// SQL). Card P1.F26.24b adds a denial's class, write and reason code, the field numbers of a constraint violation's columns, the exposed referring
 /// classes of SPO1110 (with the keys of a class exposed for read), the column of a refused filter comparison, and the change-set entry of a commit
-/// failure that names a row the caller sent (<see cref="RemoteEntryFailure"/>). An entity id travels only for an exposed class. Any other exception is
-/// the pipeline's generic failure (SPO1225).
+/// failure that names a row the caller sent (<see cref="RemoteEntryFailure"/>). A write on a restricted or erased data subject's row (SPO1482,
+/// SPO1481, 403) adds the written and data-subject classes, the write or the field. By their code only: erased file content (SPO1422, 404), the commit's
+/// file and personal-subject refusals (SPO1335, SPO1601, SPO1602, SPO1616, 422), an expired sealed context (SPO1311, 401) and a refused change of
+/// security data (SPO1306, SPO1307, 403). An entity id travels only for an exposed class. Any other
+/// exception is the pipeline's generic failure (SPO1225).
 /// </summary>
 internal static class ReadErrors
 {
@@ -65,6 +69,9 @@ internal static class ReadErrors
                 return new RemoteError(StatusCodes.Status400BadRequest, new SpoWireError { Code = QueryNotSupported, Entity = column, Field = field });
             case SpoQueryNotSupportedException:
                 return RemoteError.Of(StatusCodes.Status400BadRequest, QueryNotSupported);
+            // A protected file whose key was destroyed: the code only, for the file is the one the caller asked for.
+            case SpoContentErasedException erasedContent:
+                return RemoteError.Of(StatusCodes.Status404NotFound, erasedContent.Code);
             // Card P1.F5d.10: why content could not be given, by its code; the store's name stays on the server.
             case SpoFileStoreException { Code: SpoFileStoreException.ContentNotStored } absent:
                 return RemoteError.Of(StatusCodes.Status404NotFound, absent.Code);
@@ -80,6 +87,13 @@ internal static class ReadErrors
                 return new RemoteError(StatusCodes.Status422UnprocessableEntity, new SpoWireError { Code = rejected.Code, Reason = rejected.Reason.ToString() });
             case SpoFilterSyntaxException:
                 return RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.Malformed);
+            // The security package's codes by number (SpoSecurityException, SpoSecurityContextExpiredException), and these only: the sealed context expired
+            // during the request (401, as the built-in authentication answers it: sign in again), and a change of security data the caller may not make.
+            // Every other code of the package stays the generic failure.
+            case ISpoWireSecurityFailure { Code: "SPO1311" }:
+                return RemoteError.Of(StatusCodes.Status401Unauthorized, "SPO1311");
+            case ISpoWireSecurityFailure { Code: "SPO1306" or "SPO1307" } security:
+                return RemoteError.Of(StatusCodes.Status403Forbidden, security.Code);
             // Card P1.F26.24b: a denial names the class (an exposed one), the write and the reason code, as locally. A reason code is a stable
             // code by contract (SpoGateResult), never a value; a reference to a hidden row and to a missing one share theirs.
             case SpoAccessDeniedException denial:
@@ -90,9 +104,40 @@ internal static class ReadErrors
                     Operation = (int)denial.Operation,
                     Reason = denial.ReasonCode,
                 });
+            // A write on a restricted or erased person's row (D-94) is a refusal, as a denial: the class written and the data-subject class (each only
+            // when exposed), the write or the personal field. Never the subject's key or the message.
+            case SpoSubjectRestrictedException restricted:
+                return new RemoteError(StatusCodes.Status403Forbidden, new SpoWireError
+                {
+                    Code = SpoSubjectRestrictedException.ErrorCode,
+                    Entity = Exposed(definition, restricted.Entity, allowlist)?.Id.Value,
+                    SubjectEntity = Exposed(definition, restricted.SubjectEntity, allowlist)?.Id.Value,
+                    Operation = (int)restricted.Operation,
+                });
+            case SpoSubjectErasedException erased:
+                var erasedEntity = Exposed(definition, erased.Entity, allowlist);
+                var erasedField = FieldNumber(erasedEntity, erased.Field);
+                return new RemoteError(StatusCodes.Status403Forbidden, new SpoWireError
+                {
+                    Code = SpoSubjectErasedException.ErrorCode,
+                    Entity = erasedEntity?.Id.Value,
+                    SubjectEntity = Exposed(definition, erased.SubjectEntity, allowlist)?.Id.Value,
+                    Field = erasedField,
+                    // A protected file is named by its association, which has no field number.
+                    Association = erasedField is null && erasedEntity?.Associations.Any(a => string.Equals(a.Name, erased.Field, StringComparison.Ordinal)) == true
+                        ? erased.Field : null,
+                });
             // Card P1.F26.9: the commit's failures. Each rolled the transaction back, so no marker is left; only the code and the entity id travel.
             case SpoConcurrencyException conflict:
                 return new RemoteError(StatusCodes.Status409Conflict, new SpoWireError { Code = SpoConcurrencyException.ErrorCode, Entity = Exposed(definition, conflict.Entity, allowlist)?.Id.Value });
+            // What a commit's file guards and the personal-data check refuse of the caller's own change set, found on the server only: the code alone,
+            // never a class, field or key.
+            case SpoObjectSpaceException
+            {
+                Code: SpoObjectSpaceException.FileAlreadyOwned or SpoObjectSpaceException.FileWithoutOwner or SpoObjectSpaceException.FileWithoutContent
+                    or SpoObjectSpaceException.SubjectMissing,
+            } refusedContent:
+                return RemoteError.Of(StatusCodes.Status422UnprocessableEntity, refusedContent.Code);
             // Card P1.F26.47: an audit reason or correlation id the server's ObjectSpace refused, by its code only, never the text.
             case SpoObjectSpaceException { Code: SpoObjectSpaceException.AuditTextInvalid }:
                 return RemoteError.Of(StatusCodes.Status400BadRequest, SpoObjectSpaceException.AuditTextInvalid);
@@ -136,7 +181,14 @@ internal static class ReadErrors
                 var first = rejected.Rejections[0];
                 var rejectedEntity = Exposed(definition, first.EntityName, allowlist);
                 var rejectedField = FieldNumber(rejectedEntity, first.PropertyName);
-                return new RemoteError(StatusCodes.Status422UnprocessableEntity, new SpoWireError { Code = SpoCommitRejectedException.ErrorCode, Entity = rejectedEntity?.Id.Value, Field = rejectedField });
+                // Of the hook's code only a listed one travels, and never its message: an application may have put a value into either.
+                return new RemoteError(StatusCodes.Status422UnprocessableEntity, new SpoWireError
+                {
+                    Code = SpoCommitRejectedException.ErrorCode,
+                    Entity = rejectedEntity?.Id.Value,
+                    Field = rejectedField,
+                    Reason = SpoWireErrorReader.IsSentRejectionCode(first.Code) ? first.Code : null,
+                });
             case SpoTransientLockException locked:
                 return RemoteError.Of(StatusCodes.Status409Conflict, locked.Code);
             case SpoLockConflictException:
@@ -232,12 +284,17 @@ internal static class ReadErrors
         return fields;
     }
 
-    // The class and field number of a value error's column: the first exposed class that stores a value in it (the class that owns the table
+    // The class and field number of a value error's column: the class the error is about, where it names one the caller may read (card
+    // P1.F26.42: classes of a hierarchy share a table), else the first exposed class that stores a value in it (the class that owns the table
     // first). Never the names, never the value; nothing when the column is no field of an exposed class (a system table, a counter, a link table).
     private static (Guid? Entity, int? Field) Located(SpoValueException value, RemoteAllowlist? allowlist, Func<SpoModel?>? model)
     {
         if (allowlist is null || value.Table.Length == 0 || value.Column.Length == 0 || model?.Invoke() is not { } served)
             return (null, null);
+        if (value.Entity is { } named)
+            foreach (var (info, field) in served.StoredColumnOwners(value.Table, value.Column))
+                if (string.Equals(info.Metadata.ClrName, named, StringComparison.Ordinal) && allowlist.Allows(info.Metadata.Id.Value, SpoRemoteAccess.Read))
+                    return (info.Metadata.Id.Value, field);
         foreach (var (info, field) in served.StoredColumnOwners(value.Table, value.Column))
             if (allowlist.Exposes(info.Metadata.Id.Value))
                 return (info.Metadata.Id.Value, field);

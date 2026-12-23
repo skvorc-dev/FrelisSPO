@@ -27,6 +27,12 @@ internal partial class SpoSecurityVersion : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (SecurityDataRules.Admits(save, this))
+            CheckRow(save);
+    }
+
+    private void CheckRow(SpoSavingContext save)
+    {
         RoleRules.CheckTenantRow(save, Tenant, nameof(Tenant));
         if (save.IsNew)
         {
@@ -37,18 +43,28 @@ internal partial class SpoSecurityVersion : SPOBaseObject
             save.Reject(SpoSecurityException.SecurityVersionInvalid, Resources.SecurityMessages.SecurityVersionInvalid, nameof(Counter));
     }
 
+    /// <inheritdoc />
+    protected override async ValueTask OnSavingAsync(SpoSavingContext save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            CheckRow(save);
+    }
+
     /// <summary>Asks the commit for the row lock; the checks that need the lock are in the hooks of the rows that raise the version. Changing the row directly is security data too.</summary>
     /// <inheritdoc />
     [SpoHook(SpoHookSide.Server, Lock = SpoLockMode.Exclusive)]
     protected override void OnSavingServer(SpoSavingContext save) => SecurityDataRules.OnSaving(save, this);
 
     /// <inheritdoc />
-    protected override ValueTask OnSavingServerAsync(SpoSavingContext save) => SecurityDataRules.OnSavingAsync(save, this);
+    protected override async ValueTask OnSavingServerAsync(SpoSavingContext save) => await SecurityDataRules.OnSavingAsync(save, this).ConfigureAwait(false);
 
     /// <inheritdoc />
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         delete.Reject(SpoSecurityException.SecurityVersionInvalid, Resources.SecurityMessages.SecurityVersionInvalid);
         SecurityDataRules.OnDeleting(delete, this);
     }
@@ -57,6 +73,8 @@ internal partial class SpoSecurityVersion : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         delete.Reject(SpoSecurityException.SecurityVersionInvalid, Resources.SecurityMessages.SecurityVersionInvalid);
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
     }

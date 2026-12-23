@@ -31,6 +31,8 @@ internal partial class SpoRoleImplies : SPOBaseObject
     protected override void OnSaving(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         if (!save.IsNew)
         {
             save.Space.Load(this, e => e.Role);
@@ -44,6 +46,8 @@ internal partial class SpoRoleImplies : SPOBaseObject
     protected override async ValueTask OnSavingAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         if (!save.IsNew)
         {
             await save.Space.LoadAsync(this, e => e.Role, save.CancellationToken).ConfigureAwait(false);
@@ -57,6 +61,8 @@ internal partial class SpoRoleImplies : SPOBaseObject
     protected override void OnSavingServer(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!SecurityDataRules.Admits(save, this))
+            return;
         // The version row is locked by now (SpoSecurityVersion asks for it), so this read sees every edge a concurrent commit wrote.
         // Card P1.F14.6b: read without the context's own filters, like every read the package judges a context by.
         RoleGraph graph;
@@ -71,6 +77,8 @@ internal partial class SpoRoleImplies : SPOBaseObject
     protected override async ValueTask OnSavingServerAsync(SpoSavingContext save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (!await SecurityDataRules.AdmitsAsync(save, this).ConfigureAwait(false))
+            return;
         RoleGraph graph;
         using (PackageReads.Elevate(save.Space))
             graph = RoleGraph.Overlay(await RoleGraph.LoadAsync(save.Space, save.CancellationToken).ConfigureAwait(false), save.Space);
@@ -89,6 +97,8 @@ internal partial class SpoRoleImplies : SPOBaseObject
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         delete.Space.Load(this, e => e.Role);
         delete.Space.Load(this, e => e.ImpliedRole);
         RoleRules.CheckEdgeDelete(delete, this);
@@ -100,6 +110,8 @@ internal partial class SpoRoleImplies : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         await delete.Space.LoadAsync(this, e => e.Role, delete.CancellationToken).ConfigureAwait(false);
         await delete.Space.LoadAsync(this, e => e.ImpliedRole, delete.CancellationToken).ConfigureAwait(false);
         await RoleRules.CheckEdgeDeleteAsync(delete, this).ConfigureAwait(false);

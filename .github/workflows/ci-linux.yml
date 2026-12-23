@@ -16,3 +16,41 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       os: ubuntu-latest
+  # The suites that need no database server, once more under a language with a decimal comma and dd.MM.yyyy dates and a
+  # zone with a half-hour offset and daylight saving time. Not a required check.
+  culture:
+    name: Culture and time zone
+    if: github.repository == 'skvorc-dev/FrelisSPO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUITES: Unit Generators Hosting Tooling MiddleTier MiddleTier.Client SQLite Documentation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore FrankenSPO.slnx
+      - name: Build
+        shell: bash
+        run: |
+          for suite in $SUITES; do
+            dotnet build "tests/Frelis.SPO.Tests.$suite" --configuration Release --no-restore
+          done
+      - name: Test under hr-HR in America/St_Johns
+        shell: bash
+        env:
+          LC_ALL: hr_HR.UTF-8
+          TZ: America/St_Johns
+          DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "0"
+          SPO_CULTURE_PROOF: ${{ runner.temp }}/culture-proof.txt
+        run: |
+          rm -f "$SPO_CULTURE_PROOF"
+          failed=0
+          for suite in $SUITES; do
+            dotnet test "tests/Frelis.SPO.Tests.$suite" --configuration Release --no-build || failed=1
+          done
+          # Written by a unit test from inside its test process: the leg fails if the settings did not arrive there.
+          echo 'culture=hr-HR decimal=1,5 zone=America/St_Johns offsets=-210/-150' | diff - "$SPO_CULTURE_PROOF"
+          exit "$failed"

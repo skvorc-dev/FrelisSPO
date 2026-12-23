@@ -168,6 +168,8 @@ internal static class StreamSnapshotCodec
             WriteNumbers(writer, "fields", key.Fields);
             writer.WriteString("references", Key(key.References));
             WriteNumbers(writer, "referencedFields", key.ReferencedFields);
+            if (!key.GenerateConstraint)
+                writer.WriteBoolean("generateConstraint", false);
             writer.WriteEndObject();
         }
         writer.WriteEndArray();
@@ -394,11 +396,17 @@ internal static class StreamSnapshotCodec
 
     private static ForeignKeySnapshot ReadForeignKey(JsonElement element)
     {
-        var key = Object(element, "fields", "references", "referencedFields");
+        var key = Object(element, "fields", "references", "referencedFields", "?generateConstraint");
+        var suppress = key.TryGetValue("generateConstraint", out var generateConstraint);
+        if (suppress && generateConstraint.ValueKind != JsonValueKind.False)
+            throw new InvalidDataException("A suppressed foreign key must declare generateConstraint as false.");
         return new ForeignKeySnapshot(
             Array(key["fields"]).Select(Int).ToArray(),
             Guid.ParseExact(String(key["references"]), "D"),
-            Array(key["referencedFields"]).Select(Int).ToArray());
+            Array(key["referencedFields"]).Select(Int).ToArray())
+        {
+            GenerateConstraint = !suppress,
+        };
     }
 
     // The canonical text of an ID: lower-case, hyphenated.

@@ -38,3 +38,6 @@ public sealed class RemoteProviderErrorTests(SqliteRemoteFixture fixture) : glob
 
 // The link write audit uses the actual company of the pair, also on the remote commit route.
 public sealed class CompanyLinkAuditTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.CompanyLinkAuditTests(fixture), IClassFixture<SqliteRemoteFixture>;
+
+// What a delete blocked by referrers tells a remote client (card DOCS.PROOF3).
+public sealed class RemoteReferrerDisclosureTests(SqliteRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteReferrerDisclosureTests(fixture), IClassFixture<SqliteRemoteFixture>;

@@ -85,7 +85,7 @@ var context = security.CreateContext(new SpoExternalIdentity
     AllowedCompanyIds = [companyA, companyB],
     // Optional: per-company roles instead of applying Roles to every allowed company.
     // CompanyRoles = new Dictionary<Guid, IReadOnlyCollection<string>> { [companyA] = ["Sales.Manager"], [companyB] = ["Sales.Clerk"] },
-}).WithCompany(companyA);
+}, companyA);
 ```
 
 - **No user table**: `spo_user`, `spo_user_role`, and `spo_user_company` are not added to the model. Actor audit columns (`CreatedBy`,
@@ -176,6 +176,39 @@ With `UseSecurity` enabled on a model, every non-system ObjectSpace requires a `
 Passing `SpoExecutionContext.Create(...)`, a context sealed for a different model, or no context fails closed with
 `SpoExecutionContextException` (`SPO1295`) before any database connection is opened.
 
+### Local application items
+
+`SpoSecurityOptions.UseContextItems` lets the application supply items when its local security service issues a context.
+The synchronous callback runs once per issuance after the identity and initial company selection are validated.
+
+```csharp
+builder.UseSecurity(o =>
+{
+    o.ExternalIdentity();
+    o.UseContextItems((context, items) =>
+    {
+        if (context.CurrentCompanyId is { } company)
+            items.SetItem("app.company", company);
+    });
+});
+
+// The host has verified this identity, for example from a token.
+var identity = new SpoExternalIdentity { UserId = "user-42", Roles = ["Sales.Clerk"] };
+var context = security.CreateContext(identity, companyA, [companyB]);
+if (context.TryGetItem<Guid>("app.company", out var selectedCompany))
+    Console.WriteLine(selectedCompany);
+```
+
+Use the company-selection overload of `CreateContext` or the company arguments of `CreateContextAsync` when an item depends on the scope.
+`WithCompany` and `WithActiveCompanies` drop application items without running the hook again. The middle tier uses its
+[own request hook](middle-tier.md#application-items-on-the-context).
+
+Keys are ordinal and case-sensitive, at most 128 characters, and the `spo.` prefix is reserved in every case.
+Items accept the [shared middle-tier types](middle-tier.md#application-items-on-the-context).
+Sets are frozen when set. Read them as `IReadOnlySet<T>` in both local and remote hooks.
+The context accepts up to 64 items and 64 KiB of item JSON. An invalid key or value throws `SpoSecurityException` (`SPO1394`).
+Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
+
 ---
 
 ## Roles, rules, protected fields and named operations
@@ -230,6 +263,9 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
   the original and new values of `Role`, `ImpliedRole`, and company so a row cannot be moved into or out of a company without rights on both
   sides (`SPO1306`, `SPO1307`). Only an administrative role may grant/revoke administrative roles or modify administrative users and
   protected fields.
+- **The right comes first**: without it, a change of security data is rejected with `SPO1306` before any check that reads or compares
+  stored data, so the codes about stored roles and rows (`SPO1301`–`SPO1304`, `SPO1310`, `SPO1346`, `SPO1347`) are answered only to a
+  caller who holds the right, and to a system ObjectSpace.
 - **Revocation invariants**: `SpoUserRole.User` and `SpoUserCompany.User` are immutable after insert (`SPO1346`); caller-supplied
   `SecurityStamp` edits never suppress automatic stamp rotation; `SpoSecurityVersion.Counter` only grows and its row cannot be deleted
   (`SPO1347`); deleting a role or assignment rotates the affected user's stamp.

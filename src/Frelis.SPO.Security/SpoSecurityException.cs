@@ -7,7 +7,7 @@ namespace Frelis.SPO.Security;
 /// Experimental (D-64). Thrown by <c>UseSecurity</c> while the model is being built, so a model that would be unsafe is never defined: it
 /// fails closed. The message names the option, never a value.
 /// </remarks>
-public sealed class SpoSecurityException : Exception
+public sealed class SpoSecurityException : Exception, Frelis.SPO.Core.Model.ISpoWireSecurityFailure
 {
     /// <summary><c>ExternalIdentity()</c> together with an option that only built-in users have, such as <c>UserType&lt;T&gt;()</c>.</summary>
     public const string ExternalIdentityWithBuiltInOption = "SPO1291";
@@ -147,6 +147,16 @@ public sealed class SpoSecurityException : Exception
     internal static SpoSecurityException PolicyDenied() => new(PasswordRequirementsNotMet, SecurityMessages.PasswordRequirementsNotMet);
 
     internal static SpoSecurityException PasswordBusy() => new(PasswordServiceBusy, SecurityMessages.PasswordServiceBusy);
+
+    /// <summary>A local security context item has an invalid key or value (card P1.F26.46).</summary>
+    public const string ContextItemInvalid = "SPO1394";
+
+    /// <summary>Local security context items are past the count or byte limit (card P1.F26.46).</summary>
+    public const string ContextItemLimit = "SPO1395";
+
+    internal static SpoSecurityException InvalidContextItem() => new(ContextItemInvalid, SecurityMessages.ContextItemInvalid);
+
+    internal static SpoSecurityException ContextItemsOverLimit() => new(ContextItemLimit, SecurityMessages.ContextItemLimit);
 
     private SpoSecurityException(string code, string message)
         : base(message)

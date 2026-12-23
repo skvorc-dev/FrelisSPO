@@ -1,3 +1,4 @@
+using System.Globalization;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
@@ -192,6 +193,28 @@ public sealed class SpoDataLayersTests
 
         Assert.Equal(SpoModelException.SystemObjectSpaceNotAllowed, Assert.Throws<SpoModelException>(() => factory.CreateSystemObjectSpace("nightly")).Code);
         Assert.Equal(SpoModelException.SystemObjectSpaceNotAllowed, Assert.Throws<SpoModelException>(() => factory.CreateSystemObjectSpace("nightly", default(SpoTenantScope))).Code);
+    }
+
+    [Fact]
+    public void TheCreationSinkReadsTheSameDefaultLayerNameInEveryLanguage()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = new CultureInfo("hr");
+            var sink = new RecordingSink();
+            using var factory = SpoDataLayers.Create(d => d
+                .Default(Customers(), new NeverOpenedProvider(), Cs, o => o.UseSystemObjectSpaceSink(sink).AllowSystemObjectSpace = true));
+            using (factory.CreateSystemObjectSpace("export"))
+            {
+            }
+
+            Assert.Equal("(default)", Assert.Single(sink.Seen).DataLayer);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]

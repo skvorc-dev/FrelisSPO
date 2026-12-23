@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Xunit;
 namespace Frelis.SPO.Tests.Generators;
@@ -65,7 +66,7 @@ public sealed class DiagnosticTests
     [InlineData(-3)]
     public void FieldNumberThatIsNotPositiveIsReported(int number)
     {
-        var run = Run($"[SpoEntity(\"{Id1}\")] public partial class C : Frelis.SPO.Abstractions.Entities.SPOBaseObject {{ [SpoField({number})] public int X {{ get; set; }} }}");
+        var run = Run($"[SpoEntity(\"{Id1}\")] public partial class C : Frelis.SPO.Abstractions.Entities.SPOBaseObject {{ [SpoField({number.ToString(CultureInfo.InvariantCulture)})] public int X {{ get; set; }} }}");
         Assert.Equal(["SPO0004"], run.GeneratorDiagnosticIds);
         Assert.Empty(run.GeneratedTrees);
     }
@@ -207,7 +208,7 @@ public sealed class DiagnosticTests
     [InlineData(2000000)]
     public void FieldNumberFromOneMillionUpIsReserved(int number)
     {
-        var run = Run($"[SpoEntity(\"{Id1}\")] public partial class C : Frelis.SPO.Abstractions.Entities.SPOBaseObject {{ [SpoField({number})] public int X {{ get; set; }} }}");
+        var run = Run($"[SpoEntity(\"{Id1}\")] public partial class C : Frelis.SPO.Abstractions.Entities.SPOBaseObject {{ [SpoField({number.ToString(CultureInfo.InvariantCulture)})] public int X {{ get; set; }} }}");
         Assert.Equal(["SPO0011"], run.GeneratorDiagnosticIds);
         Assert.Empty(run.GeneratedTrees);
     }

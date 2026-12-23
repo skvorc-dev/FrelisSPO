@@ -1,0 +1,40 @@
+<Project>
+  <PropertyGroup Condition="'$(IsPackable)' == 'true' or '$(MSBuildProjectName)' == 'Frelis.SPO.Generators' or '$(MSBuildProjectName)' == 'Frelis.SPO.CodeFixes'">
+    <ContinuousIntegrationBuild Condition="'$(ContinuousIntegrationBuild)' == '' and '$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+    <!-- Roslyn evaluates its path-mapping default before the project packability is available here. -->
+    <DeterministicSourcePaths Condition="'$(DeterministicSourcePaths)' == '' and '$(Deterministic)' == 'true' and '$(ContinuousIntegrationBuild)' == 'true'">true</DeterministicSourcePaths>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <IncludeSymbols Condition="'$(IncludeSymbols)' == '' and '$(IncludeBuildOutput)' != 'false' and '$(PackAsTool)' != 'true'">true</IncludeSymbols>
+    <SymbolPackageFormat Condition="'$(SymbolPackageFormat)' == ''">snupkg</SymbolPackageFormat>
+    <EnablePackageValidation Condition="'$(EnablePackageValidation)' == '' and '$(IncludeBuildOutput)' != 'false' and '$(PackAsTool)' != 'true'">true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <Target Name="UsePublishedSpoSourceLink" AfterTargets="SourceControlManagerPublishTranslatedUrls"
+          Condition="'$(RepositoryUrl)' != ''">
+    <ItemGroup>
+      <SourceRoot Update="@(SourceRoot)" RepositoryUrl="$(RepositoryUrl)"
+                  Condition="'%(SourceRoot.SourceControl)' == 'git' and '%(SourceRoot.NestedRoot)' == ''" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="UseStableSpoRepositoryMetadata" AfterTargets="_InitializeNuspecRepositoryInformationProperties">
+    <PropertyGroup>
+      <RepositoryBranch></RepositoryBranch>
+    </PropertyGroup>
+  </Target>
+
+  <!-- The pinned NuGet SDK writes randomized OPC metadata and wall-clock ZIP timestamps. -->
+  <Target Name="NormalizeSpoPackageArchives" AfterTargets="Pack" Condition="'$(IsPackable)' == 'true'">
+    <PropertyGroup>
+      <SpoPackagePython Condition="'$(SpoPackagePython)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">python</SpoPackagePython>
+      <SpoPackagePython Condition="'$(SpoPackagePython)' == ''">python3</SpoPackagePython>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SpoArchive Include="@(NuGetPackOutput)" Condition="'%(Extension)' == '.nupkg' or '%(Extension)' == '.snupkg'" />
+    </ItemGroup>
+    <Exec Condition="'@(_SpoArchive)' != ''"
+          Command="&quot;$(SpoPackagePython)&quot; &quot;$(MSBuildThisFileDirectory)scripts/normalize_package.py&quot; &quot;%(_SpoArchive.FullPath)&quot;" />
+  </Target>
+</Project>

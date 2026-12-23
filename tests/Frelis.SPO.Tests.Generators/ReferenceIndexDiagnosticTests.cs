@@ -44,6 +44,30 @@ public sealed class ReferenceIndexDiagnosticTests
     }
 
     [Theory]
+    [InlineData("", true)]
+    [InlineData(", ForeignKey = false", false)]
+    public void TheDefaultAndOptOutAreCarriedByTheStoredReference(string arguments, bool expected)
+    {
+        var run = GeneratorHarness.Run(Source(string.Empty, arguments));
+        Assert.Empty(run.GeneratorDiagnostics);
+        var reference = Assert.Single(Probe(run).Associations);
+        Assert.Equal(expected, reference.HasForeignKeyConstraint);
+        Assert.True(reference.HasIndex);
+    }
+
+    [Fact]
+    public void TheInverseCollectionCannotSuppressAConstraintItDoesNotDeclare()
+    {
+        var source = Source(string.Empty).Replace(
+            "[SpoAssociation(\"Partner-Contacts\")] public partial SpoCollection",
+            "[SpoAssociation(\"Partner-Contacts\", ForeignKey = false)] public partial SpoCollection",
+            StringComparison.Ordinal);
+
+        var diagnostic = Assert.Single(GeneratorHarness.Run(source).GeneratorDiagnostics);
+        Assert.Equal("SPO0202", diagnostic.Id);
+    }
+
+    [Theory]
     [InlineData("nameof(Contact.Partner)")]
     [InlineData("nameof(Contact.PartnerId)")]
     public void TheReferenceAndItsKeyViewAreTheSameMemberAndTheColumnIsTheReferencesField(string member)

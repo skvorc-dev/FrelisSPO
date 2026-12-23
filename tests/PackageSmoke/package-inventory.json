@@ -1,0 +1,168 @@
+{
+  "Frelis.SPO": {
+    "project": "src/Frelis.SPO/Frelis.SPO.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Frelis.SPO.Provider.SQLite"
+    ],
+    "framework_references": [],
+    "symbols": false
+  },
+  "Frelis.SPO.Abstractions": {
+    "project": "src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj",
+    "dependencies": [],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Abstractions.resources.dll"
+    ]
+  },
+  "Frelis.SPO.Conformance": {
+    "project": "tests/Frelis.SPO.Tests.Conformance/Frelis.SPO.Tests.Conformance.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "xunit"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "pending_integration": true,
+    "assembly": "Frelis.SPO.Tests.Conformance"
+  },
+  "Frelis.SPO.Core": {
+    "project": "src/Frelis.SPO.Core/Frelis.SPO.Core.csproj",
+    "dependencies": [
+      "Frelis.SPO.Abstractions"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Core.resources.dll",
+      "analyzers/dotnet/cs/{culture}/Frelis.SPO.Generators.resources.dll",
+      "analyzers/dotnet/cs/{culture}/Frelis.SPO.CodeFixes.resources.dll"
+    ],
+    "analyzers": [
+      "analyzers/dotnet/cs/Frelis.SPO.Generators.dll",
+      "analyzers/dotnet/cs/Frelis.SPO.CodeFixes.dll"
+    ]
+  },
+  "Frelis.SPO.Hosting": {
+    "project": "src/Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Microsoft.Extensions.Configuration.Abstractions",
+      "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "Microsoft.Extensions.Hosting.Abstractions",
+      "Microsoft.Extensions.Logging.Abstractions"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Hosting.resources.dll"
+    ]
+  },
+  "Frelis.SPO.MiddleTier": {
+    "project": "src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Frelis.SPO.Hosting"
+    ],
+    "framework_references": [
+      "Microsoft.AspNetCore.App"
+    ],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.MiddleTier.resources.dll"
+    ]
+  },
+  "Frelis.SPO.MiddleTier.Client": {
+    "project": "src/Frelis.SPO.MiddleTier.Client/Frelis.SPO.MiddleTier.Client.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Microsoft.Extensions.DependencyInjection.Abstractions"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.MiddleTier.Client.resources.dll"
+    ]
+  },
+  "Frelis.SPO.Provider.PostgreSQL": {
+    "project": "src/Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Npgsql"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Provider.PostgreSQL.resources.dll"
+    ]
+  },
+  "Frelis.SPO.Provider.SQLite": {
+    "project": "src/Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Microsoft.Data.Sqlite"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Provider.SQLite.resources.dll"
+    ]
+  },
+  "Frelis.SPO.Provider.SqlServer": {
+    "project": "src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj",
+    "dependencies": [
+      "Frelis.SPO.Core",
+      "Microsoft.Data.SqlClient"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Provider.SqlServer.resources.dll"
+    ]
+  },
+  "Frelis.SPO.Security": {
+    "project": "src/Frelis.SPO.Security/Frelis.SPO.Security.csproj",
+    "dependencies": [
+      "Fido2",
+      "Frelis.SPO.Core",
+      "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "NSec.Cryptography"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "resources": [
+      "lib/net10.0/{culture}/Frelis.SPO.Security.resources.dll"
+    ]
+  },
+  "Frelis.SPO.Security.AspNetCore": {
+    "project": "src/Frelis.SPO.Security.AspNetCore/Frelis.SPO.Security.AspNetCore.csproj",
+    "dependencies": [
+      "Frelis.SPO.Hosting",
+      "Frelis.SPO.Security"
+    ],
+    "framework_references": [
+      "Microsoft.AspNetCore.App"
+    ],
+    "symbols": true
+  },
+  "Frelis.SPO.Templates": {
+    "project": "templates/Frelis.SPO.Templates.csproj",
+    "dependencies": [],
+    "framework_references": [],
+    "symbols": false,
+    "pending_integration": true,
+    "package_type": "Template"
+  },
+  "Frelis.SPO.Tooling": {
+    "project": "src/Frelis.SPO.Tooling/Frelis.SPO.Tooling.csproj",
+    "dependencies": [
+      "Frelis.SPO.Provider.PostgreSQL",
+      "Frelis.SPO.Provider.SQLite"
+    ],
+    "framework_references": [],
+    "symbols": true,
+    "pending_integration": true
+  }
+}

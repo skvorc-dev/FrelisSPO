@@ -264,4 +264,12 @@
     <value>There are too many active passkey sign-in requests for this source or this tenant (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
+  <data name="ContextItemInvalid" xml:space="preserve">
+    <value>A local security context item has an invalid key or value (SPO1394).</value>
+    <comment>Error codes: SPO1394</comment>
+  </data>
+  <data name="ContextItemLimit" xml:space="preserve">
+    <value>Local security context items exceed the limit of 64 items or 64 KiB (SPO1395).</value>
+    <comment>Error codes: SPO1395</comment>
+  </data>
 </root>

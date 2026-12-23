@@ -25,7 +25,7 @@ public sealed class ValueTypeDiagnosticTests
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0087", diagnostic.Id);
-        Assert.Contains("readonly record struct", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("readonly record struct", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.DoesNotContain(run.GeneratedTrees, t => t.ToString().Contains("Holder", StringComparison.Ordinal));
     }
 
@@ -35,7 +35,7 @@ public sealed class ValueTypeDiagnosticTests
         var diagnostic = Assert.Single(Run("[SpoValueType] public readonly record struct V(string A);").GeneratorDiagnostics);
 
         Assert.Equal("SPO0087", diagnostic.Id);
-        Assert.Contains("no member with [SpoField]", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("no member with [SpoField]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class ValueTypeDiagnosticTests
         var diagnostic = Assert.Single(Run($"[SpoValueType] public readonly record struct V({members});").GeneratorDiagnostics);
 
         Assert.Equal("SPO0087", diagnostic.Id);
-        Assert.Contains("1 to 999", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("1 to 999", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ValueTypeDiagnosticTests
         var diagnostic = Assert.Single(Run("[SpoValueType] public sealed record V { [SpoField(1)] public string A { get; set; } = \"\"; }").GeneratorDiagnostics);
 
         Assert.Equal("SPO0087", diagnostic.Id);
-        Assert.Contains("init", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("init", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -76,7 +76,7 @@ public sealed class ValueTypeDiagnosticTests
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0088", diagnostic.Id);
-        Assert.Contains(reason, diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains(reason, diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class ValueTypeDiagnosticTests
 
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("SPO0089", diagnostic.Id);
-        Assert.Contains("'Value'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("'Value'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Fact]
