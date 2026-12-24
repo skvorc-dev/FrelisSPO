@@ -22,7 +22,11 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
 
     private sealed class Clock : TimeProvider
     {
-        private DateTimeOffset now = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        // Finer than a microsecond, as the system clock is: a database that keeps microseconds refuses such a value.
+        private DateTimeOffset now = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
+
+        /// <summary>The time as the sign-in rows keep it, in whole microseconds.</summary>
+        internal DateTime Stored => new(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
 
         public override DateTimeOffset GetUtcNow() => now;
 
@@ -232,7 +236,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         for (var attempt = 0; attempt < 5; attempt++)
             Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "MEMBER", "bad")).Status);
 
-        var deadline = clock.GetUtcNow().UtcDateTime.AddMinutes(15);
+        var deadline = clock.Stored.AddMinutes(15);
         Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
         Assert.Throws<SpoSecurityException>(() => setup.Security.CreateContext(new SpoExternalIdentity { UserId = "member" }));
         await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.CreateContextAsync(null, member.Id, member.Stamp));
@@ -256,7 +260,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         var stored = later.Query<SpoUserState>().Single();
         Assert.Null(stored.LockedUntilUtc);
         Assert.Equal(0, stored.FailedAttempts);
-        Assert.Equal(clock.GetUtcNow().UtcDateTime, stored.LastSignInUtc);
+        Assert.Equal(clock.Stored, stored.LastSignInUtc);
     }
 
     [ConformanceFact]
@@ -736,7 +740,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         using var setup = Create(clock);
         await FormUserAsync(setup);
         Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
-        var newer = clock.GetUtcNow().UtcDateTime.AddDays(1);
+        var newer = clock.Stored.AddDays(1);
         await using (var write = setup.Open())
         {
             write.Query<SpoUserState>().Single().LastSignInUtc = newer;
@@ -779,7 +783,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
 
         Assert.Equal(SpoSignInStatus.Succeeded, result.Status);
         await using var read = setup.Open();
-        Assert.Equal(clock.GetUtcNow().UtcDateTime, read.Query<SpoUserState>().Single(row => row.UserId == member.Id).LastSignInUtc);
+        Assert.Equal(clock.Stored, read.Query<SpoUserState>().Single(row => row.UserId == member.Id).LastSignInUtc);
     }
 
     [ConformanceFact]

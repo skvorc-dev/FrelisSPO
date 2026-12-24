@@ -60,6 +60,33 @@
       "lib/net10.0/{culture}/Frelis.SPO.Hosting.resources.dll"
     ]
   },
+  "Frelis.SPO.Mcp": {
+    "project": "src/Frelis.SPO.Mcp/Frelis.SPO.Mcp.csproj",
+    "dependencies": [],
+    "framework_references": [],
+    "symbols": false,
+    "package_type": "DotnetTool",
+    "tool": {
+      "command": "frelis-spo-mcp",
+      "entry_point": "Frelis.SPO.Mcp.dll",
+      "libraries": [
+        "Frelis.SPO.Abstractions",
+        "Frelis.SPO.Core",
+        "Frelis.SPO.Provider.SQLite",
+        "Microsoft.Data.Sqlite",
+        "Microsoft.Data.Sqlite.Core",
+        "SQLitePCLRaw.bundle_e_sqlite3",
+        "SQLitePCLRaw.core",
+        "SQLitePCLRaw.lib.e_sqlite3",
+        "SQLitePCLRaw.provider.e_sqlite3"
+      ]
+    },
+    "resources": [
+      "tools/net10.0/any/{culture}/Frelis.SPO.Abstractions.resources.dll",
+      "tools/net10.0/any/{culture}/Frelis.SPO.Core.resources.dll",
+      "tools/net10.0/any/{culture}/Frelis.SPO.Provider.SQLite.resources.dll"
+    ]
+  },
   "Frelis.SPO.MiddleTier": {
     "project": "src/Frelis.SPO.MiddleTier/Frelis.SPO.MiddleTier.csproj",
     "dependencies": [
@@ -114,6 +141,7 @@
     "project": "src/Frelis.SPO.Provider.SqlServer/Frelis.SPO.Provider.SqlServer.csproj",
     "dependencies": [
       "Frelis.SPO.Core",
+      "Microsoft.Bcl.Cryptography",
       "Microsoft.Data.SqlClient"
     ],
     "framework_references": [],

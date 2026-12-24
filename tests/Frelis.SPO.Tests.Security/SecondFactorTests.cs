@@ -24,7 +24,11 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
 
     private sealed class Clock : TimeProvider
     {
-        private DateTimeOffset now = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        // Finer than a microsecond, as the system clock is: a database that keeps microseconds refuses such a value.
+        private DateTimeOffset now = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
+
+        /// <summary>The time as the sign-in rows keep it, in whole microseconds.</summary>
+        internal DateTime Stored => new(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
 
         private int calls;
 
@@ -160,7 +164,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         var first = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.EnrollmentRequired);
         clock.Advance(TimeSpan.FromMinutes(2));
         var unconfirmed = await setup.Security.BeginRequiredTotpEnrollmentAsync(null, first);
-        var deadline = clock.GetUtcNow().UtcDateTime.AddMinutes(3);
+        var deadline = clock.Stored.AddMinutes(3);
         Assert.Equal(deadline, unconfirmed.ExpiresUtc);
         clock.Advance(TimeSpan.FromMinutes(2));
         var renewed = await setup.Security.BeginRequiredTotpEnrollmentAsync(null, unconfirmed.Pending);
@@ -518,7 +522,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         Assert.All(proofs, proof => Assert.Equal(SecondFactorService.Check.Accepted, proof.Status));
         Assert.Equal(proofs[0].RowId, proofs[1].RowId);
 
-        var now = clock.GetUtcNow().UtcDateTime;
+        var now = clock.Stored;
         async Task<SecondFactorService.Check> Consume(ISpoObjectSpace space, SecondFactorService.RecoveryProof proof) =>
             await space.ExecuteInTransactionAsync(async _ =>
             {

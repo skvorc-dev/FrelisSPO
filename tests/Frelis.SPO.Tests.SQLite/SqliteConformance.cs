@@ -74,6 +74,9 @@ public sealed class PerEntityBaseObjectTests(SqliteFixture fixture) : Conformanc
 
 public sealed class KeyValueTests(SqliteFixture fixture) : Conformance.KeyValueTests(fixture), IClassFixture<SqliteFixture>;
 
+/// <summary>Existing-column value parity on SQLite.</summary>
+public sealed class ExistingColumnParityTests(SqliteFixture fixture) : Conformance.ExistingColumnParityTests(fixture), IClassFixture<SqliteFixture>;
+
 public sealed class ExistingColumnTypeTests(SqliteFixture fixture) : Conformance.ExistingColumnTypeTests(fixture), IClassFixture<SqliteFixture>
 {
     [Fact]
@@ -217,6 +220,8 @@ public sealed class MigrationScaffoldTests(SqliteFixture fixture) : Conformance.
 public sealed class ScopedPipelineTests(SqliteFixture fixture) : Conformance.ScopedPipelineTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class IsolationMatrixTests(SqliteFixture fixture) : Conformance.Isolation.IsolationMatrixTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class BulkSetTargetTests(SqliteFixture fixture) : Conformance.BulkSetTargetTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class QueryOverflowTests(SqliteFixture fixture) : Conformance.QueryOverflowTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class BulkStatementTests(SqliteFixture fixture) : Conformance.BulkStatementTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class BulkGuardTests(SqliteFixture fixture) : Conformance.BulkGuardTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class BulkAuditTests(SqliteFixture fixture) : Conformance.BulkAuditTests(fixture), IClassFixture<SqliteFixture>;
@@ -237,6 +242,7 @@ public sealed class HierarchyDeclarationTests(SqliteFixture fixture) : Conforman
 public sealed class HierarchySchemaTests(SqliteFixture fixture) : Conformance.HierarchySchemaTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class HierarchyMigrationTests(SqliteFixture fixture) : Conformance.HierarchyMigrationTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class ValueTypeSchemaTests(SqliteFixture fixture) : Conformance.ValueTypeSchemaTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class ValueRoundTripTests(SqliteFixture fixture) : Conformance.ValueRoundTripTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class ValueTypeTests(SqliteFixture fixture) : Conformance.ValueTypeTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class ValueTypeHierarchyTests(SqliteFixture fixture) : Conformance.ValueTypeHierarchyTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class ValueTypeQueryTests(SqliteFixture fixture) : Conformance.ValueTypeQueryTests(fixture), IClassFixture<SqliteFixture>;
@@ -291,3 +297,15 @@ public sealed class ViewCheckOnlyTests(SqliteFixture fixture) : Conformance.View
 public sealed class CloneTests(SqliteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class DeclaredDefaultCheckTests(SqliteFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class MigrationDataTests(SqliteFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class TenantProofTests(SqliteFixture fixture) : Conformance.TenantProofTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class CompanyProofTests(SqliteFixture fixture) : Conformance.CompanyProofTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class PersonalDataProofTests(SqliteFixture fixture) : Conformance.PersonalDataProofTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class QueryResultParityTests(SqliteFixture fixture) : Conformance.QueryResultParityTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class BuiltInStreamTests(SqliteFixture fixture) : Conformance.BuiltInStreamTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class SuppressedReferenceMigrationTests(SqliteFixture fixture) : Conformance.SuppressedReferenceMigrationTests(fixture), IClassFixture<SqliteFixture>;

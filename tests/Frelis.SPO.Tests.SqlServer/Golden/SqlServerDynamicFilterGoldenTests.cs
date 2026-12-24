@@ -12,6 +12,10 @@ public sealed class SqlServerDynamicFilterGoldenTests
     private static readonly Frelis.SPO.Provider.SqlServer.SqlServerProvider Provider = new("Server=127.0.0.1,1;Connect Timeout=1");
 
     [Fact]
+    public void ScaledDecimalsChangeNoStatement() =>
+        Frelis.SPO.Tests.Conformance.ScaledDecimalSql.IsTheSameWithAndWithoutTheSetting(Provider);
+
+    [Fact]
     public void RegisteredFunctionsMatchTheGoldenFile() =>
         GoldenSql.VerifyText("query-registered-function", DynamicFilterGolden.RenderRegisteredFunction(Renderer, Dialect, Provider));
 

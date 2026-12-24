@@ -28,6 +28,7 @@ public sealed class BaseLevelKeyTests(SqlServerRemoteFixture fixture) : Conforma
 public sealed class BaseObjectSwitchTests(SqlServerRemoteFixture fixture) : Conformance.BaseObjectSwitchTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class BlockOutcomeTests(SqlServerRemoteFixture fixture) : Conformance.BlockOutcomeTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class BulkGuardTests(SqlServerRemoteFixture fixture) : Conformance.BulkGuardTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+public sealed class BulkSetTargetTests(SqlServerRemoteFixture fixture) : Conformance.BulkSetTargetTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class BulkStatementTests(SqlServerRemoteFixture fixture) : Conformance.BulkStatementTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class CancellationTests(SqlServerRemoteFixture fixture) : Conformance.CancellationTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class ChangeTrackingTests(SqlServerRemoteFixture fixture) : Conformance.ChangeTrackingTests(fixture), IClassFixture<SqlServerRemoteFixture>;
@@ -170,8 +171,10 @@ public sealed class TransactionTests(SqlServerRemoteFixture fixture) : Conforman
 public sealed class TypedRowPathTests(SqlServerRemoteFixture fixture) : Conformance.TypedRowPathTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class ValueTypeHierarchyTests(SqlServerRemoteFixture fixture) : Conformance.ValueTypeHierarchyTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class ValueTypeQueryTests(SqlServerRemoteFixture fixture) : Conformance.ValueTypeQueryTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+public sealed class ValueRoundTripTests(SqlServerRemoteFixture fixture) : Conformance.ValueRoundTripTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class ValueTypeTests(SqlServerRemoteFixture fixture) : Conformance.ValueTypeTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class WideEnumTests(SqlServerRemoteFixture fixture) : Conformance.WideEnumTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+public sealed class AuditRefusedWriteTests(SqlServerRemoteFixture fixture) : Conformance.AuditRefusedWriteTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 public sealed class WriteGateTests(SqlServerRemoteFixture fixture) : Conformance.WriteGateTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 
 // Card P1.F26.12b: the isolation matrix over the wire; its cells open their ObjectSpaces through the remote factory of the database.

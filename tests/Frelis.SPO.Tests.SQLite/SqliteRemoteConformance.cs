@@ -24,6 +24,9 @@ public sealed class BaseLevelKeyTests(SqliteRemoteFixture fixture) : Conformance
 public sealed class BaseObjectSwitchTests(SqliteRemoteFixture fixture) : Conformance.BaseObjectSwitchTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class BlockOutcomeTests(SqliteRemoteFixture fixture) : Conformance.BlockOutcomeTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class BulkGuardTests(SqliteRemoteFixture fixture) : Conformance.BulkGuardTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class BulkSetTargetTests(SqliteRemoteFixture fixture) : Conformance.BulkSetTargetTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class QueryOverflowTests(SqliteRemoteFixture fixture) : Conformance.QueryOverflowTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class QueryResultParityTests(SqliteRemoteFixture fixture) : Conformance.QueryResultParityTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class BulkStatementTests(SqliteRemoteFixture fixture) : Conformance.BulkStatementTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class CancellationTests(SqliteRemoteFixture fixture) : Conformance.CancellationTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class ChangeTrackingTests(SqliteRemoteFixture fixture) : Conformance.ChangeTrackingTests(fixture), IClassFixture<SqliteRemoteFixture>;
@@ -166,8 +169,10 @@ public sealed class TransactionTests(SqliteRemoteFixture fixture) : Conformance.
 public sealed class TypedRowPathTests(SqliteRemoteFixture fixture) : Conformance.TypedRowPathTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class ValueTypeHierarchyTests(SqliteRemoteFixture fixture) : Conformance.ValueTypeHierarchyTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class ValueTypeQueryTests(SqliteRemoteFixture fixture) : Conformance.ValueTypeQueryTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class ValueRoundTripTests(SqliteRemoteFixture fixture) : Conformance.ValueRoundTripTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class ValueTypeTests(SqliteRemoteFixture fixture) : Conformance.ValueTypeTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class WideEnumTests(SqliteRemoteFixture fixture) : Conformance.WideEnumTests(fixture), IClassFixture<SqliteRemoteFixture>;
+public sealed class AuditRefusedWriteTests(SqliteRemoteFixture fixture) : Conformance.AuditRefusedWriteTests(fixture), IClassFixture<SqliteRemoteFixture>;
 public sealed class WriteGateTests(SqliteRemoteFixture fixture) : Conformance.WriteGateTests(fixture), IClassFixture<SqliteRemoteFixture>;
 
 // Card P1.F26.12b: the isolation matrix over the wire; its cells open their ObjectSpaces through the remote factory of the database.

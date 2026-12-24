@@ -21,4 +21,16 @@ public sealed class SqliteWrapperCoverageTests
         var problems = WrapperCoverage.Problems(typeof(SqliteWrapperCoverageTests).Assembly, Exemptions);
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
+
+    // The packaged conformance suite asks for the same, but only a run against the packages would show a suite that was forgotten.
+    [Fact]
+    public void EveryConformanceSuiteDeclaresItsProviderCapabilities()
+    {
+        var problems = typeof(ConformanceTests).Assembly.GetTypes()
+            .Where(type => type.IsAbstract && type.IsSubclassOf(typeof(ConformanceTests)))
+            .Where(type => Record.Exception(() => ConformanceRequirements.ForSuite(type)) is not null)
+            .Select(type => $"{type.Name} has no entry in ConformanceRequirements.")
+            .ToList();
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
 }

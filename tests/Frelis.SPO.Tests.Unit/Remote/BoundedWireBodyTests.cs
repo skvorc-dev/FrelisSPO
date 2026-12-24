@@ -45,8 +45,13 @@ public sealed class BoundedWireBodyTests
             var read = base.Read(buffer);
             if (read != 0)
                 return read;
-            source.CancelAfter(TimeSpan.FromMilliseconds(20));
-            if (!stopped.Wait(TimeSpan.FromSeconds(3)))
+            // A thread of its own: a timer of the source needs the thread pool, which other tests may keep busy for seconds.
+            new Thread(() =>
+            {
+                Thread.Sleep(20);
+                source.Cancel();
+            }) { IsBackground = true }.Start();
+            if (!stopped.Wait(TimeSpan.FromSeconds(30)))
                 throw new TimeoutException("The body read was not interrupted by the deadline.");
             return 0;
         }

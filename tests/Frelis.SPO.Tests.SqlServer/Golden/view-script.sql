@@ -5,5 +5,5 @@ BEGIN TRANSACTION;
 SET LOCK_TIMEOUT 5000;
 CREATE VIEW [dbo].[v_VcoOpenView] AS SELECT [Id] AS [Id], [Amount] AS [Amount], [Code] AS [Code] FROM [dbo].[VcoOrder] WHERE ([Amount] >= 10);
 CREATE VIEW [dbo].[v_VcoOverOpenView] AS SELECT [Id] AS [Id], [Code] AS [Code] FROM [dbo].[v_VcoOpenView];
-CREATE VIEW [dbo].[v_VcoTotalsView] AS SELECT [Code] AS [Id], COUNT_BIG(*) AS [Orders], SUM(CAST([Amount] AS bigint)) AS [Total] FROM [dbo].[VcoOrder] GROUP BY [Code];
+CREATE VIEW [dbo].[v_VcoTotalsView] AS SELECT [Code] AS [Id], COUNT_BIG(*) AS [Orders], COALESCE(SUM(CAST([Amount] AS bigint)), 0) AS [Total] FROM [dbo].[VcoOrder] GROUP BY [Code];
 COMMIT TRANSACTION;

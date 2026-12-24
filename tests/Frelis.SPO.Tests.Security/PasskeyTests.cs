@@ -25,7 +25,11 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
 
     private sealed class Clock : TimeProvider
     {
-        private DateTimeOffset now = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        // Finer than a microsecond, as the system clock is: a database that keeps microseconds refuses such a value.
+        private DateTimeOffset now = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
+
+        /// <summary>The time as the sign-in rows keep it, in whole microseconds.</summary>
+        internal DateTime Stored => new(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
 
         internal void Advance(TimeSpan interval) => now = now.Add(interval);
 
@@ -584,7 +588,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
                 var challenge = seed.CreateObject<SpoSecurityChallenge>();
                 challenge.Purpose = ChallengePurpose.PasskeyDiscoverable;
                 challenge.TokenHash = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-                challenge.ExpiresUtc = clock.GetUtcNow().UtcDateTime.AddMinutes(5);
+                challenge.ExpiresUtc = clock.Stored.AddMinutes(5);
             }
             await seed.CommitChangesAsync();
         }

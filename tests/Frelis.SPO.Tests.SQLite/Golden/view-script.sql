@@ -5,6 +5,6 @@ BEGIN;
 PRAGMA defer_foreign_keys = ON;
 CREATE VIEW "v_VcoOpenView" AS SELECT "Id" AS "Id", "Amount" AS "Amount", "Code" AS "Code" FROM "VcoOrder" WHERE ("Amount" >= 10);
 CREATE VIEW "v_VcoOverOpenView" AS SELECT "Id" AS "Id", "Code" AS "Code" FROM "v_VcoOpenView";
-CREATE VIEW "v_VcoTotalsView" AS SELECT "Code" AS "Id", COUNT(*) AS "Orders", SUM("Amount") AS "Total" FROM "VcoOrder" GROUP BY "Code";
+CREATE VIEW "v_VcoTotalsView" AS SELECT "Code" AS "Id", COUNT(*) AS "Orders", COALESCE(SUM("Amount"), 0) AS "Total" FROM "VcoOrder" GROUP BY "Code";
 -- Check: PRAGMA foreign_key_check returns no row before the commit.
 COMMIT;
