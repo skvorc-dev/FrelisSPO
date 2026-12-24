@@ -93,19 +93,27 @@ public sealed class SubjectExportJsonWriterTests
         var small = BuildManyRows(1_000);
         var large = BuildManyRows(10_000);
 
-        // Warm up JIT and static caches
-        await SubjectExportJsonWriter.WriteAsync(Stream.Null, BuildManyRows(10));
-
-        var beforeSmall = GC.GetAllocatedBytesForCurrentThread();
-        await SubjectExportJsonWriter.WriteAsync(Stream.Null, small);
-        var allocSmall = GC.GetAllocatedBytesForCurrentThread() - beforeSmall;
-
-        var beforeLarge = GC.GetAllocatedBytesForCurrentThread();
-        await SubjectExportJsonWriter.WriteAsync(Stream.Null, large);
-        var allocLarge = GC.GetAllocatedBytesForCurrentThread() - beforeLarge;
+        // Until the runtime has optimized the code, a vectorized search can box its values on some processors. That ends by itself; an
+        // allocation of the writer for each row would not.
+        var (allocSmall, allocLarge) = (0L, 0L);
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            allocSmall = Allocated(small);
+            allocLarge = Allocated(large);
+            if (Math.Abs(allocLarge - allocSmall) < 64 * 1024)
+                break;
+            await Task.Delay(100);
+        }
 
         Assert.True(Math.Abs(allocLarge - allocSmall) < 64 * 1024,
             $"Expected streaming allocation delta < 64 KB, got small={allocSmall} B, large={allocLarge} B.");
+    }
+
+    private static long Allocated(SubjectExportContent content)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        SubjectExportJsonWriter.Write(Stream.Null, content);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     [Fact]

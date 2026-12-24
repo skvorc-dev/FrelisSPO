@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Frelis.SPO.Abstractions.Entities;
@@ -352,7 +353,8 @@ public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceT
     private static void MayBeNothing(SpoQueryNotSupportedException error)
     {
         Assert.Equal((SpoQueryNotSupportedException.ErrorCode, "Payer"), (error.Code, error.Operator));
-        Assert.Contains("takes no null", error.Message, StringComparison.Ordinal);
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "en" or "iv") // the message is translated
+            Assert.Contains("takes no null", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("microsecond", error.Message, StringComparison.Ordinal);
     }
 

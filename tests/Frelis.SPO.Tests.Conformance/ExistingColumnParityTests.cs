@@ -214,7 +214,7 @@ public abstract class ExistingColumnParityTests(ProviderFixture fixture) : Confo
             Db.Execute($"CREATE INDEX {Quote("ix_ExistingParityReference_" + column)} ON {Quote("ExistingParityReference")} ({Quote(column)})");
         Db.Execute($"""
             INSERT INTO "ExistingParityReference" ("Id", "GuidTarget", "TextTarget", "IntTarget")
-            VALUES (1, {guidSql}, {TextLiteral(text)}, {number})
+            VALUES (1, {guidSql}, {TextLiteral(text)}, {NumberLiteral(number)})
             """);
         var model = new SpoModelBuilder().AddModule<ExistingParityKeyModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
         using (var space = Open(model))
