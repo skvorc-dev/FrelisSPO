@@ -76,7 +76,7 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
                 SpoStorageType.Guid => key.ValueAt(i) is Guid,
                 SpoStorageType.Int32 => key.ValueAt(i) is int,
                 SpoStorageType.Int64 => key.ValueAt(i) is long,
-                SpoStorageType.String => key.ValueAt(i) is string text && !text.Contains('\0'),
+                SpoStorageType.String => key.ValueAt(i) is string text && !text.Contains('\0') && !Frelis.SPO.Core.Data.UnicodeText.HasLoneSurrogate(text),
                 _ => false,
             };
             if (!fits)
@@ -152,6 +152,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (PostgresException ex) when (PostgreSqlDialect.QueryError(ex, command.CommandText, bound.Table.Name) is { } error)
+        {
+            throw error;
+        }
         return result;
     }
 
@@ -193,6 +197,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (PostgresException ex) when (PostgreSqlDialect.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
+        {
+            throw error;
+        }
     }
 
     public async ValueTask QueryProjectionAsync(bool async, SpoQuery query, SchemaColumn?[] columns, int[] ordinals, Action<ISpoRowReader> onRow, CancellationToken cancellationToken)
@@ -231,6 +239,10 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoRowConnection
         catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (PostgresException ex) when (PostgreSqlDialect.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
+        {
+            throw error;
         }
     }
 

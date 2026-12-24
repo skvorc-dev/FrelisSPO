@@ -54,6 +54,8 @@
   href: migrations.md
 - name: Update scripts and seed data
   href: update-scripts.md
+- name: Upgrading between versions
+  href: upgrading.md
 - name: Shipping an app on SQLite
   href: shipping-sqlite-apps.md
 - name: Writing a database provider

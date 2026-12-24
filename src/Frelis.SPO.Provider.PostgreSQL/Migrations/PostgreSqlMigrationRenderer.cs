@@ -61,7 +61,7 @@ internal sealed class PostgreSqlMigrationRenderer(string? tablePrefix)
             case SpoMigrationOperationKind.DropIndex:
                 return [$"DROP INDEX {(operation.Schema is { } schema ? Q(schema) + "." : string.Empty)}{Q(Index(operation))}"];
             case SpoMigrationOperationKind.CreateView:
-                return [Dialect.CreateView(table, operation.Sql!)];
+                return [Dialect.CreateView(table, Frelis.SPO.Core.Migrations.ViewSqlPrefix.Expand(operation.Sql!, tablePrefix))];
             case SpoMigrationOperationKind.DropView:
                 return [Dialect.DropView(table)];
             case SpoMigrationOperationKind.ChangeGeneratedKey:

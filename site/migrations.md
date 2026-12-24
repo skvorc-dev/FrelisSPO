@@ -91,6 +91,9 @@ result.WriteFiles("Migrations");   // M0002_AddRank.cs, .sql and .snapshot.json:
   class and property; `WriteFiles` then writes nothing and throws `SPO1142`. Write that step by hand.
 - A dropped table or column is scaffolded, but the class has `AllowDataLoss = true` commented out: the migration does not run until
   you decide.
+- Before you remove a class of a hierarchy, delete its rows or convert them to a class that stays. The scaffold marks `LosesData` for
+  the columns it drops, but it does not touch the rows of the removed class that are in the root's table: a query of the root that
+  meets such a row fails with `SPO1188`.
 - A new property that is not nullable needs a value for the rows that are there: the class says `FILL_IN_DEFAULT_VALUE`, which does
   not compile until you write one.
 - The first snapshot: pass `null` for a database that has no tables, or export it once with `SpoModel.ExportSchemaSnapshot()`.
@@ -236,6 +239,12 @@ PostgreSQL and SQL Server by `ALTER TABLE`):
   `next_value` and fails as `SPO1152` if two companies collide on a unique index; `DisableCompanyMode` fails as `SPO1152` while any
   counter still belongs to a company. See [Tenant mode](tenant-mode.md) and [Company mode](company-mode.md).
 
+## Features that go away
+
+When a model no longer has a class with a [sequential number](sequential-numbers.md), or no longer serves the [middle tier](middle-tier.md), the database keeps the counter table or the request log with its rows, and the application opens it as before. A later version of those built-in streams than the application knows is still refused with `SPO1043`.
+
+Four features are different, because their tables must stay guarded: the [audit trail](audit.md), read auditing, [personal data](personal-data.md) protection, and the encryption keys (also tenant keys). When the database has their tables and the model has the feature turned off, `Migrate` and `RequireCurrent` fail with `SPO1648`, which names the feature, and nothing is opened, not even for reading. Turn the feature on again. `CreateOrCheck` and `CheckOnly` do not read the migration history, so they do not make this check: use `Migrate` or `RequireCurrent` for a database with these tables.
+
 ## Squash point
 
 A stream can declare the oldest version it still supports. Migrations below it are then not applied, and a database older than it
@@ -260,3 +269,5 @@ Code that fixes or seeds data runs beside the migrations, once per database and 
 Scaffolding handles an [inheritance hierarchy](inheritance.md): the first derived class of a root with rows adds the `spo_type` column with the root's entity id as the default of the existing rows, and the columns or own table of a derived class belong to that class's migration stream. A [complex value type](value-types.md) member column is named in the snapshot by the owner's and the member's field number, so renaming the property, the member or the value type is a column rename, and a new member adds a column to every table that holds the value type. Switching a class between `ParentTable` and `OwnTable` on an existing database has no migration yet.
 
 [Views](views.md) participate in snapshots and scaffolding via a canonical definition hash (invariant across CLR/property renames). `CreateView` and `DropView` carry no data loss: removed or changed views — and views transitively depending on a structurally altered table — are dropped in reverse dependency order before table operations and recreated in dependency order after. A view reading an entity or view from another migration stream requires declaring that stream on `ISpoModule.DependsOnStreams` (`SPO1392`).
+
+In a hand-written `CreateView(view, selectSql)` migration, use `{prefix}` at the start of a table or view identifier in the `SELECT` (for example, `"{prefix}Customer"` on SQLite or PostgreSQL, or `[{prefix}Customer]` on SQL Server). The renderer substitutes the application's table prefix, or an empty string if none is configured. Leave the token out for names that do not receive the application prefix. The token remains in the migration and its checksum; existing migrations without the token are unchanged.

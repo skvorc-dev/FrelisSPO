@@ -1,6 +1,6 @@
 # Development status
 
-**In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases, and the alpha API still changes from build to build.
+**In development: no stable release.** Development builds `0.1.0-alpha.N` are GitHub pre-releases, and the alpha API still changes from build to build. [Upgrading between versions](upgrading.md) says what each build asks of an application.
 
 The tested subset runs on SQLite and PostgreSQL. An experimental [SQL Server](sql-server.md) provider ships since `0.1.0-alpha.6`, with [known limits](sql-server.md#known-limits). The packages are on the GitHub release page, not on NuGet; nothing is production-ready. See the [verified feature declarations](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) for each feature's status. **Planned means unavailable:** features with `planned`, `specified`, `external-planned` or `unsupported` are unavailable. `Implemented`, `experimental`, `tested`, `provider-verified` and `release-ready` describe different stages of availability and verification. The `since` entry identifies the first tagged release, and features without it may exist only on main.
 

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiled models that scripts/test_mcp_tool.py loads into the installed tool. In the solution, so they cannot rot; never packed. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Frelis.SPO.Abstractions/Frelis.SPO.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/Frelis.SPO.Core/Frelis.SPO.Core.csproj" />
+    <ProjectReference Include="../../../samples/SpoExample.Module/SpoExample.Module.csproj" />
+  </ItemGroup>
+</Project>

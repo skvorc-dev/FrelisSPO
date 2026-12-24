@@ -63,7 +63,8 @@ to become available before publishing their consumers.
 1. `Frelis.SPO.Abstractions`, then `Frelis.SPO.Core` with its generator, analyzers and code fixes.
 2. `Frelis.SPO.Provider.SQLite`, `Frelis.SPO.Provider.PostgreSQL`, `Frelis.SPO.Provider.SqlServer`,
    `Frelis.SPO.Hosting`, `Frelis.SPO.Security`, `Frelis.SPO.MiddleTier.Client`, and `Frelis.SPO.Conformance`.
-3. `Frelis.SPO.Security.AspNetCore`, `Frelis.SPO.MiddleTier`, `Frelis.SPO.Tooling`, and the `Frelis.SPO` convenience package.
+3. `Frelis.SPO.Security.AspNetCore`, `Frelis.SPO.MiddleTier`, `Frelis.SPO.Tooling`, the `Frelis.SPO` convenience package, and the
+   `Frelis.SPO.Mcp` tool (it carries its own assemblies).
 4. `Frelis.SPO.Templates` after the packages its generated project restores.
 
 The owner checks the candidate tag, the release notes, and the signed artifacts before approving publication. Build the

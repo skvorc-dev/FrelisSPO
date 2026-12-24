@@ -107,7 +107,9 @@ context = context.WithCompany(companyA);
 - `CreateContextAsync` loads `SpoUser`, requires `IsActive == true`, loads the user's `SpoUserCompany` rows as `AllowedCompanyIds`, and
   seals the user's current `SecurityStamp` into the context handle.
 - If `IsActive` becomes `false`, the user's `SecurityStamp` rotates, or a role/company assignment changes, any open context carrying the old
-  stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
+  stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) at its next write (a commit, a set statement such as `ExecuteUpdate`, or a raw
+  write) and at the first database call of a new ObjectSpace. An ObjectSpace that is already open can go on reading with the rules it loaded, so keep it
+  short-lived; close it when you end a user's access.
 - **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
   sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
 - `RegenerateRecoveryCodesAsync` rotates the stamp and so refuses the context that asked. Since `0.1.0-alpha.7`: `RegenerateRecoveryCodesWithContextAsync` returns the codes together with a fresh context for the same user, tenant and company selection; if that context is refused after the commit its `Context` is null and the codes are still returned.
@@ -193,7 +195,10 @@ builder.UseSecurity(o =>
 });
 
 // The host has verified this identity, for example from a token.
-var identity = new SpoExternalIdentity { UserId = "user-42", Roles = ["Sales.Clerk"] };
+var identity = new SpoExternalIdentity
+{
+    UserId = "user-42", Roles = ["Sales.Clerk"], AllowedCompanyIds = [companyA, companyB],
+};
 var context = security.CreateContext(identity, companyA, [companyB]);
 if (context.TryGetItem<Guid>("app.company", out var selectedCompany))
     Console.WriteLine(selectedCompany);
@@ -220,6 +225,21 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   Rules are purely additive (grants only, no deny rules); multiple rules for the same class and operation combine with logical OR.
 - **Row-level criteria**: stored as `SpoFilter` JSON on `SpoAccessRule.Criteria`. A rule whose criteria cannot be parsed or references a
   removed field grants nothing, is reported by `security.CheckRulesAsync(...)`, and emits `SpoTraceEvent.SecurityRuleBroken`.
+- **A rule uses only fields of its own class.** Criteria that read through a reference (`x => x.Category.Region == "north"`) are refused with
+  `SPO1649`: a rule in code at `SpoSecurity.Create`, a data rule when it is saved. A data rule of that kind stored by an earlier version keeps
+  its class closed for the role's users (`SPO1649`, naming role, class and path) until it is changed; `CheckRulesAsync` reports it as
+  `CriteriaReferencePath`. A registered `ISpoQueryFilter` with a path fails the read with the same code, and a
+  [global filter](filters.md#named-global-query-filters-spoglobalfilter) with one is refused at model activation. Paths work in [queries](querying.md#reference-paths), not in row rules.
+  Comparing the reference itself (`x.Category == null`) is a field of the class.
+- **Base and derived classes.** A grant on a base class covers its derived classes, with its criteria. A grant on a derived class alone shows
+  no rows, because the derived class also gets the filter of its base class: grant the operation on the base class.
+- **Views are for administrative roles for now.** A role cannot name a [view](views.md) yet, so any other user is refused (`SPO1168`), also when
+  the user may read the classes behind the view. An administrative role reads every view, with every row and field it selects. For other
+  users query the classes themselves, where their rules apply.
+- **A Write rule holds for the old and the new values.** A change is allowed only when the row matched the rule before it and matches it after
+  it, so a user can neither take over a row outside the rule nor move one out of it.
+- **A reference to a row the user cannot see.** It loads as empty. A change of other fields of such an object is saved when the rules allow
+  it, and the stored reference stays as it is. Setting a reference to a row the user cannot read is refused (`SPO1168`).
 - **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in data (`SpoProtectedField`). Code protections fail closed even
   before seeding and walk the inheritance chain. A protected field requires a `SpoMemberGrant` for `Read` and/or `Write`; otherwise reads
   throw `SpoFieldNotGrantedException` (`SPO1169`) through a guarded getter and writes throw `SpoAccessDeniedException` (`SPO1168`). Use the [guarded getter](security-seams.md#3-field-access-ispofieldaccess) for values that can be withheld. `SpoUser.SecurityStamp` is
@@ -278,8 +298,13 @@ Compiled permission sets are immutable and cached per `(tenant, user, company, s
 
 - **Reads**: each process trusts its observed tenant `SpoSecurityVersion` and built-in user `SecurityStamp` for `SecurityRefreshInterval`
   (default 2 seconds). Local commits that change security data evict the tenant's cache immediately through the security change sink.
-- **Commits**: inside every commit transaction with work, before the write gate runs, the runtime re-checks the tenant's stored
+- **Writes**: inside the transaction of every commit with work, before the write gate runs, and of every set statement (`ExecuteUpdate`, `ExecuteDelete`) and raw write, the runtime re-checks the tenant's stored
   `SpoSecurityVersion` (and user stamp in built-in mode) under a shared lock so a write never commits against stale rules.
+- **Change rights through objects.** The version and the stamp are raised by the hooks of a commit. `ExecuteUpdate` and `ExecuteDelete` run no
+  hooks, so on roles, rules, grants, assignments, logins and settings they are refused with `SPO1168` in a system ObjectSpace too, also with
+  `WithoutHooks()`. Of a user, a system set statement may change fields that decide neither access nor the sign-in name, such as `DisplayName`.
+  Raw SQL that you run on these tables raises neither: after such a script, change a role or its rules once through a commit to raise the version of the tenant,
+  and give the affected users a new `SecurityStamp`.
 
 ---
 

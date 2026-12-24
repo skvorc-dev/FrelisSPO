@@ -49,5 +49,5 @@ The security audit records `PasskeyRegistered` and `PasskeyCloneSuspected` when 
 registration also verifies in that transaction that the credential, the rotated stamp and any password removal were stored, and
 fails with `SPO1299` if a host `Committing` handler excluded one. `PasskeyCloneSuspected` and the `LockedOut` event of a rejected
 assertion are best effort: they are written after the attempt committed, and a failed write never replaces the result.
-It omits raw WebAuthn responses and continuations. The `spo.security` migration owns the credential and
-challenge schema.
+It omits raw WebAuthn responses and continuations. An older database gets the credential and
+challenge tables with [the security table upgrade](user-administration.md#upgrade-a-database-from-010-alpha5).

@@ -32,7 +32,7 @@ Rules that hold for every call:
 | `CreateObject<T>()` | A new tracked object. A `Guid` key is filled (UUIDv7). `AfterConstruction` runs once. |
 | `CreateObject<T>(key)` | The same with the key you choose (`Guid`, `string`, `int` or `long`). |
 | `CreateObject(Type)` | The same for a type known only at run time. A type outside the model is `SPO1008`. |
-| `GetObjectByKey<T>(key)` | The object with that key, or null. A tracked object is returned without a database call. A soft-deleted row is not found. |
+| `GetObjectByKey<T>(key)` | The object with that key, or null. A tracked object is returned without a database call. A soft-deleted row is not found, unless this ObjectSpace already tracks the object. |
 | `GetObjectsByKey<T>(keys)` | The objects with those keys, in the order of the keys; a key without one is left out, a key given twice has its object twice. Tracked objects are taken as they are; the rest are read with one statement, or one per chunk where the provider's parameter limit needs it. A view class works too (not through a middle-tier client). |
 | `FindObject<T>(predicate)` | The first object that matches, in key order, or null. Tracked like a query result. |
 | `Query<T>()` | A LINQ query ([Querying](querying.md)). A type that is not in the model fails at the call with `SPO1088`. |
@@ -103,9 +103,9 @@ space.CommitChanges();
 - Everything reached from it is read-only too, including what `Include` loaded. `Load`, `Delete`, `ReloadObject`, `Restore` and `Purge` refuse it as not tracked.
 - It belongs to no ObjectSpace: you may keep it after the ObjectSpace is disposed and use it with several.
 - It may be assigned to a reference property of a tracked object. Only its key is copied and saved; the read-only object is not attached and not changed.
-- `GetObject(obj)` returns the object of **this** ObjectSpace for the same row: an object it already tracks as it is; for a read-only object or an object of another ObjectSpace the row is read by key. A row that no longer exists is `SPO1021`. A new, never saved object of another ObjectSpace is `SPO1090`. `GetObjectAsync` follows the same rules.
+- `GetObject(obj)` returns the object of **this** ObjectSpace for the same row: an object it already tracks as it is; for a read-only object or an object of another ObjectSpace the row is read by key. A row that no longer exists or is soft-deleted is `SPO1021`, but a soft-deleted object this ObjectSpace already tracks (a reference loaded it, for example) is returned. A new, never saved object of another ObjectSpace is `SPO1090`. `GetObjectAsync` follows the same rules.
 
-Source: `ReadOnlyQueryTests`.
+Sources: `ReadOnlyQueryTests`, `SoftDeletedTargetTests`.
 
 ## Deleting, restoring, purging
 

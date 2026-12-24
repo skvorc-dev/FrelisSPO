@@ -17,6 +17,8 @@ The rules below apply from `10.0.0-preview.1` on.
   manifest alongside code changes.
 - Run `dotnet restore FrankenSPO.slnx --locked-mode` to check the committed dependency hashes. The repository uses nuget.org
   for package restore, including on SDK installations that provide an offline library-packs directory.
+- Run `scripts/test-mcp-package.sh` after changing the MCP tool: it packs the tool, installs it into a scratch folder and
+  runs all its tests, as CI does. `dotnet build scripts/fixtures/mcp-model -c Release` builds the model fixtures alone.
 - Respect MIT and record third-party dependency and source provenance in `THIRD-PARTY-NOTICES.md`.
 - Do not submit private data, secret material or proprietary framework implementation code.
 - **Clean room:** write your change from public documentation and your own work. Never use source code,

@@ -25,6 +25,7 @@ internal static class SqliteValueConverter
 
     public static object ToStored(SchemaColumn column, object? value, string table)
     {
+        UnicodeText.Refuse(value, table, column.Name);
         if (column.ExistingStorage is { } storage)
             return value is null ? DBNull.Value : ExistingColumnValues.Write(value, column, storage, table);
         if (value is null)
@@ -59,7 +60,9 @@ internal static class SqliteValueConverter
             SpoStorageType.Int32 => (long)(int)value,
             SpoStorageType.Int64 => (long)value,
             SpoStorageType.Decimal => DecimalToStored(column, (decimal)value, table),
-            SpoStorageType.Double => (double)value,
+            SpoStorageType.Double => (double)value is var number && double.IsNaN(number)
+                ? throw SpoValueException.NumberNotStorable(table, column.Name)
+                : number,
             SpoStorageType.String => (string)value,
             SpoStorageType.Guid => GuidToStored((Guid)value, column.GuidFormat),
             SpoStorageType.DateTime => ((DateTime)value) is { Kind: DateTimeKind.Utc } utc
@@ -73,6 +76,13 @@ internal static class SqliteValueConverter
             SpoStorageType.TimeOnly => ((TimeOnly)value).ToString(TimeOnlyFormat, CultureInfo.InvariantCulture),
             _ => throw new ArgumentOutOfRangeException(nameof(column)),
         };
+    }
+
+    // A grouped average that is not a number comes as the text 'NaN' (#557), which reads as 0 as a number.
+    private static double Double(SqliteDataReader reader, int ordinal)
+    {
+        var value = reader.GetDouble(ordinal);
+        return value == 0 && reader.GetFieldType(ordinal) == typeof(string) && reader.GetString(ordinal) == "NaN" ? double.NaN : value;
     }
 
     public static object? FromStored(SchemaColumn column, string table, SqliteDataReader reader, int ordinal)
@@ -100,7 +110,7 @@ internal static class SqliteValueConverter
             SpoStorageType.Decimal => column.DecimalFormat == SpoDecimalFormat.ScaledInteger
                 ? DecimalStorage.FromScaledInteger(column, reader.GetInt64(ordinal))
                 : decimal.Parse(reader.GetString(ordinal), NumberStyles.Number, CultureInfo.InvariantCulture),
-            SpoStorageType.Double => reader.GetDouble(ordinal),
+            SpoStorageType.Double => Double(reader, ordinal),
             SpoStorageType.String => reader.GetString(ordinal),
             SpoStorageType.Guid => column.GuidFormat == SpoGuidFormat.TextLower
                 ? Guid.Parse(reader.GetString(ordinal))
@@ -160,7 +170,7 @@ internal static class SqliteValueConverter
         foreach (var member in column.EnumMembers ?? [])
         {
             if (string.Equals(member.Name, stored, StringComparison.Ordinal))
-                return column.StorageType == SpoStorageType.Int32 ? checked((int)member.Value) : member.Value;
+                return column.StorageType == SpoStorageType.Int32 ? (object)checked((int)member.Value) : member.Value; // cast: a bare ternary would widen to long
         }
         throw SpoValueException.EnumValueUnknown(table, column.Name);
     }

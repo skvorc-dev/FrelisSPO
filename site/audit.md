@@ -20,6 +20,13 @@ Configure the model-wide default with `UseAudit(level, configure)` and override 
 | `Security` | Everything in `Values`, plus `Denied` (write-gate / field-access refusals) and `LockTimeout` entries written on the same connection after rollback (never storing refused values). | Same as `Changes`. |
 | `Reads` | Everything in `Security`, plus `spo_audit_read` and `spo_audit_read_key` rows for queries, pages, cursor pages, projections, aggregates, get-by-key, streams, and raw SQL reads; local and remote association loads and refresh (since `0.1.0-alpha.7`). | Adds `spo_audit_read`, `spo_audit_read_key` (`frankenspo-audit-reads` stream). |
 
+At level `Values` a new row writes a value row only for a field that differs from its type's default: none for `null`, `false`, zero (also the zero member of an enum), an empty text or byte array, `Guid.Empty` and the first date or midnight. In the entry of the creation, `null` and an empty text therefore look the same. A `DateTimeOffset` is written as its UTC instant, so the log does not hold its offset.
+
+`Denied` and `LockTimeout` entries are written for a refused or timed-out save, bulk statement or row lock, also when the middle tier
+refuses the write for a remote client. They are written after the refused work was rolled back. **In a transaction your application opened
+itself** there is no moment after its rollback: the entry is written inside your transaction, so it stays only if you commit. Let Frelis SPO
+open the transaction (`ExecuteInTransaction`) where refused attempts must stay on record.
+
 ## Company-owned changes
 
 Since `0.1.0-alpha.7`, a row's audit entries at `Changes` or higher use the company of the row in the save, also when the current company differs. The link's two keys and company come from the link write itself. Removing a link by hard-deleting or purging an endpoint writes `LinkRemoved` even if the other endpoint was never loaded. Hard deletes and cascades preserve each row's company before it goes. Bulk changes use the company returned by each changed row. System privacy restriction, lift, export, erasure and retention events for company-owned rows use the scoped row company as well. A save fails if a required company cannot be resolved.

@@ -68,10 +68,10 @@ ALTER DATABASE [app] SET READ_COMMITTED_SNAPSHOT ON;
 | `string` | `nvarchar(450)` in a key, a unique key or a reference; otherwise `nvarchar(max)` | Binary collation. A NUL character is refused (`SPO1026`). See [Text](#text) |
 | `bool` | `bit` | |
 | `int`, `long` | `int`, `bigint` | |
-| `double` | `float(53)` | NaN and the infinities cannot be stored |
+| `double` | `float(53)` | NaN and the infinities cannot be stored (`SPO1262`) |
 | `decimal` | `decimal(p, s)` | **`[SpoPrecision(p, s)]` is required**, with a precision of at most 28 (`SPO1103`) |
 | `DateTime` | `datetime2(6)` | UTC, microseconds. A value with finer ticks is refused, never rounded |
-| `DateTimeOffset` | `datetime2(6)` | Stored as the UTC instant; the offset is not kept, as on PostgreSQL |
+| `DateTimeOffset` | `datetime2(6)` | The UTC instant, microseconds. An offset other than zero, or finer ticks, is refused (`SPO1018`), as on PostgreSQL |
 | `DateOnly`, `TimeOnly` | `date`, `time(6)` | A `TimeOnly` with ticks finer than a microsecond is refused (`SPO1037`) |
 | `byte[]` | `varbinary(max)` | |
 | `enum` | `int`, or `nvarchar(128)` with a text format | A member name longer than 128 characters is refused at activation (`SPO1106`) |
@@ -82,7 +82,7 @@ SQLite and PostgreSQL store a `decimal` without a declared size as it is. SQL Se
 
 ### Text
 
-- **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. Declare a shorter length with `[SpoMaxLength]` for bounded text columns and string keys, for example to fit several columns in one index. Values exceeding that declared length are refused before sending a write. See [Indexes and text length](indexes.md).
+- **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A reference to a text key with `ForeignKey = false` gets no length by itself and is refused at activation with `SPO1122`; put `[SpoMaxLength]` on the class with the text key. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. Declare a shorter length with `[SpoMaxLength]` for bounded text columns and string keys, for example to fit several columns in one index. Values exceeding that declared length are refused before sending a write. See [Indexes and text length](indexes.md).
 - **Trailing spaces.** SQL Server ignores trailing spaces when it compares text: `'A'` equals `'A '`. Frelis SPO closes that difference in two places. A query's text comparison also compares the stored length, so `x.Name == "A"` does not find `"A "`. And in a column of a key, a unique key or a reference, a value that ends in a space is refused at save (`SPO1105`), because the index could not tell it from the value without the space. Other text columns keep their trailing spaces.
 - **Text matches up to 1 998 characters.** `StartsWith`, `EndsWith` and `Contains` (and `startswith`, `endswith` and `contains` in a [text or JSON filter](filters.md)) run as `LIKE`, whose pattern SQL Server limits to 8 000 bytes. A text to match that is longer than 1 998 characters is refused with `SPO1231` before any SQL is sent. The message names the table, the column and the limit, never the text. SQLite and PostgreSQL have no such limit. Equality, ordering and `in` take any length.
 - **A nullable unique key** is a filtered unique index, so several rows may have no value, as on the other providers.

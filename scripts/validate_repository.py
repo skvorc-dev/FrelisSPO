@@ -410,6 +410,14 @@ neg_problems = check_feature_comparison(neg_data, capabilities)
 if not any("requires an https:// source link" in p for p in neg_problems):
     raise SystemExit(f"The feature comparison rule did not reject a 'no' cell without a source link: {neg_problems}")
 
+# The two files are generated when the site is published, so they are never committed and never out of date; here only that they can be.
+from generate_agent_docs import render_agent_docs
+
+try:
+    render_agent_docs(root / "site")
+except ValueError as error:
+    raise SystemExit(str(error))
+
 if problem := check_reference():
     raise SystemExit(problem)
 

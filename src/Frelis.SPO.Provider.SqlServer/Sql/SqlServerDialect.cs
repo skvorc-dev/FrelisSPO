@@ -410,6 +410,9 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     public string AverageArgument(string column, SchemaColumn schema) =>
         schema.StorageType is SpoStorageType.Int32 or SpoStorageType.Int64 ? $"CAST({column} AS float)" : column;
 
+    // float holds no NaN: the value is refused by name instead of by the driver.
+    public bool StoresNaN => false;
+
     // SUM of an int column is an int here and fails with an overflow error where the other providers return 64 bits and the
     // ObjectSpace reports the overflow as LINQ does; a group's sum is read as a 64-bit integer.
     public string SumExpression(string column, SchemaColumn schema) =>

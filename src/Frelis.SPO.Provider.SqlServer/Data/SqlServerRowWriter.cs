@@ -183,14 +183,23 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
             return;
         if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
         {
+            RefuseLoneSurrogate(value, existing);
             parameter.Value = SqlServerParameters.CheckedExisting(ExistingColumnValues.Write(value, existing, storage, _binding.Table), _binding.Table, existing, _binding.TextLength(slot));
             return;
         }
         var column = Column(slot, SpoStorageType.String);
+        RefuseLoneSurrogate(value, column);
         if (value.Contains('\0'))
             throw SpoValueException.TextContainsNul(_binding.Table, column.Name);
         // The driver would cut a longer text to the parameter's size without a word.
         parameter.Value = SqlServerParameters.Checked(value, _binding.Table, column, _binding.TextLength(slot));
+    }
+
+    // A database would store another character in place of a surrogate without its pair.
+    private void RefuseLoneSurrogate(string value, SchemaColumn column)
+    {
+        if (UnicodeText.HasLoneSurrogate(value))
+            throw SpoValueException.TextNotUnicode(_binding.Table, column.Name);
     }
 
     public void WriteBytes(int slot, byte[] value)
@@ -248,7 +257,9 @@ internal sealed class SqlServerRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
-        Column(slot, SpoStorageType.Double);
+        var column = Column(slot, SpoStorageType.Double);
+        if (!double.IsFinite(value))
+            throw SpoValueException.NumberNotStorable(_binding.Table, column.Name);
         parameter.Value = value;
     }
 

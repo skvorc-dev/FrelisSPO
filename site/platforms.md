@@ -12,7 +12,7 @@ repository shows that it works. Everything here is a pre-release.
 | Windows | SQLite | Yes | Build and tests in CI |
 | macOS | SQLite | Yes | Build and tests in CI |
 | Android | SQLite (experimental scope) | Yes, async only | Trimmed Release app in an x64 emulator; the client run on a phone is manual |
-| iOS | No support claim | No support claim | Advisory simulator check that has not run yet |
+| iOS | No support claim | No support claim | Advisory simulator check |
 | Browser (Blazor WebAssembly) | SQLite, experimental | Yes, async only | Headless Chrome or Chromium |
 
 The **Platform smoke** workflow (Android, iOS and browser) is advisory. It runs in the public repository.
@@ -41,7 +41,8 @@ database, and any user-interface framework. The separate middle-tier sample buil
 
 ## iOS
 
-There is no iOS support claim. The repository defines an advisory arm64 simulator check with Native AOT, which has not run yet. Devices are
+There is no iOS support claim. An advisory check builds the smoke app with Native AOT and runs it on the arm64 simulator of iOS 27.0, with the
+same SQLite steps and checksum as Android. It passes in the public repository since December 2026. Devices are
 not checked. Details are in [Trimming and Native AOT](aot.md#ios-simulator-smoke).
 
 ## Browser (WebAssembly)
@@ -84,7 +85,7 @@ On Android and iOS the **middle-tier client** also refuses synchronous calls wit
 | Desktop and server | `PublishTrimmed` or `PublishAot` with a `RuntimeIdentifier`; checked on `linux-x64` |
 | Android | `PublishTrimmed` in Release; the middle-tier sample can add `RunAOTCompilation` |
 | Browser | Blazor trims on publish; local SQLite also needs the `wasm-tools` workload and `WasmBuildNative`; `RunAOTCompilation` is optional |
-| iOS | `PublishAot`, in the simulator check that has not run yet |
+| iOS | `PublishAot`, in the advisory simulator check |
 
 The browser samples also set `InvariantGlobalization`; other globalization settings are not checked. A local SQLite publish for the browser
 shows `WASM0001` warnings from the native SQLite package; the checked paths do not use those two functions. Which packages the trim and AOT

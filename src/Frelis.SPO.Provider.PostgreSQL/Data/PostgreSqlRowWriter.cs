@@ -202,13 +202,22 @@ internal sealed class PostgreSqlRowWriter : ISpoRowWriter
             return;
         if (_binding.Columns[slot] is { ExistingStorage: { } storage } existing)
         {
+            RefuseLoneSurrogate(value, existing);
             parameter.Value = ExistingColumnValues.Write(value, existing, storage, _binding.Table);
             return;
         }
         var column = Column(slot, SpoStorageType.String);
+        RefuseLoneSurrogate(value, column);
         if (value.Contains('\0'))
             throw SpoValueException.TextContainsNul(_binding.Table, column.Name);
         ((NpgsqlParameter<string>)parameter).TypedValue = value;
+    }
+
+    // A database would store another character in place of a surrogate without its pair.
+    private void RefuseLoneSurrogate(string value, SchemaColumn column)
+    {
+        if (UnicodeText.HasLoneSurrogate(value))
+            throw SpoValueException.TextNotUnicode(_binding.Table, column.Name);
     }
 
     public void WriteBytes(int slot, byte[] value)

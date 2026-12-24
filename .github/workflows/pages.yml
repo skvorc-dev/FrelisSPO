@@ -6,6 +6,7 @@ on:
       - 'site/**'
       - 'branding/**'
       - 'docfx.json'
+      - 'scripts/generate_agent_docs.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions:
@@ -29,6 +30,8 @@ jobs:
           global-json-file: global.json
       - name: Install DocFX
         run: dotnet tool install --global docfx --version 2.81.0
+      - name: Generate the documentation index and bundle
+        run: python3 scripts/generate_agent_docs.py
       - name: Build site
         run: docfx docfx.json
       - name: Configure Pages

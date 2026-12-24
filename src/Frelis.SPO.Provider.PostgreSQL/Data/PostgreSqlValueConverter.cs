@@ -17,6 +17,7 @@ internal static class PostgreSqlValueConverter
 {
     public static object ToStored(SchemaColumn column, object? value, string table)
     {
+        UnicodeText.Refuse(value, table, column.Name);
         if (column.ExistingStorage is { } storage)
             return new PostgreSqlExistingParameter(storage, value is null ? DBNull.Value : ExistingColumnValues.Write(value, column, storage, table));
         if (value is null)
@@ -118,7 +119,7 @@ internal static class PostgreSqlValueConverter
         foreach (var member in column.EnumMembers ?? [])
         {
             if (string.Equals(member.Name, stored, StringComparison.Ordinal))
-                return column.StorageType == SpoStorageType.Int32 ? checked((int)member.Value) : member.Value;
+                return column.StorageType == SpoStorageType.Int32 ? (object)checked((int)member.Value) : member.Value; // cast: a bare ternary would widen to long
         }
         throw SpoValueException.EnumValueUnknown(table, column.Name);
     }

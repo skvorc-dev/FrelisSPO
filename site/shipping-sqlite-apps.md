@@ -60,6 +60,22 @@ ObjectSpace reuses a connection that already has its text functions, collations 
 A file that is a valid SQLite database but belongs to another program, or to a newer or older version of your application, is not a
 file error: the schema check reports it (`RequireCurrent` fails, `GetMigrationStatusAsync` names the state) and changes nothing.
 
+## Values SQLite does not keep
+
+SQLite has no `NaN`: a commit or `ExecuteUpdate` that writes one fails with `SPO1262`; the infinities are kept. A text with a surrogate without its pair is refused with `SPO1317` on every provider, local and remote: when it is written, and as a condition, a key or a raw SQL value. A row that an older build stored with U+FFFD in its place is found with `Where(x => x.Name.Contains("\uFFFD"))` or by its key. A lone surrogate that another program stored (SQL Server keeps one) can be found with your database tool. An `nvarchar(max)` column is read with it unchanged; the SQL Server driver reads a bounded `nvarchar(n)` column with U+FFFD in its place. This statement finds the rows with a surrogate without its pair, and no row with a complete pair:
+
+```sql
+DECLARE @high nvarchar(10) = N'[' + NCHAR(55296) + N'-' + NCHAR(56319) + N']';
+DECLARE @low nvarchar(10) = N'[' + NCHAR(56320) + N'-' + NCHAR(57343) + N']';
+DECLARE @notHigh nvarchar(10) = N'[^' + NCHAR(55296) + N'-' + NCHAR(56319) + N']';
+DECLARE @notLow nvarchar(10) = N'[^' + NCHAR(56320) + N'-' + NCHAR(57343) + N']';
+SELECT * FROM [YourSchema].[YourTable]
+WHERE [YourColumn] COLLATE Latin1_General_100_BIN2 LIKE N'%' + @high
+   OR [YourColumn] COLLATE Latin1_General_100_BIN2 LIKE N'%' + @high + @notLow + N'%'
+   OR [YourColumn] COLLATE Latin1_General_100_BIN2 LIKE @low + N'%'
+   OR [YourColumn] COLLATE Latin1_General_100_BIN2 LIKE N'%' + @notHigh + @low + N'%';
+```
+
 ## The update flow
 
 1. **Ordinary start:** use `SchemaMode` `RequireCurrent`. A database that is not current is refused and left unchanged.

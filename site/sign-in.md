@@ -100,5 +100,5 @@ effort: a failed write never replaces the answer, and a committed `Succeeded` or
 be written. The last-sign-in time is stamped once the context was issued. Handlers of `Committing` on system ObjectSpaces must not
 exclude security rows; a sign-in unit whose rows were not written is rolled back with `SPO1299`. Deleting a user deletes its sign-in state and continuations in the same commit.
 
-Upgrade older built-in models with the additive schema update in `spo.security`. It creates
-`spo_user_state` for lockout and last successful sign-in, and `spo_security_challenge` for continuations.
+Sign-in keeps lockout and the last successful sign-in in `spo_user_state` and continuations in `spo_security_challenge`. To add
+them to an older database, see [the security table upgrade](user-administration.md#upgrade-a-database-from-010-alpha5).

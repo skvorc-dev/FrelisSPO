@@ -77,6 +77,7 @@
     "audit_levels": "tested",
     "personal_data_fields": "tested",
     "compliance_helpers": "tested",
+    "agent_docs_site": "tested",
     "id_tooling": "tested",
     "id_registry_checks": "tested",
     "id_registry_ide_fixes": "tested",
@@ -291,7 +292,7 @@
       "A shipped application's forward updates on SQLite: Tests.SQLite AppUpdateLifecycleTests (tenant and company mode, six updates behind RequireCurrent, status, replay equals create, isolation and sequences) and AppUpdateInterruptionTests (a failure and a killed process at every point of the upgrade, of a script and of the first start)"
     ],
     "migration_scripts": [
-      "MigrationScriptTests compares exported SQL with Migrate for schema, views, indexes, tenant mode and update history. SQLite runs locally; PostgreSQL and SQL Server conformance runs in the provider gate.",
+      "MigrationScriptTests, MigrationScriptTenantTests and MigrationScriptUpdateStepTests compare exported SQL with Migrate for schema, views, indexes, tenant mode and update history. SQLite runs locally; PostgreSQL and SQL Server conformance runs in the provider gate.",
       "SqliteMigrationScriptGoldenTests, PostgreSqlMigrationScriptGoldenTests and SqlServerMigrationScriptGoldenTests cover escaped values, transaction boundaries and generated history SQL offline."
     ],
     "execution_context": [
@@ -353,7 +354,7 @@
       "Tests.Generators: SqlResultGenerationTests, RawSqlStringAnalyzerTests (SPO0077)"
     ],
     "bulk_update_delete": [
-      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests (the row limit, the event, purge, one audit entry per changed row at levels Changes and Values, the entries in the seal chain, refusal of a hierarchy class and of link-row removal), AuditCoverageTests (a raw write on an audited class is refused, SPO1383, a bulk call is audited)"
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests (the row limit, the event, purge, one audit entry per changed row at levels Changes and Values, the entries in the seal chain, refusal of a hierarchy class and of link-row removal), AuditCoverageTests (a raw write on an audited class is refused, SPO1383, a bulk call is audited), BulkSetTargetTests (protected set targets, declared text lengths, and copies between columns of another size, type or stored form are refused before any SQL)"
     ],
     "raw_sql_write": [
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests, AuditCoverageTests (a raw write on an audited class is refused, SPO1383); RawSqlWriteTests also prove AcceptUnaudited, the one RawWrite entry in the statement's transaction, GetStateAt unknown and Revert refused across it",
@@ -384,6 +385,9 @@
     ],
     "application_connection": [
       "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ApplicationConnectionTests"
+    ],
+    "agent_docs_site": [
+      "scripts/validate_repository.py checks that the documentation index and bundle can be generated from the public site Markdown; the site workflow generates them on every publish"
     ],
     "id_tooling": [
       "IdRegistryFormatTests and IdRegistryCheckTests cover canonical registry text, checks and severity modes. NewEntityIdCodeFixTests, NextFieldNumberCodeFixTests and SynchronizeRegistryCodeFixTests cover IDE actions, Fix All and retirement. TemplateSnapshotTests and scripts/test-templates.sh cover the template package and the generated SQLite app."

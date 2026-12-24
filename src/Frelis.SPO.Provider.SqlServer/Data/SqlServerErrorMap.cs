@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.ComponentModel;
 using Microsoft.Data.SqlClient;
+using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.ObjectSpace;
@@ -144,6 +145,15 @@ internal static class SqlServerErrorMap
         ArithmeticOverflow or InvalidDateTime or DateTimeOutOfRange => SpoValueException.ProviderValueOutOfRange(table, inner),
         _ => null,
     };
+
+    // An arithmetic overflow in a read. With a SUM in the statement it is what LINQ's Sum throws, otherwise the value error of a write.
+    // A null table means the statement is not a read of a query, and nothing is mapped.
+    internal static Exception? QueryError(SqlException exception, string statement, string? table)
+    {
+        if (table is null || !exception.Errors.Cast<SqlError>().Any(static e => e.Number == ArithmeticOverflow))
+            return null;
+        return SqlRenderer.AddsUp(statement) ? new OverflowException(null, exception) : SpoValueException.ProviderValueOutOfRange(table, exception);
+    }
 
     // Card P1.F12.16 (the phase of P1.F23.5): errors that are raised only while a connection is being made, so nothing of the request was
     // sent: 4060 the database cannot be opened, 40613 the database is not available at the moment, 40615 the firewall refused the client,

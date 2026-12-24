@@ -40,9 +40,10 @@ internal sealed class SqliteDialect : ISqlDialect
 
     public string ScalarFunction(SpoScalarFunction function, string operand, SchemaColumn column, string? trimCharacters) => function switch
     {
-        SpoScalarFunction.ToUpper => $"{Text.SqliteText.UpperFunction}({operand})",
-        SpoScalarFunction.ToLower => $"{Text.SqliteText.LowerFunction}({operand})",
-        SpoScalarFunction.Length => $"{Text.SqliteText.Utf16LengthFunction}({operand})",
+        // The value goes in as a BLOB, so a NUL character does not end it (#557); a result that holds one comes back as a BLOB.
+        SpoScalarFunction.ToUpper => $"CAST({Text.SqliteText.UpperFunction}({Text.SqliteText.Bytes(operand)}) AS TEXT)",
+        SpoScalarFunction.ToLower => $"CAST({Text.SqliteText.LowerFunction}({Text.SqliteText.Bytes(operand)}) AS TEXT)",
+        SpoScalarFunction.Length => $"{Text.SqliteText.Utf16LengthFunction}({Text.SqliteText.Bytes(operand)})",
         SpoScalarFunction.Trim => $"trim({operand}, {trimCharacters})",
         SpoScalarFunction.Date when column.ExistingStorage?.Kind == ExistingColumnKind.SqliteUtcText => $"(substr({operand}, 1, 10) || 'T00:00:00.0000000Z')",
         SpoScalarFunction.Date when StoresTicks(column) => $"(({operand} / 864000000000) * 864000000000)",
@@ -366,6 +367,42 @@ internal sealed class SqliteDialect : ISqlDialect
             : null;
 
     private const int IoErrorNoMemory = 3082; // SQLITE_IOERR_NOMEM
+
+    // SQLite computes in 64 bits, stores an int that does not fit int, and turns a long that overflows into an approximate REAL, all without
+    // an error (#557). Each step is tested, because a later one can bring the value back into range; abs() of the smallest long raises
+    // "integer overflow" when it is reached, which CASE does only for a row that fails a test. NULL passes every test.
+    public string CheckedBulkValue(string value, IReadOnlyList<string> steps, SpoStorageType target)
+    {
+        var tests = steps.Select(step => target == SpoStorageType.Int32
+            ? $"{step} NOT BETWEEN -2147483648 AND 2147483647"
+            : $"typeof({step}) = 'real'");
+        return Failing(value, tests, "abs(-9223372036854775808)");
+    }
+
+    // In a query: a REAL from integer operands is an overflow; an operand that is REAL already (a column of another affinity, a function of
+    // the application) is not. The later conditions run only for a REAL result.
+    public string? OverflowTest(string step, IReadOnlyList<string> operands) =>
+        $"typeof({step}) = 'real'" + string.Concat(operands.Select(static o => $" AND typeof({o}) = 'integer'"));
+
+    public bool StoresScaledDecimals => true;
+
+    public bool StoresNaN => false;
+
+    public bool NaNIsNull => true;
+
+    // SQLite has no NaN: infinity minus infinity, infinity times zero and infinity by infinity give NULL (#557). NULL operands and the
+    // documented NULL of a zero divisor stay NULL.
+    public string? NaNTest(string step, IReadOnlyList<string> operands, bool divide) =>
+        $"{step} IS NULL" + string.Concat(operands.Select(static o => $" AND {o} IS NOT NULL")) + (divide ? $" AND {operands[1]} <> 0" : string.Empty);
+
+    // A query fails with an error of its own, which no SUM and no SQL of the application raises: SQLite names the bad JSON path.
+    public string CheckedValue(string value, IReadOnlyList<string> tests) => Failing(value, tests, $"json_extract('0', '{OverflowMarker}')");
+
+    /// <summary>The text in the error of a query whose integer arithmetic left 64 bits.</summary>
+    internal const string OverflowMarker = "spo_integer_out_of_range";
+
+    private static string Failing(string value, IEnumerable<string> tests, string error) =>
+        $"CASE WHEN {string.Join(" OR ", tests)} THEN {error} ELSE {value} END";
 
     // SQLITE_TOOBIG (18) and SQLITE_MISMATCH (20): a value the database cannot store.
     public bool IsRowDataError(Exception exception) => exception is SqliteException { SqliteErrorCode: 18 or 20 };
