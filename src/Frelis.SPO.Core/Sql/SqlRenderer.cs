@@ -2200,6 +2200,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 from = AliasedTable(Plain(node.Child).Name, alias);
                 conditions.Add("(" + dialect.KeyEquals(Reference(reference, childScope), outer, reference) + ")");
                 AllTenantsMatch(node.Where, scope, childScope, conditions);
+                CheckCompanyOwner(node, scope);
             }
             else
             {
@@ -2216,6 +2217,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 if (node.Where is SpoScopePredicate { AllTenants: true } or SpoAndPredicate { Left: SpoScopePredicate { AllTenants: true } }
                     && node.Link.TenantColumn is { } linkTenant && node.Child.TenantColumn is { } childTenant)
                     conditions.Add(dialect.QualifiedColumn(linkScope.Alias!, linkTenant) + " = " + dialect.QualifiedColumn(childScope.Alias!, childTenant));
+                CheckCompanyOwner(node, scope);
                 conditions.AddRange(Filter(node.LinkWhere, linkScope));
             }
             conditions.AddRange(Filter(node.Where, childScope));
@@ -2299,6 +2301,14 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             if (where is SpoScopePredicate { AllTenants: true } or SpoAndPredicate { Left: SpoScopePredicate { AllTenants: true } }
                 && owner.Table.TenantColumn is { } ownerTenant && child.Table.TenantColumn is { } childTenant)
                 conditions.Add(dialect.QualifiedColumn(child.Alias!, childTenant) + " = " + Reference(Column(ownerTenant, owner), owner));
+        }
+
+        // A view definition is fixed SQL. For a company-owned owner the foreign key keeps its children in its company; a shared owner cannot say
+        // which company's children to count, and counting all of them would cross the companies, so such a view is refused.
+        private static void CheckCompanyOwner(SpoCollectionPredicate node, Scope owner)
+        {
+            if (node.NeedsCompanyOwner && node.Child.CompanyColumn is not null && owner.Table.CompanyColumn is null)
+                throw SpoQueryNotSupportedException.ForOperator(node.Name);
         }
 
         private static string Sql(SpoComparisonOperator op) => op switch

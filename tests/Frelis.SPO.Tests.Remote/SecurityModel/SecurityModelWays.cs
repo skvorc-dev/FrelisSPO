@@ -189,11 +189,43 @@ internal sealed class SmWays(SmWorld world, SmUser user, ISpoObjectSpace space, 
             return List(names);
         }), granted);
 
+        // A view does not exist on a remote ObjectSpace (site/security.md, "Views").
+        if (!remote)
+            ViewReads(limit);
+        else if (!Outcome(() => space.Query<SmItemView>().Count().ToString(CultureInfo.InvariantCulture)).StartsWith("!SpoObjectSpaceException", StringComparison.Ordinal))
+            problems.Add("view: a remote ObjectSpace answered a view query");
+
         using var child = space.CreateNestedObjectSpace();
         Read("child query", List(Visible.Select(r => r.Name)), () => List(child.Query<SmItem>().ToList().Select(x => x.Name)), granted);
         var sample = random.Pick(all);
         Read("child get by key " + sample.Name, user.Sees(sample) ? sample.Name : "", () => child.GetObjectByKey<SmItem>(sample.Id)?.Name ?? "", granted);
         return problems;
+    }
+
+    private void ViewReads(int limit)
+    {
+        var rows = world.Data.Items.Where(user.SeesInView).ToList();
+        static string Folder(SmItemRow r) => r.Folder?.Title ?? "";
+        void View(string what, string expected, Func<string> read) => Compare("view " + what, user.GrantedView ? expected : "!SPO1168", Outcome(read));
+
+        View("query", List(rows.Select(r => $"{r.Name}:{r.Amount}:{Folder(r)}")),
+            () => List(space.Query<SmItemView>().ToList().Select(v => $"{v.Name}:{v.Amount}:{v.FolderTitle}")));
+        View("count", rows.Count.ToString(CultureInfo.InvariantCulture), () => space.Query<SmItemView>().Count().ToString(CultureInfo.InvariantCulture));
+        View("count where", rows.Count(r => r.Amount > limit).ToString(CultureInfo.InvariantCulture),
+            () => space.Query<SmItemView>().Count(v => v.Amount > limit).ToString(CultureInfo.InvariantCulture));
+        View("sum", rows.Sum(r => r.Amount).ToString(CultureInfo.InvariantCulture),
+            () => space.Query<SmItemView>().Sum(v => v.Amount).ToString(CultureInfo.InvariantCulture));
+        View("page", string.Join(",", rows.Select(r => r.Name).Order(StringComparer.Ordinal).Skip(2).Take(5)),
+            () => string.Join(",", space.Query<SmItemView>().OrderBy(v => v.Name).Skip(2).Take(5).ToList().Select(v => v.Name)));
+        var row = random.Pick(rows.Count > 0 && random.Chance(60) ? rows : world.Data.Items);
+        View("get by key " + row.Name, rows.Contains(row) ? row.Name : "", () => space.GetObjectByKey<SmItemView>(row.Id)?.Name ?? "");
+        // The protected field: asked for, it is refused; a row read as a whole comes without it.
+        View("secret values", List(rows.Select(r => $"{r.Name}:{(user.ReadsSecretInView ? r.Secret : 0)}")),
+            () => List(space.Query<SmItemView>().ToList().Select(v => $"{v.Name}:{v.Secret}")));
+        View("secret projection", user.ReadsSecretInView ? List(rows.Select(r => $"{r.Name}:{r.Secret}")) : "!SPO1169",
+            () => List(space.Query<SmItemView>().Select(v => new { v.Name, v.Secret }).ToList().Select(v => $"{v.Name}:{v.Secret}")));
+        View("secret condition", user.ReadsSecretInView ? rows.Count(r => r.Secret == 3).ToString(CultureInfo.InvariantCulture) : "!SPO1169",
+            () => space.Query<SmItemView>().Count(v => v.Secret == 3).ToString(CultureInfo.InvariantCulture));
     }
 
     private Dictionary<string, string> Stored()

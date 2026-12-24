@@ -251,6 +251,7 @@ public sealed class RemoteActionTests
             ("CreateOrder", "{\"name\":\"x\",\"name\":\"y\"}"),
             ("CreateOrder", "{\"name\":\"x\",\"tenant\":\"t\"}"),
             ("CreateOrder", "not json"),
+            ("CreateOrder", "{\"name\":\"\\uD800\"}"),
             ("NoSuchAction", "not json"),
             ("NoSuchAction", ActionWire.Create("fine")),
         })
@@ -261,6 +262,17 @@ public sealed class RemoteActionTests
 
         Assert.All(answers, a => Assert.Equal(answers[0], a));
         Assert.Equal((403, "SPO1168"), (answers[0].Item1, answers[0].Item2));
+    }
+
+    [Fact]
+    public async Task InsideThePolicyATextThatIsNotUnicodeIsRefused()
+    {
+        await using var host = await ActionWire.StartAsync();
+
+        var (status, error, _) = await host.SendAsync(ActionWire.Request(host, "CreateOrder", "{\"name\":\"\\uD800\"}"));
+
+        Assert.Equal((400, "SPO1317"), (status, error?.Code));
+        Assert.Equal(0, await CommitWire.CountOrdersAsync(host));
     }
 
     [Theory]

@@ -278,3 +278,6 @@ Frelis.SPO.Security.ISpoSecurity.RegenerateRecoveryCodesWithContextAsync(Frelis.
 Frelis.SPO.Security.SpoRecoveryCodesResult
 Frelis.SPO.Security.SpoRecoveryCodesResult.Codes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Frelis.SPO.Security.SpoRecoveryCodesResult.Context.get -> Frelis.SPO.Security.SpoSecurityContext?
+Frelis.SPO.Security.SpoRoleDefinition.AllowView<TView>(System.Linq.Expressions.Expression<System.Func<TView!, bool>!>? criteria = null) -> Frelis.SPO.Security.SpoRoleDefinition!
+Frelis.SPO.Security.SpoRuleProblemKind.ViewRuleNotAllowed = 6 -> Frelis.SPO.Security.SpoRuleProblemKind
+const Frelis.SPO.Security.SpoSecurityException.RuleViewNotAllowed = "SPO1650" -> string!

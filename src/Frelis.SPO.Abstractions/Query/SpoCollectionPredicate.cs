@@ -45,6 +45,9 @@ internal sealed record SpoCollectionPredicate(SpoCollectionKind Kind, string Nam
     /// <summary>For <see cref="SpoCollectionKind.Count"/>: the constant.</summary>
     public int CountValue { get; init; }
 
+    /// <summary>Set by the row scope of a view definition in company mode: company-owned child rows need an owner that is company-owned too.</summary>
+    internal bool NeedsCompanyOwner { get; init; }
+
     /// <summary>The bound expression of a registered aggregate over this node's child rows.</summary>
     internal SpoValueExpression? RegisteredAggregate { get; init; }
 

@@ -209,7 +209,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             throw SpoSecurityException.SeedNeedsFactory();
         if (operation == SpoOperations.None || (operation & ~SpoOperations.All) != 0)
             return false;
-        if (model.IdOf(entityType) is not { } entityId)
+        // A view can only be read, whatever an administrative role would otherwise hold.
+        if (model.IdOf(entityType) is not { } entityId || (operation != SpoOperations.Read && model.ViewOf(entityId) is not null))
             return false;
         var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
         var company = companyMode ? context.CurrentCompanyId : null;

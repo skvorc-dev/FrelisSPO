@@ -727,7 +727,9 @@ internal sealed class ViewDefinitionCompiler
         }
         if (view.Filters.Count > 0)
             return;
-        foreach (var source in allSources)
+        // A filter on a class above or below a source restricts a read of that source, so it restricts the view too.
+        var restricting = allSources.SelectMany(model.FilteredWith).Distinct().ToList();
+        foreach (var source in restricting)
             if (source.GlobalFilters.Count > 0)
                 throw new SpoModelException(SpoModelException.ViewSourceRestricted, CoreMessages.ViewSourceRestricted(view.ClrName, source.Metadata.ClrName));
         if (model.QueryFilters.Count == 0)
@@ -748,7 +750,7 @@ internal sealed class ViewDefinitionCompiler
                 continue;
             if (qf.FilterFor(info.Metadata, SpoOperation.Read, probe) is not null)
                 continue;
-            foreach (var source in allSources)
+            foreach (var source in restricting)
                 if (qf.FilterFor(source.Metadata, SpoOperation.Read, probe) is not null)
                     throw new SpoModelException(SpoModelException.ViewSourceRestricted, CoreMessages.ViewSourceRestricted(view.ClrName, source.Metadata.ClrName));
         }

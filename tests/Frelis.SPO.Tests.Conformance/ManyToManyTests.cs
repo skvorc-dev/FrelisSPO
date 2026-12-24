@@ -409,6 +409,148 @@ public abstract class ManyToManyTests(ProviderFixture fixture) : ConformanceTest
     // ---- Deleting an end ----
 
     [ConformanceFact]
+    public void ANewObjectWhoseCollectionWasNotReadYetListsWhatItWasLinkedTo()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var post = Post(space, "p3");
+        var tag = space.CreateObject<MmTag>();
+        tag.Name = "new";
+
+        post.Tags.Add(tag);
+
+        Assert.Equal(["p3"], Titles(tag.Posts));
+        Assert.True(post.Tags.Remove(tag));
+        Assert.Empty(tag.Posts);
+    }
+
+    [ConformanceFact]
+    public void ReloadObjectKeepsThePendingLinks()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var post = Post(space, "p1");
+        var (a, c) = (Tag(space, "a"), Tag(space, "c"));
+        post.Tags.Add(c);
+        post.Tags.Remove(a);
+
+        space.ReloadObject(post);
+
+        Assert.True(space.IsModified);
+        Assert.Equal(["b", "c"], Names(post.Tags));
+        space.CommitChanges();
+        using var reader = Open(model);
+        Assert.Equal(["b", "c"], Names(Post(reader, "p1").Tags));
+    }
+
+    [ConformanceFact]
+    public void ACollectionReadWhileTheOtherEndWasMarkedListsItAgainAfterRollback()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var post = Post(space, "p1");
+        var tag = Tag(space, "a");
+        Assert.Equal(["a", "b"], Names(post.Tags));
+        space.Delete(post);
+        space.ReloadObject(tag);
+        Assert.Empty(tag.Posts);
+        _log.Clear();
+
+        space.Rollback();
+
+        Assert.Equal(["p1"], Titles(tag.Posts));
+        Assert.Empty(_log); // the post's own collection says they are linked
+    }
+
+    [ConformanceFact]
+    public void ACollectionThatMemoryCannotCompleteIsReadAgainAfterDiscard()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var post = Post(space, "p1");
+        var tag = Tag(space, "b");
+        space.Delete(post);
+        Assert.Equal(["p2"], Titles(tag.Posts));
+
+        space.Discard(post);
+
+        Assert.Equal(["p1", "p2"], Titles(tag.Posts));
+    }
+
+    [ConformanceFact]
+    public void APendingLinkIsListedAgainAfterTheMarkedEndIsReloaded()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var post = Post(space, "p1");
+        var tag = Tag(space, "c");
+        post.Tags.Add(tag);
+        space.Delete(post);
+        space.Load(tag, t => t.Posts);
+        Assert.Empty(tag.Posts);
+
+        space.ReloadObject(post);
+
+        Assert.Equal(["p1"], Titles(tag.Posts));
+        space.CommitChanges();
+        using var reader = Open(model);
+        Assert.Equal(["p1"], Titles(Tag(reader, "c").Posts));
+    }
+
+    [ConformanceFact]
+    public void ALinkRemovedInTheCommitThatDeletesItsEndIsDeleted()
+    {
+        var model = Model();
+        Seed(model);
+        using (var space = Open(model))
+        {
+            var post = Post(space, "p1");
+            var b = Tag(space, "b");
+            Assert.True(post.Tags.Remove(b));
+            space.Delete(b);
+            space.CommitChanges();
+        }
+
+        Assert.Equal(2, Db.Rows("SELECT * FROM \"MmPostTags\"").Count());
+    }
+
+    [ConformanceFact]
+    public void ALinkANestedObjectSpaceRemovesBeforeItDeletesTheEndIsDeleted()
+    {
+        var model = Model();
+        Seed(model);
+        using (var space = Open(model))
+        {
+            var post = Post(space, "p1");
+            var added = space.CreateObject<MmTag>();
+            added.Name = "added";
+            space.CommitChanges();
+            post.Tags.Add(added); // not stored yet: the child's removal takes it back
+            using (var child = space.CreateNestedObjectSpace())
+            {
+                var mine = Post(child, "p1");
+                foreach (var name in new[] { "b", "added" })
+                {
+                    var tag = mine.Tags.Single(t => t.Name == name);
+                    Assert.True(mine.Tags.Remove(tag));
+                    child.Delete(tag);
+                }
+                child.CommitChanges();
+            }
+            Assert.Equal(["a"], Names(post.Tags));
+            space.CommitChanges();
+            Assert.Equal(["a"], Names(post.Tags));
+        }
+
+        Assert.Equal(2, Db.Rows("SELECT * FROM \"MmPostTags\"").Count());
+    }
+
+    [ConformanceFact]
     public void ASoftDeletedEndIsHiddenFromTheOtherSideAndShownAgainAfterRestore()
     {
         var model = Model();

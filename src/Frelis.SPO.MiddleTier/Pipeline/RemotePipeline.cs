@@ -210,6 +210,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         {
             var named = await AuthorizeActionAsync(http).ConfigureAwait(false);
             action = named.Name;
+            RefuseLoneSurrogate(bytes);
             body = new ActionCall(named, named.Read(bytes));
         }
         allowlist.RequireNamed(body);
@@ -355,7 +356,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             throw RemoteError.Limit(StatusCodes.Status413PayloadTooLarge, nameof(SpoMiddleTierOptions.MaxBodyBytes));
 
         var bytes = await ReadBoundedAsync(http.Request.Body, options.MaxBodyBytes, cancellationToken).ConfigureAwait(false);
-        RefuseLoneSurrogate(bytes);
+        if (route != RemoteRoute.Action)
+            RefuseLoneSurrogate(bytes); // an action's arguments are looked at only once the caller may run it
         return (route switch
         {
             RemoteRoute.Session => Read(bytes, SpoWireJsonContext.Default.SpoRemoteSessionRequest),
@@ -398,7 +400,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         return Read(head, SpoWireJsonContext.Default.SpoRemoteUploadRequest);
     }
 
-    // A text that is not Unicode is refused as a value is (SPO1317), before any of the message is read.
+    // A text that is not Unicode is refused as a value is (SPO1317), before any of the message is read; for an action after its policy.
     private static void RefuseLoneSurrogate(byte[] json)
     {
         if (Core.Data.UnicodeText.HasLoneSurrogateInJson(json))

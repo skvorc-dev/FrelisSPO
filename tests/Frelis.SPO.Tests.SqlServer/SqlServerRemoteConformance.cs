@@ -194,3 +194,5 @@ public sealed class IdentifierInjectionTests(SqlServerRemoteFixture fixture) : C
 public sealed class StorageFormatInjectionTests(SqlServerRemoteFixture fixture) : Conformance.Security.StorageFormatInjectionTests(fixture), IClassFixture<SqlServerRemoteFixture>;
 
 public sealed class CloneTests(SqlServerRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqlServerRemoteFixture>;
+
+public sealed class ObjectSpaceModelTests(SqlServerRemoteFixture fixture) : Conformance.ObjectSpaceModelTests(fixture), IClassFixture<SqlServerRemoteFixture>;

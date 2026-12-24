@@ -74,7 +74,7 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
             return SpoFilter.False;
         var id = type.Id.Value;
-        if (!runtime.CompanyMode || !type.CompanyOwned)
+        if (!runtime.CompanyMode || !CompanyScoped(type, space))
         {
             if (knowledge.For(runtime.CompanyMode ? context.CurrentCompanyId : null) is not { } set)
                 return SpoFilter.False;
@@ -134,7 +134,7 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
             return false;
         var id = type.Id.Value;
-        if (!runtime.CompanyMode || !type.CompanyOwned)
+        if (!runtime.CompanyMode || !CompanyScoped(type, space))
             return knowledge.For(runtime.CompanyMode ? context.CurrentCompanyId : null) is { } set
                 && (set.Allows(id, SpoOperations.Read) || (IsSecurityClass(type) && set.CanManageSecurity));
         foreach (var company in context.ActiveCompanyIds)
@@ -142,6 +142,12 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
                 return true;
         return false;
     }
+
+    // Whether the rows belong to companies, so a grant counts in the company it is held in: a company-owned class, and a view whose rows
+    // carry the company of its main source.
+    private static bool CompanyScoped(EntityMetadata type, ISpoObjectSpace space) =>
+        type.CompanyOwned
+        || (space is SpoObjectSpace own && own.Model.FindEntity(type.Id.Value) is { IsView: true, Table.CompanyColumn: not null });
 
     // The single grant of a filtered operation; null for one a query filter is never asked for.
     private static SpoOperations? Grant(SpoOperation operation) => operation switch

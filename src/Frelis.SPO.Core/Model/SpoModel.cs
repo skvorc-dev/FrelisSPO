@@ -737,6 +737,12 @@ public sealed partial class SpoModel
         : [.. byType.Values.Where(other => string.Equals(other.Identity, info.Identity, StringComparison.Ordinal))];
 
     /// <summary>
+    /// The classes whose filters take part in a read of <paramref name="info"/>: those above it, itself and those below it, each once. A view
+    /// over the class is restricted by all of them.
+    /// </summary>
+    internal IEnumerable<EntityInfo> FilteredWith(EntityInfo info) => info.Levels is null ? [info] : AncestorsOf(info).Union(ClassesOf(info));
+
+    /// <summary>
     /// The class and every class above it, root first (card P1.F2b.10): the classes whose query filters restrict the rows of
     /// <paramref name="info"/>. A class outside a hierarchy is alone.
     /// </summary>

@@ -46,6 +46,8 @@ internal static class GroupSchema
             {
                 SpoStorageType.Int32 or SpoStorageType.Int64 => new SchemaColumn(output.Name, SpoStorageType.Int64, true),
                 SpoStorageType.Double => new SchemaColumn(output.Name, SpoStorageType.Double, true),
+                // An existing column is read back against its declared size; a sum may need more digits than one value.
+                _ when source.ExistingStorage is not null => source with { Name = output.Name, IsNullable = true, Precision = null },
                 _ => source with { Name = output.Name, IsNullable = true },
             },
             _ => new SchemaColumn(output.Name, SpoStorageType.Double, true),

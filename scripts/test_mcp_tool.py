@@ -373,6 +373,7 @@ class McpToolTests(unittest.TestCase):
             modern_request(2, "ping"),
         ])
         self.assertEqual(-32600, refused["error"]["code"])
+        self.assertEqual(1, refused["id"])
         self.assertEqual(2, ping["id"])
 
     def test_development_read_binds_values_and_refuses_other_operations(self):

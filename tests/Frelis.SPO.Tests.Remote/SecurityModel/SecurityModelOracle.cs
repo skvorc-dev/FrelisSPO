@@ -83,7 +83,14 @@ internal enum SmClass { Item, Folder }
 /// <summary>One grant. A criterion of a folder rule tests its Kind.</summary>
 internal sealed record SmRule(SmClass Class, SpoOperations Operations, SmCriterion? Where, int? FolderKind = null);
 
-internal sealed record SmRole(string Name, IReadOnlyList<SmRule> Rules, bool SecretRead, bool SecretWrite);
+internal sealed record SmRole(string Name, IReadOnlyList<SmRule> Rules, bool SecretRead, bool SecretWrite)
+{
+    /// <summary>The role's grant on the view of the items, or null for none.</summary>
+    public SmViewGrant? View { get; init; }
+}
+
+/// <summary>A grant on the view: every row, or the rows whose amount is below a limit.</summary>
+internal sealed record SmViewGrant(int? AmountBelow);
 
 /// <summary>A user: a tenant, its companies and the roles held in each.</summary>
 internal sealed record SmUser(string UserId, int Tenant, IReadOnlyList<int> Allowed, IReadOnlyList<int> Active, int Current,
@@ -105,6 +112,19 @@ internal sealed record SmUser(string UserId, int Tenant, IReadOnlyList<int> Allo
 
     public bool Sees(SmFolderRow folder) => InScope(folder.Tenant, folder.Company)
         && Rules(folder.Company, SmClass.Folder, SpoOperations.Read).Any(r => r.FolderKind is null || r.FolderKind == folder.Kind);
+
+    // security.md, "Views": a grant on the view counts in the companies it is held in, and a view without a rule of its own shows rows only
+    // when every row of every class it reads is granted (a rule without criteria) in every active company.
+    public bool GrantedView => Active.Any(c => Roles[c].Any(r => r.View is not null));
+
+    private bool ReadsAllSources => Active.All(c => Rules(c, SmClass.Item, SpoOperations.Read).Any(r => r.Where is null)
+        && Rules(c, SmClass.Folder, SpoOperations.Read).Any(r => r.FolderKind is null));
+
+    public bool SeesInView(SmItemRow row) => InScope(row.Tenant, row.Company) && !row.Deleted && ReadsAllSources
+        && Roles[row.Company].Any(r => r.View is { } view && (view.AmountBelow is not { } limit || row.Amount < limit));
+
+    // A protected field in a view needs what it needs in its class: the right to read the class and the member grant.
+    public bool ReadsSecretInView => Granted(SmClass.Item, SpoOperations.Read) && ReadsSecret;
 
     public bool SeesTag(SmTagRow tag) => InScope(tag.Tenant, tag.Company);
 

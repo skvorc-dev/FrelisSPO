@@ -1,3 +1,4 @@
+using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
 namespace Frelis.SPO.Tests.SqlServer;
@@ -14,3 +15,9 @@ public sealed class RowRulePathTests(SqlServerFixture fixture)
 
 public sealed class RuleMeaningTests(SqlServerFixture fixture)
     : global::Frelis.SPO.Tests.Remote.RuleMeaningTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class ViewGrantTests(SqlServerFixture fixture)
+    : global::Frelis.SPO.Tests.Remote.ViewGrantTests(fixture), IClassFixture<SqlServerFixture>
+{
+    protected override string Qualified(ProviderDatabase database, string name) => $"[{((SqlServerDatabase)database).Schema}].[{name}]";
+}

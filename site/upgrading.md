@@ -92,8 +92,13 @@ tools, restore it from source control too.
 This version is still in work, and this list can change.
 [Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.8.md)
 
-Update soon if one of these fits your application: built-in sign-in on PostgreSQL or SQL Server, `ExecuteUpdate` on SQLite, or
-`SpoDecimalFormat.ScaledInteger` together with PostgreSQL or SQL Server. `0.1.0-alpha.7` has errors there that this version fixes.
+Update soon if one of these fits your application. `0.1.0-alpha.7` has errors there that this version fixes:
+
+- built-in sign-in on PostgreSQL or SQL Server
+- `ReloadObject` after a commit that deletes an object with owned objects and fails
+- a view over a class of a hierarchy, or over a shared class in company mode, that relies on a filter to hide rows
+- `ExecuteUpdate` on SQLite, or `SpoDecimalFormat.ScaledInteger` together with PostgreSQL or SQL Server
+- `GroupBy` on a time that an adopted SQLite database stores as text
 
 **Code**
 
@@ -109,6 +114,13 @@ Update soon if one of these fits your application: built-in sign-in on PostgreSQ
   also in a system ObjectSpace. Change them with a commit.
 - A condition with `NaN` is `SPO1013` on SQLite and SQL Server. A text that is not valid Unicode is `SPO1317`, also in
   conditions and keys.
+- **A row rule or query filter that looks through a reference** (`x => x.Customer.Region == region`) is refused with `SPO1649`:
+  a global filter at the model's activation, a rule in code at `SpoSecurity.Create`, a data rule when it is saved. Before, such a rule
+  made every read of its class fail. Compare fields of the class itself, for example a copied value.
+- **A view over a class with a filter above or below it** in its hierarchy fails at activation (`SPO1339`), or is empty for the users
+  the filter restricts, until the view [declares its own rule](views.md).
+- **A view over a shared class with a condition over company-owned children** is refused in company mode (`SPO1337`).
+- **A reference between two company-owned classes with `ForeignKey = false`** is refused in company mode (`SPO1647`).
 - `CheckNumbers` on an all-tenants ObjectSpace is refused (`SPO1172`). Run it per tenant.
 - A middle-tier client now gets typed exceptions or their own codes for refusals that were `SPO1225` before, for example
   `SpoSubjectRestrictedException`. Check code that catches `SPO1225`.
@@ -132,6 +144,9 @@ Update soon if one of these fits your application: built-in sign-in on PostgreSQ
 | `ExecuteUpdate` with `+`, `-` or `*` on SQLite | Numbers outside the range of the property, or approximate ones. |
 | `ExecuteUpdate` that sets a reference to an owned object or a file | Two rows share one owned object; deleting one deletes the other's. |
 | `ExecuteUpdate` or `ExecuteDelete` with a condition that calculates decimals (`ScaledInteger` on PostgreSQL or SQL Server) or very large integers (SQLite) | The wrong rows were changed or deleted. |
+| `ReloadObject` of an owner after its delete failed, and then another commit in the same ObjectSpace | Owned objects are deleted although their owner is not. |
+| A commit through the middle tier, or of a nested ObjectSpace, that removed a many-to-many link and deleted the object at its other end | The link row is still there, and the link is back if the object is restored. |
+| `GroupBy` on a time stored as text in an adopted SQLite database | Reports show a time in the year 1. Stored data is right. |
 | `ExecuteUpdate` or `ExecuteDelete` with `WithoutHooks()` that removed rights | Open sessions went on with the old rights. Restart the processes. |
 
 **Run time**
@@ -142,6 +157,9 @@ Update soon if one of these fits your application: built-in sign-in on PostgreSQ
   approximate number before.
 - `Sum` over a group without values is 0 everywhere, also in conditions and in the sort order.
 - While a data subject's processing is restricted, a hard delete that would remove their link rows fails with `SPO1482`.
+- Turning off a feature that still has tables in the database, such as the audit trail, fails in `Migrate` and `RequireCurrent` with
+  `SPO1648`, which names the feature.
+- A remote client gets an empty reference to a class the user may not read, as locally. Before, loading it failed with `SPO1168`.
 - On a remote commit, server hooks now read the references of the loaded and saved objects that were null before.
 - More refused writes are in the audit trail: refused bulk statements, refusals in the middle tier, and lock timeouts of classes of
   audit level `Security`.

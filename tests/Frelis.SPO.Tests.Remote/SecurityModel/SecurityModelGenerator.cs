@@ -85,6 +85,22 @@ internal static class SmGenerator
         return new SmUser($"u{random.Next(3)}", tenant, allowed, active, current, roles, uniform);
     }
 
+    /// <summary>
+    /// The user with grants on the view added to some of its roles. A generator of its own, so the data and the class rules of a seed stay as they
+    /// are. With <paramref name="openSources"/> every role also reads every row of both sources of the view, or the view would rarely show any.
+    /// </summary>
+    public static SmUser WithViewGrants(SmRandom random, SmUser user, bool openSources)
+    {
+        var changed = user.Roles.Values.SelectMany(r => r).DistinctBy(r => r.Name).ToDictionary(r => r.Name, r =>
+        {
+            var role = random.Chance(openSources ? 85 : 50) ? r with { View = new SmViewGrant(random.Chance(50) ? null : random.Next(8)) } : r;
+            return openSources
+                ? role with { Rules = [.. role.Rules, new SmRule(SmClass.Item, SpoOperations.Read, null), new SmRule(SmClass.Folder, SpoOperations.Read, null)] }
+                : role;
+        });
+        return user with { Roles = user.Roles.ToDictionary(p => p.Key, p => (IReadOnlyList<SmRole>)[.. p.Value.Select(r => changed[r.Name])]) };
+    }
+
     private static SmRole Role(SmRandom random, string name)
     {
         var rules = new List<SmRule>();

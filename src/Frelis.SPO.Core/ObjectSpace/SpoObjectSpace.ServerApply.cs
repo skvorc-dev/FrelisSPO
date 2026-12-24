@@ -687,6 +687,9 @@ internal sealed partial class SpoObjectSpace
                 break;
             }
         var add = entry.Change is SpoChangeLink;
+        // The set may delete the other end in front of this entry, and a load leaves a marked object out: the link the client removed is
+        // still there, so its removal is recorded all the same.
+        present |= !add && TryTracked(target, out var end) && end.PendingDelete;
         if (add && present)
         {
             // A link the client added that is stored already (another ObjectSpace stored it meanwhile): its insert is written as locally, so the

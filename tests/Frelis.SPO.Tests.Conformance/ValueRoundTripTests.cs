@@ -1046,6 +1046,14 @@ public abstract class ValueRoundTripTests(ProviderFixture fixture) : Conformance
         Refused(() => check.Query<VrtItem>().Count(x => x.Text.StartsWith(cut)));
         Refused(() => check.Query<VrtItem>().Count(x => list.Contains(x.Text)));
         Refused(() => check.GetObjectByKey<VrtKeyed>(cut));
+        // Through a reference, the first query and one from the cached statement name the same column.
+        foreach (var part in new[] { cut, "zz", cut })
+        {
+            if (part != cut)
+                Assert.Equal(0, check.Query<VrtHolder>().Count(x => x.Item!.Text.Contains(part)));
+            else if (Record.Exception(() => check.Query<VrtHolder>().Count(x => x.Item!.Text.Contains(part))) is SpoValueException named && !remote)
+                Assert.Equal(nameof(VrtItem.Text), named.Column);
+        }
         // A surrogate pair is text like any other, and the replacement character is found when it is asked for.
         Assert.Equal(0, check.Query<VrtItem>().Count(x => x.Text == "a\ud83d\ude00b"));
         Assert.Equal(1, check.Query<VrtItem>().Count(x => x.Text.Contains("\ufffd")));

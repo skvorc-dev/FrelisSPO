@@ -189,3 +189,5 @@ public sealed class StorageFormatInjectionTests(PostgreSqlRemoteFixture fixture)
 public sealed class CloneTests(PostgreSqlRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 
 public sealed class RemoteDatabaseKeyTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteDatabaseKeyTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+
+public sealed class ObjectSpaceModelTests(PostgreSqlRemoteFixture fixture) : Conformance.ObjectSpaceModelTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;

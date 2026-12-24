@@ -233,9 +233,7 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   Comparing the reference itself (`x.Category == null`) is a field of the class.
 - **Base and derived classes.** A grant on a base class covers its derived classes, with its criteria. A grant on a derived class alone shows
   no rows, because the derived class also gets the filter of its base class: grant the operation on the base class.
-- **Views are for administrative roles for now.** A role cannot name a [view](views.md) yet, so any other user is refused (`SPO1168`), also when
-  the user may read the classes behind the view. An administrative role reads every view, with every row and field it selects. For other
-  users query the classes themselves, where their rules apply.
+- **Views** are read through their own grant: see [Views](#views).
 - **A Write rule holds for the old and the new values.** A change is allowed only when the row matched the rule before it and matches it after
   it, so a user can neither take over a row outside the rule nor move one out of it.
 - **A reference to a row the user cannot see.** It loads as empty. A change of other fields of such an object is saved when the rules allow
@@ -252,6 +250,39 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   - `privacy.read` — reading privacy-protected audit/personal-data fields.
 
 ---
+
+### Views
+
+New and experimental. A role reads a [view](views.md) when it has a grant for it. Without one the view is refused (`SPO1168`), also when the
+user may read every class behind it. An administrative role reads every view.
+
+```csharp
+builder.UseSecurity(o => o.Roles(r => r.Add("Sales.Reader")
+    .Allow<Invoice>(SpoOperations.Read)
+    .AllowView<InvoiceOverview>(v => v.Total > 0)));
+```
+
+A data role uses an `SpoAccessRule` row with the view's ID as `EntityId`, `SpoOperations.Read`, and optional criteria on the view's fields.
+
+**What a grant shows** depends on what the view declares:
+
+| The view | Rows a user with a grant sees |
+|----------|-------------------------------|
+| declares nothing | All rows of the view that match the criteria, but only when the user may read **every row** of **every class the view reads**. If one of those classes is restricted, also by a rule on a class above or below it in its hierarchy, the view is empty. |
+| has `[SpoViewFilter]` | The rows the view's filter and the criteria allow. The user needs no right to the classes behind it, because the view declares what it shows. |
+| has `[SpoViewUnrestricted]` | Every row. Only a role in code may grant it, without criteria. |
+
+- **Criteria only narrow.** They never show a row that the sources of the view would not.
+- **Protected fields** of the classes behind a view stay protected: the user needs the field grant and the right to read its class.
+  `[SpoViewUnrestricted]` is the declared exception.
+- **Tenant, company and soft delete** apply as without security. When the view starts from a company-owned class, a grant counts in the
+  companies where the role is held.
+- **Read only.** A view rule with another operation, and a member grant on a view, are refused when saved (`SPO1650`). A data rule cannot name a
+  `[SpoViewUnrestricted]` view. A view that the application created itself can be granted only when it declares `[SpoViewFilter]` or
+  `[SpoViewUnrestricted]`, because Frelis SPO does not know what it reads. A stored row that breaks these limits grants nothing and
+  `CheckRulesAsync` reports it as `ViewRuleNotAllowed`.
+- **Middle tier.** A remote ObjectSpace has no views, so a view grant has no effect for a remote client. Code on the server that runs as the
+  user, such as a server action, uses the grant.
 
 ### Secret-field exclusions
 
