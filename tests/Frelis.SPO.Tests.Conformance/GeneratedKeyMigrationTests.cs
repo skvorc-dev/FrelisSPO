@@ -42,6 +42,8 @@ public abstract class GeneratedKeyMigrationTests(ProviderFixture fixture) : Conf
                         operation.Links, operation.EntityIds),
                     SpoMigrationOperationKind.UnmarkCompanyOwned => migration.UnmarkCompanyOwned(operation.Name!, operation.Tables,
                         operation.Links, operation.EntityIds),
+                    SpoMigrationOperationKind.EnableCompanyMode => migration.EnableCompanyMode(operation.Name!),
+                    SpoMigrationOperationKind.DisableCompanyMode => migration.DisableCompanyMode(operation.Name!),
                     _ => throw new InvalidOperationException(operation.Kind.ToString()),
                 };
         }

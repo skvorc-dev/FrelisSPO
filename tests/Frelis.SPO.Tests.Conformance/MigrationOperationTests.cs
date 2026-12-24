@@ -199,6 +199,14 @@ public abstract class MigrationOperationTests(ProviderFixture fixture) : Conform
     }
 
     [ConformanceFact]
+    public void ViewPrefixTokenIsNotExpandedInRawMigrationSql()
+    {
+        var provider = Db.CreateProvider().Name;
+        Apply(m => m.Sql(provider, Db.NativeSql("CREATE TABLE \"app_probe\" (\"{prefix}id\" INTEGER NOT NULL PRIMARY KEY)")), "app_");
+        Assert.Equal(["{prefix}id"], Db.ColumnNames("app_probe"));
+    }
+
+    [ConformanceFact]
     public void TheTablePrefixIsAddedToTablesAndForeignKeyTargets()
     {
         Apply(ParentAndChild, "app_");

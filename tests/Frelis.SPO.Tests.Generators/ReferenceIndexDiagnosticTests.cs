@@ -67,6 +67,15 @@ public sealed class ReferenceIndexDiagnosticTests
         Assert.Equal("SPO0202", diagnostic.Id);
     }
 
+    [Fact]
+    public void AReferenceWithoutAFieldCannotOptOutOfAConstraint()
+    {
+        var source = Source(string.Empty, ", ForeignKey = false").Replace("[SpoField(1), SpoAssociation", "[SpoAssociation", StringComparison.Ordinal)
+            .Replace("[SpoKeyOf(nameof(Partner))] public partial System.Guid? PartnerId { get; }", string.Empty, StringComparison.Ordinal);
+
+        Assert.Contains(GeneratorHarness.Run(source).GeneratorDiagnostics, diagnostic => diagnostic.Id == "SPO0202");
+    }
+
     [Theory]
     [InlineData("nameof(Contact.Partner)")]
     [InlineData("nameof(Contact.PartnerId)")]

@@ -94,6 +94,71 @@ public static class ScaffoldScripts
     }
 
 
+    /// <summary>The switches of a model with a view: the golden names of <see cref="ViewSwitch"/>.</summary>
+    public static readonly string[] ViewSwitchCases = ["view-tenant-on", "view-tenant-off", "view-company-mark", "view-company-unmark"];
+
+    /// <summary>The scaffold of a tenant or company switch of a model whose view reads a class the switch rebuilds.</summary>
+    public static SpoScaffoldResult ViewSwitch(string name, ISpoProvider provider)
+    {
+        SpoModelBuilder Owned() => new SpoModelBuilder().AddModule<CompanyViewModule>().UseCompanyMode().UseTenantMode();
+        SpoModelBuilder Shared() => new SpoModelBuilder().AddModule<CompanyPlainViewModule>();
+        // Without the application prefix of the other cases.
+        SpoScaffoldResult Step(SpoModelBuilder builder, string? previous, long version) => SpoMigrationScaffolder.Scaffold(builder.Define(), provider,
+            previous, new SpoScaffoldOptions { Version = version, Name = version == 1 ? "Initial" : "Change", Namespace = "Sample.Migrations" });
+        SpoScaffoldResult Change(SpoModelBuilder from, SpoModelBuilder to) => Step(to, Step(from, null, 1).Snapshot, 2);
+        var result = name switch
+        {
+            "view-tenant-on" => Change(Shared(), Shared().UseTenantMode()),
+            "view-tenant-off" => Change(Shared().UseTenantMode(), Shared()),
+            "view-company-mark" => Change(Shared().UseTenantMode(), Owned()),
+            "view-company-unmark" => Change(Owned(), Shared().UseTenantMode()),
+            _ => throw new ArgumentOutOfRangeException(nameof(name)),
+        };
+        Assert.Empty(result.Refused);
+        return result;
+    }
+
+    /// <summary>Scaffolds a prefixed view with reference joins after its tables already exist.</summary>
+    public static SpoScaffoldResult PrefixedView(ISpoProvider provider, bool tenant = false)
+    {
+        var before = new SpoModelBuilder().AddModule<VmReferenceTablesModule>();
+        var after = new SpoModelBuilder().AddModule<VmReferenceViewModule>();
+        if (tenant)
+        {
+            before.UseTenantMode();
+            after.UseTenantMode();
+        }
+        var result = Scaffold(after, provider, Scaffold(before, provider, null, 1).Snapshot, 2);
+        Assert.Empty(result.Refused);
+        Assert.Equal(SpoMigrationOperationKind.CreateView, Assert.Single(result.Operations).Kind);
+        return result;
+    }
+
+    /// <summary>A company mark with a reference that has no foreign key: the golden names of <see cref="SuppressedReference"/>.</summary>
+    public static readonly string[] SuppressedReferenceCases = ["suppressed-reference-new-table", "suppressed-reference-added"];
+
+    /// <summary>The scaffold of a migration whose reference index is created behind the company switch.</summary>
+    public static SpoScaffoldResult SuppressedReference(string name, ISpoProvider provider)
+    {
+        SpoModelBuilder Builder(SrRelease release)
+        {
+            SrModule.Next.Value = release;
+            return new SpoModelBuilder().AddModule<SrModule>().UseCompanyMode();
+        }
+
+        var after = new SrRelease(ForeignKey: false, SourceOwned: true);
+        var before = name switch
+        {
+            "suppressed-reference-new-table" => new SrRelease(ForeignKey: false, Source: false),
+            "suppressed-reference-added" => new SrRelease(ForeignKey: false, Reference: false),
+            _ => throw new ArgumentOutOfRangeException(nameof(name)),
+        };
+        var previous = Scaffold(Builder(before), provider, null, 1).Snapshot;
+        var result = Scaffold(Builder(after), provider, previous, 2);
+        Assert.Empty(result.Refused);
+        return result;
+    }
+
     /// <summary>
     /// The first migration of a model in tenant and company mode adds the foreign keys of the tables it creates before it turns tenant
     /// mode on, so the switch rebuilds them with the tenant column, behind the keys they refer to; a foreign key added after the switch
