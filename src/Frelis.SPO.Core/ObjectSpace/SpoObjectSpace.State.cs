@@ -132,7 +132,9 @@ internal sealed partial class SpoObjectSpace
     }
 
     // What the next commit would write for a stored object: a change bit (also for a value set back to its original, D-106) or a delete mark.
-    private static bool IsPending(Tracked tracked) => tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges;
+    // A child's choice of the company of an unsaved object is a change of the copy as well.
+    private static bool IsPending(Tracked tracked) =>
+        tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges || tracked is NestedTracked { PendingCompany: not null };
 
     public bool IsModifiedObject(SPOLiteObject obj)
     {
@@ -196,7 +198,7 @@ internal sealed partial class SpoObjectSpace
         : tracked.IsNew ? SpoPendingIntent.Insert
         : tracked.PendingDelete ? (tracked.Purge && tracked.Info.HasSoftDelete ? SpoPendingIntent.Purge : SpoPendingIntent.Delete)
         : tracked.PendingRestore ? SpoPendingIntent.Restore
-        : tracked.Entity.SpoHasChanges ? SpoPendingIntent.Update
+        : tracked.Entity.SpoHasChanges || tracked is NestedTracked { PendingCompany: not null } ? SpoPendingIntent.Update
         : SpoPendingIntent.None;
 
     public bool IsGranted(SPOLiteObject obj, string propertyName)
@@ -350,6 +352,8 @@ internal sealed partial class SpoObjectSpace
     // A stored object goes back to what it was loaded or last committed as: its marks are cleared, then its old values come back.
     private void Revert(Tracked tracked, ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
     {
+        if (tracked is NestedTracked copy)
+            copy.PendingCompany = null;
         var undeleted = ClearMarks(tracked);
         if (RestoreOldValues(tracked) is { } names)
             (restored ??= []).Add((tracked.Entity, names));

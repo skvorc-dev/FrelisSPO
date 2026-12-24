@@ -22,6 +22,10 @@ public sealed class SpoQueryNotSupportedException : Exception
     public static SpoQueryNotSupportedException ForOperator(string operatorName) =>
         new(operatorName, CoreMessages.QueryNotSupported(operatorName));
 
+    internal static SpoQueryNotSupportedException ForNaN() => new("NaN", CoreMessages.QueryNaN());
+
+    internal static SpoQueryNotSupportedException ForInfinityInJson() => new("infinity", CoreMessages.QueryNotFiniteInJson());
+
     internal static SpoQueryNotSupportedException ForColumn(string column, string typeName) =>
         new($"{column} ({typeName})", CoreMessages.QueryColumnNotSupported(column, typeName));
 
@@ -51,6 +55,14 @@ public sealed class SpoQueryNotSupportedException : Exception
 
     internal static SpoQueryNotSupportedException ForValue(string column) =>
         new(column, CoreMessages.QueryValueNotExact(column));
+
+    /// <summary>A set statement that puts an expression which can be <c>null</c> into a property that takes none (#557). Names the column.</summary>
+    internal static SpoQueryNotSupportedException ForNullableValue(string column) =>
+        new(column, CoreMessages.QuerySetMayBeNull(column));
+
+    /// <summary>A decimal constant with more digits than the column's <c>[SpoPrecision]</c> allows (D-67). Names the column, never the value.</summary>
+    internal static SpoQueryNotSupportedException ForDecimalSize(string column) =>
+        new(column, CoreMessages.QueryDecimalNotExact(column));
 
     /// <summary>A constant that has no exact SQL text for its column (card P1.F19.2): a non-finite number, a text with NUL or a lone surrogate, a value finer than the column holds. Names the column, never the value.</summary>
     internal static SpoQueryNotSupportedException ForLiteral(string column) =>

@@ -1954,6 +1954,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             GuardReferencedInMemory();
             // D-130: a text longer than its declared length fails here, before a transaction exists and a statement runs.
             CheckDeclaredLengths();
+            // And a text that is not valid Unicode, here too in front of a remote send, which would replace the character.
+            CheckUnicodeText();
             // D-135: what a key-pending object cannot take part in yet, before any statement.
             CheckKeyPending();
             // D-84: a required property of a derived class stored in a nullable parent-table column, also before any statement.
@@ -2041,6 +2043,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     {
                         await RunServerHooksAsync(async, serverTargets, ct);
                         ApplyKeyRules();
+                        CheckUnicodeText(); // a server hook may have set a text; nothing is written yet
                         // A server hook reads the number; it does not change it, or the series it was taken for.
                         if (model.SequenceCounters is not null)
                             CheckSequentialRules(numbers);
@@ -2513,8 +2516,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             catch (SpoAccessDeniedException denied) when (model.AuditTable is not null)
             {
                 // D-92, card P1.F15.5: transaction has already rolled back (or is queued on the enclosing block); record Denied without values.
-                if (FindAuditEntityByClrName(denied.Entity) is { } deniedMeta)
-                    await RecordSecurityAuditAsync(async, Frelis.SPO.Abstractions.Audit.SpoAuditKind.Denied, deniedMeta, null, denied.ReasonCode).ConfigureAwait(false);
+                await RecordDeniedAsync(async, denied).ConfigureAwait(false);
                 throw;
             }
             // Outside a block the failure is still the provider's own exception here; it is mapped on its way out of the call.
@@ -2724,6 +2726,34 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             }
         }
     }
+
+    // Every text this commit writes is valid Unicode (SPO1317): all of a new object's, the changed ones of a loaded object. A row written
+    // by typed row access is checked by the provider's row writer, which gets the value without a getter; the others are checked here.
+    private void CheckUnicodeText()
+    {
+        foreach (var tracked in PendingSnapshot())
+        {
+            var texts = tracked.Info.TextColumns;
+            if (texts.Length == 0 || tracked.SkipsDatabase || tracked.Forgotten || RowGoes(tracked) || WritesThroughRowWriter(tracked))
+                continue;
+            foreach (var column in texts)
+            {
+                if (!tracked.IsNew && !tracked.Info.IsChanged(tracked.Entity, column))
+                    continue;
+                if (tracked.Info.ValueOf(tracked.Entity, column) is string text && UnicodeText.HasLoneSurrogate(text))
+                {
+                    var (table, name) = tracked.Info.StoredName(column);
+                    throw SpoValueException.TextNotUnicode(table, name).For(tracked.Info.Metadata.ClrName);
+                }
+            }
+        }
+    }
+
+    // The conditions of InsertRowAsync and WriteRowsOf; a remote ObjectSpace has no row writer.
+    private bool WritesThroughRowWriter(Tracked tracked) =>
+        remote is null && (tracked.IsNew
+            ? !tracked.Info.Metadata.KeyGeneratedByDatabase && !tracked.Info.WritesRowByRow && TypedRowsOf(tracked.Info) is not null
+            : WriteRowsOf(tracked.Info) is not null);
 
     // D-84, card P1.F2b.4: a property of a parent-table class that cannot be null has a nullable column (the other classes' rows have no value),
     // so the save checks it: all of a new object's, the changed ones of a loaded object. Nothing was written and nothing in memory changes.
@@ -3322,6 +3352,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             return null;
         foreach (var (tracked, _, _) in done)
         {
+            // An in-memory commit has no parent to take a chosen company: it stays with the object, unless its row was saved meanwhile
+            // and so keeps its own company.
+            if (tracked is NestedTracked { PendingCompany: { } company } copy)
+            {
+                if (HasNoRow(copy))
+                    CompaniesW.AddOrUpdate(copy.Entity, company);
+                copy.PendingCompany = null;
+            }
             tracked.Entity.SpoAcceptChanges();
             tracked.IsNew = false;
             tracked.PendingRestore = false;

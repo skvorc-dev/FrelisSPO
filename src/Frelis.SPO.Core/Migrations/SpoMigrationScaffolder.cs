@@ -59,9 +59,14 @@ public static class SpoMigrationScaffolder
         var schema = next.TenantMode && !previous.TenantMode
             ? definition.Bind(provider, definition.Options with { TablePrefix = null, RequireTablePrefix = false, TenantMode = false, SchemaOnly = true }).Schema
             : model.Schema;
+        var prefix = definition.Options.TablePrefix;
+        // Compile the SELECTs in the real final shape, validating its names before emitting the prefix token.
+        var finalViews = !string.IsNullOrEmpty(prefix) && model.Schema.Views.Count > 0
+            ? definition.Bind(provider, definition.Options with { SchemaOnly = true }, tokenizeViewPrefix: true).Schema.Views
+            : model.Schema.Views;
         var diff = new MigrationDiff(definition, schema, previous, next, provider.Name, provider.MaxIdentifierLength,
             Schema.SchemaBuilder.TenantColumn(definition.Options.NamingConvention, provider.MaxIdentifierLength),
-            Schema.SchemaBuilder.CompanyColumn(definition.Options.NamingConvention, provider.MaxIdentifierLength));
+            Schema.SchemaBuilder.CompanyColumn(definition.Options.NamingConvention, provider.MaxIdentifierLength), finalViews);
         diff.Run();
         // D-159, card P1.F10.5c-1: marking or unmarking a class that has a table, and switching the counter table's company column, run
         // on SQLite; PostgreSQL and SQL Server refuse them until card P1.F10.5c-2 (SPO1159, temporary).
@@ -69,7 +74,6 @@ public static class SpoMigrationScaffolder
             throw new SpoModelException(SpoModelException.CompanyModeIncomplete, Resources.CoreMessages.ModelCompanyModeIncomplete());
         var operations = diff.Operations;
         var refused = diff.Refused;
-        var prefix = definition.Options.TablePrefix;
         // The provider decides what it can run: an operation it cannot express is refused here, at scaffold time, not at migrate time.
         if (refused.Count == 0)
             foreach (var operation in operations)

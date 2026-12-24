@@ -156,8 +156,22 @@
   <data name="QueryNotSupported" xml:space="preserve">
     <value>Die Abfrage verwendet '{0}', was nicht unterstützt wird.</value>
   </data>
+  <data name="QueryNaN" xml:space="preserve">
+    <value>Die Abfrage vergleicht mit NaN oder schreibt NaN, was diese Datenbank nicht speichern kann (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
+  <data name="QueryNotFiniteInJson" xml:space="preserve">
+    <value>Ein Filter mit NaN oder Unendlich lässt sich nicht als JSON schreiben und daher weder speichern noch an einen Server senden (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
+  <data name="QueryDecimalNotExact" xml:space="preserve">
+    <value>Der Wert für die Spalte '{0}' hat mehr Nachkomma- oder Vorkommastellen, als [SpoPrecision] erlaubt; er wird nie gerundet, und nichts wurde ausgeführt.</value>
+  </data>
   <data name="QueryValueNotExact" xml:space="preserve">
     <value>Der Wert für den Vergleich mit der Spalte '{0}' hat eine Genauigkeit unter einer Mikrosekunde, die die gespeicherte Form nicht exakt abbilden kann; die Abfrage wurde nicht ausgeführt.</value>
+  </data>
+  <data name="QuerySetMayBeNull" xml:space="preserve">
+    <value>Der in die Spalte '{0}' geschriebene Ausdruck kann null sein, die Eigenschaft nimmt aber kein null an; es wurde nichts gesendet.</value>
   </data>
   <data name="QueryColumnNotSupported" xml:space="preserve">
     <value>Die Spalte '{0}' vom Typ {1} kann nicht in Where oder OrderBy verwendet werden: Ihre gespeicherte Form lässt sich in SQL nicht korrekt vergleichen.</value>
@@ -466,6 +480,10 @@
     <value>Die Viele-zu-viele-Beziehung '{1}' von '{0}' verbindet sie mit '{2}', und nur eine der beiden Klassen ist firmeneigen (SPO1157). Markieren Sie beide Klassen mit [SpoCompanyOwned] oder keine.</value>
     <comment>Error codes: SPO1157</comment>
   </data>
+  <data name="ModelCompanyReferenceWithoutForeignKey" xml:space="preserve">
+    <value>Die Referenz '{1}' der firmeneigenen Klasse '{0}' zeigt auf die firmeneigene Klasse '{2}' und setzt ForeignKey = false (SPO1647). Ohne den Fremdschlüssel hält nichts eine Zeile und ihr Ziel in derselben Firma. Entfernen Sie ForeignKey = false.</value>
+    <comment>Error codes: SPO1647</comment>
+  </data>
   <data name="ModelCompanyOwnedWithoutCompanyMode" xml:space="preserve">
     <value>Die Klasse '{0}' ist firmeneigen ([SpoCompanyOwned]), aber das Modell ist nicht im Firmenmodus (SPO1158). Rufen Sie UseCompanyMode() auf dem Model-Builder auf oder entfernen Sie das Attribut.</value>
     <comment>Error codes: SPO1158</comment>
@@ -746,7 +764,7 @@
     <comment>Error codes: SPO1313</comment>
   </data>
   <data name="TextNotUnicode" xml:space="preserve">
-    <value>Der Text für die Spalte '{1}' der Tabelle '{0}' ist kein gültiges Unicode: Er enthält ein Ersatzzeichen ohne sein Gegenstück und kann daher nicht exakt verschlüsselt werden (SPO1317). Es wurde nichts geschrieben.</value>
+    <value>Der Text für die Spalte '{1}' der Tabelle '{0}' ist kein gültiges Unicode: Er enthält ein Ersatzzeichen ohne sein Gegenstück und kann daher nicht exakt gespeichert werden (SPO1317). Es wurde nichts geschrieben.</value>
     <comment>Error codes: SPO1317</comment>
   </data>
   <data name="ModelTenantKeysMissing" xml:space="preserve">
@@ -1247,5 +1265,9 @@
   </data>
   <data name="SPO1350_Description" xml:space="preserve">
     <value>Die Prüfung der Datenbankverfügbarkeit ist fehlgeschlagen.</value>
+  </data>
+  <data name="ModelRowFilterPath" xml:space="preserve">
+    <value>Ein Zeilenfilter von '{0}' liest '{1}' über eine Referenz. Eine Zeilenregel oder ein Zeilenfilter darf nur Felder der eigenen Klasse verwenden (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
   </data>
 </root>

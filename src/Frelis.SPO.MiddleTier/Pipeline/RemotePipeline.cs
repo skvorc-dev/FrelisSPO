@@ -355,6 +355,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             throw RemoteError.Limit(StatusCodes.Status413PayloadTooLarge, nameof(SpoMiddleTierOptions.MaxBodyBytes));
 
         var bytes = await ReadBoundedAsync(http.Request.Body, options.MaxBodyBytes, cancellationToken).ConfigureAwait(false);
+        RefuseLoneSurrogate(bytes);
         return (route switch
         {
             RemoteRoute.Session => Read(bytes, SpoWireJsonContext.Default.SpoRemoteSessionRequest),
@@ -393,7 +394,15 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         var head = new byte[size];
         if (await http.Request.Body.ReadAtLeastAsync(head, size, false, cancellationToken).ConfigureAwait(false) < size)
             throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
+        RefuseLoneSurrogate(head);
         return Read(head, SpoWireJsonContext.Default.SpoRemoteUploadRequest);
+    }
+
+    // A text that is not Unicode is refused as a value is (SPO1317), before any of the message is read.
+    private static void RefuseLoneSurrogate(byte[] json)
+    {
+        if (Core.Data.UnicodeText.HasLoneSurrogateInJson(json))
+            throw RemoteError.Of(StatusCodes.Status400BadRequest, Core.Data.SpoValueException.TextNotUnicodeCode);
     }
 
     private static T Read<T>(byte[] bytes, JsonTypeInfo<T> info)

@@ -25,4 +25,7 @@ public sealed class SpoStorageFormats
 
     /// <summary>How <see cref="decimal"/> values are stored; <see cref="SpoDecimalFormat.Text"/> by default (D-67).</summary>
     public SpoDecimalFormat Decimal { get; init; } = SpoDecimalFormat.Text;
+
+    /// <summary>Set for the schema of a provider whose database keeps decimals as numbers of its own, whatever <see cref="Decimal"/> says.</summary>
+    internal bool NativeDecimals { get; init; }
 }

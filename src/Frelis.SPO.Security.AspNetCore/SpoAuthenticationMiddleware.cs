@@ -75,26 +75,21 @@ internal sealed class SpoAuthenticationMiddleware(RequestDelegate next, SpoAuthe
         SpoSecurityContext sealedContext;
         try
         {
-            // The user, tenant and stamp are checked first, so that a refused one is 401 and only a company refusal below is 403.
+            // The company scope is part of issuance, as on the external path, so that the context's local items see it.
+            var company = options.CompanySelector?.Invoke(httpContext);
+            var active = options.ActiveCompaniesSelector?.Invoke(httpContext);
             sealedContext = await security.CreateContextAsync(identity.TenantId, identity.UserKey, identity.SecurityStamp,
-                cancellationToken: httpContext.RequestAborted);
+                company, active is { Count: > 0 } ? active : null, httpContext.RequestAborted);
+        }
+        catch (SpoSecurityException ex) when (ex.Code == SpoSecurityException.CompanyNotAllowed)
+        {
+            // The service refuses a company only after the user, tenant and stamp are accepted.
+            httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
         }
         catch (Exception ex) when (ex is SpoSecurityException or SpoSecurityContextExpiredException)
         {
             httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return;
-        }
-
-        try
-        {
-            if (options.CompanySelector?.Invoke(httpContext) is { } company)
-                sealedContext = sealedContext.WithCompany(company);
-            if (options.ActiveCompaniesSelector?.Invoke(httpContext) is { Count: > 0 } activeCompanies)
-                sealedContext = sealedContext.WithActiveCompanies(activeCompanies);
-        }
-        catch (SpoSecurityException)
-        {
-            httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
 

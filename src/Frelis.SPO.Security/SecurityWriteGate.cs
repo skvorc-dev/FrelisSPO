@@ -30,10 +30,23 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return Deny(change.Operation, change.Type, change.Object, null, context.CurrentCompanyId, null, context, DenialExplanation.NoPermissions);
     }
 
-    private static bool IsCredentialBulkUpdate(SpoBulkChange change) =>
-        change.Operation == SpoWriteOperation.Update
-        && (change.Type.Id == SpoUser.SpoMetadata.Id || change.Type.Hierarchy?.RootId == SpoUser.SpoMetadata.Id)
-        && change.SetFields.Any(name => name is nameof(SpoUser.PasswordHash) or nameof(SpoUser.MustChangePassword) or nameof(SpoUser.SecurityStamp) or nameof(SpoUser.IsLocked));
+    // The hooks of these classes raise the security version of the tenant or give the user a new stamp, which is how every other process and
+    // every open ObjectSpace learns of a change. A bulk statement runs no hook, so it is refused for a system ObjectSpace too. The rows the
+    // package itself writes in bulk (sign-in attempts, continuations, recovery codes) carry no right. Of a user, only fields that decide
+    // neither access nor the sign-in name may be set.
+    private static bool SkipsSecurityHooks(SpoBulkChange change)
+    {
+        var type = change.Type;
+        if (!SecurityQueryFilter.IsSecurityClass(type) && type.Hierarchy?.RootId != SpoUser.SpoMetadata.Id)
+            return false;
+        if (type.Id == SpoUserState.SpoMetadata.Id || type.Id == SpoSecurityChallenge.SpoMetadata.Id
+            || type.Id == SpoLoginState.SpoMetadata.Id || type.Id == SpoRecoveryCode.SpoMetadata.Id)
+            return false;
+        var isUser = type.Id == SpoUser.SpoMetadata.Id || type.Hierarchy?.RootId == SpoUser.SpoMetadata.Id;
+        return !isUser || change.Operation != SpoWriteOperation.Update
+            || change.SetFields.Any(static name => name is nameof(SpoUser.PasswordHash) or nameof(SpoUser.MustChangePassword) or nameof(SpoUser.SecurityStamp)
+                or nameof(SpoUser.IsLocked) or nameof(SpoUser.IsActive) or nameof(SpoUser.UserName) or nameof(SpoUser.NormalizedUserName));
+    }
 
     /// <inheritdoc />
     /// <remarks>Without an ObjectSpace there is no compiled permission knowledge: a purge, which needs the purge grant, is refused.</remarks>
@@ -42,7 +55,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(context);
         if (context.IsSystem)
-            return IsCredentialBulkUpdate(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
+            return SkipsSecurityHooks(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
         if (SecurityQueryFilter.IsSecurityClass(change.Type) || change.Operation == SpoWriteOperation.Purge)
             return SpoBulkGateResult.Deny(SecurityQueryFilter.IsSecurityClass(change.Type) ? DenialExplanation.HookBypassed : DenialExplanation.NoPermissions);
         return SpoBulkGateResult.Allow;
@@ -50,7 +63,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
 
     /// <inheritdoc />
     /// <remarks>
-    /// Credential fields require per-user validation even for system ObjectSpaces. Security classes cannot be changed in bulk by a non-system ObjectSpace. For ordinary classes,
+    /// Rights, credentials and user access change through objects even for system ObjectSpaces. Security classes cannot be changed in bulk by a non-system ObjectSpace. For ordinary classes,
     /// <see cref="SecurityQueryFilter"/> and <see cref="SecurityFieldAccess"/> enforce the per-company write and delete grants and the
     /// protected-field grants in SQL on the bulk statement. The query filter knows no purge, so a purge gets the rows of the purge grant here,
     /// as an extra filter, and is refused when no active company grants it.
@@ -61,7 +74,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(space);
         if (context.IsSystem)
-            return IsCredentialBulkUpdate(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
+            return SkipsSecurityHooks(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
         if (SecurityQueryFilter.IsSecurityClass(change.Type))
             return SpoBulkGateResult.Deny(DenialExplanation.HookBypassed);
         if (change.Operation != SpoWriteOperation.Purge)

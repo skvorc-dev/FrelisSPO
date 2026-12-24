@@ -66,6 +66,18 @@ internal sealed class SchemaHistory
     /// </summary>
     public IReadOnlyList<SchemaHistoryBuiltIn> BuiltInTables { get; init; } = [];
 
+    /// <summary>
+    /// Built-in streams that this model has nothing to apply to, with the latest version it knows: a database that had them, as the type
+    /// table after the last derived class was removed, is not newer than the application. Never a stream of a module or the application.
+    /// </summary>
+    internal IReadOnlyDictionary<string, long> DormantStreams { get; init; } = new Dictionary<string, long>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Built-in streams of guarded tables (audit, keys, personal data) that this model has turned off: a database that has one at a version
+    /// this build knows is refused with SPO1648, not opened.
+    /// </summary>
+    internal IReadOnlyList<SchemaHistoryGuardedStream> GuardedStreams { get; init; } = [];
+
     /// <summary>The application table prefix: the history table name without its fixed suffix.</summary>
     public string TablePrefix => TableName[..^TableNameSuffix.Length];
 
@@ -112,11 +124,7 @@ internal sealed class SchemaHistory
     {
         ArgumentNullException.ThrowIfNull(rows);
         var known = Streams.ToDictionary(stream => stream.Stream, StringComparer.Ordinal);
-        foreach (var row in rows)
-        {
-            if (!known.TryGetValue(row.Stream, out var stream) || row.Version > stream.LatestVersion)
-                throw new SpoMigrationStateException(SpoMigrationStateKind.Newer, row.Stream, row.Version);
-        }
+        RequireKnownStreams(known, rows);
 
         RequireAboveSquashPoints(rows);
         var tenantNow = TenantSwitch is { } at && rows.Any(r => r.Version >= at.Version && string.Equals(r.Stream, at.Stream, StringComparison.Ordinal));
@@ -254,11 +262,7 @@ internal sealed class SchemaHistory
         var known = Streams.ToDictionary(stream => stream.Stream, StringComparer.Ordinal);
         // Until the runner's additive check exists (MG-07), any row the application does not know fails closed as newer.
         // A newer database is reported first: it is the more serious state, and it names the row that is ahead.
-        foreach (var row in rows)
-        {
-            if (!known.TryGetValue(row.Stream, out var stream) || row.Version > stream.LatestVersion)
-                throw new SpoMigrationStateException(SpoMigrationStateKind.Newer, row.Stream, row.Version);
-        }
+        RequireKnownStreams(known, rows);
 
         RequireAboveSquashPoints(rows);
         foreach (var stream in Streams)
@@ -292,6 +296,30 @@ internal sealed class SchemaHistory
         return restamps;
     }
 
+    // A newer database is reported first; then a guarded feature that the model has turned off.
+    private void RequireKnownStreams(Dictionary<string, SchemaHistoryStream> known, IReadOnlyList<SpoHistoryRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            if (IsAhead(known, row) && !GuardedStreams.Any(guarded => Covers(guarded, row) && !known.ContainsKey(row.Stream)))
+                throw new SpoMigrationStateException(SpoMigrationStateKind.Newer, row.Stream, row.Version);
+        }
+        foreach (var guarded in GuardedStreams.Where(guarded => !known.ContainsKey(guarded.Stream)))
+        {
+            if (rows.FirstOrDefault(row => Covers(guarded, row)) is { } row)
+                throw new SpoMigrationStateException(guarded.Feature, row.Stream, row.Version);
+        }
+
+        static bool Covers(SchemaHistoryGuardedStream guarded, SpoHistoryRow row) =>
+            string.Equals(row.Stream, guarded.Stream, StringComparison.Ordinal) && row.Version <= guarded.LatestVersion;
+    }
+
+    // A row of a stream the model does not know, or of a later version than it knows.
+    private bool IsAhead(Dictionary<string, SchemaHistoryStream> known, SpoHistoryRow row) =>
+        known.TryGetValue(row.Stream, out var stream)
+            ? row.Version > stream.LatestVersion
+            : !DormantStreams.TryGetValue(row.Stream, out var latest) || row.Version > latest;
+
     // A database below a stream's squash point fails closed, whatever its other rows say (MG-08). A stream with no rows is at 0.
     private void RequireAboveSquashPoints(IReadOnlyList<SpoHistoryRow> rows)
     {
@@ -323,6 +351,21 @@ internal sealed record SchemaHistoryStream(string Stream, long LatestVersion, st
     /// row keeps the hash of the model it was applied with, and a later migration of another stream changes the model (card P1.F10.3b-1).
     /// </summary>
     public bool ChecksHash { get; init; } = true;
+}
+
+/// <summary>A built-in stream of guarded tables that the model has turned off.</summary>
+/// <param name="Stream">The built-in stream ID.</param>
+/// <param name="LatestVersion">The latest version of the stream this build knows.</param>
+/// <param name="Feature">The feature the stream belongs to.</param>
+internal sealed record SchemaHistoryGuardedStream(string Stream, long LatestVersion, SpoGuardedFeature Feature);
+
+/// <summary>A feature whose tables stay guarded: turning it off on a database that has them is refused.</summary>
+internal enum SpoGuardedFeature
+{
+    Audit,
+    AuditReads,
+    PersonalData,
+    Keys,
 }
 
 /// <summary>A history row as the database holds it, reduced to what the check needs.</summary>

@@ -10,7 +10,8 @@ namespace Frelis.SPO.Core.ObjectSpace;
 // checked, and then the changes are merged into the parent's instances. No statement runs here; only the root writes.
 internal sealed partial class SpoObjectSpace
 {
-    // What one commit of a child brings to its parent: the child's records that are new, changed (a restore among them) and marked for delete.
+    // What one commit of a child brings to its parent: the child's records that are new, changed (a restore or a chosen company among them) and
+    // marked for delete.
     // Links are the many-to-many changes of the child (card P1.F5b.7): pairs of the child's instances, in the order they were made.
     private sealed record NestedChanges(List<NestedTracked> Inserted, List<NestedTracked> Updated, List<NestedTracked> Deleted, List<LinkChangeSet.Change> Links);
 
@@ -126,7 +127,7 @@ internal sealed partial class SpoObjectSpace
                 continue;
             if (tracked.PendingDelete)
                 changes.Deleted.Add((NestedTracked)tracked);
-            else if (tracked.PendingRestore || tracked.Entity.SpoHasChanges)
+            else if (tracked.PendingRestore || tracked.Entity.SpoHasChanges || tracked is NestedTracked { PendingCompany: not null })
                 changes.Updated.Add((NestedTracked)tracked);
         }
         // An end that skips the database stays with the child, as the root leaves such a link for the commit that writes it.
@@ -154,6 +155,12 @@ internal sealed partial class SpoObjectSpace
 
     private void CheckNested(NestedChanges changes)
     {
+        var choices = map.Values.OfType<NestedTracked>().Where(static t => t is { PendingCompany: not null, PendingDelete: false, Excluded: false }).ToList();
+        // The parent saved the object since the company was chosen: as SetCompanyOf, the commit refuses to move a saved row. An object
+        // deleted above is a conflict instead, found below.
+        foreach (var held in choices)
+            if (!HasNoRow(held) && !IsDeletedAbove(held))
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfSavedRow, CoreMessages.CompanyOfSavedRow(held.Info.Metadata.ClrName));
         List<SpoNestedConflict>? conflicts = null;
         string? firstEntity = null;
         var inserting = new HashSet<Tracked>(changes.Inserted, ReferenceEqualityComparer.Instance);
@@ -549,14 +556,11 @@ internal sealed partial class SpoObjectSpace
     // The company this child chose for its copy of an unsaved object goes to the parent's object, which alone is committed.
     private void MergeChosenCompanies()
     {
-        if (companyTable is null)
-            return;
         foreach (var tracked in map.Values)
-            if (tracked is NestedTracked { IsNew: false, PendingDelete: false } held && HasNoRow(held) && TryGetCompany(held.Entity, out var company)
-                && ParentRecordOf(held) is { } record)
+            if (tracked is NestedTracked { PendingCompany: { } company, PendingDelete: false, Excluded: false } held && ParentRecordOf(held) is { } record)
             {
-                parent!.CompaniesW.AddOrUpdate(record.Entity, company); // Safe: only a nested ObjectSpace commits here.
-                companyTable.Remove(held.Entity);
+                parent!.ChooseCompany(record, company); // Safe: only a nested ObjectSpace commits here.
+                held.PendingCompany = null;
             }
     }
 

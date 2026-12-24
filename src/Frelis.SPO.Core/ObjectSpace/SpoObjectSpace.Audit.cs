@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
@@ -405,6 +406,12 @@ internal sealed partial class SpoObjectSpace
 
         return AuditWriter.WriteSecurityEventAsync(async, model, connection, context, SystemReason, in ev);
     }
+
+    /// <summary>Records a refused write of an audited class: the class and the reason code, never a value (D-92).</summary>
+    private ValueTask RecordDeniedAsync(bool async, SpoAccessDeniedException denied) =>
+        FindAuditEntityByClrName(denied.Entity) is { } entity
+            ? RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null, denied.ReasonCode)
+            : ValueTask.CompletedTask;
 
     private EntityMetadata? FindAuditEntityByClrName(string? clrName)
     {

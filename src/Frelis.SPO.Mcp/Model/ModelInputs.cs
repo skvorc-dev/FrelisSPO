@@ -45,8 +45,9 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
     internal static MethodInfo? FindMethod(Assembly assembly, string name, Type[] parameters)
     {
         var separator = name.IndexOf("::", StringComparison.Ordinal);
-        return assembly.GetType(name[..separator])?.GetMethod(name[(separator + 2)..],
-            BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly, parameters);
+        // Only a method without type arguments can be invoked here; asking for one also keeps a generic overload from being ambiguous.
+        return assembly.GetType(name[..separator])?.GetMethod(name[(separator + 2)..], genericParameterCount: 0,
+            BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly, binder: null, parameters, modifiers: null);
     }
 
     internal LoadedModel Load()
@@ -62,7 +63,7 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
             var context = new ModelLoadContext(fullPath);
             var assembly = context.LoadFromAssemblyPath(fullPath);
             var method = FindMethod(assembly, factory, []);
-            if (method is null || method.IsGenericMethod || method.ReturnType != typeof(SpoModelDefinition))
+            if (method is null || method.ReturnType != typeof(SpoModelDefinition))
                 throw new ModelToolException("Choose a public static parameterless factory that returns SpoModelDefinition.");
 
             if (method.Invoke(null, null) is not SpoModelDefinition definition)

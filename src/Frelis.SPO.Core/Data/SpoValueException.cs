@@ -153,6 +153,10 @@ public sealed class SpoValueException : Exception
     internal static SpoValueException ProviderValueOutOfRange(string? table, Exception innerException) =>
         new(ProviderValueOutOfRangeCode, CoreMessages.ProviderValueOutOfRange, table ?? string.Empty, string.Empty, innerException);
 
+    // NaN on SQLite, NaN and the infinities on SQL Server: found before the value reaches the database.
+    internal static SpoValueException NumberNotStorable(string table, string column) =>
+        new(ProviderValueOutOfRangeCode, CoreMessages.ProviderValueOutOfRange, table, column);
+
     internal static SpoValueException MatchTextTooLong(string table, string column, int maxLength, string provider) =>
         new(MatchTextTooLongCode, CoreMessages.MatchTextTooLong(table, column, maxLength, provider), table, column);
 

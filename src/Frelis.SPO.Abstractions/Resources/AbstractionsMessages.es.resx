@@ -219,6 +219,22 @@
     <value>{0}: la base de datos rechazó la operación {1} en la tabla '{2}'. Se revirtió la actualización; la excepción interna contiene el motivo de la base de datos.</value>
     <comment>Error codes: SPO1054</comment>
   </data>
+  <data name="MigrationFeatureOffAudit" xml:space="preserve">
+    <value>La auditoría está desactivada en el modelo, pero sus tablas siguen en la base de datos (flujo '{0}'). Vuelva a activar la auditoría. No se ha cambiado nada.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffAuditReads" xml:space="preserve">
+    <value>La auditoría de lecturas está desactivada en el modelo, pero sus tablas siguen en la base de datos (flujo '{0}'). Vuelva a activarla. No se ha cambiado nada.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffPersonalData" xml:space="preserve">
+    <value>La protección de datos personales está desactivada en el modelo, pero sus tablas siguen en la base de datos (flujo '{0}'). Vuelva a añadir las clases de interesados o los campos protegidos. No se ha cambiado nada.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffKeys" xml:space="preserve">
+    <value>Las claves de cifrado están desactivadas en el modelo, pero las tablas de claves siguen en la base de datos (flujo '{0}'). Vuelva a activar la función que las necesita: campos protegidos o el sellado de auditoría con un proveedor de claves. No se ha cambiado nada.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
   <data name="MigrationStateChecksumMismatch" xml:space="preserve">
     <value>La migración {1} del flujo '{0}' se modificó después de aplicarse: su suma de comprobación difiere de la almacenada en el historial. No se cambió nada. Restaure la migración o repare deliberadamente la suma almacenada.</value>
     <comment>Error codes: SPO1055</comment>

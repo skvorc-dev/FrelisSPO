@@ -24,6 +24,9 @@ public sealed class SpoMigrationStateException : Exception
     /// </summary>
     public const string BelowOldestSupportedCode = "SPO1066";
 
+    // The tables of a guarded feature are in the database and the model has the feature turned off.
+    internal const string FeatureOffCode = "SPO1648";
+
     /// <summary>Creates the exception for one of the states of <see cref="SpoMigrationStateKind"/> except <see cref="SpoMigrationStateKind.BelowOldestSupported"/>.</summary>
     /// <param name="kind">Why the database was refused.</param>
     /// <param name="name">The history table for <see cref="SpoMigrationStateKind.NotUnderMigrations"/>, or the stream; null for an empty database.</param>
@@ -53,6 +56,17 @@ public sealed class SpoMigrationStateException : Exception
         Name = stream;
         Version = version;
         OldestSupported = oldestSupported;
+    }
+
+    // The database holds the tables of a guarded feature that the model has turned off. Kind stays Newer: the database has more than
+    // the application uses.
+    internal SpoMigrationStateException(SpoGuardedFeature feature, string stream, long version)
+        : base(AbstractionsMessages.MigrationFeatureOff(feature, stream))
+    {
+        Kind = SpoMigrationStateKind.Newer;
+        Code = FeatureOffCode;
+        Name = stream;
+        Version = version;
     }
 
     /// <summary>The stable error code, such as <see cref="NotUnderMigrationsCode"/>.</summary>

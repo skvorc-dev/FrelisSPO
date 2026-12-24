@@ -297,7 +297,7 @@ public sealed partial class SpoMetadataGenerator
             var propertyType = property.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
             var element = CollectionElement(propertyType);
             var noForeignKey = association.NamedArguments.FirstOrDefault(a => a.Key == "ForeignKey").Value.Value is false;
-            if (noForeignKey && (element is not null || IsNonPersistentClass(symbol)))
+            if (noForeignKey && (element is not null || !hasField || IsNonPersistentClass(symbol)))
                 diagnostics.Add(new(Diagnostics.ForeignKeyOptOutNotAllowed, location, Args(displayName, name)));
 
             if (element is null)

@@ -461,7 +461,8 @@ internal sealed partial class QueryTranslator
                     if (target == typeof(long))
                         return raw is null ? 0L : (long)raw;
                     if (target == typeof(double))
-                        return raw is null ? 0d : (double)raw;
+                        // The statement gives NULL only for a sum that is not a number (SQLite).
+                        return raw is null ? double.NaN : (double)raw;
                     return raw is null ? 0m : (decimal)raw;
                 };
             case SpoGroupFunction.Average when value.DecimalAverage:

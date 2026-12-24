@@ -278,7 +278,7 @@ internal sealed class QueryFilterSeam
     }
 
     private SpoPredicate RenderFilter(SpoFilter filter, EntityInfo info) =>
-        FilterRenderer.Render(filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity);
+        FilterRenderer.Render(filter, info, context, dialect(), model.Provider.Name, null, null, model.FindEntity, rowFilter: true);
 
     private SpoPredicate? RenderOwn(EntityInfo info, SpoOperation operation, IReadOnlyList<string>? ignored, List<SpoFilter>? used)
     {

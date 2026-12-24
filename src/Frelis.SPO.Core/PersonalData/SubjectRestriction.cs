@@ -165,7 +165,7 @@ internal static class SubjectRestriction
     /// The condition "<paramref name="column"/> holds the key of a <paramref name="end"/> row in a restricted subject's set": the subject's own
     /// key, or a row on a subject path. Null when no restricted subject's set can hold a row of that class.
     /// </summary>
-    internal static (SpoPredicate Predicate, Guid FirstSubjectRootId)? InRestrictedSet(
+    internal static (SpoPredicate Predicate, Guid FirstSubjectRootId, int KeyCount)? InRestrictedSet(
         SpoModel model,
         RowScope rowScope,
         string column,
@@ -175,10 +175,11 @@ internal static class SubjectRestriction
         var endRootId = (end.Hierarchy?.RootId ?? end.Id).Value;
         SpoPredicate? condition = null;
         var firstSubjectRoot = Guid.Empty;
+        var keyCount = 0; // the restricted keys the condition carries, once per path
         foreach (var (subjectRootId, restrictedKeys) in restrictedByRoot)
         {
             if (endRootId == subjectRootId)
-                Add(InPredicate(column, restrictedKeys), subjectRootId);
+                Add(InPredicate(column, restrictedKeys), subjectRootId, restrictedKeys.Count);
 
             foreach (var entry in model.SubjectPaths.EntriesOf(new EntityId(subjectRootId)))
             {
@@ -189,13 +190,14 @@ internal static class SubjectRestriction
                 if (holder.Table.TypeFilter is { } typeFilter)
                     rows = new SpoAndPredicate(typeFilter, rows);
                 Add(new SpoSubqueryPredicate(column, RowScope.StoredOf(holder.Table), holder.Table.Columns[holder.KeyColumns[0]].Name,
-                    rowScope.Where(holder.Table, rows, filtered: false)), subjectRootId);
+                    rowScope.Where(holder.Table, rows, filtered: false)), subjectRootId, restrictedKeys.Count);
             }
         }
-        return condition is null ? null : (condition, firstSubjectRoot);
+        return condition is null ? null : (condition, firstSubjectRoot, keyCount);
 
-        void Add(SpoPredicate predicate, Guid subjectRootId)
+        void Add(SpoPredicate predicate, Guid subjectRootId, int keys)
         {
+            keyCount += keys;
             condition = condition is null ? predicate : new SpoOrPredicate(condition, predicate);
             if (firstSubjectRoot == Guid.Empty)
                 firstSubjectRoot = subjectRootId;

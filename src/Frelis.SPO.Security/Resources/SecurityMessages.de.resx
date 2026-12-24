@@ -272,4 +272,12 @@
     <value>Die Einträge des lokalen Sicherheitskontexts überschreiten das Limit von 64 Einträgen oder 64 KiB (SPO1395).</value>
     <comment>Error codes: SPO1395</comment>
   </data>
+  <data name="RuleCriteriaPath" xml:space="preserve">
+    <value>Die Regel der Rolle '{0}' für '{1}' liest '{2}' über eine Referenz. Eine Regel darf nur Felder der eigenen Klasse verwenden (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
+  <data name="RuleCriteriaPathRejected" xml:space="preserve">
+    <value>Die Kriterien einer Regel für '{0}' lesen '{1}' über eine Referenz. Eine Regel darf nur Felder der eigenen Klasse verwenden (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
 </root>

@@ -18,4 +18,10 @@ public enum SpoRuleProblemKind
 
     /// <summary>A named operation breaks the grammar of operation names.</summary>
     OperationNameInvalid = 4,
+
+    /// <summary>
+    /// The criteria of an access rule read a field through a reference. Such a rule is not saved any more; a stored one keeps its class unreadable
+    /// for the role's users (SPO1649) until it is changed.
+    /// </summary>
+    CriteriaReferencePath = 5,
 }

@@ -148,7 +148,8 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
         var table = TableOf(space);
         // An id may be made up to the accepted skew ahead of the clock, which keeps it fresh that much past its marker's creation plus the
         // retention: the marker is kept as long, so a purged marker's id is refused (SPO1239) and never runs again.
-        var cutoff = (now - options.RequestLogRetention - Pipeline.RemotePipeline.RequestIdFutureSkew).UtcDateTime;
+        // In whole microseconds, as the markers are written: a finer time is refused by a database that keeps microseconds.
+        var cutoff = SpoObjectSpace.WholeMicroseconds((now - options.RequestLogRetention - Pipeline.RemotePipeline.RequestIdFutureSkew).UtcDateTime);
         var query = new SpoQuery(table, new SpoComparisonPredicate(RequestTable.Created, SpoComparisonOperator.LessThan, cutoff),
             [new SpoOrdering(RequestTable.Created, false)], null, PurgeBatch, [RequestTable.TenantId, RequestTable.UserId, RequestTable.RequestId]);
         var total = 0;

@@ -106,6 +106,9 @@ internal sealed class EntityInfo
                 // The "by" columns are stamped inside the commit and checked there (CheckByLengths).
                 && property.Number is not (BaseFieldNumbers.CreatedBy or BaseFieldNumbers.ModifiedBy or BaseFieldNumbers.DeletedBy))
             .Select(i => (i, table.Columns[i].MaxLength!.Value))];
+        // The text properties that can be read, for the Unicode check before a commit writes; a protected one too, whose column holds bytes.
+        TextColumns = [.. Enumerable.Range(0, table.Columns.Count)
+            .Where(i => properties[i] is { GetValue: not null } property && property.ClrType == typeof(string) && property.ReferencedType is null)];
         // D-84, card P1.F2b.4: a property that cannot be null in a nullable column (a parent-table class's) is checked on save instead.
         RequiredInNullable = levels is null ? [] : [.. Enumerable.Range(0, table.Columns.Count)
             // D-135: system nulls have their own semantics, and database-filled properties are checked after the write.
@@ -599,6 +602,9 @@ internal sealed class EntityInfo
 
     /// <summary>The columns of a class of a hierarchy whose property cannot be null but whose column is nullable (D-84): checked on save. Empty for most entities.</summary>
     public IReadOnlyList<int> RequiredInNullable { get; }
+
+    /// <summary>The columns that hold a text property.</summary>
+    public int[] TextColumns { get; }
 
     /// <summary>The real table and column name of a column of <see cref="Table"/>: the level's for a class of a hierarchy, else the table's own.</summary>
     public (string Table, string Column) StoredName(int column)

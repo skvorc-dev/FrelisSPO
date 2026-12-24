@@ -1,6 +1,7 @@
 using System.Collections;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
@@ -132,7 +133,17 @@ internal sealed partial class SpoObjectSpace
             AuditCorrelationId = correlation;
 
         // 1. The whole set is checked before any object is touched and before any database call.
-        var entries = CheckChangeSet(set);
+        List<ApplyEntry> entries;
+        try
+        {
+            entries = CheckChangeSet(set);
+        }
+        catch (SpoAccessDeniedException denied) when (model.AuditTable is not null)
+        {
+            // D-92: refused before the commit that would record it, so it is recorded here, as a local save records it.
+            await RecordRefusedChangeSetAsync(async, denied, ct).ConfigureAwait(false);
+            throw;
+        }
         List<Guid>? used = null; // the uploads taken out of their tables by this attempt
         ServerApplyRun? attempt = null;
         try
@@ -196,6 +207,20 @@ internal sealed partial class SpoObjectSpace
             EndServerCapture();
             foreach (var entry in entries)
                 entry.Content?.Dispose(); // what a staged file did not take over
+        }
+    }
+
+    // The refusal is what the caller must see: a database that cannot be opened for the entry is traced, as a failed audit write of a refusal is.
+    private async ValueTask RecordRefusedChangeSetAsync(bool async, SpoAccessDeniedException denied, CancellationToken ct)
+    {
+        try
+        {
+            await EnsureOpenAsync(async, ct).ConfigureAwait(false);
+            await RecordDeniedAsync(async, denied).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            model.Trace?.Error(SpoTraceEvent.CommandFailed, null, failure.GetType());
         }
     }
 

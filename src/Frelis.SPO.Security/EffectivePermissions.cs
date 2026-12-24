@@ -55,6 +55,7 @@ internal sealed class EffectivePermissions
     internal static EffectivePermissions Compile(RuleSet rules, RuleModel model, ResolvedRoles held)
     {
         var types = new Dictionary<Guid, TypeGrant>();
+        var refused = new Dictionary<(Guid, SpoOperations), (string Role, string Type, string Path)>();
         var fields = new Dictionary<Guid, FrozenDictionary<int, SpoOperations>>();
         foreach (var entity in model.EntityIds)
         {
@@ -71,7 +72,16 @@ internal sealed class EffectivePermissions
                         continue;
                     granted |= operation;
                     // No criteria on one rule is every row: the OR is then no restriction.
-                    criteria[operation] = matching.Any(r => r.Criteria is null) ? null : matching.Select(r => r.Criteria!).Aggregate(static (a, b) => a.Or(b));
+                    if (matching.Any(r => r.Criteria is null))
+                    {
+                        criteria[operation] = null;
+                        continue;
+                    }
+                    // Only a criterion that is used is refused: with a rule for every row beside it, it decides nothing.
+                    foreach (var rule in matching)
+                        if (rules.PathRules.TryGetValue(rule.Criteria!, out var broken))
+                            refused.TryAdd((entity, operation), broken);
+                    criteria[operation] = matching.Select(r => r.Criteria!).Aggregate(static (a, b) => a.Or(b));
                 }
                 types[entity] = new TypeGrant(granted, criteria.ToFrozenDictionary());
             }
@@ -86,8 +96,14 @@ internal sealed class EffectivePermissions
         }
         return new EffectivePermissions(model, rules.Administrative, types.ToFrozenDictionary(), fields.ToFrozenDictionary(),
             rules.NamedOperations.ToFrozenSet(StringComparer.Ordinal), held.RoleIds.ToFrozenSet(),
-            [.. held.Names.Order(StringComparer.Ordinal)], [.. held.UnknownNames.Order(StringComparer.Ordinal)]);
+            [.. held.Names.Order(StringComparer.Ordinal)], [.. held.UnknownNames.Order(StringComparer.Ordinal)])
+        {
+            refused = refused.ToFrozenDictionary(),
+        };
     }
+
+    private FrozenDictionary<(Guid, SpoOperations), (string Role, string Type, string Path)> refused =
+        FrozenDictionary<(Guid, SpoOperations), (string Role, string Type, string Path)>.Empty;
 
     /// <summary>A set without type rules or field grants: only the administrative flag and the named operations. For the tests of the cache, which need sets without a database.</summary>
     internal static EffectivePermissions WithoutRules(RuleModel model, bool administrative, IEnumerable<string> operations) =>
@@ -112,6 +128,8 @@ internal sealed class EffectivePermissions
     {
         if (Administrative)
             return null;
+        if (refused.TryGetValue((entityId, operation), out var broken))
+            throw SpoSecurityException.RulePath(broken.Role, broken.Type, broken.Path);
         return types.TryGetValue(entityId, out var grant) && grant.Criteria.TryGetValue(operation, out var criteria) ? criteria : SpoFilter.False;
     }
 

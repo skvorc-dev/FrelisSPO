@@ -219,6 +219,22 @@
     <value>{0}: Die Operation {1} auf der Tabelle '{2}' wurde von der Datenbank abgelehnt. Das Upgrade wurde zurückgerollt; die innere Ausnahme nennt den Grund der Datenbank.</value>
     <comment>Error codes: SPO1054</comment>
   </data>
+  <data name="MigrationFeatureOffAudit" xml:space="preserve">
+    <value>Das Änderungsprotokoll (Audit) ist im Modell ausgeschaltet, seine Tabellen sind aber noch in der Datenbank (Stream '{0}'). Schalten Sie das Audit wieder ein. Es wurde nichts geändert.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffAuditReads" xml:space="preserve">
+    <value>Das Protokollieren von Lesezugriffen ist im Modell ausgeschaltet, seine Tabellen sind aber noch in der Datenbank (Stream '{0}'). Schalten Sie es wieder ein. Es wurde nichts geändert.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffPersonalData" xml:space="preserve">
+    <value>Der Schutz personenbezogener Daten ist im Modell ausgeschaltet, seine Tabellen sind aber noch in der Datenbank (Stream '{0}'). Fügen Sie die Klassen betroffener Personen oder die geschützten Felder wieder hinzu. Es wurde nichts geändert.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffKeys" xml:space="preserve">
+    <value>Die Verschlüsselungsschlüssel sind im Modell ausgeschaltet, die Schlüsseltabellen sind aber noch in der Datenbank (Stream '{0}'). Schalten Sie die Funktion wieder ein, die sie braucht: geschützte Felder oder die Audit-Versiegelung mit einem Schlüsselanbieter. Es wurde nichts geändert.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
   <data name="MigrationStateChecksumMismatch" xml:space="preserve">
     <value>Die Migration {1} des Stroms '{0}' wurde nach dem Anwenden geändert: Ihre Prüfsumme weicht von der im Verlauf gespeicherten ab. Es wurde nichts geändert. Stellen Sie die Migration wieder her oder reparieren Sie die gespeicherte Prüfsumme bewusst.</value>
     <comment>Error codes: SPO1055</comment>

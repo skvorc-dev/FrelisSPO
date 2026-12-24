@@ -42,6 +42,7 @@ internal sealed class ViewDefinitionCompiler
     private readonly string? tablePrefix;
     private readonly int maxLength;
     private readonly Dictionary<string, ViewMetadata> byClrName;
+    private readonly Func<string, string>? tokenizedBareName;
 
     // The grouping whose condition (HAVING) is being read for its dependencies: it resolves a computed key's name to its expression.
     private SpoGrouping? havingGrouping;
@@ -53,7 +54,7 @@ internal sealed class ViewDefinitionCompiler
     private sealed record Compiled(SchemaView View, EntityInfo Info);
 
     private ViewDefinitionCompiler(SpoModel model, ISqlDialect dialect, SqlRenderer renderer, IReadOnlyList<ViewMetadata> views, SpoNamingConvention convention,
-        SpoBaseObjectOptions baseObject, SpoStorageFormats storageFormats, string? tablePrefix, int maxLength)
+        SpoBaseObjectOptions baseObject, SpoStorageFormats storageFormats, string? tablePrefix, int maxLength, bool tokenizeTablePrefix)
     {
         this.model = model;
         this.dialect = dialect;
@@ -64,19 +65,28 @@ internal sealed class ViewDefinitionCompiler
         this.tablePrefix = tablePrefix;
         this.maxLength = maxLength;
         byClrName = views.ToDictionary(static view => view.ClrName, StringComparer.Ordinal);
+        if (tokenizeTablePrefix && !string.IsNullOrEmpty(tablePrefix))
+        {
+            // Existing views alone are bound to physical names outside the application's prefix rule.
+            var existingNames = views.Where(static view => view.IsExisting)
+                .Select(view => SchemaBuilder.ViewName(view, convention, maxLength, tablePrefix)).ToHashSet(StringComparer.Ordinal);
+            tokenizedBareName = name => !existingNames.Contains(name) && QualifiedName.Bare(name).StartsWith(tablePrefix, StringComparison.Ordinal)
+                ? Migrations.ViewSqlPrefix.Token + QualifiedName.Bare(name)[tablePrefix.Length..]
+                : QualifiedName.Bare(name);
+        }
     }
 
     /// <summary>
     /// The views of <paramref name="views"/> as schema views, each after the views it reads from.
     /// </summary>
     public static IReadOnlyList<SchemaView> Compile(SpoModel model, IReadOnlyList<ViewMetadata> views, SpoNamingConvention convention, SpoBaseObjectOptions baseObject,
-        SpoStorageFormats storageFormats, string? tablePrefix, int maxLength)
+        SpoStorageFormats storageFormats, string? tablePrefix, int maxLength, bool tokenizeTablePrefix = false)
     {
         if (views.Count == 0 || model.IsRemote)
             return [];
         if (model.Dialect is not { } dialect || model.Renderers is not { } renderers)
             throw new SpoModelException(SpoModelException.ViewProviderCannotRender, CoreMessages.ViewProviderCannotRender(views[0].ClrName, model.Provider.Name));
-        var compiler = new ViewDefinitionCompiler(model, dialect, renderers.Renderer, views, convention, baseObject, storageFormats, tablePrefix, maxLength);
+        var compiler = new ViewDefinitionCompiler(model, dialect, renderers.Renderer, views, convention, baseObject, storageFormats, tablePrefix, maxLength, tokenizeTablePrefix);
         foreach (var view in views)
             compiler.Compile(view);
         model.RegisterViews(compiler.orderedInfos);
@@ -139,7 +149,7 @@ internal sealed class ViewDefinitionCompiler
             var (selectColumns, viewColumns) = ViewColumns(view, members, SqlRenderer.SelectedColumns(scoped));
             (scoped, tenantColumn, companyColumn, joinedCompanyColumns) = AppendHiddenColumns(scoped, selectColumns, viewColumns);
             columns = viewColumns;
-            select = renderer.SelectView(scoped, selectColumns);
+            select = renderer.SelectView(scoped, selectColumns, tokenizedBareName);
         }
         catch (SpoQueryNotSupportedException ex)
         {
@@ -251,6 +261,7 @@ internal sealed class ViewDefinitionCompiler
             storageFormats.DateTime, enumFormat, enumMembers)
         {
             DecimalFormat = storage == SpoStorageType.Decimal ? storageFormats.Decimal : SpoDecimalFormat.Text,
+            NativeDecimal = storage == SpoStorageType.Decimal && storageFormats.NativeDecimals,
         };
     }
 

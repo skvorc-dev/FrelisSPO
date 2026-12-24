@@ -272,4 +272,12 @@
     <value>Stavke lokalnog sigurnosnog konteksta premašuju ograničenje od 64 stavke ili 64 KiB (SPO1395).</value>
     <comment>Error codes: SPO1395</comment>
   </data>
+  <data name="RuleCriteriaPath" xml:space="preserve">
+    <value>Pravilo uloge '{0}' za '{1}' čita '{2}' preko reference. Pravilo smije koristiti samo polja vlastite klase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
+  <data name="RuleCriteriaPathRejected" xml:space="preserve">
+    <value>Kriteriji pravila za '{0}' čitaju '{1}' preko reference. Pravilo smije koristiti samo polja vlastite klase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
 </root>

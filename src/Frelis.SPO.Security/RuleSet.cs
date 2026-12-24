@@ -9,6 +9,7 @@ namespace Frelis.SPO.Security;
 internal sealed class RuleSet
 {
     private readonly RuleModel model;
+    private readonly Dictionary<SpoFilter, (string Role, string Type, string Path)> pathRules = new(ReferenceEqualityComparer.Instance);
     private readonly List<(Guid EntityId, SpoOperations Operations, SpoFilter? Criteria)> rules = [];
     private readonly List<(Guid EntityId, int FieldNumber, SpoOperations Access)> grants = [];
     private readonly HashSet<(Guid EntityId, int FieldNumber)> protectedFields = [];
@@ -21,6 +22,9 @@ internal sealed class RuleSet
     }
 
     internal IReadOnlyList<(Guid EntityId, SpoOperations Operations, SpoFilter? Criteria)> Rules => rules;
+
+    /// <summary>The criteria among <see cref="Rules"/> that read through a reference, with what to say about them.</summary>
+    internal IReadOnlyDictionary<SpoFilter, (string Role, string Type, string Path)> PathRules => pathRules;
 
     internal IReadOnlyList<(Guid EntityId, int FieldNumber, SpoOperations Access)> Grants => grants;
 
@@ -38,7 +42,12 @@ internal sealed class RuleSet
         var checker = new RuleChecker(model);
         foreach (var rule in data.AccessRules)
             if (held.RoleIds.Contains(rule.RoleId) && checker.Check(rule, out var criteria) is null)
+            {
                 set.rules.Add((rule.EntityId, (SpoOperations)rule.Operations, criteria));
+                // A rule stored before such criteria were refused: it keeps its class closed, and says why when the class is asked for.
+                if (criteria is not null && model.ReferencePathIn(rule.EntityId, criteria) is { } path)
+                    set.pathRules[criteria] = (data.Roles.First(r => r.Id == rule.RoleId).Name, model.ClrTypeOf(rule.EntityId)!.Name, path);
+            }
         foreach (var grant in data.MemberGrants)
             if (held.RoleIds.Contains(grant.RoleId) && checker.Check(grant) is null)
                 set.grants.Add((grant.EntityId, grant.FieldNumber, (SpoOperations)grant.Operations));

@@ -272,4 +272,12 @@
     <value>Los elementos del contexto de seguridad local superan el límite de 64 elementos o 64 KiB (SPO1395).</value>
     <comment>Error codes: SPO1395</comment>
   </data>
+  <data name="RuleCriteriaPath" xml:space="preserve">
+    <value>La regla del rol '{0}' sobre '{1}' lee '{2}' a través de una referencia. Una regla solo puede usar campos de su propia clase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
+  <data name="RuleCriteriaPathRejected" xml:space="preserve">
+    <value>Los criterios de una regla sobre '{0}' leen '{1}' a través de una referencia. Una regla solo puede usar campos de su propia clase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
 </root>

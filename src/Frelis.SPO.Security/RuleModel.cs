@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Query;
 using System.Collections.Frozen;
 using Frelis.SPO.Abstractions.Metadata;
 
@@ -56,6 +57,20 @@ internal sealed class RuleModel
             if (codeProtectedFields.Contains((id, fieldNumber)))
                 return true;
         return false;
+    }
+
+    /// <summary>The first field the criteria read through a reference of the class, or null: a rule may use only fields of its own class.</summary>
+    internal string? ReferencePathIn(Guid entityId, SpoFilter criteria) =>
+        byId.TryGetValue(entityId, out var entity)
+            ? criteria.FieldsOf().FirstOrDefault(field => field.IndexOf('.', StringComparison.Ordinal) is > 0 and var dot
+                && entity.Associations.Any(a => a.Kind == AssociationKind.Reference && string.Equals(a.Name, field[..dot], StringComparison.Ordinal)))
+            : null;
+
+    /// <summary>The same for criteria as stored; null too for criteria that cannot be read, which grant nothing anyway.</summary>
+    internal string? ReferencePathIn(Guid entityId, string criteria)
+    {
+        var rule = new AccessRuleRow(Guid.Empty, Guid.Empty, entityId, (int)SpoOperations.Read, criteria);
+        return new RuleChecker(this).Check(rule, out var parsed) is null && parsed is not null ? ReferencePathIn(entityId, parsed) : null;
     }
 
     /// <summary>The entity id of a class, or null when the model does not have it.</summary>

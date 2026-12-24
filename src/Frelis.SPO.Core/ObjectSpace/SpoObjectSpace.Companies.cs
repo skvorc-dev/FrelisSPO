@@ -69,11 +69,27 @@ internal sealed partial class SpoObjectSpace
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyNotActive, CoreMessages.CompanyNotActive(info.Metadata.ClrName));
             if (OwnerOf(info, obj) is not null || (copy && IsOwnedAbove(info, tracked)))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfOwnedRow, CoreMessages.CompanyOfOwnedRow(info.Metadata.ClrName));
-            CompaniesW.AddOrUpdate(obj, companyId);
+            ChooseCompany(tracked, companyId);
+            RaiseStateChanges(); // the choice on a copy is a pending change of its own
         }
         finally
         {
             Leave(nested);
+        }
+    }
+
+    // A new object keeps the company with what else is known of it. On a child's copy of an unsaved object the choice is a pending change of
+    // the copy, kept on its record until the child's commit takes it to the parent; Rollback, Discard and a reload drop it.
+    private void ChooseCompany(Tracked tracked, Guid companyId)
+    {
+        if (tracked is NestedTracked { IsNew: false } copy)
+        {
+            copy.PendingCompany = companyId;
+            AddCandidate(copy);
+        }
+        else
+        {
+            CompaniesW.AddOrUpdate(tracked.Entity, companyId);
         }
     }
 
@@ -93,15 +109,14 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // Whether an ObjectSpace above knows an owner for the object a copy stands for, which the child may not have copied.
-    private static bool IsOwnedAbove(EntityInfo info, Tracked tracked)
+    // Whether an ObjectSpace above knows an owner for the object a copy stands for, which the child may not have copied. Every ancestor that
+    // holds the object is asked: one may have copied it after this copy was made from a higher one.
+    private bool IsOwnedAbove(EntityInfo info, Tracked tracked)
     {
-        while (tracked is NestedTracked { Source: { Entity.SpoOwner: SpoObjectSpace above } source })
-        {
-            if (above.OwnerOf(info, source.Entity) is not null)
+        var key = new MapKey(info.Identity, tracked.Key);
+        for (var above = parent; above is not null; above = above.parent)
+            if (above.map.TryGetValue(key, out var record) && !record.Forgotten && above.OwnerOf(info, record.Entity) is not null)
                 return true;
-            tracked = source;
-        }
         return false;
     }
 
@@ -117,16 +132,21 @@ internal sealed partial class SpoObjectSpace
     /// </summary>
     private async ValueTask<Guid?> CompanyOfAsync(bool async, EntityInfo info, SPOLiteObject entity, int depth, CancellationToken ct)
     {
+        // A choice on a copy counts only while the object has no row: a saved row's company is the one in the database.
+        if (parent is not null && TryTracked(entity, out var copy) && copy is NestedTracked { PendingCompany: { } chosen } && HasNoRow(copy))
+            return chosen;
         if (TryGetCompany(entity, out var known))
             return (Guid)known;
         if (TryTracked(entity, out var tracked) && !tracked.IsNew)
         {
             if (!HasNoRow(tracked))
                 return await ReadCompanyAsync(async, info, tracked.Key, entity, ct);
-            // A child's copy of an unsaved object follows the owner this ObjectSpace knows for it; otherwise it is what the ObjectSpace it was
-            // copied from says, which holds the choice made there (D-82). Not kept here, so a later choice there still counts.
-            if (OwnerOf(info, entity) is null && tracked is NestedTracked { Source: { Entity.SpoOwner: SpoObjectSpace above } source })
-                return await above.CompanyOfAsync(async, info, source.Entity, depth, ct);
+            // A child's copy of an unsaved object follows the owner this ObjectSpace knows for it; otherwise it is what the nearest ancestor
+            // that holds the object says, which may have copied it after this copy was made and holds the choice made there (D-82). Not kept
+            // here, so a later choice there still counts.
+            if (OwnerOf(info, entity) is null && tracked is NestedTracked { Source: { } source } nestedCopy
+                && (ChainSource(info.Identity, nestedCopy.Id, out _, includeNew: true) ?? source) is { Entity.SpoOwner: SpoObjectSpace above } nearest)
+                return await above.CompanyOfAsync(async, info, nearest.Entity, depth, ct);
         }
         var current = rowScope.CurrentCompany
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement((info.Table.StoredTable ?? info.Table).Name));

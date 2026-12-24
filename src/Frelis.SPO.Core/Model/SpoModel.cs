@@ -804,7 +804,7 @@ public sealed partial class SpoModel
             {
                 try
                 {
-                    _ = Query.FilterRenderer.Render(global.Filter, info, null, dialect, provider.Name, null, null, FindEntity);
+                    _ = Query.FilterRenderer.Render(global.Filter, info, null, dialect, provider.Name, null, null, FindEntity, rowFilter: true);
                 }
                 catch (Query.SpoQueryNotSupportedException failure)
                 {

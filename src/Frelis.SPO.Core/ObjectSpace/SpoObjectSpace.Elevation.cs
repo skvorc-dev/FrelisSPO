@@ -25,7 +25,11 @@ internal sealed partial class SpoObjectSpace
         current?.Seam?.Forget();
         current?.Grants?.Forget();
         gateEvaluators = null;
+        securityAnswersForgotten++;
     }
+
+    // How often the answers were forgotten: a set statement compares it to know whether what it was decided on still holds.
+    private int securityAnswersForgotten;
 
     /// <summary>
     /// Until the returned scope is disposed, the statements of this ObjectSpace carry the tenant and company scope but none of the data layer's query filters or

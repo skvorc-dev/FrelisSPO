@@ -1760,7 +1760,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     {
         var same = left.StorageType == right.StorageType && left.GuidFormat == right.GuidFormat && left.DateTimeFormat == right.DateTimeFormat
             && left.DateTimeOffsetFormat == right.DateTimeOffsetFormat && left.EnumFormat == right.EnumFormat
-            && left.DecimalFormat == right.DecimalFormat && left.Scale == right.Scale && left.Collation is null && right.Collation is null;
+            && left.IsScaledInteger == right.IsScaledInteger && left.Scale == right.Scale && left.Collation is null && right.Collation is null;
         if (!same)
             throw SpoQueryNotSupportedException.ForOperator("column comparison");
         var ordered = op is not (SpoComparisonOperator.Equal or SpoComparisonOperator.NotEqual);
@@ -1779,7 +1779,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     // instant order (D-50). With TextRoundTrip it stays rejected (D-46).
     internal static bool DefaultIsComparable(SchemaColumn column) => column.StorageType switch
     {
-        SpoStorageType.Decimal => column.DecimalFormat == SpoDecimalFormat.ScaledInteger,
+        SpoStorageType.Decimal => column.IsScaledInteger,
         SpoStorageType.Binary => false,
         SpoStorageType.DateTimeOffset => column.DateTimeOffsetFormat == SpoDateTimeOffsetFormat.TextUtc,
         _ => true,
@@ -1796,7 +1796,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     internal static void DeclaredSizeConstant(SchemaColumn column, object? value)
     {
         if (value is decimal number && column is { Precision: { } precision, Scale: { } scale } && !DecimalStorage.Fits(number, precision, scale))
-            throw SpoQueryNotSupportedException.ForValue(column.Name);
+            throw SpoQueryNotSupportedException.ForDecimalSize(column.Name);
     }
 
     // A constant compares by instant, so it is converted to UTC. It must be exact in the stored microseconds, or the query fails (D-50).

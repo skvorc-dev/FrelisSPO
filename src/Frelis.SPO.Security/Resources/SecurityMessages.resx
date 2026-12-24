@@ -272,4 +272,12 @@
     <value>Local security context items exceed the limit of 64 items or 64 KiB (SPO1395).</value>
     <comment>Error codes: SPO1395</comment>
   </data>
+  <data name="RuleCriteriaPath" xml:space="preserve">
+    <value>The rule of the role '{0}' on '{1}' reads '{2}' through a reference. A rule may use only fields of its own class (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
+  <data name="RuleCriteriaPathRejected" xml:space="preserve">
+    <value>The criteria of a rule on '{0}' read '{1}' through a reference. A rule may use only fields of its own class (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
 </root>

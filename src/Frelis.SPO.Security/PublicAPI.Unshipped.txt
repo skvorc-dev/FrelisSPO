@@ -101,6 +101,8 @@ Frelis.SPO.Security.SpoRuleProblem.SpoRuleProblem(Frelis.SPO.Security.SpoRulePro
 Frelis.SPO.Security.SpoRuleProblem.Table.get -> string!
 Frelis.SPO.Security.SpoRuleProblem.Table.init -> void
 Frelis.SPO.Security.SpoRuleProblemKind
+const Frelis.SPO.Security.SpoSecurityException.RuleReferencePath = "SPO1649" -> string!
+Frelis.SPO.Security.SpoRuleProblemKind.CriteriaReferencePath = 5 -> Frelis.SPO.Security.SpoRuleProblemKind
 Frelis.SPO.Security.SpoRuleProblemKind.CriteriaInvalid = 1 -> Frelis.SPO.Security.SpoRuleProblemKind
 Frelis.SPO.Security.SpoRuleProblemKind.OperationNameInvalid = 4 -> Frelis.SPO.Security.SpoRuleProblemKind
 Frelis.SPO.Security.SpoRuleProblemKind.OperationsInvalid = 2 -> Frelis.SPO.Security.SpoRuleProblemKind

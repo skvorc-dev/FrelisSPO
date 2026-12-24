@@ -310,6 +310,8 @@ internal sealed partial class SpoObjectSpace
         if (tracked.PendingDelete)
             Note(SpoObjectsChangeKind.Undeleted, entity);
         (tracked.PendingDelete, tracked.Purge, tracked.PendingRestore) = (false, false, false);
+        if (tracked is NestedTracked copy)
+            copy.PendingCompany = null;
         if (hooks != 0)
             RunLoadHook(entity, hooks & SpoHookMask.OnLoaded, detachOnFailure: false);
         // Every property may have a new value: the empty name is .NET's "all properties changed", so a bound view reads them again.

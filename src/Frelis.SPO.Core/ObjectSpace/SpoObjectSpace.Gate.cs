@@ -696,7 +696,9 @@ internal sealed partial class SpoObjectSpace
                     : connection.Any(built.Value.Query);
                 if (exists)
                 {
-                    hit = (holder.Metadata.ClrName, firstOp, built.Value.FirstSubjectRootId);
+                    var root = await MatchingSubjectRootAsync(async, restrictedKeysByRoot, built.Value.FirstSubjectRootId,
+                        one => SubjectRestriction.BuildExistsQuery(model, rowScope, holder, keys, one)?.Query, ct);
+                    hit = (holder.Metadata.ClrName, firstOp, root);
                     break;
                 }
             }

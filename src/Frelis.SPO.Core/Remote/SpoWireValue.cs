@@ -114,9 +114,9 @@ internal readonly struct SpoWireValue
                 return e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var d) && double.IsFinite(d) ? d
                     : e.ValueKind == JsonValueKind.String ? NonFinite(e.GetString()) : null;
             case SpoWireKind.Char:
-                return e.ValueKind == JsonValueKind.String && e.GetString() is { Length: 1 } c ? c[0] : null;
+                return e.ValueKind == JsonValueKind.String && Text(e) is { Length: 1 } c ? c[0] : null;
             case SpoWireKind.String:
-                return e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+                return e.ValueKind == JsonValueKind.String ? Text(e) : null;
             case SpoWireKind.Guid:
                 return e.ValueKind == JsonValueKind.String && Guid.TryParseExact(e.GetString(), "D", out var g) ? g : null;
             case SpoWireKind.DateTime:
@@ -137,6 +137,63 @@ internal readonly struct SpoWireValue
             default:
                 return null;
         }
+    }
+
+    // A stored text that is not Unicode (another program's) is read back as it is, never changed and never refused: the writer of
+    // System.Text.Json would put U+FFFD in its place, so each surrogate is escaped here. A server refuses such a text in a request (SPO1317).
+    private static void WriteText(Utf8JsonWriter writer, string text)
+    {
+        if (!Data.UnicodeText.HasLoneSurrogate(text))
+        {
+            writer.WriteStringValue(text);
+            return;
+        }
+        var json = new System.Text.StringBuilder(text.Length + 16).Append('"');
+        foreach (var c in text)
+        {
+            if (c is '"' or '\\' || char.IsControl(c) || char.IsSurrogate(c))
+                json.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+            else
+                json.Append(c);
+        }
+        writer.WriteRawValue(json.Append('"').ToString(), skipInputValidation: true);
+    }
+
+    private static string? Text(JsonElement element)
+    {
+        try
+        {
+            return element.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return Unescape(element.GetRawText());
+        }
+    }
+
+    // The JSON string, quotes included, that the reader has accepted and cannot turn into Unicode.
+    private static string Unescape(string json)
+    {
+        var text = new System.Text.StringBuilder(json.Length);
+        for (var i = 1; i < json.Length - 1; i++)
+        {
+            if (json[i] != '\\')
+            {
+                text.Append(json[i]);
+                continue;
+            }
+            var escaped = json[++i];
+            if (escaped == 'u')
+            {
+                text.Append((char)int.Parse(json.AsSpan(i + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                i += 4;
+            }
+            else
+            {
+                text.Append(escaped switch { 'b' => '\b', 'f' => '\f', 'n' => '\n', 'r' => '\r', 't' => '\t', _ => escaped });
+            }
+        }
+        return text.ToString();
     }
 
     private static double? NonFinite(string? text) => text switch
@@ -179,8 +236,8 @@ internal readonly struct SpoWireValue
             case double d:
                 if (double.IsFinite(d)) writer.WriteNumberValue(d); else writer.WriteStringValue(NonFiniteText(d));
                 return;
-            case char c: writer.WriteStringValue(c.ToString()); return;
-            case string s: writer.WriteStringValue(s); return;
+            case char c: WriteText(writer, c.ToString()); return;
+            case string s: WriteText(writer, s); return;
             case Guid g: writer.WriteStringValue(g.ToString("D")); return;
             case DateTime dt: writer.WriteStringValue(dt.ToString("O", invariant)); return;
             case DateTimeOffset dto: writer.WriteStringValue(dto.ToString("O", invariant)); return;

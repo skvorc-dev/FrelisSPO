@@ -351,6 +351,7 @@ internal sealed class SelectTemplate
                 if (op.Kind != Kind.StringMatch || op.A != (int)s.Kind || !string.Equals(op.Column, s.Column, StringComparison.Ordinal) || cursor.Count >= cursor.Args.Length)
                     return false;
                 cursor.At++;
+                Data.UnicodeText.Refuse(s.Text, cursor.Table, s.Column);
                 cursor.Args[cursor.Count++] = s.Text;
                 return true;
             case SpoScopePredicate s:

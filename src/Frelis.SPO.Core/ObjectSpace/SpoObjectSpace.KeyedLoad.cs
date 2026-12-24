@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
@@ -62,8 +63,8 @@ internal sealed partial class SpoObjectSpace
         // A soft-deleted target is loaded: a reference that loads as null would look like a broken row (D-63).
         // One target is an object loaded on its own; more are the list their own lazy loads batch over.
         var group = keys.Count > 1 ? GroupFor(target, keys.Count) : null;
-        var rows = await ReadByKeysAsync(async, target, target.Table.Columns[target.KeyColumns[0]].Name, keys, hideDeleted: false, ct, group,
-            cause: new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name), cacheRender: cacheRender);
+        var rows = await ReadTargetsAsync(async, target, keys, ct, group,
+            new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name), cacheRender);
         group?.Close();
         var found = rows.OfType<object>().ToDictionary(e => target.KeyOf(e).ValueAt(0));
         // D-84: a reference declared as a class below a root reads only that class's rows; a key that found none may point at a row of
@@ -95,13 +96,31 @@ internal sealed partial class SpoObjectSpace
         return [.. found.Values];
     }
 
+    // The rows a reference points at, by key. A class the context has no read grant for gives none: locally the read filter does that. On a remote
+    // ObjectSpace the request is the one a direct read by keys sends, which the server refuses; the refusal of a reference's load is the empty
+    // reference (security-seams.md). Only this path reads it so: a direct read of the class still throws, and the server answers both alike.
+    private async Task<List<object?>> ReadTargetsAsync(
+        bool async, EntityInfo target, List<object> keys, CancellationToken ct, LoadGroup? group, StatementCause? cause, bool cacheRender)
+    {
+        try
+        {
+            return await ReadByKeysAsync(async, target, target.Table.Columns[target.KeyColumns[0]].Name, keys, hideDeleted: false, ct, group,
+                cause: cause, cacheRender: cacheRender);
+        }
+        catch (SpoAccessDeniedException denied) when (remote is not null && denied.ReasonCode == SpoAccessDeniedException.TypeNotGranted)
+        {
+            prefetched = null;
+            return [];
+        }
+    }
+
     // The keys a derived-typed reference did not find, read again at the root: a row there is of another class (SPO1191).
     private async Task RefuseMistypedTargetsAsync(
         bool async, EntityInfo ownerInfo, AssociationMetadata association, EntityInfo target, HierarchyMetadata hierarchy, List<object> missing, CancellationToken ct)
     {
         if (model.FindEntity(hierarchy.RootId.Value) is not { } root)
             return;
-        var rows = await ReadByKeysAsync(async, root, root.Table.Columns[root.KeyColumns[0]].Name, missing, hideDeleted: false, ct, null);
+        var rows = await ReadTargetsAsync(async, root, missing, ct, null, null, cacheRender: false);
         if (rows.OfType<object>().FirstOrDefault(e => !association.TargetClrType.IsInstanceOfType(e)) is not { } stored)
             return;
         // On a server a row of another class is no business of a caller who may not read that class: the error would tell it exists (SPO1191).

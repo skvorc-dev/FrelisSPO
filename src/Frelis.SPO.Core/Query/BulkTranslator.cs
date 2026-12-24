@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.ObjectSpace;
@@ -128,8 +129,21 @@ internal static class BulkTranslator
     {
         var column = info.Table.Columns[index];
         if (raw is null)
-            return column.IsNullable ? new BulkConstant(null) : throw SpoQueryNotSupportedException.ForValue(column.Name);
-        var stored = QueryTranslator.ComparisonValue(column, isEnum: false, info.ToStored(index, raw));
+        {
+            if (column.IsNullable)
+                return new BulkConstant(null);
+            var (table, name) = info.StoredName(index);
+            throw new SpoNotNullViolationException(table: table, columns: [name], entity: info.Metadata.ClrName);
+        }
+        // A DateTimeOffset is assigned as a commit writes it, not as a condition compares it: the provider keeps the offset or refuses it.
+        var stored = column.StorageType == SpoStorageType.DateTimeOffset
+            ? info.ToStored(index, raw)
+            : QueryTranslator.ComparisonValue(column, isEnum: false, info.ToStored(index, raw));
+        if (stored is string value && Data.UnicodeText.HasLoneSurrogate(value))
+        {
+            var (table, name) = info.StoredName(index);
+            throw Data.SpoValueException.TextNotUnicode(table, name).For(info.Metadata.ClrName);
+        }
         if (stored is string { } text && column.MaxLength is { } max && text.Length > max)
             throw Data.SpoValueException.TextTooLong(info.Table.Name, column.Name, max).For(info.Metadata.ClrName);
         return new BulkConstant(stored);
@@ -142,15 +156,22 @@ internal static class BulkTranslator
             return Constant(info, target, QueryTranslator.Evaluate(e));
         switch (e)
         {
-            case UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } u when IsNumber(u.Type) && IsNumber(u.Operand.Type):
+            // A statement copies what the database holds and runs no conversion, so only one that changes no value is dropped. An integer
+            // becomes a decimal only as a column itself: a constant inside a calculation would be converted for the decimal column.
+            case UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked or ExpressionType.TypeAs } u
+                when IsKept(u.Operand.Type, u.Type) && (!IsDecimal(u.Type) || IsDecimal(u.Operand.Type) || QueryTranslator.MemberOf(u.Operand, x) is not null):
                 return Operand(u.Operand, x, info, target);
+            case UnaryExpression u:
+                throw SpoQueryNotSupportedException.ForOperator(u.NodeType.ToString());
+            case MemberExpression { Member.Name: "Value", Expression: { } inner } when Nullable.GetUnderlyingType(inner.Type) is not null:
+                return Operand(inner, x, info, target);
             case BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.AddChecked } b when IsNumber(b.Type):
-                return new BulkBinary('+', Operand(b.Left, x, info, target), Operand(b.Right, x, info, target));
+                return new BulkBinary('+', Operand(b.Left, x, info, target), Operand(b.Right, x, info, target), RangeChecked: true);
             case BinaryExpression { NodeType: ExpressionType.Subtract or ExpressionType.SubtractChecked } b when IsNumber(b.Type):
-                return new BulkBinary('-', Operand(b.Left, x, info, target), Operand(b.Right, x, info, target));
+                return new BulkBinary('-', Operand(b.Left, x, info, target), Operand(b.Right, x, info, target), RangeChecked: true);
             case BinaryExpression { NodeType: ExpressionType.Multiply or ExpressionType.MultiplyChecked } b when IsNumber(b.Type):
-                return new BulkBinary('*', Operand(b.Left, x, info, target), Operand(b.Right, x, info, target));
-            case BinaryExpression { NodeType: ExpressionType.Coalesce } b:
+                return new BulkBinary('*', Operand(b.Left, x, info, target), Operand(b.Right, x, info, target), RangeChecked: true);
+            case BinaryExpression { NodeType: ExpressionType.Coalesce } b when IsKept(b.Conversion?.Body):
                 return new BulkCoalesce(Operand(b.Left, x, info, target), Operand(b.Right, x, info, target));
         }
 
@@ -189,6 +210,33 @@ internal static class BulkTranslator
             return column >= 0 && owner!.PropertyAt(column).ReferencedType is { } type && infoFor(type) is { } target ? (target, path + member.Name) : null;
         }
     }
+
+    // Whether the conversion of one type into the other keeps every value without computing anything: the same type, to or from object
+    // (the columns are checked by their storage later) and an integer into a wider integer or a decimal. A narrowing cast and a
+    // conversion an application defines are not: the statement would copy the stored value unconverted.
+    private static bool IsKept(Type from, Type to)
+    {
+        from = Nullable.GetUnderlyingType(from) ?? from;
+        to = Nullable.GetUnderlyingType(to) ?? to;
+        return from == to || from == typeof(object) || to == typeof(object)
+            || (IntegerRank(from) > 0 && (to == typeof(decimal) || IntegerRank(to) >= IntegerRank(from)));
+    }
+
+    // The conversion of the left side of ?? into the type of the whole, which the tree keeps apart.
+    private static bool IsKept(Expression? conversion)
+    {
+        for (; conversion is UnaryExpression u; conversion = u.Operand)
+        {
+            if (!IsKept(u.Operand.Type, u.Type))
+                return false;
+        }
+        return conversion is null or ParameterExpression;
+    }
+
+    private static bool IsDecimal(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(decimal);
+
+    private static int IntegerRank(Type type) =>
+        type == typeof(byte) ? 1 : type == typeof(short) ? 2 : type == typeof(int) ? 3 : type == typeof(long) ? 4 : 0;
 
     // Integer arithmetic only: a decimal or floating-point operator, or text concatenation, would differ between providers.
     private static bool IsNumber(Type type)

@@ -49,10 +49,6 @@ internal sealed partial class SpoObjectSpace
                     ends.Add((info, end));
                 }
 
-        // A statement carries the restricted keys once per path too, so the deleted keys take what is left of the parameters.
-        var perBatch = Dialect?.KeyListsAreArrays == true
-            ? int.MaxValue
-            : Math.Max(1, (model.MaxParameters - 16) / 2 - restrictedByRoot.Sum(static p => p.Value.Count));
         foreach (var (link, ends) in byLink)
         {
             foreach (var (info, end) in ends)
@@ -61,11 +57,21 @@ internal sealed partial class SpoObjectSpace
                 if (SubjectRestriction.InRestrictedSet(model, rowScope, end.ItemColumn, other, restrictedByRoot) is not { } set)
                     continue;
                 var (keys, operation) = removals[info];
+                // A statement carries the restricted keys once per path too, so the deleted keys take what is left of the parameters.
+                var perBatch = Dialect?.KeyListsAreArrays == true
+                    ? int.MaxValue
+                    : Math.Max(1, (model.MaxParameters - 16) / 2 - set.KeyCount);
                 for (var start = 0; start < keys.Count; start += Math.Min(perBatch, keys.Count))
                 {
                     var deleted = new SpoKeyInPredicate([end.OwnerColumn], [.. keys.Skip(start).Take(perBatch).Select(static k => (IReadOnlyList<object>)[k])]);
                     if (await AnyLinkRowAsync(async, link, new SpoAndPredicate(deleted, set.Predicate), ct))
-                        return (info.Metadata.ClrName, operation, set.FirstSubjectRootId);
+                    {
+                        var root = await MatchingSubjectRootAsync(async, restrictedByRoot, set.FirstSubjectRootId,
+                            one => SubjectRestriction.InRestrictedSet(model, rowScope, end.ItemColumn, other, one) is { } own
+                                ? LinkQuery(link, new SpoAndPredicate(deleted, own.Predicate))
+                                : null, ct);
+                        return (info.Metadata.ClrName, operation, root);
+                    }
                 }
             }
         }
@@ -93,7 +99,16 @@ internal sealed partial class SpoObjectSpace
             var deleted = statements.Rows.Aggregate(static (a, b) => new SpoOrPredicate(a, b));
             if (!await AnyLinkRowAsync(async, link, new SpoAndPredicate(deleted, inSet), ct))
                 continue;
-            var subjectName = model.FindEntity(found.FirstSubjectRootId)?.Metadata.ClrName ?? found.FirstSubjectRootId.ToString("D");
+            var root = await MatchingSubjectRootAsync(async, restrictedByRoot, found.FirstSubjectRootId, one =>
+            {
+                var a = SubjectRestriction.InRestrictedSet(model, rowScope, link.FirstColumn, link.First, one);
+                var b = SubjectRestriction.InRestrictedSet(model, rowScope, link.SecondColumn, link.Second, one);
+                if ((a ?? b) is not { } any)
+                    return null;
+                var rows = a is { } x && b is { } y ? new SpoOrPredicate(x.Predicate, y.Predicate) : any.Predicate;
+                return LinkQuery(link, new SpoAndPredicate(deleted, rows));
+            }, ct);
+            var subjectName = model.FindEntity(root)?.Metadata.ClrName ?? root.ToString("D");
             throw new SpoSubjectRestrictedException(info.Metadata.ClrName, operation, subjectName);
         }
     }
@@ -102,9 +117,29 @@ internal sealed partial class SpoObjectSpace
     private static SpoPredicate Unscoped(SpoPredicate where) =>
         where is SpoAndPredicate { Left: SpoScopePredicate or SpoCompanyScopePredicate } and ? Unscoped(and.Right) : where;
 
+    // Only after a refusal: when more than one subject class has restricted people, each is asked on its own to name the right one.
+    private async ValueTask<Guid> MatchingSubjectRootAsync(bool async, IReadOnlyDictionary<Guid, IReadOnlyList<object>> restrictedByRoot,
+        Guid fallback, Func<Dictionary<Guid, IReadOnlyList<object>>, SpoQuery?> queryFor, CancellationToken ct)
+    {
+        if (restrictedByRoot.Count < 2)
+            return fallback;
+        foreach (var (root, keys) in restrictedByRoot)
+        {
+            if (queryFor(new Dictionary<Guid, IReadOnlyList<object>> { [root] = keys }) is not { } query)
+                continue;
+            Checkpoint(ct);
+            if (async ? await connection.AnyAsync(query, ct) : connection.Any(query))
+                return root;
+        }
+        return fallback;
+    }
+
+    private SpoQuery LinkQuery(SchemaLink link, SpoPredicate where) =>
+        new(link.Table, rowScope.Where(link.Table, where, filtered: false), [], null, null);
+
     private async ValueTask<bool> AnyLinkRowAsync(bool async, SchemaLink link, SpoPredicate where, CancellationToken ct)
     {
-        var query = new SpoQuery(link.Table, rowScope.Where(link.Table, where, filtered: false), [], null, null);
+        var query = LinkQuery(link, where);
         Checkpoint(ct); // a statement boundary (D-81)
         trace?.Set(SpoTraceOperation.Query, link.Table.Name);
         return async ? await connection.AnyAsync(query, ct) : connection.Any(query);

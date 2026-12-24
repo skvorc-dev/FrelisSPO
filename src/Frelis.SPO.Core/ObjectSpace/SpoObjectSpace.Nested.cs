@@ -138,6 +138,9 @@ internal sealed partial class SpoObjectSpace
 
         public uint Stamp { get; set; }
 
+        // The company chosen here for a copy of an unsaved object, until a commit of the child takes it to the parent.
+        public Guid? PendingCompany { get; set; }
+
         // After a commit of the child: per slot the version of the source the copy has seen, or -1 for a slot it never saw (an ancestor's
         // change that the child's values do not hold).
         public long[]? Seen { get; set; }
@@ -313,7 +316,8 @@ internal sealed partial class SpoObjectSpace
         entity.SpoBeginLoading();
         NoteReload(info, entity); // written again, for a child of this one
         entity.SpoSetNotGranted(null);
-        companyTable?.Remove(entity); // a company chosen here goes with the other changes; the source's counts again
+        companyTable?.Remove(entity);
+        held.PendingCompany = null; // a company chosen here goes with the other changes; the source's counts again
         entity.SpoCopyFrom(from.Entity);
         CloneArrays(info, entity);
         entity.SpoEndLoading();

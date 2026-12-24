@@ -63,8 +63,10 @@ internal sealed class RuleChecker(RuleModel model)
         string? Name(Guid role) => names.GetValueOrDefault(role);
         var problems = new List<SpoRuleProblem>();
         foreach (var rule in data.AccessRules)
-            if (Check(rule, out _) is { } kind)
+            if (Check(rule, out var criteria) is { } kind)
                 problems.Add(new SpoRuleProblem(kind, "spo_access_rule", rule.Id, Name(rule.RoleId)));
+            else if (criteria is not null && model.ReferencePathIn(rule.EntityId, criteria) is not null)
+                problems.Add(new SpoRuleProblem(SpoRuleProblemKind.CriteriaReferencePath, "spo_access_rule", rule.Id, Name(rule.RoleId)));
         foreach (var grant in data.MemberGrants)
             if (Check(grant) is { } kind)
                 problems.Add(new SpoRuleProblem(kind, "spo_member_grant", grant.Id, Name(grant.RoleId)));

@@ -525,7 +525,13 @@ internal sealed partial class SignInService
     private ISpoObjectSpace Open(Guid? tenant) =>
         factory.CreateSystemObjectSpace("built-in sign-in", tenant is { } id ? SpoTenantScope.ForTenant(id) : default);
 
-    private DateTime Now() => clock.GetUtcNow().UtcDateTime;
+    // Whole microseconds, as SpoModel.UtcNow: the sign-in rows are stored and compared with it, and a finer time is refused by a database
+    // that keeps microseconds.
+    private DateTime Now()
+    {
+        var ticks = clock.GetUtcNow().UtcTicks;
+        return new DateTime(ticks - ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
+    }
 
     private static string? Normalize(string value)
     {

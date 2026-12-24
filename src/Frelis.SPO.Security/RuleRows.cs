@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Security.Resources;
 
 namespace Frelis.SPO.Security;
@@ -11,6 +12,16 @@ internal static class RuleRows
         // The seeder is the only writer of what a code-defined role grants (D-89: code wins).
         if (role is { IsCodeDefined: true } && !SeedMarker.IsSeeding(save.Space))
             save.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
+    }
+
+    // A rule that reads through a reference would make its class unreadable for the role's users, so it is not stored (SPO1649).
+    internal static void CheckCriteria(SpoSavingContext save, Guid entityId, string? criteria)
+    {
+        if (criteria is null || save.Space is not SpoObjectSpace space)
+            return;
+        var model = new RuleModel(space.Model.Entities);
+        if (model.ReferencePathIn(entityId, criteria) is { } path)
+            save.Reject(SpoSecurityException.RuleReferencePath, SecurityMessages.RuleCriteriaPathRejected(model.ClrTypeOf(entityId)!.Name, path), nameof(SpoAccessRule.Criteria));
     }
 
     internal static void CheckOwnerDelete(SpoDeletingContext delete, SpoRole? role)
