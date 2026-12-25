@@ -61,6 +61,10 @@ public abstract class SecurityModelTests(ProviderFixture fixture) : ConformanceT
         var random = new SmRandom(seed);
         var data = SmGenerator.Data(random, itemsPerCompany: 30);
         var users = Enumerable.Range(0, UsersPerWorld).Select(i => SmGenerator.User(random, i)).ToList();
+        var views = new SmRandom((seed * 7919) + 1);
+        users = [.. users.Select(u => SmGenerator.WithViewGrants(views, u, openSources: false))];
+        // One more user who may read every row of the view's sources, so that the view has rows to show.
+        users.Add(SmGenerator.WithViewGrants(views, SmGenerator.User(views, UsersPerWorld), openSources: true));
         // A client of the middle tier holds the same roles in every company.
         if (remote)
             users = [.. users.Where(u => u.Uniform)];

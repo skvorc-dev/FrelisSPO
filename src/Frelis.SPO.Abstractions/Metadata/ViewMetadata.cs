@@ -70,6 +70,20 @@ public sealed class ViewMetadata
         };
     }
 
+    /// <summary>Returns a copy of the metadata that names the CLR class of the view's rows. The generated metadata calls it.</summary>
+    /// <param name="rowType">The view class.</param>
+    /// <returns>The copy.</returns>
+    public ViewMetadata WithRowType(Type rowType)
+    {
+        ArgumentNullException.ThrowIfNull(rowType);
+        var copy = (ViewMetadata)MemberwiseClone();
+        copy.RowType = rowType;
+        return copy;
+    }
+
+    /// <summary>The view class, for what needs the type and must not reflect to find it (the stored criteria of a security rule); null for hand-written metadata.</summary>
+    internal Type? RowType { get; private set; }
+
     internal bool IsExisting => IdColumn is not null;
 
     internal string? IdColumn { get; private init; }

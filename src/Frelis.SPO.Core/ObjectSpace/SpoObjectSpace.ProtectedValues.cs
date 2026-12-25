@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
@@ -42,7 +43,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     // After the commit's own transaction committed: what it made becomes usable for other transactions. Called in no other case.
     private void PublishCommitKeys()
     {
-        if (commitKeys is { } keys && model.TenantKeys is { } chain)
+        if (commitKeys is { } keys && TenantKeyChain is { } chain)
             keys.Publish(chain);
     }
 
@@ -68,20 +69,29 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     private async ValueTask SealCoreAsync(bool async, ISpoTransaction transaction, CancellationToken ct)
     {
         sealedValues = null;
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
         var wanted = new List<(Tracked Tracked, ProtectedColumn Column, object? Value, KeyStore.Slot Slot, Guid Company, bool Changed)>();
+        List<(Tracked Tracked, List<ProtectedColumn> Columns)>? unread = null;
         foreach (var tracked in ProtectedWrites())
         {
             var (info, entity) = (tracked.Info, tracked.Entity);
             Guid? company = null;
+            List<ProtectedColumn>? unreadHere = null;
             foreach (var column in info.Protected)
             {
                 var slot = info.Slots(entity)[column.Column];
                 if (slot < 0)
                     continue;
                 var changed = tracked.IsNew || entity.SpoIsChanged(slot);
-                if (!changed && (!SubjectMoved(tracked, column) || IsErasedColumn(entity, column.Column) || entity.SpoIsNotGranted(slot)))
+                if (!changed && (!SubjectMoved(tracked, column) || IsErasedColumn(entity, column.Column)))
                     continue;
+                if (!changed && IsUnread(entity, slot))
+                {
+                    if (unreadHere is null)
+                        (unread ??= []).Add((tracked, unreadHere = []));
+                    unreadHere.Add(column);
+                    continue;
+                }
                 var value = column.Property.GetValue!(entity);
                 if (changed)
                     ForgetErased(entity, column.Column);
@@ -96,6 +106,9 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                 wanted.Add((tracked, column, value, await SlotOfAsync(async, tracked, column, company.Value, ct), company.Value, changed));
             }
         }
+        if (unread is not null)
+            foreach (var (tracked, columns) in unread)
+                await ResealUnreadAsync(async, transaction, chain, tracked, columns, ct);
         if (wanted.Count == 0)
             return;
 
@@ -124,6 +137,67 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
         {
             searchKey?.Dispose();
         }
+    }
+
+    // A value the object does not hold: withheld from the context, or delayed and not loaded.
+    private static bool IsUnread(SPOLiteObject entity, int slot) => entity.SpoIsNotGranted(slot) || entity.SpoIsDelayedUnloaded(slot);
+
+    /// <summary>
+    /// The values of a moved row that its object does not hold go under the new person's key too: the stored bytes are read past the context's
+    /// grants, opened and sealed again here, and never reach the object. The row stays locked until its update, so no other write is lost.
+    /// </summary>
+    private async ValueTask ResealUnreadAsync(bool async, ISpoTransaction transaction, KeyChain chain, Tracked tracked, List<ProtectedColumn> columns, CancellationToken ct)
+    {
+        var info = tracked.Info;
+        if (connection is IRowLockConnection locks)
+        {
+            Checkpoint(ct);
+            TraceAs(SpoTraceOperation.Get, info);
+            await rowScope.LockLevelRowAsync(async, locks, info.Table, tracked.Key, SpoLockMode.Exclusive, new SpoLockWait(block?.LockWait ?? model.LockWait), ct);
+        }
+        var stored = await ReadStoredValuesAsync(async, tracked, columns, ct);
+        if (!Array.Exists(stored, static value => value is not null))
+            return;
+        var company = info.Table.CompanyColumn is null ? Guid.Empty : await CompanyOfAsync(async, info, tracked.Entity, 0, ct) ?? Guid.Empty;
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (stored[i] is not { } bytes)
+                continue;
+            using var key = await ActiveKeyAsync(async, transaction, await SlotOfAsync(async, tracked, columns[i], company, ct), ct);
+            if (await ResealAsync(async, chain, info, columns[i], bytes, tracked.Key.ValueAt(0), company, key, ct) is { } resealed)
+                SealedOf(tracked.Entity)[columns[i].Column] = resealed;
+        }
+    }
+
+    // The stored bytes of protected columns of a row, whatever the context may read; nothing is opened here.
+    private async ValueTask<byte[]?[]> ReadStoredValuesAsync(bool async, Tracked tracked, IReadOnlyList<ProtectedColumn> columns, CancellationToken ct)
+    {
+        var info = tracked.Info;
+        var table = RowScope.StoredOf(info.Table);
+        var where = TenantAllCompaniesWhere(table,
+            new SpoComparisonPredicate(info.Table.Columns[info.KeyColumns[0]].Name, SpoComparisonOperator.Equal, tracked.Key.ValueAt(0)));
+        var query = new SpoQuery(table, where, [], null, 1, [.. columns.Select(c => info.Table.Columns[c.Column].Name)]);
+        Checkpoint(ct);
+        TraceAs(SpoTraceOperation.Query, info);
+        var rows = async ? await connection.QueryAsync(query, ct) : connection.Query(query);
+        var values = new byte[]?[columns.Count];
+        for (var i = 0; rows.Count > 0 && i < values.Length; i++)
+            values[i] = rows[0][i] as byte[];
+        return values;
+    }
+
+    // Stored bytes under another key, or null when they are under it already or their own key is destroyed: an erased value stays erased.
+    private async ValueTask<byte[]?> ResealAsync(bool async, KeyChain chain, EntityInfo info, ProtectedColumn column, byte[] stored, object rowKey, Guid company,
+        UnwrappedKey target, CancellationToken ct)
+    {
+        var oldKeyId = ProtectionRuntime.KeyIdOf(column, stored);
+        if (oldKeyId == target.Id)
+            return null;
+        using var oldKey = await chain.GetKeyAsync(async, connection, KeyTenant, oldKeyId, ct);
+        if (oldKey.IsDestroyed)
+            return null;
+        var bound = BoundData.Create(KeyTenant, company, info.Metadata.Id, column.Property.Number, rowKey);
+        return model.Protection.Seal(column, model.Protection.Open(column, stored, oldKey, bound), target, bound);
     }
 
     private Dictionary<int, byte[]?> SealedOf(SPOLiteObject entity)
@@ -221,7 +295,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     /// </summary>
     private ValueTask ResealDownstreamAsync(bool async, ISpoTransaction transaction, List<Tracked> writes, CancellationToken ct)
     {
-        if (remote is not null || !model.HasProtectedFields || !model.SubjectPaths.HasDownstream || writes.Count == 0)
+        if (remote is not null || !(model.HasProtectedFields || model.HasProtectedContent) || !model.SubjectPaths.HasDownstream || writes.Count == 0)
             return ValueTask.CompletedTask;
 
         List<(Tracked Middle, DownstreamResealEntry Entry)>? triggers = null;
@@ -250,11 +324,10 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
         List<(Tracked Middle, DownstreamResealEntry Entry)> triggers,
         CancellationToken ct)
     {
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
         if (connection is not IBulkConnection bulk)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(triggers[0].Entry.Holder.Metadata.ClrName, "provider"));
 
-        var scope = RunningKeys();
         var targetKeys = new Dictionary<KeyStore.Slot, UnwrappedKey>();
         var seen = new HashSet<(EntityId HolderRoot, int PropertyNumber, string RowKeyText)>();
         try
@@ -266,11 +339,11 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                 if (entry.HopIndex == 1)
                 {
                     var match = new SpoComparisonPredicate(entry.Hops[0].ForeignKeyColumn, SpoComparisonOperator.Equal, middleKey);
-                    await ResealHolderRowsAsync(async, transaction, bulk, chain, scope, targetKeys, seen, entry, match, newSubject, ct);
+                    await ResealHolderRowsAsync(async, transaction, bulk, chain, targetKeys, seen, entry, match, newSubject, ct);
                 }
                 else
                 {
-                    await ResealThroughTwoReverseHopsAsync(async, transaction, bulk, chain, scope, targetKeys, seen, entry, middleKey, newSubject, ct);
+                    await ResealThroughTwoReverseHopsAsync(async, transaction, bulk, chain, targetKeys, seen, entry, middleKey, newSubject, ct);
                 }
             }
         }
@@ -279,6 +352,47 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             foreach (var key in targetKeys.Values)
                 key.Dispose();
         }
+    }
+
+    // Whether the commit changes a reference that other rows' paths to their person go through.
+    private bool MovesMiddleReference(List<(Tracked Tracked, long? NewVersion, SpoChangeOperation Operation)> pending)
+    {
+        if (!model.HasProtectedFields || !model.SubjectPaths.HasDownstream)
+            return false;
+        foreach (var (tracked, _, _) in pending)
+            foreach (var field in model.SubjectPaths.DownstreamOf(RootOf(tracked.Info.Metadata)))
+                if (!tracked.IsNew && tracked.Info.FindColumnByNumber(field.FieldNumber) is var column and >= 0 && tracked.Info.IsChanged(tracked.Entity, column))
+                    return true;
+        return false;
+    }
+
+    // The key slot of a personal value before this commit: its path to the person over the original references of the objects this ObjectSpace holds and
+    // the stored ones of the rows it does not hold, which this commit did not change.
+    private async ValueTask<KeyStore.Slot> OriginalSlotOfAsync(bool async, Tracked tracked, ProtectedColumn column, Guid company, CancellationToken ct)
+    {
+        var path = column.SubjectPath ?? [];
+        var (info, key) = (tracked.Info, tracked.Key.ValueAt(0));
+        SPOLiteObject? entity = tracked.Entity;
+        var visited = new HashSet<(EntityId Root, string KeyText)> { (RootOf(info.Metadata), BoundData.RowKeyText(key)) };
+        for (var hop = 0; hop < path.Count; hop++)
+        {
+            var number = path[hop];
+            var at = info.FindColumnByNumber(number);
+            var association = info.Metadata.Associations.FirstOrDefault(a => a.Kind == AssociationKind.Reference && a.ForeignKeyFieldNumbers.Count == 1
+                && a.ForeignKeyFieldNumbers[0] == number);
+            if (at < 0 || association is null || model.FindEntity(association.TargetClrType) is not { } target)
+                break;
+            var next = entity is not null ? info.OriginalValue(entity, at) : await QueryForeignKeyAsync(async, info, key, info.Table.Columns[at].Name, ct);
+            if (next is null)
+                break;
+            if (hop == path.Count - 1)
+                return KeyStore.Slot.Person(RootOf(target.Metadata), next, target.Table.CompanyColumn is not null ? company : Guid.Empty);
+            if (!visited.Add((RootOf(target.Metadata), BoundData.RowKeyText(next))))
+                break;
+            entity = map.TryGetValue((target.Identity, new SpoKeyValue(next)), out var held) ? held.Entity : null;
+            (info, key) = (target, next);
+        }
+        return KeyStore.Slot.Purpose(KeyKind.Unattributed, company);
     }
 
     // Walks forward from a changed middle row along hops[startHop..^1] to find the new data subject, with a cycle guard.
@@ -344,7 +458,6 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
         ISpoTransaction transaction,
         IBulkConnection bulk,
         KeyChain chain,
-        KeyScope scope,
         Dictionary<KeyStore.Slot, UnwrappedKey> targetKeys,
         HashSet<(EntityId HolderRoot, int PropertyNumber, string RowKeyText)> seen,
         DownstreamResealEntry entry,
@@ -384,7 +497,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             if (chunk.Count > 0)
             {
                 var holderMatch = new SpoKeyInPredicate([entry.Hops[0].ForeignKeyColumn], chunk);
-                await ResealHolderRowsAsync(async, transaction, bulk, chain, scope, targetKeys, seen, entry, holderMatch, newSubject, ct);
+                await ResealHolderRowsAsync(async, transaction, bulk, chain, targetKeys, seen, entry, holderMatch, newSubject, ct);
             }
             lastM1Key = m1Rows[^1][0];
             if (m1Rows.Count < ResealKeyChunkSize)
@@ -397,7 +510,6 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
         ISpoTransaction transaction,
         IBulkConnection bulk,
         KeyChain chain,
-        KeyScope scope,
         Dictionary<KeyStore.Slot, UnwrappedKey> targetKeys,
         HashSet<(EntityId HolderRoot, int PropertyNumber, string RowKeyText)> seen,
         DownstreamResealEntry entry,
@@ -416,6 +528,8 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             selectCols.Add(holderStored.CompanyColumn!);
         foreach (var col in entry.Columns)
             selectCols.Add(holder.Table.Columns[col.Column].Name);
+        foreach (var file in entry.Files)
+            selectCols.Add(holder.Table.Columns[holder.FindColumnByNumber(file.Association.ForeignKeyFieldNumbers[0])].Name);
 
         object? lastKey = null;
         while (true)
@@ -451,37 +565,9 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                     if (!seen.Add((holderRoot, col.Property.Number, rowKeyText)))
                         continue;
 
-                    var oldKeyId = ProtectionRuntime.KeyIdOf(col, stored);
-                    KeyStore.Slot targetSlot;
-                    if (newSubject is { } subj)
-                    {
-                        targetSlot = KeyStore.Slot.Person(subj.Class, subj.Key, subj.CompanyOwned ? rowCompany : Guid.Empty);
-                    }
-                    else if (model.SubjectRequired)
-                    {
-                        throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectMissing,
-                            CoreMessages.ObjectSpaceSubjectMissing(holder.Metadata.ClrName, col.Property.ClrName), new SpoKeyValue(rowKey));
-                    }
-                    else
-                    {
-                        targetSlot = KeyStore.Slot.Purpose(KeyKind.Unattributed, rowCompany);
-                    }
-
-                    if (!targetKeys.TryGetValue(targetSlot, out var targetKey))
-                    {
-                        targetKey = await chain.GetActiveKeyAsync(async, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), scope, KeyTenant, targetSlot, ct);
-                        targetKeys[targetSlot] = targetKey;
-                    }
-                    if (oldKeyId == targetKey.Id)
+                    var targetKey = await TargetKeyAsync(rowKey, rowCompany, col.Property.ClrName);
+                    if (await ResealAsync(async, chain, holder, col, stored, rowKey, rowCompany, targetKey, ct) is not { } resealed)
                         continue;
-
-                    using var oldKey = await chain.GetKeyAsync(async, connection, KeyTenant, oldKeyId, ct);
-                    if (oldKey.IsDestroyed)
-                        continue;
-
-                    var bound = BoundData.Create(KeyTenant, rowCompany, holder.Metadata.Id, col.Property.Number, rowKey);
-                    var plain = model.Protection.Open(col, stored, oldKey, bound);
-                    var resealed = model.Protection.Seal(col, plain, targetKey, bound);
                     (sets ??= []).Add(new BulkAssignment(holder.Table.Columns[col.Column].Name, new BulkConstant(resealed)));
                 }
 
@@ -493,11 +579,34 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                     TraceAs(SpoTraceOperation.Update, holder);
                     _ = async ? await bulk.ExecuteBulkAsync(transaction, command, ct) : bulk.ExecuteBulk(transaction, command);
                 }
+
+                for (var f = 0; f < entry.Files.Count; f++)
+                {
+                    var property = entry.Files[f].Association;
+                    if (row[colOffset + entry.Columns.Count + f] is Guid fileId && seen.Add((holderRoot, property.ForeignKeyFieldNumbers[0], rowKeyText)))
+                        await MoveFileAsync(async, transaction, property, fileId, await TargetKeyAsync(rowKey, rowCompany, property.Name), ct);
+                }
             }
 
             lastKey = rows[^1][0];
             if (rows.Count < ResealBatchSize)
                 break;
+        }
+
+        // The key every value and file of a row goes under; disposed with the others at the end of the step.
+        async ValueTask<UnwrappedKey> TargetKeyAsync(object rowKey, Guid rowCompany, string property)
+        {
+            KeyStore.Slot slot;
+            if (newSubject is { } subject)
+                slot = KeyStore.Slot.Person(subject.Class, subject.Key, subject.CompanyOwned ? rowCompany : Guid.Empty);
+            else if (model.SubjectRequired)
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectMissing,
+                    CoreMessages.ObjectSpaceSubjectMissing(holder.Metadata.ClrName, property), new SpoKeyValue(rowKey));
+            else
+                slot = KeyStore.Slot.Purpose(KeyKind.Unattributed, rowCompany);
+            if (!targetKeys.TryGetValue(slot, out var key))
+                targetKeys[slot] = key = await ActiveKeyAsync(async, transaction, slot, ct);
+            return key;
         }
     }
 
@@ -594,7 +703,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     {
         var column = info.Protected.FirstOrDefault(c => c.HashColumn is not null && c.Property.ClrName == propertyName);
         // A remote ObjectSpace holds no keys: the middle tier would have to hash, and no wire form of that exists.
-        if (column is null || remote is not null || model.TenantKeys is not { } chain)
+        if (column is null || remote is not null || TenantKeyChain is not { } chain)
             throw SpoQueryNotSupportedException.ForProtected(propertyName);
         var scope = block is { } running ? running.Keys : commitKeys;
         using var key = chain.FindActiveKeyAsync(false, connection, scope, KeyTenant, KeyStore.Slot.Purpose(KeyKind.Search, Guid.Empty), default)
@@ -625,7 +734,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     {
         if (row is not object?[] cells)
             throw new InvalidOperationException("A row with protected values must be a mutable row.");
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
         var denied = rowScope.Grants?.Of(info) is { WithholdsReads: true } answer ? answer.ReadDenied : null;
         if (info.ProtectedFileNameColumn >= 0)
             await OpenFileNameAsync(async, info, cells, ct);

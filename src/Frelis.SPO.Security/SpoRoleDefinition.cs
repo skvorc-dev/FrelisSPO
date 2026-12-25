@@ -65,20 +65,42 @@ public sealed class SpoRoleDefinition
     public SpoRoleDefinition Allow<T>(SpoOperations operations, Expression<Func<T, bool>>? criteria = null)
         where T : SPOLiteObject
     {
-        string? json = null;
-        if (criteria is not null)
-        {
-            try
-            {
-                json = SpoFilter.FromLambda(criteria).ToJson();
-            }
-            catch (Exception error) when (error is SpoQueryNotSupportedException or ArgumentException or NotSupportedException)
-            {
-                throw SpoSecurityException.InvalidRoleDefinition(Resources.SecurityMessages.RuleCriteriaNotStorable(Name, typeof(T).Name));
-            }
-        }
-        rules.Add(new CodeAccessRule(typeof(T), operations, json));
+        rules.Add(new CodeAccessRule(typeof(T), operations, Stored(criteria)));
         return this;
+    }
+
+    /// <summary>Grants reading a database view, optionally only its rows that match criteria.</summary>
+    /// <typeparam name="TView">The view class.</typeparam>
+    /// <param name="criteria">The rows of the view the rule is about, or null for every row. It is stored like the criteria of <see cref="Allow{T}"/>.</param>
+    /// <returns>This definition, to chain.</returns>
+    /// <remarks>
+    /// <para>Experimental. A view can only be read, and it takes no member grants: its fields follow the fields of its sources. The grant never shows
+    /// more than the sources allow, so a view without <c>[SpoViewFilter]</c> or <c>[SpoViewUnrestricted]</c> shows rows only when the role holder
+    /// may read every row of every class the view reads, and the criteria here narrow those rows.</para>
+    /// <para>Checked at <see cref="SpoSecurity.Create"/>: the class is a view of the model; a <c>[SpoViewUnrestricted]</c> view takes no criteria,
+    /// because they would not be applied; a view that exists in the database already can be granted only when it declares one of the two attributes.</para>
+    /// </remarks>
+    /// <exception cref="SpoSecurityException">The criteria cannot be written as a stored filter.</exception>
+    public SpoRoleDefinition AllowView<TView>(Expression<Func<TView, bool>>? criteria = null)
+        where TView : class
+    {
+        rules.Add(new CodeAccessRule(typeof(TView), SpoOperations.Read, Stored(criteria), IsView: true));
+        return this;
+    }
+
+    private string? Stored<T>(Expression<Func<T, bool>>? criteria)
+        where T : class
+    {
+        if (criteria is null)
+            return null;
+        try
+        {
+            return SpoFilter.FromLambda(criteria).ToJson();
+        }
+        catch (Exception error) when (error is SpoQueryNotSupportedException or ArgumentException or NotSupportedException)
+        {
+            throw SpoSecurityException.InvalidRoleDefinition(Resources.SecurityMessages.RuleCriteriaNotStorable(Name, typeof(T).Name));
+        }
     }
 
     /// <summary>Grants read or write on one protected field for the whole class (a member grant).</summary>

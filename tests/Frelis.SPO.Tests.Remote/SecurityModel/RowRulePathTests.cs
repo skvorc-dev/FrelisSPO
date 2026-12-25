@@ -17,6 +17,8 @@ namespace Frelis.SPO.Tests.Remote;
 public sealed partial class RrpGroup : SPOBaseObject
 {
     [SpoField(1), SpoMaxLength(20)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+
+    [SpoAssociation("RrpRow-Group")] public partial SpoCollection<RrpRow> Rows { get; }
 }
 
 [SpoEntity("7d1e4a10-5b2c-4d31-9e6f-1a2b3c4d5012")]
@@ -57,6 +59,12 @@ public abstract class RowRulePathTests(ProviderFixture fixture) : ConformanceTes
     {
         public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
             type.Id == RrpRow.SpoMetadata.Id ? SpoFilter.FromLambda<RrpRow>(x => x.Group!.Name == "north") : null;
+    }
+
+    private sealed class CollectionPathFilter : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == RrpGroup.SpoMetadata.Id ? SpoFilter.FromLambda<RrpGroup>(g => g.Rows.Any(r => r.Group!.Name == "north")) : null;
     }
 
     private sealed class Env(ProviderDatabase database, SpoModelDefinition definition, ISpoObjectSpaceFactory factory) : IDisposable
@@ -178,6 +186,37 @@ public abstract class RowRulePathTests(ProviderFixture fixture) : ConformanceTes
 
         Assert.Equal(SpoSecurityException.RuleReferencePath, refused.Code);
         AssertNamed(refused.Message, "North", nameof(RrpRow), "Group.Name");
+    }
+
+    /// <summary>A condition on a collection may use the child's own fields; a reference of the child is a path like any other.</summary>
+    [ConformanceFact]
+    public async Task AReferenceInsideACollectionConditionIsRefusedAndAFieldOfTheChildIsNot()
+    {
+        using var env = Build(o => o.ExternalIdentity());
+        SpoSecurity.Create(env.Definition, env.Factory);
+        using var space = env.System();
+        var rule = Rule(space, Role(space, "North"), SpoFilter.FromLambda<RrpGroup>(g => g.Rows.Any(r => r.Amount == 1)).ToJson());
+        rule.EntityId = RrpGroup.SpoMetadata.Id.Value;
+        await space.CommitChangesAsync();
+        rule.Criteria = """{"collection":"Rows","quantifier":"any","filter":{"field":"Group.Name","op":"eq","value":"north"}}""";
+
+        var rejected = await Assert.ThrowsAsync<SpoCommitRejectedException>(async () => await space.CommitChangesAsync());
+
+        var failure = Assert.Single(rejected.Rejections);
+        Assert.Equal(SpoSecurityException.RuleReferencePath, failure.Code);
+        AssertNamed(failure.Message, nameof(RrpGroup), "Rows.Group.Name");
+    }
+
+    [ConformanceFact]
+    public void AQueryFilterThroughAReferenceInsideACollectionConditionHasTheSameCode()
+    {
+        using var env = Build(filter: new CollectionPathFilter());
+        using var space = env.Factory.CreateObjectSpace(new SpoObjectSpaceOptions());
+
+        var refused = Assert.Throws<SpoModelException>(() => space.Query<RrpGroup>().ToList());
+
+        Assert.Equal(SpoModelException.RowFilterPath, refused.Code);
+        AssertNamed(refused.Message, nameof(RrpRow), "Group.Name");
     }
 
     [ConformanceFact]

@@ -52,8 +52,23 @@ public sealed partial class SmSpecial : SmItem
     [SpoField(10)] public int? Extra { get => field; set => SetPropertyValue(nameof(Extra), ref field, value); }
 }
 
+/// <summary>A view over two classes without a rule of its own: it shows rows only to somebody who may read every row of both.</summary>
+[SpoView("7d1e4a10-5b2c-4d31-9e6f-1a2b3c4d5006")]
+public sealed partial class SmItemView : SPOBaseView<Guid>, ISpoView<SmItemView>
+{
+    public partial string Name { get; init; }
+    public partial int Amount { get; init; }
+    public partial int Secret { get; init; }
+    public partial string? FolderTitle { get; init; }
+
+    public static IQueryable<SmItemView> Define(ISpoViewSource s) =>
+        s.Query<SmItem>().Select(x => new SmItemView { Id = x.Id, Name = x.Name, Amount = x.Amount, Secret = x.Secret, FolderTitle = x.Folder!.Title });
+}
+
 public sealed class SecurityModelModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
         [SmCategory.SpoMetadata, SmFolder.SpoMetadata, SmTag.SpoMetadata, SmItem.SpoMetadata, SmSpecial.SpoMetadata];
+
+    public IEnumerable<ViewMetadata> Views => [SmItemView.SpoMetadata];
 }

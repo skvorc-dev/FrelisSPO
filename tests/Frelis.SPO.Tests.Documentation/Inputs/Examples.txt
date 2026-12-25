@@ -68,6 +68,16 @@ public partial class Invoice : SPOBaseObject
     [SpoField(11)] public InvoiceStatus Status { get => field; set => SetPropertyValue(nameof(Status), ref field, value); }
 }
 
+[SpoView("5b0f9a52-3c0d-4a55-9d0e-6a2f4f0b7c11")]
+public sealed partial class InvoiceOverview : SPOBaseView<Guid>, ISpoView<InvoiceOverview>
+{
+    public partial string Number { get; init; }
+    public partial decimal Total { get; init; }
+
+    public static IQueryable<InvoiceOverview> Define(ISpoViewSource s) =>
+        s.Query<Invoice>().Select(i => new InvoiceOverview { Id = i.Id, Number = i.Number, Total = i.Total });
+}
+
 [SpoEntity("c0feafd9-c80c-5023-96ee-8051bf5b4245")]
 public partial class InvoiceLine : SPOBaseObject
 {

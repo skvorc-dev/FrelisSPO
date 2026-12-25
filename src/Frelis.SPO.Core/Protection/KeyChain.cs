@@ -36,6 +36,9 @@ internal sealed class KeyChain : IDisposable
     private readonly ValueCodec.RandomFill random;
     private readonly bool refuseSync;
     private readonly KeyCache cache;
+    private readonly TimeSpan cacheTime;
+    private readonly KeyChain? shared; // of a chain made by Isolated: the model's
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeyChain, KeyCache> isolated = []; // the chains Isolated made that are still used
 
     /// <summary>The default time a key stays cached.</summary>
     public static readonly TimeSpan DefaultCacheTime = TimeSpan.FromMinutes(5);
@@ -58,6 +61,23 @@ internal sealed class KeyChain : IDisposable
         this.random = random ?? RandomNumberGenerator.Fill;
         this.refuseSync = refuseSync ?? OperatingSystem.IsBrowser();
         cache = new KeyCache(clock, cacheTime);
+        this.cacheTime = cacheTime;
+    }
+
+    private KeyChain(KeyChain shared)
+        : this(shared.provider, shared.keyTable, shared.tenantKeys.Table, shared.clock, shared.cacheTime, shared.checkInterval, shared.random, shared.refuseSync) =>
+        this.shared = shared;
+
+    /// <summary>
+    /// A chain over the same tables with a cache of its own, for an ObjectSpace in the application's own transaction: a key it makes or reads
+    /// there, and the version it sees, may be rolled back by the application after every commit of the ObjectSpace, so no other ObjectSpace may
+    /// learn of them from a cache. They find what was committed in the tables. Dropping a tenant's keys in one of these chains drops them in all.
+    /// </summary>
+    public KeyChain Isolated()
+    {
+        var chain = new KeyChain(this);
+        isolated.Add(chain, chain.cache);
+        return chain;
     }
 
     /// <summary>True when the roots are kept in the database as they are, which the application is warned about at every start.</summary>
@@ -227,7 +247,7 @@ internal sealed class KeyChain : IDisposable
         if (!await store.DestroyAsync(async, connection, transaction, keyId, reason, cancellationToken))
             return false;
         await tenantKeys.BumpAsync(async, connection, transaction, savepoint, tenantId, cancellationToken);
-        cache.Clear(tenantId);
+        Forget(tenantId);
         return true;
     }
 
@@ -249,7 +269,7 @@ internal sealed class KeyChain : IDisposable
         if (destroyed > 0)
         {
             await tenantKeys.BumpAsync(async, connection, transaction, savepoint, tenantId, cancellationToken);
-            cache.Clear(tenantId);
+            Forget(tenantId);
         }
         return destroyed;
     }
@@ -268,7 +288,7 @@ internal sealed class KeyChain : IDisposable
         if (destroyed > 0)
         {
             await tenantKeys.BumpAsync(async, connection, transaction, savepoint, tenantId, cancellationToken);
-            cache.Clear(tenantId);
+            Forget(tenantId);
         }
         return destroyed;
     }
@@ -456,7 +476,7 @@ internal sealed class KeyChain : IDisposable
                 await tenantKeys.BumpAsync(async, connection, transaction, savepoint, tenantId, cancellationToken);
             }
             // The root is not the one in the cache any more; other instances follow with the version.
-            cache.Clear(tenantId);
+            Forget(tenantId);
         }
         finally
         {
@@ -510,7 +530,7 @@ internal sealed class KeyChain : IDisposable
             if (replaced > 0)
             {
                 await tenantKeys.BumpAsync(async, connection, transaction, savepoint, tenantId, cancellationToken);
-                cache.Clear(tenantId);
+                Forget(tenantId);
             }
             return replaced;
         }
@@ -548,7 +568,15 @@ internal sealed class KeyChain : IDisposable
     }
 
     /// <summary>Zeroes and drops the cached keys of a tenant; the next call asks the provider again.</summary>
-    public void Evict(Guid tenantId) => cache.Clear(tenantId);
+    public void Evict(Guid tenantId) => Forget(tenantId);
+
+    private void Forget(Guid tenantId)
+    {
+        var all = shared ?? this;
+        all.cache.Clear(tenantId);
+        foreach (var (_, own) in all.isolated)
+            own.Clear(tenantId);
+    }
 
     public void Dispose() => cache.Dispose();
 
@@ -571,7 +599,7 @@ internal sealed class KeyChain : IDisposable
                 cache.SetVersion(tenantId, version);
                 return;
             }
-            cache.Clear(tenantId);
+            Forget(tenantId);
         }
         cache.SetVersion(tenantId, await tenantKeys.ReadVersionAsync(async, connection, tenantId, cancellationToken));
     }

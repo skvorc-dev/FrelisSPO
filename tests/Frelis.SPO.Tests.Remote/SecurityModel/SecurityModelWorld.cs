@@ -168,6 +168,12 @@ internal sealed class SmWorld : IAsyncDisposable
                     break;
             }
         }
+        if (role.View is { } view)
+        {
+            var limit = view.AmountBelow ?? 0;
+            Rule(SmItemView.SpoMetadata.Id.Value, SpoOperations.Read,
+                view.AmountBelow is null ? null : SpoFilter.FromLambda<SmItemView>(v => v.Amount < limit).ToJson());
+        }
         var access = (role.SecretRead ? SpoOperations.Read : 0) | (role.SecretWrite ? SpoOperations.Write : 0);
         if (access == 0)
             return;

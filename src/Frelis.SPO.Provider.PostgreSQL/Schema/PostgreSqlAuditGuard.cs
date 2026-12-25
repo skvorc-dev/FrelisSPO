@@ -41,12 +41,7 @@ internal static class PostgreSqlAuditGuard
                         RETURN NEW;
                     END IF;
                     IF TG_OP = 'UPDATE' AND OLD.seq IS NULL AND NEW.seq IS NOT NULL
-                        AND NEW.id IS NOT DISTINCT FROM OLD.id
-                        AND NEW.occurred_at IS NOT DISTINCT FROM OLD.occurred_at
-                        AND NEW.actor IS NOT DISTINCT FROM OLD.actor
-                        AND NEW.kind IS NOT DISTINCT FROM OLD.kind
-                        AND NEW.entry_hash IS NOT DISTINCT FROM OLD.entry_hash
-                        AND NEW.transaction_id IS NOT DISTINCT FROM OLD.transaction_id THEN
+                        AND to_jsonb(NEW) - 'seq' = to_jsonb(OLD) - 'seq' THEN
                         RETURN NEW;
                     END IF;
                     RAISE EXCEPTION 'Audit table % is append-only (SPO1381)', TG_TABLE_NAME;

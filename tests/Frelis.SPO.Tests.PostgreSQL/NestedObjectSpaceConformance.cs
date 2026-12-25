@@ -11,3 +11,5 @@ public sealed class NestedObjectSpaceTests(PostgreSqlFixture fixture) : Conforma
 public sealed class NestedWiringTests(PostgreSqlFixture fixture) : Conformance.NestedWiringTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class NonPersistentObjectTests(PostgreSqlFixture fixture) : Conformance.NonPersistentObjectTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class NonPersistentSpaceTests(PostgreSqlFixture fixture) : Conformance.NonPersistentSpaceTests(fixture), IClassFixture<PostgreSqlFixture>;
+
+public sealed class ObjectSpaceModelTests(PostgreSqlFixture fixture) : Conformance.ObjectSpaceModelTests(fixture), IClassFixture<PostgreSqlFixture>;

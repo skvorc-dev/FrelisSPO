@@ -573,6 +573,10 @@ SecurityMessages.RuleCriteriaPathRejected|{0}{1}|SPO1649
 SecurityMessages.RuleFieldUnknown|{0}{1}|
 SecurityMessages.RuleOperationsInvalid|{0}{1}|
 SecurityMessages.RuleOperationsRejected||SPO1309
+SecurityMessages.RuleViewCriteriaUnused|{0}{1}|
+SecurityMessages.RuleViewRejected||SPO1650
+SecurityMessages.RuleViewUndeclared|{0}{1}|
+SecurityMessages.RuleViewUnknown|{0}{1}|
 SecurityMessages.RulesNeedFactory||SPO1299
 SecurityMessages.SecurityDataDenied||SPO1306
 SecurityMessages.SecurityVersionInvalid||SPO1347

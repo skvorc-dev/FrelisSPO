@@ -178,6 +178,19 @@
   <data name="RuleFieldUnknown" xml:space="preserve">
     <value>Klasa '{0}' nema polje '{1}' za pravilo ili zaštitu.</value>
   </data>
+  <data name="RuleViewUnknown" xml:space="preserve">
+    <value>Uloga '{0}' dodjeljuje '{1}' kao pogled, ali model nema pogled te klase.</value>
+  </data>
+  <data name="RuleViewUndeclared" xml:space="preserve">
+    <value>Uloga '{0}' dodjeljuje postojeći pogled '{1}' koji nema vlastito pravilo. Označite ga s [SpoViewFilter] ili [SpoViewUnrestricted] da biste ga dodijelili.</value>
+  </data>
+  <data name="RuleViewCriteriaUnused" xml:space="preserve">
+    <value>Uloga '{0}' navodi kriterije za pogled '{1}' označen s [SpoViewUnrestricted]: ne bi se primijenili.</value>
+  </data>
+  <data name="RuleViewRejected" xml:space="preserve">
+    <value>Pravilo za pogled ne može se spremiti u ovom obliku (SPO1650): pogled se dodjeljuje samo za čitanje i nema dodjele članova; pogled [SpoViewUnrestricted] dodjeljuje samo uloga u kodu; postojeći pogled treba [SpoViewFilter] da bi se dodijelio podacima.</value>
+    <comment>Error codes: SPO1650</comment>
+  </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">
     <value>Polje se odabire kao obično svojstvo klase, na primjer e =&gt; e.Salary.</value>
   </data>

@@ -14,3 +14,6 @@ public sealed class RowRulePathTests(PostgreSqlFixture fixture)
 
 public sealed class RuleMeaningTests(PostgreSqlFixture fixture)
     : global::Frelis.SPO.Tests.Remote.RuleMeaningTests(fixture), IClassFixture<PostgreSqlFixture>;
+
+public sealed class ViewGrantTests(PostgreSqlFixture fixture)
+    : global::Frelis.SPO.Tests.Remote.ViewGrantTests(fixture), IClassFixture<PostgreSqlFixture>;

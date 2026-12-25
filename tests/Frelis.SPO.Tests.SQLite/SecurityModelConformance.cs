@@ -14,3 +14,6 @@ public sealed class RowRulePathTests(SqliteFixture fixture)
 
 public sealed class RuleMeaningTests(SqliteFixture fixture)
     : global::Frelis.SPO.Tests.Remote.RuleMeaningTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class ViewGrantTests(SqliteFixture fixture)
+    : global::Frelis.SPO.Tests.Remote.ViewGrantTests(fixture), IClassFixture<SqliteFixture>;

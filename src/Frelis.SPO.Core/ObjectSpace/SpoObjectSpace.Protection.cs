@@ -42,8 +42,11 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    /// <summary>The model's key chain, or null without a tenant key provider.</summary>
-    internal KeyChain? TenantKeyChain => model.TenantKeys;
+    /// <summary>The key chain of this ObjectSpace's connection (<see cref="SpoModel.KeysFor"/>), or null without a tenant key provider.</summary>
+    internal KeyChain? TenantKeyChain => model.KeysFor(opened);
+
+    /// <summary>Whether the ObjectSpace writes in the application's own transaction, which may still take back what a commit wrote.</summary>
+    internal bool InApplicationTransaction => opened is Data.IApplicationTransactionConnection { InApplicationTransaction: true };
 
     /// <summary>
     /// Runs <paramref name="work"/> on the model's key chain with this ObjectSpace's tenant and the connection and transaction of the running
@@ -54,7 +57,7 @@ internal sealed partial class SpoObjectSpace
         Func<KeyChain, ISpoConnection, ISpoTransaction, Func<SpoSavepoint>, Guid, CancellationToken, Task<T>> work, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(work);
-        if (remote is not null || model.TenantKeys is not { } chain || model.KeyTable is not { } table)
+        if (remote is not null || TenantKeyChain is not { } chain || model.KeyTable is not { } table)
             throw new InvalidOperationException("The key chain runs on a server ObjectSpace of a model that has the key table and a tenant key provider.");
         if (block is not { } running)
             throw new InvalidOperationException("The key chain runs only inside ExecuteInTransaction.");
@@ -131,7 +134,7 @@ internal sealed partial class SpoObjectSpace
     internal async Task<T> RunOnKeyChainAsync<T>(Func<KeyChain, ISpoConnection, Guid, CancellationToken, Task<T>> work, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(work);
-        if (remote is not null || model.TenantKeys is not { } chain || model.KeyTable is not { } table)
+        if (remote is not null || TenantKeyChain is not { } chain || model.KeyTable is not { } table)
             throw new InvalidOperationException("The key chain runs on a server ObjectSpace of a model that has the key table and a tenant key provider.");
         var nested = Enter(CallKind.Read, "KeyChain");
         try

@@ -411,6 +411,7 @@ internal sealed class EntityInfo
             EnumFormat = member.EnumFormat,
             ExportExclude = owner.ExportExclude || member.ExportExclude,
             AuditTreatment = owner.AuditTreatment == SpoAuditTreatment.Exclude ? owner.AuditTreatment : member.AuditTreatment,
+            GuardsReads = owner.GuardsReads, // a member is read through the getter of its value
         };
     }
 

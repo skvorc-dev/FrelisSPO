@@ -21,7 +21,6 @@ public sealed class ProjectionTests(SqliteFixture fixture) : Conformance.Project
 public sealed class ProjectionCacheTests(SqliteFixture fixture) : Conformance.ProjectionCacheTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class QueryCacheProjectionTests(SqliteFixture fixture) : Conformance.QueryCacheProjectionTests(fixture), IClassFixture<SqliteFixture>;
 
-
 public sealed class NamingConventionTests(SqliteFixture fixture) : Conformance.NamingConventionTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class TablePrefixTests(SqliteFixture fixture) : Conformance.TablePrefixTests(fixture), IClassFixture<SqliteFixture>;
@@ -298,6 +297,12 @@ public sealed class CloneTests(SqliteFixture fixture) : Conformance.CloneTests(f
 
 public sealed class DeclaredDefaultCheckTests(SqliteFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<SqliteFixture>;
 
+public sealed class ViewHierarchySourceTests(SqliteFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class HiddenRowTests(SqliteFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class ViewChildScopeTests(SqliteFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<SqliteFixture>;
+
 public sealed class MigrationDataTests(SqliteFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class TenantProofTests(SqliteFixture fixture) : Conformance.TenantProofTests(fixture), IClassFixture<SqliteFixture>;
@@ -307,5 +312,7 @@ public sealed class CompanyProofTests(SqliteFixture fixture) : Conformance.Compa
 public sealed class PersonalDataProofTests(SqliteFixture fixture) : Conformance.PersonalDataProofTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class QueryResultParityTests(SqliteFixture fixture) : Conformance.QueryResultParityTests(fixture), IClassFixture<SqliteFixture>;
+
 public sealed class BuiltInStreamTests(SqliteFixture fixture) : Conformance.BuiltInStreamTests(fixture), IClassFixture<SqliteFixture>;
+
 public sealed class SuppressedReferenceMigrationTests(SqliteFixture fixture) : Conformance.SuppressedReferenceMigrationTests(fixture), IClassFixture<SqliteFixture>;

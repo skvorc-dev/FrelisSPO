@@ -447,6 +447,26 @@ public abstract class AggregatedTests(ProviderFixture fixture) : ConformanceTest
     }
 
     [ConformanceFact]
+    public void OwnedObjectsAreMarkedByTheCommitAndReloadingTheOwnerKeepsTheMarkOfARemovedLine()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using var space = Open(model);
+        var owner = space.GetObjectByKey<AgInvoice>(data.One)!;
+        var lines = owner.Lines.ToList();
+
+        space.Delete(owner);
+        Assert.All(lines, line => Assert.False(space.IsObjectToDelete(line)));
+
+        space.Rollback();
+        owner.Lines.Remove(lines[0]);
+        space.ReloadObject(owner);
+
+        Assert.True(space.IsObjectToDelete(lines[0]));
+        Assert.DoesNotContain(lines[0], owner.Lines);
+    }
+
+    [ConformanceFact]
     public void DeletingANewOwnerUntracksWhatItOwns()
     {
         var model = Model();

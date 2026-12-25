@@ -192,7 +192,7 @@ internal sealed partial class SpoObjectSpace
             };
 
         // (2) Owner keys on the snapshot connection (never from cache state).
-        var keyContext = await SnapshotKeyContext.CreateAsync(async, connection, model.TenantKeys, KeyTenant, subjectRootId, rowKey, ct);
+        var keyContext = await SnapshotKeyContext.CreateAsync(async, connection, TenantKeyChain, KeyTenant, subjectRootId, rowKey, ct);
 
         // Materialize own row cells.
         var ownRaw = ownRows[0];
@@ -438,7 +438,7 @@ internal sealed partial class SpoObjectSpace
         if (rawValue is not byte[] stored)
             return new SetCell(column.Property, kind, rawValue, false);
 
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
         var keyId = ProtectionRuntime.KeyIdOf(column, stored);
 
         KeyRecord? record;

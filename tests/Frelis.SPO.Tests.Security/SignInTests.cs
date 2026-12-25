@@ -164,7 +164,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
             generator.GenerateBytes(password, tag);
         });
         var signIn = new SignInService((SecurityService)upgraded.Security, upgraded.Realm, upgraded.Factory, clock, verifier);
-        Assert.Equal(SpoSignInStatus.LockedOut, (await signIn.PasswordAsync(null, "locked", InitialPassword, default)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await signIn.PasswordAsync(null, "locked", InitialPassword, default)).Status);
         var lockedDerivations = derivations;
         Assert.Equal(SpoSignInStatus.PasswordChangeRequired, (await signIn.PasswordAsync(null, "change-required", InitialPassword, default)).Status);
         Assert.Equal(1, lockedDerivations);
@@ -219,15 +219,16 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
             await setup.Users.LockAsync(manage, manage.GetObjectByKey<SpoUser>(member.Id)!);
             await manage.CommitChangesAsync();
         }
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
         await using var inspect = setup.Open();
         var failures = (await inspect.Audit.Query().ToListAsync()).Where(item => item.Kind == SpoAuditKind.SignInFailed).ToArray();
         Assert.Equal(3, failures.Length);
+        Assert.Single(failures, item => item.Reason == "SignInFailed: account locked");
         Assert.All(failures, item => Assert.DoesNotContain(handle.Token, item.Reason ?? "", StringComparison.Ordinal));
     }
 
     [ConformanceFact]
-    public async Task OnlyTheCorrectPasswordRevealsALockoutAndFailuresDoNotExtendIt()
+    public async Task ALockedAccountAnswersARightPasswordLikeAWrongOneAndAttemptsDoNotExtendTheLock()
     {
         var clock = new Clock();
         using var setup = Create(clock, audit: true);
@@ -237,9 +238,8 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
             Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "MEMBER", "bad")).Status);
 
         var deadline = clock.Stored.AddMinutes(15);
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
         Assert.Throws<SpoSecurityException>(() => setup.Security.CreateContext(new SpoExternalIdentity { UserId = "member" }));
-        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.CreateContextAsync(null, member.Id, member.Stamp));
         clock.Advance(TimeSpan.FromMinutes(10));
         Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", "bad")).Status);
 
@@ -250,6 +250,8 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
             Assert.Equal(5, state.FailedAttempts);
             var events = await read.Audit.Query().ToListAsync();
             Assert.Single(events, item => item.Kind == SpoAuditKind.LockedOut);
+            // The right and the wrong password on the locked account leave the same entry.
+            Assert.Equal(2, events.Count(item => item.Reason == "SignInFailed: account locked"));
         }
 
         clock.Advance(TimeSpan.FromMinutes(5));
@@ -512,7 +514,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         DropAuditTables();
 
         Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, "other", InitialPassword)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "other", InitialPassword)).Status);
         for (var attempt = 0; attempt < SignInService.MaximumFailedAttempts; attempt++)
             Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", "wrong password 999")).Status);
     }
@@ -594,7 +596,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
     }
 
     [ConformanceFact]
-    public async Task ATemporaryPasswordLockStillAllowsTheStatusOnlyOutcomeLookup()
+    public async Task ATemporaryPasswordLockEndsNoSessionSoOnlyAnAdministratorLockNeedsTheOutcomeLookup()
     {
         var clock = new Clock();
         using var setup = Create(clock);
@@ -604,9 +606,54 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         for (var attempt = 0; attempt < SignInService.MaximumFailedAttempts; attempt++)
             await setup.Security.SignInWithPasswordAsync(null, "member", "wrong password 999");
 
-        Assert.True(await setup.Realm.CanReadLockedOutcomeAsync(key, null, default));
-        clock.Advance(TimeSpan.FromMinutes(16));
         Assert.False(await setup.Realm.CanReadLockedOutcomeAsync(key, null, default));
+        Assert.NotNull(await setup.Security.CreateContextAsync(null, member.Id, member.Stamp));
+        await using (var manage = setup.Open())
+        {
+            await setup.Users.LockAsync(manage, manage.GetObjectByKey<SpoUser>(member.Id)!);
+            await manage.CommitChangesAsync();
+        }
+        Assert.True(await setup.Realm.CanReadLockedOutcomeAsync(key, null, default));
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.CreateContextAsync(null, member.Id, member.Stamp));
+    }
+
+    [ConformanceFact]
+    public async Task AnExternalSignInPassesATemporaryPasswordLockAndLeavesItInPlace()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        var member = await FormUserAsync(setup);
+        await using (var manage = setup.Open())
+        {
+            await setup.Users.AddExternalLoginAsync(manage, manage.GetObjectByKey<SpoUser>(member.Id)!, "test", "subject");
+            await manage.CommitChangesAsync();
+        }
+        for (var attempt = 0; attempt < SignInService.MaximumFailedAttempts; attempt++)
+            await setup.Security.SignInWithPasswordAsync(null, "member", "wrong password 999");
+
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithExternalAsync(null, "test", "subject")).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+        await using (var manage = setup.Open())
+        {
+            Assert.Equal(SignInService.MaximumFailedAttempts, manage.Query<SpoUserState>().Single().FailedAttempts);
+            await setup.Users.LockAsync(manage, manage.GetObjectByKey<SpoUser>(member.Id)!);
+            await manage.CommitChangesAsync();
+        }
+        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithExternalAsync(null, "test", "subject")).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Status);
+    }
+
+    [ConformanceFact]
+    public async Task ARequiredPasswordChangeRefusesTheSamePassword()
+    {
+        var clock = new Clock();
+        using var setup = Create(clock);
+        await FormUserAsync(setup, mustChange: true);
+        var handle = Assert.IsType<SpoPendingHandle>((await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Pending);
+
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasswordChangeAsync(null, handle, InitialPassword)).Status);
+        // The refusal spent one attempt and changed nothing: the same handle still takes a new password.
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.CompletePasswordChangeAsync(null, handle, NewPassword)).Status);
     }
 
     [ConformanceFact]

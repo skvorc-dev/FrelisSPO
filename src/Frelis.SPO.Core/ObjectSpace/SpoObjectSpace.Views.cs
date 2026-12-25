@@ -45,7 +45,11 @@ internal sealed partial class SpoObjectSpace
         RefuseRemote("GetObjectByKey");
         rowScope.Grants?.RefuseView(info);
         var read = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
-        return read is null ? null : (T)MaterializeView(info, read);
+        if (read is null)
+            return null;
+        if (AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf([.. key.Values], key.Count) is { } keyText)
+            await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [keyText], ct);
+        return (T)MaterializeView(info, read);
     }
 
     // Adapts a boxed row (IReadOnlyList<object?>) to the generated ISpoRowReader delegate of a view.

@@ -299,19 +299,14 @@ internal sealed class QueryFilterSeam
         foreach (var source in model.QueryFilters)
         {
             var answer = source is ISpoSpaceQueryFilter withSpace && space is not null ? withSpace.FilterFor(info.Metadata, operation, Ready(space), space) : source.FilterFor(info.Metadata, operation, context);
-            if (answer is null && info.IsView && info.GlobalFilters.Count == 0 && info.ViewSourceEntities is { Count: > 0 } viewSources)
-            {
-                // Fail closed (card P1.F19.4): if a registered query filter restricts a source entity of the view and gave no rule for the view, hide all rows.
-                foreach (var src in viewSources)
-                {
-                    var srcAnswer = source is ISpoSpaceQueryFilter ws && space is not null ? ws.FilterFor(src.Metadata, operation, Ready(space), space) : source.FilterFor(src.Metadata, operation, context);
-                    if (srcAnswer is not null)
-                    {
-                        answer = SpoFilter.False;
-                        break;
-                    }
-                }
-            }
+            // Fail closed (card P1.F19.4): a view without its own declaration shows nothing when a registered filter restricts one of its sources.
+            // For an application's filter a rule for the view is such a declaration. A filter that answers from grants (the security package) is
+            // not: what it grants on the view only narrows, so its sources are asked whatever it answered.
+            var granting = source is ISpoSpaceQueryFilter && space is not null;
+            if ((granting ? !SpoFilter.False.Equals(answer) : answer is null)
+                && info.IsView && info.GlobalFilters.Count == 0 && info.ViewSourceEntities is { Count: > 0 } viewSources
+                && RestrictsAny(source, viewSources, operation))
+                answer = SpoFilter.False;
             if (answer is not { } filter)
                 continue;
             Check(source, filter, info);
@@ -320,6 +315,21 @@ internal sealed class QueryFilterSeam
             combined = combined is null ? predicate : new SpoAndPredicate(combined, predicate);
         }
         return combined;
+    }
+
+    // Whether the filter restricts a source of a view: asked for every class whose filter takes part in a read of the source (see Hierarchy).
+    private bool RestrictsAny(ISpoQueryFilter source, IReadOnlyList<EntityInfo> sources, SpoOperation operation)
+    {
+        foreach (var src in sources)
+            foreach (var part in model.FilteredWith(src))
+            {
+                var answer = source is ISpoSpaceQueryFilter withSpace && space is not null
+                    ? withSpace.FilterFor(part.Metadata, operation, Ready(space), space)
+                    : source.FilterFor(part.Metadata, operation, context);
+                if (answer is not null)
+                    return true;
+            }
+        return false;
     }
 
     // The renderer matches fields by name (card P1.F10.6a), so a filter built for another entity would read the wrong columns. A filter

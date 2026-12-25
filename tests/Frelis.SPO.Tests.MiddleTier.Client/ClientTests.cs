@@ -697,6 +697,24 @@ public sealed class ClientCommitOutcomeTests
         Assert.False(space.IsNewObject(order));
     }
 
+    // The commit is durable when its answer is too long to read: reported as a plain failure, the application would send it a second time.
+    [Fact]
+    public async Task ACommitAnswerPastTheBoundResolvesThroughOutcome()
+    {
+        var (host, handler, provider, factory) = await StartAsync();
+        await using var _ = host;
+        await using var __ = provider;
+        await using var space = await factory.CreateObjectSpaceAsync();
+        var order = space.CreateObject<ClOrder>();
+        order.Name = "long answer";
+        handler.After = (route, response) => route == "commit"
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(new byte[17 * 1024 * 1024])) }
+            : response;
+        await space.CommitChangesAsync();
+        Assert.Equal(1, handler.Count("outcome"));
+        Assert.True(order.Number > 0);
+    }
+
     // Card P1.F26.36: the outcome answers per entry and is decoded as a commit answer, so an entry index out of range, a duplicate index, a row of another key or an unnamed created row is refused (SPO1200) before an object is touched.
     [Theory]
     [InlineData("out-of-range")]

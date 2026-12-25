@@ -300,6 +300,12 @@ public sealed class CloneTests(SqlServerFixture fixture) : Conformance.CloneTest
 
 public sealed class DeclaredDefaultCheckTests(SqlServerFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<SqlServerFixture>;
 
+public sealed class ViewHierarchySourceTests(SqlServerFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class HiddenRowTests(SqlServerFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class ViewChildScopeTests(SqlServerFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<SqlServerFixture>;
+
 public sealed class MigrationDataTests(SqlServerFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<SqlServerFixture>;
 
 public sealed class TenantProofTests(SqlServerFixture fixture) : Conformance.TenantProofTests(fixture), IClassFixture<SqlServerFixture>;
@@ -307,5 +313,7 @@ public sealed class TenantProofTests(SqlServerFixture fixture) : Conformance.Ten
 public sealed class CompanyProofTests(SqlServerFixture fixture) : Conformance.CompanyProofTests(fixture), IClassFixture<SqlServerFixture>;
 
 public sealed class PersonalDataProofTests(SqlServerFixture fixture) : Conformance.PersonalDataProofTests(fixture), IClassFixture<SqlServerFixture>;
+
 public sealed class BuiltInStreamTests(SqlServerFixture fixture) : Conformance.BuiltInStreamTests(fixture), IClassFixture<SqlServerFixture>;
+
 public sealed class SuppressedReferenceMigrationTests(SqlServerFixture fixture) : Conformance.SuppressedReferenceMigrationTests(fixture), IClassFixture<SqlServerFixture>;

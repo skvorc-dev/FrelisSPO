@@ -237,6 +237,8 @@ When the ObjectSpace was opened on a transaction the application owns (see [Obje
 
 If the application rolls its transaction back, Frelis SPO is not told: the objects still look saved. Dispose the ObjectSpace and open a new one.
 
+For the same reason a commit there deletes no file content outside the database: [the orphan cleanup](files.md#maintenance) removes it once no row names it.
+
 Source: `ApplicationConnectionTests.ABlockCommitsIntoTheApplicationsTransactionAndItsCommitMakesTheRowsVisible`.
 
 ## Row locks: GetForUpdate

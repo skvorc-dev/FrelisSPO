@@ -24,7 +24,6 @@ public sealed class ProjectionTests(PostgreSqlFixture fixture) : Conformance.Pro
 public sealed class ProjectionCacheTests(PostgreSqlFixture fixture) : Conformance.ProjectionCacheTests(fixture), IClassFixture<PostgreSqlFixture>;
 public sealed class QueryCacheProjectionTests(PostgreSqlFixture fixture) : Conformance.QueryCacheProjectionTests(fixture), IClassFixture<PostgreSqlFixture>;
 
-
 public sealed class NamingConventionTests(PostgreSqlFixture fixture) : Conformance.NamingConventionTests(fixture), IClassFixture<PostgreSqlFixture>;
 
 public sealed class TablePrefixTests(PostgreSqlFixture fixture) : Conformance.TablePrefixTests(fixture), IClassFixture<PostgreSqlFixture>;
@@ -326,6 +325,12 @@ public sealed class CloneTests(PostgreSqlFixture fixture) : Conformance.CloneTes
 
 public sealed class DeclaredDefaultCheckTests(PostgreSqlFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<PostgreSqlFixture>;
 
+public sealed class ViewHierarchySourceTests(PostgreSqlFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<PostgreSqlFixture>;
+
+public sealed class HiddenRowTests(PostgreSqlFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<PostgreSqlFixture>;
+
+public sealed class ViewChildScopeTests(PostgreSqlFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<PostgreSqlFixture>;
+
 public sealed class MigrationDataTests(PostgreSqlFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<PostgreSqlFixture>;
 
 public sealed class TenantProofTests(PostgreSqlFixture fixture) : Conformance.TenantProofTests(fixture), IClassFixture<PostgreSqlFixture>;
@@ -333,5 +338,7 @@ public sealed class TenantProofTests(PostgreSqlFixture fixture) : Conformance.Te
 public sealed class CompanyProofTests(PostgreSqlFixture fixture) : Conformance.CompanyProofTests(fixture), IClassFixture<PostgreSqlFixture>;
 
 public sealed class PersonalDataProofTests(PostgreSqlFixture fixture) : Conformance.PersonalDataProofTests(fixture), IClassFixture<PostgreSqlFixture>;
+
 public sealed class BuiltInStreamTests(PostgreSqlFixture fixture) : Conformance.BuiltInStreamTests(fixture), IClassFixture<PostgreSqlFixture>;
+
 public sealed class SuppressedReferenceMigrationTests(PostgreSqlFixture fixture) : Conformance.SuppressedReferenceMigrationTests(fixture), IClassFixture<PostgreSqlFixture>;

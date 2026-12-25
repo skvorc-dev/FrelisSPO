@@ -337,12 +337,12 @@ internal sealed partial class SpoObjectSpace
         var grants = rowScope.Grants;
         if (grants is null)
             return;
-        if (sets is not null && grants.Of(info) is { } answer)
+        if (sets is not null)
         {
             foreach (var assignment in sets)
             {
-                var column = info.Table.Columns.ToList().FindIndex(c => c.Name == assignment.Column);
-                if (answer.WriteDenied[column])
+                // The statement writes the rows of the classes below too, so each of them must grant the field.
+                if (!grants.MayWrite(info, assignment.Column))
                     throw new SpoAccessDeniedException(info.Metadata.ClrName, SpoWriteOperation.Update, SpoAccessDeniedException.FieldNotGranted);
             }
         }
