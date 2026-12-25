@@ -1,5 +1,6 @@
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Schema;
+using System.Globalization;
 using System.Text;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Abstractions.Query;
@@ -1991,11 +1992,13 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             // Nothing decides which rows are read but this one condition. Through a reference path the join's own filters do.
             if (before.Count == 0 && plain.Count == 0 && calculated.Count == 1 && references is not { Count: > 0 })
                 return calculated[0];
-            var guarded = $"CASE WHEN {calculated[0]} THEN 1 ELSE 0 END";
-            for (var i = 1; i < calculated.Count; i++)
-                guarded = $"CASE WHEN {calculated[i]} THEN {guarded} ELSE 0 END";
+            // Several calculations are branches of one CASE, not one inside the other: SQL Server nests ten levels at most.
+            var guarded = new StringBuilder("CASE");
+            for (var i = calculated.Count - 1; i > 0; i--)
+                guarded.Append(CultureInfo.InvariantCulture, $" WHEN CASE WHEN {calculated[i]} THEN 1 ELSE 0 END = 0 THEN 0");
+            guarded.Append(CultureInfo.InvariantCulture, $" WHEN {calculated[0]} THEN 1 ELSE 0 END");
             if (before.Count + plain.Count > 0)
-                guarded = $"CASE WHEN {string.Join(" AND ", [.. before, .. plain])} THEN {guarded} ELSE 0 END";
+                guarded.Insert(0, $"CASE WHEN {string.Join(" AND ", [.. before, .. plain])} THEN ").Append(" ELSE 0 END");
             plain.Add($"({guarded} = 1)");
             return string.Join(" AND ", plain);
         }

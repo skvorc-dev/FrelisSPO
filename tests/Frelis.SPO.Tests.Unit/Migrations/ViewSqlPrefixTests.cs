@@ -14,6 +14,8 @@ public sealed class ViewSqlPrefixTests
     [InlineData("SELECT E'it\\'s {prefix}' FROM {prefix}A", "SELECT E'it\\'s {prefix}' FROM app_A")]
     [InlineData("SELECT ARRAY['{prefix}'] FROM {prefix}A", "SELECT ARRAY['{prefix}'] FROM app_A")]
     [InlineData("SELECT /* customer's\nlabel */ '{prefix}' FROM {prefix}A", "SELECT /* customer's\nlabel */ '{prefix}' FROM app_A")]
+    [InlineData("SELECT /* ' /* inner */ ' {prefix} */ '{prefix}' FROM {prefix}A", "SELECT /* ' /* inner */ ' {prefix} */ '{prefix}' FROM app_A")]
+    [InlineData("SELECT /* opens /* once */ '{prefix}' FROM {prefix}A", "SELECT /* opens /* once */ '{prefix}' FROM app_A")]
     [InlineData("SELECT 1 -- customer's label\nFROM {prefix}A", "SELECT 1 -- customer's label\nFROM app_A")]
     public void OnlyNamesTakeThePrefix(string select, string expected) => Assert.Equal(expected, ViewSqlPrefix.Expand(select, "app_"));
 }

@@ -181,6 +181,7 @@ Update soon if one of these fits your application. `0.1.0-alpha.7` has errors th
 | A commit through the middle tier, or of a nested ObjectSpace, that removed a many-to-many link and deleted the object at its other end | The link row is still there, and the link is back if the object is restored. |
 | `GroupBy` on a time stored as text in an adopted SQLite database | Reports show a time in the year 1. Stored data is right. |
 | Protected values saved after your application rolled back its own transaction in which the first protected value of a person or a tenant was saved | The values cannot be read after a restart. Read them while the process that wrote them still runs, and save them again after the update. |
+| A file removed in a transaction that your application rolled back, with its content in a folder or a store of your own | The file's row is there again, but its content is gone. |
 | A change of the reference that leads from a row to its person | The row's encrypted files are still under the former person's key and are lost when that person is erased. The old value in the audit entry is under the new person's key. |
 | `ExecuteUpdate` by users on a class more than one level below `SpoUser` | Password hashes, `IsActive` and other account data may have been changed without the right to do so. |
 | `ExecuteUpdate` or `ExecuteDelete` with `WithoutHooks()` that removed rights | Open sessions went on with the old rights. Restart the processes. |

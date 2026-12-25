@@ -2619,7 +2619,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (block is null)
                 ClearAuditTexts(); // before the code behind the commit, which may give the next commit its own
             if (removedContent is not null)
-                await DeleteRemovedContentAsync(async, removedContent);
+                await DeleteRemovedContentAsync(async, KeepForApplication(removedContent));
             // Inside a transaction block nothing is committed yet: the hooks and events behind a commit run once, when the block has
             // committed, and never when it has not (D-86, D-124).
             if (block is null)

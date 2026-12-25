@@ -218,6 +218,20 @@ public abstract class QueryOverflowTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public void ManyCalculationsInOneFilterAreNotNestedTooDeep()
+    {
+        var model = Model((1, 1, 1), (2, null, 20), (3, 3, 30));
+        using var space = Open(model);
+        IQueryable<BstSum> rows = space.Query<BstSum>().Where(x => x.I < 3);
+        for (var i = 0; i < 15; i++)
+        {
+            var step = i;
+            rows = rows.Where(x => x.L + step > 10);
+        }
+        Assert.Equal([2], rows.ToList().Select(x => x.Id).ToList());
+    }
+
+    [ConformanceFact]
     public void ABulkStatementChangesNoRowWhenItsFilterLeaves64Bits()
     {
         var model = AtTheLimit();
