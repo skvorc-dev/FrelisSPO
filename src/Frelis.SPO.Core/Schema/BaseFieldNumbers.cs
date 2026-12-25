@@ -33,4 +33,7 @@ internal static class BaseFieldNumbers
     /// <c>spo_type</c>) and not the packed number of a complex value type member (<see cref="ValueMemberNumbers"/>), which is an application field.
     /// </summary>
     public static bool IsSystem(int number) => number > SchemaBuilder.FrameworkFieldNumbers && !ValueMemberNumbers.IsMember(number);
+
+    /// <summary>The number of the property an application declares: of the complex value property for one of its members, else <paramref name="number"/> itself.</summary>
+    public static int Declared(int number) => ValueMemberNumbers.IsMember(number) ? ValueMemberNumbers.Split(number).Owner : number;
 }

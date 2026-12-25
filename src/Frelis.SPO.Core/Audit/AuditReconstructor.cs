@@ -195,7 +195,7 @@ internal static class AuditReconstructor
                         }
                         else
                         {
-                            var (oldPlain, _, isErased) = await AuditReader.DecryptValuePairAsync(
+                            var (oldPlain, _, isErased, _) = await AuditReader.DecryptValuePairAsync(
                                 async, model, connection, tenantId, entry, val, cancellationToken).ConfigureAwait(false);
                             decryptedEntryIds.Add(entry.Id);
                             if (isErased)
@@ -353,7 +353,7 @@ internal static class AuditReconstructor
             if (val.Treatment is SpoAuditTreatment.Personal or SpoAuditTreatment.Confidential or SpoAuditTreatment.Mask)
             {
                 await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Decrypt, "Revert", cancellationToken).ConfigureAwait(false);
-                var (decOld, _, isErased) = await AuditReader.DecryptValuePairAsync(
+                var (decOld, _, isErased, _) = await AuditReader.DecryptValuePairAsync(
                     async, model, connection, tenantId, target, val, cancellationToken).ConfigureAwait(false);
                 anyDecrypted = true;
                 if (isErased)

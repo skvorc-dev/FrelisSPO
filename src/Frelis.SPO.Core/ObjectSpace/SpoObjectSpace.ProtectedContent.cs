@@ -47,7 +47,7 @@ internal sealed partial class SpoObjectSpace
     {
         if (SealingFiles is not { Count: > 0 } sealing || model.FileStorage is not { } storage)
             return;
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with encrypted file content has a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with encrypted file content has a key chain.");
         var scope = RunningKeys();
         foreach (var (file, plain, store, owner, property) in sealing)
         {
@@ -164,7 +164,7 @@ internal sealed partial class SpoObjectSpace
 
     private async ValueTask<UnwrappedKey> ContentKeyAsync(bool async, Guid keyId, bool inCall, CancellationToken ct)
     {
-        if (remote is not null || model.TenantKeys is not { } chain)
+        if (remote is not null || TenantKeyChain is not { } chain)
             throw new InvalidOperationException("Encrypted content is opened by a server ObjectSpace of a model with a key chain.");
         if (inCall)
             return await chain.GetKeyAsync(async, connection, KeyTenant, keyId, ct).ConfigureAwait(false);

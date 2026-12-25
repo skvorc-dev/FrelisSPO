@@ -5,7 +5,8 @@ public enum SpoSignInStatus
 {
     /// <summary>The first factor failed or the request could not be completed.</summary>
     Failed,
-    /// <summary>The correct first factor was supplied while access was locked.</summary>
+    /// <summary>A factor that proves the user by itself (an external identity) was supplied while access was locked. A password sign-in of a
+    /// locked account answers <see cref="Failed"/>.</summary>
     LockedOut,
     /// <summary>
     /// Continue with a second factor.

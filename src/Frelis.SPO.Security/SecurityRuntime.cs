@@ -96,7 +96,8 @@ internal sealed partial class SecurityRuntime
 
     private long Now() => Time.GetUtcNow().UtcTicks;
 
-    private bool Fresh(long readAt) => readAt != 0 && Now() - readAt < Realm.RefreshInterval.Ticks;
+    // A clock that was set back makes the age negative: nothing is known about it, so it is read again.
+    private bool Fresh(long readAt) => readAt != 0 && Now() - readAt is var age and >= 0 && age < Realm.RefreshInterval.Ticks;
 
     private static SpoTenantScope ScopeOf(Guid? tenant) => tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
 
@@ -213,17 +214,19 @@ internal sealed partial class SecurityRuntime
 
     private sealed record UserRow(Guid Stamp, bool Active, bool? Locked);
 
-    private async ValueTask<UserObserved?> ReadUserAsync(ISpoObjectSpace reader, Guid tenantKey, Guid user, bool async, CancellationToken cancellationToken)
+    private async ValueTask<UserObserved?> ReadUserAsync(ISpoObjectSpace reader, Guid tenantKey, Guid user, bool async, CancellationToken cancellationToken, bool remember = true)
     {
         var rows = await RuleData.ListAsync(reader.Query<SpoUser>().Where(u => u.Id == user).Select(u => new UserRow(u.SecurityStamp, u.IsActive, u.IsLocked)), async, cancellationToken)
             .ConfigureAwait(false);
         if (rows.Count == 0)
         {
-            users.TryRemove((tenantKey, user), out _);
+            if (remember)
+                users.TryRemove((tenantKey, user), out _);
             return null;
         }
         var seen = new UserObserved(rows[0].Stamp, rows[0].Active && rows[0].Locked != true, Now());
-        users[(tenantKey, user)] = seen;
+        if (remember)
+            users[(tenantKey, user)] = seen;
         return seen;
     }
 

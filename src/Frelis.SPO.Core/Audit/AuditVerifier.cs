@@ -119,7 +119,8 @@ internal static class AuditVerifier
                     // Verify HMAC-SHA256 seal_hash using the seal's key_id
                     try
                     {
-                        using var baseKey = await model.TenantKeys.GetKeyAsync(async, connection, tenantId, seal.KeyId, cancellationToken).ConfigureAwait(false);
+                        // Safe: a model without tenant keys returned above.
+                        using var baseKey = await model.KeysFor(connection)!.GetKeyAsync(async, connection, tenantId, seal.KeyId, cancellationToken).ConfigureAwait(false);
                         if (baseKey.IsDestroyed)
                         {
                             AddFinding(SpoAuditVerifyFindingKind.UnknownSealingKey, seal.SealNumber, null, null, $"Sealing key {seal.KeyId:D} is destroyed.");
@@ -237,6 +238,23 @@ internal static class AuditVerifier
                             "Recomputed entries_hash does not match seal entries_hash.");
                     }
                 }
+            }
+
+            // An entry with a sequence number behind the last seal is covered by none: the sealer gives the number and writes the seal in one transaction.
+            if (sealRows.Count > 0)
+            {
+                var lastSealed = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
+                SpoPredicate beyondPred = new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThan, lastSealed);
+                if (model.TenantMode)
+                    beyondPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), beyondPred);
+                var beyondQuery = new SpoQuery(auditTable, beyondPred, [new SpoOrdering(AuditTables.Seq, false)], null, 100);
+                var beyondRows = async
+                    ? await connection.QueryAsync(beyondQuery, cancellationToken).ConfigureAwait(false)
+                    : connection.Query(beyondQuery);
+                foreach (var row in beyondRows)
+                    AddFinding(SpoAuditVerifyFindingKind.SequenceGap, null,
+                        Convert.ToInt64(row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Seq)]!, CultureInfo.InvariantCulture),
+                        (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!, "The entry has a sequence number that no seal covers.");
             }
 
             // Check for unsealed entries older than SealLag

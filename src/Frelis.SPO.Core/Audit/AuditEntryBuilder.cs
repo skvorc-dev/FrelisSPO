@@ -95,7 +95,7 @@ internal static class AuditEntryBuilder
 
     /// <summary>Whether <paramref name="kind"/> is one a bulk statement writes. The kind is stored and hashed with the entry; no caller text can set it.</summary>
     internal static bool IsAuthenticationEvent(SpoAuditKind kind) =>
-        kind is >= SpoAuditKind.SignIn and <= SpoAuditKind.PasskeyCloneSuspected;
+        kind is >= SpoAuditKind.SignIn and <= SpoAuditKind.SecondFactorReset;
 
     internal static bool IsBulk(SpoAuditKind kind) => kind is SpoAuditKind.BulkUpdate or SpoAuditKind.BulkDelete or SpoAuditKind.BulkPurge;
 
@@ -176,7 +176,8 @@ internal static class AuditEntryBuilder
         return reason[RawWriteTablesPrefix.Length..end].Split(',', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    /// <summary>The "old value" marker of a value row a bulk statement wrote: the statement does not load the rows, so no old value exists.</summary>
+    /// <summary>The "old value" marker of a value row a bulk statement wrote: the statement does not load the rows, so no old value exists. Also of a personal
+    /// value whose row moved away from an erased person: the value is theirs and stays erased.</summary>
     internal const string OldNotRecorded = "not recorded";
 
     /// <summary>Builds the column-ordered value array matching <see cref="AuditTables.AuditTable"/>.</summary>

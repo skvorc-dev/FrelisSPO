@@ -97,8 +97,13 @@ Update soon if one of these fits your application. `0.1.0-alpha.7` has errors th
 - built-in sign-in on PostgreSQL or SQL Server
 - `ReloadObject` after a commit that deletes an object with owned objects and fails
 - a view over a class of a hierarchy, or over a shared class in company mode, that relies on a filter to hide rows
+- row or field rules on data that some users may not see, above all with filters the users write themselves, with a searchable
+  protected field, or with a field denied on a derived class only
+- `Select` over paths of two or more references
 - `ExecuteUpdate` on SQLite, or `SpoDecimalFormat.ScaledInteger` together with PostgreSQL or SQL Server
 - `GroupBy` on a time that an adopted SQLite database stores as text
+- user classes more than one level below `SpoUser`, with a role that may write them
+- protected values saved inside a transaction of your own that you sometimes roll back
 
 **Code**
 
@@ -112,6 +117,10 @@ Update soon if one of these fits your application. `0.1.0-alpha.7` has errors th
   Load the objects and save them with a commit instead, or bring the value into the declared form first.
 - `ExecuteUpdate` and `ExecuteDelete` with `WithoutHooks()` on roles, rules, grants and other security data are refused (`SPO1168`),
   also in a system ObjectSpace. Change them with a commit.
+- **A password sign-in to a locked account returns `Failed`**, no longer `LockedOut`. Show one text for every `Failed`, for example "wrong
+  name or password, or the account is locked for the moment".
+- `ISpoUserService` has new members (`RemovePasskeys`, `ResetSecondFactor` and their async forms). Your own implementation must add them.
+- Only a user with an administrative role can assign or imply a role that carries `security.manage` (`SPO1307`).
 - A condition with `NaN` is `SPO1013` on SQLite and SQL Server. A text that is not valid Unicode is `SPO1317`, also in
   conditions and keys.
 - **A row rule or query filter that looks through a reference** (`x => x.Customer.Region == region`) is refused with `SPO1649`:
@@ -119,6 +128,12 @@ Update soon if one of these fits your application. `0.1.0-alpha.7` has errors th
   made every read of its class fail. Compare fields of the class itself, for example a copied value.
 - **A view over a class with a filter above or below it** in its hierarchy fails at activation (`SPO1339`), or is empty for the users
   the filter restricts, until the view [declares its own rule](views.md).
+- **A view that reads children only through a value alias** (`Items.Count > 0 ? 1 : 0`) fails or is empty in the same way when the child
+  class has a filter.
+- **`ProtectField` on a complex value** (`[SpoValueType]`) now takes effect. Give the roles that need the value a member grant, and use
+  `GetPropertyValue` in its getter (`SPO1170` otherwise).
+- A filter with `==` on a searchable protected field, and an aggregate or a set statement on a base class, fail with `SPO1169` for a
+  user who may not read the field on every class they reach.
 - **A view over a shared class with a condition over company-owned children** is refused in company mode (`SPO1337`).
 - **A reference between two company-owned classes with `ForeignKey = false`** is refused in company mode (`SPO1647`).
 - `CheckNumbers` on an all-tenants ObjectSpace is refused (`SPO1172`). Run it per tenant.
@@ -131,6 +146,24 @@ Update soon if one of these fits your application. `0.1.0-alpha.7` has errors th
 **Database**
 
 - No action at the first start.
+- **PostgreSQL with the audit trail:** the guard of an existing database keeps its earlier function. Replace it once, as the owner of the
+  tables, in every schema that holds a `spo_audit` table:
+
+  ```sql
+  CREATE OR REPLACE FUNCTION "spo_audit_seq_guard_fn"() RETURNS trigger AS $spo$
+  BEGIN
+      IF current_setting('spo.audit_purge', true) = 'on' THEN
+          IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+          RETURN NEW;
+      END IF;
+      IF TG_OP = 'UPDATE' AND OLD.seq IS NULL AND NEW.seq IS NOT NULL
+          AND to_jsonb(NEW) - 'seq' = to_jsonb(OLD) - 'seq' THEN
+          RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'Audit table % is append-only (SPO1381)', TG_TABLE_NAME;
+  END;
+  $spo$ LANGUAGE plpgsql;
+  ```
 - **Views keep their old SQL until they are created again.** Drop and create a view in a migration if it calculates decimals, takes
   parts of a date that can be `MinValue` or `MaxValue`, or uses `Length`, `ToUpper` or `ToLower` on SQLite text that can hold NUL.
 - **Scaffold again** a migration that failed under alpha.7 while it switched tenant or company mode in a model with a view, or created
@@ -147,10 +180,19 @@ Update soon if one of these fits your application. `0.1.0-alpha.7` has errors th
 | `ReloadObject` of an owner after its delete failed, and then another commit in the same ObjectSpace | Owned objects are deleted although their owner is not. |
 | A commit through the middle tier, or of a nested ObjectSpace, that removed a many-to-many link and deleted the object at its other end | The link row is still there, and the link is back if the object is restored. |
 | `GroupBy` on a time stored as text in an adopted SQLite database | Reports show a time in the year 1. Stored data is right. |
+| Protected values saved after your application rolled back its own transaction in which the first protected value of a person or a tenant was saved | The values cannot be read after a restart. Read them while the process that wrote them still runs, and save them again after the update. |
+| A change of the reference that leads from a row to its person | The row's encrypted files are still under the former person's key and are lost when that person is erased. The old value in the audit entry is under the new person's key. |
+| `ExecuteUpdate` by users on a class more than one level below `SpoUser` | Password hashes, `IsActive` and other account data may have been changed without the right to do so. |
 | `ExecuteUpdate` or `ExecuteDelete` with `WithoutHooks()` that removed rights | Open sessions went on with the old rights. Restart the processes. |
 
 **Run time**
 
+- Moving a row with encrypted files to another person takes as long as writing the files again, and fails if one cannot be read. With a
+  store that has only an asynchronous form, use `CommitChangesAsync` (`SPO1618`).
+- The audit entry of such a move has two keys. An earlier version cannot decrypt it, so update all applications that read the audit together.
+- `GetForUpdate` and a view row read by its key write a read entry for classes with the audit level `Reads`.
+- `Audit.Verify` can report `SequenceGap` for entries that no seal covers. Store the number and hash of the newest seal outside the
+  database, see [audit](audit.md#threat-model-and-tamper-evidence).
 - `ExecuteUpdate`, `ExecuteDelete` and `ExecuteSql` check the user and the rules again inside their transaction. In a model with
   `UseSecurity` this costs one or two more reads for each statement.
 - Integer and decimal calculations in a query that leave the range now fail with `SPO1262` on every database. SQLite went on with an

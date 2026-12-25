@@ -1565,6 +1565,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         {
             if (disposed)
             {
+                if (parent is null && opened is { } ended)
+                    model.ForgetKeysOf(ended);
                 opener?.Release();
                 SpoMetrics.ObjectSpaceClosed(model.Provider.Name, model.DataLayerName);
             }
@@ -1589,6 +1591,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         {
             if (disposed)
             {
+                if (parent is null && opened is { } ended)
+                    model.ForgetKeysOf(ended);
                 opener?.Release();
                 SpoMetrics.ObjectSpaceClosed(model.Provider.Name, model.DataLayerName);
             }
@@ -2000,6 +2004,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             for (;;) // card P1.F23.6: an attempt that certainly committed nothing runs again from here, with the same pending set
             try
             {
+                await DropMovedContentAsync(async); // of the attempt before
                 if (retries > 0)
                     await EnsureOpenAsync(async, ct); // a new connection; an open that fails transiently is one more attempt
                 if (readAuditState?.Owed is not null)
@@ -2410,7 +2415,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
                     // D-93, card P1.F16.8: re-seal downstream personal-data values whose 2- or 3-hop subject path passes through a changed reference.
                     if (writes is not null)
+                    {
                         await ResealDownstreamAsync(async, transaction, writes, ct);
+                        await MoveFilesAsync(async, transaction, writes, ct);
+                    }
 
                     // The last point where cancellation is observed; once the commit has started it runs to its end (D-29).
                     Checkpoint(ct);
@@ -2547,7 +2555,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             List<SPOLiteObject>? hiddenKeyed = null;
             // Card P1.F5d.5a: read before the removed objects leave the ObjectSpace. Inside a block nothing is committed yet: the block
             // keeps the list and deletes behind its own commit (card P1.F5d.8).
-            var removedContent = model.FileStorage is not null ? RemovedContent(pending) : null;
+            var removedContent = model.FileStorage is not null ? WithMovedContent(RemovedContent(pending)) : null;
             if (block is not null && removedContent is not null)
             {
                 (block.RemovedContent ??= []).AddRange(removedContent);
@@ -2667,7 +2675,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 inBlock.Reported = failure;
             if (uncertain)
                 discarded = true;
-            else if (block is null && serverApply is not null)
+            else
+                await DropMovedContentAsync(async).ConfigureAwait(false);
+            if (!uncertain && block is null && serverApply is not null)
                 await RemoveUncommittedContentAsync(async).ConfigureAwait(false);
             if (!ReferenceEquals(failure, raw))
                 throw failure;
@@ -3121,6 +3131,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 changes.Add(new(info.Table.Columns[column].Name,
                     column == info.VersionColumn ? expectedVersion + 1
                     : column == info.IsDeletedColumn && info.HasDeleteMarker ? MarkerValue(entity.SystemIsDeleted)
+                    // A sealed value the object does not hold (withheld or not loaded) has no getter to ask.
+                    : IsSealed(entity, column) ? SealedOf(entity)[column]
                     : SealedOr(info, entity, column, info.ToStored(column, info.PropertyAt(column).GetValue!(entity)))));
             if (info.HasProtected)
                 AddHashChanges(info, entity, changes);

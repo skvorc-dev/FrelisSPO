@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Security.Passwords;
 
 namespace Frelis.SPO.Security;
@@ -229,7 +230,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
                 foreach (var propertyName in change.ChangedProperties)
                 {
                     var prop = FindProperty(change.Type, propertyName);
-                    if (prop is null || prop.Number > 1_000_000 || string.Equals(prop.ClrName, "Id", StringComparison.Ordinal))
+                    if (prop is null || BaseFieldNumbers.IsSystem(prop.Number) || string.Equals(prop.ClrName, "Id", StringComparison.Ordinal))
                         continue;
                     if (!fieldSet.FieldAllowed(entityId, prop.Number, SpoOperations.Write))
                         return Deny(change.Operation, change.Type, change.Object, prop.ClrName, fieldCompany, fieldSet, context, DenialExplanation.FieldNotGranted);
@@ -275,8 +276,11 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return false;
     }
 
+    // A changed member of a complex value is named "Property.Member"; the property is what is granted.
     private static PropertyMetadata? FindProperty(EntityMetadata type, string clrName)
     {
+        if (clrName.IndexOf('.', StringComparison.Ordinal) is var dot and > 0)
+            clrName = clrName[..dot];
         foreach (var prop in type.Properties)
             if (string.Equals(prop.ClrName, clrName, StringComparison.Ordinal))
                 return prop;

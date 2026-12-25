@@ -2731,4 +2731,6 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodeUsed = 42 -> Frelis.SPO.A
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodesRegenerated = 43 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.MfaEnrolled = 44 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyCloneSuspected = 46 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRemoved = 47 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.SecondFactorReset = 48 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRegistered = 45 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind

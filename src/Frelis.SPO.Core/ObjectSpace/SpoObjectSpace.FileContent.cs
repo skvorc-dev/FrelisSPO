@@ -402,7 +402,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
                 if (stores.TryNamed(file.Store) is not { } entry)
                     TraceNotDeleted(file.Id, tracked.Info.Metadata.ClrName, file.Store);
                 else if (!entry.IsDatabase)
-                    (removed ??= []).Add((entry, file.StoredContentId, tracked.Info.Metadata.ClrName));
+                    (removed ??= []).Add((entry, CurrentContentId(file), tracked.Info.Metadata.ClrName));
             }
         return removed;
     }
@@ -437,7 +437,7 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         {
             await EnsureOpenAsync(async, CancellationToken.None);
             foreach (var one in removed)
-                if (await FileRowAsync(async, one.Id, CancellationToken.None) is null)
+                if (!await IsContentNamedAsync(async, one.Id, CancellationToken.None))
                     gone.Add(one);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

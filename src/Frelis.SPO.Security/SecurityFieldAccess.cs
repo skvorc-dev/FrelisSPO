@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Schema;
 
 namespace Frelis.SPO.Security;
 
@@ -97,10 +98,10 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
     }
 
     // The key (Id, D-110) and the system fields of the base classes (numbers above 1000000, the version among them) are what a save needs.
-    private static bool Required(PropertyMetadata field) => field.Number > 1_000_000 || string.Equals(field.ClrName, "Id", StringComparison.Ordinal);
+    private static bool Required(PropertyMetadata field) => BaseFieldNumbers.IsSystem(field.Number) || string.Equals(field.ClrName, "Id", StringComparison.Ordinal);
 
     private bool IsUserType(EntityMetadata type) =>
-        type.Id.Value == UserId || type.Hierarchy?.ParentId.Value == UserId
+        type.Id.Value == UserId || type.Hierarchy?.RootId.Value == UserId
         || (realm.Runtime is { } runtime && runtime.Model.AncestorsOrSelf(type.Id.Value).Contains(UserId));
 
     private bool ProtectedInCode(EntityMetadata type, PropertyMetadata field)

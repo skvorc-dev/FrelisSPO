@@ -8,8 +8,9 @@ namespace Frelis.SPO.Security;
 /// application supplies who the user is and calls <see cref="CreateContext(SpoExternalIdentity)"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
 /// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
 /// <see cref="SpoSecurityException"/> (SPO1299).</para>
-/// <para>Built-in context creation checks administrator locks and temporary sign-in lockout. Password and host-verified external sign-in
-/// return a sealed context or a continuation for the required next step.</para>
+/// <para>Built-in context creation refuses an administrator's lock, an inactive user and a stale stamp; the temporary lockout after failed
+/// passwords blocks new password sign-ins only. Password and host-verified external sign-in return a sealed context or a continuation for
+/// the required next step.</para>
 /// </remarks>
 public interface ISpoSecurity
 {

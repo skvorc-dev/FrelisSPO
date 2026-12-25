@@ -139,12 +139,13 @@ services.AddSpoAuthentication(o =>
 
 On every request the middleware calls `CreateContextAsync(tenantId, userKey, securityStamp, ...)` with the mapped `SpoBuiltInIdentity`, like
 ASP.NET Core Identity's security stamp validation does for its cookie. The call re-checks the user and is cheap and cached, so deactivating or
-locking a user, or anything that rotates the stamp, ends the session on its next request.
+locking a user, or anything that rotates the stamp, ends the session on its next request. The temporary lockout after failed passwords
+ends no session ([lockout](sign-in.md#lockout-and-continuations)).
 
 | Outcome | Status |
 |---------|--------|
 | The map returns `null` (no usable identity) | 401 |
-| Unknown, inactive or locked user, stale stamp, refused tenant (`SPO1298`, `SpoSecurityException`, `SpoSecurityContextExpiredException`) | 401 |
+| Unknown or inactive user, user locked by an administrator, stale stamp, refused tenant (`SPO1298`, `SpoSecurityException`, `SpoSecurityContextExpiredException`) | 401 |
 | A company the user does not belong to (`SelectCompany`, `SelectActiveCompanies`) | 403 |
 
 Apply the middleware only to the endpoints that need a user. An anonymous request has no mapped identity, so a global `UseSpoAuthentication()`
@@ -313,7 +314,10 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
   rows belonging to company A only. Tenant-wide rows (empty company) require the right for the empty company. Updates are checked on both
   the original and new values of `Role`, `ImpliedRole`, and company so a row cannot be moved into or out of a company without rights on both
   sides (`SPO1306`, `SPO1307`). Only an administrative role may grant/revoke administrative roles or modify administrative users and
-  protected fields.
+  protected fields. Assigning or implying a role that carries `security.manage`, directly or through implied roles, needs an
+  administrative role too. A holder of `security.manage` can give themselves any other role, so trust it like the rights it can hand out.
+- **Keep two administrators.** Nothing stops the last administrator from being deactivated or locked. To recover, open a system
+  ObjectSpace on the server and activate or unlock the user, or give another user the administrative role.
 - **The right comes first**: without it, a change of security data is rejected with `SPO1306` before any check that reads or compares
   stored data, so the codes about stored roles and rows (`SPO1301`–`SPO1304`, `SPO1310`, `SPO1346`, `SPO1347`) are answered only to a
   caller who holds the right, and to a system ObjectSpace.
@@ -331,11 +335,12 @@ Compiled permission sets are immutable and cached per `(tenant, user, company, s
   (default 2 seconds). Local commits that change security data evict the tenant's cache immediately through the security change sink.
 - **Writes**: inside the transaction of every commit with work, before the write gate runs, and of every set statement (`ExecuteUpdate`, `ExecuteDelete`) and raw write, the runtime re-checks the tenant's stored
   `SpoSecurityVersion` (and user stamp in built-in mode) under a shared lock so a write never commits against stale rules.
+  On a named data layer the security data is read on another connection without a lock: a rule changed in the last moments of the write can be missed.
 - **Change rights through objects.** The version and the stamp are raised by the hooks of a commit. `ExecuteUpdate` and `ExecuteDelete` run no
   hooks, so on roles, rules, grants, assignments, logins and settings they are refused with `SPO1168` in a system ObjectSpace too, also with
-  `WithoutHooks()`. Of a user, a system set statement may change fields that decide neither access nor the sign-in name, such as `DisplayName`.
-  Raw SQL that you run on these tables raises neither: after such a script, change a role or its rules once through a commit to raise the version of the tenant,
-  and give the affected users a new `SecurityStamp`.
+  `WithoutHooks()` (without it, a class with hooks is refused with `SPO1177` first). Of a user, a system set statement may change fields that decide neither access nor the sign-in name, such as `DisplayName`.
+  Raw SQL that you run on these tables raises neither, and until both are raised running processes go on with the old rights. Run such a script
+  while the application is stopped, or raise the counter of the tenant in `spo_security_version` and change the `SecurityStamp` of the affected users in the same transaction.
 
 ---
 

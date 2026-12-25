@@ -319,7 +319,7 @@ internal sealed partial class SpoObjectSpace
             failed = false;
             ClearAuditTexts(); // card P1.F26.47: the block's commit is the one its values were for
             // The keys the block made are real now: other ObjectSpaces of the layer may use them from the cache (card P1.F16.4).
-            if (running.Keys is { } madeKeys && model.TenantKeys is { } keyChain)
+            if (running.Keys is { } madeKeys && TenantKeyChain is { } keyChain)
                 madeKeys.Publish(keyChain);
             // The block is committed: what it wrote is accepted.
             removedContent = running.RemovedContent;

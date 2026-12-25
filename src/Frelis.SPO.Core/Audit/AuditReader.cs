@@ -431,20 +431,20 @@ internal static class AuditReader
                     continue;
                 }
 
-                var (decOld, decNew, isErased) = await DecryptValuePairAsync(
+                var (decOld, decNew, oldErased, newErased) = await DecryptValuePairAsync(
                     async, model, connection, tenantId, entry, val, cancellationToken).ConfigureAwait(false);
                 anyEntryDecrypted = true;
                 newValues.Add(new SpoAuditValue(
                     val.FieldNumber,
                     val.FieldName,
                     val.Treatment,
-                    isErased ? "[erased]" : decOld,
-                    isErased ? "[erased]" : decNew,
+                    oldErased ? "[erased]" : decOld,
+                    newErased ? "[erased]" : decNew,
                     val.OldHint,
                     val.NewHint,
                     val.KeyId,
-                    isDecrypted: !isErased,
-                    isErased: isErased,
+                    isDecrypted: !(oldErased || newErased) || (!oldErased && decOld is not null) || (!newErased && decNew is not null),
+                    isErased: oldErased || newErased,
                     isFieldDenied: false,
                     val.StoredOldValue,
                     val.StoredNewValue));
@@ -472,7 +472,8 @@ internal static class AuditReader
         return decrypted;
     }
 
-    internal static async ValueTask<(string? OldPlain, string? NewPlain, bool IsErased)> DecryptValuePairAsync(
+    /// <summary>Opens both sides of a protected value, each with the key its own text names: a row that moved to another person has two.</summary>
+    internal static async ValueTask<(string? OldPlain, string? NewPlain, bool OldErased, bool NewErased)> DecryptValuePairAsync(
         bool async,
         SpoModel model,
         ISpoConnection connection,
@@ -481,11 +482,13 @@ internal static class AuditReader
         SpoAuditValue val,
         CancellationToken cancellationToken)
     {
+        // The old value of a row that moved away from an erased person was not written down.
+        var notRecorded = val.StoredOldValue is null && val.OldHint == AuditEntryBuilder.OldNotRecorded;
         if (val.StoredOldValue is null && val.StoredNewValue is null)
-            return (null, null, false);
+            return (null, null, notRecorded, false);
 
         if (val.KeyId is not { } keyId || entry.EntityId is not { } entityId || entry.EntityKey is null)
-            return (val.OldValue, val.NewValue, false);
+            return (val.OldValue, val.NewValue, notRecorded, false);
 
         var rowKeyObj = ParseKeyObjectForBoundData(model, entityId, entry.EntityKey);
         var bound = AuditValueProtector.BuildBoundData(
@@ -499,45 +502,54 @@ internal static class AuditReader
         {
             var fallback = model.GetFallbackAuditKey();
             if (fallback.Id != keyId)
-                return (null, null, true);
+                return (null, null, true, true);
             var oldP = val.StoredOldValue is null ? null : AuditValueProtector.DecryptText(val.StoredOldValue, keyId, fallback.Key, bound);
             var newP = val.StoredNewValue is null ? null : AuditValueProtector.DecryptText(val.StoredNewValue, keyId, fallback.Key, bound);
-            return (oldP, newP, false);
+            return (oldP, newP, false, false);
         }
 
-        if (model.TenantKeys is not { } keyChain)
-            return (null, null, true);
+        if (model.KeysFor(connection) is not { } keyChain)
+            return (null, null, true, true);
 
-        try
+        var oldId = val.StoredOldValue is { } oldText ? AuditValueProtector.KeyIdOf(oldText) : keyId;
+        var newId = val.StoredNewValue is { } newText ? AuditValueProtector.KeyIdOf(newText) : keyId;
+        // The key column is covered by the entry's seal, so a text of another key than the one it names was not written with the entry.
+        if ((val.StoredNewValue is null ? oldId : newId) != keyId)
+            throw new CryptographicException("Audit value ciphertext key id does not match.");
+        if (oldId == newId || val.StoredOldValue is null || val.StoredNewValue is null)
         {
-            using var unwrapped = await keyChain.GetKeyAsync(async, connection, tenantId, keyId, cancellationToken).ConfigureAwait(false);
-            if (unwrapped.IsDestroyed)
-                return (null, null, true);
+            var only = val.StoredOldValue is null ? newId : oldId;
+            var (oldP, newP, erased) = await OpenUnderAsync(only, val.StoredOldValue, val.StoredNewValue).ConfigureAwait(false);
+            return (oldP, newP, erased || notRecorded, erased);
+        }
+        var (oldPlain, _, oldErased) = await OpenUnderAsync(oldId, val.StoredOldValue, null).ConfigureAwait(false);
+        var (_, newPlain, newErased) = await OpenUnderAsync(newId, null, val.StoredNewValue).ConfigureAwait(false);
+        return (oldPlain, newPlain, oldErased, newErased);
 
-            if (val.Treatment == SpoAuditTreatment.Mask)
+        async ValueTask<(string? Old, string? New, bool Erased)> OpenUnderAsync(Guid id, string? old, string? @new)
+        {
+            try
             {
-                var auditKey = AuditValueProtector.DeriveAuditKey(unwrapped.Key);
+                using var unwrapped = await keyChain.GetKeyAsync(async, connection, tenantId, id, cancellationToken).ConfigureAwait(false);
+                if (unwrapped.IsDestroyed)
+                    return (null, null, true);
+                var derived = val.Treatment == SpoAuditTreatment.Mask ? AuditValueProtector.DeriveAuditKey(unwrapped.Key) : null;
                 try
                 {
-                    var oldP = val.StoredOldValue is null ? null : AuditValueProtector.DecryptText(val.StoredOldValue, keyId, auditKey, bound);
-                    var newP = val.StoredNewValue is null ? null : AuditValueProtector.DecryptText(val.StoredNewValue, keyId, auditKey, bound);
-                    return (oldP, newP, false);
+                    var key = derived ?? unwrapped.Key;
+                    return (old is null ? null : AuditValueProtector.DecryptText(old, id, key, bound),
+                        @new is null ? null : AuditValueProtector.DecryptText(@new, id, key, bound), false);
                 }
                 finally
                 {
-                    CryptographicOperations.ZeroMemory(auditKey);
+                    if (derived is not null)
+                        CryptographicOperations.ZeroMemory(derived);
                 }
             }
-            else
+            catch (SpoKeyUnknownException)
             {
-                var oldP = val.StoredOldValue is null ? null : AuditValueProtector.DecryptText(val.StoredOldValue, keyId, unwrapped.Key, bound);
-                var newP = val.StoredNewValue is null ? null : AuditValueProtector.DecryptText(val.StoredNewValue, keyId, unwrapped.Key, bound);
-                return (oldP, newP, false);
+                return (null, null, true);
             }
-        }
-        catch (SpoKeyUnknownException)
-        {
-            return (null, null, true);
         }
     }
 

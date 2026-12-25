@@ -52,6 +52,11 @@ public partial class Employee : SPOBaseObject
 - `MoveFilesAsync` preserves the ciphertext and verifies it by decrypting when the key is available. Data-key rotation streams
   the content under the replacement key and re-encrypts the name. The file row switches to the verified new content in one
   transaction. An interrupted write leaves the previous content readable. `CheckKeysAsync` counts both the name and the content.
+- When the owner moves to another person (a reference on its path to the person changes), the same save encrypts the content and the name
+  of its files again under the new person's key, in every store. The new copy gets a content id of its own; the old copy in a store outside
+  the database is deleted after the commit. A failed save leaves the old copy in place. If a file cannot be read or written, the save fails
+  and nothing moves. A synchronous save needs a store with a synchronous form (`SPO1618`). Files of `[SpoGdpr(Retain = true)]` and
+  `[SpoPrivacy]` properties do not move, and neither does a file that was replaced before the move.
 - External stores receive opaque content ids that differ from the logical file id: each commit attempt writes new content under a locator of its own (a UUIDv7) and the row names it, so two requests that carry the same file id and the same bytes never share a copy, and a request whose commit fails takes back only the copy it wrote. A retry of a failed commit that places the same new file in a database store drops the locator of the failed attempt, so the content is read under the file's id. Rotation makes a new locator the same way. Superseded content becomes
   eligible for ordinary orphan cleanup after the store's grace period.
 - Protected names are stored as ciphertext and the public name column is empty on both individual and batched inserts.
@@ -228,6 +233,8 @@ inside that call, over the `upload` route, and the next commit that names the ob
 - Bounds, each refused before anything can be claimed: `MaxUploadBytes` (128 MB, `413`), `MaxPendingUploadsPerUser` (100, `429`),
   `MaxPendingUploadBytesPerUser` (512 MB, `429`) and `MaxFileTransfersPerUser`. Uploads that arrive at the same time are each
   checked on their own, so a user can pass the two pending bounds by the transfers that run.
+- The write rules are asked when a commit claims the upload, not when the content arrives. A user who may not create a file can
+  therefore keep uploads up to these bounds until they expire; set the bounds with that in mind.
 - A new file has no readable content on the client until it is committed. After the commit the client's object does not show the
   store and the owner; read the row again for them.
 - Expired uploads of a user are removed with that user's next upload, and all of them by `Files.CleanupOrphanFilesAsync` on the

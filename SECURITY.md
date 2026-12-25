@@ -23,6 +23,8 @@ Download the files you need and `SHA256SUMS.txt` from the release into one folde
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
+It must print `OK` for **each** file you downloaded: a file that the list does not name, for example a renamed one, is skipped without a word.
+
 The checksum shows that a file arrived intact, not who built it. For that, verify the attestation of each file with a
 current [GitHub CLI](https://cli.github.com/), replacing `<version>` with the release's version:
 
@@ -33,10 +35,11 @@ gh attestation verify Frelis.SPO.Core.<version>.nupkg \
   --source-ref refs/tags/v<version>
 ```
 
-The same command verifies the bill of materials. Keep `--source-ref`: without it, a file from a trial run of the
-release workflow, which was never released, also passes. Do not use a file that fails either check, and report it
+The same command verifies the bill of materials. Keep `--source-ref`: with it, a file passes only
+when the release workflow built it from the tag of that version. It does not say that the file was published, so take the
+files from the release page. Do not use a file that fails either check, and report it
 through the private channel above.
 
 ## Audit trail threat model
 
-The audit trail uses SHA-256 canonical entry hashes, keyed HMAC-SHA256 chained seals, and (on PostgreSQL) an append-only guard trigger (`SPO1381`). The trigger stops bugs and casual SQL, not a database administrator; production deployments should separate migration (owner) and runtime (`INSERT`/`SELECT`) database roles and store tenant root keys outside the database. Anyone possessing both database write privileges and the sealing key can rewrite history unless seal hashes are anchored externally.
+The audit trail uses SHA-256 canonical entry hashes, keyed HMAC-SHA256 chained seals, and (on PostgreSQL) an append-only guard trigger (`SPO1381`). The trigger stops bugs and casual SQL, not a database administrator; production deployments should separate migration (owner) and runtime (`INSERT`/`SELECT`) database roles and store tenant root keys outside the database. Database write privileges alone are enough to remove the newest entries with their seals, or to delete all seals so that a rewritten log is sealed again; with the sealing key any chain can be forged. Both can be noticed only when the number and hash of the newest seal are regularly stored outside the database.

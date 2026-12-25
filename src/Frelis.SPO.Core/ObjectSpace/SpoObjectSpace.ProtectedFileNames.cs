@@ -31,7 +31,7 @@ internal sealed partial class SpoObjectSpace
     {
         if (!model.HasProtectedContent)
             return;
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Protected file names need a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Protected file names need a key chain.");
         foreach (var tracked in PendingSnapshot())
         {
             if (tracked.IsNew || tracked.Excluded || tracked.PendingDelete || tracked.Forgotten
@@ -39,6 +39,7 @@ internal sealed partial class SpoObjectSpace
                 || !tracked.Info.IsChanged(file, tracked.Info.ProtectedFileNameColumn))
                 continue;
             var info = tracked.Info;
+            await LockFileRowAsync(async, info, file.Id, ct);
             var row = await UnfilteredRowsAsync(async, info,
                 new SpoComparisonPredicate(info.Table.PrimaryKey[0], SpoComparisonOperator.Equal, file.Id),
                 [info.FindColumnByNumber(FilesModule.ProtectedNameNumber)], 1, ct);
@@ -122,7 +123,7 @@ internal sealed partial class SpoObjectSpace
         CancellationToken ct)
     {
         var field = NameField(info);
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Protected file names need a key chain.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Protected file names need a key chain.");
         using var key = await chain.GetKeyAsync(async, connection, KeyTenant, ValueCodec.ReadKeyId(field, stored), ct);
         return key.IsDestroyed ? null : (string)FileNameCodec.Decrypt(field, stored, key.Id, key.Key, NameBinding(info, company, fileId));
     }

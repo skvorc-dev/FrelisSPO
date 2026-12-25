@@ -35,7 +35,8 @@ credentials for that user. The password already proves the knowledge factor, so 
 `PublicKeyCredential.parseRequestOptionsFromJSON` and call `navigator.credentials.get`. Submit the
 credential JSON and pending handle to `CompletePasskeySignInAsync` in the same tenant.
 
-Temporary password lockout, administrator locks and account deactivation also block passkey sign-in. A verified discoverable assertion honors the user's required password change before a context is issued. Two zero signature counters are valid
+Administrator locks and account deactivation block passkey sign-in. The temporary lockout after failed passwords does not; it only
+stops a passkey used as the second step of a password sign-in. `ISpoUserService.RemovePasskeysAsync` removes a user's passkeys. A verified discoverable assertion honors the user's required password change before a context is issued. Two zero signature counters are valid
 for a synced credential. If either counter is nonzero, the signature must advance the stored count.
 
 ## Challenge handling
