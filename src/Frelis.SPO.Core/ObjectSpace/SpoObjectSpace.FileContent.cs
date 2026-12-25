@@ -407,6 +407,17 @@ internal sealed partial class SpoObjectSpace : ISpoFileSpace
         return removed;
     }
 
+    // What may be deleted now. In the application's own transaction nothing: it can still be rolled back, and then the rows name this content again.
+    // The orphan cleanup removes it once no row does.
+    private List<(FileStoreEntry Store, Guid Id, string Class)> KeepForApplication(List<(FileStoreEntry Store, Guid Id, string Class)> removed)
+    {
+        if (!InApplicationTransaction)
+            return removed;
+        foreach (var one in removed)
+            TraceNotDeleted(one.Id, one.Class, one.Store.Name);
+        return [];
+    }
+
     private async ValueTask DeleteRemovedContentAsync(bool async, List<(FileStoreEntry Store, Guid Id, string Class)> removed)
     {
         foreach (var (entry, id, entity) in removed)

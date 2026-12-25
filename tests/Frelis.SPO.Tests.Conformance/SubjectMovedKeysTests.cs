@@ -158,6 +158,22 @@ public abstract class SubjectMovedKeysTests : ConformanceTests, IDisposable
         Assert.Equal(("note-1", "[erased]"), (value.OldValue, value.NewValue));
     }
 
+    [ConformanceFact]
+    public async Task AValueClearedInTheSaveOfAMoveStaysEmptyWhenTheFormerPersonIsErased()
+    {
+        using var factory = Factory();
+        var ids = await SeedAsync(factory);
+        using (var space = System(factory))
+        {
+            var row = space.GetObjectByKey<SmCase>(ids.Case)!;
+            (row.Person, row.Note) = (space.GetObjectByKey<SmPerson>(ids.Bob), null);
+            await space.CommitChangesAsync();
+        }
+        await EraseAsync(factory, ids.Ann);
+        var value = await LastUpdateAsync<SmCase>(factory, ids.Case, nameof(SmCase.Note));
+        Assert.Equal(("[erased]", null), (value.OldValue, value.NewValue));
+    }
+
     [ConformanceTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -477,6 +493,73 @@ public abstract class SubjectMovedKeysTests : ConformanceTests, IDisposable
             await space.CommitChangesAsync();
             Assert.Equal(before - 1, Copies());
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(PfcStores.Base)]
+    [InlineData(PfcStores.App)]
+    public async Task AFileIsRemovedCompletelyAfterAMoveThatWasRolledBack(PfcStores store)
+    {
+        using var factory = Factory(store);
+        var ids = await SeedAsync(factory);
+        await AddFilesAsync(factory, ids);
+        using var space = System(factory);
+        var row = space.GetObjectByKey<SmCase>(ids.Case)!;
+        var scan = row.Scan!;
+        // A block inside a block is rolled back, then the outer one as well.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => space.ExecuteInTransactionAsync(async _ =>
+        {
+            row.Person = space.GetObjectByKey<SmPerson>(ids.Bob);
+            await space.CommitChangesAsync();
+            await space.ExecuteInTransactionAsync(async _ =>
+            {
+                row.Person = space.GetObjectByKey<SmPerson>(ids.Ann);
+                await space.CommitChangesAsync();
+            });
+            throw new InvalidOperationException("stop");
+        }));
+        space.Rollback();
+        var before = Copies();
+
+        row.Scan = null;
+        space.Delete(scan);
+        space.Purge(scan);
+        await space.CommitChangesAsync();
+        Assert.Equal(before - 1, Copies());
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ContentOutsideTheDatabaseSurvivesARollbackOfTheApplicationsTransaction(bool moved)
+    {
+        using var factory = Factory(PfcStores.App);
+        var ids = await SeedAsync(factory);
+        var files = await AddFilesAsync(factory, ids);
+        var model = ((SpoObjectSpaceFactory)factory).Layer(null).Model;
+        using (var application = Db.OpenApplicationConnection())
+        {
+            application.Begin();
+            using (var space = application.OpenObjectSpace(model, inTransaction: true, SpoExecutionContext.Create(b => b.UserId = "clerk")))
+            {
+                var row = space.GetObjectByKey<SmCase>(ids.Case)!;
+                if (moved)
+                {
+                    row.Person = space.GetObjectByKey<SmPerson>(ids.Bob);
+                }
+                else
+                {
+                    var scan = row.Scan!;
+                    row.Scan = null;
+                    space.Delete(scan);
+                    space.Purge(scan);
+                }
+                await space.CommitChangesAsync();
+            }
+            application.Rollback();
+        }
+        await AssertReadableAsync(factory, files.Scan, "scan.bin");
+        await AssertReadableAsync(factory, files.Photo, "photo.bin");
     }
 
     [ConformanceFact]

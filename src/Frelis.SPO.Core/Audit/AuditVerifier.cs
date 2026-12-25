@@ -241,20 +241,33 @@ internal static class AuditVerifier
             }
 
             // An entry with a sequence number behind the last seal is covered by none: the sealer gives the number and writes the seal in one transaction.
+            // A sealer can commit between the two reads, so after a hit the last seal is read again: an entry seen before it is covered by now.
             if (sealRows.Count > 0)
             {
                 var lastSealed = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
-                SpoPredicate beyondPred = new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThan, lastSealed);
-                if (model.TenantMode)
-                    beyondPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), beyondPred);
-                var beyondQuery = new SpoQuery(auditTable, beyondPred, [new SpoOrdering(AuditTables.Seq, false)], null, 100);
-                var beyondRows = async
-                    ? await connection.QueryAsync(beyondQuery, cancellationToken).ConfigureAwait(false)
-                    : connection.Query(beyondQuery);
-                foreach (var row in beyondRows)
-                    AddFinding(SpoAuditVerifyFindingKind.SequenceGap, null,
-                        Convert.ToInt64(row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Seq)]!, CultureInfo.InvariantCulture),
-                        (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!, "The entry has a sequence number that no seal covers.");
+                while (true)
+                {
+                    SpoPredicate beyondPred = new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThan, lastSealed);
+                    if (model.TenantMode)
+                        beyondPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), beyondPred);
+                    var beyondQuery = new SpoQuery(auditTable, beyondPred, [new SpoOrdering(AuditTables.Seq, false)], null, 100);
+                    var beyondRows = async
+                        ? await connection.QueryAsync(beyondQuery, cancellationToken).ConfigureAwait(false)
+                        : connection.Query(beyondQuery);
+                    if (beyondRows.Count == 0)
+                        break;
+                    var sealedNow = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
+                    if (sealedNow > lastSealed)
+                    {
+                        lastSealed = sealedNow;
+                        continue;
+                    }
+                    foreach (var row in beyondRows)
+                        AddFinding(SpoAuditVerifyFindingKind.SequenceGap, null,
+                            Convert.ToInt64(row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Seq)]!, CultureInfo.InvariantCulture),
+                            (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!, "The entry has a sequence number that no seal covers.");
+                    break;
+                }
             }
 
             // Check for unsealed entries older than SealLag

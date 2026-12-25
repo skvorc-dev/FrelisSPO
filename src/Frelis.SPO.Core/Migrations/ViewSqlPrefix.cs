@@ -18,9 +18,10 @@ internal static partial class ViewSqlPrefix
     }
 
     // The token is replaced as a name or inside a quoted one. A SELECT can hold it as data too: in a string, also in PostgreSQL's E'…' and $tag$…$tag$,
-    // or in a comment, whose quotes open nothing. A bracket behind a name or another bracket is an array of PostgreSQL, not a quoted name.
+    // or in a comment (nested or not, by the database), whose quotes open nothing. A bracket behind a name or another bracket is an array of PostgreSQL, not a quoted name.
     [GeneratedRegex("""
         --[^\r\n]*
+        | /\*(?>(?<open>/\*)|(?<-open>\*/)|(?!/\*|\*/).)*(?(open)(?!))\*/
         | /\*.*?\*/
         | (?<!\w)[eE]'(?:[^'\\]|\\.|'')*'
         | '(?:[^']|'')*'

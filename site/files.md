@@ -151,7 +151,7 @@ soft-deleted object stay with it. Registering the first database store adds the 
 On a system ObjectSpace, `space.Files` removes content no row explains (`CleanupOrphanFilesAsync`), counts file rows nothing
 points at (`FindOrphanFileRowsAsync`, a report only) and moves content between stores (`MoveFilesAsync`). Nothing runs on its
 own. No content younger than one hour is removed; transaction blocks must be shorter than the age a cleanup is given. A commit
-that fails after content was written to a folder or a store of your own leaves it for that cleanup.
+that fails after content was written to a folder or a store of your own leaves it for that cleanup, and so does a commit in a transaction of the application that removes or moves a file.
 
 
 ### Purge orphan file rows

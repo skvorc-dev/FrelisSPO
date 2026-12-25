@@ -175,6 +175,28 @@ public sealed class KeyCacheTests
     }
 
     [Fact]
+    public void KeysDroppedInOneChainAreDroppedInEveryChainOfTheModel()
+    {
+        using var shared = new KeyChain(SpoTenantKeys.FromConfiguration(static _ => null), KeyTable.Table("x_", new SpoStorageFormats(), 63),
+            TenantKeyTable.Table("x_", new SpoStorageFormats()), TimeProvider.System, TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(10));
+        using var first = shared.Isolated();
+        using var second = shared.Isolated();
+        KeyChain[] chains = [shared, first, second];
+        var id = Guid.CreateVersion7();
+        foreach (var dropping in chains)
+        {
+            foreach (var chain in chains)
+            {
+                chain.Cache.Put(Tenant, id, Key(1));
+                chain.Cache.Put(Other, id, Key(2));
+            }
+            dropping.Evict(Tenant);
+            Assert.All(chains, chain => Assert.Null(chain.Cache.Peek(Tenant, id)));
+            Assert.All(chains, chain => Assert.NotNull(chain.Cache.Peek(Other, id)));
+        }
+    }
+
+    [Fact]
     public void TheOptionsOfTheLayerRefuseNonsense()
     {
         var options = new Frelis.SPO.Core.Model.SpoDataLayerOptions();

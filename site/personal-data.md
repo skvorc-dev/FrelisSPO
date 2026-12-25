@@ -108,7 +108,7 @@ Limits: rotating the root while another instance of the application saves for th
 
 - **A subject:** `space.PersonalData.DestroySubjectKeyAsync(person, reason)` on a system ObjectSpace that is not limited to some companies (`SPO1421` otherwise). In one transaction every key of the person becomes a tombstone and the searchable hashes of the person's non-retained values are cleared. Afterwards those values read as erased (`null` or the type's default, with `IsErased(obj)` and `IsErased(obj, "Property")` true), a save never writes an erased value back, and a search by the erased value finds nothing. `Retain` fields and `[SpoPrivacy]` fields stay readable. The call is idempotent. Do not put personal data in the reason.
 - **A tenant:** `factory.Keys.DestroyTenantKeysAsync(tenant, reason)` makes every key of the tenant a tombstone, so every protected value of the tenant reads as erased. Rows stay. Take the tenant out of use first: a later save would make new keys.
-- Other instances see a destruction within their key check interval (10 seconds by default).
+- Every ObjectSpace of the same data layer sees a destruction at once; other instances see it within their key check interval (10 seconds by default).
 
 ## Exporting a data subject
 

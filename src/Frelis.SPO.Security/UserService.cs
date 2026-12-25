@@ -210,6 +210,7 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         Remove(space, credentials, SpoPasskey.SpoMetadata);
         Remove(space, codes, SpoRecoveryCode.SpoMetadata);
         Remove(space, enrollments, SpoLoginState.SpoMetadata);
+        SecurityVersions.TouchUser(space, user); // also when there was nothing to remove: the user's sessions end in any case
     }
 
     private static void Remove<T>(ISpoObjectSpace space, List<T> rows, Frelis.SPO.Abstractions.Metadata.EntityMetadata type)

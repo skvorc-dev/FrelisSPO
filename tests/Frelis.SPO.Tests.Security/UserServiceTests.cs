@@ -364,6 +364,27 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
     [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task RemovingFactorsAUserDoesNotHaveStillEndsTheSessions(bool passkeys)
+    {
+        using var setup = Create();
+        var target = await CreateActor(setup, "target", "Test.Admin");
+        await using (var space = setup.OpenSystem())
+        {
+            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(target.Id));
+            if (passkeys)
+                await setup.Users.RemovePasskeysAsync(space, user);
+            else
+                await setup.Users.ResetSecondFactorAsync(space, user);
+            await space.CommitChangesAsync();
+        }
+
+        Assert.NotEqual(target.Stamp, (await Current(setup, target.Id)).Stamp);
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Context(target));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task APasswordChangeRefusesTheSamePassword(bool async)
     {
         using var setup = Create();
