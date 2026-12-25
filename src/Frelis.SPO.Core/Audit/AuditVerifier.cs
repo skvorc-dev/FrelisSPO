@@ -245,28 +245,24 @@ internal static class AuditVerifier
             if (sealRows.Count > 0)
             {
                 var lastSealed = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
-                while (true)
+                SpoPredicate beyondPred = new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThan, lastSealed);
+                if (model.TenantMode)
+                    beyondPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), beyondPred);
+                // From the highest number down: a seal covers everything below its last number, so what is beyond the newer seal comes first.
+                var beyondQuery = new SpoQuery(auditTable, beyondPred, [new SpoOrdering(AuditTables.Seq, true)], null, 100);
+                var beyondRows = async
+                    ? await connection.QueryAsync(beyondQuery, cancellationToken).ConfigureAwait(false)
+                    : connection.Query(beyondQuery);
+                if (beyondRows.Count > 0)
                 {
-                    SpoPredicate beyondPred = new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThan, lastSealed);
-                    if (model.TenantMode)
-                        beyondPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), beyondPred);
-                    var beyondQuery = new SpoQuery(auditTable, beyondPred, [new SpoOrdering(AuditTables.Seq, false)], null, 100);
-                    var beyondRows = async
-                        ? await connection.QueryAsync(beyondQuery, cancellationToken).ConfigureAwait(false)
-                        : connection.Query(beyondQuery);
-                    if (beyondRows.Count == 0)
-                        break;
-                    var sealedNow = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
-                    if (sealedNow > lastSealed)
+                    lastSealed = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
+                    for (var i = beyondRows.Count - 1; i >= 0; i--)
                     {
-                        lastSealed = sealedNow;
-                        continue;
+                        var seq = Convert.ToInt64(beyondRows[i][AuditSealer.ColumnIndexOf(auditTable, AuditTables.Seq)]!, CultureInfo.InvariantCulture);
+                        if (seq > lastSealed)
+                            AddFinding(SpoAuditVerifyFindingKind.SequenceGap, null, seq,
+                                (Guid)beyondRows[i][AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!, "The entry has a sequence number that no seal covers.");
                     }
-                    foreach (var row in beyondRows)
-                        AddFinding(SpoAuditVerifyFindingKind.SequenceGap, null,
-                            Convert.ToInt64(row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Seq)]!, CultureInfo.InvariantCulture),
-                            (Guid)row[AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!, "The entry has a sequence number that no seal covers.");
-                    break;
                 }
             }
 

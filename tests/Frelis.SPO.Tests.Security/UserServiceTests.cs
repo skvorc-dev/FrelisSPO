@@ -382,6 +382,23 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
         await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Context(target));
     }
 
+    [ConformanceFact]
+    public async Task ADelegatedManagerEndsTheSessionsOfAUserWithoutFactors()
+    {
+        using var setup = Create();
+        var target = await CreateActor(setup, "target", "Test.Reader");
+        var manager = await CreateActor(setup, "manager", "Test.Manager");
+        await using (var space = setup.Open(await setup.Context(manager)))
+        {
+            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(target.Id));
+            await setup.Users.ResetSecondFactorAsync(space, user);
+            await setup.Users.RemovePasskeysAsync(space, user);
+            await space.CommitChangesAsync();
+        }
+
+        Assert.NotEqual(target.Stamp, (await Current(setup, target.Id)).Stamp);
+    }
+
     [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]

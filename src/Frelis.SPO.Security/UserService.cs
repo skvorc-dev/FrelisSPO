@@ -210,7 +210,9 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         Remove(space, credentials, SpoPasskey.SpoMetadata);
         Remove(space, codes, SpoRecoveryCode.SpoMetadata);
         Remove(space, enrollments, SpoLoginState.SpoMetadata);
-        SecurityVersions.TouchUser(space, user); // also when there was nothing to remove: the user's sessions end in any case
+        // The delete hooks rotate the stamp. With nothing to delete it is rotated here: the user's sessions end in any case.
+        if (credentials.Count + codes.Count + enrollments.Count == 0)
+            SecurityVersions.TouchUser(space, user, decidedAtCommit: true);
     }
 
     private static void Remove<T>(ISpoObjectSpace space, List<T> rows, Frelis.SPO.Abstractions.Metadata.EntityMetadata type)

@@ -142,7 +142,7 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
         var total = 0;
         while (true)
         {
-            var transaction = await connection.BeginTransactionAsync(new SpoTransactionStart(layer.Model.LockWait), ct).ConfigureAwait(false);
+            var transaction = await connection.BeginTransactionAsync(new SpoTransactionStart(layer.Model.LockWait) { Block = true }, ct).ConfigureAwait(false);
             await using var ending = transaction.ConfigureAwait(false);
             var rows = await connection.QueryAsync(query, ct).ConfigureAwait(false);
             foreach (var row in rows)
