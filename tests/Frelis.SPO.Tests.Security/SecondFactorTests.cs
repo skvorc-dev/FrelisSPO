@@ -639,9 +639,56 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         for (var index = 0; index < 2; index++)
             Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompleteWithRecoveryCodeAsync(null, pending, "invalid!")).Status);
 
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, "member", Password)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, "member", Password)).Status);
+        // The session goes on and may regenerate its codes; no code is checked while the lock runs, not even the right one.
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompleteWithTotpAsync(null, pending, Code(enrollment, clock))).Status);
+        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesAsync(await setup.Security.CreateContextAsync(null, context.UserKey!.Value,
+            await StampAsync(setup, context.UserKey!.Value)))).Count);
         await using var read = setup.Open();
         Assert.Equal(5, read.Query<SpoUserState>().Single().FailedAttempts);
+    }
+
+    private static async Task<Guid> StampAsync(Setup setup, Guid user)
+    {
+        await using var space = setup.Open();
+        return (await space.GetObjectByKeyAsync<SpoUser>(user))!.SecurityStamp;
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AResetSecondFactorRemovesTheAuthenticatorAndRecoveryCodesAndAudits(bool async)
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, SpoMfaRequirement.Optional, audit: true);
+        var id = await AddUser(setup, "member");
+        var (_, context) = await EnrollOptional(setup, clock, "member");
+        _ = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var before = await StampAsync(setup, id);
+
+        await using (var manage = setup.Open())
+        {
+            var user = Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(id));
+            if (async)
+            {
+                await setup.Users.ResetSecondFactorAsync(manage, user);
+                await manage.CommitChangesAsync();
+            }
+            else
+            {
+                setup.Users.ResetSecondFactor(manage, user);
+                manage.CommitChanges();
+            }
+        }
+
+        Assert.NotEqual(before, await StampAsync(setup, id));
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, "member", Password)).Status);
+        await using var read = setup.Open();
+        Assert.Empty(read.Query<SpoLoginState>().ToList());
+        Assert.Empty(read.Query<SpoRecoveryCode>().ToList());
+        Assert.Single(await read.Audit.Query().ToListAsync(), item => item.Kind == SpoAuditKind.SecondFactorReset);
     }
 
     [ConformanceFact]

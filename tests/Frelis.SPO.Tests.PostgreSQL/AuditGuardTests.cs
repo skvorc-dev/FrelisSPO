@@ -47,6 +47,14 @@ public sealed class AuditGuardTests(PostgreSqlFixture fixture) : ConformanceTest
             Assert.Contains("SPO1381", ex.MessageText);
         }
 
+        // So is the one-time UPDATE of seq when it changes any other column with it.
+        await using (var both = new NpgsqlCommand($"UPDATE \"{AuditTables.AuditName}\" SET \"seq\" = 1, \"reason\" = 'x' WHERE \"id\" = @id", conn))
+        {
+            both.Parameters.AddWithValue("id", entryId);
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => both.ExecuteNonQueryAsync());
+            Assert.Contains("SPO1381", ex.MessageText);
+        }
+
         // One-time UPDATE of seq from NULL -> 1 succeeds.
         await using (var updSeq = new NpgsqlCommand($"UPDATE \"{AuditTables.AuditName}\" SET \"seq\" = 1 WHERE \"id\" = @id", conn))
         {

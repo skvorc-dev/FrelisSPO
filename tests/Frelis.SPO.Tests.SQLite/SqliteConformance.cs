@@ -299,6 +299,8 @@ public sealed class DeclaredDefaultCheckTests(SqliteFixture fixture) : Conforman
 
 public sealed class ViewHierarchySourceTests(SqliteFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<SqliteFixture>;
 
+public sealed class HiddenRowTests(SqliteFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<SqliteFixture>;
+
 public sealed class ViewChildScopeTests(SqliteFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class MigrationDataTests(SqliteFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<SqliteFixture>;
