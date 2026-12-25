@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Frelis.SPO.Abstractions.Entities;
@@ -352,7 +353,8 @@ public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceT
     private static void MayBeNothing(SpoQueryNotSupportedException error)
     {
         Assert.Equal((SpoQueryNotSupportedException.ErrorCode, "Payer"), (error.Code, error.Operator));
-        Assert.Contains("takes no null", error.Message, StringComparison.Ordinal);
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "en" or "iv") // the message is translated
+            Assert.Contains("takes no null", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("microsecond", error.Message, StringComparison.Ordinal);
     }
 
@@ -714,6 +716,24 @@ public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.L, x => x.NI ?? x.L).Set(x => x.I, x => x.NI!.Value)));
         var after = Sum(model);
         Assert.Equal((100_000L, 100_000, 100_000), (after.L, after.NI, after.I));
+    }
+
+    [ConformanceFact]
+    public void ArithmeticBehindACoalesceIsCheckedOnlyWhereItIsUsed()
+    {
+        var model = SumModel(false);
+        using var space = Open(model);
+        var rows = space.Query<BstSum>();
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.I, int.MaxValue).Set(x => x.NI, 7)));
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.I, x => x.NI ?? (x.I + 1))));
+        Assert.Equal(7, Sum(model).I);
+
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.NI, (int?)null)));
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.I, x => x.NI ?? (x.I + 1))));
+        Assert.Equal(8, Sum(model).I);
+        rows.ExecuteUpdate(s => s.Set(x => x.I, int.MaxValue));
+        Assert.ThrowsAny<Exception>(() => rows.ExecuteUpdate(s => s.Set(x => x.I, x => x.NI ?? (x.I + 1))));
+        Assert.Equal(int.MaxValue, Sum(model).I);
     }
 
     [ConformanceFact]

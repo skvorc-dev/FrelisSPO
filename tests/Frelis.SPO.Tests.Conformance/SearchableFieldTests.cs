@@ -23,7 +23,7 @@ public partial class SrchPerson : SPOBaseObject
 {
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
     [SpoField(2), SpoGdpr(Searchable = true, Normalize = SpoNormalize.TrimCaseFold)] public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
-    [SpoField(3), SpoPrivacy(Searchable = true)] public int? Badge { get => field; set => SetPropertyValue(nameof(Badge), ref field, value); }
+    [SpoField(3), SpoPrivacy(Searchable = true)] public int? Badge { get => GetPropertyValue(nameof(Badge), ref field); set => SetPropertyValue(nameof(Badge), ref field, value); }
     [SpoField(4), SpoPrivacy(Searchable = true)] public decimal? Rate { get => field; set => SetPropertyValue(nameof(Rate), ref field, value); }
     [SpoField(5), SpoPrivacy] public string? Plain { get => field; set => SetPropertyValue(nameof(Plain), ref field, value); }
 }
@@ -105,6 +105,12 @@ public abstract class SearchableFieldTests(ProviderFixture fixture) : Conformanc
 
     private readonly Recorder trace = new();
 
+    private sealed class Deny(string field) : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata property, SpoOperation operation, ISpoExecutionContext context) =>
+            property.ClrName == field && operation == SpoOperation.Read ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
+    }
+
     private SpoModel Model(bool tenants = false) =>
         (tenants ? new SpoModelBuilder().AddModule<SrchModule>().UseTablePrefix("sr_").UseTenantMode() : new SpoModelBuilder().AddModule<SrchModule>().UseTablePrefix("sr_"))
         .UseTenantKeys(new FixedRoot(), TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(10)).UseTrace(trace).Build(NewProvider());
@@ -150,6 +156,38 @@ public abstract class SearchableFieldTests(ProviderFixture fixture) : Conformanc
     {
         var (table, row) = Raw<T>(model, id, tenant);
         return (byte[]?)row[table.Columns.ToList().FindIndex(c => c.Name == column)];
+    }
+
+    // The hash decides which rows match, so a filter on a field the context may not read would confirm a guessed value.
+    [ConformanceFact]
+    public async Task AFieldTheContextMayNotReadIsNotFoundThroughItsHash()
+    {
+        using (var seed = Space(Model()))
+        {
+            Add(seed, "alice", "alice@example.test", 7);
+            await seed.CommitChangesAsync();
+        }
+        var model = new SpoModelBuilder().AddModule<SrchModule>().UseTablePrefix("sr_").UseFieldAccess(new Deny(nameof(SrchPerson.Badge)))
+            .UseTenantKeys(new FixedRoot(), TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(10)).Build(NewProvider());
+        using var space = Space(model);
+        int?[] badges = [7, 9];
+        var refused = new Func<object?>[]
+        {
+            () => space.Query<SrchPerson>().Where(p => p.Badge == 7).ToList(),
+            () => space.Query<SrchPerson>().Count(p => p.Badge != 7),
+            () => space.Query<SrchPerson>().Any(p => badges.Contains(p.Badge)),
+            () => space.FindObject<SrchPerson>(p => p.Badge == 7),
+            () => space.Query<SrchPerson>().Where(SpoFilter.Parse<SrchPerson>("Badge eq 7")).ToList(),
+            () => space.Query<SrchPerson>().Where(SpoFilter.Parse<SrchPerson>("Name eq 'alice' and not (Badge in (7, 9))")).ToList(),
+            () => space.Query<SrchPerson>().Where(p => p.Badge == 7).ExecuteUpdate(s => s.Set(p => p.Name, "probed")),
+        };
+        foreach (var probe in refused)
+        {
+            var error = Assert.Throws<SpoFieldNotGrantedException>(() => probe());
+            Assert.Contains(nameof(SrchPerson.Badge), error.Message, StringComparison.Ordinal);
+        }
+        await Assert.ThrowsAsync<SpoFieldNotGrantedException>(() => space.Query<SrchPerson>().Where(p => p.Badge == 7).ToListAsync());
+        Assert.Equal(["alice"], Names(space.Query<SrchPerson>().Where(p => p.Email == "alice@example.test")));
     }
 
     [ConformanceFact]

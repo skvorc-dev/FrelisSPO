@@ -27,6 +27,7 @@ internal sealed partial class SpoObjectSpace
             ? (block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider))
             : null;
 
+        var middleMoved = MovesMiddleReference(pending);
         var items = new List<AuditWriter.ChangeItem>(pending.Count);
         for (var i = 0; i < pending.Count; i++)
         {
@@ -40,7 +41,7 @@ internal sealed partial class SpoObjectSpace
                 : context?.CurrentCompanyId;
 
             IReadOnlyList<AuditValueRecord>? values = level >= SpoAuditLevel.Values
-                ? await BuildAuditValuesAsync(async, transaction, tracked, operation, companyId ?? Guid.Empty, ct).ConfigureAwait(false)
+                ? await BuildAuditValuesAsync(async, transaction, tracked, operation, companyId ?? Guid.Empty, middleMoved, ct).ConfigureAwait(false)
                 : null;
 
             var (relatedId, relatedKey) = ResolveAggregatedOwner(tracked.Info, tracked.Entity);
@@ -165,6 +166,7 @@ internal sealed partial class SpoObjectSpace
         Tracked tracked,
         SpoChangeOperation operation,
         Guid companyId,
+        bool middleMoved,
         CancellationToken ct)
     {
         var info = tracked.Info;
@@ -216,7 +218,7 @@ internal sealed partial class SpoObjectSpace
                 ? SpoAuditTreatment.Exclude
                 : AuditResolution.ResolveTreatment(property);
             var record = await BuildOneAuditValueAsync(
-                async, transaction, tracked, info, c, property, treatment, oldVal, newVal, tenantId, companyId, rowKey, ct).ConfigureAwait(false);
+                async, transaction, tracked, info, c, property, treatment, oldVal, newVal, tenantId, companyId, rowKey, middleMoved, ct).ConfigureAwait(false);
             (records ??= []).Add(record);
         }
 
@@ -239,6 +241,7 @@ internal sealed partial class SpoObjectSpace
         Guid tenantId,
         Guid companyId,
         object rowKey,
+        bool middleMoved,
         CancellationToken ct)
     {
         switch (treatment)
@@ -310,9 +313,12 @@ internal sealed partial class SpoObjectSpace
             case SpoAuditTreatment.Personal:
             case SpoAuditTreatment.Confidential:
             {
-                var chain = model.TenantKeys ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+                var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
                 var protectedCol = FindProtectedColumn(info, columnIndex)
                     ?? throw new InvalidOperationException($"Protected column metadata missing for {info.Metadata.ClrName}.{property.ClrName}.");
+                if (!tracked.IsNew && (SubjectMoved(tracked, protectedCol)
+                    || (middleMoved && protectedCol is { Protection: { IsPersonalData: true, Retain: false }, SubjectPath.Count: > 1 })))
+                    return await BuildMovedAuditValueAsync(async, transaction, tracked, protectedCol, treatment, oldVal, newVal, companyId, ct).ConfigureAwait(false);
                 var keySlot = await SlotOfAsync(async, tracked, protectedCol, companyId, ct).ConfigureAwait(false);
                 var scope = RunningKeys();
                 using var key = await chain.GetActiveKeyAsync(
@@ -330,13 +336,54 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // The row may belong to another person now: the old value stays under the key of the person it belonged to, the new one goes under the key of the
+    // person it belongs to. Each text names its own key, which the reader goes by; the key column names the new value's key, or the old one's alone.
+    // A former person without a key any more is erased: their value is not written down again, only that there was one.
+    private async ValueTask<AuditValueRecord> BuildMovedAuditValueAsync(
+        bool async,
+        ISpoTransaction transaction,
+        Tracked tracked,
+        ProtectedColumn column,
+        SpoAuditTreatment treatment,
+        object? oldVal,
+        object? newVal,
+        Guid companyId,
+        CancellationToken ct)
+    {
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("A model with protected fields has a key chain.");
+        var property = column.Property;
+        var bound = AuditValueProtector.BuildBoundData(KeyTenant, companyId, tracked.Info.Metadata.Id, property.Number, tracked.Key.ValueAt(0));
+        var scope = RunningKeys();
+        string? oldCipher = null;
+        string? newCipher = null;
+        string? oldHint = null;
+        Guid? keyId = null;
+        if (AuditValueFormatter.FormatPlain(oldVal, property) is { } oldText)
+        {
+            var slot = await OriginalSlotOfAsync(async, tracked, column, companyId, ct).ConfigureAwait(false);
+            using var key = await chain.FindActiveKeyAsync(async, connection!, scope, KeyTenant, slot, ct).ConfigureAwait(false);
+            if (key is null)
+                oldHint = AuditEntryBuilder.OldNotRecorded;
+            else
+                (oldCipher, keyId) = (AuditValueProtector.EncryptText(oldText, key.Id, key.Key, bound), key.Id);
+        }
+        if (AuditValueFormatter.FormatPlain(newVal, property) is { } newText)
+        {
+            var slot = await SlotOfAsync(async, tracked, column, companyId, ct).ConfigureAwait(false);
+            using var key = await chain.GetActiveKeyAsync(
+                async, connection!, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), scope, KeyTenant, slot, ct).ConfigureAwait(false);
+            (newCipher, keyId) = (AuditValueProtector.EncryptText(newText, key.Id, key.Key, bound), key.Id);
+        }
+        return new AuditValueRecord(property.Number, property.ClrName, treatment, oldCipher, newCipher, oldHint, null, keyId);
+    }
+
     private async ValueTask<(Guid KeyId, byte[] KeyBytes, bool ShouldZero)> GetAuditPurposeKeyAsync(
         bool async,
         ISpoTransaction transaction,
         Guid companyId,
         CancellationToken ct)
     {
-        if (model.TenantKeys is { } chain)
+        if (TenantKeyChain is { } chain)
         {
             var scope = RunningKeys();
             var slot = KeyStore.Slot.Purpose(KeyKind.Privacy, companyId);
@@ -774,7 +821,8 @@ internal sealed partial class SpoObjectSpace
             SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct, subjectCompany: entry.CompanyId).ConfigureAwait(false);
     }
 
-    internal async ValueTask AuditWriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about, CancellationToken cancellationToken)
+    internal async ValueTask AuditWriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about, CancellationToken cancellationToken,
+        string? reason = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (!IsSystem)
@@ -787,13 +835,14 @@ internal sealed partial class SpoObjectSpace
         var subject = AuthenticationSubject(kind, about);
         var conn = await OpenForAuditAsync(true, cancellationToken).ConfigureAwait(false);
         await AuditWriter.WriteAdminEntryAsync(true, model, conn, block?.Transaction, context, SystemReason, kind,
-            subject.EntityId, subject.EntityName, subject.EntityKey, kind.ToString(), cancellationToken, subjectCompany: subject.CompanyId).ConfigureAwait(false);
+            subject.EntityId, subject.EntityName, subject.EntityKey, reason ?? kind.ToString(), cancellationToken, subjectCompany: subject.CompanyId).ConfigureAwait(false);
     }
 
     internal void AuditStageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        if (kind is not ((>= SpoAuditKind.PasswordChanged and <= SpoAuditKind.SettingsChanged) or (>= SpoAuditKind.RecoveryCodeUsed and <= SpoAuditKind.PasskeyRegistered)))
+        if (kind is not ((>= SpoAuditKind.PasswordChanged and <= SpoAuditKind.SettingsChanged) or (>= SpoAuditKind.RecoveryCodeUsed and <= SpoAuditKind.PasskeyRegistered)
+            or SpoAuditKind.PasskeyRemoved or SpoAuditKind.SecondFactorReset))
             throw new ArgumentOutOfRangeException(nameof(kind));
         if (model.AuditTable is null)
             return;

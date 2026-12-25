@@ -9,6 +9,7 @@ using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Diagnostics;
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Core.Schema;
@@ -52,11 +53,8 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
     /// <summary>The most markers one purge transaction deletes.</summary>
     internal const int PurgeBatch = 500;
 
-    private const string PurgeUser = "spo.middletier.purge";
-
-    // The tenant and company of the purge's ObjectSpace in tenant or company mode: an id no tenant or company has, so its row scope sees nothing.
-    // The purge reads and deletes markers only, by key through the request log entry, never through that scope.
-    internal static readonly Guid PurgeScope = Guid.Parse("019ab5e2-7c00-7d1e-9f00-5c0de0fa11ed");
+    /// <summary>An id no tenant or company has: an ObjectSpace under it sees no application row (the outcome route without a company).</summary>
+    internal static readonly Guid NoScope = Guid.Parse("019ab5e2-7c00-7d1e-9f00-5c0de0fa11ed");
 
     /// <summary>The marker key of a request id for the request's caller.</summary>
     /// <remarks>The user is kept as the lowercase hex SHA-256 of its UTF-8 text: any length fits, the identity is not at rest, and a database collation
@@ -128,24 +126,13 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
     {
         if (TryDefinition() is not { Options.RemoteRequestLog: true } definition)
             return 0;
-        // A marker is no tenant's row: the purge runs across tenants, by key, outside any row scope. It needs no system ObjectSpace (a layer may
-        // forbid those): an ordinary one of its own context, which can read no application row, gives it the connection.
-        var context = SpoExecutionContext.Create(b =>
-        {
-            b.UserId = PurgeUser;
-            if (definition.Options.TenantMode)
-                b.TenantId = PurgeScope;
-            if (definition.Options.CompanyMode)
-            {
-                b.CurrentCompanyId = PurgeScope;
-                b.ActiveCompanyIds.Add(PurgeScope);
-            }
-        });
-        var created = services.GetRequiredService<ISpoObjectSpaceFactory>().CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
-        await using var disposing = created.ConfigureAwait(false);
-        // Safe: the default data layer's ObjectSpace is the Core ObjectSpace, as for every operation.
-        var space = (SpoObjectSpace)created;
-        var table = TableOf(space);
+        // A marker is no tenant's row: the purge runs across tenants, by key, on a connection of the default data layer. No ObjectSpace: it has no
+        // user to act for, a model with security admits no context the package did not seal, and a layer may forbid system ObjectSpaces.
+        // Safe: the default data layer's factory is Core's, as for every operation.
+        var layer = ((SpoObjectSpaceFactory)services.GetRequiredService<ISpoObjectSpaceFactory>()).Layer(null);
+        var table = layer.Model.RequestTable ?? throw new InvalidOperationException("The served model has no request log.");
+        var connection = await layer.OpenAsync(ct).ConfigureAwait(false);
+        await using var disposing = connection.ConfigureAwait(false);
         // An id may be made up to the accepted skew ahead of the clock, which keeps it fresh that much past its marker's creation plus the
         // retention: the marker is kept as long, so a purged marker's id is refused (SPO1239) and never runs again.
         // In whole microseconds, as the markers are written: a finer time is refused by a database that keeps microseconds.
@@ -155,16 +142,15 @@ internal sealed class RequestLog(SpoMiddleTierOptions options, IServiceProvider 
         var total = 0;
         while (true)
         {
-            var removed = await space.RunOnRequestLogAsync(true, true, async (connection, transaction, token) =>
-            {
-                var rows = await connection.QueryAsync(query, token).ConfigureAwait(false);
-                foreach (var row in rows)
-                    // Safe: the key columns are not null, and a transactional run always passes its transaction.
-                    await connection.DeleteAsync(transaction!, table, new SpoKeyValue(row[0]!, row[1]!, row[2]!), null, null, token).ConfigureAwait(false);
-                return rows.Count;
-            }, ct, SpoTraceOperation.Delete).ConfigureAwait(false);
-            total += removed;
-            if (removed < PurgeBatch)
+            var transaction = await connection.BeginTransactionAsync(new SpoTransactionStart(layer.Model.LockWait) { Block = true }, ct).ConfigureAwait(false);
+            await using var ending = transaction.ConfigureAwait(false);
+            var rows = await connection.QueryAsync(query, ct).ConfigureAwait(false);
+            foreach (var row in rows)
+                // Safe: the key columns are not null.
+                await connection.DeleteAsync(transaction, table, new SpoKeyValue(row[0]!, row[1]!, row[2]!), null, null, ct).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            total += rows.Count;
+            if (rows.Count < PurgeBatch)
                 return total;
         }
     }

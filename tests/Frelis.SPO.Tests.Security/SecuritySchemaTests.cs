@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
@@ -248,6 +249,233 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         Assert.False(update.LosesData);
         var legacy = new SpoMigrationRegistration("app", 1, "M1", new Replay(create.Operations, legacyWithoutMfa: true), null, false);
         ReplayMatchesModel(Migrating(Builder(), legacy, Registration(update, 2)));
+    }
+
+    private const string UpgradePassword = "sample-domain-password-42";
+    private const string ReplacedPassword = "replacement password 32612";
+
+    private static SpoModelBuilder Upgraded(SecurityCase shape)
+    {
+        var builder = new SpoModelBuilder().AddModule<SecPlainModule>();
+        return shape == SecurityCase.External
+            ? builder.UseSecurity(o => o.ExternalIdentity())
+            : builder.UseSecurity(SpoPasswordPolicy.Default, o => o.Passkeys("example.com", "https://login.example.com").RequireMfa(SpoMfaRequirement.Optional));
+    }
+
+    // The columns 0.1.0-alpha.5 did not have are the ones the four legacy switches of Replay leave out; the tables are left out the same way.
+    private static string Alpha5Snapshot(string snapshot)
+    {
+        var document = JsonNode.Parse(snapshot)!.AsObject();
+        var entities = document["entities"]!.AsArray();
+        for (var index = entities.Count - 1; index >= 0; index--)
+        {
+            var table = entities[index]!["table"]!.GetValue<string>();
+            if (table == "spo_user_login" || IsSignInTable(table) || IsMfaTable(table))
+            {
+                entities.RemoveAt(index);
+                continue;
+            }
+            var fields = entities[index]!["fields"]!.AsArray();
+            for (var field = fields.Count - 1; field >= 0; field--)
+            {
+                var column = fields[field]!["column"]!.GetValue<string>();
+                if (IsNewPasswordColumn(table, column) || IsMfaColumn(table, column) || (table == "spo_user" && column == "IsLocked"))
+                    fields.RemoveAt(field);
+            }
+        }
+        return document.ToJsonString();
+    }
+
+    // A database as 0.1.0-alpha.5 left it: the application's own table and the alpha.5 security tables, stamped at version 1 of its stream.
+    private (SpoMigrationRegistration First, string Snapshot) CreateAlpha5Database(SecurityCase shape)
+    {
+        var current = Scaffold(Upgraded(shape), null, 1);
+        var securityOnly = current.Operations.Where(o => o.Table != nameof(SecPlainNote)).ToArray();
+        var first = new SpoMigrationRegistration("app", 1, "M1",
+            new Replay(securityOnly, legacyWithoutCredentials: true, legacyWithoutUserService: true, legacyWithoutSignIn: true, legacyWithoutMfa: true), null, false);
+        // An application of its own first, so that the database is not empty and the migration runs as written.
+        Db.ApplyMigrations(new SpoModelBuilder().AddModule<SecPlainModule>().UseSchemaMode(SpoSchemaMode.Migrate).Build(NewProvider()));
+        Db.ApplyMigrations(Migrating(new SpoModelBuilder().AddModule<SecPlainModule>(), first));
+        return (first, Alpha5Snapshot(current.Snapshot));
+    }
+
+    private (Guid User, Guid Role) InsertAlpha5Rows()
+    {
+        var user = Guid.CreateVersion7();
+        var role = Guid.CreateVersion7();
+        const string at = "'2026-12-12 10:00:00'";
+        Db.Execute("INSERT INTO \"spo_user\" (\"Id\", \"CreatedAt\", \"ModifiedAt\", \"Version\", \"UserName\", \"NormalizedUserName\", \"IsActive\", \"SecurityStamp\") "
+            + $"VALUES ({Db.GuidLiteral(user)}, {at}, {at}, 1, 'member', 'MEMBER', TRUE, {Db.GuidLiteral(Guid.CreateVersion7())})");
+        Db.Execute("INSERT INTO \"spo_role\" (\"Id\", \"CreatedAt\", \"ModifiedAt\", \"Version\", \"Name\", \"IsAdministrative\", \"IsCodeDefined\") "
+            + $"VALUES ({Db.GuidLiteral(role)}, {at}, {at}, 1, 'Clerk', FALSE, FALSE)");
+        Db.Execute("INSERT INTO \"spo_user_role\" (\"Id\", \"CreatedAt\", \"ModifiedAt\", \"Version\", \"User\", \"Role\", \"Company\") "
+            + $"VALUES ({Db.GuidLiteral(Guid.CreateVersion7())}, {at}, {at}, 1, {Db.GuidLiteral(user)}, {Db.GuidLiteral(role)}, {Db.GuidLiteral(Guid.Empty)})");
+        return (user, role);
+    }
+
+    private sealed class UpgradeKeys : ISpoTenantKeyProvider
+    {
+        private readonly byte[] key = RandomNumberGenerator.GetBytes(32);
+
+        public byte[]? GetRootKey(Guid tenantId) => key;
+
+        public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>(key);
+    }
+
+    private ISpoObjectSpaceFactory Layer(SpoModelDefinition definition, ISpoTenantKeyProvider? keys)
+    {
+        var provider = NewProvider();
+        var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options =>
+            {
+                options.AllowSystemObjectSpace = true;
+                if (keys is not null)
+                    options.UseTenantKeys(keys, TimeSpan.FromSeconds(1), TimeSpan.Zero);
+            }));
+        factories.Add(factory);
+        return factory;
+    }
+
+    // Each way of checking a schema accepts the upgraded database: opening the first ObjectSpace runs the check.
+    private void SchemaChecksPass(SecurityCase shape, ISpoTenantKeyProvider? keys, SpoBaselineRegistration? baseline, params SpoMigrationRegistration[] migrations)
+    {
+        foreach (var mode in new[] { SpoSchemaMode.CheckOnly, SpoSchemaMode.RequireCurrent, SpoSchemaMode.CreateOrCheck })
+        {
+            var builder = Upgraded(shape).UseSchemaMode(mode).UseMigrations(migrations);
+            if (baseline is not null)
+                builder.UseBaseline(baseline);
+            using var space = Layer(builder.Define(), keys).CreateSystemObjectSpace("check the upgraded schema");
+            Assert.Empty(space.Query<SpoRole>().Where(role => role.Name == "absent").ToList());
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData("app", false)]
+    [InlineData("spo.security", false)]
+    [InlineData("app", true)]
+    public async Task AnAlpha5DatabaseWithBuiltInUsersUpgradesByOneMigration(string stream, bool withoutHistory)
+    {
+        var (first, snapshot) = CreateAlpha5Database(SecurityCase.BuiltIn);
+        var (userId, roleId) = InsertAlpha5Rows();
+        // A database that CreateOrCheck made has the tables and no history: the old snapshot is its baseline.
+        SpoBaselineRegistration? baseline = null;
+        if (withoutHistory)
+        {
+            Db.Execute("DROP TABLE \"spo_migrations\"");
+            baseline = new("app", 1, "Alpha5", snapshot);
+        }
+
+        var update = SpoMigrationScaffolder.Scaffold(Upgraded(SecurityCase.BuiltIn).Define(), NewProvider(), snapshot,
+            new SpoScaffoldOptions { Stream = stream, Version = stream == "app" ? 2 : 1, Name = "SecurityUpgrade" });
+        Assert.Empty(update.Refused);
+        Assert.False(update.LosesData);
+        var upgrade = new SpoMigrationRegistration(stream, stream == "app" ? 2 : 1, "SecurityUpgrade", new Replay(update.Operations), null, false);
+        SpoMigrationRegistration[] migrations = withoutHistory ? [upgrade] : [first, upgrade];
+        var builder = Upgraded(SecurityCase.BuiltIn).UseSchemaMode(SpoSchemaMode.Migrate).UseMigrations(migrations);
+        if (baseline is not null)
+            builder.UseBaseline(baseline);
+        // A model with multi-factor sign-in needs its key provider also to migrate, so the step runs on the application's data layer.
+        var keys = new UpgradeKeys();
+        var definition = builder.Define();
+        var factory = Layer(definition, keys);
+        Assert.Equal(withoutHistory ? SpoMigrationState.NotUnderMigrations : SpoMigrationState.Pending, (await factory.GetMigrationStatusAsync()).State);
+        await factory.MigrateAsync();
+        var status = await factory.GetMigrationStatusAsync();
+        Assert.Equal(SpoMigrationState.Current, status.State);
+        Assert.Equal(stream == "app" ? 2 : 1, status.Streams.Single(item => item.Stream == stream).CurrentVersion);
+
+        SchemaChecksPass(SecurityCase.BuiltIn, keys, baseline, migrations);
+        var security = SpoSecurity.Create(definition, factory);
+        var users = SpoSecurity.CreateUserService(definition);
+
+        // The old rows are there; the old user has no credential until an administrator sets one.
+        await using (var space = factory.CreateSystemObjectSpace("set the first password after the upgrade"))
+        {
+            var user = (await space.GetObjectByKeyAsync<SpoUser>(userId))!;
+            Assert.Equal("Clerk", (await space.GetObjectByKeyAsync<SpoRole>(roleId))!.Name);
+            Assert.Equal(roleId, space.Query<SpoUserRole>().Single().RoleId);
+            Assert.Null(user.PasswordHash);
+            await users.SetPasswordAsync(space, user, UpgradePassword, mustChangePassword: true);
+            await space.CommitChangesAsync();
+        }
+
+        // spo_security_challenge, then spo_user_state.
+        var pending = await security.SignInWithPasswordAsync(null, "member", UpgradePassword);
+        Assert.Equal(SpoSignInStatus.PasswordChangeRequired, pending.Status);
+        var signedIn = await security.CompletePasswordChangeAsync(null, pending.Pending!, ReplacedPassword);
+        Assert.Equal(SpoSignInStatus.Succeeded, signedIn.Status);
+
+        // spo_login_state and spo_recovery_code.
+        var enrollment = await security.BeginTotpEnrollmentAsync(signedIn.Context!);
+        var confirmed = await security.ConfirmTotpEnrollmentAsync(null, enrollment.Pending, TotpCode(enrollment));
+        Assert.Equal(SpoSignInStatus.Succeeded, confirmed.Status);
+        var codes = await security.RegenerateRecoveryCodesWithContextAsync(confirmed.Context!);
+
+        // spo_passkey.
+        using var authenticator = new SoftwareAuthenticator();
+        var request = await security.BeginPasskeyRegistrationAsync(codes.Context!);
+        var registered = await security.CompletePasskeyRegistrationAsync(null, request.Pending,
+            authenticator.Register(request, "https://login.example.com", 0));
+        Assert.True(registered.Registered);
+
+        // spo_user_login and the new settings and lock columns.
+        await using (var space = factory.CreateSystemObjectSpace("link a login, lock and set the policy"))
+        {
+            var user = (await space.GetObjectByKeyAsync<SpoUser>(userId))!;
+            await users.AddExternalLoginAsync(space, user, "example", "subject-1");
+            var settings = space.CreateObject<SpoSecuritySettings>();
+            settings.PasswordMinimumLength = 21;
+            settings.MfaRequirement = SpoMfaRequirement.Optional;
+            await space.CommitChangesAsync();
+            await users.LockAsync(space, user);
+            await space.CommitChangesAsync();
+        }
+
+        await using var check = factory.CreateSystemObjectSpace("inspect the upgraded rows");
+        Assert.Single(check.Query<SpoUserState>().ToList());
+        Assert.NotEmpty(check.Query<SpoSecurityChallenge>().ToList());
+        Assert.Single(check.Query<SpoLoginState>().ToList());
+        Assert.NotEmpty(check.Query<SpoRecoveryCode>().ToList());
+        Assert.Single(check.Query<SpoPasskey>().ToList());
+        Assert.Single(check.Query<SpoUserLogin>().ToList());
+        Assert.Equal(21, check.Query<SpoSecuritySettings>().Single().PasswordMinimumLength);
+        Assert.True((await check.GetObjectByKeyAsync<SpoUser>(userId))!.IsLocked);
+    }
+
+    [ConformanceFact]
+    public async Task AnAlpha5DatabaseWithExternalIdentityUpgradesByOneMigration()
+    {
+        var (first, snapshot) = CreateAlpha5Database(SecurityCase.External);
+        var update = Scaffold(Upgraded(SecurityCase.External), snapshot, 2);
+        Assert.All(update.Operations, operation => Assert.Equal("spo_security_settings", operation.Table));
+        var upgrade = Registration(update, 2);
+        var model = Migrating(Upgraded(SecurityCase.External), first, upgrade);
+        Db.ApplyMigrations(model);
+
+        SchemaChecksPass(SecurityCase.External, null, null, first, upgrade);
+        using var space = OpenSystem(model);
+        var settings = space.CreateObject<SpoSecuritySettings>();
+        await space.CommitChangesAsync();
+        Assert.Equal(settings.Id, space.Query<SpoSecuritySettings>().Single().Id);
+    }
+
+    private static string TotpCode(SpoAuthenticatorEnrollment enrollment)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var secret = new byte[Totp.SecretLength];
+        var buffer = 0;
+        var bits = 0;
+        var offset = 0;
+        foreach (var character in enrollment.Secret)
+        {
+            buffer = (buffer << 5) | alphabet.IndexOf(character, StringComparison.Ordinal);
+            bits += 5;
+            if (bits < 8)
+                continue;
+            bits -= 8;
+            secret[offset++] = (byte)(buffer >> bits);
+        }
+        return Totp.CodeAt(secret, Totp.StepAt(DateTimeOffset.UtcNow)).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     [ConformanceFact]

@@ -44,7 +44,7 @@ internal sealed partial class SpoObjectSpace
         // Cards P1.F17.4a & P1.F17.4b: erased and restricted built-in rules run for every ObjectSpace including system ObjectSpaces, before any statement.
         if (model.SubjectStateTable is not null)
         {
-            if (model.HasProtectedFields || SealingFiles is { Count: > 0 })
+            if (model.HasProtectedFields || model.HasProtectedContent)
                 await CheckErasedSubjectsAsync(async, ct);
             linked = LinkedEnds();
             await CheckRestrictedSubjectsAsync(async, transaction, linked, ct);
@@ -569,7 +569,7 @@ internal sealed partial class SpoObjectSpace
     // fails with SpoSubjectErasedException (SPO1481) before SealProtectedAsync and before any write statement.
     private async ValueTask CheckErasedSubjectsAsync(bool async, CancellationToken ct)
     {
-        List<(Tracked Owner, string Member, IReadOnlyList<int>? SubjectPath)>? candidates = null;
+        List<(Tracked Owner, string Member, IReadOnlyList<int>? SubjectPath, ProtectedColumn? Unread)>? candidates = null;
         foreach (var tracked in ProtectedWrites())
         {
             var (info, entity) = (tracked.Info, tracked.Entity);
@@ -582,19 +582,29 @@ internal sealed partial class SpoObjectSpace
                 var slot = slots[column.Column];
                 if (slot < 0)
                     continue;
+                var unread = !tracked.IsNew && !entity.SpoIsChanged(slot) && IsUnread(entity, slot);
                 var writesPersonal = tracked.IsNew
                     ? column.Property.GetValue!(entity) is not null
                     : entity.SpoIsChanged(slot)
                       || earlier?.IsChanged(slot) == true
-                      || (SubjectMoved(tracked, column) && !IsErasedColumn(entity, column.Column) && column.Property.GetValue!(entity) is not null);
+                      || (SubjectMoved(tracked, column) && !IsErasedColumn(entity, column.Column) && (unread || column.Property.GetValue!(entity) is not null));
                 if (writesPersonal)
-                    (candidates ??= []).Add((tracked, column.Property.ClrName, column.SubjectPath));
+                    (candidates ??= []).Add((tracked, column.Property.ClrName, column.SubjectPath, unread && earlier?.IsChanged(slot) != true ? column : null));
             }
         }
         if (SealingFiles is { } files)
             foreach (var (_, _, _, owner, property) in files)
                 if (property.Protection.IsPersonalData && !property.Protection.Retain)
-                    (candidates ??= []).Add((owner, property.Association.Name, property.SubjectPath));
+                    (candidates ??= []).Add((owner, property.Association.Name, property.SubjectPath, null));
+        // A file follows its row to the new person, whatever else is written.
+        if (model.HasProtectedContent)
+            foreach (var tracked in PendingSnapshot())
+                if (tracked is { Excluded: false, Forgotten: false, SkipsDatabase: false } && !(tracked.PendingDelete && (!tracked.Info.HasSoftDelete || tracked.Purge))
+                    && MovedFilesOf(tracked) is { } moved)
+                    foreach (var file in moved)
+                        if (tracked.Info.FindColumnByNumber(file.Association.ForeignKeyFieldNumbers[0]) is var column and >= 0
+                            && (IsUnread(tracked.Entity, tracked.Info.Slots(tracked.Entity)[column]) || CurrentReference(tracked, column) is not null))
+                            (candidates ??= []).Add((tracked, file.Association.Name, file.SubjectPath, null));
         if (candidates is null)
             return;
 
@@ -606,7 +616,7 @@ internal sealed partial class SpoObjectSpace
         foreach (var row in snapshot.Erased)
             erasedSet.Add((row.EntityId, row.SubjectKey));
 
-        foreach (var (owner, member, path) in candidates)
+        foreach (var (owner, member, path, unread) in candidates)
         {
             var subject = await SubjectOfAsync(async, owner, path, ct);
             if (subject is null)
@@ -615,6 +625,9 @@ internal sealed partial class SpoObjectSpace
             var keyText = BoundData.RowKeyText(subject.Value.Key);
             if (erasedSet.Contains((rootId, keyText)))
             {
+                // A value the object does not hold is moved with the row only when there is one.
+                if (unread is not null && (await ReadStoredValuesAsync(async, owner, [unread], ct))[0] is null)
+                    continue;
                 var subjectName = model.FindEntity(rootId)?.Metadata.ClrName ?? rootId.ToString("D");
                 throw new SpoSubjectErasedException(owner.Info.Metadata.ClrName, member, subjectName);
             }

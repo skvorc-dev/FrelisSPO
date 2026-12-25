@@ -136,8 +136,13 @@ internal sealed class RowScope
     {
         var scope = new RowScope(null, allCompanies: model.CompanyMode, allTenants: model.TenantMode);
         scope.model = model;
+        scope.ViewDefinition = true;
         return scope;
     }
+
+    // The definition of a view is fixed SQL that cannot name the reader's companies, so a condition over company-owned children needs a
+    // company-owned owner: the foreign key keeps both in one company, and the view is restricted by the owner's.
+    private bool ViewDefinition { get; set; }
 
     private static RowScope ForCore(SpoModel model, ISpoExecutionContext? context, QueryFilterSeam? seam, FieldGrants? grants)
     {
@@ -693,6 +698,7 @@ internal sealed class RowScope
             Rows = null,
             Where = Where(child, ScopeCollections(rows, depth + 1), filtered: false),
             Scoped = true,
+            NeedsCompanyOwner = ViewDefinition && model?.CompanyMode == true,
         };
         if (node.ChildColumn is not null)
             return scoped;

@@ -378,7 +378,10 @@ internal sealed partial class SpoObjectSpace
     private void RejoinUndeleted(Tracked tracked)
     {
         if (!(tracked.Entity.SpoHasSystemFields && tracked.Entity.SystemIsDeleted))
+        {
             JoinCollections(tracked);
+            RejoinLinkedCollections(tracked);
+        }
     }
 
     // The new objects a discarded new owner holds in its loaded aggregated associations have no life without it (D-83). A stored object
@@ -402,6 +405,15 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // Both directions, for an object that drops its own mark or leaves: what it marked, and that it was marked itself.
+    private void ForgetCascadesOf(Tracked tracked)
+    {
+        if (cascaded is null)
+            return;
+        ForgetCascadeOver(tracked);
+        UndoCascadeOf(tracked);
+    }
+
     // The marks a commit that did not finish had put on what the object owns are taken back with the object's own mark; value changes stay.
     private void UndoCascadeOf(Tracked owner)
     {
@@ -417,13 +429,17 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // An object that a cascade marked is discarded by itself: the owner's cascade is due again, so the next commit marks it again.
+    // An object that a cascade marked is discarded by itself: the owner's cascade is due again, so the next commit marks it again. What
+    // else it marked is still known, for a later discard or reload of the owner.
     private void ForgetCascadeOver(Tracked owned)
     {
         if (cascaded is null)
             return;
-        foreach (var owner in cascaded.Where(c => c.Value.Marked.Contains(owned)).Select(static c => c.Key).ToList())
-            cascaded.Remove(owner);
+        foreach (var (owner, done) in cascaded.Where(c => c.Value.Marked.Contains(owned)).ToList())
+        {
+            done.Marked.RemoveAll(marked => ReferenceEquals(marked, owned));
+            cascaded[owner] = (Cascade.None, done.Marked);
+        }
     }
 
     /// <summary>

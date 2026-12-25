@@ -207,7 +207,8 @@ internal static class FilterRenderer
             var child = CollectionConditions.ChildOf(collection, findEntity);
             if (node.AggregateField is { } field)
                 return CollectionConditions.Aggregate(info, collection, child, node.Kind, field, node.CountOperator, node.AggregateLimit, dialect);
-            var condition = node.Inner is null ? null : new Renderer(child, context, dialect, provider, null, null, findEntity, hasher).Node(node.Inner);
+            var condition = node.Inner is null ? null
+                : new Renderer(child, context, dialect, provider, null, null, findEntity, hasher) { RowFilter = RowFilter }.Node(node.Inner);
             if (node.Kind == SpoCollectionKind.All && condition is null)
                 return new SpoConstantPredicate(true);
             return CollectionConditions.Create(info, collection, child, node.Kind, condition, node.CountOperator, node.CountValue);

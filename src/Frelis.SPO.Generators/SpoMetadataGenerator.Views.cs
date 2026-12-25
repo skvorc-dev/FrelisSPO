@@ -319,7 +319,7 @@ public sealed partial class SpoMetadataGenerator
         if (model.Existing)
             sb.Append(MetadataNamespace).AppendLine(".ViewMetadata.ForExisting(");
         else
-            sb.AppendLine("new(");
+            sb.Append("new ").Append(MetadataNamespace).AppendLine(".ViewMetadata(");
         sb.Append("        new ").Append(MetadataNamespace).Append(".EntityId(new global::System.Guid(\"").Append(id.ToString("D")).AppendLine("\")),");
         sb.Append("        ").Append(Literal(model.DisplayName)).AppendLine(",");
         sb.AppendLine("        [");
@@ -370,7 +370,7 @@ public sealed partial class SpoMetadataGenerator
                     sb.Append(", ").Append(Literal(model.UnrestrictedReason));
             }
         }
-        sb.AppendLine(");");
+        sb.Append(").WithRowType(typeof(").Append(className).AppendLine("));");
         sb.AppendLine("}");
         foreach (var _ in model.Containers.Items)
             sb.AppendLine("}");

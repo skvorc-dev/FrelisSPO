@@ -245,8 +245,9 @@ public sealed class SqliteFileSafetyTests : IDisposable
             }
 
             // On 64-bit .NET 10 this measured 4,240 bytes before the two text functions and 5,552 with their cached delegates.
+            // The three byte forms of the text functions, which read past a NUL, brought it to 8,104.
             // The driver still allocates its registration objects on direct opens. Keep the original 1,260-byte margin.
-            const long budget = 5552 + (5500 - 4240);
+            const long budget = 8104 + (5500 - 4240);
             Assert.True(best < budget, $"one open allocated {best} bytes");
         }
         finally

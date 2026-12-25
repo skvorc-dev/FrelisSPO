@@ -114,6 +114,31 @@ public abstract class ExistingColumnParityTests(ProviderFixture fixture) : Confo
         Assert.Null(Assert.Single(rows.Select(x => x.MaybeStamp).Distinct().ToList()));
     }
 
+    /// <summary>A sum may need more digits than the column declares for one value; only the values are held to the declared size.</summary>
+    [ConformanceFact]
+    public void ASumOverAGroupMayBeLargerThanTheColumn()
+    {
+        var shape = Shapes(NewProvider().Name).First(s => s.Amount != "TEXT");
+        var columns = Columns(shape);
+        var declarations = string.Join(", ", columns.Select(c => $"{Quote(c.Name)} {c.Type} {(c.Optional ? "NULL" : "NOT NULL")}"));
+        Db.Execute($"""CREATE TABLE "{Table}" ("Id" integer NOT NULL PRIMARY KEY, {declarations}, "Copy" integer NOT NULL)""");
+        var tuples = Enumerable.Range(0, RowCount).Select(i => $"({i + 1}, {string.Join(", ", columns.Select(c => c.Seed(i)))}, 0)");
+        Db.Execute($"""INSERT INTO "{Table}" ("Id", {string.Join(", ", columns.Select(c => Quote(c.Name)))}, "Copy") VALUES {string.Join(", ", tuples)}""");
+        const decimal largest = 9_999_999_999.99m;
+        Db.Execute($"""UPDATE "{Table}" SET "Amount" = {(shape.Amount == "INTEGER" ? NumberLiteral((long)(largest * 100m)) : NumberLiteral(largest))}, "MaybeAmount" = NULL""");
+        using var space = Open(new SpoModelBuilder().AddModule<ExistingParityModule>().UseSchemaMode(SpoSchemaMode.CheckOnly)
+            .UseStorageFormats(new SpoStorageFormats { Decimal = shape.Amount == "INTEGER" ? SpoDecimalFormat.ScaledInteger : SpoDecimalFormat.Text })
+            .Build(NewProvider()));
+        var rows = space.Query<ExistingParityRow>();
+
+        var total = Assert.Single(rows.GroupBy(x => x.Copy)
+            .Select(g => new { Sum = g.Sum(x => x.Amount), None = g.Sum(x => x.MaybeAmount), Mean = g.Average(x => x.Amount), Most = g.Max(x => x.Amount) }).ToList());
+
+        Assert.Equal((RowCount * largest, 0m, largest, largest), (total.Sum, total.None ?? 0m, total.Mean, total.Most));
+        Assert.Equal(RowCount * largest, rows.Sum(x => x.Amount));
+        Assert.Single(rows.GroupBy(x => x.Copy).Where(g => g.Sum(x => x.Amount) > largest).Select(g => g.Key).ToList());
+    }
+
     private static string[] UnconstrainedTypes(string provider) => provider == "PostgreSQL" ? ["numeric"] : [];
 
     /// <summary>Uses the physical unconstrained numeric form without imposing a model scale.</summary>
@@ -189,7 +214,7 @@ public abstract class ExistingColumnParityTests(ProviderFixture fixture) : Confo
             Db.Execute($"CREATE INDEX {Quote("ix_ExistingParityReference_" + column)} ON {Quote("ExistingParityReference")} ({Quote(column)})");
         Db.Execute($"""
             INSERT INTO "ExistingParityReference" ("Id", "GuidTarget", "TextTarget", "IntTarget")
-            VALUES (1, {guidSql}, {TextLiteral(text)}, {number})
+            VALUES (1, {guidSql}, {TextLiteral(text)}, {NumberLiteral(number)})
             """);
         var model = new SpoModelBuilder().AddModule<ExistingParityKeyModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
         using (var space = Open(model))

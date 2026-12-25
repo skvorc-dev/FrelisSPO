@@ -90,6 +90,7 @@ internal sealed partial class SpoObjectSpace
                 if (row is null || (info.HasSoftDelete && row[info.IsDeletedColumn] is true))
                     return null;
                 var locked = TrackLoaded(info, Materialize(info, row, deferLoaded: true), key);
+                await RecordLockedReadAsync(async, info, locked, ct);
                 if (Fills(info))
                     await FillAtLoadAsync(async, [locked], ct); // D-180: on the transaction that holds the lock
                 return (T)locked;
@@ -109,6 +110,7 @@ internal sealed partial class SpoObjectSpace
                     return null;
                 }
                 RefreshFromRow(tracked, row);
+                await RecordLockedReadAsync(async, info, entity, ct);
                 return (T)entity;
             }
 
@@ -140,6 +142,12 @@ internal sealed partial class SpoObjectSpace
             Leave(nested);
         }
     }
+
+    // A row read by key is a read of its class for the trail, whichever method asks for it.
+    private ValueTask RecordLockedReadAsync(bool async, EntityInfo info, SPOLiteObject entity, CancellationToken ct) =>
+        AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf(info, entity) is { } keyText
+            ? RecordReadAuditAsync(async, info, "get-by-key", null, 1, [keyText], ct)
+            : ValueTask.CompletedTask;
 
     /// <summary>
     /// <c>[SpoHook(SpoHookSide.Server, Lock = …)]</c> (D-86, card P1.F7.4): inside the commit's transaction and before any server hook

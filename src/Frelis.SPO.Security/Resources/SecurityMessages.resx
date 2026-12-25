@@ -178,6 +178,19 @@
   <data name="RuleFieldUnknown" xml:space="preserve">
     <value>The class '{0}' has no field '{1}' for a rule or a protection.</value>
   </data>
+  <data name="RuleViewUnknown" xml:space="preserve">
+    <value>The role '{0}' grants '{1}' as a view, but the model has no view of that class.</value>
+  </data>
+  <data name="RuleViewUndeclared" xml:space="preserve">
+    <value>The role '{0}' grants the existing view '{1}', which declares no rule of its own. Mark it [SpoViewFilter] or [SpoViewUnrestricted] to grant it.</value>
+  </data>
+  <data name="RuleViewCriteriaUnused" xml:space="preserve">
+    <value>The role '{0}' gives criteria for the view '{1}', which is marked [SpoViewUnrestricted]: they would not be applied.</value>
+  </data>
+  <data name="RuleViewRejected" xml:space="preserve">
+    <value>A rule on a view cannot be saved in this form (SPO1650): a view is granted for reading only and takes no member grants; a [SpoViewUnrestricted] view is granted only by a role in code; an existing view needs [SpoViewFilter] to be granted by data.</value>
+    <comment>Error codes: SPO1650</comment>
+  </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">
     <value>A field is selected as a plain property of the class, for example e =&gt; e.Salary.</value>
   </data>

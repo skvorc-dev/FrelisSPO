@@ -64,6 +64,37 @@ public abstract class CollectionPendingTests(ProviderFixture fixture) : Conforma
     // ---- A collection that is not loaded ----
 
     [ConformanceFact]
+    public void ALoadedCollectionKeepsAnObjectMarkedByDeleteAndALoadLeavesItOut()
+    {
+        var data = Seed();
+        using var space = Open();
+        var ann = space.GetObjectByKey<RqCustomer>(data.Ann)!;
+        Assert.Equal([1, 2], Numbers(ann.Orders));
+
+        space.Delete(ann.Orders.Single(o => o.Number == 1));
+
+        Assert.Equal([1, 2], Numbers(ann.Orders));
+        space.Load(ann, c => c.Orders);
+        Assert.Equal([2], Numbers(ann.Orders));
+    }
+
+    [ConformanceFact]
+    public void AReferenceToANewObjectThatIsDeletedStaysAndTheCommitRefusesIt()
+    {
+        var data = Seed();
+        using var space = Open();
+        var order = space.Query<RqOrder>().Single(o => o.Number == 1);
+        var created = space.CreateObject<RqCustomer>();
+        created.Name = "Cid";
+        order.Customer = created;
+
+        space.Delete(created);
+
+        Assert.Same(created, order.Customer);
+        Assert.ThrowsAny<Exception>(() => space.CommitChanges());
+    }
+
+    [ConformanceFact]
     public void AddAndRemoveOnACollectionThatIsNotLoadedRunNoStatementAndTheLoadMergesThem()
     {
         var data = Seed();

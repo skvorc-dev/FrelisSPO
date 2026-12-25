@@ -178,6 +178,19 @@
   <data name="RuleFieldUnknown" xml:space="preserve">
     <value>Die Klasse '{0}' hat kein Feld '{1}' für eine Regel oder einen Schutz.</value>
   </data>
+  <data name="RuleViewUnknown" xml:space="preserve">
+    <value>Die Rolle '{0}' berechtigt '{1}' als Sicht, aber das Modell hat keine Sicht dieser Klasse.</value>
+  </data>
+  <data name="RuleViewUndeclared" xml:space="preserve">
+    <value>Die Rolle '{0}' berechtigt die vorhandene Sicht '{1}', die keine eigene Regel deklariert. Markieren Sie sie mit [SpoViewFilter] oder [SpoViewUnrestricted], um sie zu berechtigen.</value>
+  </data>
+  <data name="RuleViewCriteriaUnused" xml:space="preserve">
+    <value>Die Rolle '{0}' gibt Kriterien für die Sicht '{1}' an, die mit [SpoViewUnrestricted] markiert ist: Sie würden nicht angewendet.</value>
+  </data>
+  <data name="RuleViewRejected" xml:space="preserve">
+    <value>Eine Regel für eine Sicht kann so nicht gespeichert werden (SPO1650): Eine Sicht wird nur zum Lesen berechtigt und hat keine Mitgliedsberechtigungen; eine [SpoViewUnrestricted]-Sicht berechtigt nur eine Rolle im Code; eine vorhandene Sicht braucht [SpoViewFilter], um per Daten berechtigt zu werden.</value>
+    <comment>Error codes: SPO1650</comment>
+  </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">
     <value>Ein Feld wird als einfache Eigenschaft der Klasse gewählt, zum Beispiel e =&gt; e.Salary.</value>
   </data>

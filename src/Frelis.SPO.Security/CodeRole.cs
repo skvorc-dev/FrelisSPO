@@ -3,8 +3,8 @@ using System.Text;
 
 namespace Frelis.SPO.Security;
 
-/// <summary>An access rule defined in code: a class, what it grants and the criteria in their stored JSON form, or null for every row.</summary>
-internal sealed record CodeAccessRule(Type EntityType, SpoOperations Operations, string? Criteria);
+/// <summary>An access rule defined in code: a class or view, what it grants and the criteria in their stored JSON form, or null for every row.</summary>
+internal sealed record CodeAccessRule(Type EntityType, SpoOperations Operations, string? Criteria, bool IsView = false);
 
 /// <summary>A member grant defined in code: read or write on one field of a class.</summary>
 internal sealed record CodeFieldGrant(Type EntityType, string FieldName, SpoOperations Access);

@@ -67,6 +67,12 @@ internal static class AuditValueProtector
         }
     }
 
+    /// <summary>The key a ciphertext of <see cref="EncryptText"/> was written with.</summary>
+    internal static Guid KeyIdOf(string ciphertextBase64) =>
+        CipherHeader.TryReadKeyId(Convert.FromBase64String(ciphertextBase64), out var keyId)
+            ? keyId
+            : throw new CryptographicException("Audit value ciphertext has no key id.");
+
     /// <summary>
     /// Decrypts a Base64 ciphertext produced by <see cref="EncryptText"/> using <paramref name="key"/> and <paramref name="boundData"/>.
     /// </summary>

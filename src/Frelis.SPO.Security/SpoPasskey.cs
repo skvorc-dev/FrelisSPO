@@ -28,6 +28,35 @@ internal sealed partial class SpoPasskey : SPOBaseObject
     [SpoField(6)]
     public long SignatureCounter { get => field; set => SetPropertyValue(nameof(SignatureCounter), ref field, value); }
 
+    protected override void OnDeleting(SpoDeletingContext delete)
+    {
+        if (!SecurityDataRules.Admits(delete, this) || !SecurityDataRules.OnDeleting(delete, this))
+            return;
+        delete.Space.Load(this, passkey => passkey.User);
+        if (User is { } user)
+        {
+            PrimaryFactors.CheckRemoval(delete, user, async: false).GetAwaiter().GetResult();
+            SecurityVersions.TouchUser(delete.Space, user);
+            if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+                delete.Space.Audit.StageSecurityEvent(SpoAuditKind.PasskeyRemoved, this, user);
+        }
+    }
+
+    protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
+    {
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false)
+            || !await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false))
+            return;
+        await delete.Space.LoadAsync(this, passkey => passkey.User, delete.CancellationToken).ConfigureAwait(false);
+        if (User is { } user)
+        {
+            await PrimaryFactors.CheckRemoval(delete, user, async: true).ConfigureAwait(false);
+            SecurityVersions.TouchUser(delete.Space, user);
+            if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+                delete.Space.Audit.StageSecurityEvent(SpoAuditKind.PasskeyRemoved, this, user);
+        }
+    }
+
     // The typed event goes in the transaction of the registration it records: a failed event write rolls the credential back.
     protected override void OnSavingServer(SpoSavingContext save) => Stage(save);
 

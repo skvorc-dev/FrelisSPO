@@ -17,6 +17,9 @@ internal sealed partial class SpoObjectSpace
     // The links added and removed since the last commit or rollback.
     private LinkChangeSet? linkChanges;
 
+    // The many-to-many collections that were loaded while an object of the other class was marked for delete: such a load leaves it out.
+    private HashSet<(SPOLiteObject Owner, string Association)>? loadedWithout;
+
     private LinkEnd? LinkOf(SPOLiteObject owner, string propertyName) =>
         model.FindEntity(owner.GetType()) is { } info && info.Metadata.Associations.FirstOrDefault(a => a.Name == propertyName) is { } association
             ? model.FindLink(info, association)
@@ -142,6 +145,9 @@ internal sealed partial class SpoObjectSpace
 
         foreach (var owner in owners)
             association.SetValue(owner, byOwner.GetValueOrDefault(ownerInfo.KeyOf(owner).ValueAt(0)));
+        if (readOnlyRows is null && PendingDeletesOf(target) > 0)
+            foreach (var owner in owners)
+                (loadedWithout ??= []).Add(((SPOLiteObject)owner, association.AssociationName));
         return items;
 
         void Place(object ownerKey, object item)
@@ -331,6 +337,44 @@ internal sealed partial class SpoObjectSpace
             foreach (var tracked in map.Values.ToList())
                 if (association.TargetClrType.IsInstanceOfType(tracked.Entity))
                     Tell(tracked.Entity.SpoFindCollectionCore(association.AssociationName), gone.Entity, joined: false, failures);
+        }
+    }
+
+    // An object is not marked for delete any more: the collections of the other end that were loaded meanwhile list it again. One that
+    // memory knows to be linked (the object's own collection or a pending link says so) gets it at once; any other is unloaded, so the
+    // next read asks the database, with the pending links applied as always.
+    private void RejoinLinkedCollections(Tracked back)
+    {
+        if (loadedWithout is null)
+            return;
+        foreach (var association in back.Info.Metadata.Associations)
+        {
+            if (model.FindLink(back.Info, association) is not { } end)
+                continue;
+            var name = association.AssociationName;
+            foreach (var entry in loadedWithout.Where(e => e.Association == name && association.TargetClrType.IsInstanceOfType(e.Owner)).ToList())
+            {
+                var owner = entry.Owner;
+                if (!ReferenceEquals(owner.SpoOwner, this) || owner.SpoFindCollectionCore(name) is not { IsLoaded: true } theirs || Lists(theirs, back.Entity))
+                    continue;
+                var ownerIsFirst = end.OwnerColumn != end.Link.FirstColumn;
+                if (linkChanges?.PendingChange(end.Link, ownerIsFirst ? owner : back.Entity, ownerIsFirst ? back.Entity : owner) is true
+                    || (back.Entity.SpoFindCollectionCore(name) is { IsLoaded: true } own && Lists(own, owner)))
+                {
+                    theirs.SpoItemJoined(back.Entity);
+                    continue;
+                }
+                loadedWithout.Remove(entry);
+                theirs.SpoMarkLoaded(false);
+            }
+        }
+
+        static bool Lists(SpoCollection collection, SPOLiteObject item)
+        {
+            foreach (var listed in (IEnumerable)collection)
+                if (ReferenceEquals(listed, item))
+                    return true;
+            return false;
         }
     }
 

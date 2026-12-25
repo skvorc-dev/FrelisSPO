@@ -24,4 +24,10 @@ public enum SpoRuleProblemKind
     /// for the role's users (SPO1649) until it is changed.
     /// </summary>
     CriteriaReferencePath = 5,
+
+    /// <summary>
+    /// An access rule or a member grant asks for something a view does not allow: anything but reading it, a member grant, a
+    /// <c>[SpoViewUnrestricted]</c> view outside a role of the code, or an existing view that declares no rule of its own.
+    /// </summary>
+    ViewRuleNotAllowed = 6,
 }

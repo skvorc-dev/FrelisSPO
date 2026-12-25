@@ -11,3 +11,5 @@ public sealed class NestedObjectSpaceTests(SqlServerFixture fixture) : Conforman
 public sealed class NestedWiringTests(SqlServerFixture fixture) : Conformance.NestedWiringTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class NonPersistentObjectTests(SqlServerFixture fixture) : Conformance.NonPersistentObjectTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class NonPersistentSpaceTests(SqlServerFixture fixture) : Conformance.NonPersistentSpaceTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class ObjectSpaceModelTests(SqlServerFixture fixture) : Conformance.ObjectSpaceModelTests(fixture), IClassFixture<SqlServerFixture>;

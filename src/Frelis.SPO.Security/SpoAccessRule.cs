@@ -39,6 +39,7 @@ internal partial class SpoAccessRule : SPOBaseObject
             save.Space.Load(this, e => e.Role);
         RuleRows.CheckOwner(save, Role);
         RuleRows.CheckCriteria(save, EntityId, Criteria);
+        RuleRows.CheckView(save, EntityId, Operations);
         SecurityVersions.Raise(save.Space, save.ExecutionContext);
     }
 
@@ -54,6 +55,7 @@ internal partial class SpoAccessRule : SPOBaseObject
             await save.Space.LoadAsync(this, e => e.Role, save.CancellationToken).ConfigureAwait(false);
         RuleRows.CheckOwner(save, Role);
         RuleRows.CheckCriteria(save, EntityId, Criteria);
+        RuleRows.CheckView(save, EntityId, Operations);
         await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
     }
 

@@ -14,6 +14,17 @@ internal static class RuleRows
             save.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
     }
 
+    // A view can be granted for reading only, and a stored rule may not name one that only the code may grant (SPO1650). The seeder writes what
+    // the code grants, which SpoSecurity.Create has checked. A remote client's model has no views: its server runs the hook again.
+    internal static void CheckView(SpoSavingContext save, Guid entityId, int? operations)
+    {
+        if (SeedMarker.IsSeeding(save.Space) || save.Space is not SpoObjectSpace space || space.Model.FindEntity(entityId) is not { IsView: true } view)
+            return;
+        var declared = view.ViewUnrestrictedReason is not null || view.Metadata.GlobalFilters.Count > 0;
+        if (operations != (int)SpoOperations.Read || view.ViewUnrestrictedReason is not null || (view.ViewSourceEntities is not { Count: > 0 } && !declared))
+            save.Reject(SpoSecurityException.RuleViewNotAllowed, SecurityMessages.RuleViewRejected, nameof(SpoAccessRule.EntityId));
+    }
+
     // A rule that reads through a reference would make its class unreadable for the role's users, so it is not stored (SPO1649).
     internal static void CheckCriteria(SpoSavingContext save, Guid entityId, string? criteria)
     {
