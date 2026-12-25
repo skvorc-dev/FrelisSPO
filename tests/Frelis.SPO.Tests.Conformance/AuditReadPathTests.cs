@@ -55,6 +55,17 @@ public abstract class AuditReadPathTests(ProviderFixture fixture) : ConformanceT
             Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" = 'get-by-key'"));
         }
 
+        // A row read by key inside a block, with or without a lock, is a read like any other: for a fresh object and for a tracked one.
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
+        {
+            await space.ExecuteInTransactionAsync(async _ =>
+            {
+                Assert.NotNull(await space.GetForUpdateAsync<AuditPatient>(p1Id, SpoLockMode.None));
+                Assert.NotNull(await space.GetForUpdateAsync<AuditPatient>(p1Id, SpoLockMode.None));
+            });
+        }
+        Assert.Equal(3L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" = 'get-by-key'"));
+
         // 2. Streaming writes a zero-row start before the query and an end with final count = 2.
         using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = ctx }))
         {

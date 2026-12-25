@@ -164,6 +164,24 @@ public abstract partial class ReferencePathTests(ProviderFixture fixture) : Conf
         Assert.Equal([2], Ids(orders.Where(o => o.Customer!.Country!.Id == 2)));
     }
 
+    // The compiled selection is kept by its shape: two paths of the same length and type are two shapes.
+    [ConformanceFact]
+    public void SelectionsOverDifferentPathsOfTheSameTypeReadTheirOwnFields()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var order = space.Query<RpOrder>().Where(o => o.Id == 2);
+        for (var round = 0; round < 2; round++)
+        {
+            Assert.Equal(["de"], order.Select(o => o.Customer!.Country!.Name).ToList());
+            Assert.Equal(["north"], order.Select(o => o.Customer!.Country!.Region!.Name).ToList());
+            Assert.Equal(["europe"], space.Query<RpCountry>().Where(c => c.Id == 2).Select(c => c.Region!.Parent!.Name).ToList());
+            Assert.Equal("de", order.Select(o => new { N = o.Customer!.Country!.Name }).ToList().Single().N);
+            Assert.Equal("north", order.Select(o => new { N = o.Customer!.Country!.Region!.Name }).ToList().Single().N);
+        }
+    }
+
     [ConformanceFact]
     public void AMissingReferenceReadsItsFieldsAsNullAndNotEqualKeepsTheRow()
     {

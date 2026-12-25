@@ -93,7 +93,7 @@ public sealed class SubjectExportJsonWriterTests
         var small = BuildManyRows(1_000);
         var large = BuildManyRows(10_000);
 
-        // Until the runtime has optimized the code, a vectorized search can box its values on some processors. That ends by itself; an
+        // Until the runtime has optimized the code, writing a text can allocate on some processors. That ends by itself; an
         // allocation of the writer for each row would not.
         var (allocSmall, allocLarge) = (0L, 0L);
         for (var attempt = 0; attempt < 50; attempt++)

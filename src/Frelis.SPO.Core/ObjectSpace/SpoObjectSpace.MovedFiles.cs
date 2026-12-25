@@ -206,6 +206,8 @@ internal sealed partial class SpoObjectSpace
         foreach (var (store, old, next, entity) in moved)
         {
             (work.MovedLocators ??= [])[old] = next;
+            if (block is { } running)
+                (running.Layers[^1].MovedLocators ??= []).Add(old);
             if (!store.IsDatabase)
                 (removed ??= []).Add((store, old, entity));
         }

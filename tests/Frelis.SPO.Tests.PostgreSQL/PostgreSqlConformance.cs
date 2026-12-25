@@ -327,6 +327,8 @@ public sealed class DeclaredDefaultCheckTests(PostgreSqlFixture fixture) : Confo
 
 public sealed class ViewHierarchySourceTests(PostgreSqlFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<PostgreSqlFixture>;
 
+public sealed class HiddenRowTests(PostgreSqlFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<PostgreSqlFixture>;
+
 public sealed class ViewChildScopeTests(PostgreSqlFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<PostgreSqlFixture>;
 
 public sealed class MigrationDataTests(PostgreSqlFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<PostgreSqlFixture>;

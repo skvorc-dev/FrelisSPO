@@ -718,4 +718,37 @@ public abstract class ProtectedFieldTests(ProviderFixture fixture) : Conformance
         // The company key (under the root), the key of the person and the privacy key under it.
         Assert.Equal(3, KeyRows(model));
     }
+
+    [ConformanceFact]
+    public void AKeyMadeInATransactionTheApplicationRolledBackIsNotUsedByLaterSaves()
+    {
+        SpoModel Build() => new SpoModelBuilder().AddModule<PfModule>().UseTenantKeys(new FixedRoot()).Build(NewProvider());
+        var model = Build();
+        Db.OpenObjectSpace(model).Dispose();
+        using (var app = Db.OpenApplicationConnection())
+        {
+            app.Begin();
+            using (var space = app.OpenObjectSpace(model, true, SpoExecutionContext.Empty))
+            {
+                var first = space.CreateObject<PfEmployee>();
+                first.Secret = "in the application's transaction";
+                space.CommitChanges();
+                first.Other = "a second commit finds the key of the first";
+                space.CommitChanges();
+            }
+            app.Rollback();
+        }
+
+        Guid id;
+        using (var space = Db.OpenObjectSpace(model))
+        {
+            var employee = space.CreateObject<PfEmployee>();
+            employee.Secret = "kept";
+            space.CommitChanges();
+            id = employee.Id;
+        }
+
+        using var other = Db.OpenObjectSpace(Build()); // another instance, with no key in its cache
+        Assert.Equal("kept", other.GetObjectByKey<PfEmployee>(id)!.Secret);
+    }
 }

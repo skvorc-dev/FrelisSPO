@@ -269,7 +269,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
     }
 
     [ConformanceFact]
-    public async Task PasswordLockoutAndAdministratorLockAlsoApplyToPasskeys()
+    public async Task APasskeySignsInDuringAPasswordLockoutButNotUnderAnAdministratorLock()
     {
         var clock = new Clock();
         using var setup = Create(clock);
@@ -279,11 +279,18 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
 
         for (var index = 0; index < 5; index++)
             Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, UserName, "wrong")).Status);
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
-        Assert.Equal(SpoSignInStatus.Failed, (await AssertAsync(setup, authenticator)).Status);
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
+        var during = await AssertAsync(setup, authenticator);
+        Assert.Equal(id, during.Context?.UserKey);
+        // The success lifts nothing, and the session it made can register another passkey.
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
+        await using (var read = setup.Open())
+            Assert.Equal(5, read.Query<SpoUserState>().Single().FailedAttempts);
+        using var second = new SoftwareAuthenticator();
+        var request = await setup.Security.BeginPasskeyRegistrationAsync(during.Context!);
+        Assert.True((await setup.Security.CompletePasskeyRegistrationAsync(null, request.Pending, second.Register(request, Origin))).Registered);
         clock.Advance(TimeSpan.FromMinutes(15));
-        Assert.Equal(id, (await AssertAsync(setup, authenticator)).Context?.UserKey);
+        Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
 
         await using var manage = setup.Open();
         var user = Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(id));
@@ -313,8 +320,63 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
             Assert.Equal(SpoSignInStatus.Failed, rejected.Status);
         }
         await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.BeginPasskeySecondFactorAsync(null, password.Pending!));
-        Assert.Equal(SpoSignInStatus.LockedOut, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
+        Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.SignInWithPasswordAsync(null, UserName, Password)).Status);
+        Assert.Equal(SpoSignInStatus.Succeeded, (await AssertAsync(setup, authenticator)).Status);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemovedPasskeysNoLongerSignInAndTheUserGetsANewStamp(bool async)
+    {
+        using var setup = Create(new Clock());
+        using var authenticator = new SoftwareAuthenticator();
+        var id = await AddUser(setup);
+        var (context, _) = await RegisterAsync(setup, authenticator);
+        Assert.Equal(SpoSignInStatus.Succeeded, (await AssertAsync(setup, authenticator)).Status);
+
+        await using (var manage = setup.Open())
+        {
+            var user = Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(id));
+            if (async)
+            {
+                await setup.Users.RemovePasskeysAsync(manage, user);
+                await manage.CommitChangesAsync();
+            }
+            else
+            {
+                setup.Users.RemovePasskeys(manage, user);
+                manage.CommitChanges();
+            }
+        }
+
         Assert.Equal(SpoSignInStatus.Failed, (await AssertAsync(setup, authenticator)).Status);
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.CreateContextAsync(null, id, context.SecurityStamp!.Value));
+        await using var read = setup.Open();
+        Assert.Empty(read.Query<SpoPasskey>().ToList());
+    }
+
+    [ConformanceFact]
+    public async Task AUserWithPasskeysOnlyNeedsAPasswordBeforeTheyAreRemoved()
+    {
+        using var setup = Create(new Clock(), removePassword: true);
+        using var authenticator = new SoftwareAuthenticator();
+        var id = await AddUser(setup);
+        await RegisterAsync(setup, authenticator);
+        await using var manage = setup.Open();
+        var user = Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(id));
+
+        var error = await Record.ExceptionAsync(async () =>
+        {
+            await setup.Users.RemovePasskeysAsync(manage, user);
+            await manage.CommitChangesAsync();
+        });
+        Assert.Equal(SpoSecurityException.PrimaryFactorRequired, Assert.Single(Assert.IsType<SpoCommitRejectedException>(error).Rejections).Code);
+        manage.Rollback();
+        await setup.Users.SetPasswordAsync(manage, user, "another strong password 7!");
+        await setup.Users.RemovePasskeysAsync(manage, user);
+        await manage.CommitChangesAsync();
+        Assert.Empty(manage.Query<SpoPasskey>().ToList());
     }
 
     [ConformanceFact]

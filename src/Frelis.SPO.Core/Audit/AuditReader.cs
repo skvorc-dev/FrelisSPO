@@ -520,7 +520,8 @@ internal static class AuditReader
         {
             var only = val.StoredOldValue is null ? newId : oldId;
             var (oldP, newP, erased) = await OpenUnderAsync(only, val.StoredOldValue, val.StoredNewValue).ConfigureAwait(false);
-            return (oldP, newP, erased || notRecorded, erased);
+            // A side that was empty when the entry was written is empty, not erased.
+            return (oldP, newP, (erased && val.StoredOldValue is not null) || notRecorded, erased && val.StoredNewValue is not null);
         }
         var (oldPlain, _, oldErased) = await OpenUnderAsync(oldId, val.StoredOldValue, null).ConfigureAwait(false);
         var (_, newPlain, newErased) = await OpenUnderAsync(newId, null, val.StoredNewValue).ConfigureAwait(false);

@@ -38,6 +38,7 @@ internal sealed class KeyChain : IDisposable
     private readonly KeyCache cache;
     private readonly TimeSpan cacheTime;
     private readonly KeyChain? shared; // of a chain made by Isolated: the model's
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<KeyChain, KeyCache> isolated = []; // the chains Isolated made that are still used
 
     /// <summary>The default time a key stays cached.</summary>
     public static readonly TimeSpan DefaultCacheTime = TimeSpan.FromMinutes(5);
@@ -70,9 +71,14 @@ internal sealed class KeyChain : IDisposable
     /// <summary>
     /// A chain over the same tables with a cache of its own, for an ObjectSpace in the application's own transaction: a key it makes or reads
     /// there, and the version it sees, may be rolled back by the application after every commit of the ObjectSpace, so no other ObjectSpace may
-    /// learn of them from a cache. They find what was committed in the tables. Dropping a tenant's keys here drops the shared ones too.
+    /// learn of them from a cache. They find what was committed in the tables. Dropping a tenant's keys in one of these chains drops them in all.
     /// </summary>
-    public KeyChain Isolated() => new(this);
+    public KeyChain Isolated()
+    {
+        var chain = new KeyChain(this);
+        isolated.Add(chain, chain.cache);
+        return chain;
+    }
 
     /// <summary>True when the roots are kept in the database as they are, which the application is warned about at every start.</summary>
     public bool StoresUnwrappedRoots => provider is SpoTenantKeys.DatabaseTenantKeyProvider { ServerKey: null };
@@ -566,8 +572,10 @@ internal sealed class KeyChain : IDisposable
 
     private void Forget(Guid tenantId)
     {
-        cache.Clear(tenantId);
-        shared?.Forget(tenantId);
+        var all = shared ?? this;
+        all.cache.Clear(tenantId);
+        foreach (var (_, own) in all.isolated)
+            own.Clear(tenantId);
     }
 
     public void Dispose() => cache.Dispose();

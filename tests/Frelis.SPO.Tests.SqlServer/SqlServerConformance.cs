@@ -302,6 +302,8 @@ public sealed class DeclaredDefaultCheckTests(SqlServerFixture fixture) : Confor
 
 public sealed class ViewHierarchySourceTests(SqlServerFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<SqlServerFixture>;
 
+public sealed class HiddenRowTests(SqlServerFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<SqlServerFixture>;
+
 public sealed class ViewChildScopeTests(SqlServerFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<SqlServerFixture>;
 
 public sealed class MigrationDataTests(SqlServerFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<SqlServerFixture>;
