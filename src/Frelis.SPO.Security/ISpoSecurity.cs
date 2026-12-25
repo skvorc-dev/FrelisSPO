@@ -8,8 +8,9 @@ namespace Frelis.SPO.Security;
 /// application supplies who the user is and calls <see cref="CreateContext(SpoExternalIdentity)"/>; with built-in users it calls <see cref="CreateContextAsync"/>,
 /// the server trust boundary for a host that validated a token itself. Each is the wrong call for the other mode and then throws
 /// <see cref="SpoSecurityException"/> (SPO1299).</para>
-/// <para>Built-in context creation checks administrator locks and temporary sign-in lockout. Password and host-verified external sign-in
-/// return a sealed context or a continuation for the required next step.</para>
+/// <para>Built-in context creation refuses an administrator's lock, an inactive user and a stale stamp; the temporary lockout after failed
+/// passwords blocks new password sign-ins only. Password and host-verified external sign-in return a sealed context or a continuation for
+/// the required next step.</para>
 /// </remarks>
 public interface ISpoSecurity
 {
@@ -26,6 +27,9 @@ public interface ISpoSecurity
     /// <param name="activeCompanyIds">The companies whose rows reads see, or null for the current company only.</param>
     /// <returns>The sealed context for the validated scope.</returns>
     /// <exception cref="SpoSecurityException">The identity is invalid (SPO1296), a company is not allowed (SPO1297), or the model uses built-in users (SPO1299).</exception>
+    /// <remarks>A decorator of this interface must forward this overload to the inner service. The default implementation calls
+    /// <see cref="CreateContext(SpoExternalIdentity)"/> and then selects the companies, which makes a new context without the
+    /// application items of <see cref="SpoSecurityOptions.UseContextItems"/>.</remarks>
     SpoSecurityContext CreateContext(SpoExternalIdentity identity, Guid? companyId, IEnumerable<Guid>? activeCompanyIds = null) =>
         CreateContext(identity).WithInitialCompanies(companyId, activeCompanyIds);
 

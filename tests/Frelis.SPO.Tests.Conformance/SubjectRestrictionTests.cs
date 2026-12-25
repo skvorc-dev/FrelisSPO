@@ -93,6 +93,36 @@ public sealed partial class RestrHookTrigger : SPOBaseObject
     }
 }
 
+[SpoEntity("f174b001-0000-0000-0000-000000000006")]
+[SpoDataSubject]
+[SpoCompanyOwned]
+public sealed partial class RestrAgent : SPOBaseObject
+{
+    [SpoField(1)]
+    [SpoGdpr(Purpose = "restr.contact", Retention = "P1Y", LegalBasis = SpoLegalBasis.Consent)]
+    public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+}
+
+/// <summary>A row on the path of two data-subject classes.</summary>
+[SpoEntity("f174b001-0000-0000-0000-000000000007")]
+[SpoCompanyOwned]
+public sealed partial class RestrDeal : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RestrPerson-Deals")]
+    public partial RestrPerson? Person { get; set; }
+
+    [SpoField(2), SpoAssociation("RestrAgent-Deals")]
+    public partial RestrAgent? Agent { get; set; }
+
+    [SpoField(3)]
+    [SpoGdpr(Purpose = "restr.shipping", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract, SubjectVia = nameof(Person))]
+    public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+
+    [SpoField(4)]
+    [SpoGdpr(Purpose = "restr.shipping", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract, SubjectVia = nameof(Agent))]
+    public string? AgentNote { get => field; set => SetPropertyValue(nameof(AgentNote), ref field, value); }
+}
+
 public sealed class SubjectRestrictionModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -102,6 +132,8 @@ public sealed class SubjectRestrictionModule : ISpoModule
         RestrOrder.SpoMetadata,
         RestrOrderLine.SpoMetadata,
         RestrHookTrigger.SpoMetadata,
+        RestrAgent.SpoMetadata,
+        RestrDeal.SpoMetadata,
     ];
 }
 
@@ -352,6 +384,41 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
             Assert.Equal("Alice v2", alice!.Name);
             Assert.Equal(1, await space.Query<RestrOrder>().CountAsync());
             Assert.Equal(1, await space.Query<RestrOrderLine>().CountAsync());
+        }
+    }
+
+    [ConformanceFact]
+    public async Task TheReportedSubjectIsTheOneWhoseSetHoldsTheRow()
+    {
+        using var factory = CreateFactory(new FixedClock(new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero)));
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var options = UserOptions(tenant, company);
+        Guid personId, agentId, personDeal, agentDeal;
+        using (var space = factory.CreateObjectSpace(options))
+        {
+            var person = space.CreateObject<RestrPerson>();
+            var agent = space.CreateObject<RestrAgent>();
+            var first = space.CreateObject<RestrDeal>();
+            first.Person = person;
+            var second = space.CreateObject<RestrDeal>();
+            second.Agent = agent;
+            await space.CommitChangesAsync();
+            (personId, agentId, personDeal, agentDeal) = (person.Id, agent.Id, first.Id, second.Id);
+        }
+        using (var sys = factory.CreateSystemObjectSpace("restrict", SpoTenantScope.ForTenant(tenant)))
+        {
+            Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(personId), "disputed"));
+            Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrAgent>(new SpoKeyValue(agentId), "disputed"));
+        }
+
+        foreach (var (deal, subject) in new[] { (personDeal, typeof(RestrPerson).FullName), (agentDeal, typeof(RestrAgent).FullName) })
+        {
+            using var space = factory.CreateObjectSpace(options);
+            // A delete is checked against the stored row; an update is already checked in memory, per subject.
+            space.Delete((await space.GetObjectByKeyAsync<RestrDeal>(new SpoKeyValue(deal)))!);
+            var error = await Assert.ThrowsAsync<SpoSubjectRestrictedException>(async () => await space.CommitChangesAsync());
+            Assert.Equal(subject, error.SubjectEntity);
         }
     }
 

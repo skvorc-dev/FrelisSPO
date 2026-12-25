@@ -19,6 +19,9 @@ internal sealed record TenantKeyRow(int Form, byte[]? Root, long Version);
 /// <remarks>Every statement names the tenant and every value is a parameter. Nothing here caches.</remarks>
 internal sealed class TenantKeyStore(SchemaTable table, TimeProvider clock)
 {
+    /// <summary>The table.</summary>
+    public SchemaTable Table => table;
+
     /// <summary>The row of a tenant; null when it has none.</summary>
     public async ValueTask<TenantKeyRow?> ReadAsync(bool async, ISpoConnection connection, Guid tenantId, CancellationToken cancellationToken)
     {

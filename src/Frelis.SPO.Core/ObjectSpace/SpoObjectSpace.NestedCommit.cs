@@ -10,7 +10,8 @@ namespace Frelis.SPO.Core.ObjectSpace;
 // checked, and then the changes are merged into the parent's instances. No statement runs here; only the root writes.
 internal sealed partial class SpoObjectSpace
 {
-    // What one commit of a child brings to its parent: the child's records that are new, changed (a restore among them) and marked for delete.
+    // What one commit of a child brings to its parent: the child's records that are new, changed (a restore or a chosen company among them) and
+    // marked for delete.
     // Links are the many-to-many changes of the child (card P1.F5b.7): pairs of the child's instances, in the order they were made.
     private sealed record NestedChanges(List<NestedTracked> Inserted, List<NestedTracked> Updated, List<NestedTracked> Deleted, List<LinkChangeSet.Change> Links);
 
@@ -126,7 +127,7 @@ internal sealed partial class SpoObjectSpace
                 continue;
             if (tracked.PendingDelete)
                 changes.Deleted.Add((NestedTracked)tracked);
-            else if (tracked.PendingRestore || tracked.Entity.SpoHasChanges)
+            else if (tracked.PendingRestore || tracked.Entity.SpoHasChanges || tracked is NestedTracked { PendingCompany: not null })
                 changes.Updated.Add((NestedTracked)tracked);
         }
         // An end that skips the database stays with the child, as the root leaves such a link for the commit that writes it.
@@ -154,6 +155,12 @@ internal sealed partial class SpoObjectSpace
 
     private void CheckNested(NestedChanges changes)
     {
+        var choices = map.Values.OfType<NestedTracked>().Where(static t => t is { PendingCompany: not null, PendingDelete: false, Excluded: false }).ToList();
+        // The parent saved the object since the company was chosen: as SetCompanyOf, the commit refuses to move a saved row. An object
+        // deleted above is a conflict instead, found below.
+        foreach (var held in choices)
+            if (!HasNoRow(held) && !IsDeletedAbove(held))
+                throw new SpoObjectSpaceException(SpoObjectSpaceException.CompanyOfSavedRow, CoreMessages.CompanyOfSavedRow(held.Info.Metadata.ClrName));
         List<SpoNestedConflict>? conflicts = null;
         string? firstEntity = null;
         var inserting = new HashSet<Tracked>(changes.Inserted, ReferenceEqualityComparer.Instance);
@@ -375,6 +382,8 @@ internal sealed partial class SpoObjectSpace
         foreach (var held in changes.Deleted)
         {
             Queue(CollectionNote.Left, held); // notify after every deleted object has left the child
+            if (model.Links.Count > 0)
+                Queue(CollectionNote.LinksLeft, held);
             Ungroup(held);
             map.Remove(held.MapKey);
             held.Entity.SpoDetach();
@@ -411,8 +420,9 @@ internal sealed partial class SpoObjectSpace
         {
             if (oldTarget is not null && !item.SpoReferencePointsToCore(associationName, oldTarget))
                 Tell(oldTarget.SpoFindCollectionCore(associationName), item, joined: false, thrown);
-            // A removal handler may have changed the reference again. Do not join the abandoned collection.
-            if (newTarget is not null && item.SpoReferencePointsToCore(associationName, newTarget))
+            // A removal handler may have changed the reference again. Do not join the abandoned collection. Neither does an object that
+            // left meanwhile: the child deleted what the parent had only created.
+            if (newTarget is not null && item.SpoOwner is not null && item.SpoReferencePointsToCore(associationName, newTarget))
                 JoinMergeCollection(newTarget, associationName, item, thrown);
         });
         return true;
@@ -440,8 +450,8 @@ internal sealed partial class SpoObjectSpace
     }
 
     // The links of the child become pending links of the parent, as pairs of its instances: the parent's loaded collections follow, as when the
-    // application adds or removes a link there. The same pair twice is one change; an add and a remove of one pair cancel (LinkChangeSet). A link
-    // whose end the child deletes is left out: the root removes the link rows of a deleted object with it.
+    // application adds or removes a link there. The same pair twice is one change; an add and a remove of one pair cancel (LinkChangeSet). A new
+    // link to an object the child deletes is left out. A removed one is not: a soft delete keeps the links the object still has.
     private List<SpoLinkChange>? MergeLinks(NestedChanges changes, Tracked[] inserted)
     {
         var target = parent!;
@@ -451,7 +461,7 @@ internal sealed partial class SpoObjectSpace
         List<LinkChangeSet.Change>? merged = null;
         foreach (var change in changes.Links)
         {
-            if (EndInParent(change.First, made) is not { } first || EndInParent(change.Second, made) is not { } second)
+            if (EndInParent(change.First, made, !change.Added) is not { } first || EndInParent(change.Second, made, !change.Added) is not { } second)
                 continue;
             var (link, joined) = (change.Link, change.Added);
             var pending = target.linkChanges ??= new();
@@ -464,9 +474,9 @@ internal sealed partial class SpoObjectSpace
             {
                 if (target.linkChanges?.PendingChange(link, first, second) != expected)
                     return;
-                Tell(first.SpoFindCollectionCore(name), second, joined, thrown);
+                TellLinkEnd(first, name, second, joined, thrown);
                 if (target.linkChanges?.PendingChange(link, first, second) == expected)
-                    Tell(second.SpoFindCollectionCore(name), first, joined, thrown);
+                    TellLinkEnd(second, name, first, joined, thrown);
             });
             (merged ??= []).Add(new LinkChangeSet.Change(link, first, second, joined));
         }
@@ -474,14 +484,24 @@ internal sealed partial class SpoObjectSpace
         return LinkChangesOf(merged);
     }
 
-    // The parent's instance of one end of a child's link; null when the child deletes it or it is gone above.
-    private SPOLiteObject? EndInParent(SPOLiteObject end, Dictionary<SPOLiteObject, SPOLiteObject> made)
+    // One end of a merged link: a new object's collection is made for it when it was not read yet.
+    private static void TellLinkEnd(SPOLiteObject end, string name, SPOLiteObject other, bool joined, List<Exception> thrown)
+    {
+        if (joined)
+            JoinMergeCollection(end, name, other, thrown);
+        else
+            Tell(end.SpoFindCollectionCore(name), other, joined: false, thrown);
+    }
+
+    // The parent's instance of one end of a child's link; null when it is gone above or, for a link that is not removed, when
+    // the child deletes it.
+    private SPOLiteObject? EndInParent(SPOLiteObject end, Dictionary<SPOLiteObject, SPOLiteObject> made, bool removed)
     {
         if (made.TryGetValue(end, out var created))
             return created;
         // Safe: the end was found tracked when the changes were collected, and a record of a nested ObjectSpace is a NestedTracked.
         var held = (NestedTracked)TrackedOf(end);
-        if (held.PendingDelete || held.IsNew)
+        if (held.IsNew || (held.PendingDelete && !removed))
             return null;
         return ParentRecordOf(held)?.Entity;
     }
@@ -549,14 +569,11 @@ internal sealed partial class SpoObjectSpace
     // The company this child chose for its copy of an unsaved object goes to the parent's object, which alone is committed.
     private void MergeChosenCompanies()
     {
-        if (companyTable is null)
-            return;
         foreach (var tracked in map.Values)
-            if (tracked is NestedTracked { IsNew: false, PendingDelete: false } held && HasNoRow(held) && TryGetCompany(held.Entity, out var company)
-                && ParentRecordOf(held) is { } record)
+            if (tracked is NestedTracked { PendingCompany: { } company, PendingDelete: false, Excluded: false } held && ParentRecordOf(held) is { } record)
             {
-                parent!.CompaniesW.AddOrUpdate(record.Entity, company); // Safe: only a nested ObjectSpace commits here.
-                companyTable.Remove(held.Entity);
+                parent!.ChooseCompany(record, company); // Safe: only a nested ObjectSpace commits here.
+                held.PendingCompany = null;
             }
     }
 
@@ -654,6 +671,14 @@ internal sealed partial class SpoObjectSpace
         {
             if (!IsMerged(held, column))
                 continue;
+            // A value the child set back to what the parent holds changes nothing there. It still counts as a write for the other
+            // children, exactly where writing it would have.
+            if (IsSetBack(held, record, column))
+            {
+                if (!entity.SpoIsChanged(slots[column]))
+                    entity.SpoNoteWrite(slots[column]);
+                continue;
+            }
             var property = info.PropertyAt(column);
             var value = property.GetValue!(source); // Safe: a stored property has a getter and a setter.
             // A member of a complex value type is set with the value's other members below.
@@ -697,6 +722,19 @@ internal sealed partial class SpoObjectSpace
             target.AddCandidate(record);
             target.QueueMergeNote(thrown => target.JoinCollections(record, thrown));
         }
+    }
+
+    // The child changed the column and set it back, and the parent holds that value. False whenever one of the two values is not at
+    // hand, and for a protected column, which the merge writes as before.
+    private static bool IsSetBack(NestedTracked held, Tracked record, int column)
+    {
+        var (info, source, entity) = (held.Info, held.Entity, record.Entity);
+        var slot = info.Slots(source)[column];
+        if (info.IsProtectedColumn(column) || source.SpoIsOriginalUnknown(slot) || source.SpoIsNotGranted(slot, original: true)
+            || source.SpoIsNotGranted(slot) || source.SpoIsDelayedUnloaded(slot) || entity.SpoIsNotGranted(slot) || entity.SpoIsDelayedUnloaded(slot))
+            return false;
+        var current = StoredValue(info, source, column);
+        return info.SameValue(column, current, info.OriginalValue(source, column)) && info.SameValue(column, StoredValue(info, entity, column), current);
     }
 
     // What the parent's reference takes: its instance of the target when it holds one, else the key.

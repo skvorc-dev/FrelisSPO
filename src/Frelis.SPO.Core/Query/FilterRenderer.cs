@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Protection;
 using Frelis.SPO.Core.Sql;
@@ -32,14 +33,15 @@ internal static class FilterRenderer
     /// </param>
     /// <param name="hasher">Hashes the constant of an equality on a searchable protected field (card P1.F16.5); without it such a field is SPO1013.</param>
     /// <remarks>A field of a reference path (<c>Customer.Name</c>, card P1.F18.2) needs <paramref name="joins"/>, where its joins are added,
-    /// and <paramref name="findEntity"/>; without them (a predicate on its own, as FindObject reads it) a path is SPO1013.</remarks>
+    /// and <paramref name="findEntity"/>; without them (a predicate on its own, as FindObject reads it) a path is SPO1013. In a
+    /// <paramref name="rowFilter"/>, a filter that decides which rows a context sees, it is SPO1649, which names it.</remarks>
     public static SpoPredicate Render(SpoFilter filter, EntityInfo info, ISpoExecutionContext? context, ISqlDialect? dialect, string provider,
         List<FindSlot>? slots = null, List<Abstractions.Query.SpoReferenceJoin>? joins = null, Func<Type, EntityInfo?>? findEntity = null,
-        ISearchHasher? hasher = null)
+        ISearchHasher? hasher = null, bool rowFilter = false)
     {
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(info);
-        return new Renderer(info, context, dialect, provider, slots, joins, findEntity, hasher).Node(filter.Root);
+        return new Renderer(info, context, dialect, provider, slots, joins, findEntity, hasher) { RowFilter = rowFilter }.Node(filter.Root);
     }
 
     internal static SpoValueExpression BindComputed(SpoValueExpression expression, EntityInfo info, ISqlDialect? dialect, string provider,
@@ -143,6 +145,8 @@ internal static class FilterRenderer
     private sealed class Renderer(EntityInfo info, ISpoExecutionContext? context, ISqlDialect? dialect, string provider, List<FindSlot>? slots,
         List<Abstractions.Query.SpoReferenceJoin>? joins, Func<Type, EntityInfo?>? findEntity, ISearchHasher? hasher = null)
     {
+        public bool RowFilter { get; init; }
+
         public SpoPredicate Node(SpoFilterNode node) => node switch
         {
             SpoFilterConstant c => new SpoConstantPredicate(c.Value),
@@ -203,7 +207,8 @@ internal static class FilterRenderer
             var child = CollectionConditions.ChildOf(collection, findEntity);
             if (node.AggregateField is { } field)
                 return CollectionConditions.Aggregate(info, collection, child, node.Kind, field, node.CountOperator, node.AggregateLimit, dialect);
-            var condition = node.Inner is null ? null : new Renderer(child, context, dialect, provider, null, null, findEntity, hasher).Node(node.Inner);
+            var condition = node.Inner is null ? null
+                : new Renderer(child, context, dialect, provider, null, null, findEntity, hasher) { RowFilter = RowFilter }.Node(node.Inner);
             if (node.Kind == SpoCollectionKind.All && condition is null)
                 return new SpoConstantPredicate(true);
             return CollectionConditions.Create(info, collection, child, node.Kind, condition, node.CountOperator, node.CountValue);
@@ -562,6 +567,9 @@ internal static class FilterRenderer
                 var (column, property) = ReferencePaths.Resolve(info, field[..dot].Split('.'), field[(dot + 1)..], findEntity, joins);
                 return (column, property?.EnumUnderlyingType is not null);
             }
+            if (index < 0 && RowFilter && field.IndexOf('.', StringComparison.Ordinal) is > 0 and var first
+                && info.Metadata.Associations.Any(a => string.Equals(a.Name, field[..first], StringComparison.Ordinal)))
+                throw new SpoModelException(SpoModelException.RowFilterPath, Resources.CoreMessages.ModelRowFilterPath(info.Metadata.ClrName, field));
             if (index < 0)
                 throw SpoQueryNotSupportedException.ForOperator(field);
             // Only the null check, the equality and the membership of a searchable field are rendered, and they never come here (card P1.F16.5).

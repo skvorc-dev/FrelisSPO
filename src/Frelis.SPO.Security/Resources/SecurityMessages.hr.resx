@@ -178,6 +178,19 @@
   <data name="RuleFieldUnknown" xml:space="preserve">
     <value>Klasa '{0}' nema polje '{1}' za pravilo ili zaštitu.</value>
   </data>
+  <data name="RuleViewUnknown" xml:space="preserve">
+    <value>Uloga '{0}' dodjeljuje '{1}' kao pogled, ali model nema pogled te klase.</value>
+  </data>
+  <data name="RuleViewUndeclared" xml:space="preserve">
+    <value>Uloga '{0}' dodjeljuje postojeći pogled '{1}' koji nema vlastito pravilo. Označite ga s [SpoViewFilter] ili [SpoViewUnrestricted] da biste ga dodijelili.</value>
+  </data>
+  <data name="RuleViewCriteriaUnused" xml:space="preserve">
+    <value>Uloga '{0}' navodi kriterije za pogled '{1}' označen s [SpoViewUnrestricted]: ne bi se primijenili.</value>
+  </data>
+  <data name="RuleViewRejected" xml:space="preserve">
+    <value>Pravilo za pogled ne može se spremiti u ovom obliku (SPO1650): pogled se dodjeljuje samo za čitanje i nema dodjele članova; pogled [SpoViewUnrestricted] dodjeljuje samo uloga u kodu; postojeći pogled treba [SpoViewFilter] da bi se dodijelio podacima.</value>
+    <comment>Error codes: SPO1650</comment>
+  </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">
     <value>Polje se odabire kao obično svojstvo klase, na primjer e =&gt; e.Salary.</value>
   </data>
@@ -271,5 +284,13 @@
   <data name="ContextItemLimit" xml:space="preserve">
     <value>Stavke lokalnog sigurnosnog konteksta premašuju ograničenje od 64 stavke ili 64 KiB (SPO1395).</value>
     <comment>Error codes: SPO1395</comment>
+  </data>
+  <data name="RuleCriteriaPath" xml:space="preserve">
+    <value>Pravilo uloge '{0}' za '{1}' čita '{2}' preko reference. Pravilo smije koristiti samo polja vlastite klase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
+  <data name="RuleCriteriaPathRejected" xml:space="preserve">
+    <value>Kriteriji pravila za '{0}' čitaju '{1}' preko reference. Pravilo smije koristiti samo polja vlastite klase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
   </data>
 </root>

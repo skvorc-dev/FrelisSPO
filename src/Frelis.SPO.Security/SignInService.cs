@@ -29,13 +29,15 @@ internal sealed partial class SignInService
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     private static readonly SpoSignInResult Failed = new(SpoSignInStatus.Failed);
     private static readonly SpoSignInResult Locked = new(SpoSignInStatus.LockedOut);
+    // The reason of the audit entry of a password attempt against a locked account: the caller gets the ordinary failure, the host can tell.
+    private const string LockedReason = "SignInFailed: account locked";
 
     private sealed record Candidate(Guid Id, Guid Stamp, bool Active, string? Hash);
     private sealed record ExternalCandidate(Guid UserId, string Provider, string Subject);
     private sealed record ExternalAccount(Guid Id, Guid Stamp, bool Active);
     private sealed record Rehash(string Replacement);
     private sealed record Outcome(SpoSignInStatus Status, SpoUser? User = null, SpoPendingHandle? Pending = null,
-        SpoSignInFailureReason Reason = SpoSignInFailureReason.None);
+        SpoSignInFailureReason Reason = SpoSignInFailureReason.None, bool AccountLocked = false);
 
     internal async Task<SpoSignInResult> PasswordAsync(Guid? tenant, string userName, string password, CancellationToken cancellationToken)
     {
@@ -122,6 +124,22 @@ internal sealed partial class SignInService
             return await FailAsync(space, cancellationToken).ConfigureAwait(false);
         }
 
+        // The new password must differ from the stored one: whoever set that one still knows it.
+        var stored = await space.Query<SpoUser>().Where(row => row.Id == pending.UserId).Select(row => row.PasswordHash)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (stored is not null)
+        {
+            var repeated = await (passwordVerifier ?? realm.SignInPasswordVerifier)
+                .VerifyAsync(newPassword, stored, PasswordSettings.IsValidCredential(realm, stored), cancellationToken).ConfigureAwait(false);
+            if (repeated.Status == PasswordHashStatus.Busy)
+                return await FailAsync(space, cancellationToken).ConfigureAwait(false);
+            if (repeated.Status == PasswordHashStatus.Succeeded)
+            {
+                var rejectedUser = await RejectContinuationAsync(space, pending, cancellationToken).ConfigureAwait(false);
+                return await FailAsync(space, cancellationToken, rejectedUser).ConfigureAwait(false);
+            }
+        }
+
         var outcome = await CommittedAsync(space, async _ =>
         {
             var user = await LockUserAsync(space, pending.UserId, cancellationToken).ConfigureAwait(false);
@@ -129,7 +147,8 @@ internal sealed partial class SignInService
                 return new Outcome(SpoSignInStatus.Failed);
             var state = await StateOfAsync(space, pending.UserId, cancellationToken).ConfigureAwait(false);
             var now = Now();
-            if (IsLocked(user!, state, now) || user!.MustChangePassword != true
+            // The password was verified before this continuation was issued (or another factor proved the user): a temporary lock does not stop it.
+            if (user!.IsLocked == true || user.MustChangePassword != true
                 || !await PasswordEnabledAsync(space, pending.UserId, cancellationToken).ConfigureAwait(false))
                 return new Outcome(SpoSignInStatus.Failed);
 
@@ -174,21 +193,22 @@ internal sealed partial class SignInService
         {
             var user = await LockUserAsync(space, candidate.Id, cancellationToken).ConfigureAwait(false);
             if (!count || !Usable(user, candidate.Stamp))
-                return (User: user, EnteredLockout: false);
+                return (User: user, EnteredLockout: false, AccountLocked: false);
 
             var state = await StateOfAsync(space, candidate.Id, cancellationToken).ConfigureAwait(false);
             var now = Now();
             if (IsLocked(user!, state, now))
-                return (User: user, EnteredLockout: false);
+                return (User: user, EnteredLockout: false, AccountLocked: true);
             var locked = CountFailure(space, user!, state, now);
             await CommitRequiredAsync(space, cancellationToken).ConfigureAwait(false);
-            return (User: user, EnteredLockout: locked);
+            return (User: user, EnteredLockout: locked, AccountLocked: false);
         }, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         // The lockout is committed: its event cannot fail the call, and the answer stays the fixed failure.
         if (result.EnteredLockout)
             await AuditAsync(space, SpoAuditKind.LockedOut, result.User, committed: true, cancellationToken).ConfigureAwait(false);
-        await AuditAsync(space, SpoAuditKind.SignInFailed, result.User, committed: result.EnteredLockout, cancellationToken).ConfigureAwait(false);
+        await AuditAsync(space, SpoAuditKind.SignInFailed, result.User, committed: result.EnteredLockout, cancellationToken,
+            result.AccountLocked ? LockedReason : null).ConfigureAwait(false);
     }
 
     // Called with the user's row locked in the transaction recording the corresponding refusal.
@@ -237,11 +257,19 @@ internal sealed partial class SignInService
 
             var state = await StateOfAsync(space, candidate.Id, cancellationToken).ConfigureAwait(false);
             var now = Now();
-            if (IsLocked(user!, state, now))
+            var verifiedExternal = externalKey is not null;
+            var temporarilyLocked = IsTemporarilyLocked(state, now);
+            // A locked account answers a right password like a wrong one, so the lock confirms no guess. Another factor proves the user by
+            // itself: it is told of an administrator's lock, and a temporary lock of the password does not stop it.
+            if (!verifiedExternal && (user!.IsLocked == true || temporarilyLocked))
+                return new Outcome(SpoSignInStatus.Failed, user, AccountLocked: true);
+            if (user!.IsLocked == true)
                 return new Outcome(SpoSignInStatus.LockedOut, user);
 
-            var verifiedExternal = externalKey is not null;
-            var factors = await secondFactors.DecideAsync(space, user!, verifiedExternal, false, cancellationToken).ConfigureAwait(false);
+            var factors = await secondFactors.DecideAsync(space, user, verifiedExternal, false, cancellationToken).ConfigureAwait(false);
+            // A temporary lock still holds back every step that checks a code.
+            if (temporarilyLocked && (factors.SecondFactorRequired || factors.EnrollmentRequired))
+                return new Outcome(SpoSignInStatus.LockedOut, user);
             // The password is verified and the account usable: an eligible rehash (made before this transaction opened) goes in with whatever stage
             // follows, including the issue of a second-factor challenge. A forced change replaces the hash anyway.
             if (user!.MustChangePassword != true
@@ -257,7 +285,7 @@ internal sealed partial class SignInService
         var next = NextStage(factors.SecondFactorRequired, user.MustChangePassword == true, factors.EnrollmentRequired);
         if (next == SpoSignInStatus.Succeeded)
         {
-            MarkSuccess(space, user, state);
+            MarkSuccess(space, user, state, now);
             await CommitRequiredAsync(space, cancellationToken).ConfigureAwait(false);
             return new Outcome(next, user);
         }
@@ -278,7 +306,8 @@ internal sealed partial class SignInService
         switch (outcome.Status)
         {
             case SpoSignInStatus.Failed:
-                await AuditAsync(space, SpoAuditKind.SignInFailed, outcome.User, committed: false, cancellationToken).ConfigureAwait(false);
+                await AuditAsync(space, SpoAuditKind.SignInFailed, outcome.User, committed: false, cancellationToken,
+                    outcome.AccountLocked ? LockedReason : null).ConfigureAwait(false);
                 return outcome.Reason == SpoSignInFailureReason.None ? Failed : new(outcome.Status, failureReason: outcome.Reason);
             case SpoSignInStatus.LockedOut:
                 await AuditAsync(space, SpoAuditKind.SignInFailed, outcome.User, committed: true, cancellationToken).ConfigureAwait(false);
@@ -314,11 +343,15 @@ internal sealed partial class SignInService
 
     // Authentication events of the answer, not of a change: a failed write is best effort and never replaces the answer. Once something
     // committed (committed: true) not even the caller's cancellation does, because the result is the only account of it.
-    private static async Task AuditAsync(ISpoObjectSpace space, SpoAuditKind kind, SpoUser? about, bool committed, CancellationToken cancellationToken)
+    private static async Task AuditAsync(ISpoObjectSpace space, SpoAuditKind kind, SpoUser? about, bool committed, CancellationToken cancellationToken,
+        string? reason = null)
     {
         try
         {
-            await space.Audit.WriteSecurityEventAsync(kind, about, cancellationToken).ConfigureAwait(false);
+            if (reason is null)
+                await space.Audit.WriteSecurityEventAsync(kind, about, cancellationToken).ConfigureAwait(false);
+            else
+                await ((SpoObjectSpace)space).AuditWriteSecurityEventAsync(kind, about, cancellationToken, reason).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!committed)
         {
@@ -515,8 +548,11 @@ internal sealed partial class SignInService
         return state;
     }
 
-    private static void MarkSuccess(ISpoObjectSpace space, SpoUser user, SpoUserState? state)
+    private static void MarkSuccess(ISpoObjectSpace space, SpoUser user, SpoUserState? state, DateTime now)
     {
+        // A success by another factor during a temporary lock leaves the lock and its count: it must not give a guesser new attempts.
+        if (IsTemporarilyLocked(state, now))
+            return;
         state ??= MakeState(space, user);
         state.FailedAttempts = 0;
         state.LockedUntilUtc = null;
@@ -525,7 +561,13 @@ internal sealed partial class SignInService
     private ISpoObjectSpace Open(Guid? tenant) =>
         factory.CreateSystemObjectSpace("built-in sign-in", tenant is { } id ? SpoTenantScope.ForTenant(id) : default);
 
-    private DateTime Now() => clock.GetUtcNow().UtcDateTime;
+    // Whole microseconds, as SpoModel.UtcNow: the sign-in rows are stored and compared with it, and a finer time is refused by a database
+    // that keeps microseconds.
+    private DateTime Now()
+    {
+        var ticks = clock.GetUtcNow().UtcTicks;
+        return new DateTime(ticks - ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
+    }
 
     private static string? Normalize(string value)
     {

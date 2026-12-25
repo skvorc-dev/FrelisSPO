@@ -138,6 +138,9 @@ internal sealed class PostgreSqlArrayRowWriter : ISpoRowWriter
         var column = Column(slot, SpoStorageType.String);
         if (value.Contains('\0'))
             throw SpoValueException.TextContainsNul(_table, column.Name);
+        // A database would store another character in place of a surrogate without its pair.
+        if (UnicodeText.HasLoneSurrogate(value))
+            throw SpoValueException.TextNotUnicode(_table, column.Name);
         ((PostgreSqlArrayBuffer.RefBuffer<string>)b).Set(_row, value);
     }
 

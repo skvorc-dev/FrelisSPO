@@ -427,6 +427,22 @@ public sealed class RemoteHardeningTests
         Assert.Equal((400, "SPO1200"), (status, error?.Code));
     }
 
+    [Theory]
+    [InlineData("\"a\\ud800b\"")]
+    [InlineData("\"\\udc00\"")]
+    public async Task ATextThatIsNotUnicodeIsRefusedAsAValueNeverAServerFault(string value)
+    {
+        await using var host = await TestServerHost.StartAsync();
+        var get = Read(new SpoRemoteGet { Entity = MiddleTierModel.InvoiceId, Key = SpoWireValue.From("PLACEHOLDER") }).Replace("\"PLACEHOLDER\"", value, StringComparison.Ordinal);
+        var (status, error, _) = await host.SendAsync(host.Request(SpoWireProtocol.ReadRoute, get));
+        Assert.Equal((400, "SPO1317"), (status, error?.Code));
+
+        // A complete pair passes the check: the request fails, if at all, for what it asks.
+        (_, error, _) = await host.SendAsync(host.Request(SpoWireProtocol.ReadRoute,
+            Read(new SpoRemoteGet { Entity = MiddleTierModel.InvoiceId, Key = SpoWireValue.From("\ud83d\ude00") })));
+        Assert.NotEqual("SPO1317", error?.Code);
+    }
+
     [Fact]
     public async Task TheFieldsOfASoftDeleteCountAgainstTheLimit()
     {

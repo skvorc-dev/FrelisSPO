@@ -48,6 +48,7 @@ public abstract class CompanyMigrationTests(ProviderFixture fixture) : Conforman
                     SpoMigrationOperationKind.CreateUniqueIndex => m.CreateUniqueIndex(o.Table, o.Name!, o.KeyColumns),
                     SpoMigrationOperationKind.DropTable => m.DropTable(o.Table),
                     SpoMigrationOperationKind.EnableTenantMode => m.EnableTenantMode(TenantA, o.Name!, o.Tables),
+                    SpoMigrationOperationKind.EnableCompanyMode => m.EnableCompanyMode(o.Name!),
                     _ => throw new InvalidOperationException(o.Kind.ToString()),
                 };
             }

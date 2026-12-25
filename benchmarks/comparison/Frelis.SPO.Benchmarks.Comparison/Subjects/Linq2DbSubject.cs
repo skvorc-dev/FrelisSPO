@@ -59,11 +59,11 @@ internal sealed class ComparisonLinq2DbConnection : DataConnection
 /// <summary>
 /// linq2db (LINQ to DB) subject (stateless, untracked LINQ-to-SQL mapper) across SQLite, PostgreSQL, and SQL Server.
 /// Follows the official linq2db getting-started and eager-loading documentation:
-/// https://linq2db.github.io/articles/get-started/index.html
+/// https://linq2db.github.io/
 /// </summary>
 public sealed class Linq2DbSubject : IComparisonSubject
 {
-    public const string OfficialDocsUrl = "https://linq2db.github.io/articles/get-started/index.html";
+    public const string OfficialDocsUrl = "https://linq2db.github.io/";
 
     private static readonly IReadOnlyDictionary<ComparisonScenario, string> NoneUnsupported =
         new Dictionary<ComparisonScenario, string>();

@@ -94,7 +94,7 @@
         },
         "linq2db": {
           "value": "no",
-          "source": "https://linq2db.github.io/articles/get-started/index.html",
+          "source": "https://linq2db.github.io/",
           "checked_on": "2026-11-23"
         },
         "nhibernate": {
@@ -1123,7 +1123,7 @@
         },
         "nhibernate": {
           "value": "yes",
-          "source": "https://nhibernate.info/doc/nhibernate-reference/basic_mapping.html",
+          "source": "https://nhibernate.info/doc/nhibernate-reference/mapping.html",
           "checked_on": "2026-11-23"
         },
         "repodb": {
@@ -1677,7 +1677,7 @@
         },
         "linq2db": {
           "value": "partly",
-          "source": "https://linq2db.github.io/articles/T4.html",
+          "source": "https://linq2db.github.io/articles/t4.html",
           "checked_on": "2026-12-15",
           "note": "Schema discovery reads existing database metadata for mapping generation. Model comparison is application-managed."
         },

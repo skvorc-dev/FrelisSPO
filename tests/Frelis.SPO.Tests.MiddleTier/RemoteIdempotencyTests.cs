@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Remote;
+using Frelis.SPO.MiddleTier;
 using Frelis.SPO.MiddleTier.Operations;
 using Xunit;
 
@@ -172,6 +175,22 @@ public sealed class RemoteIdempotencyTests
         Assert.Equal(0, await log.PurgeAsync(clock.GetUtcNow(), default));
         Assert.Equal(2, await log.PurgeAsync(clock.GetUtcNow() + TimeSpan.FromDays(1), default));
         Assert.Equal(2, await CommitWire.CountOrdersAsync(host)); // the purge removes markers only
+    }
+
+    [Fact]
+    public async Task ThePurgeRunsWithAClockFinerThanTheStoredTimes()
+    {
+        // The system clock has 100-nanosecond ticks; TextUtc, PostgreSQL and SQL Server keep microseconds and refuse a finer value.
+        var clock = new ManualClock(new DateTimeOffset(2026, 11, 24, 8, 0, 0, TimeSpan.Zero).AddTicks(1_234_567));
+        var definition = new SpoModelBuilder().AddModule<MiddleTierModule>().UseMiddleTierRequestLog().UseTimeProvider(clock)
+            .UseStorageFormats(new SpoStorageFormats { DateTime = SpoDateTimeFormat.TextUtc }).Define();
+        await using var host = await TestServerHost.StartAsync(o => o.Expose<MtInvoice>().Expose<MtCountry>(SpoRemoteAccess.Read).Expose<MtOrder>(), clock: clock, definition: definition);
+        var old = CommitWire.Insert("old");
+        await CommitWire.CommitAsync(host, old);
+
+        clock.Now += TimeSpan.FromHours(26);
+        Assert.Equal(1, await host.App.Services.GetRequiredService<RequestLog>().PurgeAsync(clock.GetUtcNow(), default));
+        Assert.Null(await CommitWire.MarkerAsync(host, old.RequestId));
     }
 
     [Fact]

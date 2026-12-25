@@ -117,9 +117,13 @@ jobs:
           global-json-file: global.json
       - name: Pack the library packages
         run: dotnet pack FrankenSPO.slnx --configuration Release -o artifacts/packages
+      - name: Test the packaged MCP tool, installed into a scratch folder (a skipped test fails the run)
+        run: scripts/test-mcp-package.sh artifacts/packages
       - name: Run the package smoke test, restoring only from artifacts/packages
         run: dotnet run --project tests/PackageSmoke/PackageSmoke.csproj --configuration Release
       - name: Run the model-library smoke test (the app chooses SQLite by key through its library)
         run: dotnet run --project tests/PackageSmoke/LibraryApp/LibraryApp.csproj --configuration Release
       - name: Run the Hosting smoke test (AddSpo from configuration, a generic host, a scoped ObjectSpace)
         run: dotnet run --project tests/PackageSmoke/HostingApp/HostingApp.csproj --configuration Release
+      - name: Build an outside provider from the packages only and run the packaged conformance suite on it
+        run: scripts/test-provider-package.sh

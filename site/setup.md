@@ -13,6 +13,16 @@ docfx docfx.json
 
 The generated static website appears in `_site/`.
 
+## Documentation as Markdown
+
+The site publishes a Markdown index in [llms.txt](https://spo.frelis.dev/llms.txt) and all pages in one file,
+[llms-full.txt](https://spo.frelis.dev/llms-full.txt), for tools that read Markdown. The publishing workflow generates both files from the
+pages, so they are not in the repository. To see them locally, run this before `docfx`:
+
+```bash
+python3 scripts/generate_agent_docs.py
+```
+
 ## Deployment
 
 The `Publish documentation` GitHub Actions workflow publishes the site on every push to `main` that changes `site/`, `branding/` or `docfx.json`; it can also be run by hand from **Actions → Publish documentation → Run workflow**. A fork needs **Settings → Pages → Source: GitHub Actions** once.

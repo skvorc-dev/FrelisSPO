@@ -144,4 +144,10 @@ public enum SpoAuditKind
 
     /// <summary>A verified WebAuthn signature did not advance a supported signature counter.</summary>
     PasskeyCloneSuspected = 46,
+
+    /// <summary>A WebAuthn credential of a built-in user was removed.</summary>
+    PasskeyRemoved = 47,
+
+    /// <summary>The authenticator and recovery codes of a built-in user were removed by user administration.</summary>
+    SecondFactorReset = 48,
 }

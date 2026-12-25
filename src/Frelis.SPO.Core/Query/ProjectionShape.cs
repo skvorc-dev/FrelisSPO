@@ -129,12 +129,36 @@ internal sealed class ProjectionShape : IEquatable<ProjectionShape>
                 into.Add(typeof(Type));
                 into.Add(member.Member);
                 return;
+            // A path over more references (x.Customer.Country.Name): every member is the shape, or two paths of the same type would share one projection.
+            case MemberExpression member when Path(member, x) is { } path:
+                into.Add(typeof(MemberExpression));
+                into.Add(path.Count);
+                into.AddRange(path);
+                return;
+            case UnaryExpression { NodeType: ExpressionType.Convert } convert:
+                into.Add(ExpressionType.Convert);
+                into.Add(convert.Type);
+                into.Add(convert.Method);
+                Describe(convert.Operand, x, into, ref cacheable);
+                return;
+            case ParameterExpression parameter when parameter == x:
+                into.Add(typeof(ParameterExpression));
+                return;
             default:
-                // Anything else is rejected by Projection.Parse, so it is never cached; its kind is recorded anyway.
-                into.Add(e.NodeType);
-                into.Add(e.Type);
+                // A node this method cannot tell apart from another one of its kind and type is compiled for every query, never kept.
+                cacheable = false;
                 return;
         }
+    }
+
+    // The members from the row to the value; null when the chain does not start at the row.
+    private static List<MemberInfo>? Path(MemberExpression member, ParameterExpression x)
+    {
+        var path = new List<MemberInfo>();
+        Expression? at = member;
+        for (; at is MemberExpression step; at = step.Expression)
+            path.Insert(0, step.Member);
+        return at == x ? path : null;
     }
 
     public bool Equals(ProjectionShape? other) =>

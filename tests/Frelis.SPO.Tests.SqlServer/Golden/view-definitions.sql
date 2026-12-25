@@ -19,7 +19,7 @@ CREATE VIEW [dbo].[v_VdPathView] AS SELECT [t].[Id] AS [Id], [t_r2].[Name] AS [C
 -- VdAliasView
 CREATE VIEW [dbo].[v_VdAliasView] AS SELECT [Id] AS [Id], [Number] AS [InvoiceNumber] FROM [dbo].[VdInvoice] WHERE ([IsDeleted] IS NOT DISTINCT FROM CAST(0 AS bit));
 -- VdRegionTotals
-CREATE VIEW [dbo].[v_VdRegionTotals] AS SELECT [Region] AS [Id], COUNT_BIG(*) AS [Invoices], SUM(CAST([Qty] AS bigint)) AS [Qty] FROM [dbo].[VdInvoice] WHERE ([IsDeleted] IS NOT DISTINCT FROM CAST(0 AS bit)) GROUP BY [Region];
+CREATE VIEW [dbo].[v_VdRegionTotals] AS SELECT [Region] AS [Id], COUNT_BIG(*) AS [Invoices], COALESCE(SUM(CAST([Qty] AS bigint)), 0) AS [Qty] FROM [dbo].[VdInvoice] WHERE ([IsDeleted] IS NOT DISTINCT FROM CAST(0 AS bit)) GROUP BY [Region];
 -- VdPairView
 CREATE VIEW [dbo].[v_VdPairView] AS SELECT COALESCE(REPLACE(REPLACE((CAST([Region] AS nvarchar(max)) COLLATE Latin1_General_100_BIN2), N'\', N'\\'), N'|', N'\|'), N'\N') + N'|' + COALESCE(REPLACE(REPLACE((CAST([Number] AS nvarchar(max)) COLLATE Latin1_General_100_BIN2), N'\', N'\\'), N'|', N'\|'), N'\N') AS [Id], COUNT_BIG(*) AS [Invoices], [Number] AS [Number], [Region] AS [Region] FROM [dbo].[VdInvoice] WHERE ([IsDeleted] IS NOT DISTINCT FROM CAST(0 AS bit)) GROUP BY [Region], [Number];
 -- VdDuplicateIdView

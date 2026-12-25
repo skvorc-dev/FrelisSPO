@@ -539,7 +539,8 @@ public sealed class SpoMigrationBuilder
 
     /// <summary>Creates a read-only database view from its rendered <c>SELECT</c> (card P1.F19.5a, D-100). Experimental (D-64).</summary>
     /// <param name="view">The view name without the application prefix.</param>
-    /// <param name="selectSql">The fixed <c>SELECT</c> text rendered when the migration was scaffolded.</param>
+    /// <param name="selectSql">The fixed <c>SELECT</c> text. Use <c>{prefix}</c> in a table or view identifier for the application's
+    /// table prefix; it expands to an empty string when no prefix is configured.</param>
     /// <returns>This builder, for chaining.</returns>
     public SpoMigrationBuilder CreateView(string view, string selectSql)
     {

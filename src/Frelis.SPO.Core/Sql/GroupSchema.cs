@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Schema;
 
 namespace Frelis.SPO.Core.Sql;
 
@@ -30,13 +31,13 @@ internal static class GroupSchema
 
     /// <summary>The single value of <paramref name="output"/> as a schema column (for a decimal average, the mean as a double: it is not rendered).</summary>
     /// <remarks>A key may be a column of a reference path (card P1.F18.2), found in <paramref name="references"/>.</remarks>
-    public static SchemaColumn ColumnOf(SchemaTable table, SpoGroupOutput output, IReadOnlyList<SpoReferenceJoin>? references = null)
+    public static SchemaColumn ColumnOf(SchemaTable table, SpoGroupOutput output, IReadOnlyList<SpoReferenceJoin>? references = null, ExistingColumnMap? existingColumns = null)
     {
         if (output.Function == SpoGroupFunction.Count)
             return new SchemaColumn(output.Name, SpoStorageType.Int64, false);
         var source = output.Expression is { } expr
-            ? SourceOfExpression(table, expr, output.Function)
-            : Source(table, output.Column, output.Function, references);
+            ? SourceOfExpression(table, expr, output.Function, existingColumns)
+            : Source(table, output.Column, output.Function, references, existingColumns);
         return output.Function switch
         {
             SpoGroupFunction.Key => source,
@@ -45,6 +46,8 @@ internal static class GroupSchema
             {
                 SpoStorageType.Int32 or SpoStorageType.Int64 => new SchemaColumn(output.Name, SpoStorageType.Int64, true),
                 SpoStorageType.Double => new SchemaColumn(output.Name, SpoStorageType.Double, true),
+                // An existing column is read back against its declared size; a sum may need more digits than one value.
+                _ when source.ExistingStorage is not null => source with { Name = output.Name, IsNullable = true, Precision = null },
                 _ => source with { Name = output.Name, IsNullable = true },
             },
             _ => new SchemaColumn(output.Name, SpoStorageType.Double, true),
@@ -52,18 +55,18 @@ internal static class GroupSchema
     }
 
     /// <summary>The columns <paramref name="output"/> occupies in a result row: one, or two (sum then count) for the average of a decimal.</summary>
-    public static IReadOnlyList<SchemaColumn> Parts(SchemaTable table, SpoGroupOutput output, IReadOnlyList<SpoReferenceJoin>? references = null)
+    public static IReadOnlyList<SchemaColumn> Parts(SchemaTable table, SpoGroupOutput output, IReadOnlyList<SpoReferenceJoin>? references = null, ExistingColumnMap? existingColumns = null)
     {
         var source = output.Function == SpoGroupFunction.Count ? null
-            : output.Expression is { } expr ? SourceOfExpression(table, expr, output.Function)
-            : Source(table, output.Column, output.Function, references);
+            : output.Expression is { } expr ? SourceOfExpression(table, expr, output.Function, existingColumns)
+            : Source(table, output.Column, output.Function, references, existingColumns);
         if (output.Function == SpoGroupFunction.Average && source!.StorageType == SpoStorageType.Decimal)
-            return [ColumnOf(table, output with { Function = SpoGroupFunction.Sum }, references), new SchemaColumn("$Count", SpoStorageType.Int64, false)];
-        return [ColumnOf(table, output, references)];
+            return [ColumnOf(table, output with { Function = SpoGroupFunction.Sum }, references, existingColumns), new SchemaColumn("$Count", SpoStorageType.Int64, false)];
+        return [ColumnOf(table, output, references, existingColumns)];
     }
 
-    /// <summary>The columns of a grouped query's rows, in order.</summary>
-    public static IReadOnlyList<SchemaColumn> Columns(SpoQuery query)
+    /// <summary>The columns of a grouped query's rows, in order, each with the storage an existing database column really has.</summary>
+    public static IReadOnlyList<SchemaColumn> Columns(SpoQuery query, ExistingColumnMap? existingColumns = null)
     {
         var grouping = query.Grouping!;
         // Without keys the whole filtered query is one group (card P1.F18.3: totals); it then needs outputs and no HAVING.
@@ -79,12 +82,12 @@ internal static class GroupSchema
         foreach (var output in grouping.Outputs)
             if (output.Function == SpoGroupFunction.Key && !grouping.Keys.Contains(output.Column, StringComparer.Ordinal))
                 throw new ArgumentException(output.Name, nameof(query));
-        return [.. grouping.Outputs.SelectMany(o => Parts(query.Table, o, query.References))];
+        return [.. grouping.Outputs.SelectMany(o => Parts(query.Table, o, query.References, existingColumns))];
     }
 
-    private static SchemaColumn SourceOfExpression(SchemaTable table, SpoValueExpression expr, SpoGroupFunction function)
+    private static SchemaColumn SourceOfExpression(SchemaTable table, SpoValueExpression expr, SpoGroupFunction function, ExistingColumnMap? existingColumns)
     {
-        var column = SqlRenderer.SchemaOfExpression(table, expr);
+        var column = SqlRenderer.SchemaOfExpression(table, expr, existingColumns);
         if (function is SpoGroupFunction.Sum or SpoGroupFunction.Average
             && column.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64 or SpoStorageType.Double or SpoStorageType.Decimal))
             throw new ArgumentException(nameof(expr));
@@ -93,10 +96,12 @@ internal static class GroupSchema
 
     /// <summary>The table column an output reads; Sum and Average need a number.</summary>
     /// <remarks>Only a key may read a column of a reference path (card P1.F18.2); an aggregate of one is refused by the translator.</remarks>
-    public static SchemaColumn Source(SchemaTable table, string? name, SpoGroupFunction function, IReadOnlyList<SpoReferenceJoin>? references = null)
+    public static SchemaColumn Source(SchemaTable table, string? name, SpoGroupFunction function, IReadOnlyList<SpoReferenceJoin>? references = null,
+        ExistingColumnMap? existingColumns = null)
     {
-        var column = table.Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal))
-            ?? (function == SpoGroupFunction.Key && name is not null ? SqlRenderer.PathColumnOf(references, name) : null)
+        var own = table.Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal));
+        var column = (own is null ? null : existingColumns?.Bind(table, own) ?? own)
+            ?? (function == SpoGroupFunction.Key && name is not null ? SqlRenderer.PathColumnOf(references, name, existingColumns) : null)
             ?? throw new ArgumentException(name, nameof(name));
         if (function is SpoGroupFunction.Sum or SpoGroupFunction.Average
             && column.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64 or SpoStorageType.Double or SpoStorageType.Decimal))

@@ -101,6 +101,23 @@ internal static class SecurityMessages
     internal static string RuleCriteriaNotStorable(string role, string type) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleCriteriaNotStorable)), role, type);
 
+    internal static string RuleCriteriaPath(string role, string type, string path) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleCriteriaPath)), role, type, path);
+
+    internal static string RuleCriteriaPathRejected(string type, string path) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleCriteriaPathRejected)), type, path);
+
+    internal static string RuleViewRejected => Get(nameof(RuleViewRejected));
+
+    internal static string RuleViewUnknown(string role, string type) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleViewUnknown)), role, type);
+
+    internal static string RuleViewUndeclared(string role, string type) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleViewUndeclared)), role, type);
+
+    internal static string RuleViewCriteriaUnused(string role, string type) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleViewCriteriaUnused)), role, type);
+
     internal static string RuleClassUnknown(string role, string type) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(RuleClassUnknown)), role, type);
 

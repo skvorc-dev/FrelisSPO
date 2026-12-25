@@ -115,6 +115,9 @@ internal static class AbstractionsMessages
             : string.Format(CultureInfo.CurrentUICulture, Get("MigrationStatePending"), name),
     };
 
+    internal static string MigrationFeatureOff(Schema.SpoGuardedFeature feature, string stream) =>
+        string.Format(CultureInfo.CurrentUICulture, Get("MigrationFeatureOff" + feature), stream);
+
     // For EngineTooOld the operation slot carries the engine's version and the table slot the version needed; otherwise they are operation and table.
     internal static string MigrationOperation(SpoMigrationOperationFailureKind kind, string provider, string? operation, string? table, string? column) =>
         string.Format(CultureInfo.CurrentUICulture, Get("MigrationOperation" + kind), provider, operation, table, column);

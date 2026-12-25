@@ -140,7 +140,7 @@ internal static class AuditPurge
 
             // 2. Write Purge seal recording [purgeFromSeq..purgeToSeq] and lastPurgedSealHash (when sealing is enabled).
             long? purgeSealNo = null;
-            if (!model.AuditOptions.SealsDisabled && model.TenantKeys is { } keyChain)
+            if (!model.AuditOptions.SealsDisabled && model.KeysFor(connection) is { } keyChain)
             {
                 var newSealNumber = lastSealNumber + 1;
                 var slot = KeyStore.Slot.Purpose(KeyKind.Privacy, Guid.Empty);
@@ -219,7 +219,7 @@ internal static class AuditPurge
 
             if (async) await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
             else tx.Commit();
-            model.TenantKeys?.Publish(keyScope);
+            model.KeysFor(connection)?.Publish(keyScope);
 
             return new SpoAuditPurgeResult(removed, purgeFromSeq, purgeToSeq, purgeSealNo, purgeEntryId);
         }

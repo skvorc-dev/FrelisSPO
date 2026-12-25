@@ -67,6 +67,19 @@ public sealed class SpoSecurityException : Exception, Frelis.SPO.Core.Model.ISpo
     /// <summary>Rejection code (a commit): a role name differs from another role of the tenant only by upper and lower case (card P1.F14.4).</summary>
     public const string RoleNameCaseConflict = "SPO1310";
 
+    /// <summary>
+    /// A rule's row criteria read a field through a reference (<c>Category.Region</c>): a rule may use only fields of its own class. Thrown for a
+    /// rule defined in code at <see cref="SpoSecurity.Create"/> and when a stored rule of that kind would filter rows; saving such a rule is
+    /// rejected with this code.
+    /// </summary>
+    public const string RuleReferencePath = "SPO1649";
+
+    /// <summary>
+    /// Rejection code (a commit): an access rule or member grant names a view in a way a view does not allow: anything but reading it, a member
+    /// grant, a <c>[SpoViewUnrestricted]</c> view outside a role of the code, or an existing view without a rule of its own.
+    /// </summary>
+    public const string RuleViewNotAllowed = "SPO1650";
+
     /// <summary>Rejection code (a commit): the <c>User</c> of a saved <c>SpoUserRole</c> or <c>SpoUserCompany</c> row was changed after insert (card P1.F14.19).</summary>
     public const string AssignmentUserImmutable = "SPO1346";
 
@@ -192,6 +205,9 @@ public sealed class SpoSecurityException : Exception, Frelis.SPO.Core.Model.ISpo
     internal static SpoSecurityException RowsExcluded() => new(ServiceMisuse, SecurityMessages.RowsExcluded);
 
     internal static SpoSecurityException SeedNeedsFactory() => new(ServiceMisuse, SecurityMessages.SeedNeedsFactory);
+
+    internal static SpoSecurityException RulePath(string role, string type, string path) =>
+        new(RuleReferencePath, SecurityMessages.RuleCriteriaPath(role, type, path));
 
     internal static SpoSecurityException RulesNeedFactory() => new(ServiceMisuse, SecurityMessages.RulesNeedFactory);
 }

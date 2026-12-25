@@ -59,7 +59,11 @@ internal sealed class FilterJsonReader
         // The input is in memory already: its size is checked before any of it is read.
         if (Encoding.UTF8.GetByteCount(json) > options.MaxInputLength)
             throw new SpoFilterSyntaxException(options.MaxInputLength, SpoFilterTokenKind.JsonStructure, SpoFilterSyntaxError.InputTooLong);
-        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), new JsonReaderOptions
+        var utf8 = Encoding.UTF8.GetBytes(json);
+        // The bytes hold another character in the place of a lone surrogate of the string, so both forms are asked (SPO1317).
+        if (Data.UnicodeText.HasLoneSurrogate(json) || Data.UnicodeText.HasLoneSurrogateInJson(utf8))
+            throw Data.SpoValueException.TextNotUnicode(entity.Name, "?");
+        var reader = new Utf8JsonReader(utf8, new JsonReaderOptions
         {
             // Each group is an object and an array, the envelope one more object; the group count is checked first, so the reader's
             // limit is only a backstop.

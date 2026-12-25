@@ -63,13 +63,16 @@ internal sealed partial class SpoObjectSpace
     }
 
     // The rows of one piece of a file, or of all of them, with the columns asked for.
-    private async ValueTask<IReadOnlyList<IReadOnlyList<object?>>> PieceRowsAsync(bool async, EntityInfo info, object fileId, int? seq, int column, CancellationToken ct)
+    private async ValueTask<IReadOnlyList<IReadOnlyList<object?>>> PieceRowsAsync(bool async, EntityInfo info, object fileId, int? seq, int column, CancellationToken ct,
+        bool allCompanies = false)
     {
         var columns = info.Table.Columns;
         SpoPredicate where = new SpoComparisonPredicate(columns[info.FindColumnByNumber(FilesModule.ContentFileNumber)].Name, SpoComparisonOperator.Equal, fileId);
         if (seq is { } at)
             where = new SpoAndPredicate(where, new SpoComparisonPredicate(columns[info.FindColumnByNumber(FilesModule.ContentSeqNumber)].Name, SpoComparisonOperator.Equal, at));
-        var query = rowScope.Query(new SpoQuery(info.Table, where, [], null, null, [columns[column].Name]));
+        var query = allCompanies
+            ? new SpoQuery(RowScope.StoredOf(info.Table), TenantAllCompaniesWhere(RowScope.StoredOf(info.Table), where), [], null, null, [columns[column].Name])
+            : rowScope.Query(new SpoQuery(info.Table, where, [], null, null, [columns[column].Name]));
         TraceAs(Diagnostics.SpoTraceOperation.Query, info);
         if (seq is null)
             return async ? await connection.QueryAsync(query, ct).ConfigureAwait(false) : connection.Query(query);
@@ -84,7 +87,7 @@ internal sealed partial class SpoObjectSpace
 
     // A file row that goes for good takes its pieces along, in the same transaction.
     private ValueTask DeleteDatabaseContentAsync(bool async, ISpoTransaction transaction, Tracked file, CancellationToken ct) =>
-        DeletePiecesAsync(async, transaction, ContentOf(file.Info), ((SpoFileBase)file.Entity).StoredContentId, ct);
+        DeletePiecesAsync(async, transaction, ContentOf(file.Info), CurrentContentId((SpoFileBase)file.Entity), ct);
 
     private async ValueTask DeletePiecesAsync(bool async, ISpoTransaction transaction, EntityInfo info, object fileId, CancellationToken ct)
     {

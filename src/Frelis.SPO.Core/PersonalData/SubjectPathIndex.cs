@@ -50,15 +50,20 @@ internal sealed class SubjectPathIndex
 
         // (subjectRoot, holderRoot, pathKey) -> mutable builder (for export, excluding ExportExclude)
         var grouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder>();
-        // (holderRoot, pathKey) -> mutable builder (for multi-hop re-seal: non-retained personal data, including ExportExclude, path length 2..3)
+        // (holderRoot, pathKey) -> mutable builder (for multi-hop re-seal: non-retained personal data and files, including ExportExclude, path length 2..3)
         var resealGrouped = new Dictionary<(EntityId HolderRoot, string PathKey), EntryBuilder>();
         // (subjectRoot, holderRoot, firstHopFieldNumber) for excluding 1-hop personal paths from IncomingOf
         var firstHops = new HashSet<(EntityId SubjectRoot, EntityId HolderRoot, int FirstHopField)>();
 
         foreach (var entity in model.Entities)
         {
-            if (model.FindEntity(entity.ClrName) is not { } holder || holder.IsNonPersistent || !holder.HasProtected)
+            if (model.FindEntity(entity.ClrName) is not { } holder || holder.IsNonPersistent)
                 continue;
+            // The files that follow the person: encrypted content is refused in hierarchies, so the class declares them itself.
+            foreach (var file in holder.ProtectedFiles?.Values ?? [])
+                if (file is { Protection: { IsPersonalData: true, Retain: false }, SubjectPath: { Count: 2 or 3 } filePath }
+                    && ResolvePath(model, holder, filePath, byId) is { } found)
+                    ResealBuilderOf((RootIdOf(holder.Metadata, byId), string.Join(',', filePath)), holder, filePath, found).AddFile(file);
             foreach (var column in holder.Protected)
             {
                 if (!column.Protection.IsPersonalData)
@@ -87,16 +92,15 @@ internal sealed class SubjectPathIndex
 
                 // Multi-hop non-retained personal-data columns (card P1.F16.8): encrypted under the person's key, even when ExportExclude is true.
                 if (!column.Protection.Retain && path.Count >= 2)
-                {
-                    var resealKey = (holderRoot, pathKey);
-                    if (!resealGrouped.TryGetValue(resealKey, out var resealBuilder))
-                    {
-                        resealBuilder = new EntryBuilder(declaringHolder, path, resolved.PathText, resolved.Hops);
-                        resealGrouped[resealKey] = resealBuilder;
-                    }
-                    resealBuilder.AddColumn(column);
-                }
+                    ResealBuilderOf((holderRoot, pathKey), declaringHolder, path, resolved).AddColumn(column);
             }
+        }
+
+        EntryBuilder ResealBuilderOf((EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
+        {
+            if (!resealGrouped.TryGetValue(key, out var builder))
+                resealGrouped[key] = builder = new EntryBuilder(holder, path, resolved.PathText, resolved.Hops);
+            return builder;
         }
 
         var entriesMap = new Dictionary<EntityId, List<SubjectPathEntry>>();
@@ -172,7 +176,7 @@ internal sealed class SubjectPathIndex
                 var key = (middleRoot, fieldNumber);
                 if (!downstreamMap.TryGetValue(key, out var list))
                     downstreamMap[key] = list = [];
-                list.Add(new DownstreamResealEntry(built.Holder, built.Path, built.Hops, hopIndex, built.Columns));
+                list.Add(new DownstreamResealEntry(built.Holder, built.Path, built.Hops, hopIndex, built.Columns, builder.Files));
             }
         }
 
@@ -276,6 +280,11 @@ internal sealed class SubjectPathIndex
     private sealed class EntryBuilder(EntityInfo holder, IReadOnlyList<int> path, string pathText, IReadOnlyList<SubjectPathHop> hops)
     {
         private readonly Dictionary<int, ProtectedColumn> columns = [];
+        private readonly List<ProtectedFileProperty> files = [];
+
+        public IReadOnlyList<ProtectedFileProperty> Files => files;
+
+        public void AddFile(ProtectedFileProperty file) => files.Add(file);
 
         public void AddColumn(ProtectedColumn column) => columns.TryAdd(column.Property.Number, column);
 
@@ -298,13 +307,14 @@ internal sealed record SubjectPathEntry(
 /// <summary>A single-column reference pointing at a data subject that is not a personal-data path entry.</summary>
 internal sealed record IncomingReference(EntityInfo Holder, AssociationMetadata Association, string ForeignKeyColumn, bool HasIndex);
 
-/// <summary>One (holder, path, hopIndex) entry whose non-retained personal-data columns must be re-sealed when hop <paramref name="HopIndex"/> changes (card P1.F16.8).</summary>
+/// <summary>One (holder, path, hopIndex) entry whose non-retained personal-data columns and files must be re-sealed when hop <paramref name="HopIndex"/> changes (card P1.F16.8).</summary>
 internal sealed record DownstreamResealEntry(
     EntityInfo Holder,
     IReadOnlyList<int> Path,
     IReadOnlyList<SubjectPathHop> Hops,
     int HopIndex,
-    IReadOnlyList<ProtectedColumn> Columns);
+    IReadOnlyList<ProtectedColumn> Columns,
+    IReadOnlyList<ProtectedFileProperty> Files);
 
 /// <summary>All downstream re-seal entries triggered when <paramref name="FieldNumber"/> changes on a middle entity (card P1.F16.8).</summary>
 internal sealed record DownstreamFieldEntry(int FieldNumber, IReadOnlyList<DownstreamResealEntry> Entries);

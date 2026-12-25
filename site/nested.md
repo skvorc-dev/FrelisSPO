@@ -41,9 +41,10 @@ A child holds **its own copy** of every object it touches. The copy is made on f
 - A change to a copy is **not visible** on the parent's instance until the child commits.
 - `child.GetObject(parentObject)` returns the child's copy; `parent.GetObject(copy)` returns the parent's instance. Both work across several levels.
 - References of a copy point at the child's copies, made when you first read them. A child's object is never handed to the parent before a commit.
+- A reference to an object the parent has marked for delete reads `null` in a child. The stored reference is unchanged until you set it, and a reference the parent had already read still reads the object there.
 - A field the context may not read stays not granted in the copy and is never part of a merge. An erased protected value is copied as erased and is never merged back unless the child writes it.
 
-Sources: `NestedObjectSpaceTests` (`AChangeInTheChildIsNotVisibleOnTheParentsInstanceAndGetObjectPairsTheInstancesBothWays`, `ACopyTakesTheParentsCurrentValuesWithNoChangeBitsAndRunsNoHook`), `NestedWiringTests`, `ProtectedFieldTests`.
+Sources: `NestedObjectSpaceTests` (`AChangeInTheChildIsNotVisibleOnTheParentsInstanceAndGetObjectPairsTheInstancesBothWays`, `ACopyTakesTheParentsCurrentValuesWithNoChangeBitsAndRunsNoHook`), `NestedWiringTests` (`AReferenceToAnObjectTheParentMarkedReadsNullInAChildAndIsKeptUntilItIsSet`), `ProtectedFieldTests`.
 
 ## Queries in a child
 
@@ -74,6 +75,9 @@ the parent's collection events run after the child has accepted the merge. A cha
 ObjectSpace it edited and can be saved by that space's next commit.
 If a handler changes a link or redirects a reference, subsequent collection notifications reflect the current relationship.
 
+In company mode an object whose only change is the company `SetCompanyOf` gave it is changed too: it is in the `Updated` lists of
+`NestedCommitting`, `NestedCommitted` and the result.
+
 The commit returns a `SpoCommitResult` with `IsNestedCommit` true. It is the same instance as `NestedCommitted`'s `Result`, and its lists hold the **parent's** instances (restores in `Restored`, purges in `Purged`, many-to-many links in `LinkChanges`). A commit with nothing to merge returns an empty nested result. A setter hook or handler that throws during the merge does not stop it: the merge completes and the commit throws `SpoAfterCommitException` (`SPO1087`).
 
 The server hooks, numbers, the write gate, transactions and the hooks behind a commit (`OnSavingServer`, `OnSaved`, `OnDeleted`, the `Committed` event) run **only at the root**, and the root runs the saving hooks again. A number is assigned at the root commit, and an object a child created gets its number then. A server change that is applied to a parent object counts as a write: a child that edited the same field conflicts on its next commit.
@@ -83,7 +87,7 @@ space.NestedCommitting += (_, e) => Log($"{e.Inserted.Count} new, {e.Updated.Cou
 space.NestedCommitted += (_, e) => Refresh(e.Updated);   // the parent's instances; e.Result is the commit result
 ```
 
-Sources: `NestedCommitTests`, `NestedWiringTests` (`AChildCommitReturnsTheResultTheEventCarriesAndItListsTheParentsInstances`, `ANumberComesWithTheRootCommitAndAChildCreatedObjectGetsItThen`).
+Sources: `NestedCompanyResultTests`, `NestedCommitTests`, `NestedWiringTests` (`AChildCommitReturnsTheResultTheEventCarriesAndItListsTheParentsInstances`, `ANumberComesWithTheRootCommitAndAChildCreatedObjectGetsItThen`).
 
 ## Conflicts
 

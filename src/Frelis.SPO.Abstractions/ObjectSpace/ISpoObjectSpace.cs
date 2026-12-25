@@ -534,6 +534,10 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// top-level row gets the context's current company. An owned object (an aggregated child whose owner is set) takes its owner's
     /// company and is refused (SPO1163); its owned rows follow it. A saved object cannot be moved in this build (SPO1162). An object
     /// whose class is not company-owned, or an ObjectSpace of a model without company mode, throws SPO1161.
+    /// <para>
+    /// In a nested ObjectSpace the call also takes a copy of an object an ancestor has not saved: the choice is a pending change of the
+    /// copy, which the child's commit takes to the parent. If the object has been saved by then, that commit is refused (SPO1162).
+    /// </para>
     /// </remarks>
     void SetCompanyOf(SPOLiteObject obj, Guid companyId);
 
@@ -554,7 +558,8 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <returns>
     /// <see cref="SpoPendingIntent.Insert"/> for a new object, <see cref="SpoPendingIntent.Delete"/> or <see cref="SpoPendingIntent.Purge"/>
     /// for one marked for delete or purge, <see cref="SpoPendingIntent.Restore"/> for one marked by <c>Restore</c>,
-    /// <see cref="SpoPendingIntent.Update"/> for a saved object a setter changed, and <see cref="SpoPendingIntent.None"/> otherwise.
+    /// <see cref="SpoPendingIntent.Update"/> for a saved object a setter changed (or, in a nested ObjectSpace,
+    /// a copy whose company <c>SetCompanyOf</c> chose), and <see cref="SpoPendingIntent.None"/> otherwise.
     /// </returns>
     /// <remarks>
     /// It reads the marks and change bits of the object as they are now and runs no SQL. What a commit adds while it runs is not

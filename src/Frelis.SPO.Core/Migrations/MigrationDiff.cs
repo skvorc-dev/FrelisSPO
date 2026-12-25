@@ -26,7 +26,7 @@ namespace Frelis.SPO.Core.Migrations;
 /// </para>
 /// </remarks>
 internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel schema, StreamSnapshot previous, StreamSnapshot next, string provider,
-    int maxIdentifierLength, string? tenantColumnName = null, string? companyColumnName = null)
+    int maxIdentifierLength, string? tenantColumnName = null, string? companyColumnName = null, IReadOnlyList<SchemaView>? finalViews = null)
 {
     // D-88, P1.F10.3b-1: the tenant column is written out only when both snapshots are in tenant mode. A migration that switches writes
     // every other change in the plain shape: turning the mode on comes last, turning it off first.
@@ -53,6 +53,11 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
     private readonly List<SpoMigrationOperation> companyOff = [];
     private readonly List<SpoMigrationOperation> companyOn = [];
 
+    // The classes that are there and become company-owned in this migration, and the indexes that are created after their switch: a
+    // switch finds what refers to a marked class by its foreign keys, so it cannot shape the index of a reference that has none.
+    private readonly HashSet<Guid> marked = [.. next.Entities.Where(e => e.CompanyOwned && previous.Entities.Any(o => o.Id == e.Id && !o.CompanyOwned)).Select(static e => e.Id)];
+    private readonly SpoMigrationBuilder referenceIndexes = new() { AllowsKeys = true };
+
     private static HashSet<Guid> Owned(StreamSnapshot previous, StreamSnapshot next)
     {
         var before = previous.Entities.ToDictionary(static e => e.Id);
@@ -69,7 +74,7 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
     public IReadOnlyList<SpoMigrationOperation> Operations =>
         [.. dropViews.Operations, .. switchOff, .. companyOff,
             .. new[] { dropIndexes, dropTables, renames, dropColumns, alterColumns, addColumns, createTables, createIndexes }.SelectMany(static b => b.Operations),
-            .. companyOn, .. switchOn, .. createViews.Operations];
+            .. companyOn, .. referenceIndexes.Operations, .. switchOn, .. createViews.Operations];
 
     /// <summary>Whether the operations switch the company ownership of a class or the counter table's company column (D-159).</summary>
     public bool SwitchesCompany => companyOff.Count + companyOn.Count > 0;
@@ -184,9 +189,9 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             Add(dropViews, m => m.DropView(leaf.Name), leaf.Name, null, null);
         }
 
-        // Emit CreateView in dependency order (schema.Views is already topologically ordered: dependencies first).
-        var schemaById = schema.Views.ToDictionary(static v => v.Id.Value);
-        foreach (var schemaView in schema.Views)
+        // Emit CreateView in dependency order (the views are already topologically ordered: dependencies first). Views are created after the
+        // last switch, so they are written in the final shape, which is not the plain one of the tables when tenant mode is turned on.
+        foreach (var schemaView in finalViews ?? schema.Views)
         {
             if (!afterById.TryGetValue(schemaView.Id.Value, out var nextView))
                 continue;
@@ -206,7 +211,6 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
         var after = next.Entities.ToDictionary(static e => e.Id);
         var marked = next.Entities.Where(e => e.CompanyOwned && before.TryGetValue(e.Id, out var old) && !old.CompanyOwned).ToList();
         var unmarked = previous.Entities.Where(e => e.CompanyOwned && after.TryGetValue(e.Id, out var now) && !now.CompanyOwned).ToList();
-        var hadCounters = previous.Entities.Any(static e => e.Sequentials.Count > 0);
         if (column is null)
             return;
         if (unmarked.Count > 0)
@@ -220,9 +224,13 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
                 EntityIds = [.. unmarked.Where(static e => e.Sequentials.Count > 0).Select(static e => e.Id)],
             });
         }
-        if (previous.CompanyMode && !next.CompanyMode && hadCounters)
+        // The counter table changes whenever company mode does in a later release, whether or not the model numbers anything now: it can
+        // be there from an earlier one, and the snapshot does not tell. Every provider does nothing when there is no table. A first
+        // release has no table to change.
+        var released = previous.Entities.Count > 0;
+        if (released && previous.CompanyMode && !next.CompanyMode)
             companyOff.Add(new SpoMigrationOperation(SpoMigrationOperationKind.DisableCompanyMode, SpoMigrationBuilder.SequenceTableName) { Name = column });
-        if (!previous.CompanyMode && next.CompanyMode && hadCounters)
+        if (released && !previous.CompanyMode && next.CompanyMode)
             companyOn.Add(new SpoMigrationOperation(SpoMigrationOperationKind.EnableCompanyMode, SpoMigrationBuilder.SequenceTableName) { Name = column });
         if (marked.Count > 0)
         {
@@ -539,11 +547,20 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
 
     private void CreateIndex(EntitySnapshot entity, IndexShape index, string name)
     {
+        var builder = createIndexes;
+        if (index.Reference is { GenerateConstraint: false } reference && (marked.Contains(entity.Id) || marked.Contains(reference.References)))
+        {
+            // The shape the model has after the switch, which this index is created behind: without the company column, because a reference
+            // between two company-owned classes always has its foreign key (SPO1647).
+            var fields = Lead(reference.Fields);
+            index = index with { Name = SchemaNames.Index(entity.Table, Columns(entity, fields), maxIdentifierLength), Fields = fields };
+            builder = referenceIndexes;
+        }
         var columns = Columns(entity, index.Fields);
         SchemaIndexCondition? condition = index.Terms.Count == 0
             ? null
             : new SchemaIndexCondition(index.Terms.Select(t => new SchemaIndexTerm(Columns(entity, [t.Field])[0], Enum.Parse<SchemaIndexOperator>(t.Operator), t.Value)));
-        Add(createIndexes, m => AddIndex(m, entity.Table, index.Name, columns, index.Unique, condition), name, null, null);
+        Add(builder, m => AddIndex(m, entity.Table, index.Name, columns, index.Unique, condition), name, null, null);
     }
 
     private static void AddIndex(SpoMigrationBuilder m, string table, string name, IReadOnlyList<string> columns, bool unique, SchemaIndexCondition? condition)
@@ -563,8 +580,9 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
             yield return new IndexShape(SchemaNames.Index(entity.Table, Columns(entity, key), maxIdentifierLength, unique: true), key, true, []);
         foreach (var plain in entity.Indexes)
         {
-            var key = entity.ForeignKeys.FirstOrDefault(k => k.Fields.SequenceEqual(plain)) is { } reference ? Reference(entity, reference).Fields : LeadAll(entity, plain);
-            yield return new IndexShape(SchemaNames.Index(entity.Table, Columns(entity, key), maxIdentifierLength), key, false, []);
+            var reference = entity.ForeignKeys.FirstOrDefault(k => k.Fields.SequenceEqual(plain));
+            var key = reference is not null ? Reference(entity, reference).Fields : LeadAll(entity, plain);
+            yield return new IndexShape(SchemaNames.Index(entity.Table, Columns(entity, key), maxIdentifierLength), key, false, []) { Reference = reference };
         }
         foreach (var index in entity.IndexDefinitions)
         {
@@ -637,6 +655,9 @@ internal sealed class MigrationDiff(SpoModelDefinition definition, SchemaModel s
 
     private sealed record IndexShape(string Name, IReadOnlyList<int> Fields, bool Unique, IReadOnlyList<IndexTermSnapshot> Terms)
     {
+        // The reference a plain reference index belongs to.
+        public ForeignKeySnapshot? Reference { get; init; }
+
         public bool SameAs(IndexShape other) =>
             Name == other.Name && Unique == other.Unique && Fields.SequenceEqual(other.Fields) && Terms.SequenceEqual(other.Terms);
     }

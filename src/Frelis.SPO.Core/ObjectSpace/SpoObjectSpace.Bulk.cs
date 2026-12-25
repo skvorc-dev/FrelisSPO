@@ -54,45 +54,66 @@ internal sealed partial class SpoObjectSpace
                 if (!BulkTranslator.Has(expression, nameof(SpoQueryableExtensions.OnlyDeleted)))
                     throw SpoQueryNotSupportedException.ForOperator("ExecuteDelete(purge) without OnlyDeleted");
             }
-            var (query, _, _, _, _, _, _, _, ignored, _) = QueryTranslator.Translate(expression, info, (connection as ISqlDialectProvider)?.Dialect, InfoFor, this, model.FindEntity);
-            // Card P1.F18.2: a bulk statement names one table; a reference path would need a join it cannot carry.
-            if (query.References is { Count: > 0 } paths)
-                throw SpoQueryNotSupportedException.ForOperator(paths[0].Path);
-            RefuseBulk(info, set is null, purge, withoutHooks);
-            IgnoreFilters(info, ignored);
-            if (connection is not IBulkConnection bulk)
-                throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "provider"));
-
-            var references = new List<(EntityInfo Target, object Key)>();
-            var sets = set is null ? null : BulkTranslator.Sets(set, info, model.FindEntity, references);
-            // D-135: FrankenSPO never writes a column the database fills, in a set statement either.
-            if (sets is not null && sets.Any(a => info.Table.Columns.Any(c => c.IsDatabaseFilled && c.Name == a.Column)))
-                throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "database value"));
             var operation = set is null ? (purge ? SpoWriteOperation.Purge : SpoWriteOperation.Delete) : SpoWriteOperation.Update;
-            // The gates answer for the set first, then the field-access checks run over the statement as it will be sent, extra filters included.
-            var where = AskBulkGates(info, operation, sets, query.Where);
-            CheckBulkFields(info, sets, where);
-            RefuseRowRuleSets(info, sets);
-            await CheckBulkReferencesAsync(async, info, references, ct);
-            await CheckBulkRestrictionsAsync(async, info, operation, ct);
-            // D-92, card P1.F22.3: what the statement changes is audited row by row, or the call is refused before any SQL. Taken before the
-            // statement adds its stamps to the assignments.
-            var audit = PlanBulkAudit(info, purge, sets, set?.Entries);
-            var command = BuildBulk(info, where, sets, purge);
-            await CheckBulkLinkRestrictionsAsync(async, info, operation, command, ct);
-            (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns = null;
-            if (audit is not null)
+            int affected;
+            // The re-check inside the statement's transaction may find newer rules than the ones the statement was built with; then it is built again.
+            // Each further round needs another change of the rules, so this ends.
+            while (true)
             {
-                // A statement that touches other tables of a hierarchy cannot return every row's key from one table.
-                if (command.Leading.Count > 0)
-                    UnauditedWriteGuard.Refuse(model, [info]);
-                var columns = BulkAuditColumns(info, command, audit, model.CompanyMode);
-                auditColumns = columns;
-                command = command with { Returning = columns.Names };
+                var decidedOn = securityAnswersForgotten;
+                var (query, _, _, _, _, _, _, _, ignored, _) = QueryTranslator.Translate(expression, info, (connection as ISqlDialectProvider)?.Dialect, InfoFor, this, model.FindEntity);
+                // Card P1.F18.2: a bulk statement names one table; a reference path would need a join it cannot carry.
+                if (query.References is { Count: > 0 } paths)
+                    throw SpoQueryNotSupportedException.ForOperator(paths[0].Path);
+                RefuseBulk(info, set is null, purge, withoutHooks);
+                IgnoreFilters(info, ignored);
+                if (connection is not IBulkConnection bulk)
+                    throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "provider"));
+
+                var references = new List<(EntityInfo Target, object Key)>();
+                var sets = set is null ? null : BulkTranslator.Sets(set, info, model.FindEntity, references);
+                // D-135: FrankenSPO never writes a column the database fills, in a set statement either.
+                if (sets is not null && sets.Any(a => info.Table.Columns.Any(c => c.IsDatabaseFilled && c.Name == a.Column)))
+                    throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "database value"));
+                if (sets is not null)
+                {
+                    RefuseProtectedSets(info, sets);
+                    RefuseTooLongSets(info, sets);
+                    RefuseUnfitCopies(info, sets);
+                }
+                // The gates answer for the set first, then the field-access checks run over the statement as it will be sent, extra filters included.
+                var where = AskBulkGates(info, operation, sets, query.Where);
+                CheckBulkFields(info, sets, where);
+                RefuseRowRuleSets(info, sets);
+                await CheckBulkReferencesAsync(async, info, references, ct);
+                await CheckBulkRestrictionsAsync(async, info, operation, ct);
+                // D-92, card P1.F22.3: what the statement changes is audited row by row, or the call is refused before any SQL. Taken before the
+                // statement adds its stamps to the assignments.
+                var audit = PlanBulkAudit(info, purge, sets, set?.Entries);
+                var command = BuildBulk(info, where, sets, purge);
+                await CheckBulkLinkRestrictionsAsync(async, info, operation, command, ct);
+                (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns = null;
+                if (audit is not null)
+                {
+                    // A statement that touches other tables of a hierarchy cannot return every row's key from one table.
+                    if (command.Leading.Count > 0)
+                        UnauditedWriteGuard.Refuse(model, [info]);
+                    var columns = BulkAuditColumns(info, command, audit, model.CompanyMode);
+                    auditColumns = columns;
+                    command = command with { Returning = columns.Names };
+                }
+                Checkpoint(ct); // a statement boundary (D-81)
+                TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
+                try
+                {
+                    affected = await RunBulkAsync(async, bulk, info, command, audit, auditColumns, decidedOn, ct);
+                    break;
+                }
+                catch (RulesChangedException)
+                {
+                    // Its transaction (or savepoint) is undone and nothing was written: decided again on the rules as they are now.
+                }
             }
-            Checkpoint(ct); // a statement boundary (D-81)
-            TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
-            var affected = await RunBulkAsync(async, bulk, info, command, audit, auditColumns, ct);
             // Card P1.CR.15: the sinks hear of a change that stands, whatever a BulkExecuted handler does. Inside a block the statement is only
             // a savepoint: the sinks are told with the block's commit (and of nothing it undoes), as for the commits inside it.
             var tell = model.SecurityChangeSinks.Count > 0 && info.Metadata.SecurityRelevant && affected > 0;
@@ -109,6 +130,18 @@ internal sealed partial class SpoObjectSpace
             if (failures is not null)
                 throw new SpoAfterCommitException(failures, SpoCommitResult.Empty);
             return affected;
+        }
+        // D-92: a refused set statement and one that ran out of its lock wait are recorded as a refused save is; its transaction is over here,
+        // and inside a block the entry waits for the block's end.
+        catch (SpoAccessDeniedException denied) when (model.AuditTable is not null)
+        {
+            await RecordDeniedAsync(async, denied).ConfigureAwait(false);
+            throw;
+        }
+        catch (Exception failure) when (model.AuditTable is not null && IsLockTimeout(failure))
+        {
+            await RecordSecurityAuditAsync(async, Abstractions.Audit.SpoAuditKind.LockTimeout, InfoFor(entityType).Metadata, null, SpoLockTimeoutException.ErrorCode).ConfigureAwait(false);
+            throw;
         }
         finally
         {
@@ -139,6 +172,132 @@ internal sealed partial class SpoObjectSpace
         // A set statement could make the condition of a number true for rows that then have no number.
         if (!delete && classes.Any(static c => c.Sequentials.Any(static s => s.Property.Sequential?.AssignWhen is not null)))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(name, "conditional number"));
+    }
+
+    // What a commit protects, a set statement does not set (#557), for a system ObjectSpace and without hooks too: these keep the data
+    // whole, they are no rule of the context. The targets are those of the class, the series those of it and every class below it.
+    private void RefuseProtectedSets(EntityInfo info, List<BulkAssignment> sets)
+    {
+        var classes = model.ClassesOf(info);
+        var isFile = Files.FileOwnership.IsFile(info.Metadata.Hierarchy?.RootId ?? info.Metadata.Id);
+        HashSet<string>? subjectLinks = null;
+        foreach (var assignment in sets)
+        {
+            var column = 0;
+            while (info.Table.Columns[column].Name != assignment.Column)
+                column++;
+            var property = info.PropertyAt(column);
+            // A reference that owns its target (a file reference is one) would give it a second owner or leave it without one; the
+            // reference of an attachment back to its owner would move the file, which has one owner for its whole life.
+            if (property.ReferencedType is not null)
+                foreach (var association in info.Metadata.Associations)
+                {
+                    if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers is not [var number] || number != property.Number)
+                        continue;
+                    if (Files.FileOwnership.IsFileReference(association) || (isFile && IsOwnedBack(association)))
+                        throw Refused("file content");
+                    if (association.IsAggregated)
+                        throw Refused("owned objects");
+                }
+            // What FrankenSPO writes on a file row, and the media type, which a commit keeps within the type detected from the content
+            // (the generic type is within every one).
+            if (isFile && (IsFileSystemField(property.Number)
+                || (property.Number == MimeTypeNumber && !(assignment.Value is BulkConstant { Value: string type } && Files.ContentSniffer.MayBeRenamed(type, null)))))
+                throw Refused("file content");
+            foreach (var one in classes)
+                foreach (var sequential in one.Sequentials)
+                    if (sequential.SeriesColumns.Any(c => one.Table.Columns[c].Name == assignment.Column))
+                        throw Refused("numbered series");
+            // Card P1.F16: an encrypted value is bound to its person; a commit writes it again when the person changes, a statement cannot.
+            if ((model.HasProtectedFields || model.HasProtectedContent) && (subjectLinks ??= SubjectLinksOf(info)).Contains(assignment.Column))
+                throw Refused("personal data");
+            // As CheckRequiredInNullable does for a commit: the column takes NULL for the other classes, the property does not.
+            // The constant null is the same mistake as into a NOT NULL column, so it is the same error.
+            if (info.RequiredInNullable.Contains(column) && MayBeNull(info, assignment.Value))
+            {
+                var (table, name) = info.StoredName(column);
+                throw assignment.Value is BulkConstant
+                    ? new SpoNotNullViolationException(table: table, columns: [name], entity: info.Metadata.ClrName)
+                    : SpoQueryNotSupportedException.ForNullableValue(name);
+            }
+        }
+
+        SpoObjectSpaceException Refused(string reason) =>
+            new(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, reason));
+    }
+
+    // A commit checks the declared length of a text (D-130) and SQLite enforces none, so a set statement gives a bounded column only what
+    // fits by declaration, whatever the rows hold today. Constants were checked with their value (BulkTranslator.Constant).
+    private static void RefuseTooLongSets(EntityInfo info, List<BulkAssignment> sets)
+    {
+        foreach (var assignment in sets)
+        {
+            var column = 0;
+            while (info.Table.Columns[column].Name != assignment.Column)
+                column++;
+            if (info.Table.Columns[column] is { StorageType: SpoStorageType.String, MaxLength: { } max } && !FitsByDeclaration(info, assignment.Value, max))
+            {
+                var (table, name) = info.StoredName(column);
+                throw SpoValueException.TextTooLong(table, name, max);
+            }
+        }
+    }
+
+    private static bool FitsByDeclaration(EntityInfo info, BulkValue value, int max) => value switch
+    {
+        BulkConstant => true,
+        BulkColumn c => info.Table.Columns.Any(s => s.Name == c.Column && s.StorageType == SpoStorageType.String && s.MaxLength <= max),
+        BulkCoalesce c => FitsByDeclaration(info, c.Left, max) && FitsByDeclaration(info, c.Right, max),
+        _ => false, // arithmetic makes no text
+    };
+
+    private static bool IsFileSystemField(int number) =>
+        FileSystemFields.Any(f => f.Number == number) || ImageSystemFields.Any(f => f.Number == number);
+
+    private static bool MayBeNull(EntityInfo info, BulkValue value) => value switch
+    {
+        BulkConstant c => c.Value is null,
+        BulkColumn c => Enumerable.Range(0, info.Table.Columns.Count)
+            .Any(i => info.Table.Columns[i].Name == c.Column && info.Table.Columns[i].IsNullable && !info.RequiredInNullable.Contains(i)),
+        BulkBinary b => MayBeNull(info, b.Left) || MayBeNull(info, b.Right),
+        BulkCoalesce c => MayBeNull(info, c.Left) && MayBeNull(info, c.Right),
+        _ => true,
+    };
+
+    // The reference columns of the class that lie on a path from personal data to its data subject, its own or that of a class that
+    // refers to it (the content of an encrypted file property too).
+    private HashSet<string> SubjectLinksOf(EntityInfo info)
+    {
+        var links = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entity in model.Entities)
+        {
+            if (model.FindEntity(entity.ClrName) is not { } holder)
+                continue;
+            foreach (var column in holder.Protected)
+                if (column.Protection is { IsPersonalData: true, Retain: false })
+                    Walk(holder, column.SubjectPath);
+            foreach (var file in holder.ProtectedFiles?.Values ?? [])
+                if (file.Protection is { IsPersonalData: true, Retain: false })
+                    Walk(holder, file.SubjectPath);
+        }
+        return links;
+
+        void Walk(EntityInfo at, IReadOnlyList<int>? path)
+        {
+            foreach (var number in path ?? [])
+            {
+                var column = at.FindColumnByNumber(number);
+                if (column < 0)
+                    return;
+                if (at.Identity == info.Identity)
+                    links.Add(at.Table.Columns[column].Name);
+                var association = at.Metadata.Associations.FirstOrDefault(a => a.Kind == AssociationKind.Reference
+                    && a.ForeignKeyFieldNumbers is [var key] && key == number);
+                if (association is null || model.FindEntity(association.TargetClrType) is not { } target)
+                    return;
+                at = target;
+            }
+        }
     }
 
     // Every registered bulk gate is asked; the first denial is the access error, the extra filters are ANDed behind the statement's filter.
@@ -178,12 +337,12 @@ internal sealed partial class SpoObjectSpace
         var grants = rowScope.Grants;
         if (grants is null)
             return;
-        if (sets is not null && grants.Of(info) is { } answer)
+        if (sets is not null)
         {
             foreach (var assignment in sets)
             {
-                var column = info.Table.Columns.ToList().FindIndex(c => c.Name == assignment.Column);
-                if (answer.WriteDenied[column])
+                // The statement writes the rows of the classes below too, so each of them must grant the field.
+                if (!grants.MayWrite(info, assignment.Column))
                     throw new SpoAccessDeniedException(info.Metadata.ClrName, SpoWriteOperation.Update, SpoAccessDeniedException.FieldNotGranted);
             }
         }
@@ -369,9 +528,11 @@ internal sealed partial class SpoObjectSpace
     }
 
     private Task<int> RunBulkAsync(bool async, IBulkConnection bulk, EntityInfo info, BulkCommand command, BulkAuditPlan? audit,
-        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, CancellationToken ct) =>
+        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, int decidedOn, CancellationToken ct) =>
         RunWriteAsync(async, async transaction =>
         {
+            if (decidedOn != securityAnswersForgotten)
+                throw new RulesChangedException();
             var outcome = new BulkOutcome(0, []);
             int affected;
             try
@@ -405,6 +566,9 @@ internal sealed partial class SpoObjectSpace
             return affected;
         }, ct);
 
+    // The re-check found newer rules than the ones a set statement was built with. Never leaves ExecuteBulkAsync.
+    private sealed class RulesChangedException : Exception;
+
     // Runs one write at once: in its own transaction, or behind a savepoint of the open block so a failure undoes it alone and the block
     // stays usable (D-86).
     private async Task<int> RunWriteAsync(bool async, Func<ISpoTransaction, Task<int>> work, CancellationToken ct)
@@ -423,6 +587,9 @@ internal sealed partial class SpoObjectSpace
         var kept = false;
         try
         {
+            // Card P1.F14.5: as in a commit, the context is checked against the stored user and rules inside the transaction that writes.
+            if (GuardedContext is { } guard)
+                await RecheckContextAsync(guard, async, ct);
             var affected = await work(transaction);
             if (running is not null)
             {

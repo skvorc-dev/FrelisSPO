@@ -132,7 +132,9 @@ internal sealed partial class SpoObjectSpace
     }
 
     // What the next commit would write for a stored object: a change bit (also for a value set back to its original, D-106) or a delete mark.
-    private static bool IsPending(Tracked tracked) => tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges;
+    // A child's choice of the company of an unsaved object is a change of the copy as well.
+    private static bool IsPending(Tracked tracked) =>
+        tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges || tracked is NestedTracked { PendingCompany: not null };
 
     public bool IsModifiedObject(SPOLiteObject obj)
     {
@@ -196,7 +198,7 @@ internal sealed partial class SpoObjectSpace
         : tracked.IsNew ? SpoPendingIntent.Insert
         : tracked.PendingDelete ? (tracked.Purge && tracked.Info.HasSoftDelete ? SpoPendingIntent.Purge : SpoPendingIntent.Delete)
         : tracked.PendingRestore ? SpoPendingIntent.Restore
-        : tracked.Entity.SpoHasChanges ? SpoPendingIntent.Update
+        : tracked.Entity.SpoHasChanges || tracked is NestedTracked { PendingCompany: not null } ? SpoPendingIntent.Update
         : SpoPendingIntent.None;
 
     public bool IsGranted(SPOLiteObject obj, string propertyName)
@@ -350,6 +352,8 @@ internal sealed partial class SpoObjectSpace
     // A stored object goes back to what it was loaded or last committed as: its marks are cleared, then its old values come back.
     private void Revert(Tracked tracked, ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
     {
+        if (tracked is NestedTracked copy)
+            copy.PendingCompany = null;
         var undeleted = ClearMarks(tracked);
         if (RestoreOldValues(tracked) is { } names)
             (restored ??= []).Add((tracked.Entity, names));
@@ -374,7 +378,10 @@ internal sealed partial class SpoObjectSpace
     private void RejoinUndeleted(Tracked tracked)
     {
         if (!(tracked.Entity.SpoHasSystemFields && tracked.Entity.SystemIsDeleted))
+        {
             JoinCollections(tracked);
+            RejoinLinkedCollections(tracked);
+        }
     }
 
     // The new objects a discarded new owner holds in its loaded aggregated associations have no life without it (D-83). A stored object
@@ -398,6 +405,15 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // Both directions, for an object that drops its own mark or leaves: what it marked, and that it was marked itself.
+    private void ForgetCascadesOf(Tracked tracked)
+    {
+        if (cascaded is null)
+            return;
+        ForgetCascadeOver(tracked);
+        UndoCascadeOf(tracked);
+    }
+
     // The marks a commit that did not finish had put on what the object owns are taken back with the object's own mark; value changes stay.
     private void UndoCascadeOf(Tracked owner)
     {
@@ -413,13 +429,17 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // An object that a cascade marked is discarded by itself: the owner's cascade is due again, so the next commit marks it again.
+    // An object that a cascade marked is discarded by itself: the owner's cascade is due again, so the next commit marks it again. What
+    // else it marked is still known, for a later discard or reload of the owner.
     private void ForgetCascadeOver(Tracked owned)
     {
         if (cascaded is null)
             return;
-        foreach (var owner in cascaded.Where(c => c.Value.Marked.Contains(owned)).Select(static c => c.Key).ToList())
-            cascaded.Remove(owner);
+        foreach (var (owner, done) in cascaded.Where(c => c.Value.Marked.Contains(owned)).ToList())
+        {
+            done.Marked.RemoveAll(marked => ReferenceEquals(marked, owned));
+            cascaded[owner] = (Cascade.None, done.Marked);
+        }
     }
 
     /// <summary>

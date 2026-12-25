@@ -213,7 +213,7 @@ public sealed class SpoFilter : IEquatable<SpoFilter>
         }
     }
 
-    private List<string> FieldsOf()
+    internal List<string> FieldsOf()
     {
         var found = new List<string>();
         Collect(Root, found);

@@ -351,6 +351,9 @@ internal static class FilterJsonWriter
             switch (value)
             {
                 case string text:
+                    // The JSON writer would put another character in the place of a lone surrogate (a saved filter, a remote query).
+                    if (Data.UnicodeText.HasLoneSurrogate(text))
+                        throw Data.SpoValueException.TextNotUnicode(entity?.Name ?? "?", field ?? "?");
                     json.WriteStringValue(text);
                     return;
                 case bool flag:
@@ -375,6 +378,8 @@ internal static class FilterJsonWriter
                     json.WriteStringValue(number.ToString(CultureInfo.InvariantCulture));
                     return;
                 case double number:
+                    if (!double.IsFinite(number))
+                        throw SpoQueryNotSupportedException.ForInfinityInJson();
                     json.WriteNumberValue(number);
                     return;
                 case byte[] bytes:

@@ -1074,6 +1074,7 @@ Frelis.SPO.Abstractions.Metadata.ViewMetadata.Name.get -> string?
 Frelis.SPO.Abstractions.Metadata.ViewMetadata.Properties.get -> System.Collections.Generic.IReadOnlyList<(string! Name, System.Type! ClrType, bool IsNullable)>!
 Frelis.SPO.Abstractions.Metadata.ViewMetadata.Read.get -> System.Func<Frelis.SPO.Abstractions.Data.ISpoRowReader!, object!>!
 Frelis.SPO.Abstractions.Metadata.ViewMetadata.ViewPrefix.get -> string?
+Frelis.SPO.Abstractions.Metadata.ViewMetadata.WithRowType(System.Type! rowType) -> Frelis.SPO.Abstractions.Metadata.ViewMetadata!
 Frelis.SPO.Abstractions.Metadata.ViewMetadata.UnrestrictedReason.get -> string?
 Frelis.SPO.Abstractions.Metadata.ViewMetadata.ViewMetadata(Frelis.SPO.Abstractions.Metadata.EntityId id, string! clrName, System.Collections.Generic.IReadOnlyList<(string! Name, System.Type! ClrType, bool IsNullable)>! properties, System.Func<Frelis.SPO.Abstractions.Entities.ISpoViewSource!, System.Linq.IQueryable!>! define, System.Func<Frelis.SPO.Abstractions.Data.ISpoRowReader!, object!>! read, string? name = null, string? viewPrefix = null, string? defaultProperty = null, System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Metadata.GlobalFilterMetadata!>? filters = null, string? unrestrictedReason = null) -> void
 Frelis.SPO.Abstractions.Metadata.SpoViewFilterAttribute
@@ -2730,4 +2731,6 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodeUsed = 42 -> Frelis.SPO.A
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.RecoveryCodesRegenerated = 43 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.MfaEnrolled = 44 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyCloneSuspected = 46 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRemoved = 47 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Audit.SpoAuditKind.SecondFactorReset = 48 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRegistered = 45 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind

@@ -135,6 +135,14 @@ internal sealed class FieldGrants
             return null;
         if (info.Levels is null || !(ReferenceEquals(table, info.Table) || table.Shape is not null))
             return Of(info) is { WithholdsReads: true } answer ? answer.Withheld : null;
+        return WithheldOfRows(info);
+    }
+
+    // What any class the rows of a statement on this class can be of withholds.
+    private IReadOnlyList<string>? WithheldOfRows(EntityInfo info)
+    {
+        if (info.Levels is null)
+            return Of(info) is { WithholdsReads: true } own ? own.Withheld : null;
         lock (gate)
         {
             if (hierarchyWithheld.TryGetValue(info, out var known))
@@ -152,6 +160,40 @@ internal sealed class FieldGrants
     }
 
     private readonly Dictionary<EntityInfo, IReadOnlyList<string>?> hierarchyWithheld = [];
+
+    /// <summary>
+    /// The names a condition may not use on the rows of <paramref name="table"/>: the withheld columns and the hidden hash columns of those
+    /// that are searchable. An equality on a searchable field is a comparison of its hash, so the column's own name is not in the statement.
+    /// </summary>
+    private IReadOnlyList<string>? Unprobed(EntityInfo info, SchemaTable table) => WithHashes(info, Withheld(table));
+
+    // Of a class by itself, for the statements whose table the grants do not know: the class and every class below it, whose rows it reaches too.
+    private IReadOnlyList<string>? Unprobed(EntityInfo info) => WithHashes(info, WithheldOfRows(info));
+
+    private static IReadOnlyList<string>? WithHashes(EntityInfo info, IReadOnlyList<string>? withheld)
+    {
+        if (withheld is null)
+            return null;
+        List<string>? all = null;
+        foreach (var column in info.Protected)
+            if (column.HashColumn is { } hash && withheld.Contains(info.Table.Columns[column.Column].Name))
+                (all ??= [.. withheld]).Add(hash);
+        return all ?? withheld;
+    }
+
+    /// <summary>
+    /// Whether a set statement on <paramref name="info"/> may write the column: every class whose rows the statement reaches must grant it,
+    /// the class and the ones below it.
+    /// </summary>
+    public bool MayWrite(EntityInfo info, string column)
+    {
+        foreach (var reached in model.ClassesOf(info))
+            if (Of(reached) is { } answer)
+                for (var i = 0; i < answer.WriteDenied.Length; i++)
+                    if (answer.WriteDenied[i] && string.Equals(reached.Table.Columns[i].Name, column, StringComparison.Ordinal))
+                        return false;
+        return true;
+    }
 
     /// <summary>Whether reads of <paramref name="info"/> withhold a column.</summary>
     public bool Withholds(EntityInfo info) => Of(info) is { WithholdsReads: true };
@@ -171,11 +213,14 @@ internal sealed class FieldGrants
             if (readable && writable)
                 continue;
             // The key, the version and the system fields of the base classes (field numbers above 1000000) are what a save needs.
-            var required = info.IsKeyColumn(column) || property.Number > 1_000_000 || (info.HasVersion && column == info.VersionColumn);
+            var required = info.IsKeyColumn(column) || Schema.BaseFieldNumbers.IsSystem(property.Number) || (info.HasVersion && column == info.VersionColumn);
             // A snapshot export never materializes the owner object. It can withhold an owned file's content without withholding a field the ORM needs.
             var fileInExport = subjectExport && info.Metadata.Associations.Any(association =>
                 association.ForeignKeyFieldNumbers is [var number] && number == property.Number && Files.FileOwnership.IsFileReference(association));
-            if (required || (!readable && !fileInExport && !model.GuardsReads(info, property)))
+            // A complex value is made from all its members: it can be withheld as a whole, never in part.
+            var partOfValue = !readable && info.ValueMemberOf(property.Number) is { } part && properties.Any(p =>
+                info.ValueMemberOf(p.Number) is { } other && ReferenceEquals(other.Owner, part.Owner) && Granted(info, p, SpoOperation.Read));
+            if (required || partOfValue || (!readable && !fileInExport && !model.GuardsReads(info, property)))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.FieldAccessRequired,
                     CoreMessages.FieldAccessRequired(info.Metadata.ClrName, property.ClrName)) { EntityName = info.Metadata.ClrName, PropertyName = property.ClrName };
             (read ??= new bool[properties.Count])[column] = !readable;
@@ -204,7 +249,7 @@ internal sealed class FieldGrants
             {
                 foreach (var (srcEntity, srcProp) in deps[column])
                 {
-                    if (!Granted(srcEntity, srcProp, SpoOperation.Read))
+                    if (!ReadableOnRows(srcEntity, srcProp))
                     {
                         readable = false;
                         break;
@@ -229,7 +274,7 @@ internal sealed class FieldGrants
         {
             foreach (var (srcEntity, srcProp) in filterDeps)
             {
-                if (!Granted(srcEntity, srcProp, SpoOperation.Read))
+                if (!ReadableOnRows(srcEntity, srcProp))
                     throw new SpoFieldNotGrantedException(srcEntity.Metadata.ClrName, srcProp.ClrName);
             }
         }
@@ -237,7 +282,21 @@ internal sealed class FieldGrants
             throw NotGranted(info, info.Table.Columns[0].Name);
     }
 
-    private bool Granted(EntityInfo info, Abstractions.Metadata.PropertyMetadata property, SpoOperation operation)
+    // A view over a class of a hierarchy reads the rows of the classes below it too: each of them must grant the field.
+    private bool ReadableOnRows(EntityInfo source, Abstractions.Metadata.PropertyMetadata property)
+    {
+        foreach (var reached in model.ClassesOf(source))
+            if (reached.ColumnProperties.FirstOrDefault(p => p.Number == property.Number && string.Equals(p.ClrName, property.ClrName, StringComparison.Ordinal)) is { } own
+                && !Granted(reached, own, SpoOperation.Read))
+                return false;
+        return true;
+    }
+
+    // A member of a complex value is a field of its own to the ORM, but an application restricts the property that holds the value: both are asked.
+    private bool Granted(EntityInfo info, Abstractions.Metadata.PropertyMetadata property, SpoOperation operation) =>
+        Asked(info, property, operation) && (info.ValueMemberOf(property.Number) is not { } member || Asked(info, member.Owner, operation));
+
+    private bool Asked(EntityInfo info, Abstractions.Metadata.PropertyMetadata property, SpoOperation operation)
     {
         for (var i = 0; i < accesses.Count; i++)
             if ((accesses[i] is ISpoSpaceFieldAccess withSpace && space is not null
@@ -266,7 +325,7 @@ internal sealed class FieldGrants
         {
             if (info.IsView)
                 RefuseView(info);
-            if (Withheld(query.Table) is { } withheld && FirstNamed(query, withheld) is { } column)
+            if (Unprobed(info, query.Table) is { } withheld && FirstNamed(query, withheld) is { } column)
                 throw NotGranted(info, column);
         }
         foreach (var order in query.OrderBy)
@@ -287,7 +346,7 @@ internal sealed class FieldGrants
         foreach (var join in query.References ?? [])
         {
             var targetTable = join.HierarchyTarget ?? join.Table;
-            if (model.EntityOfTable(targetTable) is not { } target || Withheld(targetTable) is not { } targetWithheld)
+            if (model.EntityOfTable(targetTable) is not { } target || Unprobed(target, targetTable) is not { } targetWithheld)
                 continue;
             var prefix = join.Path + ".";
             if (FirstNamed(query, [.. targetWithheld.Select(c => prefix + c)]) is { } path)
@@ -297,7 +356,7 @@ internal sealed class FieldGrants
 
     private void RefuseJoinColumn(Abstractions.Schema.SchemaTable table, string column)
     {
-        if (model.EntityOfTable(table) is { } info && Withheld(table) is { } withheld && withheld.Contains(column, StringComparer.Ordinal))
+        if (model.EntityOfTable(table) is { } info && Unprobed(info, table) is { } withheld && withheld.Contains(column, StringComparer.Ordinal))
             throw NotGranted(info, column);
     }
 
@@ -311,7 +370,7 @@ internal sealed class FieldGrants
         switch (where)
         {
             case SpoCollectionPredicate c:
-                if (model.EntityOfTable(c.Child) is { } child && Withheld(c.Child) is { } withheld)
+                if (model.EntityOfTable(c.Child) is { } child && Unprobed(child, c.Child) is { } withheld)
                 {
                     if (c.ChildColumn is { } link && withheld.Contains(link))
                         throw NotGranted(child, link);
@@ -405,7 +464,7 @@ internal sealed class FieldGrants
     /// <summary>Refuses a filter of <paramref name="info"/> that probes a withheld column (SPO1169), for a class of a hierarchy, whose view no table names.</summary>
     public void Refuse(EntityInfo info, SpoPredicate? where)
     {
-        if (Of(info) is { WithholdsReads: true } answer && Names(where, answer.Withheld) is { } column)
+        if (Unprobed(info) is { } withheld && Names(where, withheld) is { } column)
             throw NotGranted(info, column);
         RefuseCollections(where);
     }
@@ -413,12 +472,14 @@ internal sealed class FieldGrants
     /// <summary>Refuses an aggregate over a withheld column of <paramref name="info"/> (SPO1169).</summary>
     public void Refuse(EntityInfo info, string column)
     {
-        if (Of(info) is { WithholdsReads: true } answer && answer.Withheld.Contains(column))
+        if (Unprobed(info) is { } withheld && withheld.Contains(column))
             throw NotGranted(info, column);
     }
 
     private static SpoFieldNotGrantedException NotGranted(EntityInfo info, string column) =>
-        new(info.Metadata.ClrName, info.PropertyAt(info.Table.Columns.ToList().FindIndex(c => c.Name == column)).ClrName);
+        new(info.Metadata.ClrName, info.Protected.FirstOrDefault(c => c.HashColumn == column) is { } searched
+            ? searched.Property.ClrName
+            : info.PropertyAt(info.Table.Columns.ToList().FindIndex(c => c.Name == column)).ClrName);
 
     // The first withheld column a predicate names, or null.
     private static string? Names(SpoPredicate? predicate, IReadOnlyList<string> withheld) => predicate switch

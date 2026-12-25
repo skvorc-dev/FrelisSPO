@@ -339,6 +339,7 @@ const Frelis.SPO.Core.Model.SpoModelException.IndexNotDeletedWithoutSoftDelete =
 const Frelis.SPO.Core.Model.SpoModelException.IndexNotSupported = "SPO1121" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.IndexPropertyWithoutColumn = "SPO1118" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.LinkAcrossCompanyOwnership = "SPO1157" -> string!
+const Frelis.SPO.Core.Model.SpoModelException.CompanyReferenceWithoutForeignKey = "SPO1647" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.LinkAcrossStreams = "SPO1109" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.ProtectedGeneratedKey = "SPO1313" -> string!
 const Frelis.SPO.Core.Model.SpoModelException.ProtectedInHierarchy = "SPO1336" -> string!
@@ -704,3 +705,4 @@ Frelis.SPO.Core.Diagnostics.SpoTraceEvent.ColumnDefaultDiffers = 2700 -> Frelis.
 static Frelis.SPO.Core.Data.SpoValueException.NullInNotNull(string! table, string! column) -> Frelis.SPO.Core.Data.SpoValueException!
 static Frelis.SPO.Core.Data.SpoValueException.StoredValueInvalid(string! table, string! column) -> Frelis.SPO.Core.Data.SpoValueException!
 static Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(string! operatorName) -> Frelis.SPO.Core.Query.SpoQueryNotSupportedException!
+const Frelis.SPO.Core.Model.SpoModelException.RowFilterPath = "SPO1649" -> string!

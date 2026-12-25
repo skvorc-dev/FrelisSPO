@@ -119,7 +119,8 @@ internal static class AuditVerifier
                     // Verify HMAC-SHA256 seal_hash using the seal's key_id
                     try
                     {
-                        using var baseKey = await model.TenantKeys.GetKeyAsync(async, connection, tenantId, seal.KeyId, cancellationToken).ConfigureAwait(false);
+                        // Safe: a model without tenant keys returned above.
+                        using var baseKey = await model.KeysFor(connection)!.GetKeyAsync(async, connection, tenantId, seal.KeyId, cancellationToken).ConfigureAwait(false);
                         if (baseKey.IsDestroyed)
                         {
                             AddFinding(SpoAuditVerifyFindingKind.UnknownSealingKey, seal.SealNumber, null, null, $"Sealing key {seal.KeyId:D} is destroyed.");
@@ -235,6 +236,32 @@ internal static class AuditVerifier
                     {
                         AddFinding(SpoAuditVerifyFindingKind.EntriesHashMismatch, seal.SealNumber, null, null,
                             "Recomputed entries_hash does not match seal entries_hash.");
+                    }
+                }
+            }
+
+            // An entry with a sequence number behind the last seal is covered by none: the sealer gives the number and writes the seal in one transaction.
+            // A sealer can commit between the two reads, so after a hit the last seal is read again: an entry seen before it is covered by now.
+            if (sealRows.Count > 0)
+            {
+                var lastSealed = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
+                SpoPredicate beyondPred = new SpoComparisonPredicate(AuditTables.Seq, SpoComparisonOperator.GreaterThan, lastSealed);
+                if (model.TenantMode)
+                    beyondPred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), beyondPred);
+                // From the highest number down: a seal covers everything below its last number, so what is beyond the newer seal comes first.
+                var beyondQuery = new SpoQuery(auditTable, beyondPred, [new SpoOrdering(AuditTables.Seq, true)], null, 100);
+                var beyondRows = async
+                    ? await connection.QueryAsync(beyondQuery, cancellationToken).ConfigureAwait(false)
+                    : connection.Query(beyondQuery);
+                if (beyondRows.Count > 0)
+                {
+                    lastSealed = await AuditSealer.FindMaxSealedSeqAsync(async, connection, sealTable, model.TenantMode, tenantId, cancellationToken).ConfigureAwait(false);
+                    for (var i = beyondRows.Count - 1; i >= 0; i--)
+                    {
+                        var seq = Convert.ToInt64(beyondRows[i][AuditSealer.ColumnIndexOf(auditTable, AuditTables.Seq)]!, CultureInfo.InvariantCulture);
+                        if (seq > lastSealed)
+                            AddFinding(SpoAuditVerifyFindingKind.SequenceGap, null, seq,
+                                (Guid)beyondRows[i][AuditSealer.ColumnIndexOf(auditTable, AuditTables.Id)]!, "The entry has a sequence number that no seal covers.");
                     }
                 }
             }

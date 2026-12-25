@@ -360,6 +360,43 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
     /// <summary>Whether any persistent entity resolves to <see cref="Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Reads"/> (card P1.F15.1).</summary>
     internal bool HasReadAuditTables => Array.Exists(entities, e => Audit.AuditResolution.ResolveLevel(e, Options.AuditLevel) >= Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Reads);
 
+    // The streams of system tables this model does not need, each at its latest version: a database that has one is not newer than the
+    // application. Only streams whose tables hold nothing that has to stay guarded are listed; see GuardedStreams for the others.
+    private static Dictionary<string, long> DormantStreams(SpoStorageFormats formats, bool hasType, bool hasSequence, bool hasRequests)
+    {
+        var dormant = new Dictionary<string, long>(StringComparer.Ordinal);
+        if (!hasType)
+            dormant[TypeTable.Stream] = TypeTable.Migration(formats).Version;
+        if (!hasSequence)
+            dormant[SequenceTable.Stream] = SequenceTable.Migration(formats).Version;
+        if (!hasRequests)
+            dormant[RequestTable.Stream] = RequestTable.Migration(formats).Version;
+        return dormant;
+    }
+
+    // The streams whose tables must stay guarded although this model does not need them, each at its latest version and with the message
+    // that names the feature. In the order a database with several of them is told about.
+    private static List<SchemaHistoryGuardedStream> GuardedStreams(SpoStorageFormats formats, int maxIdentifierLength, bool tenantMode,
+        bool companyMode, bool hasAudit, bool hasAuditReads, bool hasPersonalData, bool hasKeys)
+    {
+        var guarded = new List<SchemaHistoryGuardedStream>();
+        if (!hasAudit)
+            guarded.Add(new(Audit.AuditTables.Stream,
+                Audit.AuditTables.Migration(formats, maxIdentifierLength, tenantMode, companyMode).Version, SpoGuardedFeature.Audit));
+        if (!hasAuditReads)
+            guarded.Add(new(Audit.AuditTables.ReadStream,
+                Audit.AuditTables.ReadMigration(formats, maxIdentifierLength, tenantMode, companyMode).Version, SpoGuardedFeature.AuditReads));
+        if (!hasPersonalData)
+            guarded.Add(new(PersonalData.PersonalDataTables.Stream,
+                PersonalData.PersonalDataTables.Migration(formats, maxIdentifierLength).Version, SpoGuardedFeature.PersonalData));
+        if (!hasKeys)
+        {
+            guarded.Add(new(KeyTable.Stream, KeyTable.Migration(formats, maxIdentifierLength).Version, SpoGuardedFeature.Keys));
+            guarded.Add(new(TenantKeyTable.Stream, TenantKeyTable.Migration(formats).Version, SpoGuardedFeature.Keys));
+        }
+        return guarded;
+    }
+
     /// <summary>Binds the definition to a provider: the provider checks, the schema and the migration plan (D-36, D-43).</summary>
     /// <remarks>What <see cref="SpoModelBuilder.Build"/> did before the definition existed, unchanged.</remarks>
     internal SpoModel Bind(ISpoProvider provider) => Bind(provider, Options);
@@ -382,7 +419,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
     internal SpoModel BindRemote() => Bind(Remote.SpoRemoteProvider.Instance, Options);
 
     /// <summary>Binds the definition with the settings of a data layer: its schema mode, lock wait, loading mode and per-open check (P1.F9.1b).</summary>
-    internal SpoModel Bind(ISpoProvider provider, Settings options)
+    internal SpoModel Bind(ISpoProvider provider, Settings options, bool tokenizeViewPrefix = false)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(options);
@@ -440,8 +477,10 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         CheckDeleteMarkers(compiled, provider);
         CheckLockCounters(compiled, provider);
         CheckDatabaseValues(compiled, provider);
+        // A server keeps its own decimals: the scaled-integer setting changes no SQL there, only what SPO1040 asks of the model.
+        var formats = Copy(storageFormats, nativeDecimals: provider is Frelis.SPO.Core.Sql.ISqlDialectProvider { Dialect.StoresScaledDecimals: false });
         var nonPersistent = BuildNonPersistent(provider, namingConvention);
-        var built = SchemaBuilder.Build(compiled, out var links, namingConvention, storageFormats, baseObjectOptions, tablePrefix, options.RequireTablePrefix, options.TenantMode,
+        var built = SchemaBuilder.Build(compiled, out var links, namingConvention, formats, baseObjectOptions, tablePrefix, options.RequireTablePrefix, options.TenantMode,
             options.CompanyMode, options.DefaultCollation, options.Schema);
         // D-83: a link table belongs to one migration stream, so both of its end classes must come from one module.
         if (links.Count > 0)
@@ -647,6 +686,9 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
                 ? new SchemaHistoryMigration(m.Stream, m.Version, m.Name, m.Checksum, IsAdditive(plain), plain) { TenantOperations = m.Operations }
                 : new SchemaHistoryMigration(m.Stream, m.Version, m.Name, m.Checksum, IsAdditive(m.Operations), m.Operations))],
             TenantSwitch = tenantSwitch.At,
+            DormantStreams = DormantStreams(storageFormats, hasType: typeTable is not null, hasSequence, hasRequests: requestTable is not null),
+            GuardedStreams = GuardedStreams(storageFormats, provider.MaxIdentifierLength, options.TenantMode, options.CompanyMode, hasAudit,
+                hasAuditReads, hasPersonalData, hasKeys),
         };
         var systemTables = new List<SchemaTable>(built.Tables);
         if (typeTable is not null)
@@ -753,7 +795,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         };
         model.AttachQueryFunctions();
         // Card P1.F19.2: each view's definition becomes its one SELECT now, so a definition the model cannot render fails here, naming the view.
-        var compiledViews = Frelis.SPO.Core.Query.ViewDefinitionCompiler.Compile(model, Views, namingConvention, baseObjectOptions, storageFormats, tablePrefix, compiled.MaxIdentifierLength);
+        var compiledViews = Frelis.SPO.Core.Query.ViewDefinitionCompiler.Compile(model, Views, namingConvention, baseObjectOptions, storageFormats, tablePrefix, compiled.MaxIdentifierLength, tokenizeViewPrefix);
         schema.Views = [.. compiledViews.Where(static view => !view.IsExisting)];
         schema.ExistingViews = [.. compiledViews.Where(static view => view.IsExisting)];
         // Card P1.F19.5a/5b: validate cross-stream view dependencies and record only the owned views in the stream snapshot.
@@ -859,6 +901,10 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
                 if (association.Kind == AssociationKind.Reference && target.CompanyOwned && !entity.CompanyOwned)
                     throw new SpoModelException(SpoModelException.ReferenceToCompanyOwned,
                         CoreMessages.ModelReferenceToCompanyOwned(entity.ClrName, association.Name, target.ClrName));
+                // Only the composite foreign key holds a row and its target in one company, so it cannot be left out here.
+                if (association.Kind == AssociationKind.Reference && !association.HasForeignKeyConstraint && target.CompanyOwned && entity.CompanyOwned)
+                    throw new SpoModelException(SpoModelException.CompanyReferenceWithoutForeignKey,
+                        CoreMessages.ModelCompanyReferenceWithoutForeignKey(entity.ClrName, association.Name, target.ClrName));
                 if (association.Kind == AssociationKind.Collection && association.ForeignKeyFieldNumbers.Count == 0 && target.CompanyOwned != entity.CompanyOwned)
                     throw new SpoModelException(SpoModelException.LinkAcrossCompanyOwnership,
                         CoreMessages.ModelLinkAcrossCompanyOwnership(entity.ClrName, association.Name, target.ClrName));
@@ -890,8 +936,9 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         return name;
     }
 
-    private static SpoStorageFormats Copy(SpoStorageFormats formats) => new()
+    private static SpoStorageFormats Copy(SpoStorageFormats formats, bool nativeDecimals = false) => new()
     {
+        NativeDecimals = nativeDecimals,
         Guid = formats.Guid,
         DateTimeOffset = formats.DateTimeOffset,
         DateTime = formats.DateTime,

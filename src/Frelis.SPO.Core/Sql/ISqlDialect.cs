@@ -100,6 +100,44 @@ internal interface ISqlDialect : ISpoSchemaDialect
     bool SupportsArithmetic(SpoArithmeticOperator op, SchemaColumn left, SchemaColumn right) =>
         op != SpoArithmeticOperator.Remainder || (left.StorageType != SpoStorageType.Double && right.StorageType != SpoStorageType.Double);
 
+    /// <summary>
+    /// The value of a bulk assignment that holds arithmetic, so that the statement fails when a step or the result does not fit
+    /// <paramref name="target"/> (#557). <paramref name="steps"/> are the rendered operations, each a part of <paramref name="value"/>.
+    /// A server fails such a statement itself, so by default the value stays as it is.
+    /// </summary>
+    string CheckedBulkValue(string value, IReadOnlyList<string> steps, SpoStorageType target) => value;
+
+    /// <summary>
+    /// A condition that is true when the integer calculation <paramref name="step"/> of a query left 64 bits (#557), or <c>null</c> where the
+    /// database fails such a statement itself. <paramref name="operands"/> are the rendered integer values it starts from.
+    /// </summary>
+    string? OverflowTest(string step, IReadOnlyList<string> operands) => null;
+
+    /// <summary><paramref name="value"/>, failing the statement when one of the <see cref="OverflowTest"/> conditions holds.</summary>
+    string CheckedValue(string value, IReadOnlyList<string> tests) => value;
+
+    /// <summary>
+    /// Whether <c>SpoDecimalFormat.ScaledInteger</c> is what the database stores: a decimal is then an integer scaled by its column's
+    /// scale, and calculations bring the scales together. Elsewhere the database keeps and computes its own decimals.
+    /// </summary>
+    bool StoresScaledDecimals => false;
+
+    /// <summary>Whether a parameter can hold <see cref="double.NaN"/>; where it cannot, a query or bulk statement with one is refused.</summary>
+    bool StoresNaN => true;
+
+    /// <summary>
+    /// Whether the database gives NULL where a <see cref="double"/> calculation or sum is not a number (#557), so that the statement has to
+    /// tell such a NULL from a missing value.
+    /// </summary>
+    bool NaNIsNull => false;
+
+    /// <summary>
+    /// A condition that is true when the <see cref="double"/> calculation <paramref name="step"/> is NULL although none of
+    /// <paramref name="operands"/> is, or <c>null</c> where the database computes NaN itself. With <paramref name="divide"/> a zero second
+    /// operand keeps its NULL.
+    /// </summary>
+    string? NaNTest(string step, IReadOnlyList<string> operands, bool divide) => null;
+
     /// <summary>Unary negation (<c>-</c>) of an already-rendered SQL value expression (card P1.F5e.2b).</summary>
     string Negate(string operand) => $"(-({operand}))";
 

@@ -58,6 +58,12 @@ public sealed record SchemaColumn(
     /// <summary>How a <see cref="SpoStorageType.Decimal"/> column is stored; ignored for other types (D-67).</summary>
     public SpoDecimalFormat DecimalFormat { get; init; } = SpoDecimalFormat.Text;
 
+    // The provider stores this decimal as a number of its own, so DecimalFormat says nothing about what SQL computes with.
+    internal bool NativeDecimal { get; init; }
+
+    // Whether SQL sees the value times ten to the scale: the format counts only where the provider really stores it so.
+    internal bool IsScaledInteger => DecimalFormat == SpoDecimalFormat.ScaledInteger && !NativeDecimal;
+
     /// <summary>The declared precision of a decimal column from <c>[SpoPrecision]</c>, or null when none was declared (D-67).</summary>
     public int? Precision { get; init; }
 

@@ -1,6 +1,7 @@
 using System.Collections;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
@@ -132,7 +133,17 @@ internal sealed partial class SpoObjectSpace
             AuditCorrelationId = correlation;
 
         // 1. The whole set is checked before any object is touched and before any database call.
-        var entries = CheckChangeSet(set);
+        List<ApplyEntry> entries;
+        try
+        {
+            entries = CheckChangeSet(set);
+        }
+        catch (SpoAccessDeniedException denied) when (model.AuditTable is not null)
+        {
+            // D-92: refused before the commit that would record it, so it is recorded here, as a local save records it.
+            await RecordRefusedChangeSetAsync(async, denied, ct).ConfigureAwait(false);
+            throw;
+        }
         List<Guid>? used = null; // the uploads taken out of their tables by this attempt
         ServerApplyRun? attempt = null;
         try
@@ -199,6 +210,20 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // The refusal is what the caller must see: a database that cannot be opened for the entry is traced, as a failed audit write of a refusal is.
+    private async ValueTask RecordRefusedChangeSetAsync(bool async, SpoAccessDeniedException denied, CancellationToken ct)
+    {
+        try
+        {
+            await EnsureOpenAsync(async, ct).ConfigureAwait(false);
+            await RecordDeniedAsync(async, denied).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            model.Trace?.Error(SpoTraceEvent.CommandFailed, null, failure.GetType());
+        }
+    }
+
     private static SpoWireException EntryInvalid(int index) => new(WireMessages.WireChangeEntryInvalid(index));
 
     private static SpoFieldRefusedException FieldRefused(int index, EntityInfo info, int field) =>
@@ -211,6 +236,7 @@ internal sealed partial class SpoObjectSpace
         var entries = new List<ApplyEntry>(set.Entries.Count);
         var rows = new HashSet<(string, SpoKeyValue)>();
         var links = new HashSet<(string, SpoKeyValue, object)>();
+        var uploads = new HashSet<Guid>();
         for (var index = 0; index < set.Entries.Count; index++)
         {
             var change = set.Entries[index] ?? throw EntryInvalid(index);
@@ -240,6 +266,9 @@ internal sealed partial class SpoObjectSpace
                     }
                     entry.Fields = CheckFields(index, info, insert.Fields, SpoWriteOperation.Insert);
                     if (insert.Upload is not null && (model.FileUploads is null || !Files.FileOwnership.IsFile(new EntityId(RootIdOf(info)))))
+                        throw EntryInvalid(index);
+                    // An upload becomes one file; each entry that names it would copy the whole content before the commit refuses the second.
+                    if (insert.Upload is { } upload && !uploads.Add(upload))
                         throw EntryInvalid(index);
                     break;
                 case SpoChangeUpdate update:
@@ -662,6 +691,9 @@ internal sealed partial class SpoObjectSpace
                 break;
             }
         var add = entry.Change is SpoChangeLink;
+        // The set may delete the other end in front of this entry, and a load leaves a marked object out: the link the client removed is
+        // still there, so its removal is recorded all the same.
+        present |= !add && TryTracked(target, out var end) && end.PendingDelete;
         if (add && present)
         {
             // A link the client added that is stored already (another ObjectSpace stored it meanwhile): its insert is written as locally, so the

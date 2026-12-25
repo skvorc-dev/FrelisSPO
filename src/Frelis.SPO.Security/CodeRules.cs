@@ -10,8 +10,19 @@ internal static class CodeRules
         foreach (var role in realm.CodeRoles)
         {
             foreach (var rule in role.Rules)
-                if (model.IdOf(rule.EntityType) is null)
+            {
+                if (model.IdOf(rule.EntityType) is not { } id)
                     throw SpoSecurityException.InvalidRoleDefinition(SecurityMessages.RuleClassUnknown(role.Name, rule.EntityType.Name));
+                var view = model.ViewOf(id);
+                if (rule.IsView != view is not null)
+                    throw SpoSecurityException.InvalidRoleDefinition(SecurityMessages.RuleViewUnknown(role.Name, rule.EntityType.Name));
+                if (view is not null && !RuleModel.Grantable(view))
+                    throw SpoSecurityException.InvalidRoleDefinition(SecurityMessages.RuleViewUndeclared(role.Name, rule.EntityType.Name));
+                if (view?.UnrestrictedReason is not null && rule.Criteria is not null)
+                    throw SpoSecurityException.InvalidRoleDefinition(SecurityMessages.RuleViewCriteriaUnused(role.Name, rule.EntityType.Name));
+                if (rule.Criteria is { } criteria && model.ReferencePathIn(id, criteria) is { } path)
+                    throw SpoSecurityException.RulePath(role.Name, rule.EntityType.Name, path);
+            }
             foreach (var field in role.Fields)
                 FieldOf(model, field.EntityType, field.FieldName, role.Name);
         }

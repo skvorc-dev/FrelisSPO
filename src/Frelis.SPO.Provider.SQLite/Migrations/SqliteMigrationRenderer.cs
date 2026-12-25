@@ -60,7 +60,7 @@ internal sealed class SqliteMigrationRenderer(string? tablePrefix)
             case SpoMigrationOperationKind.DropIndex:
                 return [$"DROP INDEX {Q(Index(operation))}"];
             case SpoMigrationOperationKind.CreateView:
-                return [Dialect.CreateView(table, operation.Sql!)];
+                return [Dialect.CreateView(table, Frelis.SPO.Core.Migrations.ViewSqlPrefix.Expand(operation.Sql!, tablePrefix))];
             case SpoMigrationOperationKind.DropView:
                 return [Dialect.DropView(table)];
             case SpoMigrationOperationKind.MakeNullable:

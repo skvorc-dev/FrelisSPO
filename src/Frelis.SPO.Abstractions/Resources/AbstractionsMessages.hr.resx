@@ -219,6 +219,22 @@
     <value>{0}: baza podataka odbila je operaciju {1} nad tablicom '{2}'. Nadogradnja je poništena; unutarnja iznimka sadrži razlog baze.</value>
     <comment>Error codes: SPO1054</comment>
   </data>
+  <data name="MigrationFeatureOffAudit" xml:space="preserve">
+    <value>Revizijski trag (audit) isključen je u modelu, ali njegove su tablice još u bazi (tok '{0}'). Ponovno uključite audit. Ništa nije promijenjeno.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffAuditReads" xml:space="preserve">
+    <value>Praćenje čitanja isključeno je u modelu, ali njegove su tablice još u bazi (tok '{0}'). Ponovno ga uključite. Ništa nije promijenjeno.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffPersonalData" xml:space="preserve">
+    <value>Zaštita osobnih podataka isključena je u modelu, ali njezine su tablice još u bazi (tok '{0}'). Ponovno dodajte klase ispitanika ili zaštićena polja. Ništa nije promijenjeno.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffKeys" xml:space="preserve">
+    <value>Ključevi za šifriranje isključeni su u modelu, ali tablice ključeva još su u bazi (tok '{0}'). Ponovno uključite značajku koja ih treba: zaštićena polja ili pečaćenje audita s davateljem ključeva. Ništa nije promijenjeno.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
   <data name="MigrationStateChecksumMismatch" xml:space="preserve">
     <value>Migracija {1} toka '{0}' promijenjena je nakon primjene: njezin se kontrolni zbroj razlikuje od onog pohranjenog u povijesti. Ništa nije promijenjeno. Vratite migraciju ili namjerno popravite pohranjeni zbroj.</value>
     <comment>Error codes: SPO1055</comment>

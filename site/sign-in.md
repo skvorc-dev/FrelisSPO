@@ -56,19 +56,29 @@ The cookie must be signed or encrypted and must not be readable by scripts (`Htt
 
 ## Lockout and continuations
 
-The fifth qualifying password failure locks access for 15 minutes. A correct password receives
-`LockedOut` during that period. A wrong password receives the same `Failed` result as an unknown
-identity and leaves the existing deadline intact. Password verification uses bounded Argon2id work
+The fifth qualifying password failure locks password sign-in for 15 minutes. During that time a correct password gets the same
+`Failed` result as a wrong one, so the lock confirms no guess. Attempts during the lock are not counted and do not move its end. An
+administrator's lock answers a password sign-in with `Failed` too. Show one text for every `Failed` result, for example "wrong name or
+password, or the account is locked for the moment". The audit entry of a password attempt on a locked account says
+`SignInFailed: account locked`, so the host can find out. `LockedOut` is returned only to an external identity: for an administrator's
+lock, or for a temporary lock when the next step would check a code.
+
+The temporary lock blocks new password sign-ins and the steps that check a code (authenticator and recovery codes, enrollment). Anyone
+who knows a user name can cause it, so it does not end sessions, and passkey and external sign-in still work (they leave the lock in
+place). An administrator's lock, deactivation and a changed security stamp do end sessions.
+
+A wrong password receives the same `Failed` result as an unknown
+identity. Password verification uses bounded Argon2id work
 and a fixed-time tag comparison. An eligible credential cost upgrade happens only after the account checks succeed and does not revoke existing sessions or log a password change. Since `0.1.0-alpha.7`, the upgraded hash is computed before the write transaction opens, so the Argon2id work does not hold the row lock or the database write lock; the transaction applies it only if the stored hash and the account are still the verified ones. A qualifying failure is persisted in its own short transaction
 after the response status has been selected.
 
 A password-change continuation is tenant-bound, tied to the user's security stamp and expires
 after five minutes. It is consumed once across instances. Five rejected password replacements
-use it up. Treat its token as a credential. The database stores only its hash. The internal challenge hash and access stamp are excluded from export and audit values; sign-in state and challenges have no non-system read grant. An administrator
+use it up. The new password must differ from the current one. Treat its token as a credential. The database stores only its hash. The internal challenge hash and access stamp are excluded from export and audit values; sign-in state and challenges have no non-system read grant. An administrator
 lock, deactivation or stamp rotation makes the continuation unusable.
 
 Use `CreateContextAsync` only from a server that has independently verified a credential and its
-stamp. It refuses unknown, inactive or locked users, stale stamps, and disallowed companies.
+stamp. It refuses unknown or inactive users, users locked by an administrator, stale stamps, and disallowed companies.
 
 ## A failing change sink after a commit
 
@@ -96,9 +106,9 @@ lockout are recorded as generic sign-in failures; the lockout event itself recor
 The log excludes supplied names for unknown users, password contents, provider subject values and continuation tokens. A security administration event (password changed, administrator lock, login removed,
 settings changed, seeding) is written in the same transaction as its change: a failed event write rolls the change back, and a commit that
 fails or is rolled back by an outer transaction leaves no event. Events about an answer, a rejected sign-in or entry into lockout, are best
-effort: a failed write never replaces the answer, and a committed `Succeeded` or `LockedOut` result is returned even when its event could not
+effort: a failed write never replaces the answer, and a committed `Succeeded` result is returned even when its event could not
 be written. The last-sign-in time is stamped once the context was issued. Handlers of `Committing` on system ObjectSpaces must not
 exclude security rows; a sign-in unit whose rows were not written is rolled back with `SPO1299`. Deleting a user deletes its sign-in state and continuations in the same commit.
 
-Upgrade older built-in models with the additive schema update in `spo.security`. It creates
-`spo_user_state` for lockout and last successful sign-in, and `spo_security_challenge` for continuations.
+Sign-in keeps lockout and the last successful sign-in in `spo_user_state` and continuations in `spo_security_challenge`. To add
+them to an older database, see [the security table upgrade](user-administration.md#upgrade-a-database-from-010-alpha5).

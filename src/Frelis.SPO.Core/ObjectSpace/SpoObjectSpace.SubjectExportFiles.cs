@@ -165,7 +165,7 @@ internal sealed partial class SpoObjectSpace
 
     private async ValueTask<bool> SubjectFileKeyAllowedAsync(bool async, SubjectSet set, Guid keyId, bool retain, CancellationToken ct)
     {
-        var record = await model.TenantKeys!.FindKeyRecordAsync(async, connection, KeyTenant, keyId, ct).ConfigureAwait(false);
+        var record = await TenantKeyChain!.FindKeyRecordAsync(async, connection, KeyTenant, keyId, ct).ConfigureAwait(false);
         if (record is null || record.State == KeyState.Destroyed)
             return false;
         var subjectOwner = KeyStore.Slot.Person(set.SubjectRoot.Metadata.Id, set.Key.ValueAt(0)!, Guid.Empty).Owner;

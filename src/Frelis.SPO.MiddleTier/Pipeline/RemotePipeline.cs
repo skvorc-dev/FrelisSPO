@@ -164,8 +164,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         var companies = Companies(headers[SpoWireProtocol.CompaniesHeader].ToString(), identity);
         RequireModelContext(route, identity, companies);
         // The outcome route without a company in company mode reads a marker by its key, never a row; its ObjectSpace needs some company, so it
-        // gets the one no company has (as the purge does), under which no application row is visible.
-        var selected = route == RemoteRoute.Outcome && companies.Length == 0 && definition.Options.CompanyMode ? [Operations.RequestLog.PurgeScope] : companies;
+        // gets the one no company has, under which no application row is visible.
+        var selected = route == RemoteRoute.Outcome && companies.Length == 0 && definition.Options.CompanyMode ? [Operations.RequestLog.NoScope] : companies;
         ISpoExecutionContext context;
         var outcomeStatusOnly = false;
         if (definition.Options.ContextAdmission is { } admission)
@@ -210,6 +210,7 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         {
             var named = await AuthorizeActionAsync(http).ConfigureAwait(false);
             action = named.Name;
+            RefuseLoneSurrogate(bytes);
             body = new ActionCall(named, named.Read(bytes));
         }
         allowlist.RequireNamed(body);
@@ -355,6 +356,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
             throw RemoteError.Limit(StatusCodes.Status413PayloadTooLarge, nameof(SpoMiddleTierOptions.MaxBodyBytes));
 
         var bytes = await ReadBoundedAsync(http.Request.Body, options.MaxBodyBytes, cancellationToken).ConfigureAwait(false);
+        if (route != RemoteRoute.Action)
+            RefuseLoneSurrogate(bytes); // an action's arguments are looked at only once the caller may run it
         return (route switch
         {
             RemoteRoute.Session => Read(bytes, SpoWireJsonContext.Default.SpoRemoteSessionRequest),
@@ -393,7 +396,15 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         var head = new byte[size];
         if (await http.Request.Body.ReadAtLeastAsync(head, size, false, cancellationToken).ConfigureAwait(false) < size)
             throw new SpoWireException(Core.Resources.WireMessages.WireMessageInvalid);
+        RefuseLoneSurrogate(head);
         return Read(head, SpoWireJsonContext.Default.SpoRemoteUploadRequest);
+    }
+
+    // A text that is not Unicode is refused as a value is (SPO1317), before any of the message is read; for an action after its policy.
+    private static void RefuseLoneSurrogate(byte[] json)
+    {
+        if (Core.Data.UnicodeText.HasLoneSurrogateInJson(json))
+            throw RemoteError.Of(StatusCodes.Status400BadRequest, Core.Data.SpoValueException.TextNotUnicodeCode);
     }
 
     private static T Read<T>(byte[] bytes, JsonTypeInfo<T> info)

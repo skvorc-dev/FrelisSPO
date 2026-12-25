@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Mcp.Development;
 using Frelis.SPO.Mcp.Model;
 
@@ -80,30 +81,60 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
 
         using (request)
         {
-            var root = request.RootElement;
-            var id = Property(root, "id");
-            bool hasId = id.ValueKind != JsonValueKind.Undefined;
-            bool validId = id.ValueKind == JsonValueKind.String || id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out _);
-            var name = StringProperty(root, "method");
-            if (StringProperty(root, "jsonrpc") != "2.0" || string.IsNullOrEmpty(name) || hasId && !validId)
-                return Error(validId ? id.Clone() : null, -32600, "Invalid JSON-RPC request.");
-
-            var parameters = Property(root, "params");
-            if (!hasId)
+            try
             {
-                if (legacyInitializing && name == "notifications/initialized")
-                {
-                    legacyReady = true;
-                    legacyInitializing = false;
-                }
-                return null;
+                return Respond(request.RootElement);
             }
-
-            var responseId = id.Clone();
-            return parameters.ValueKind is JsonValueKind.Undefined or JsonValueKind.Object
-                ? Dispatch(responseId, name, parameters)
-                : Error(responseId, -32602, "Request parameters must be an object.");
+            catch (InvalidOperationException)
+            {
+                // JSON accepts an unpaired surrogate escape, but reading such text throws.
+                return Error(RequestId(request.RootElement), -32600, "Request text must be valid Unicode.");
+            }
         }
+    }
+
+    // The id of a request whose text cannot be read, so the client can match the error; null when the id itself is that text or is not valid.
+    private static JsonElement? RequestId(JsonElement root)
+    {
+        try
+        {
+            var id = Property(root, "id");
+            if (id.ValueKind == JsonValueKind.String)
+                _ = id.GetString();
+            else if (id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out _))
+                return null;
+            return id.Clone();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private object? Respond(JsonElement root)
+    {
+        var id = Property(root, "id");
+        bool hasId = id.ValueKind != JsonValueKind.Undefined;
+        bool validId = id.ValueKind == JsonValueKind.String || id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out _);
+        var name = StringProperty(root, "method");
+        if (StringProperty(root, "jsonrpc") != "2.0" || string.IsNullOrEmpty(name) || hasId && !validId)
+            return Error(validId ? id.Clone() : null, -32600, "Invalid JSON-RPC request.");
+
+        var parameters = Property(root, "params");
+        if (!hasId)
+        {
+            if (legacyInitializing && name == "notifications/initialized")
+            {
+                legacyReady = true;
+                legacyInitializing = false;
+            }
+            return null;
+        }
+
+        var responseId = id.Clone();
+        return parameters.ValueKind is JsonValueKind.Undefined or JsonValueKind.Object
+            ? Dispatch(responseId, name, parameters)
+            : Error(responseId, -32602, "Request parameters must be an object.");
     }
 
     private object Dispatch(JsonElement id, string name, JsonElement parameters)
@@ -228,6 +259,16 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
         catch (Exception error) when (error is FileNotFoundException or FileLoadException or TypeLoadException or ReflectionTypeLoadException)
         {
             return ToolResult(id, modern, "A required type from the configured model could not be loaded.", isError: true);
+        }
+        catch (SpoCapabilityMissingException error)
+        {
+            return ToolResult(id, modern, JsonSerializer.Serialize(new { code = error.Code, message = "The configured model needs a capability that SQLite does not provide." }), isError: true);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // Application code and the library run inside a tool call: no failure there may end the connection. The message is
+            // fixed, because exception text can carry paths, connection strings or values.
+            return ToolResult(id, modern, "The tool could not complete the request with the configured model.", isError: true);
         }
     }
 

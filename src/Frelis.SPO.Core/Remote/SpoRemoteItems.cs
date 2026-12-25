@@ -122,13 +122,15 @@ internal static class SpoRemoteItems
         }
         catch (InvalidOperationException e)
         {
-            // A string with an unpaired surrogate escape cannot be read as text.
+            // A value whose text cannot be read, for example a date with an unpaired surrogate escape.
             throw SpoWireException.MessageInvalid(e);
         }
     }
 
+    // A row's text is read as it is stored, also when it is not Unicode. An item is never such a text: the server refuses to share one.
     private static object Element(SpoRemoteItem item, SpoWireValue value) =>
-        value.ToClr(new SpoWireType(item.Kind, null, false)) ?? throw SpoWireException.MessageInvalid();
+        value.ToClr(new SpoWireType(item.Kind, null, false)) is { } read && (read is not string text || IsWellFormed(text))
+            ? read : throw SpoWireException.MessageInvalid();
 
     private static FrozenSet<T> SetOf<T>(SpoRemoteItem item, IEqualityComparer<T>? comparer)
     {

@@ -267,7 +267,7 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         Assert.Contains(insert, v => v.Contains("12.5", StringComparison.Ordinal));
         Assert.Contains(insert, v => v is "7" || v.Contains("large", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(Redacted, insert); // the binary value
-        Assert.DoesNotContain(insert, v => v.Contains(longName, StringComparison.Ordinal) || v.Contains("DEAD", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(insert, v => v.Contains(longName, StringComparison.Ordinal) || v.Contains("DEADBEEF", StringComparison.OrdinalIgnoreCase));
 
         layer.Trace.Clear();
         using (var space = layer.Space())

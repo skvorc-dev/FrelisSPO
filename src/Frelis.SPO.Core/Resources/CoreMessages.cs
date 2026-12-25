@@ -309,6 +309,9 @@ internal static class CoreMessages
     internal static string ModelLinkAcrossCompanyOwnership(string entity, string property, string target) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelLinkAcrossCompanyOwnership)), entity, property, target);
 
+    internal static string ModelCompanyReferenceWithoutForeignKey(string entity, string property, string target) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelCompanyReferenceWithoutForeignKey)), entity, property, target);
+
     internal static string ModelCompanyOwnedWithoutCompanyMode(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelCompanyOwnedWithoutCompanyMode)), entity);
 
@@ -381,6 +384,9 @@ internal static class CoreMessages
 
     internal static string ModelGlobalFilterInvalid(string entity, string name) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelGlobalFilterInvalid)), entity, name);
+
+    internal static string ModelRowFilterPath(string entity, string path) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ModelRowFilterPath)), entity, path);
 
     internal static string QueryFilterEntityMismatch(string filter, string built, string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryFilterEntityMismatch)), filter, built, entity);
@@ -672,11 +678,21 @@ internal static class CoreMessages
     internal static string QueryNotSupported(string name) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryNotSupported)), name);
 
+    internal static string QueryNaN() => Get(nameof(QueryNaN));
+
+    internal static string QueryNotFiniteInJson() => Get(nameof(QueryNotFiniteInJson));
+
     internal static string QueryColumnNotSupported(string column, string type) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryColumnNotSupported)), column, type);
 
+    internal static string QueryDecimalNotExact(string column) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryDecimalNotExact)), column);
+
     internal static string QueryValueNotExact(string column) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryValueNotExact)), column);
+
+    internal static string QuerySetMayBeNull(string column) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(QuerySetMayBeNull)), column);
 
     internal static string QueryLiteralNotExact(string column) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryLiteralNotExact)), column);

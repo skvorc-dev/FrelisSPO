@@ -106,6 +106,7 @@ internal sealed partial class SpoObjectSpace
     // The row of a tracked object is gone, or hidden: the object leaves the ObjectSpace, and the state events say so.
     private void LeaveBecauseRowIsGone(Tracked tracked)
     {
+        ForgetCascadesOf(tracked);
         var names = LeaveSpace(tracked);
         Note(SpoObjectsChangeKind.Removed, tracked.Entity);
         Raise(tracked.Entity, names);
@@ -118,10 +119,13 @@ internal sealed partial class SpoObjectSpace
         // D-83: the reloaded object's collections are the database's again (unloaded until the next load), and a reference
         // whose key the row changed moves the object between the loaded collections of the old and the new target.
         var targets = ReferenceTargets(tracked);
+        var undeleted = tracked.PendingDelete;
         ApplyRow(tracked, row);
         UnloadCollections(tracked);
         Ungroup(tracked); // loaded on its own now: its next lazy load is for it alone (D-83)
         FollowReloadedReferences(tracked, targets);
+        if (undeleted)
+            RejoinUndeleted(tracked);
         // A row a nested ObjectSpace read itself again: what it saw of its ancestors before means nothing now.
         if (tracked is NestedTracked copy)
             (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
@@ -221,6 +225,7 @@ internal sealed partial class SpoObjectSpace
             // Phase 2: discard and apply. No statement runs from here on.
             DropLoadGroups(); // the lists of the loads before the refresh batch nothing any more (D-83)
             linkChanges = null; // every pending change is discarded, and every collection is unloaded below
+            loadedWithout = null;
             List<(SPOLiteObject Entity, List<string>? Names)>? gone = null;
             foreach (var tracked in map.Values.ToArray())
             {
@@ -310,6 +315,9 @@ internal sealed partial class SpoObjectSpace
         if (tracked.PendingDelete)
             Note(SpoObjectsChangeKind.Undeleted, entity);
         (tracked.PendingDelete, tracked.Purge, tracked.PendingRestore) = (false, false, false);
+        ForgetCascadesOf(tracked);
+        if (tracked is NestedTracked copy)
+            copy.PendingCompany = null;
         if (hooks != 0)
             RunLoadHook(entity, hooks & SpoHookMask.OnLoaded, detachOnFailure: false);
         // Every property may have a new value: the empty name is .NET's "all properties changed", so a bound view reads them again.

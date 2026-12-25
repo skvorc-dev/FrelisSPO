@@ -156,8 +156,22 @@
   <data name="QueryNotSupported" xml:space="preserve">
     <value>La consulta usa '{0}', que no se admite.</value>
   </data>
+  <data name="QueryNaN" xml:space="preserve">
+    <value>La consulta compara con NaN o escribe NaN, que esta base de datos no puede almacenar (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
+  <data name="QueryNotFiniteInJson" xml:space="preserve">
+    <value>Un filtro con NaN o infinito no se puede escribir como JSON, por lo que no se puede guardar ni enviar a un servidor (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
+  <data name="QueryDecimalNotExact" xml:space="preserve">
+    <value>El valor para la columna '{0}' tiene más dígitos decimales o enteros de los que permite [SpoPrecision]; nunca se redondea y no se ejecutó nada.</value>
+  </data>
   <data name="QueryValueNotExact" xml:space="preserve">
     <value>El valor comparado con la columna '{0}' tiene precisión inferior a un microsegundo, que la forma almacenada no puede representar exactamente; la consulta no se ejecutó.</value>
+  </data>
+  <data name="QuerySetMayBeNull" xml:space="preserve">
+    <value>La expresión asignada a la columna '{0}' puede ser null, pero la propiedad no admite null; no se envió nada.</value>
   </data>
   <data name="QueryColumnNotSupported" xml:space="preserve">
     <value>La columna '{0}' de tipo {1} no se puede usar en Where ni OrderBy: su forma almacenada no se compara correctamente en SQL.</value>
@@ -466,6 +480,10 @@
     <value>La asociación de muchos a muchos '{1}' de '{0}' la une con '{2}', y solo una de las dos clases pertenece a una empresa (SPO1157). Marque ambas clases con [SpoCompanyOwned] o ninguna.</value>
     <comment>Error codes: SPO1157</comment>
   </data>
+  <data name="ModelCompanyReferenceWithoutForeignKey" xml:space="preserve">
+    <value>La referencia '{1}' de la clase '{0}', que pertenece a una empresa, apunta a la clase '{2}', que también pertenece a una empresa, y define ForeignKey = false (SPO1647). Sin la clave externa nada mantiene una fila y su destino en la misma empresa. Quite ForeignKey = false.</value>
+    <comment>Error codes: SPO1647</comment>
+  </data>
   <data name="ModelCompanyOwnedWithoutCompanyMode" xml:space="preserve">
     <value>La clase '{0}' pertenece a una empresa ([SpoCompanyOwned]), pero el modelo no está en modo de empresa (SPO1158). Llame a UseCompanyMode() en el constructor del modelo o quite el atributo.</value>
     <comment>Error codes: SPO1158</comment>
@@ -746,7 +764,7 @@
     <comment>Error codes: SPO1313</comment>
   </data>
   <data name="TextNotUnicode" xml:space="preserve">
-    <value>El texto para la columna '{1}' de la tabla '{0}' no es Unicode válido: contiene un sustituto sin su pareja, así que no se puede cifrar con exactitud (SPO1317). No se escribió nada.</value>
+    <value>El texto para la columna '{1}' de la tabla '{0}' no es Unicode válido: contiene un sustituto sin su pareja, así que no se puede almacenar con exactitud (SPO1317). No se escribió nada.</value>
     <comment>Error codes: SPO1317</comment>
   </data>
   <data name="ModelTenantKeysMissing" xml:space="preserve">
@@ -1247,5 +1265,9 @@
   </data>
   <data name="SPO1350_Description" xml:space="preserve">
     <value>La comprobación de disponibilidad de la base de datos ha fallado.</value>
+  </data>
+  <data name="ModelRowFilterPath" xml:space="preserve">
+    <value>Un filtro de filas de '{0}' lee '{1}' a través de una referencia. Una regla o un filtro de filas solo puede usar campos de su propia clase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
   </data>
 </root>

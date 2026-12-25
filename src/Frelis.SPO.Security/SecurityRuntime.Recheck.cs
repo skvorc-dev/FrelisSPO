@@ -55,12 +55,16 @@ internal sealed partial class SecurityRuntime
             else
                 stored = await LockedCounterAsync(space, tenantKey, rowLocks, async, cancellationToken).ConfigureAwait(false);
             Interlocked.Increment(ref recheckReads);
-            Observe(tenantKey, stored);
+            // In the application's own transaction what is read may be this ObjectSpace's earlier commit, which the application can still roll back:
+            // it holds for this ObjectSpace and stays out of what the instance shares.
+            var shared = !(ReferenceEquals(reader, space) && space is Frelis.SPO.Core.ObjectSpace.SpoObjectSpace { InApplicationTransaction: true });
+            if (shared)
+                Observe(tenantKey, stored);
 
             Guid? stamp = null;
             if (!Realm.IsExternal)
             {
-                var user = await ReadUserAsync(reader, tenantKey, context.UserKey!.Value, async, cancellationToken).ConfigureAwait(false);
+                var user = await ReadUserAsync(reader, tenantKey, context.UserKey!.Value, async, cancellationToken, shared).ConfigureAwait(false);
                 CheckNotExpired(context, user);
                 stamp = user!.Stamp; // Safe: CheckNotExpired throws for a missing user.
             }
@@ -75,9 +79,12 @@ internal sealed partial class SecurityRuntime
             {
                 var key = new PermissionKey(tenantKey, context.UserId!, company, stored, stamp,
                     Realm.IsExternal ? PermissionKey.Of(RolesFor(context, company)) : string.Empty);
-                if (!Cache.TryGet(key, out var set))
-                    set = Cache.Add(key, await CompileAsync(reader, context, company, async, cancellationToken).ConfigureAwait(false));
-                sets[company ?? Guid.Empty] = set;
+                if (!shared)
+                    sets[company ?? Guid.Empty] = await CompileAsync(reader, context, company, async, cancellationToken).ConfigureAwait(false);
+                else if (Cache.TryGet(key, out var set))
+                    sets[company ?? Guid.Empty] = set;
+                else
+                    sets[company ?? Guid.Empty] = Cache.Add(key, await CompileAsync(reader, context, company, async, cancellationToken).ConfigureAwait(false));
             }
             spaces.AddOrUpdate(space, new SpaceKnowledge(stored, sets));
             // The seams answered from the older knowledge and keep their answers for the ObjectSpace's life: they ask again from here on (card P1.F14.6b).

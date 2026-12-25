@@ -345,6 +345,7 @@ internal static class SchemaBuilder
             formats.DateTime, enumFormat, enumFormat.IsText() ? StoredEnumNames(property, enumFormat) : null)
         {
             DecimalFormat = storageType == SpoStorageType.Decimal ? DecimalFormatOf(formats, property, entity) : SpoDecimalFormat.Text,
+            NativeDecimal = storageType == SpoStorageType.Decimal && formats.NativeDecimals,
             Precision = storageType == SpoStorageType.Decimal ? property.Precision : null,
             Scale = storageType == SpoStorageType.Decimal ? property.Scale : null,
             // D-130: a declared length bounds a text column; an enum stored as text and a Guid stored as text have none.
@@ -608,7 +609,7 @@ internal static class SchemaBuilder
                     throw new SpoModelException(SpoModelException.DuplicateIndexName, CoreMessages.ModelDuplicateIndexName(index.Name, tables[t].Name));
             }
             var length = lengths[t];
-            result.Add(foreignKeys[t].Count == 0 && indexes[t].Count == 0
+            result.Add(foreignKeys[t].Count == 0 && indexes[t].Count == 0 && lengths[t] is null
                 ? tables[t]
                 : new SchemaTable(tables[t].Name,
                     length is null ? tables[t].Columns : tables[t].Columns.Select(c => length.TryGetValue(c.Name, out var l) ? ParameterField.Copy(c with { MaxLength = l }, c, activating: true) : c),

@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Core.Resources;
@@ -89,7 +90,7 @@ internal sealed partial class SpoObjectSpace
         return new RemoteBoxedRow(info, values, denied, row.Company);
     }
 
-    // A field a field access can deny the read of: an application field (a value type member has no guard of its own) whose getter throws on it.
+    // A field a field access can deny the read of: an application field whose getter throws on it (a value type member: the getter of its value).
     private bool Withholdable(EntityInfo info, PropertyMetadata property) => !BaseFieldNumbers.IsSystem(property.Number) && model.GuardsReads(info, property);
 
     // The key of an answer row: of the key's type, never null nor the empty Guid. An empty text key is a row the database holds (written by other
@@ -421,7 +422,7 @@ internal sealed partial class SpoObjectSpace
         var perBatch = Math.Max(1, RemoteSession!.Limits.MaxInItems);
         for (var start = 0; start < keys.Count; start += perBatch)
         {
-            var chunk = keys.Skip(start).Take(perBatch).Select(static k => SpoWireValue.From(k)).ToList();
+            var chunk = keys.Skip(start).Take(perBatch).Select(k => KeyValue(association is null || ownerInfo is null ? target : ownerInfo, k)).ToList();
             SpoRemoteRead read = association is null || ownerInfo is null
                 ? new SpoRemoteRefresh { Entity = target.Metadata.Id.Value, Keys = chunk }
                 : new SpoRemoteLoad { Entity = ownerInfo.Metadata.Id.Value, Association = association.Name, OwnerKeys = chunk, IncludeDeleted = !hideDeleted };
@@ -452,7 +453,7 @@ internal sealed partial class SpoObjectSpace
             {
                 Entity = ownerInfo.Metadata.Id.Value,
                 Association = association.Name,
-                OwnerKeys = [.. ownerKeys.Select(static k => SpoWireValue.From(k))],
+                OwnerKeys = [.. ownerKeys.Select(k => KeyValue(ownerInfo, k))],
                 IncludeDeleted = !hideDeleted,
             }, ct);
         }
@@ -480,6 +481,13 @@ internal sealed partial class SpoObjectSpace
         return result;
     }
 
+    // The JSON writer would put another character in the place of a lone surrogate, and the server would look for that key.
+    private static SpoWireValue KeyValue(EntityInfo info, object? key)
+    {
+        UnicodeText.Refuse(key, info.Table.Name, info.Table.Columns[info.KeyColumns[0]].Name);
+        return SpoWireValue.From(key);
+    }
+
     // Get by key: null when there is no visible row or it is soft-deleted, as locally.
     private async Task<SPOLiteObject?> ReadByKeyRemoteAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct, bool exactClass)
     {
@@ -494,7 +502,7 @@ internal sealed partial class SpoObjectSpace
     {
         if (info.KeyColumns.Count != 1)
             throw Refused("a composite key");
-        var answer = await SendReadAsync(async, new SpoRemoteGet { Entity = info.Metadata.Id.Value, Key = SpoWireValue.From(key.ValueAt(0)) }, ct);
+        var answer = await SendReadAsync(async, new SpoRemoteGet { Entity = info.Metadata.Id.Value, Key = KeyValue(info, key.ValueAt(0)) }, ct);
         if (answer.Rows.Count == 0)
             return null;
         if (answer.Rows.Count != 1)
@@ -508,7 +516,7 @@ internal sealed partial class SpoObjectSpace
     // The current row of one stored object, deleted rows included (Reload, the company of a row); null when it is gone or hidden.
     private async Task<RemoteBoxedRow?> ReadRemoteRowAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct)
     {
-        var answer = await SendReadAsync(async, new SpoRemoteRefresh { Entity = info.Metadata.Id.Value, Keys = [SpoWireValue.From(key.ValueAt(0))] }, ct);
+        var answer = await SendReadAsync(async, new SpoRemoteRefresh { Entity = info.Metadata.Id.Value, Keys = [KeyValue(info, key.ValueAt(0))] }, ct);
         if (answer.Rows.Count == 0)
             return null;
         if (answer.Rows.Count != 1)
@@ -522,7 +530,7 @@ internal sealed partial class SpoObjectSpace
     private async Task<List<(Tracked Owner, IReadOnlyList<object?> Row)>> RefreshRemoteAsync(
         bool async, EntityInfo info, List<SpoKeyValue> keys, Dictionary<SpoKeyValue, Tracked> byKey, CancellationToken ct)
     {
-        var answer = await SendReadAsync(async, new SpoRemoteRefresh { Entity = info.Metadata.Id.Value, Keys = [.. keys.Select(static k => SpoWireValue.From(k.ValueAt(0)))] }, ct);
+        var answer = await SendReadAsync(async, new SpoRemoteRefresh { Entity = info.Metadata.Id.Value, Keys = [.. keys.Select(k => KeyValue(info, k.ValueAt(0)))] }, ct);
         var rows = new List<(Tracked, IReadOnlyList<object?>)>(answer.Rows.Count);
         var seen = new HashSet<SpoKeyValue>();
         foreach (var wire in answer.Rows)

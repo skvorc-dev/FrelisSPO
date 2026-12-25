@@ -156,8 +156,22 @@
   <data name="QueryNotSupported" xml:space="preserve">
     <value>Upit koristi '{0}', što nije podržano.</value>
   </data>
+  <data name="QueryNaN" xml:space="preserve">
+    <value>Upit uspoređuje s NaN ili upisuje NaN, što ova baza ne može pohraniti (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
+  <data name="QueryNotFiniteInJson" xml:space="preserve">
+    <value>Filtar s NaN ili beskonačnošću ne može se zapisati kao JSON pa se ne može spremiti ni poslati poslužitelju (SPO1013).</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
+  <data name="QueryDecimalNotExact" xml:space="preserve">
+    <value>Vrijednost za stupac '{0}' ima više decimalnih ili cjelobrojnih znamenki nego što dopušta [SpoPrecision]; nikad se ne zaokružuje i ništa nije pokrenuto.</value>
+  </data>
   <data name="QueryValueNotExact" xml:space="preserve">
     <value>Vrijednost uspoređena sa stupcem '{0}' ima preciznost ispod mikrosekunde, koju pohranjeni oblik ne može točno zapisati; upit nije pokrenut.</value>
+  </data>
+  <data name="QuerySetMayBeNull" xml:space="preserve">
+    <value>Izraz koji se upisuje u stupac '{0}' može biti null, a svojstvo ne prima null; ništa nije poslano.</value>
   </data>
   <data name="QueryColumnNotSupported" xml:space="preserve">
     <value>Stupac '{0}' tipa {1} ne može se koristiti u Where ili OrderBy: njegov pohranjeni oblik ne uspoređuje se ispravno u SQL-u.</value>
@@ -466,6 +480,10 @@
     <value>Veza više-prema-više '{1}' klase '{0}' spaja je s '{2}', a samo je jedna od tih klasa u vlasništvu tvrtke (SPO1157). Označite obje klase s [SpoCompanyOwned] ili nijednu.</value>
     <comment>Error codes: SPO1157</comment>
   </data>
+  <data name="ModelCompanyReferenceWithoutForeignKey" xml:space="preserve">
+    <value>Referenca '{1}' klase '{0}' u vlasništvu tvrtke pokazuje na klasu '{2}' u vlasništvu tvrtke i ima ForeignKey = false (SPO1647). Bez stranog ključa ništa ne drži redak i njegov cilj u istoj tvrtki. Uklonite ForeignKey = false.</value>
+    <comment>Error codes: SPO1647</comment>
+  </data>
   <data name="ModelCompanyOwnedWithoutCompanyMode" xml:space="preserve">
     <value>Klasa '{0}' je u vlasništvu tvrtke ([SpoCompanyOwned]), ali model nije u načinu rada s tvrtkama (SPO1158). Pozovite UseCompanyMode() na graditelju modela ili uklonite atribut.</value>
     <comment>Error codes: SPO1158</comment>
@@ -746,7 +764,7 @@
     <comment>Error codes: SPO1313</comment>
   </data>
   <data name="TextNotUnicode" xml:space="preserve">
-    <value>Tekst za stupac '{1}' tablice '{0}' nije ispravan Unicode: sadrži surogat bez para, pa se ne može točno šifrirati (SPO1317). Ništa nije zapisano.</value>
+    <value>Tekst za stupac '{1}' tablice '{0}' nije ispravan Unicode: sadrži surogat bez para, pa se ne može točno pohraniti (SPO1317). Ništa nije zapisano.</value>
     <comment>Error codes: SPO1317</comment>
   </data>
   <data name="ModelTenantKeysMissing" xml:space="preserve">
@@ -1247,5 +1265,9 @@
   </data>
   <data name="SPO1350_Description" xml:space="preserve">
     <value>Provjera dostupnosti baze podataka nije uspjela.</value>
+  </data>
+  <data name="ModelRowFilterPath" xml:space="preserve">
+    <value>Filtar redaka klase '{0}' čita '{1}' preko reference. Pravilo ili filtar redaka smije koristiti samo polja vlastite klase (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
   </data>
 </root>

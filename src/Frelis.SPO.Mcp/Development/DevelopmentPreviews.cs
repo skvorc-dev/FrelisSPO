@@ -23,7 +23,7 @@ internal sealed class DevelopmentPreviews(ModelInputs inputs, ModelCatalog model
         try
         {
             var method = ModelInputs.FindMethod(model.Assembly, query, [typeof(ISpoObjectSpace)]);
-            if (method is null || method.IsGenericMethod || !typeof(IQueryable).IsAssignableFrom(method.ReturnType))
+            if (method is null || !typeof(IQueryable).IsAssignableFrom(method.ReturnType))
                 throw new ModelToolException("Choose a public static method that takes ISpoObjectSpace and returns IQueryable.");
 
             var bound = model.Definition.Bind(new SqliteProvider());

@@ -13,7 +13,11 @@ internal sealed record BulkConstant(object? Value) : BulkValue;
 internal sealed record BulkColumn(string Column) : BulkValue;
 
 /// <summary><c>(left op right)</c> with <c>+</c>, <c>-</c> or <c>*</c>.</summary>
-internal sealed record BulkBinary(char Operator, BulkValue Left, BulkValue Right) : BulkValue;
+/// <param name="Operator">The operator.</param>
+/// <param name="Left">The left side.</param>
+/// <param name="Right">The right side.</param>
+/// <param name="RangeChecked">The application wrote it, so its result must fit (#557); false for what FrankenSPO adds, the version increment.</param>
+internal sealed record BulkBinary(char Operator, BulkValue Left, BulkValue Right, bool RangeChecked = false) : BulkValue;
 
 /// <summary><c>COALESCE(left, right)</c>.</summary>
 internal sealed record BulkCoalesce(BulkValue Left, BulkValue Right) : BulkValue;

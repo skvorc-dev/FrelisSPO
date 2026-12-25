@@ -144,6 +144,12 @@ public sealed class SpoModelException : Exception
     /// </summary>
     public const string LinkAcrossCompanyOwnership = "SPO1157";
 
+    /// <summary>
+    /// In company mode a reference between two company-owned classes sets <c>ForeignKey = false</c>: without the foreign key nothing
+    /// keeps a row and its target in one company. The same code in every language.
+    /// </summary>
+    public const string CompanyReferenceWithoutForeignKey = "SPO1647";
+
     /// <summary>A class is company-owned (<c>[SpoCompanyOwned]</c>) in a model without company mode (D-157, card P1.F10.5a-1). The same code in every language.</summary>
     public const string CompanyOwnedWithoutCompanyMode = "SPO1158";
 
@@ -160,6 +166,13 @@ public sealed class SpoModelException : Exception
     /// The same code in every language.
     /// </summary>
     public const string GlobalFilterInvalid = "SPO1167";
+
+    /// <summary>
+    /// A row filter (a global query filter, a registered <c>ISpoQueryFilter</c> or a security rule's criteria) reads a field through a reference
+    /// (<c>Category.Region</c>). A row filter may use only fields of its own class; reference paths work in queries. A global filter is refused at
+    /// model activation, the others when the class is read. The same code in every language.
+    /// </summary>
+    public const string RowFilterPath = "SPO1649";
 
     /// <summary>
     /// The scope of a system ObjectSpace (<c>SpoTenantScope</c>, card P1.F10.10) does not fit the model: a tenant on a model without

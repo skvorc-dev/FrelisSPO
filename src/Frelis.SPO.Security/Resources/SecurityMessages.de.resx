@@ -178,6 +178,19 @@
   <data name="RuleFieldUnknown" xml:space="preserve">
     <value>Die Klasse '{0}' hat kein Feld '{1}' für eine Regel oder einen Schutz.</value>
   </data>
+  <data name="RuleViewUnknown" xml:space="preserve">
+    <value>Die Rolle '{0}' berechtigt '{1}' als Sicht, aber das Modell hat keine Sicht dieser Klasse.</value>
+  </data>
+  <data name="RuleViewUndeclared" xml:space="preserve">
+    <value>Die Rolle '{0}' berechtigt die vorhandene Sicht '{1}', die keine eigene Regel deklariert. Markieren Sie sie mit [SpoViewFilter] oder [SpoViewUnrestricted], um sie zu berechtigen.</value>
+  </data>
+  <data name="RuleViewCriteriaUnused" xml:space="preserve">
+    <value>Die Rolle '{0}' gibt Kriterien für die Sicht '{1}' an, die mit [SpoViewUnrestricted] markiert ist: Sie würden nicht angewendet.</value>
+  </data>
+  <data name="RuleViewRejected" xml:space="preserve">
+    <value>Eine Regel für eine Sicht kann so nicht gespeichert werden (SPO1650): Eine Sicht wird nur zum Lesen berechtigt und hat keine Mitgliedsberechtigungen; eine [SpoViewUnrestricted]-Sicht berechtigt nur eine Rolle im Code; eine vorhandene Sicht braucht [SpoViewFilter], um per Daten berechtigt zu werden.</value>
+    <comment>Error codes: SPO1650</comment>
+  </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">
     <value>Ein Feld wird als einfache Eigenschaft der Klasse gewählt, zum Beispiel e =&gt; e.Salary.</value>
   </data>
@@ -271,5 +284,13 @@
   <data name="ContextItemLimit" xml:space="preserve">
     <value>Die Einträge des lokalen Sicherheitskontexts überschreiten das Limit von 64 Einträgen oder 64 KiB (SPO1395).</value>
     <comment>Error codes: SPO1395</comment>
+  </data>
+  <data name="RuleCriteriaPath" xml:space="preserve">
+    <value>Die Regel der Rolle '{0}' für '{1}' liest '{2}' über eine Referenz. Eine Regel darf nur Felder der eigenen Klasse verwenden (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
+  </data>
+  <data name="RuleCriteriaPathRejected" xml:space="preserve">
+    <value>Die Kriterien einer Regel für '{0}' lesen '{1}' über eine Referenz. Eine Regel darf nur Felder der eigenen Klasse verwenden (SPO1649).</value>
+    <comment>Error codes: SPO1649</comment>
   </data>
 </root>

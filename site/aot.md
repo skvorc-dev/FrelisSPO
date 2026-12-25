@@ -41,7 +41,7 @@ The separate middle-tier Android sample builds an AOT APK with `scripts/platform
 
 The public **Platform smoke** workflow also defines an advisory iOS arm64 simulator check. It builds the shared SQLite smoke app with Native AOT and the UIKit scene lifecycle on Xcode 27.0, using the same checksum as Android and WebAssembly. The build rejects trimming or AOT warnings, and the simulator app checks that dynamic code is unavailable before saving and reading the SQLite fixture.
 
-The job always restores in locked mode. After a .NET patch or a package update the manual **iOS smoke lock refresh** workflow makes a new lock file on macOS as an artifact, which is reviewed and committed. No iOS simulator build or run has been verified locally on Linux. Platform smoke checks remain advisory until their public runs satisfy the acceptance criteria.
+The job always restores in locked mode. After a .NET patch or a package update the manual **iOS smoke lock refresh** workflow makes a new lock file on macOS as an artifact, which is reviewed and committed. The check cannot run on Linux. Platform smoke checks remain advisory until their public runs satisfy the acceptance criteria.
 
 ## Run the Linux smoke test
 

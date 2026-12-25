@@ -186,7 +186,10 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
-        Column(slot, SpoStorageType.String);
+        var column = Column(slot, SpoStorageType.String);
+        // A database would store another character in place of a surrogate without its pair.
+        if (UnicodeText.HasLoneSurrogate(value))
+            throw SpoValueException.TextNotUnicode(_binding.Table, column.Name);
         parameter.Value = value;
     }
 
@@ -240,7 +243,10 @@ internal sealed class SqliteRowWriter : ISpoRowWriter
     {
         if (Parameter(slot) is not { } parameter)
             return;
-        Column(slot, SpoStorageType.Double);
+        var column = Column(slot, SpoStorageType.Double);
+        // SQLite stores NaN as NULL, so the driver refuses it with an untyped error.
+        if (double.IsNaN(value))
+            throw SpoValueException.NumberNotStorable(_binding.Table, column.Name);
         parameter.Value = value;
     }
 

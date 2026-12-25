@@ -219,6 +219,22 @@
     <value>{0}: the operation {1} on table '{2}' was rejected by the database. The upgrade was rolled back; the inner exception has the database's reason.</value>
     <comment>Error codes: SPO1054</comment>
   </data>
+  <data name="MigrationFeatureOffAudit" xml:space="preserve">
+    <value>The audit trail is turned off in the model, but its tables are still in the database (stream '{0}'). Turn audit on again. Nothing was changed.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffAuditReads" xml:space="preserve">
+    <value>Read auditing is turned off in the model, but its tables are still in the database (stream '{0}'). Turn read auditing on again. Nothing was changed.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffPersonalData" xml:space="preserve">
+    <value>Personal data protection is turned off in the model, but its tables are still in the database (stream '{0}'). Add the data subject classes or protected fields again. Nothing was changed.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
+  <data name="MigrationFeatureOffKeys" xml:space="preserve">
+    <value>Encryption keys are turned off in the model, but the key tables are still in the database (stream '{0}'). Turn the feature that needs them on again: protected fields, or audit sealing with a key provider. Nothing was changed.</value>
+    <comment>Error codes: SPO1648</comment>
+  </data>
   <data name="MigrationStateChecksumMismatch" xml:space="preserve">
     <value>Migration {1} of stream '{0}' was changed after it was applied: its checksum differs from the one stored in the history. Nothing was changed. Restore the migration, or repair the stored checksum deliberately.</value>
     <comment>Error codes: SPO1055</comment>

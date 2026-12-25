@@ -147,6 +147,9 @@ public sealed class MigrationScaffoldTests(SqlServerFixture fixture) : Conforman
 public sealed class ScopedPipelineTests(SqlServerFixture fixture) : Conformance.ScopedPipelineTests(fixture), IClassFixture<SqlServerFixture>;
 
 public sealed class IsolationMatrixTests(SqlServerFixture fixture) : Conformance.Isolation.IsolationMatrixTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class BulkSetTargetTests(SqlServerFixture fixture) : Conformance.BulkSetTargetTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class QueryOverflowTests(SqlServerFixture fixture) : Conformance.QueryOverflowTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class QueryResultParityTests(SqlServerFixture fixture) : Conformance.QueryResultParityTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class BulkStatementTests(SqlServerFixture fixture) : Conformance.BulkStatementTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class BulkGuardTests(SqlServerFixture fixture) : Conformance.BulkGuardTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class BulkAuditTests(SqlServerFixture fixture) : Conformance.BulkAuditTests(fixture), IClassFixture<SqlServerFixture>;
@@ -170,6 +173,7 @@ public sealed class HierarchyDeclarationTests(SqlServerFixture fixture) : Confor
 public sealed class HierarchySchemaTests(SqlServerFixture fixture) : Conformance.HierarchySchemaTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class HierarchyMigrationTests(SqlServerFixture fixture) : Conformance.HierarchyMigrationTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ValueTypeSchemaTests(SqlServerFixture fixture) : Conformance.ValueTypeSchemaTests(fixture), IClassFixture<SqlServerFixture>;
+public sealed class ValueRoundTripTests(SqlServerFixture fixture) : Conformance.ValueRoundTripTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ValueTypeTests(SqlServerFixture fixture) : Conformance.ValueTypeTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ValueTypeHierarchyTests(SqlServerFixture fixture) : Conformance.ValueTypeHierarchyTests(fixture), IClassFixture<SqlServerFixture>;
 public sealed class ValueTypeQueryTests(SqlServerFixture fixture) : Conformance.ValueTypeQueryTests(fixture), IClassFixture<SqlServerFixture>;
@@ -252,6 +256,9 @@ public sealed class MigrationRunnerTests(SqlServerFixture fixture) : Conformance
 [Collection(SchemaChangeCollection.Name)]
 public sealed class SchemaCheckAtFirstOpenTests(SqlServerFixture fixture) : Conformance.SchemaCheckAtFirstOpenTests(fixture), IClassFixture<SqlServerFixture>;
 [Collection(SchemaChangeCollection.Name)]
+/// <summary>Existing-column value parity on SQL Server.</summary>
+public sealed class ExistingColumnParityTests(SqlServerFixture fixture) : Conformance.ExistingColumnParityTests(fixture), IClassFixture<SqlServerFixture>;
+
 public sealed class ExistingColumnTypeTests(SqlServerFixture fixture) : Conformance.ExistingColumnTypeTests(fixture), IClassFixture<SqlServerFixture>;
 
 [Collection(SchemaChangeCollection.Name)]
@@ -292,3 +299,21 @@ public sealed class ViewCheckOnlyTests(SqlServerFixture fixture) : Conformance.V
 public sealed class CloneTests(SqlServerFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<SqlServerFixture>;
 
 public sealed class DeclaredDefaultCheckTests(SqlServerFixture fixture) : Conformance.DeclaredDefaultCheckTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class ViewHierarchySourceTests(SqlServerFixture fixture) : Conformance.ViewHierarchySourceTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class HiddenRowTests(SqlServerFixture fixture) : Conformance.HiddenRowTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class ViewChildScopeTests(SqlServerFixture fixture) : Conformance.ViewChildScopeTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class MigrationDataTests(SqlServerFixture fixture) : Conformance.MigrationDataTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class TenantProofTests(SqlServerFixture fixture) : Conformance.TenantProofTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class CompanyProofTests(SqlServerFixture fixture) : Conformance.CompanyProofTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class PersonalDataProofTests(SqlServerFixture fixture) : Conformance.PersonalDataProofTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class BuiltInStreamTests(SqlServerFixture fixture) : Conformance.BuiltInStreamTests(fixture), IClassFixture<SqlServerFixture>;
+
+public sealed class SuppressedReferenceMigrationTests(SqlServerFixture fixture) : Conformance.SuppressedReferenceMigrationTests(fixture), IClassFixture<SqlServerFixture>;

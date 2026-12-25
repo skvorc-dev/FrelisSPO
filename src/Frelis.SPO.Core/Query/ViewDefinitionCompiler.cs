@@ -42,6 +42,7 @@ internal sealed class ViewDefinitionCompiler
     private readonly string? tablePrefix;
     private readonly int maxLength;
     private readonly Dictionary<string, ViewMetadata> byClrName;
+    private readonly Func<string, string>? tokenizedBareName;
 
     // The grouping whose condition (HAVING) is being read for its dependencies: it resolves a computed key's name to its expression.
     private SpoGrouping? havingGrouping;
@@ -53,7 +54,7 @@ internal sealed class ViewDefinitionCompiler
     private sealed record Compiled(SchemaView View, EntityInfo Info);
 
     private ViewDefinitionCompiler(SpoModel model, ISqlDialect dialect, SqlRenderer renderer, IReadOnlyList<ViewMetadata> views, SpoNamingConvention convention,
-        SpoBaseObjectOptions baseObject, SpoStorageFormats storageFormats, string? tablePrefix, int maxLength)
+        SpoBaseObjectOptions baseObject, SpoStorageFormats storageFormats, string? tablePrefix, int maxLength, bool tokenizeTablePrefix)
     {
         this.model = model;
         this.dialect = dialect;
@@ -64,19 +65,28 @@ internal sealed class ViewDefinitionCompiler
         this.tablePrefix = tablePrefix;
         this.maxLength = maxLength;
         byClrName = views.ToDictionary(static view => view.ClrName, StringComparer.Ordinal);
+        if (tokenizeTablePrefix && !string.IsNullOrEmpty(tablePrefix))
+        {
+            // Existing views alone are bound to physical names outside the application's prefix rule.
+            var existingNames = views.Where(static view => view.IsExisting)
+                .Select(view => SchemaBuilder.ViewName(view, convention, maxLength, tablePrefix)).ToHashSet(StringComparer.Ordinal);
+            tokenizedBareName = name => !existingNames.Contains(name) && QualifiedName.Bare(name).StartsWith(tablePrefix, StringComparison.Ordinal)
+                ? Migrations.ViewSqlPrefix.Token + QualifiedName.Bare(name)[tablePrefix.Length..]
+                : QualifiedName.Bare(name);
+        }
     }
 
     /// <summary>
     /// The views of <paramref name="views"/> as schema views, each after the views it reads from.
     /// </summary>
     public static IReadOnlyList<SchemaView> Compile(SpoModel model, IReadOnlyList<ViewMetadata> views, SpoNamingConvention convention, SpoBaseObjectOptions baseObject,
-        SpoStorageFormats storageFormats, string? tablePrefix, int maxLength)
+        SpoStorageFormats storageFormats, string? tablePrefix, int maxLength, bool tokenizeTablePrefix = false)
     {
         if (views.Count == 0 || model.IsRemote)
             return [];
         if (model.Dialect is not { } dialect || model.Renderers is not { } renderers)
             throw new SpoModelException(SpoModelException.ViewProviderCannotRender, CoreMessages.ViewProviderCannotRender(views[0].ClrName, model.Provider.Name));
-        var compiler = new ViewDefinitionCompiler(model, dialect, renderers.Renderer, views, convention, baseObject, storageFormats, tablePrefix, maxLength);
+        var compiler = new ViewDefinitionCompiler(model, dialect, renderers.Renderer, views, convention, baseObject, storageFormats, tablePrefix, maxLength, tokenizeTablePrefix);
         foreach (var view in views)
             compiler.Compile(view);
         model.RegisterViews(compiler.orderedInfos);
@@ -139,7 +149,7 @@ internal sealed class ViewDefinitionCompiler
             var (selectColumns, viewColumns) = ViewColumns(view, members, SqlRenderer.SelectedColumns(scoped));
             (scoped, tenantColumn, companyColumn, joinedCompanyColumns) = AppendHiddenColumns(scoped, selectColumns, viewColumns);
             columns = viewColumns;
-            select = renderer.SelectView(scoped, selectColumns);
+            select = renderer.SelectView(scoped, selectColumns, tokenizedBareName);
         }
         catch (SpoQueryNotSupportedException ex)
         {
@@ -251,6 +261,7 @@ internal sealed class ViewDefinitionCompiler
             storageFormats.DateTime, enumFormat, enumMembers)
         {
             DecimalFormat = storage == SpoStorageType.Decimal ? storageFormats.Decimal : SpoDecimalFormat.Text,
+            NativeDecimal = storage == SpoStorageType.Decimal && storageFormats.NativeDecimals,
         };
     }
 
@@ -425,28 +436,85 @@ internal sealed class ViewDefinitionCompiler
             Add(innerView.Info);
         foreach (var reference in query.References ?? [])
             Add(model.EntityOfTable(reference.Table));
-        CollectCollectionEntities(query.Where, Add);
+        // Children are read wherever a condition or a value names them, also inside a value alias the view selects.
+        var children = new HashSet<EntityInfo>();
+        CollectChildren(query, children);
+        foreach (var child in children)
+            Add(child);
         return result;
     }
 
-    private void CollectCollectionEntities(SpoPredicate? predicate, Action<EntityInfo?> add)
+    private void CollectChildren(SpoQuery query, HashSet<EntityInfo> into)
+    {
+        CollectChildren(query.Where, into);
+        foreach (var expression in (IEnumerable<SpoValueExpression?>)[query.AggregateExpression, .. query.SelectExpressions ?? [], .. query.OrderBy.Select(static o => o.Expression),
+            .. query.Grouping?.KeyExpressions ?? [], .. query.Grouping?.Outputs.Select(static o => o.Expression) ?? []])
+            CollectChildren(expression, into);
+        CollectChildren(query.Grouping?.Having, into);
+        foreach (var join in SqlRenderer.Joins(query))
+            CollectChildren(join.Inner, into);
+    }
+
+    private void CollectChildren(SpoPredicate? predicate, HashSet<EntityInfo> into)
     {
         switch (predicate)
         {
             case SpoAndPredicate a:
-                CollectCollectionEntities(a.Left, add);
-                CollectCollectionEntities(a.Right, add);
+                CollectChildren(a.Left, into);
+                CollectChildren(a.Right, into);
                 break;
             case SpoOrPredicate o:
-                CollectCollectionEntities(o.Left, add);
-                CollectCollectionEntities(o.Right, add);
+                CollectChildren(o.Left, into);
+                CollectChildren(o.Right, into);
                 break;
             case SpoNotPredicate n:
-                CollectCollectionEntities(n.Operand, add);
+                CollectChildren(n.Operand, into);
                 break;
             case SpoCollectionPredicate c:
-                add(model.EntityOfTable(c.Child));
-                CollectCollectionEntities(c.Condition, add);
+                if (model.EntityOfTable(c.Child) is { } child)
+                    into.Add(child);
+                CollectChildren(c.Condition, into);
+                CollectChildren(c.RegisteredAggregate, into);
+                break;
+            case SpoExpressionComparisonPredicate e:
+                CollectChildren(e.Left, into);
+                CollectChildren(e.Right, into);
+                break;
+            case SpoExpressionNullCheckPredicate e:
+                CollectChildren(e.Expression, into);
+                break;
+        }
+    }
+
+    private void CollectChildren(SpoValueExpression? expression, HashSet<EntityInfo> into)
+    {
+        switch (expression)
+        {
+            case SpoCollectionValueExpression total:
+                CollectChildren(total.Binding, into);
+                break;
+            case SpoArithmeticValueExpression a:
+                CollectChildren(a.Left, into);
+                CollectChildren(a.Right, into);
+                break;
+            case SpoNegateValueExpression n:
+                CollectChildren(n.Operand, into);
+                break;
+            case SpoFunctionValueExpression f:
+                CollectChildren(f.Operand, into);
+                break;
+            case SpoCoalesceValueExpression c:
+                CollectChildren(c.Left, into);
+                CollectChildren(c.Right, into);
+                break;
+            case SpoConditionalValueExpression c:
+                CollectChildren(c.Condition, into);
+                CollectChildren(c.WhenTrue, into);
+                CollectChildren(c.WhenFalse, into);
+                break;
+            case RegisteredQueryFunctionExpression f:
+                foreach (var operand in f.Operands)
+                    CollectChildren(operand, into);
                 break;
         }
     }
@@ -591,7 +659,7 @@ internal sealed class ViewDefinitionCompiler
                 return;
             }
             // A column without recorded dependencies (every column of an existing view) is the end of the chain: its own grant applies.
-            if (entity.IsKeyColumn(idx) || entity.ColumnProperties[idx].Number > 1_000_000)
+            if (entity.IsKeyColumn(idx) || Schema.BaseFieldNumbers.IsSystem(entity.ColumnProperties[idx].Number))
                 return;
             if (!deps.Contains((entity, entity.ColumnProperties[idx])))
                 deps.Add((entity, entity.ColumnProperties[idx]));
@@ -599,7 +667,7 @@ internal sealed class ViewDefinitionCompiler
         }
         var prop = entity.ColumnProperties[idx];
         // System fields (Id, IsDeleted, Version, etc.) are always granted (SPO1170), so skip them as filter/field dependencies.
-        if (prop.Number > 1_000_000 || entity.IsKeyColumn(idx))
+        if (Schema.BaseFieldNumbers.IsSystem(prop.Number) || entity.IsKeyColumn(idx))
             return;
         if (!deps.Contains((entity, prop)))
             deps.Add((entity, prop));
@@ -642,6 +710,9 @@ internal sealed class ViewDefinitionCompiler
                 {
                     if (colPred.ChildColumn is { } link)
                         AddSingleColumnDep(child, link, deps);
+                    if (colPred.AggregateColumn is { } total)
+                        AddSingleColumnDep(child, total, deps);
+                    CollectExpressionDeps(child, null, colPred.RegisteredAggregate, deps);
                     CollectPredicateDeps(child, null, colPred.Condition, deps);
                 }
                 break;
@@ -716,7 +787,9 @@ internal sealed class ViewDefinitionCompiler
         }
         if (view.Filters.Count > 0)
             return;
-        foreach (var source in allSources)
+        // A filter on a class above or below a source restricts a read of that source, so it restricts the view too.
+        var restricting = allSources.SelectMany(model.FilteredWith).Distinct().ToList();
+        foreach (var source in restricting)
             if (source.GlobalFilters.Count > 0)
                 throw new SpoModelException(SpoModelException.ViewSourceRestricted, CoreMessages.ViewSourceRestricted(view.ClrName, source.Metadata.ClrName));
         if (model.QueryFilters.Count == 0)
@@ -737,7 +810,7 @@ internal sealed class ViewDefinitionCompiler
                 continue;
             if (qf.FilterFor(info.Metadata, SpoOperation.Read, probe) is not null)
                 continue;
-            foreach (var source in allSources)
+            foreach (var source in restricting)
                 if (qf.FilterFor(source.Metadata, SpoOperation.Read, probe) is not null)
                     throw new SpoModelException(SpoModelException.ViewSourceRestricted, CoreMessages.ViewSourceRestricted(view.ClrName, source.Metadata.ClrName));
         }

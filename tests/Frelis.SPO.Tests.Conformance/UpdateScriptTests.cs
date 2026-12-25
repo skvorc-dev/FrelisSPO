@@ -101,6 +101,9 @@ internal sealed class TestSeeder(string name, Action<SpoUpdateContext> run, int 
 /// Update scripts and seeders per module (D-187, card P1.F9.7) on a real database: once per database with a record, before and after the
 /// migrations, rollback with the record, module order, tenant and company units, the status listing, RequireCurrent and the debugging switch.
 /// </summary>
+/// <remarks>
+/// The suite needs savepoints: every script and seeder runs in a transaction block, which a provider without them refuses (SPO1001).
+/// </remarks>
 public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
     protected const string RecordTable = "spo_update_script";

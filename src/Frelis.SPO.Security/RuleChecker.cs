@@ -18,14 +18,19 @@ internal sealed class RuleChecker(RuleModel model)
 
     internal static bool MemberOperationsValid(int operations) => operations != 0 && (operations & ~(int)MemberOperations) == 0;
 
-    /// <summary>The reason an access rule is unusable, or null when it is usable; <paramref name="criteria"/> is its parsed criteria (null for every row).</summary>
-    internal SpoRuleProblemKind? Check(AccessRuleRow rule, out SpoFilter? criteria)
+    /// <summary>
+    /// The reason an access rule is unusable, or null when it is usable; <paramref name="criteria"/> is its parsed criteria (null for every row) and
+    /// <paramref name="roleName"/> the name of its role.
+    /// </summary>
+    internal SpoRuleProblemKind? Check(AccessRuleRow rule, string? roleName, out SpoFilter? criteria)
     {
         criteria = null;
         if (!OperationsValid(rule.Operations))
             return SpoRuleProblemKind.OperationsInvalid;
         if (!model.Knows(rule.EntityId))
             return SpoRuleProblemKind.UnknownType;
+        if (model.ViewOf(rule.EntityId) is { } view && !model.AllowsViewRule(view, rule.Operations, rule.Criteria, roleName))
+            return SpoRuleProblemKind.ViewRuleNotAllowed;
         if (rule.Criteria is null)
             return null;
         if (model.ClrTypeOf(rule.EntityId) is not { } type)
@@ -47,6 +52,8 @@ internal sealed class RuleChecker(RuleModel model)
     {
         if (!MemberOperationsValid(grant.Operations))
             return SpoRuleProblemKind.OperationsInvalid;
+        if (model.ViewOf(grant.EntityId) is not null)
+            return SpoRuleProblemKind.ViewRuleNotAllowed;
         return model.HasField(grant.EntityId, grant.FieldNumber) ? null : SpoRuleProblemKind.UnknownField;
     }
 
@@ -63,8 +70,10 @@ internal sealed class RuleChecker(RuleModel model)
         string? Name(Guid role) => names.GetValueOrDefault(role);
         var problems = new List<SpoRuleProblem>();
         foreach (var rule in data.AccessRules)
-            if (Check(rule, out _) is { } kind)
+            if (Check(rule, Name(rule.RoleId), out var criteria) is { } kind)
                 problems.Add(new SpoRuleProblem(kind, "spo_access_rule", rule.Id, Name(rule.RoleId)));
+            else if (criteria is not null && model.ReferencePathIn(rule.EntityId, criteria) is not null)
+                problems.Add(new SpoRuleProblem(SpoRuleProblemKind.CriteriaReferencePath, "spo_access_rule", rule.Id, Name(rule.RoleId)));
         foreach (var grant in data.MemberGrants)
             if (Check(grant) is { } kind)
                 problems.Add(new SpoRuleProblem(kind, "spo_member_grant", grant.Id, Name(grant.RoleId)));
