@@ -1,5 +1,6 @@
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Schema;
+using System.Globalization;
 using System.Text;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Abstractions.Query;
@@ -1356,9 +1357,17 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             BulkConstant c => AddParameter(toStored(target, c.Value, primary.Table.Name), target),
             BulkColumn c => dialect.QuoteIdentifier(Column(c.Column).Name),
             BulkBinary b => BulkStep(b, target, steps),
-            BulkCoalesce c => $"COALESCE({BulkOperand(c.Left, target, steps)}, {BulkOperand(c.Right, target, steps)})",
+            BulkCoalesce c => $"COALESCE({BulkOperand(c.Left, target, steps)}, {CheckedOperand(c.Right, target)})",
             _ => throw new ArgumentException(value.GetType().Name, nameof(value)),
         };
+
+        // The right side of ?? counts only where the left one is NULL, so its arithmetic is checked inside it.
+        private string CheckedOperand(BulkValue value, SchemaColumn target)
+        {
+            var steps = new List<string>();
+            var text = BulkOperand(value, target, steps);
+            return steps.Count > 0 ? dialect.CheckedBulkValue(text, steps, target.StorageType) : text;
+        }
 
         private string BulkStep(BulkBinary step, SchemaColumn target, List<string> steps)
         {
@@ -1900,7 +1909,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
         private IReadOnlyList<string> Filter(SpoPredicate? where, Scope scope)
         {
             if (scope.Table.TenantColumn is null && scope.Table.CompanyColumn is null && scope.Table.JoinedCompanyColumns is null)
-                return where is null ? [] : [Predicate(where, scope)];
+                return where is null ? [] : [Conjuncts(where, scope, [])];
             var parts = new List<string>(3);
             var rest = where;
             if (scope.Table.TenantColumn is { } tenant)
@@ -1951,8 +1960,47 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 }
             }
             if (rest is not null)
-                parts.Add($"({Predicate(rest, scope)})");
+                parts.Add($"({Conjuncts(rest, scope, parts)})");
             return parts;
+        }
+
+        // A condition with a calculation is evaluated only for the rows every other condition lets through: a database evaluates conjuncts in the
+        // order it likes, and an overflow or a division by zero on a row the scope or a read filter hides would tell the caller about its values.
+        // CASE is the one form whose order every supported database keeps. The other conditions stay conjuncts of their own as well, so they
+        // go on using indexes. Of several calculations the last one is asked first: the read filters stand behind the caller's own filter.
+        // before: the conditions already rendered for the same rows. The markers are named, so repeating a text adds no parameter.
+        private string Conjuncts(SpoPredicate predicate, Scope scope, IReadOnlyList<string> before)
+        {
+            // A view definition holds no filter of a context, and its text is compared with the database's.
+            if (Literals || !Calculations.CanFail(predicate))
+                return Predicate(predicate, scope);
+            var plain = new List<string>();
+            var calculated = new List<string>();
+            void Split(SpoPredicate part)
+            {
+                if (part is SpoAndPredicate and)
+                {
+                    Split(and.Left);
+                    Split(and.Right);
+                }
+                else
+                {
+                    (Calculations.CanFail(part) ? calculated : plain).Add(Predicate(part, scope));
+                }
+            }
+            Split(predicate);
+            // Nothing decides which rows are read but this one condition. Through a reference path the join's own filters do.
+            if (before.Count == 0 && plain.Count == 0 && calculated.Count == 1 && references is not { Count: > 0 })
+                return calculated[0];
+            // Several calculations are branches of one CASE, not one inside the other: SQL Server nests ten levels at most.
+            var guarded = new StringBuilder("CASE");
+            for (var i = calculated.Count - 1; i > 0; i--)
+                guarded.Append(CultureInfo.InvariantCulture, $" WHEN CASE WHEN {calculated[i]} THEN 1 ELSE 0 END = 0 THEN 0");
+            guarded.Append(CultureInfo.InvariantCulture, $" WHEN {calculated[0]} THEN 1 ELSE 0 END");
+            if (before.Count + plain.Count > 0)
+                guarded.Insert(0, $"CASE WHEN {string.Join(" AND ", [.. before, .. plain])} THEN ").Append(" ELSE 0 END");
+            plain.Add($"({guarded} = 1)");
+            return string.Join(" AND ", plain);
         }
 
         private string Predicate(SpoPredicate predicate, Scope scope)
@@ -2222,7 +2270,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
             }
             conditions.AddRange(Filter(node.Where, childScope));
             if (node.Condition is { } condition)
-                conditions.Add(Predicate(node.Kind == SpoCollectionKind.All ? new SpoNotPredicate(condition) : condition, childScope));
+                conditions.Add(Conjuncts(node.Kind == SpoCollectionKind.All ? new SpoNotPredicate(condition) : condition, childScope, conditions));
             if (node.RegisteredAggregate is { } registered)
             {
                 var result = $"(SELECT {RenderValue(registered, childScope)} FROM {from} WHERE {string.Join(" AND ", conditions)})";

@@ -97,6 +97,27 @@ public sealed partial class SpoModel
     /// <summary>The chain of tenant keys of a model with protected fields and a key provider (card P1.F16.3c), or null.</summary>
     internal Protection.KeyChain? TenantKeys { get; init; }
 
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ISpoConnection, Protection.KeyChain> isolatedKeys = [];
+
+    /// <summary>
+    /// The key chain for work on <paramref name="connection"/>: the model's, or in the application's own transaction one of that connection alone
+    /// (<see cref="Protection.KeyChain.Isolated"/>), because what is made or read there exists for others only once the application commits.
+    /// </summary>
+    internal Protection.KeyChain? KeysFor(ISpoConnection? connection) =>
+        TenantKeys is { } keys && connection is Data.IApplicationTransactionConnection { InApplicationTransaction: true }
+            ? isolatedKeys.GetValue(connection, _ => keys.Isolated())
+            : TenantKeys;
+
+    /// <summary>Zeroes the keys <see cref="KeysFor"/> kept for a connection that is done.</summary>
+    internal void ForgetKeysOf(ISpoConnection connection)
+    {
+        if (isolatedKeys.TryGetValue(connection, out var keys))
+        {
+            isolatedKeys.Remove(connection);
+            keys.Dispose();
+        }
+    }
+
     /// <summary>Whether a protected personal-data value must have a data subject at save (D-93, card P1.F16.4); <c>UsePersonalData(o =&gt; o.SubjectRequired(false))</c> turns it off.</summary>
     internal bool SubjectRequired { get; init; } = true;
 
@@ -980,10 +1001,11 @@ public sealed partial class SpoModel
         if (property.GuardsReads)
             return true;
         var current = info;
+        var number = Frelis.SPO.Core.Schema.BaseFieldNumbers.Declared(property.Number);
         while (current.Metadata.Hierarchy is { } hierarchy && FindEntity(hierarchy.ParentId.Value) is { } parent)
         {
             foreach (var parentProperty in parent.Metadata.Properties)
-                if (parentProperty.Number == property.Number && parentProperty.GuardsReads)
+                if (parentProperty.Number == number && parentProperty.GuardsReads)
                     return true;
             current = parent;
         }

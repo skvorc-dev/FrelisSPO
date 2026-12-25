@@ -287,6 +287,128 @@ public abstract class UserServiceTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task OnlyAnAdministratorGivesARoleThatCarriesSecurityManage()
+    {
+        using var setup = Create();
+        var admin = await CreateActor(setup, "administrator", "Test.Admin");
+        var manager = await CreateActor(setup, "manager", "Test.Manager");
+        var friend = await CreateActor(setup, "friend", "Test.Reader");
+        Guid plainRole, managerRole, wrapperRole;
+        using (var system = setup.OpenSystem())
+        {
+            var wrapper = system.CreateObject<SpoRole>();
+            wrapper.Name = "Test.Wrapper";
+            var edge = system.CreateObject<SpoRoleImplies>();
+            edge.Role = wrapper;
+            edge.ImpliedRole = system.Query<SpoRole>().Single(role => role.Name == "Test.Manager");
+            var plain = system.CreateObject<SpoRole>();
+            plain.Name = "Test.Plain";
+            system.CommitChanges();
+            wrapperRole = wrapper.Id;
+            managerRole = edge.ImpliedRole.Id;
+            plainRole = plain.Id;
+        }
+
+        await using (var space = setup.Open(await setup.Context(manager)))
+        {
+            var other = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(friend.Id));
+            foreach (var name in new[] { "Test.Manager", "Test.Wrapper" })
+                Assert.Equal(SpoSecurityException.AdministratorRequired,
+                    (await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Users.AssignRoleAsync(space, other, name, Guid.Empty))).Code);
+            // An ordinary role is the manager's to give, to itself too.
+            await setup.Users.AssignRoleAsync(space, Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(manager.Id)), "Test.Reader", Guid.Empty);
+            await space.CommitChangesAsync();
+        }
+
+        // The same rule for rows made without the service.
+        foreach (var roleId in new[] { managerRole, wrapperRole })
+        {
+            await using var direct = setup.Open(await setup.Context(await Current(setup, manager.Id)));
+            var link = direct.CreateObject<SpoUserRole>();
+            link.User = Assert.IsType<SpoUser>(await direct.GetObjectByKeyAsync<SpoUser>(friend.Id));
+            link.Role = Assert.IsType<SpoRole>(await direct.GetObjectByKeyAsync<SpoRole>(roleId));
+            var error = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => direct.CommitChangesAsync());
+            Assert.Contains(error.Rejections, item => item.Code == SpoSecurityException.AdministratorRequired);
+        }
+        await using (var direct = setup.Open(await setup.Context(await Current(setup, manager.Id))))
+        {
+            var edge = direct.CreateObject<SpoRoleImplies>();
+            edge.Role = Assert.IsType<SpoRole>(await direct.GetObjectByKeyAsync<SpoRole>(plainRole));
+            edge.ImpliedRole = Assert.IsType<SpoRole>(await direct.GetObjectByKeyAsync<SpoRole>(wrapperRole));
+            var error = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => direct.CommitChangesAsync());
+            Assert.Contains(error.Rejections, item => item.Code == SpoSecurityException.AdministratorRequired);
+        }
+
+        await using var administrators = setup.Open(await setup.Context(admin));
+        await setup.Users.AssignRoleAsync(administrators, Assert.IsType<SpoUser>(await administrators.GetObjectByKeyAsync<SpoUser>(friend.Id)),
+            "Test.Manager", Guid.Empty);
+        await administrators.CommitChangesAsync();
+    }
+
+    [ConformanceFact]
+    public async Task ADelegatedManagerCannotRemoveAnAdministratorsFactors()
+    {
+        using var setup = Create();
+        var admin = await CreateActor(setup, "administrator", "Test.Admin");
+        var manager = await CreateActor(setup, "manager", "Test.Manager");
+        await using var space = setup.Open(await setup.Context(manager));
+        var administrator = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(admin.Id));
+
+        Assert.Equal(SpoSecurityException.AdministratorRequired,
+            (await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Users.RemovePasskeysAsync(space, administrator))).Code);
+        Assert.Equal(SpoSecurityException.AdministratorRequired,
+            Assert.Throws<SpoSecurityException>(() => setup.Users.ResetSecondFactor(space, administrator)).Code);
+        Assert.False(space.IsModified);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemovingFactorsAUserDoesNotHaveStillEndsTheSessions(bool passkeys)
+    {
+        using var setup = Create();
+        var target = await CreateActor(setup, "target", "Test.Admin");
+        await using (var space = setup.OpenSystem())
+        {
+            var user = Assert.IsType<SpoUser>(await space.GetObjectByKeyAsync<SpoUser>(target.Id));
+            if (passkeys)
+                await setup.Users.RemovePasskeysAsync(space, user);
+            else
+                await setup.Users.ResetSecondFactorAsync(space, user);
+            await space.CommitChangesAsync();
+        }
+
+        Assert.NotEqual(target.Stamp, (await Current(setup, target.Id)).Stamp);
+        await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Context(target));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APasswordChangeRefusesTheSamePassword(bool async)
+    {
+        using var setup = Create();
+        var admin = await CreateActor(setup, "administrator", "Test.Admin");
+        using var space = setup.OpenSystem();
+        var user = setup.Users.CreateUser<SpoUser>(space, "target", FirstPassword);
+        space.CommitChanges();
+
+        var error = async
+            ? await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Users.ChangePasswordAsync(space, user, FirstPassword, FirstPassword))
+            : Assert.Throws<SpoSecurityException>(() => setup.Users.ChangePassword(space, user, FirstPassword, FirstPassword));
+
+        Assert.Equal(SpoSecurityException.PasswordRequirementsNotMet, error.Code);
+        Assert.False(space.IsModified);
+        Assert.NotEqual(Guid.Empty, admin.Id);
+    }
+
+    private static async Task<UserIdentity> Current(Setup setup, Guid user)
+    {
+        using var read = setup.OpenSystem();
+        return Identity(Assert.IsType<SpoUser>(await read.GetObjectByKeyAsync<SpoUser>(user)));
+    }
+
+    [ConformanceFact]
     public async Task AnExternalLoginRemovesThePasswordOnlyInTheConfiguredMode()
     {
         using var setup = Create(SpoPasswordLogin.DisabledWhenExternalLinked);

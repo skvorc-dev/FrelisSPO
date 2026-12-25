@@ -37,8 +37,8 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
     private static readonly HashSet<Guid> SecurityIds =
         [.. SecurityStreams.RuleEntities().Concat(SecurityStreams.UserEntities()).Select(m => m.Id.Value)];
 
-    /// <summary>Whether <paramref name="type"/> is one of the package's security classes, or an application's user class below the built-in user.</summary>
-    internal static bool IsSecurityClass(EntityMetadata type) => SecurityIds.Contains(type.Id.Value) || type.Hierarchy?.ParentId.Value == UserId;
+    /// <summary>Whether <paramref name="type"/> is one of the package's security classes, or an application's user class at any level below the built-in user.</summary>
+    internal static bool IsSecurityClass(EntityMetadata type) => SecurityIds.Contains(type.Id.Value) || type.Hierarchy?.RootId.Value == UserId;
 
     internal static bool IsSignInState(EntityMetadata type) =>
         type.Id == SpoUserState.SpoMetadata.Id || type.Id == SpoSecurityChallenge.SpoMetadata.Id

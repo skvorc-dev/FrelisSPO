@@ -436,28 +436,85 @@ internal sealed class ViewDefinitionCompiler
             Add(innerView.Info);
         foreach (var reference in query.References ?? [])
             Add(model.EntityOfTable(reference.Table));
-        CollectCollectionEntities(query.Where, Add);
+        // Children are read wherever a condition or a value names them, also inside a value alias the view selects.
+        var children = new HashSet<EntityInfo>();
+        CollectChildren(query, children);
+        foreach (var child in children)
+            Add(child);
         return result;
     }
 
-    private void CollectCollectionEntities(SpoPredicate? predicate, Action<EntityInfo?> add)
+    private void CollectChildren(SpoQuery query, HashSet<EntityInfo> into)
+    {
+        CollectChildren(query.Where, into);
+        foreach (var expression in (IEnumerable<SpoValueExpression?>)[query.AggregateExpression, .. query.SelectExpressions ?? [], .. query.OrderBy.Select(static o => o.Expression),
+            .. query.Grouping?.KeyExpressions ?? [], .. query.Grouping?.Outputs.Select(static o => o.Expression) ?? []])
+            CollectChildren(expression, into);
+        CollectChildren(query.Grouping?.Having, into);
+        foreach (var join in SqlRenderer.Joins(query))
+            CollectChildren(join.Inner, into);
+    }
+
+    private void CollectChildren(SpoPredicate? predicate, HashSet<EntityInfo> into)
     {
         switch (predicate)
         {
             case SpoAndPredicate a:
-                CollectCollectionEntities(a.Left, add);
-                CollectCollectionEntities(a.Right, add);
+                CollectChildren(a.Left, into);
+                CollectChildren(a.Right, into);
                 break;
             case SpoOrPredicate o:
-                CollectCollectionEntities(o.Left, add);
-                CollectCollectionEntities(o.Right, add);
+                CollectChildren(o.Left, into);
+                CollectChildren(o.Right, into);
                 break;
             case SpoNotPredicate n:
-                CollectCollectionEntities(n.Operand, add);
+                CollectChildren(n.Operand, into);
                 break;
             case SpoCollectionPredicate c:
-                add(model.EntityOfTable(c.Child));
-                CollectCollectionEntities(c.Condition, add);
+                if (model.EntityOfTable(c.Child) is { } child)
+                    into.Add(child);
+                CollectChildren(c.Condition, into);
+                CollectChildren(c.RegisteredAggregate, into);
+                break;
+            case SpoExpressionComparisonPredicate e:
+                CollectChildren(e.Left, into);
+                CollectChildren(e.Right, into);
+                break;
+            case SpoExpressionNullCheckPredicate e:
+                CollectChildren(e.Expression, into);
+                break;
+        }
+    }
+
+    private void CollectChildren(SpoValueExpression? expression, HashSet<EntityInfo> into)
+    {
+        switch (expression)
+        {
+            case SpoCollectionValueExpression total:
+                CollectChildren(total.Binding, into);
+                break;
+            case SpoArithmeticValueExpression a:
+                CollectChildren(a.Left, into);
+                CollectChildren(a.Right, into);
+                break;
+            case SpoNegateValueExpression n:
+                CollectChildren(n.Operand, into);
+                break;
+            case SpoFunctionValueExpression f:
+                CollectChildren(f.Operand, into);
+                break;
+            case SpoCoalesceValueExpression c:
+                CollectChildren(c.Left, into);
+                CollectChildren(c.Right, into);
+                break;
+            case SpoConditionalValueExpression c:
+                CollectChildren(c.Condition, into);
+                CollectChildren(c.WhenTrue, into);
+                CollectChildren(c.WhenFalse, into);
+                break;
+            case RegisteredQueryFunctionExpression f:
+                foreach (var operand in f.Operands)
+                    CollectChildren(operand, into);
                 break;
         }
     }
@@ -602,7 +659,7 @@ internal sealed class ViewDefinitionCompiler
                 return;
             }
             // A column without recorded dependencies (every column of an existing view) is the end of the chain: its own grant applies.
-            if (entity.IsKeyColumn(idx) || entity.ColumnProperties[idx].Number > 1_000_000)
+            if (entity.IsKeyColumn(idx) || Schema.BaseFieldNumbers.IsSystem(entity.ColumnProperties[idx].Number))
                 return;
             if (!deps.Contains((entity, entity.ColumnProperties[idx])))
                 deps.Add((entity, entity.ColumnProperties[idx]));
@@ -610,7 +667,7 @@ internal sealed class ViewDefinitionCompiler
         }
         var prop = entity.ColumnProperties[idx];
         // System fields (Id, IsDeleted, Version, etc.) are always granted (SPO1170), so skip them as filter/field dependencies.
-        if (prop.Number > 1_000_000 || entity.IsKeyColumn(idx))
+        if (Schema.BaseFieldNumbers.IsSystem(prop.Number) || entity.IsKeyColumn(idx))
             return;
         if (!deps.Contains((entity, prop)))
             deps.Add((entity, prop));
@@ -653,6 +710,9 @@ internal sealed class ViewDefinitionCompiler
                 {
                     if (colPred.ChildColumn is { } link)
                         AddSingleColumnDep(child, link, deps);
+                    if (colPred.AggregateColumn is { } total)
+                        AddSingleColumnDep(child, total, deps);
+                    CollectExpressionDeps(child, null, colPred.RegisteredAggregate, deps);
                     CollectPredicateDeps(child, null, colPred.Condition, deps);
                 }
                 break;

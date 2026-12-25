@@ -29,6 +29,18 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         CancellationToken cancellationToken = default) =>
         ChangeAsync(space, user, currentPassword, newPassword, true, cancellationToken).AsTask();
 
+    public void RemovePasskeys(ISpoObjectSpace space, SpoUser user) =>
+        RemoveFactorsAsync(space, user, passkeys: true, false, default).GetAwaiter().GetResult();
+
+    public Task RemovePasskeysAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default) =>
+        RemoveFactorsAsync(space, user, passkeys: true, true, cancellationToken).AsTask();
+
+    public void ResetSecondFactor(ISpoObjectSpace space, SpoUser user) =>
+        RemoveFactorsAsync(space, user, passkeys: false, false, default).GetAwaiter().GetResult();
+
+    public Task ResetSecondFactorAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default) =>
+        RemoveFactorsAsync(space, user, passkeys: false, true, cancellationToken).AsTask();
+
     public void AddExternalLogin(ISpoObjectSpace space, SpoUser user, string provider, string subjectId) =>
         SetLoginAsync(space, user, provider, subjectId, remove: false, false, default).GetAwaiter().GetResult();
 
@@ -160,8 +172,56 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         if (result.Status != PasswordHashStatus.Succeeded)
             throw SpoSecurityException.ChangeRefused();
         var hash = await HashAsync(space, user, newPassword, async, cancellationToken).ConfigureAwait(false);
+        var repeated = passwords.VerifyAsync(newPassword, stored, true, cancellationToken);
+        var unchanged = async ? await repeated.ConfigureAwait(false) : repeated.AsTask().GetAwaiter().GetResult();
+        if (unchanged.Status == PasswordHashStatus.Busy)
+            throw SpoSecurityException.PasswordBusy();
+        if (unchanged.Status == PasswordHashStatus.Succeeded)
+            throw SpoSecurityException.PolicyDenied();
         cancellationToken.ThrowIfCancellationRequested();
         PrimaryFactors.Prepare(user, hash, false);
+    }
+
+    // Removes the user's passkeys, or the authenticator enrollment and recovery codes. The delete hooks of the rows check who may, rotate
+    // the user's stamp and stage the audit event; the recovery codes have no hook of their own and go with the enrollment.
+    private async ValueTask RemoveFactorsAsync(ISpoObjectSpace space, SpoUser user, bool passkeys, bool async, CancellationToken cancellationToken)
+    {
+        CheckUser(space, user);
+        await SecurityDataRules.RequireAsync(space, user, Guid.Empty, async, cancellationToken).ConfigureAwait(false);
+        if (space.IsNewObject(user))
+            return;
+        var userId = user.Id;
+        List<SpoPasskey> credentials = [];
+        List<SpoLoginState> enrollments = [];
+        List<SpoRecoveryCode> codes = [];
+        using (PackageReads.Elevate(space))
+        {
+            if (passkeys)
+            {
+                credentials = await RuleData.ListAsync(space.Query<SpoPasskey>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                enrollments = await RuleData.ListAsync(space.Query<SpoLoginState>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
+                codes = await RuleData.ListAsync(space.Query<SpoRecoveryCode>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        Remove(space, credentials, SpoPasskey.SpoMetadata);
+        Remove(space, codes, SpoRecoveryCode.SpoMetadata);
+        Remove(space, enrollments, SpoLoginState.SpoMetadata);
+        SecurityVersions.TouchUser(space, user); // also when there was nothing to remove: the user's sessions end in any case
+    }
+
+    private static void Remove<T>(ISpoObjectSpace space, List<T> rows, Frelis.SPO.Abstractions.Metadata.EntityMetadata type)
+        where T : Frelis.SPO.Abstractions.Entities.SPOLiteObject
+    {
+        foreach (var row in rows)
+            if (!space.IsObjectToDelete(row))
+            {
+                SecurityDataRules.MarkCleanup(space, row, type);
+                space.Delete(row);
+            }
     }
 
     internal async ValueTask<string> HashAsync(ISpoObjectSpace space, SpoUser? user, string password, bool async, CancellationToken cancellationToken)
@@ -308,7 +368,7 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
             var candidates = await RuleData.ListAsync(space.Query<SpoRole>().Where(row => row.Name == roleName), async, cancellationToken).ConfigureAwait(false);
             role = candidates.Find(row => string.Equals(row.Name, roleName, StringComparison.Ordinal));
         }
-        await SecurityDataRules.RequireAsync(space, role, company, async, cancellationToken).ConfigureAwait(false);
+        await SecurityDataRules.RequireAsync(space, role, company, async, cancellationToken, assigns: true).ConfigureAwait(false);
         if (role is null || space.IsObjectToDelete(role))
             throw SpoSecurityException.InvalidIdentity(nameof(roleName));
         SpoUserRole? link;

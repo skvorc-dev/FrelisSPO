@@ -719,6 +719,24 @@ public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public void ArithmeticBehindACoalesceIsCheckedOnlyWhereItIsUsed()
+    {
+        var model = SumModel(false);
+        using var space = Open(model);
+        var rows = space.Query<BstSum>();
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.I, int.MaxValue).Set(x => x.NI, 7)));
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.I, x => x.NI ?? (x.I + 1))));
+        Assert.Equal(7, Sum(model).I);
+
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.NI, (int?)null)));
+        Assert.Equal(1, rows.ExecuteUpdate(s => s.Set(x => x.I, x => x.NI ?? (x.I + 1))));
+        Assert.Equal(8, Sum(model).I);
+        rows.ExecuteUpdate(s => s.Set(x => x.I, int.MaxValue));
+        Assert.ThrowsAny<Exception>(() => rows.ExecuteUpdate(s => s.Set(x => x.I, x => x.NI ?? (x.I + 1))));
+        Assert.Equal(int.MaxValue, Sum(model).I);
+    }
+
+    [ConformanceFact]
     public void AUserDefinedConversionIsNotRun()
     {
         var model = SumModel(scaled: false);

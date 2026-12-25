@@ -7,6 +7,7 @@ using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Security.Resources;
 
 namespace Frelis.SPO.Security;
@@ -69,9 +70,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         {
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
             // Unknown, inactive and stale all end in one answer, and the stamp is compared in fixed time.
-            if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp)
-                || SignInService.IsTemporarilyLocked(
-                    await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
+            // A temporary password lock is not asked here: anyone who knows the name can cause it, so it blocks new password sign-ins only.
+            if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp))
                 throw SpoSecurityException.ContextDenied();
             allowed = [.. await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false)];
         }
@@ -295,9 +295,9 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
                 if (slot < 0 || !obj.SpoIsChanged(slot))
                     continue;
                 var prop = info.ColumnProperties[c];
-                if (prop.Number > 1_000_000 || string.Equals(prop.ClrName, "Id", StringComparison.Ordinal))
+                if (BaseFieldNumbers.IsSystem(prop.Number) || string.Equals(prop.ClrName, "Id", StringComparison.Ordinal))
                     continue;
-                if (!set.FieldAllowed(entityId, prop.Number, SpoOperations.Write))
+                if (!set.FieldAllowed(entityId, BaseFieldNumbers.Declared(prop.Number), SpoOperations.Write))
                     return false;
             }
         }
@@ -468,16 +468,11 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         }
         var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
         await using var space = factory.CreateSystemObjectSpace("security outcome status", scope);
-        // An administrator lock or a password lock that is still running: settling earlier work needs no execution context, and the
-        // lock keeps refusing every new one.
+        // An administrator lock: settling earlier work needs no execution context, and the lock keeps refusing every new one.
         var account = await space.Query<SpoUser>().Where(user => user.Id == userKey && user.IsActive)
             .Select(user => new UserLockRow(user.IsLocked)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         // The stamp is not checked here: the administrator lock itself rotates it, so the locked user's token is stale by design.
-        if (account is null)
-            return false;
-        return account.IsLocked == true
-            || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false),
-                SignInClock.GetUtcNow().UtcDateTime);
+        return account?.IsLocked == true;
     }
 
     private async Task<Core.Model.SpoRemoteSealResult> SealRemoteBuiltInAsync(string userId, Guid? tenantId,
@@ -502,8 +497,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         await using (var space = factory.CreateSystemObjectSpace("security remote", scope))
         {
             var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
-            if (user is null || !user.IsActive || user.IsLocked == true
-                || SignInService.IsTemporarilyLocked(await SignInService.StateOfAsync(space, userKey, cancellationToken).ConfigureAwait(false), SignInClock.GetUtcNow().UtcDateTime))
+            if (user is null || !user.IsActive || user.IsLocked == true)
                 return default;
             // Fail closed: a token issued before a stamp rotation is no longer a session (same check as CreateContextAsync).
             if (!StampMatches(user.SecurityStamp, securityStamp.Value))

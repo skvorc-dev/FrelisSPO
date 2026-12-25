@@ -18,7 +18,7 @@ internal sealed partial class SignInService
         await using var space = Open(context.TenantId);
         return await CommittedAsync(space, async _ =>
         {
-            var user = await RequireUnlockedAsync(space, userId, stamp, ct).ConfigureAwait(false);
+            var user = await RequireUnlockedAsync(space, userId, stamp, ct, checksNoCode: true).ConfigureAwait(false);
             return await IssuePasskeyRegistrationAsync(space, verifier, user, null, ct).ConfigureAwait(false);
         }, cancellationToken: ct).ConfigureAwait(false);
     }
@@ -72,10 +72,11 @@ internal sealed partial class SignInService
                 if (!Usable(user, found.Stamp))
                     return null;
                 var state = await StateOfAsync(space, found.UserId, ct).ConfigureAwait(false);
-                if (IsLocked(user!, state, now))
-                    return null;
                 var current = await ChallengeStore.RefreshAsync(space, found, now, ct).ConfigureAwait(false);
                 if (current?.OptionsJson is not { } json)
+                    return null;
+                // A temporary password lock stops a registration that is a step of a sign-in, not one of a signed-in session.
+                if (user!.IsLocked == true || (current.ParentId is not null && IsTemporarilyLocked(state, now)))
                     return null;
                 var parent = current.ParentId is null ? null
                     : await ChallengeStore.FindParentAsync(space, current, ChallengePurpose.Enrollment, now, ct).ConfigureAwait(false);
@@ -107,7 +108,7 @@ internal sealed partial class SignInService
                     PrimaryFactors.Prepare(user, null, null);
                 SecurityVersions.TouchUser(space, user);
                 // The registration completes a sign-in: like every other success it clears the failed attempts, in the same unit.
-                MarkSuccess(space, user!, state);
+                MarkSuccess(space, user!, state, now);
                 // The credential, the stamp, the password removal and the consumed handles stand together or not at all. The typed
                 // PasskeyRegistered event is staged by the credential's saving hook and is part of this transaction.
                 await CommitRequiredAsync(space, ct).ConfigureAwait(false);
@@ -231,8 +232,9 @@ internal sealed partial class SignInService
                 if (current?.OptionsJson is not { } json)
                     return (new Outcome(SpoSignInStatus.Failed), check, false);
                 var state = user is not null ? await StateOfAsync(space, user.Id, ct).ConfigureAwait(false) : null;
-                if (user is not { IsActive: true } || IsLocked(user, state, now)
-                    || (!discoverable && !Usable(user, found.Stamp)))
+                // A temporary password lock does not stop a passkey sign-in; as the second factor of a password sign-in it does.
+                if (user is not { IsActive: true } || user.IsLocked == true
+                    || (!discoverable && (IsTemporarilyLocked(state, now) || !Usable(user, found.Stamp))))
                 {
                     await ChallengeStore.RejectAsync(space, current, now, ct).ConfigureAwait(false);
                     return (new Outcome(SpoSignInStatus.Failed), check, false);

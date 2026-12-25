@@ -164,8 +164,8 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         var companies = Companies(headers[SpoWireProtocol.CompaniesHeader].ToString(), identity);
         RequireModelContext(route, identity, companies);
         // The outcome route without a company in company mode reads a marker by its key, never a row; its ObjectSpace needs some company, so it
-        // gets the one no company has (as the purge does), under which no application row is visible.
-        var selected = route == RemoteRoute.Outcome && companies.Length == 0 && definition.Options.CompanyMode ? [Operations.RequestLog.PurgeScope] : companies;
+        // gets the one no company has, under which no application row is visible.
+        var selected = route == RemoteRoute.Outcome && companies.Length == 0 && definition.Options.CompanyMode ? [Operations.RequestLog.NoScope] : companies;
         ISpoExecutionContext context;
         var outcomeStatusOnly = false;
         if (definition.Options.ContextAdmission is { } admission)

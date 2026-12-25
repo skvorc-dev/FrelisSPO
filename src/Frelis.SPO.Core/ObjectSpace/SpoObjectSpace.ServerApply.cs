@@ -236,6 +236,7 @@ internal sealed partial class SpoObjectSpace
         var entries = new List<ApplyEntry>(set.Entries.Count);
         var rows = new HashSet<(string, SpoKeyValue)>();
         var links = new HashSet<(string, SpoKeyValue, object)>();
+        var uploads = new HashSet<Guid>();
         for (var index = 0; index < set.Entries.Count; index++)
         {
             var change = set.Entries[index] ?? throw EntryInvalid(index);
@@ -265,6 +266,9 @@ internal sealed partial class SpoObjectSpace
                     }
                     entry.Fields = CheckFields(index, info, insert.Fields, SpoWriteOperation.Insert);
                     if (insert.Upload is not null && (model.FileUploads is null || !Files.FileOwnership.IsFile(new EntityId(RootIdOf(info)))))
+                        throw EntryInvalid(index);
+                    // An upload becomes one file; each entry that names it would copy the whole content before the commit refuses the second.
+                    if (insert.Upload is { } upload && !uploads.Add(upload))
                         throw EntryInvalid(index);
                     break;
                 case SpoChangeUpdate update:
