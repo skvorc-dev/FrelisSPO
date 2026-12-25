@@ -15,4 +15,7 @@ public sealed class SqlServerViewGoldenTests
 
     [Fact]
     public void TheScriptOfNewViewsMatchesTheGoldenFile() => GoldenSql.VerifyText("view-script", ViewGolden.RenderScript(Provider));
+
+    [Fact]
+    public void TheViewsWithConditionsOverChildrenMatchTheGoldenFile() => GoldenSql.VerifyText("view-child-scope", ViewGolden.RenderChildScope(Provider));
 }

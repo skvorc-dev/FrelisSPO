@@ -122,8 +122,8 @@ public sealed partial class SqlRendererTests
         var statement = Renderer.Select(query);
 
         Assert.Equal(
-            "SELECT \"Name\", COUNT(*), SUM(\"Rating\") FROM \"T\" WHERE COALESCE(\"Rating\" > $1, FALSE) GROUP BY \"Name\"" +
-            " HAVING ((COUNT(*) > $2) AND (\"Name\" IS DISTINCT FROM $3)) ORDER BY SUM(\"Rating\") DESC NULLS LAST, \"Name\" ASC NULLS FIRST LIMIT $4 OFFSET $5",
+            "SELECT \"Name\", COUNT(*), COALESCE(SUM(\"Rating\"), 0) FROM \"T\" WHERE COALESCE(\"Rating\" > $1, FALSE) GROUP BY \"Name\"" +
+            " HAVING ((COUNT(*) > $2) AND (\"Name\" IS DISTINCT FROM $3)) ORDER BY COALESCE(SUM(\"Rating\"), 0) DESC NULLS LAST, \"Name\" ASC NULLS FIRST LIMIT $4 OFFSET $5",
             statement.Text);
         Assert.Equal([0, 1L, "x", 5, 2], statement.Parameters);
         Assert.Equal(["Name", "$Count", "$Sum:Rating"], SqlRenderer.SelectedColumns(query).Select(c => c.Name));
@@ -155,6 +155,6 @@ public sealed partial class SqlRendererTests
             Grouping = new SpoGrouping([], [new SpoGroupOutput(SpoGroupFunction.Sum, "Rating"), new SpoGroupOutput(SpoGroupFunction.Count)]),
         };
 
-        Assert.Equal("SELECT SUM(\"Rating\"), COUNT(*) FROM \"T\" WHERE COALESCE(\"Rating\" > $1, FALSE)", Renderer.Select(query).Text);
+        Assert.Equal("SELECT COALESCE(SUM(\"Rating\"), 0), COUNT(*) FROM \"T\" WHERE COALESCE(\"Rating\" > $1, FALSE)", Renderer.Select(query).Text);
     }
 }

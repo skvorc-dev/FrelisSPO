@@ -17,11 +17,6 @@ internal sealed class SecurityDataGate : ISpoWriteGate, ISpoBulkWriteGate
 {
     internal const string BulkReason = "spo.security.bulk";
 
-    private static readonly Guid UserId = SpoUser.SpoMetadata.Id.Value;
-
-    private static readonly HashSet<Guid> SecurityIds =
-        [.. SecurityStreams.RuleEntities().Concat(SecurityStreams.UserEntities()).Select(m => m.Id.Value)];
-
     /// <inheritdoc />
     public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context) => SpoGateResult.Allow;
 
@@ -30,7 +25,7 @@ internal sealed class SecurityDataGate : ISpoWriteGate, ISpoBulkWriteGate
     {
         ArgumentNullException.ThrowIfNull(change);
         var type = change.Type;
-        return SecurityIds.Contains(type.Id.Value) || type.Hierarchy?.ParentId.Value == UserId
+        return SecurityQueryFilter.IsSecurityClass(type)
             ? SpoBulkGateResult.Deny(BulkReason)
             : SpoBulkGateResult.Allow;
     }

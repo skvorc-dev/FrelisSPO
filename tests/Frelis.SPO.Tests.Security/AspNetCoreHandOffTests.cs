@@ -323,14 +323,15 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
         public SpoSecurityContext? Context { get; set; }
     }
 
-    private BuiltInEnv BuildBuiltIn(Func<ClaimsPrincipal, SpoBuiltInIdentity?>? map = null, bool passwords = false)
+    private BuiltInEnv BuildBuiltIn(Func<ClaimsPrincipal, SpoBuiltInIdentity?>? map = null, bool passwords = false,
+        Action<SpoSecurityOptions>? extraSecurity = null)
     {
         var sp = BuildServices(SecurityCase.BuiltIn, tenantAndCompany: true, passwords: passwords, auth: o =>
         {
             o.BuiltInIdentity(map ?? SpoBuiltInIdentity.FromPrincipal);
             o.SelectCompany(http =>
                 Guid.TryParse(http.Request.Headers["X-Company"].FirstOrDefault(), out var g) ? g : null);
-        });
+        }, extraSecurity: extraSecurity);
         var probe = new BuiltInProbe();
         var app = new ApplicationBuilder(sp);
         app.UseSpoAuthentication();
@@ -392,6 +393,19 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
         Assert.Equal(identity.UserKey, env.Value.Probe.Context!.UserKey);
         Assert.Equal(TenantA, env.Value.Probe.Context.TenantId);
         Assert.Equal(CompanyA, env.Value.Probe.Context.CurrentCompanyId);
+    }
+
+    [ConformanceFact]
+    public async Task BuiltInContextItemsSeeTheSelectedCompany()
+    {
+        await using var env = Wrap(BuildBuiltIn(extraSecurity: o =>
+            o.UseContextItems((context, items) => items.SetItem("handoff.company", context.CurrentCompanyId ?? Guid.Empty))));
+        await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
+        var identity = await NewBuiltInUserAsync(env.Value);
+
+        Assert.Equal(StatusCodes.Status200OK, await RunBuiltInAsync(env.Value, identity, CompanyA.ToString("D")));
+        Assert.True(env.Value.Probe.Context!.TryGetItem<Guid>("handoff.company", out var company));
+        Assert.Equal(CompanyA, company);
     }
 
     [ConformanceFact]

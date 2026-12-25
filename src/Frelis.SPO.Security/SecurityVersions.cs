@@ -83,7 +83,10 @@ internal static class SecurityVersions
     /// Gives the user a new stamp unless <see cref="TouchUser"/> itself already rotated it in this commit (or the user is new: a new user starts with its own stamp).
     /// A caller-set <see cref="SpoUser.SecurityStamp"/> never suppresses rotation (card P1.F14.19).
     /// </summary>
-    internal static void TouchUser(ISpoObjectSpace space, SpoUser? user)
+    /// <param name="space">The ObjectSpace.</param>
+    /// <param name="user">The user.</param>
+    /// <param name="decidedAtCommit">The new stamp is the caller's own change: the commit decides whether the caller may make it, as for any change of a user.</param>
+    internal static void TouchUser(ISpoObjectSpace space, SpoUser? user, bool decidedAtCommit = false)
     {
         if (user is null || space.IsNewObject(user))
             return;
@@ -96,7 +99,7 @@ internal static class SecurityVersions
         var stamp = SpoGuid.NewVersion7();
         user.SecurityStamp = stamp;
         RotatedStamps.GetOrCreateValue(space)[user.Id] = stamp;
-        if (unmodifiedBefore)
+        if (unmodifiedBefore && !decidedAtCommit)
             StampOnlyTouches.GetOrCreateValue(space)[user.Id] = stamp;
     }
 

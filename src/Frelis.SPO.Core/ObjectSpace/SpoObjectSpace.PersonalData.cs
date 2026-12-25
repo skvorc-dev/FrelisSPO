@@ -449,7 +449,7 @@ internal sealed partial class SpoObjectSpace
             }
             finally
             {
-                model.TenantKeys?.Evict(KeyTenant);
+                TenantKeyChain?.Evict(KeyTenant);
                 model.SubjectStateCache.Invalidate(KeyTenant);
             }
 
@@ -730,7 +730,7 @@ internal sealed partial class SpoObjectSpace
         // A system ObjectSpace limited to some companies or without a single tenant cannot promise complete results.
         RequirePersonalDataSystemSpace();
         var cleaned = SpoObjectSpaceFactory.CleanReason(reason);
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Erasing a subject needs a tenant key provider.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Erasing a subject needs a tenant key provider.");
         var nested = Enter(CallKind.Change, "PersonalData.DestroySubjectKey");
         try
         {
@@ -783,7 +783,7 @@ internal sealed partial class SpoObjectSpace
     /// <summary>Destroys every key of the tenant (see <see cref="ISpoKeyMaintenance.DestroyTenantKeysAsync"/>).</summary>
     internal async Task<int> DestroyTenantKeysAsync(string reason, CancellationToken ct)
     {
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
         var nested = Enter(CallKind.Change, "DestroyTenantKeys");
         try
         {

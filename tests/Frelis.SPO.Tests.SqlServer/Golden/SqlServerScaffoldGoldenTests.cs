@@ -43,6 +43,24 @@ public sealed class SqlServerScaffoldGoldenTests
         GoldenSql.VerifyText("scaffold-" + name, ScaffoldScripts.CompanySwitch(name, Provider()).Script.TrimEnd('\n'));
 
     [Fact]
+    public void PrefixedViewScript() => GoldenSql.VerifyText("scaffold-view-prefix",
+        ScaffoldScripts.PrefixedView(Provider()).Script.TrimEnd('\n'));
+
+    public static TheoryData<string> ViewSwitchCases => [.. ScaffoldScripts.ViewSwitchCases];
+
+    [Theory]
+    [MemberData(nameof(ViewSwitchCases))]
+    public void ASwitchOfAModelWithAViewMatchesTheGoldenFile(string name) =>
+        GoldenSql.VerifyText("scaffold-" + name, ScaffoldScripts.ViewSwitch(name, Provider()).Script.TrimEnd('\n'));
+
+    public static TheoryData<string> SuppressedReferenceCases => [.. ScaffoldScripts.SuppressedReferenceCases];
+
+    [Theory]
+    [MemberData(nameof(SuppressedReferenceCases))]
+    public void ACompanyMarkWithAReferenceWithoutAForeignKeyMatchesTheGoldenFile(string name) =>
+        GoldenSql.VerifyText("scaffold-" + name, ScaffoldScripts.SuppressedReference(name, Provider()).Script.TrimEnd('\n'));
+
+    [Fact]
     public void HostileNamesInAPreviousSnapshotAreRefused() => ScaffoldScripts.HostileNamesInAPreviousSnapshotAreRefused(Provider());
 
     [Fact]

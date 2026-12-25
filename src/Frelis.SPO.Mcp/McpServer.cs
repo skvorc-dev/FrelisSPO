@@ -88,8 +88,26 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
             catch (InvalidOperationException)
             {
                 // JSON accepts an unpaired surrogate escape, but reading such text throws.
-                return Error(null, -32600, "Request text must be valid Unicode.");
+                return Error(RequestId(request.RootElement), -32600, "Request text must be valid Unicode.");
             }
+        }
+    }
+
+    // The id of a request whose text cannot be read, so the client can match the error; null when the id itself is that text or is not valid.
+    private static JsonElement? RequestId(JsonElement root)
+    {
+        try
+        {
+            var id = Property(root, "id");
+            if (id.ValueKind == JsonValueKind.String)
+                _ = id.GetString();
+            else if (id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out _))
+                return null;
+            return id.Clone();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 

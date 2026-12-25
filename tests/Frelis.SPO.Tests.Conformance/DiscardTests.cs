@@ -259,6 +259,100 @@ public abstract class DiscardTests : ConformanceTests
         Assert.Equal(2, space.CommitChanges().Deleted.Count);
     }
 
+    // The state a commit that did not finish leaves: the owner is marked for delete, and so is its line, by the cascade.
+    private (ISpoObjectSpace Space, AgInvoice Owner, AgLine Line) OwnerWithARefusedDelete(SpoModel model)
+    {
+        var space = Open(model);
+        var owner = space.CreateObject<AgInvoice>();
+        owner.Number = 1;
+        var line = space.CreateObject<AgLine>();
+        (line.Number, line.Invoice) = (11, owner);
+        space.CommitChanges();
+        Assert.Single(owner.Lines);
+        space.Delete(owner);
+        AgScript.Reject = 11;
+        Assert.Throws<SpoCommitRejectedException>(() => space.CommitChanges());
+        AgScript.Reset();
+        return (space, owner, line);
+    }
+
+    [ConformanceFact]
+    public void ReloadingAnOwnerTakesBackWhatAFailedCommitHadMarkedOnItsOwnedObjects()
+    {
+        var model = new SpoModelBuilder().AddModule<AggregatedModule>().Build(NewProvider());
+        var (space, owner, line) = OwnerWithARefusedDelete(model);
+        using var _ = space;
+
+        space.ReloadObject(owner);
+
+        Assert.Equal(SpoPendingIntent.None, space.GetPendingIntent(line));
+        Assert.False(space.IsModified);
+        Assert.Same(line, Assert.Single(owner.Lines));
+        space.CommitChanges();
+        using (var fresh = Open(model))
+            Assert.Single(fresh.GetObjectByKey<AgInvoice>(owner.Id)!.Lines);
+        // Deleting it again cascades again.
+        space.Delete(owner);
+        Assert.Equal(2, space.CommitChanges().Deleted.Count);
+    }
+
+    [ConformanceFact]
+    public void ReloadingOneOwnedObjectLeavesTheOwnersDeleteAndTheCommitMarksItAgain()
+    {
+        var model = new SpoModelBuilder().AddModule<AggregatedModule>().Build(NewProvider());
+        var (space, owner, line) = OwnerWithARefusedDelete(model);
+        using var _ = space;
+
+        space.ReloadObject(line);
+
+        Assert.Equal(SpoPendingIntent.None, space.GetPendingIntent(line));
+        Assert.Equal(SpoPendingIntent.Delete, space.GetPendingIntent(owner));
+        Assert.Equal(2, space.CommitChanges().Deleted.Count);
+    }
+
+    [ConformanceFact]
+    public void AnOwnedObjectGivenUpByItselfLeavesTheOthersOfTheFailedCommitToTheirOwner()
+    {
+        var model = new SpoModelBuilder().AddModule<AggregatedModule>().Build(NewProvider());
+        using var space = Open(model);
+        var owner = space.CreateObject<AgInvoice>();
+        owner.Number = 1;
+        var (first, second) = (space.CreateObject<AgLine>(), space.CreateObject<AgLine>());
+        (first.Number, first.Invoice, second.Number, second.Invoice) = (11, owner, 12, owner);
+        space.CommitChanges();
+        space.Delete(owner);
+        AgScript.Reject = 11;
+        Assert.Throws<SpoCommitRejectedException>(() => space.CommitChanges());
+        AgScript.Reset();
+
+        space.Discard(first);
+        space.Discard(owner);
+
+        Assert.False(space.IsModified);
+        Assert.Equal(2, owner.Lines.Count);
+    }
+
+    [ConformanceFact]
+    public void ReloadingALineRemovedFromItsOwnersCollectionPutsItBack()
+    {
+        var model = new SpoModelBuilder().AddModule<AggregatedModule>().Build(NewProvider());
+        using var space = Open(model);
+        var owner = space.CreateObject<AgInvoice>();
+        owner.Number = 1;
+        var line = space.CreateObject<AgLine>();
+        (line.Number, line.Invoice) = (11, owner);
+        space.CommitChanges();
+        Assert.Single(owner.Lines);
+        owner.Lines.Remove(line);
+        Assert.Empty(owner.Lines);
+
+        space.ReloadObject(line);
+
+        Assert.Same(owner, line.Invoice);
+        Assert.Same(line, Assert.Single(owner.Lines));
+        Assert.False(space.IsModified);
+    }
+
     [ConformanceFact]
     public void ThePendingManyToManyLinksOfTheObjectAreUndoneOnBothEnds()
     {

@@ -119,7 +119,13 @@ Deleted rows are hidden from queries. `IncludeDeleted()` adds them; `OnlyDeleted
 
 `Restore` or `Purge` of an object that is neither soft-deleted nor (for `Purge`) marked for delete is `SPO1094`: to purge a live object, delete it first.
 
-Sources: `DeleteTests`, `RestoreAndPurgeTests`.
+Until the commit:
+
+- A collection that is already loaded keeps listing an object you mark with `Delete`; a load made while it is marked leaves it out.
+- [Owned objects](associations.md) are marked by the commit, not by `Delete`.
+- A reference to a new object that you delete keeps pointing to it, and the commit then refuses it.
+
+Sources: `DeleteTests`, `RestoreAndPurgeTests`, `CollectionPendingTests`, `AggregatedTests`.
 
 ## Committing
 
@@ -167,6 +173,8 @@ Experimental. Source: `DiscardTests`.
 - The row is gone, or soft-deleted and so not visible: `SPO1092`, and the object leaves the ObjectSpace.
 - A new object that was never committed has no row: `SPO1093`.
 - A failed or cancelled read leaves the object exactly as it was.
+- Pending many-to-many links stay pending; `Discard` is what undoes them.
+- Reloading an owner keeps the delete mark of an object you removed from its aggregated collection yourself.
 
 `Refresh()` reads the whole ObjectSpace again. All pending changes are given up, as by `Rollback`, and every tracked object is read again, one query per class. An object whose row is gone leaves the ObjectSpace **without an error**, so one missing row does not stop the refresh of a list; the `Refreshed` event names those objects. All rows are read before any is applied, so a failed or cancelled refresh changes nothing.
 

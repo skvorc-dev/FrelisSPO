@@ -187,6 +187,32 @@ public abstract class NestedCommitTests : ConformanceTests
     }
 
     [ConformanceFact]
+    public void AValueAChildSetBackDoesNotChangeTheParentsObjectButStillCountsAsAWrite()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using var parent = Open(model);
+        var invoice = Get(parent, data.First);
+        var line = Assert.Single(invoice.Lines);
+        using var child = parent.CreateNestedObjectSpace();
+        using var other = parent.CreateNestedObjectSpace();
+        var copy = child.GetObject(invoice);
+        var lineCopy = child.GetObject(line);
+        var late = other.GetObject(invoice);
+        (copy.Total, lineCopy.Invoice) = (5, child.GetObject(Get(parent, data.Second)));
+        (copy.Total, lineCopy.Invoice) = (1, copy);
+
+        child.CommitChanges();
+
+        Assert.Equal(SpoPendingIntent.None, parent.GetPendingIntent(invoice));
+        Assert.Equal(SpoPendingIntent.None, parent.GetPendingIntent(line));
+        Assert.False(parent.IsModified);
+        // For another child the merge is a write of the field, as before.
+        late.Total = 7;
+        Assert.Equal(nameof(NcInvoice.Total), OneConflict(other).PropertyName);
+    }
+
+    [ConformanceFact]
     public void AChildsOwnMergeIsNoConflictNextTime()
     {
         var model = Model();

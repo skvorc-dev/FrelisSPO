@@ -52,6 +52,8 @@ dotnet test tests/PackageSmoke/ProviderAdapter.Conformance -c Release
 dotnet test tests/Frelis.SPO.Tests.SQLite -c Release -p:UsePackagedConformance=true
 ```
 
+`scripts/test-provider-package.sh` does the package-only example in one step, with its own package folder, as CI does.
+
 The PostgreSQL and SQL Server test projects accept the same property. Supply their database configuration to run the
 live suites. The regular repository build uses the same conformance assembly from its source project.
 

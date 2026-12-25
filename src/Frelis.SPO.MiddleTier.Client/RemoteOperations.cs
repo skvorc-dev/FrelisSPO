@@ -195,6 +195,8 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
         TransportException => true,
         SpoMiddleTierClientException { Code: SpoMiddleTierClientException.Unreachable } => true,
         SpoMiddleTierClientException { Code: "SPO1214" } => true,
+        // The commit's answer was too long to read: the commit itself may be durable.
+        SpoMiddleTierClientException { Code: SpoMiddleTierClientException.ResponseTooLarge } => true,
         // The server's own commit is uncertain (card P1.F26.24b): its marker settles it as for a lost answer.
         SpoMiddleTierClientException { Code: SpoCommitUncertainException.ErrorCode } => true,
         OperationCanceledException => cancellationToken.IsCancellationRequested,

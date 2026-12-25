@@ -480,12 +480,8 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
             invId = inv.Id;
         }
 
-        // Bypass ORM re-seal via bulk update so Line.RecipientNote remains sealed under A's key while Invoice points to B.
-        await using (var bulkSpace = factory.CreateSystemObjectSpace("oob-move"))
-        {
-            var b = await bulkSpace.GetObjectByKeyAsync<SeCustomer>(bId);
-            await bulkSpace.Query<SeInvoice>().Where(i => i.Id == invId).ExecuteUpdateAsync(s => s.Set(i => i.Customer, b));
-        }
+        // Bypass the ORM's re-seal with plain SQL so Line.RecipientNote remains sealed under A's key while Invoice points to B.
+        Db.Execute($"UPDATE \"SeInvoice\" SET \"Customer\" = {Db.GuidLiteral(bId)} WHERE \"Id\" = {Db.GuidLiteral(invId)}");
 
         await using var exportSpace = factory.CreateSystemObjectSpace("export-b");
         var export = await exportSpace.PersonalData.ExportSubjectAsync<SeCustomer>(new SpoKeyValue(bId));
@@ -527,11 +523,7 @@ public abstract class SubjectExportTests(ProviderFixture fixture) : ConformanceT
         }
 
         // Out-of-band move: the line stays sealed under A's key while the invoice points to B, so exporting B looks up A's key.
-        await using (var bulkSpace = factory.CreateSystemObjectSpace("oob-move"))
-        {
-            var b = await bulkSpace.GetObjectByKeyAsync<SeCustomer>(bId);
-            await bulkSpace.Query<SeInvoice>().Where(i => i.Id == invId).ExecuteUpdateAsync(s => s.Set(i => i.Customer, b));
-        }
+        Db.Execute($"UPDATE \"SeInvoice\" SET \"Customer\" = {Db.GuidLiteral(bId)} WHERE \"Id\" = {Db.GuidLiteral(invId)}");
 
         await using var exportFactory = BuildFactory<SeModule>(refuseOverlappingReads: true);
         await using var exportSpace = exportFactory.CreateSystemObjectSpace("export-b");

@@ -38,6 +38,7 @@ internal partial class SpoMemberGrant : SPOBaseObject
         if (!save.IsNew)
             save.Space.Load(this, e => e.Role);
         RuleRows.CheckOwner(save, Role);
+        RuleRows.CheckView(save, EntityId, null);
         SecurityVersions.Raise(save.Space, save.ExecutionContext);
     }
 
@@ -52,6 +53,7 @@ internal partial class SpoMemberGrant : SPOBaseObject
         if (!save.IsNew)
             await save.Space.LoadAsync(this, e => e.Role, save.CancellationToken).ConfigureAwait(false);
         RuleRows.CheckOwner(save, Role);
+        RuleRows.CheckView(save, EntityId, null);
         await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
     }
 

@@ -159,4 +159,147 @@ public abstract class NestedCompanyTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal("SPO1163", Code(() => child.SetCompanyOf(child.GetObjectByKey<CmNote>(1)!, CompanyB)));
         Assert.Equal("SPO1160", Code(() => child.SetCompanyOf(Copy(child, 1), Guid.CreateVersion7())));
     }
+
+    [ConformanceFact]
+    public void RollbackAndDiscardDropTheCompanyAChildChose()
+    {
+        using var root = BothCompanies(Model());
+        var invoice = root.CreateObject<CmInvoice>(1);
+        root.SetCompanyOf(invoice, CompanyB);
+        using var child = root.CreateNestedObjectSpace();
+        var copy = Copy(child, 1);
+
+        child.SetCompanyOf(copy, CompanyA);
+        child.Rollback();
+        Assert.Equal(CompanyB, child.GetCompanyOf(copy));
+        Assert.False(child.IsModified);
+        child.CommitChanges();
+        Assert.Equal(CompanyB, root.GetCompanyOf(invoice));
+
+        child.SetCompanyOf(copy, CompanyA);
+        child.Discard(copy);
+        Assert.Equal(CompanyB, child.GetCompanyOf(copy));
+        Assert.False(child.IsModified);
+        child.CommitChanges();
+        Assert.Equal(CompanyB, root.GetCompanyOf(invoice));
+    }
+
+    [ConformanceFact]
+    public void AChoiceForAnObjectTheParentSavedMeanwhileIsNotReportedAndRefusesTheCommit()
+    {
+        using var root = BothCompanies(Model());
+        _ = root.CreateObject<CmInvoice>(1);
+        using var child = root.CreateNestedObjectSpace();
+        using var grandchild = child.CreateNestedObjectSpace();
+        var copy = Copy(child, 1);
+        child.SetCompanyOf(copy, CompanyB);
+        var deeper = Copy(grandchild, 1);
+        grandchild.SetCompanyOf(deeper, CompanyB);
+        root.CommitChanges();
+
+        Assert.True(InCompany("CmInvoice", 1, CompanyA));
+        Assert.Equal(CompanyA, child.GetCompanyOf(copy));
+        Assert.Equal(CompanyA, grandchild.GetCompanyOf(deeper));
+        Assert.Equal("SPO1162", Assert.Throws<SpoObjectSpaceException>(() => grandchild.CommitChanges()).Code);
+        Assert.Equal("SPO1162", Assert.Throws<SpoObjectSpaceException>(() => child.CommitChanges()).Code);
+        Assert.Equal(CompanyA, child.GetCompanyOf(copy));
+
+        child.Discard(copy);
+        child.CommitChanges();
+        Assert.Equal(CompanyA, child.GetCompanyOf(copy));
+        Assert.True(InCompany("CmInvoice", 1, CompanyA));
+    }
+
+    [ConformanceFact]
+    public void ACompanyAGrandchildChoosesForACopyTakenFromTheRootStaysVisibleToIt()
+    {
+        using var root = BothCompanies(Model());
+        var invoice = root.CreateObject<CmInvoice>(1);
+        using var child = root.CreateNestedObjectSpace();
+        using var grandchild = child.CreateNestedObjectSpace();
+        var copy = Copy(grandchild, 1);
+        grandchild.SetCompanyOf(copy, CompanyB);
+        grandchild.CommitChanges();
+        Assert.Equal(CompanyB, grandchild.GetCompanyOf(copy));
+        Assert.Equal(CompanyB, child.GetCompanyOf(Copy(child, 1)));
+        Assert.Equal(CompanyA, root.GetCompanyOf(invoice));
+
+        // The child's choice made behind the grandchild's copy is what the grandchild sees, too.
+        child.SetCompanyOf(Copy(child, 1), CompanyA);
+        Assert.Equal(CompanyA, grandchild.GetCompanyOf(copy));
+    }
+
+    [ConformanceFact]
+    public void AnOwnerTheMiddleObjectSpaceKnowsRefusesAGrandchildsChoice()
+    {
+        using var root = BothCompanies(Model());
+        _ = root.CreateObject<CmInvoice>(1);
+        _ = root.CreateObject<CmNote>(1);
+        using var child = root.CreateNestedObjectSpace();
+        using var grandchild = child.CreateNestedObjectSpace();
+        var note = grandchild.GetObjectByKey<CmNote>(1)!;
+        Copy(child, 1).Note = child.GetObjectByKey<CmNote>(1)!;
+
+        Assert.Equal("SPO1163", Assert.Throws<SpoObjectSpaceException>(() => grandchild.SetCompanyOf(note, CompanyB)).Code);
+    }
+
+    [ConformanceFact]
+    public void ACompanyChoiceAloneIsAPendingChange()
+    {
+        using var root = BothCompanies(Model());
+        var invoice = root.CreateObject<CmInvoice>(1);
+        using var child = root.CreateNestedObjectSpace();
+        using var grandchild = child.CreateNestedObjectSpace();
+        var copy = Copy(grandchild, 1);
+        var flips = 0;
+        grandchild.ModifiedChanged += (_, _) => flips++;
+        var childFlips = 0;
+        child.ModifiedChanged += (_, _) => childFlips++;
+
+        grandchild.SetCompanyOf(copy, CompanyB);
+        Assert.True(grandchild.IsModified);
+        Assert.True(grandchild.IsModifiedObject(copy));
+        Assert.Equal(SpoPendingIntent.Update, grandchild.GetPendingIntent(copy));
+        Assert.Same(copy, Assert.Single(grandchild.ModifiedObjects));
+        Assert.Equal(1, flips);
+
+        grandchild.CommitChanges();
+        Assert.False(grandchild.IsModified);
+        Assert.Empty(grandchild.ModifiedObjects);
+        Assert.Equal(2, flips);
+        Assert.True(child.IsModified);
+        Assert.Same(Copy(child, 1), Assert.Single(child.ModifiedObjects));
+        Assert.Equal(1, childFlips);
+
+        child.CommitChanges();
+        Assert.False(child.IsModified);
+        Assert.Equal(2, childFlips);
+        Assert.Equal(CompanyB, root.GetCompanyOf(invoice));
+    }
+
+    [ConformanceFact]
+    public void AChoiceForAnObjectTheParentDeletedIsAConflict()
+    {
+        using var root = BothCompanies(Model());
+        var invoice = root.CreateObject<CmInvoice>(1);
+        using var child = root.CreateNestedObjectSpace();
+        child.SetCompanyOf(Copy(child, 1), CompanyB);
+        root.Delete(invoice);
+
+        var conflict = Assert.Single(Assert.Throws<SpoNestedConflictException>(() => child.CommitChanges()).Conflicts);
+        Assert.Equal(SpoNestedConflictKind.Deleted, conflict.Kind);
+    }
+
+    [ConformanceFact]
+    public void ANonPersistentCommitOfAChoiceLeavesNothingPending()
+    {
+        using var root = BothCompanies(Model());
+        _ = root.CreateObject<CmInvoice>(1);
+        using var memory = root.CreateNonPersistentObjectSpace();
+        var copy = memory.GetObjectByKey<CmInvoice>(1)!;
+        memory.SetCompanyOf(copy, CompanyB);
+        memory.CommitChanges();
+        Assert.False(memory.IsModified);
+        Assert.Equal(CompanyB, memory.GetCompanyOf(copy));
+    }
 }

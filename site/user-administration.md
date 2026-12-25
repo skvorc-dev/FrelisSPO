@@ -39,6 +39,17 @@ and external identity values are excluded from parameter diagnostics, personal-d
 Use role names exactly as seeded or stored. The role and login tables remain internal to
 the Security package.
 
+## Compromised accounts
+
+`SetPasswordAsync` replaces the password and ends the user's sessions. It does not remove passkeys or the second factor. Two more
+methods do, with the same rights (only administrators for an administrator), a new security stamp and an audit entry:
+
+- `RemovePasskeysAsync(space, user)` removes every passkey of the user. A user must keep a way to sign in, so give a user who has only
+  passkeys a password first (`SPO1372`).
+- `ResetSecondFactorAsync(space, user)` removes the authenticator enrollment and the recovery codes.
+
+For a compromised account set a new password and call both.
+
 ## First administrator
 
 Run the [SQLite onboarding sample](https://github.com/skvorc-dev/FrelisSPO/blob/main/samples/SpoExample.Onboarding/README.md). It seeds the
@@ -49,7 +60,7 @@ A database made by `0.1.0-alpha.5` first needs the [security table upgrade](#upg
 
 See [Password policy and hashing](password-policy.md) for password validation and work limits, and [built-in sign-in](sign-in.md) for verifying those credentials.
 
-`ChangePassword` verifies the current secret for an active, unlocked account and requires tenant-wide user-management authority. It is an administrative operation. The host applies rate limits to its management endpoints; interactive sign-in attempts have their own account counters.
+`ChangePassword` verifies the current secret for an active, unlocked account, refuses a new password equal to it (`SPO1376`) and requires tenant-wide user-management authority. It is an administrative operation. The host applies rate limits to its management endpoints; interactive sign-in attempts have their own account counters.
 
 Login uniqueness checks do not materialize another user's login in the caller's ObjectSpace. Removing an unrelated or absent login is a no-op.
 

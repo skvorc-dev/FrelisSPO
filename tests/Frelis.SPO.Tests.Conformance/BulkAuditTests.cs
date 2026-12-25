@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -283,6 +284,19 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
     {
         using var reader = factory.CreateSystemObjectSpace("bulk-audit-test");
         return [.. reader.Audit.Query().ByEntity<T>().ByKind(kind).IncludeValues().ToList().OrderBy(static e => e.EntityKey, StringComparer.Ordinal)];
+    }
+
+    [ConformanceFact]
+    public void AStatementThatOverflowsWritesNoAuditEntry()
+    {
+        using var factory = AuditedFactory(SpoAuditLevel.Changes);
+        SeedAudited(factory, 3);
+        using var space = factory.CreateObjectSpace();
+        var error = Assert.Throws<SpoValueException>(() => space.Query<BaChanged>().ExecuteUpdate(s => s.Set(x => x.Amount, x => x.Id * 1_000_000_000)));
+        Assert.Equal("SPO1262", error.Code);
+        Assert.Empty(Entries<BaChanged>(factory, SpoAuditKind.BulkUpdate));
+        using var read = factory.CreateObjectSpace();
+        Assert.Equal([0, 0, 0], read.Query<BaChanged>().OrderBy(x => x.Id).ToList().Select(x => x.Amount).ToList());
     }
 
     [ConformanceFact]

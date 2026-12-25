@@ -19,7 +19,7 @@ CREATE VIEW "v_VdPathView" AS SELECT "t"."Id" AS "Id", "t_r2"."Name" AS "Country
 -- VdAliasView
 CREATE VIEW "v_VdAliasView" AS SELECT "Id" AS "Id", "Number" AS "InvoiceNumber" FROM "VdInvoice" WHERE ("IsDeleted" IS NOT DISTINCT FROM FALSE);
 -- VdRegionTotals
-CREATE VIEW "v_VdRegionTotals" AS SELECT "Region" AS "Id", COUNT(*) AS "Invoices", SUM("Qty") AS "Qty" FROM "VdInvoice" WHERE ("IsDeleted" IS NOT DISTINCT FROM FALSE) GROUP BY "Region";
+CREATE VIEW "v_VdRegionTotals" AS SELECT "Region" AS "Id", COUNT(*) AS "Invoices", COALESCE(SUM("Qty"), 0) AS "Qty" FROM "VdInvoice" WHERE ("IsDeleted" IS NOT DISTINCT FROM FALSE) GROUP BY "Region";
 -- VdPairView
 CREATE VIEW "v_VdPairView" AS SELECT COALESCE(replace(replace("Region", E'\\', E'\\\\'), '|', E'\\|'), E'\\N') || '|' || COALESCE(replace(replace("Number", E'\\', E'\\\\'), '|', E'\\|'), E'\\N') AS "Id", COUNT(*) AS "Invoices", "Number" AS "Number", "Region" AS "Region" FROM "VdInvoice" WHERE ("IsDeleted" IS NOT DISTINCT FROM FALSE) GROUP BY "Region", "Number";
 -- VdDuplicateIdView

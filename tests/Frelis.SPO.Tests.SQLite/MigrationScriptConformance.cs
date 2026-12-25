@@ -7,6 +7,8 @@ using Xunit;
 namespace Frelis.SPO.Tests.SQLite;
 
 public sealed class MigrationScriptTests(SqliteFixture fixture) : Conformance.MigrationScriptTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class MigrationScriptTenantTests(SqliteFixture fixture) : Conformance.MigrationScriptTenantTests(fixture), IClassFixture<SqliteFixture>;
+public sealed class MigrationScriptUpdateStepTests(SqliteFixture fixture) : Conformance.MigrationScriptUpdateStepTests(fixture), IClassFixture<SqliteFixture>;
 
 public sealed class SqliteMigrationScriptFileTests
 {

@@ -189,6 +189,10 @@ internal sealed partial class SpoObjectSpace
                 }
                 else
                 {
+                    // As the local translator: a projection has no key to open a protected value with, so its stored form never leaves the server.
+                    var (owner, selected) = SortTarget(info, select[i]);
+                    if (owner.IsProtectedColumn(selected))
+                        throw SpoQueryNotSupportedException.ForProtected(owner.PropertyAt(selected).ClrName);
                     columns.Add(SortColumn(info, select[i], joins));
                     selectExpressions?.Add(null);
                 }

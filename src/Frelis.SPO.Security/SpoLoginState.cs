@@ -31,6 +31,33 @@ internal sealed partial class SpoLoginState : SPOBaseObject
     [SpoField(7), SpoAuditExclude, SpoExportExclude]
     public Guid EnrollmentStamp { get => GetPropertyValue(nameof(EnrollmentStamp), ref field); set => SetPropertyValue(nameof(EnrollmentStamp), ref field, value); }
 
+    protected override void OnDeleting(SpoDeletingContext delete)
+    {
+        if (!SecurityDataRules.Admits(delete, this) || !SecurityDataRules.OnDeleting(delete, this))
+            return;
+        delete.Space.Load(this, state => state.User);
+        if (User is { } user)
+        {
+            SecurityVersions.TouchUser(delete.Space, user);
+            if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+                delete.Space.Audit.StageSecurityEvent(SpoAuditKind.SecondFactorReset, this, user);
+        }
+    }
+
+    protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
+    {
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false)
+            || !await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false))
+            return;
+        await delete.Space.LoadAsync(this, state => state.User, delete.CancellationToken).ConfigureAwait(false);
+        if (User is { } user)
+        {
+            SecurityVersions.TouchUser(delete.Space, user);
+            if (!delete.Space.IsNested && !delete.Space.IsNonPersistent)
+                delete.Space.Audit.StageSecurityEvent(SpoAuditKind.SecondFactorReset, this, user);
+        }
+    }
+
     // The typed event goes in the transaction of the change it records (rule of the sign-in layer): a failed event write rolls the change back.
     protected override void OnSavingServer(SpoSavingContext save) => Stage(save);
 

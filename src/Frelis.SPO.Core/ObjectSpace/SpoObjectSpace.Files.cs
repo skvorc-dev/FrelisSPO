@@ -34,6 +34,10 @@ internal sealed partial class SpoObjectSpace
         public Dictionary<SpoFileBase, byte[]>? SealedNames;
         public Dictionary<SpoFileBase, Guid>? Uploads;
         public List<Guid>? Claims;
+        // The files the running commit encrypts again because their row moved to another person, with the locators of the old and the new copy, and
+        // the new locators of earlier commits, for the file objects held since before.
+        public List<(FileStoreEntry Store, Guid Old, Guid New, string Class)>? Moved;
+        public Dictionary<Guid, Guid>? MovedLocators;
     }
 
     // Kept with the other state only some ObjectSpaces need (card P1.F26.48); setting null makes nothing.

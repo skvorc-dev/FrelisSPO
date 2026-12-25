@@ -81,7 +81,8 @@ public abstract class SubjectSetTests(ProviderFixture fixture) : ConformanceTest
         ISpoTrace? trace = null)
         where TModule : ISpoModule, new()
     {
-        var defBuilder = new SpoModelBuilder().AddModule<TModule>();
+        // Longer than the thirty seconds a paused export may hold its lock: on a busy machine the erase waited out the default of ten.
+        var defBuilder = new SpoModelBuilder().AddModule<TModule>().UseLockWait(TimeSpan.FromSeconds(45));
         if (tenantMode)
             defBuilder.UseTenantMode();
         if (companyMode)

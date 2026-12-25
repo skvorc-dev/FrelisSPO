@@ -322,14 +322,18 @@ internal sealed partial class SpoObjectSpace
         CloneArrays(info, entity);
         entity.SpoEndLoading();
         CopyErased(from, entity);
-        if (held.PendingDelete)
+        var undeleted = held.PendingDelete;
+        if (undeleted)
             Note(SpoObjectsChangeKind.Undeleted, entity);
         (held.PendingDelete, held.Purge, held.PendingRestore) = (false, false, false);
+        ForgetCascadesOf(held);
         (held.Source, held.Stamp, held.Seen) = (from, ChangeVersionOf(from), null);
         entity.SpoRaisePropertyChanged(string.Empty);
         UnloadCollections(held);
         Ungroup(held);
         FollowReloadedReferences(held, targets);
+        if (undeleted)
+            RejoinUndeleted(held);
     }
 
     // This ObjectSpace's tracked instance for a key, or a copy of what the chain holds, made as a first touch makes it; null when the object is

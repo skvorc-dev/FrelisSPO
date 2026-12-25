@@ -214,6 +214,84 @@ public abstract class NestedWiringTests : ConformanceTests
     }
 
     [ConformanceFact]
+    public void ALinkAChildMadeForItsNewObjectIsListedOnBothEndsInTheParent()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using var parent = Open(model);
+        var first = parent.GetObjectByKey<WrOrder>(data.First)!;
+        Assert.Equal(["T1"], Names(first.Tags));
+        using var child = parent.CreateNestedObjectSpace();
+        var tag = child.CreateObject<WrTag>();
+        tag.Name = "T3";
+        child.GetObject(first).Tags.Add(tag);
+
+        child.CommitChanges();
+
+        var merged = first.Tags.Single(static t => t.Name == "T3");
+        Assert.Same(first, Assert.Single(merged.Orders));
+    }
+
+    [ConformanceFact]
+    public void ALineTheParentCreatedAndAChildMovedAndDeletedLeavesTheOwnersLoadedCollection()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using var parent = Open(model);
+        var second = parent.GetObjectByKey<WrOrder>(data.Second)!;
+        Assert.Empty(second.Lines);
+        var line = parent.CreateObject<WrLine>();
+        line.Name = "L2";
+        using var child = parent.CreateNestedObjectSpace();
+        var copy = child.GetObject(line);
+        copy.Order = child.GetObject(second);
+        child.Delete(copy);
+
+        child.CommitChanges();
+
+        Assert.Empty(second.Lines);
+        Assert.False(parent.IsModified);
+    }
+
+    [ConformanceFact]
+    public void AChildsManyToManyCollectionDoesNotListWhatTheChildDeletedAndCommitted()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using var parent = Open(model);
+        var first = parent.GetObjectByKey<WrOrder>(data.First)!;
+        var one = parent.GetObjectByKey<WrTag>(data.TagOne)!;
+        using var child = parent.CreateNestedObjectSpace();
+        var copy = child.GetObject(first);
+        Assert.Equal(["T1"], Names(copy.Tags));
+        child.Delete(child.GetObject(one));
+
+        child.CommitChanges();
+
+        Assert.Empty(copy.Tags);
+    }
+
+    [ConformanceFact]
+    public void AReferenceToAnObjectTheParentMarkedReadsNullInAChildAndIsKeptUntilItIsSet()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using var parent = Open(model);
+        var first = parent.GetObjectByKey<WrOrder>(data.First)!;
+        var line = parent.GetObjectByKey<WrLine>(data.Line)!;
+        Assert.Same(first, line.Order);
+        parent.Delete(first);
+        using var child = parent.CreateNestedObjectSpace();
+        var copy = child.GetObject(line);
+
+        Assert.Null(copy.Order);
+        Assert.Same(first, line.Order);
+        copy.Name = "renamed";
+        child.CommitChanges();
+        Assert.Same(first, line.Order);
+    }
+
+    [ConformanceFact]
     public void TheSameLinkFromTwoChildrenIsOneChangeAndOneRow()
     {
         var model = Model();
