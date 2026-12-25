@@ -54,7 +54,7 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
             case SpoMigrationOperationKind.DropTable:
                 return [$"DROP TABLE {T(table)}"];
             case SpoMigrationOperationKind.CreateView:
-                return [dialect.CreateView(table, operation.Sql!)];
+                return [dialect.CreateView(table, Frelis.SPO.Core.Migrations.ViewSqlPrefix.Expand(operation.Sql!, tablePrefix))];
             case SpoMigrationOperationKind.DropView:
                 return [dialect.DropView(table)];
             case SpoMigrationOperationKind.RenameTable:

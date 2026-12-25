@@ -24,6 +24,15 @@ internal static class ViewGolden
             "-- " + view.ClrName[(view.ClrName.LastIndexOf('.') + 1)..] + "\n" + dialect.CreateView(view.Name, view.Select) + ";"));
     }
 
+    /// <summary>The views with a condition over children in tenant and company mode: the children are held to their owner's tenant; the foreign key keeps them in its company.</summary>
+    public static string RenderChildScope(ISpoProvider provider)
+    {
+        var dialect = ((ISqlDialectProvider)provider).Dialect;
+        var model = new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<ViewChildScopeModule>().UseTenantMode().UseCompanyMode().Build(provider);
+        return string.Join("\n", model.Schema.Views.Select(view =>
+            "-- " + view.ClrName[(view.ClrName.LastIndexOf('.') + 1)..] + "\n" + dialect.CreateView(view.Name, view.Select) + ";"));
+    }
+
     /// <summary>
     /// The script the scaffolder writes for a release that adds three views to a release with their table (card P1.F19.5b): the view DDL in
     /// dependency order with the definition's literals, for an application under <c>CheckOnly</c> to hand to its own migration tool.

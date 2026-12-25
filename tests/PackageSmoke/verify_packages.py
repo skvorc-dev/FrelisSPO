@@ -102,6 +102,42 @@ def verify_content(archive, identifier, rule):
     require(not missing_analyzers, f"{identifier}: missing analyzer files {sorted(missing_analyzers)}")
 
 
+def verify_pdb(pdb, identifier):
+    require(pdb.startswith(b"BSJB") and b"https://raw.githubusercontent.com/skvorc-dev/FrelisSPO/" in pdb,
+            f"{identifier}: the portable PDB is missing public Source Link records")
+    require(b'"/_/*"' in pdb, f"{identifier}: Source Link paths must be relative to the mapped repository root")
+
+
+def verify_tool(archive, identifier, rule, version, centrally_pinned):
+    """A tool has no nuspec dependencies: what it needs travels in the package, with its own PDBs."""
+    tool = rule["tool"]
+    folder = f"tools/{PREVIEW_FRAMEWORK}/any/"
+    names = set(archive.namelist())
+    stem = tool["entry_point"].removesuffix(".dll")
+    for name in ("DotnetToolSettings.xml", tool["entry_point"], f"{stem}.runtimeconfig.json", f"{stem}.deps.json"):
+        require(folder + name in names, f"{identifier}: missing {folder + name}")
+
+    commands = ET.fromstring(archive.read(folder + "DotnetToolSettings.xml")).findall(".//Command")
+    require([(node.get("Name"), node.get("EntryPoint"), node.get("Runner")) for node in commands]
+            == [(tool["command"], tool["entry_point"], "dotnet")], f"{identifier}: unexpected tool commands")
+
+    libraries = dict(key.split("/", 1) for key in json.loads(archive.read(folder + f"{stem}.deps.json"))["libraries"])
+    libraries.pop(identifier, None)
+    require(sorted(libraries) == sorted(tool["libraries"]),
+            f"{identifier}: bundled libraries {sorted(libraries)}, expected {sorted(tool['libraries'])}")
+    for name, actual_version in libraries.items():
+        ours = name.startswith("Frelis.SPO")
+        expected_version = version if ours else centrally_pinned.get(name)
+        # A transitive package has no central pin: its version follows the pinned package that brings it.
+        require(actual_version == expected_version or (not ours and expected_version is None),
+                f"{identifier}: {name} has version {actual_version}, expected {expected_version}")
+        if ours:
+            require(f"{folder}{name}.dll" in names, f"{identifier}: missing the bundled {name}.dll")
+    for name in [identifier, *(name for name in libraries if name.startswith("Frelis.SPO"))]:
+        require(f"{folder}{name}.pdb" in names, f"{identifier}: missing {name}.pdb")
+        verify_pdb(archive.read(f"{folder}{name}.pdb"), identifier)
+
+
 def verify_symbols(directory, identifier, version, rule):
     path = directory / f"{identifier}.{version}.snupkg"
     require(path.is_file() == rule["symbols"], f"{identifier}: unexpected symbol archive state")
@@ -113,10 +149,7 @@ def verify_symbols(directory, identifier, version, rule):
                 f"{path.name}: symbol identity does not match the package")
         binary_pdb = f"lib/{PREVIEW_FRAMEWORK}/{rule.get('assembly', identifier)}.pdb"
         require(binary_pdb in symbols.namelist(), f"{identifier}: missing {binary_pdb}")
-        pdb = symbols.read(binary_pdb)
-        require(pdb.startswith(b"BSJB") and b"https://raw.githubusercontent.com/skvorc-dev/FrelisSPO/" in pdb,
-                f"{identifier}: the portable PDB is missing public Source Link records")
-        require(b'"/_/*"' in pdb, f"{identifier}: Source Link paths must be relative to the mapped repository root")
+        verify_pdb(symbols.read(binary_pdb), identifier)
 
 
 def compare(first, second):
@@ -162,6 +195,8 @@ def main():
             verify_identity(archive, metadata, identifier, expected[identifier])
             verify_dependencies(metadata, identifier, expected[identifier], version, centrally_pinned)
             verify_content(archive, identifier, expected[identifier])
+            if "tool" in expected[identifier]:
+                verify_tool(archive, identifier, expected[identifier], version, centrally_pinned)
             verify_symbols(arguments.directory, identifier, version, expected[identifier])
 
     require(len(versions) == 1, f"Packages do not share one version: {versions}")

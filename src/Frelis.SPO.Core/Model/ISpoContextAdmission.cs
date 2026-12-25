@@ -56,7 +56,7 @@ internal interface ISpoContextAdmission
         IReadOnlyCollection<Guid> allowedCompanies, IReadOnlyList<Guid> selectedCompanies, bool allowEmptyCompany,
         Guid? securityStamp, CancellationToken cancellationToken) => ValueTask.FromResult(default(SpoRemoteSealResult));
 
-    /// <summary>Permits only a durable outcome status lookup (no rows) by an active identity that is administrator-locked or under a running temporary password lock. No execution context is issued. It does not check the security stamp: an administrator lock rotates the stamp, so the locked user's own token is stale by design.</summary>
+    /// <summary>Permits only a durable outcome status lookup (no rows) by an active identity that is administrator-locked. No execution context is issued. It does not check the security stamp: an administrator lock rotates the stamp, so the locked user's own token is stale by design.</summary>
     ValueTask<bool> CanReadLockedOutcomeAsync(string userId, Guid? tenantId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 }
 

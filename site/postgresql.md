@@ -92,7 +92,7 @@ Frelis SPO maps .NET primitive types to PostgreSQL native types without precisio
 | `byte[]` | `BLOB` | `bytea` | Binary payload |
 | `enum` | `INTEGER` | `integer` | Integer value; or `text` if `SpoEnumFormat.TextCamelCase` or `TextPascalCase` |
 
-Timestamps on PostgreSQL are stored with microsecond resolution (10 ticks = 1 microsecond). Finer sub-microsecond ticks that cannot be represented exactly in PostgreSQL raise `SpoValueException` (`SPO1018`) to prevent silent loss of precision.
+Timestamps on PostgreSQL are stored with microsecond resolution (10 ticks = 1 microsecond). Finer ticks raise `SpoValueException`, never rounded: `SPO1022` for a `DateTime`, `SPO1018` for a `DateTimeOffset`, `SPO1037` for a `TimeOnly`. A `DateTimeOffset` with an offset other than zero is refused with `SPO1018` as well, by a commit and by `ExecuteUpdate`, because `timestamptz` does not keep it.
 
 ## What differs from SQLite
 

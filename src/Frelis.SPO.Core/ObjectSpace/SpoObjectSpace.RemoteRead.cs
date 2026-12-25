@@ -90,7 +90,7 @@ internal sealed partial class SpoObjectSpace
         return new RemoteBoxedRow(info, values, denied, row.Company);
     }
 
-    // A field a field access can deny the read of: an application field (a value type member has no guard of its own) whose getter throws on it.
+    // A field a field access can deny the read of: an application field whose getter throws on it (a value type member: the getter of its value).
     private bool Withholdable(EntityInfo info, PropertyMetadata property) => !BaseFieldNumbers.IsSystem(property.Number) && model.GuardsReads(info, property);
 
     // The key of an answer row: of the key's type, never null nor the empty Guid. An empty text key is a row the database holds (written by other

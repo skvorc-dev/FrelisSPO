@@ -44,6 +44,24 @@ public sealed class PostgreSqlScaffoldGoldenTests : IDisposable
         GoldenSql.VerifyText("scaffold-" + name, ScaffoldScripts.CompanySwitch(name, new PostgreSqlProvider(source)).Script.TrimEnd('\n'));
 
     [Fact]
+    public void PrefixedViewScript() => GoldenSql.VerifyText("scaffold-view-prefix",
+        ScaffoldScripts.PrefixedView(new PostgreSqlProvider(source)).Script.TrimEnd('\n'));
+
+    public static TheoryData<string> ViewSwitchCases => [.. ScaffoldScripts.ViewSwitchCases];
+
+    [Theory]
+    [MemberData(nameof(ViewSwitchCases))]
+    public void ASwitchOfAModelWithAViewMatchesTheGoldenFile(string name) =>
+        GoldenSql.VerifyText("scaffold-" + name, ScaffoldScripts.ViewSwitch(name, new PostgreSqlProvider(source)).Script.TrimEnd('\n'));
+
+    public static TheoryData<string> SuppressedReferenceCases => [.. ScaffoldScripts.SuppressedReferenceCases];
+
+    [Theory]
+    [MemberData(nameof(SuppressedReferenceCases))]
+    public void ACompanyMarkWithAReferenceWithoutAForeignKeyMatchesTheGoldenFile(string name) =>
+        GoldenSql.VerifyText("scaffold-" + name, ScaffoldScripts.SuppressedReference(name, new PostgreSqlProvider(source)).Script.TrimEnd('\n'));
+
+    [Fact]
     public void HostileNamesInAPreviousSnapshotAreRefused() => ScaffoldScripts.HostileNamesInAPreviousSnapshotAreRefused(new PostgreSqlProvider(source));
 
     [Fact]

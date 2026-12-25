@@ -107,7 +107,9 @@ context = context.WithCompany(companyA);
 - `CreateContextAsync` loads `SpoUser`, requires `IsActive == true`, loads the user's `SpoUserCompany` rows as `AllowedCompanyIds`, and
   seals the user's current `SecurityStamp` into the context handle.
 - If `IsActive` becomes `false`, the user's `SecurityStamp` rotates, or a role/company assignment changes, any open context carrying the old
-  stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) on its next database call or commit.
+  stamp is refused with `SpoSecurityContextExpiredException` (`SPO1311`) at its next write (a commit, a set statement such as `ExecuteUpdate`, or a raw
+  write) and at the first database call of a new ObjectSpace. An ObjectSpace that is already open can go on reading with the rules it loaded, so keep it
+  short-lived; close it when you end a user's access.
 - **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
   sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
 - `RegenerateRecoveryCodesAsync` rotates the stamp and so refuses the context that asked. Since `0.1.0-alpha.7`: `RegenerateRecoveryCodesWithContextAsync` returns the codes together with a fresh context for the same user, tenant and company selection; if that context is refused after the commit its `Context` is null and the codes are still returned.
@@ -137,12 +139,13 @@ services.AddSpoAuthentication(o =>
 
 On every request the middleware calls `CreateContextAsync(tenantId, userKey, securityStamp, ...)` with the mapped `SpoBuiltInIdentity`, like
 ASP.NET Core Identity's security stamp validation does for its cookie. The call re-checks the user and is cheap and cached, so deactivating or
-locking a user, or anything that rotates the stamp, ends the session on its next request.
+locking a user, or anything that rotates the stamp, ends the session on its next request. The temporary lockout after failed passwords
+ends no session ([lockout](sign-in.md#lockout-and-continuations)).
 
 | Outcome | Status |
 |---------|--------|
 | The map returns `null` (no usable identity) | 401 |
-| Unknown, inactive or locked user, stale stamp, refused tenant (`SPO1298`, `SpoSecurityException`, `SpoSecurityContextExpiredException`) | 401 |
+| Unknown or inactive user, user locked by an administrator, stale stamp, refused tenant (`SPO1298`, `SpoSecurityException`, `SpoSecurityContextExpiredException`) | 401 |
 | A company the user does not belong to (`SelectCompany`, `SelectActiveCompanies`) | 403 |
 
 Apply the middleware only to the endpoints that need a user. An anonymous request has no mapped identity, so a global `UseSpoAuthentication()`
@@ -193,7 +196,10 @@ builder.UseSecurity(o =>
 });
 
 // The host has verified this identity, for example from a token.
-var identity = new SpoExternalIdentity { UserId = "user-42", Roles = ["Sales.Clerk"] };
+var identity = new SpoExternalIdentity
+{
+    UserId = "user-42", Roles = ["Sales.Clerk"], AllowedCompanyIds = [companyA, companyB],
+};
 var context = security.CreateContext(identity, companyA, [companyB]);
 if (context.TryGetItem<Guid>("app.company", out var selectedCompany))
     Console.WriteLine(selectedCompany);
@@ -220,6 +226,19 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   Rules are purely additive (grants only, no deny rules); multiple rules for the same class and operation combine with logical OR.
 - **Row-level criteria**: stored as `SpoFilter` JSON on `SpoAccessRule.Criteria`. A rule whose criteria cannot be parsed or references a
   removed field grants nothing, is reported by `security.CheckRulesAsync(...)`, and emits `SpoTraceEvent.SecurityRuleBroken`.
+- **A rule uses only fields of its own class.** Criteria that read through a reference (`x => x.Category.Region == "north"`) are refused with
+  `SPO1649`: a rule in code at `SpoSecurity.Create`, a data rule when it is saved. A data rule of that kind stored by an earlier version keeps
+  its class closed for the role's users (`SPO1649`, naming role, class and path) until it is changed; `CheckRulesAsync` reports it as
+  `CriteriaReferencePath`. A registered `ISpoQueryFilter` with a path fails the read with the same code, and a
+  [global filter](filters.md#named-global-query-filters-spoglobalfilter) with one is refused at model activation. Paths work in [queries](querying.md#reference-paths), not in row rules.
+  Comparing the reference itself (`x.Category == null`) is a field of the class.
+- **Base and derived classes.** A grant on a base class covers its derived classes, with its criteria. A grant on a derived class alone shows
+  no rows, because the derived class also gets the filter of its base class: grant the operation on the base class.
+- **Views** are read through their own grant: see [Views](#views).
+- **A Write rule holds for the old and the new values.** A change is allowed only when the row matched the rule before it and matches it after
+  it, so a user can neither take over a row outside the rule nor move one out of it.
+- **A reference to a row the user cannot see.** It loads as empty. A change of other fields of such an object is saved when the rules allow
+  it, and the stored reference stays as it is. Setting a reference to a row the user cannot read is refused (`SPO1168`).
 - **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in data (`SpoProtectedField`). Code protections fail closed even
   before seeding and walk the inheritance chain. A protected field requires a `SpoMemberGrant` for `Read` and/or `Write`; otherwise reads
   throw `SpoFieldNotGrantedException` (`SPO1169`) through a guarded getter and writes throw `SpoAccessDeniedException` (`SPO1168`). Use the [guarded getter](security-seams.md#3-field-access-ispofieldaccess) for values that can be withheld. `SpoUser.SecurityStamp` is
@@ -232,6 +251,39 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   - `privacy.read` — reading privacy-protected audit/personal-data fields.
 
 ---
+
+### Views
+
+New and experimental. A role reads a [view](views.md) when it has a grant for it. Without one the view is refused (`SPO1168`), also when the
+user may read every class behind it. An administrative role reads every view.
+
+```csharp
+builder.UseSecurity(o => o.Roles(r => r.Add("Sales.Reader")
+    .Allow<Invoice>(SpoOperations.Read)
+    .AllowView<InvoiceOverview>(v => v.Total > 0)));
+```
+
+A data role uses an `SpoAccessRule` row with the view's ID as `EntityId`, `SpoOperations.Read`, and optional criteria on the view's fields.
+
+**What a grant shows** depends on what the view declares:
+
+| The view | Rows a user with a grant sees |
+|----------|-------------------------------|
+| declares nothing | All rows of the view that match the criteria, but only when the user may read **every row** of **every class the view reads**. If one of those classes is restricted, also by a rule on a class above or below it in its hierarchy, the view is empty. |
+| has `[SpoViewFilter]` | The rows the view's filter and the criteria allow. The user needs no right to the classes behind it, because the view declares what it shows. |
+| has `[SpoViewUnrestricted]` | Every row. Only a role in code may grant it, without criteria. |
+
+- **Criteria only narrow.** They never show a row that the sources of the view would not.
+- **Protected fields** of the classes behind a view stay protected: the user needs the field grant and the right to read its class.
+  `[SpoViewUnrestricted]` is the declared exception.
+- **Tenant, company and soft delete** apply as without security. When the view starts from a company-owned class, a grant counts in the
+  companies where the role is held.
+- **Read only.** A view rule with another operation, and a member grant on a view, are refused when saved (`SPO1650`). A data rule cannot name a
+  `[SpoViewUnrestricted]` view. A view that the application created itself can be granted only when it declares `[SpoViewFilter]` or
+  `[SpoViewUnrestricted]`, because Frelis SPO does not know what it reads. A stored row that breaks these limits grants nothing and
+  `CheckRulesAsync` reports it as `ViewRuleNotAllowed`.
+- **Middle tier.** A remote ObjectSpace has no views, so a view grant has no effect for a remote client. Code on the server that runs as the
+  user, such as a server action, uses the grant.
 
 ### Secret-field exclusions
 
@@ -262,7 +314,10 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
   rows belonging to company A only. Tenant-wide rows (empty company) require the right for the empty company. Updates are checked on both
   the original and new values of `Role`, `ImpliedRole`, and company so a row cannot be moved into or out of a company without rights on both
   sides (`SPO1306`, `SPO1307`). Only an administrative role may grant/revoke administrative roles or modify administrative users and
-  protected fields.
+  protected fields. Assigning or implying a role that carries `security.manage`, directly or through implied roles, needs an
+  administrative role too. A holder of `security.manage` can give themselves any other role, so trust it like the rights it can hand out.
+- **Keep two administrators.** Nothing stops the last administrator from being deactivated or locked. To recover, open a system
+  ObjectSpace on the server and activate or unlock the user, or give another user the administrative role.
 - **The right comes first**: without it, a change of security data is rejected with `SPO1306` before any check that reads or compares
   stored data, so the codes about stored roles and rows (`SPO1301`–`SPO1304`, `SPO1310`, `SPO1346`, `SPO1347`) are answered only to a
   caller who holds the right, and to a system ObjectSpace.
@@ -278,8 +333,14 @@ Compiled permission sets are immutable and cached per `(tenant, user, company, s
 
 - **Reads**: each process trusts its observed tenant `SpoSecurityVersion` and built-in user `SecurityStamp` for `SecurityRefreshInterval`
   (default 2 seconds). Local commits that change security data evict the tenant's cache immediately through the security change sink.
-- **Commits**: inside every commit transaction with work, before the write gate runs, the runtime re-checks the tenant's stored
+- **Writes**: inside the transaction of every commit with work, before the write gate runs, and of every set statement (`ExecuteUpdate`, `ExecuteDelete`) and raw write, the runtime re-checks the tenant's stored
   `SpoSecurityVersion` (and user stamp in built-in mode) under a shared lock so a write never commits against stale rules.
+  On a named data layer the security data is read on another connection without a lock: a rule changed in the last moments of the write can be missed.
+- **Change rights through objects.** The version and the stamp are raised by the hooks of a commit. `ExecuteUpdate` and `ExecuteDelete` run no
+  hooks, so on roles, rules, grants, assignments, logins and settings they are refused with `SPO1168` in a system ObjectSpace too, also with
+  `WithoutHooks()` (without it, a class with hooks is refused with `SPO1177` first). Of a user, a system set statement may change fields that decide neither access nor the sign-in name, such as `DisplayName`.
+  Raw SQL that you run on these tables raises neither, and until both are raised running processes go on with the old rights. Run such a script
+  while the application is stopped, or raise the counter of the tenant in `spo_security_version` and change the `SecurityStamp` of the affected users in the same transaction.
 
 ---
 

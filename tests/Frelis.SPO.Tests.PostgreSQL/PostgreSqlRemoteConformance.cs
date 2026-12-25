@@ -24,6 +24,7 @@ public sealed class BaseLevelKeyTests(PostgreSqlRemoteFixture fixture) : Conform
 public sealed class BaseObjectSwitchTests(PostgreSqlRemoteFixture fixture) : Conformance.BaseObjectSwitchTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class BlockOutcomeTests(PostgreSqlRemoteFixture fixture) : Conformance.BlockOutcomeTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class BulkGuardTests(PostgreSqlRemoteFixture fixture) : Conformance.BulkGuardTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+public sealed class BulkSetTargetTests(PostgreSqlRemoteFixture fixture) : Conformance.BulkSetTargetTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class BulkStatementTests(PostgreSqlRemoteFixture fixture) : Conformance.BulkStatementTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class CancellationTests(PostgreSqlRemoteFixture fixture) : Conformance.CancellationTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class ChangeTrackingTests(PostgreSqlRemoteFixture fixture) : Conformance.ChangeTrackingTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
@@ -166,8 +167,10 @@ public sealed class TransactionTests(PostgreSqlRemoteFixture fixture) : Conforma
 public sealed class TypedRowPathTests(PostgreSqlRemoteFixture fixture) : Conformance.TypedRowPathTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class ValueTypeHierarchyTests(PostgreSqlRemoteFixture fixture) : Conformance.ValueTypeHierarchyTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class ValueTypeQueryTests(PostgreSqlRemoteFixture fixture) : Conformance.ValueTypeQueryTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+public sealed class ValueRoundTripTests(PostgreSqlRemoteFixture fixture) : Conformance.ValueRoundTripTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class ValueTypeTests(PostgreSqlRemoteFixture fixture) : Conformance.ValueTypeTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class WideEnumTests(PostgreSqlRemoteFixture fixture) : Conformance.WideEnumTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+public sealed class AuditRefusedWriteTests(PostgreSqlRemoteFixture fixture) : Conformance.AuditRefusedWriteTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 public sealed class WriteGateTests(PostgreSqlRemoteFixture fixture) : Conformance.WriteGateTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 
 // Card P1.F26.12b: the isolation matrix over the wire; its cells open their ObjectSpaces through the remote factory of the database.
@@ -186,3 +189,5 @@ public sealed class StorageFormatInjectionTests(PostgreSqlRemoteFixture fixture)
 public sealed class CloneTests(PostgreSqlRemoteFixture fixture) : Conformance.CloneTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
 
 public sealed class RemoteDatabaseKeyTests(PostgreSqlRemoteFixture fixture) : global::Frelis.SPO.Tests.Remote.RemoteDatabaseKeyTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;
+
+public sealed class ObjectSpaceModelTests(PostgreSqlRemoteFixture fixture) : Conformance.ObjectSpaceModelTests(fixture), IClassFixture<PostgreSqlRemoteFixture>;

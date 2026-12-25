@@ -328,6 +328,54 @@ class McpToolTests(unittest.TestCase):
             self.assertEqual("{", snapshot.read_text(encoding="utf-8"))
             self.assertEqual(["snapshot.json"], [file.name for file in snapshot.parent.iterdir()])
 
+    def test_model_the_provider_cannot_bind_is_a_tool_error_and_the_connection_stays_usable(self):
+        if self.invalid_model is None:
+            self.skipTest("Pass --invalid-model with the compiled MCP model fixtures.")
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "development.db"
+            database.touch()
+            replies = self.exchange([
+                self.model_call(1, "query_sql"),
+                self.model_call(2, "migration_preview"),
+                self.model_call(3, "read_only_query", {"sql": "SELECT PublicName FROM Inspection"}),
+                modern_request(4, "ping"),
+            ], [
+                "--model-assembly", str(self.invalid_model),
+                "--model-factory", "McpFixtures.DevelopmentModel::DefineSchema",
+                "--linq-query", "McpFixtures.PreviewQueries::Items",
+                "--development-sqlite", str(database),
+            ])
+        self.assertEqual([1, 2, 3, 4], [reply["id"] for reply in replies])
+        for reply in replies[:3]:
+            with self.subTest(id=reply["id"]):
+                self.assertEqual("SPO1001", self.model_result(reply, is_error=True)["code"])
+                self.assertNotIn(str(database), json.dumps(reply))
+
+    def test_overloaded_query_method_selects_the_method_that_is_not_generic(self):
+        if self.invalid_model is None:
+            self.skipTest("Pass --invalid-model with the compiled MCP model fixtures.")
+        args = [
+            "--model-assembly", str(self.invalid_model),
+            "--model-factory", "McpFixtures.DevelopmentModel::Define",
+            "--linq-query",
+        ]
+        overloaded, ping = self.exchange([self.model_call(1, "query_sql"), modern_request(2, "ping")],
+                                         [*args, "McpFixtures.PreviewQueries::Overloaded"])
+        # The fixture query is not a FrankenSPO query, so reaching that refusal proves the method was selected and run.
+        self.assertIn("LINQ query from the supplied ObjectSpace", self.model_result(overloaded, is_error=True)["message"])
+        self.assertEqual(2, ping["id"])
+        generic, = self.exchange([self.model_call(1, "query_sql")], [*args, "McpFixtures.PreviewQueries::GenericOnly"])
+        self.assertIn("public static method", self.model_result(generic, is_error=True)["message"])
+
+    def test_text_that_is_not_unicode_is_refused_and_the_connection_stays_usable(self):
+        refused, ping = self.exchange([
+            self.model_call(1, "read_only_query", {"sql": "SELECT '\ud800'"}),
+            modern_request(2, "ping"),
+        ])
+        self.assertEqual(-32600, refused["error"]["code"])
+        self.assertEqual(1, refused["id"])
+        self.assertEqual(2, ping["id"])
+
     def test_development_read_binds_values_and_refuses_other_operations(self):
         if self.invalid_model is None:
             self.skipTest("Pass --invalid-model with the compiled MCP model fixtures.")
@@ -392,8 +440,14 @@ if __name__ == "__main__":
     parser.add_argument("tool", type=Path)
     parser.add_argument("--sample", type=lambda path: Path(path).resolve())
     parser.add_argument("--invalid-model", type=lambda path: Path(path).resolve())
+    parser.add_argument("--require-all", action="store_true", help="fail when any test was skipped")
     options = parser.parse_args()
     McpToolTests.tool = options.tool.resolve()
     McpToolTests.sample = options.sample
     McpToolTests.invalid_model = options.invalid_model
-    unittest.main(argv=[sys.argv[0]])
+    result = unittest.main(argv=[sys.argv[0]], exit=False).result
+    if options.require_all and result.skipped:
+        for test, reason in result.skipped:
+            print(f"Skipped although --require-all was given: {test.id()}: {reason}", file=sys.stderr)
+        sys.exit(1)
+    sys.exit(not result.wasSuccessful())

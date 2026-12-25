@@ -4,11 +4,13 @@
 
 This draft prepares the preview.1 compatibility decision under D-64 and P1.F24.1. The owner approves the lock after the merge train. The current policy is [API stability](../api-stability.md).
 
-[Download the public API inventory](api-review-10.0-inventory.csv) for every current public or protected entry, in package and assembly order. Filter by package, review label, or accessibility. Separate rows preserve overloads, property accessors, and API analyzer signatures. The [removal ledger](api-review-10.0-removals.csv) lists 145 historical removal records for comparison.
+[Download the public API inventory](api-review-10.0-inventory.csv) for every public or protected entry at the snapshot below, in package and assembly order. Filter by package, review label, or accessibility. Separate rows preserve overloads, property accessors, and API analyzer signatures. The [removal ledger](api-review-10.0-removals.csv) lists 145 historical removal records for comparison.
 
 ## Snapshot and labels
 
 The inventory uses main at `26b6145da7f20668b0a5be11aa25e21eca0d3111`. The next main commit, `5ebd3006`, changes only the SQLite allocation test. The snapshot excludes held draft PRs.
+
+Two later changes are not reflected in the rows or totals. The `Frelis.SPO.Tooling` package was added after the snapshot and is not listed. The policy also locked the [provider contract member index](providers.md#public-member-index) after it, so some of those signatures are still labelled experimental here. The current policy takes precedence.
 
 - **Stable** identifies the signatures covered by the existing locked policy. The label describes the API contract already published in the policy. There is still no stable package release.
 - **Experimental** is the review label for the rest of the visible surface. It includes both settling and explicitly experimental declarations under the [current policy](../api-stability.md), with the original commitments intact.

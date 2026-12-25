@@ -69,7 +69,7 @@ internal static class AuditSealer
     {
         if (model.AuditTable is not { } auditTable || model.AuditSealTable is not { } sealTable)
             return new SpoAuditSealResult(0, null, null, null);
-        if (model.AuditOptions.SealsDisabled || model.TenantKeys is not { } keyChain)
+        if (model.AuditOptions.SealsDisabled || model.KeysFor(connection) is not { } keyChain)
             return new SpoAuditSealResult(0, null, null, null);
 
         var now = model.TimeProvider.GetUtcNow();

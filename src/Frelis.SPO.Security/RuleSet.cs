@@ -40,8 +40,9 @@ internal sealed class RuleSet
     {
         var set = new RuleSet(model, held.HoldsAdministrative);
         var checker = new RuleChecker(model);
+        var names = data.Roles.ToDictionary(r => r.Id, r => r.Name);
         foreach (var rule in data.AccessRules)
-            if (held.RoleIds.Contains(rule.RoleId) && checker.Check(rule, out var criteria) is null)
+            if (held.RoleIds.Contains(rule.RoleId) && checker.Check(rule, names.GetValueOrDefault(rule.RoleId), out var criteria) is null)
             {
                 set.rules.Add((rule.EntityId, (SpoOperations)rule.Operations, criteria));
                 // A rule stored before such criteria were refused: it keeps its class closed, and says why when the class is asked for.

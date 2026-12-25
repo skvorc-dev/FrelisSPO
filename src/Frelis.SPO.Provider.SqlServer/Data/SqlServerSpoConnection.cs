@@ -38,9 +38,6 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     private SqlConnection? connection = connection;
     private SqlServerSpoTransaction? _current;
 
-    // SQL Server: arithmetic overflow, raised by SUM where LINQ's Sum throws OverflowException.
-    private const int ArithmeticOverflow = 8115;
-
     private Frelis.SPO.Core.Sql.SqlRenderer Renderer => provider.Renderer;
 
     /// <summary>The trace of this connection, set by the model (P1.F5.9); null without one, and then a statement pays one null check.</summary>
@@ -352,6 +349,10 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, table.Name) is { } error)
+        {
+            throw error;
+        }
     }
 
     public IReadOnlyList<IReadOnlyList<object?>> Query(SpoQuery query) =>
@@ -380,18 +381,17 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
-        catch (SqlException ex) when (query.Grouping is not null && ex.Number == ArithmeticOverflow)
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
         {
             command.Dispose();
-            // A grouped SUM fails on overflow in SQL Server where LINQ's Sum throws OverflowException (G-01).
-            throw new OverflowException(null, ex);
+            throw error;
         }
         catch
         {
             command.Dispose();
             throw;
         }
-        return StreamRows(command, reader, columns, query.Table.Name, query.Grouping is not null, traced);
+        return StreamRows(command, reader, columns, query.Table.Name, traced);
     }
 
     private static IEnumerable<IReadOnlyList<object?>> StreamRows(
@@ -399,7 +399,6 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         SqlDataReader reader,
         IReadOnlyList<SchemaColumn> columns,
         string table,
-        bool isGrouped,
         SpoTraceCommand? traced)
     {
         var count = 0;
@@ -420,9 +419,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
                 {
                     throw; // never reached: the filter only reports and lets the exception pass
                 }
-                catch (SqlException ex) when (isGrouped && ex.Number == ArithmeticOverflow)
+                catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, table) is { } error)
                 {
-                    throw new OverflowException(null, ex);
+                    throw error;
                 }
                 yield return row;
             }
@@ -456,9 +455,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
             {
                 throw; // never reached: the filter only reports and lets the exception pass
             }
-            catch (SqlException ex) when (query.Grouping is not null && ex.Number == ArithmeticOverflow)
+            catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
             {
-                throw new OverflowException(null, ex);
+                throw error;
             }
 
             while (true)
@@ -476,9 +475,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
                 {
                     throw; // never reached: the filter only reports and lets the exception pass
                 }
-                catch (SqlException ex) when (query.Grouping is not null && ex.Number == ArithmeticOverflow)
+                catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
                 {
-                    throw new OverflowException(null, ex);
+                    throw error;
                 }
                 yield return row;
             }
@@ -518,10 +517,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
-        catch (SqlException ex) when (query.Grouping is not null && ex.Number == ArithmeticOverflow)
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
         {
-            // A grouped SUM fails on overflow in SQL Server where LINQ's Sum throws OverflowException (G-01).
-            throw new OverflowException(null, ex);
+            throw error;
         }
         try
         {
@@ -539,11 +537,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
-        catch (SqlException ex) when (query.Grouping is not null && ex.Number == ArithmeticOverflow)
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
         {
-            // The server sends the result's columns first and the overflow of a SUM with the group's row, so the error can arrive
-            // here, while the rows are read, and not from the call that started the statement.
-            throw new OverflowException(null, ex);
+            throw error;
         }
         finally
         {
@@ -616,7 +612,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     {
         ArgumentNullException.ThrowIfNull(query);
         using var command = Command(CurrentInner, ActiveRenderer.Count(SqlServerMatchLimit.Checked(query)));
-        var result = await ExecuteValueAsync(command, async, cancellationToken);
+        var result = await ExecuteValueAsync(command, async, cancellationToken, query.Table.Name);
         return Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -672,17 +668,16 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
-        catch (SqlException ex) when (ex.Number == ArithmeticOverflow)
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
         {
-            // SQL Server's SUM fails on overflow, where LINQ's Sum throws OverflowException (S-05b1).
-            throw new OverflowException(null, ex);
+            throw error;
         }
     }
 
     public async ValueTask<int> ProbeAsync(bool async, IReadOnlyList<(SchemaTable Table, SpoPredicate Where)> probes, CancellationToken cancellationToken)
     {
         using var command = Command(CurrentInner, ActiveRenderer.Probe(SqlServerMatchLimit.Checked(probes)));
-        return Convert.ToInt32(await ExecuteValueAsync(command, async, cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
+        return Convert.ToInt32(await ExecuteValueAsync(command, async, cancellationToken, probes[0].Table.Name), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public bool Any(SpoQuery query) => AnyCore(query, async: false, default).GetAwaiter().GetResult();
@@ -697,7 +692,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     {
         ArgumentNullException.ThrowIfNull(query);
         using var command = Command(CurrentInner, ActiveRenderer.Exists(SqlServerMatchLimit.Checked(query)));
-        var result = await ExecuteValueAsync(command, async, cancellationToken);
+        var result = await ExecuteValueAsync(command, async, cancellationToken, query.Table.Name);
         return Convert.ToInt64(result, System.Globalization.CultureInfo.InvariantCulture) != 0;
     }
 
@@ -961,7 +956,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     }
 
     // A statement that returns one value (a count, an existence check): one row read.
-    private async ValueTask<object?> ExecuteValueAsync(SqlCommand command, bool async, CancellationToken cancellationToken)
+    private async ValueTask<object?> ExecuteValueAsync(SqlCommand command, bool async, CancellationToken cancellationToken, string? queried = null)
     {
         var traced = Trace?.Start(command);
         try
@@ -974,6 +969,10 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
         catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, queried) is { } error)
+        {
+            throw error;
         }
     }
 

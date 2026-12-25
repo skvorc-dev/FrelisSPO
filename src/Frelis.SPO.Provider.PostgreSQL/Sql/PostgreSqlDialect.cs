@@ -36,8 +36,8 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         // Supplementary code points count once in char_length and twice in UTF-16.
         SpoScalarFunction.Length => $"""(char_length({operand}) + char_length(regexp_replace({operand} COLLATE "C", U&'[^\+010000-\+10FFFF]', '', 'g')))""",
         SpoScalarFunction.Trim => $"""(btrim({operand}, {trimCharacters}) COLLATE "C")""",
-        SpoScalarFunction.Date when column.ExistingStorage?.Kind == ExistingColumnKind.Timestamp => $"(date_trunc('day', {operand}) AT TIME ZONE 'UTC')",
-        SpoScalarFunction.Date => $"(date_trunc('day', {operand} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')",
+        SpoScalarFunction.Date when column.ExistingStorage?.Kind == ExistingColumnKind.Timestamp => $"(date_trunc('day', {Finite(operand, column)}) AT TIME ZONE 'UTC')",
+        SpoScalarFunction.Date => $"(date_trunc('day', {Finite(operand, column)} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')",
         SpoScalarFunction.Year => DatePart("YEAR", operand, column),
         SpoScalarFunction.Month => DatePart("MONTH", operand, column),
         SpoScalarFunction.Day => DatePart("DAY", operand, column),
@@ -47,10 +47,26 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         _ => throw Core.Query.SpoQueryNotSupportedException.ForOperator(function.ToString()),
     };
 
+    // MinValue and MaxValue of DateTime and DateOnly are stored as -infinity and infinity, which have no parts (#557): a part reads the
+    // value .NET has. CASE, unlike LEAST and GREATEST, keeps a NULL.
+    private static string Finite(string operand, SchemaColumn column)
+    {
+        var (type, min, max) = column.StorageType switch
+        {
+            SpoStorageType.DateOnly => ("DATE", "0001-01-01", "9999-12-31"),
+            SpoStorageType.DateTime when column.ExistingStorage?.Kind == ExistingColumnKind.Timestamp =>
+                ("TIMESTAMP", "0001-01-01 00:00:00", "9999-12-31 23:59:59.999999"),
+            SpoStorageType.DateTime => ("TIMESTAMPTZ", "0001-01-01 00:00:00+00", "9999-12-31 23:59:59.999999+00"),
+            _ => (null, null, null),
+        };
+        return type is null ? operand : $"(CASE {operand} WHEN 'infinity' THEN {type} '{max}' WHEN '-infinity' THEN {type} '{min}' ELSE {operand} END)";
+    }
+
     private static string DatePart(string part, string operand, SchemaColumn column)
     {
+        var finite = Finite(operand, column);
         var value = column.StorageType == SpoStorageType.DateTime && column.ExistingStorage?.Kind != ExistingColumnKind.Timestamp
-            ? $"({operand} AT TIME ZONE 'UTC')" : operand;
+            ? $"({finite} AT TIME ZONE 'UTC')" : finite;
         // EXTRACT(SECOND) contains the fractional seconds; a cast alone would round it.
         return $"CAST(trunc(EXTRACT({part} FROM {value})) AS integer)";
     }
@@ -556,6 +572,13 @@ internal sealed class PostgreSqlDialect : ISqlDialect
             => SpoValueException.ProviderValueOutOfRange(table, exception),
         _ => null,
     };
+
+    // An out-of-range value in a read. With a SUM in the statement it is what LINQ's Sum throws, otherwise the value error of a write.
+    // A null table means the statement is not a read of a query, and nothing is mapped.
+    internal static Exception? QueryError(PostgresException exception, string statement, string? table) =>
+        table is null || exception.SqlState != PostgresErrorCodes.NumericValueOutOfRange ? null
+        : SqlRenderer.AddsUp(statement) ? new OverflowException(exception.Message, exception)
+        : ValueError(exception, table);
 
     public SpoConstraintViolationException? MapConstraintViolation(Exception exception, string? defaultTable = null, string? entity = null, IReadOnlyList<string>? primaryKey = null)
     {

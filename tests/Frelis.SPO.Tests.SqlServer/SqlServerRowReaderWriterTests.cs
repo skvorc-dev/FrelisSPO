@@ -311,8 +311,8 @@ public sealed class SqlServerRowReaderWriterTests(SqlServerFixture fixture) : IC
         // The boxed converter reads the same values.
         Assert.Equal(row.Id, SqlServerValueConverter.FromStored(Table.Columns[0], "Sample", data, 0));
         Assert.Equal(row.Amount, SqlServerValueConverter.FromStored(Table.Columns[4], "Sample", data, 4));
-        // An enum stored as text comes back from the boxed converter as a boxed long, as on SQLite and PostgreSQL (the same code there).
-        Assert.Equal((long)(int)row.State, SqlServerValueConverter.FromStored(Table.Columns[13], "Sample", data, 13));
+        // An enum stored as text comes back from the boxed converter as its underlying type, as on SQLite and PostgreSQL.
+        Assert.Equal((int)row.State, SqlServerValueConverter.FromStored(Table.Columns[13], "Sample", data, 13));
         Assert.Equal(row.Clock, SqlServerValueConverter.FromStored(Table.Columns[12], "Sample", data, 12));
     }
 

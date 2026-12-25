@@ -43,8 +43,8 @@ An authenticator and recovery codes are supplementary factors. The user must kee
 or another primary factor. For example, an external-only user must add another primary factor
 before removing the last external login.
 
-The schema update in `spo.security` adds `spo_login_state` and `spo_recovery_code` plus
-nullable tenant policy and continuation columns. The tenant key chain creates the wrapped
+Authenticator data is kept in the tables `spo_login_state` and `spo_recovery_code`; an older database gets them with
+[the security table upgrade](user-administration.md#upgrade-a-database-from-010-alpha5). The tenant key chain creates the wrapped
 security purpose key when enrollment first needs it. The audit trail records enrollment,
 recovery-code regeneration and recovery-code use without credential values.
 

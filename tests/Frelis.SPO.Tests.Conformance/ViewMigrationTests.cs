@@ -180,6 +180,34 @@ public sealed class VmStreamBWithDepModule : ISpoModule
     public IEnumerable<ViewMetadata> Views => [VmBaseView.SpoMetadata];
 }
 
+/// <summary>The tables read by the prefixed reference-join migration.</summary>
+public sealed class VmReferenceTablesModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [VdCountry.SpoMetadata, VdCustomer.SpoMetadata, VdInvoice.SpoMetadata];
+}
+
+/// <summary>The join view added after its tables already exist.</summary>
+public sealed class VmReferenceViewModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => new VmReferenceTablesModule().Entities;
+    public IEnumerable<ViewMetadata> Views => [VdPathView.SpoMetadata];
+}
+
+[SpoView("0199e3b0-19a5-7c00-8000-000000000016")]
+public partial class VmExistingSourceView : SPOBaseView<int>, ISpoView<VmExistingSourceView>
+{
+    public partial int Amount { get; init; }
+
+    public static IQueryable<VmExistingSourceView> Define(ISpoViewSource source) =>
+        source.Query<PrefixedExistingItemView>().Select(row => new VmExistingSourceView { Id = row.Id, Amount = row.Amount });
+}
+
+public sealed class VmExistingSourceModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [];
+    public IEnumerable<ViewMetadata> Views => [VmExistingSourceView.SpoMetadata, PrefixedExistingItemView.SpoMetadata];
+}
+
 /// <summary>
 /// View migrations, canonical definition hash, dependency order, CheckOnly, script API, and stream dependencies (cards P1.F19.5a and P1.F19.5b, D-100, D-68).
 /// </summary>
@@ -323,50 +351,58 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
         }
     }
 
-    [ConformanceFact]
-    public async Task MigrateAppliesScaffoldedViewChainAndCheckOnlyDetectsDifferingView()
+    [ConformanceTheory]
+    [InlineData("")]
+    [InlineData("app_")]
+    public async Task MigrateAppliesScaffoldedViewChainAndCheckOnlyDetectsDifferingView(string prefix)
     {
+        SpoModelBuilder Builder() => prefix.Length == 0 ? new SpoModelBuilder() : new SpoModelBuilder().UseTablePrefix(prefix);
         var provider = NewProvider();
-        var defV1 = new SpoModelBuilder().AddModule<VmChainV1Module>().Define();
+        var defV1 = Builder().AddModule<VmChainV1Module>().Define();
         var initial = SpoMigrationScaffolder.Scaffold(defV1, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+        Assert.Empty(initial.Refused);
+        Assert.All(initial.Operations.Where(o => o.Kind == SpoMigrationOperationKind.CreateView),
+            o => Assert.Equal(prefix.Length > 0, o.Sql?.Contains("{prefix}", StringComparison.Ordinal) == true));
+        Assert.Equal(prefix.Length > 0, initial.MigrationCode.Contains("{prefix}", StringComparison.Ordinal));
         var reg1 = new SpoMigrationRegistration("app", 1, "Initial", new Replay(initial.Operations), null, initial.LosesData);
 
-        var v1Model = new SpoModelBuilder()
+        var v1Model = Builder()
             .AddModule<VmChainV1Module>()
             .UseSchemaMode(SpoSchemaMode.Migrate)
             .UseMigrations([reg1])
             .Build(provider);
         Db.ApplyMigrations(v1Model);
 
-        using (var s = Db.OpenObjectSpace(new SpoModelBuilder().AddModule<VmChainV1Module>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider())))
+        using (var s = Db.OpenObjectSpace(Builder().AddModule<VmChainV1Module>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider())))
         {
             var o1 = s.CreateObject<VmOrder>(1); (o1.Code, o1.Amount) = ("LOW", 15);
             var o2 = s.CreateObject<VmOrder>(2); (o2.Code, o2.Amount) = ("MID", 30);
             var o3 = s.CreateObject<VmOrder>(3); (o3.Code, o3.Amount) = ("HIGH", 60);
             s.CommitChanges();
+            Assert.Equal(["LOW", "MID", "HIGH"], (await s.Query<VmBaseView>().OrderBy(v => v.Id).ToListAsync()).Select(v => v.Code));
             Assert.Equal(["MID", "HIGH"], (await s.Query<VmTopView>().OrderBy(v => v.Id).ToListAsync()).Select(v => v.Code));
         }
 
         // Upgrade to VmChainChangedConstModule (drops Top/Mid/Base, recreates Base with Amount >= 50).
-        var defChanged = new SpoModelBuilder().AddModule<VmChainChangedConstModule>().Define();
+        var defChanged = Builder().AddModule<VmChainChangedConstModule>().Define();
         var changed = SpoMigrationScaffolder.Scaffold(defChanged, NewProvider(), initial.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "ChangeFilter", Namespace = "TestMigrations" });
         var reg2 = new SpoMigrationRegistration("app", 2, "ChangeFilter", new Replay(changed.Operations), null, changed.LosesData);
 
-        var v2Model = new SpoModelBuilder()
+        var v2Model = Builder()
             .AddModule<VmChainChangedConstModule>()
             .UseSchemaMode(SpoSchemaMode.Migrate)
             .UseMigrations([reg1, reg2])
             .Build(NewProvider());
         Db.ApplyMigrations(v2Model);
 
-        using (var s = Db.OpenObjectSpace(new SpoModelBuilder().AddModule<VmChainChangedConstModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider())))
+        using (var s = Db.OpenObjectSpace(Builder().AddModule<VmChainChangedConstModule>().UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider())))
         {
             Assert.Equal(["HIGH"], (await s.Query<VmBaseViewChangedConst>().ToListAsync()).Select(v => v.Code));
         }
 
         // CheckOnly against a model whose view expects a different column name reports ViewDiffers with zero DDL.
         var wrongColTrace = new RecordingTrace();
-        var wrongColModel = new SpoModelBuilder()
+        var wrongColModel = Builder()
             .AddModule<VmChainWrongColModule>()
             .UseSchemaMode(SpoSchemaMode.CheckOnly)
             .UseTrace(wrongColTrace)
@@ -376,7 +412,7 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
             using var s = Db.OpenObjectSpace(wrongColModel);
             _ = s.Query<VmBaseViewWrongCol>().ToList();
         });
-        Assert.Contains(diff.Differences, d => d.Kind == SpoSchemaMismatchKind.ViewDiffers && d.Table == "v_VmBaseView");
+        Assert.Contains(diff.Differences, d => d.Kind == SpoSchemaMismatchKind.ViewDiffers && d.Table == prefix + "v_VmBaseView");
         Assert.DoesNotContain(wrongColTrace.Entries, e => e.Command?.Sql.Contains("CREATE VIEW", StringComparison.OrdinalIgnoreCase) == true);
 
         // A migration that leaves a view differing from the model fails closed during Migrate verification.
@@ -384,13 +420,60 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
             .Replace("AS \"Code\"", "AS \"WrongCode\"", StringComparison.Ordinal)
             .Replace("AS [Code]", "AS [WrongCode]", StringComparison.Ordinal);
         var reg3 = new SpoMigrationRegistration("app", 3, "BreakView", new WrongViewMigration(badSelect), null, false);
-        var brokenModel = new SpoModelBuilder()
+        var brokenModel = Builder()
             .AddModule<VmChainChangedConstModule>()
             .UseSchemaMode(SpoSchemaMode.Migrate)
             .UseMigrations([reg1, reg2, reg3])
             .Build(NewProvider());
         var migrateDiff = Assert.Throws<SpoSchemaMismatchException>(() => Db.ApplyMigrations(brokenModel));
-        Assert.Contains(migrateDiff.Differences, d => d.Kind == SpoSchemaMismatchKind.ViewDiffers && d.Table == "v_VmBaseView");
+        Assert.Contains(migrateDiff.Differences, d => d.Kind == SpoSchemaMismatchKind.ViewDiffers && d.Table == prefix + "v_VmBaseView");
+    }
+
+    [ConformanceFact]
+    public void PrefixedTenantViewWithReferenceJoinsUsesTheBoundSelect()
+    {
+        var provider = NewProvider();
+        var result = ScaffoldScripts.PrefixedView(provider, tenant: true);
+        var select = Assert.Single(result.Operations).Sql ?? throw new InvalidOperationException();
+        Assert.Contains("{prefix}VdInvoice", select, StringComparison.Ordinal);
+        Assert.Contains("{prefix}VdCustomer", select, StringComparison.Ordinal);
+        Assert.Contains("{prefix}VdCountry", select, StringComparison.Ordinal);
+        var model = new SpoModelBuilder().AddModule<VmReferenceViewModule>().UseTablePrefix("app_").UseTenantMode().Build(provider);
+        Assert.Contains(Assert.Single(model.Schema.Views).Select, result.Script, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void ScaffoldingLeavesAnExistingViewWithAPrefixLikeNameUntouched()
+    {
+        var provider = NewProvider();
+        var definition = new SpoModelBuilder().AddModule<VmExistingSourceModule>().UseTablePrefix("app_").Define();
+        var result = SpoMigrationScaffolder.Scaffold(definition, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial" });
+        Assert.Empty(result.Refused);
+        var select = Assert.Single(result.Operations).Sql ?? throw new InvalidOperationException();
+        Assert.Contains("app_v_external_items", select, StringComparison.Ordinal);
+        Assert.DoesNotContain("{prefix}", select, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void ViewPrefixExpansionDoesNotChangeLiteralsOrMigrationChecksum()
+    {
+        var provider = NewProvider();
+        var renderer = Assert.IsAssignableFrom<IMigrationScriptProvider>(provider);
+        var model = new SpoModelBuilder().AddModule<VmChainV1TablesOnlyModule>().Build(provider);
+        var dialect = model.Dialect ?? throw new InvalidOperationException();
+        var table = dialect.QuoteIdentifier("VmOrder");
+        var tokenizedTable = table.Insert(1, "{prefix}");
+        var select = $"SELECT 'app_ and ''{{prefix}}''; -- literal' AS {dialect.QuoteIdentifier("Value")} FROM {tokenizedTable}";
+        var operations = new SpoMigrationBuilder().CreateView("example", select).Operations;
+        var checksum = MigrationChecksum.Compute(operations);
+        var prefixed = renderer.RenderScript(operations, "app_");
+        var plain = renderer.RenderScript(operations, null);
+        Assert.Contains(prefixed, line => line.Contains("FROM " + dialect.QuoteIdentifier("app_VmOrder"), StringComparison.Ordinal));
+        Assert.Contains(plain, line => line.Contains("FROM " + table, StringComparison.Ordinal));
+        foreach (var script in new[] { prefixed, plain })
+            Assert.Contains(script, line => line.Contains("'app_ and ''{prefix}''; -- literal'", StringComparison.Ordinal));
+        Assert.Equal(select, operations[0].Sql);
+        Assert.Equal(checksum, MigrationChecksum.Compute(operations));
     }
 
     [ConformanceFact]

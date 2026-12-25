@@ -33,6 +33,9 @@ public static class DevelopmentModel
 {
     public static SpoModelDefinition DefineScoped() => new SpoModelBuilder().AddModule<DevelopmentModule>().UseTenantMode().Define();
 
+    // SQLite has no schemas, so this model defines but cannot be bound to the provider.
+    public static SpoModelDefinition DefineSchema() => new SpoModelBuilder().AddModule<DevelopmentModule>().UseSchema("app").Define();
+
     public static SpoModelDefinition Define()
     {
         var builder = new SpoModelBuilder().AddModule<DevelopmentModule>();
@@ -62,6 +65,17 @@ public sealed class DevelopmentModule : ISpoModule
             new(3, "Computed", typeof(string), true, columnName: "Computed"),
         ], tableName: "Inspection"),
     ];
+}
+
+public static class PreviewQueries
+{
+    public static IQueryable<object> Items(ISpoObjectSpace space) => Enumerable.Empty<object>().AsQueryable();
+
+    public static IQueryable<object> Overloaded(ISpoObjectSpace space) => Items(space);
+
+    public static IQueryable<T> Overloaded<T>(ISpoObjectSpace space) => Enumerable.Empty<T>().AsQueryable();
+
+    public static IQueryable<T> GenericOnly<T>(ISpoObjectSpace space) => Enumerable.Empty<T>().AsQueryable();
 }
 
 public static class AmbiguousModel

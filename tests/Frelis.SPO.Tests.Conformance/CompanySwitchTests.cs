@@ -11,6 +11,32 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
 
+/// <summary>A view that reads a class whose ownership and tenant column a switch changes.</summary>
+[SpoView("9c2e7b14-5d0a-4e63-a1f8-3b6c90d2e511")]
+public partial class CoCustomerView : SPOBaseView<int>, ISpoView<CoCustomerView>
+{
+    public partial string Code { get; init; }
+
+    public static IQueryable<CoCustomerView> Define(ISpoViewSource s) =>
+        s.Query<CoCustomer>().Select(c => new CoCustomerView { Id = c.Id, Code = c.Code });
+}
+
+/// <summary><see cref="CompanySchemaModule"/> with <see cref="CoCustomerView"/>.</summary>
+public sealed class CompanyViewModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => new CompanySchemaModule().Entities;
+
+    public IEnumerable<ViewMetadata> Views => [CoCustomerView.SpoMetadata];
+}
+
+/// <summary>The same view over the classes while none is company-owned.</summary>
+public sealed class CompanyPlainViewModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => new CompanySchemaTestsPlainModule().Entities;
+
+    public IEnumerable<ViewMetadata> Views => [CoCustomerView.SpoMetadata];
+}
+
 /// <summary>
 /// Migrations that mark and unmark company-owned classes that have rows (cards P1.F10.5c-1 and P1.F10.5c-2, D-159): every existing row
 /// gets the given company, keys, references and indexes are rebuilt in the company shape, counters move to the company or merge at their
@@ -38,6 +64,8 @@ public abstract class CompanySwitchTests(ProviderFixture fixture) : ConformanceT
                     SpoMigrationOperationKind.CreateUniqueIndex when o.Condition is { } c => m.CreateUniqueIndex(o.Table, o.Name!, o.KeyColumns, c),
                     SpoMigrationOperationKind.CreateUniqueIndex => m.CreateUniqueIndex(o.Table, o.Name!, o.KeyColumns),
                     SpoMigrationOperationKind.DropTable => m.DropTable(o.Table),
+                    SpoMigrationOperationKind.CreateView => m.CreateView(o.Table, o.Sql!),
+                    SpoMigrationOperationKind.DropView => m.DropView(o.Table),
                     SpoMigrationOperationKind.EnableTenantMode => m.EnableTenantMode(TenantA, o.Name!, o.Tables),
                     SpoMigrationOperationKind.MarkCompanyOwned => m.MarkCompanyOwned(CompanyA, o.Name!, o.Tables, o.Links, o.EntityIds),
                     SpoMigrationOperationKind.UnmarkCompanyOwned => m.UnmarkCompanyOwned(o.Name!, o.Tables, o.Links, o.EntityIds),
@@ -177,6 +205,34 @@ public abstract class CompanySwitchTests(ProviderFixture fixture) : ConformanceT
         // One series per entity, field and key, at the highest next number of the two companies: no number is given twice.
         Assert.Equal((1L, 3L), (Count("spo_sequence"), Scalar("SELECT \"next_value\" FROM \"spo_sequence\"")));
 
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AViewOfAMarkedClassIsWrittenAgainWhenItIsMarkedAndUnmarked(bool tenantMode)
+    {
+        SpoModelBuilder Views(bool owned)
+        {
+            var builder = owned
+                ? new SpoModelBuilder().AddModule<CompanyViewModule>().UseCompanyMode()
+                : new SpoModelBuilder().AddModule<CompanyPlainViewModule>();
+            return tenantMode ? builder.UseTenantMode() : builder;
+        }
+
+        var first = Scaffold(Views(owned: false), null, 1);
+        Db.ApplyMigrations(Migrating(Views(owned: false), Registration(first, 1)));
+        Run($"""INSERT INTO "CoCustomer" ({Columns(tenantMode, false)}"Id", "Code") VALUES ({Hidden(tenantMode, null)}1, 'C-1')""");
+
+        var second = Scaffold(Views(owned: true), first.Snapshot, 2);
+        Db.ApplyMigrations(Migrating(Views(owned: true), Registration(first, 1), Registration(second, 2)));
+        CheckOnly(Views(owned: true));
+        Assert.Equal(1L, Count("v_CoCustomerView"));
+
+        var third = Scaffold(Views(owned: false), second.Snapshot, 3);
+        Db.ApplyMigrations(Migrating(Views(owned: false), Registration(first, 1), Registration(second, 2), Registration(third, 3)));
+        CheckOnly(Views(owned: false));
+        Assert.Equal(1L, Count("v_CoCustomerView"));
     }
 
     [ConformanceFact]
@@ -472,7 +528,7 @@ public abstract class CompanySwitchTests(ProviderFixture fixture) : ConformanceT
 /// and an indexed text declared as 442 (card P1.F10.5c-3).
 /// </summary>
 [SpoCompanyOwned]
-[SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5d06")]
+[SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5df1")]
 [SpoIndex(nameof(Declared))]
 public partial class CoLabel : SPOLiteObject<string>
 {

@@ -27,7 +27,7 @@ internal sealed partial class SpoObjectSpace
     /// <summary>Replaces the tenant's root key (see <see cref="ISpoKeyMaintenance.RotateTenantRootAsync"/>).</summary>
     internal async Task RotateRootAsync(ReadOnlyMemory<byte> newRoot, CancellationToken ct)
     {
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
         var nested = Enter(CallKind.Change, "RotateTenantRoot");
         try
         {
@@ -62,7 +62,7 @@ internal sealed partial class SpoObjectSpace
     /// <summary>Rotates the data keys of one kind (see <see cref="ISpoKeyMaintenance.RotateDataKeysAsync"/>).</summary>
     internal async Task<SpoKeyRotationResult> RotateDataKeysAsync(KeyKind kind, SpoKeyRotationOptions options, CancellationToken ct)
     {
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
         var nested = Enter(CallKind.Change, "RotateDataKeys");
         try
         {
@@ -132,7 +132,7 @@ internal sealed partial class SpoObjectSpace
     /// <summary>Reports which keys the tenant's stored values use (see <see cref="ISpoKeyMaintenance.CheckKeysAsync"/>).</summary>
     internal async Task<SpoKeyCheckReport> CheckKeysAsync(CancellationToken ct)
     {
-        var chain = model.TenantKeys ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
+        var chain = TenantKeyChain ?? throw new InvalidOperationException("Key maintenance needs a tenant key provider.");
         var nested = Enter(CallKind.Read, "CheckKeys");
         try
         {

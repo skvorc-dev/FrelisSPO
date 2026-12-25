@@ -256,7 +256,7 @@ Not sent yet, and refused the same way:
 
 ### Limits of a query
 
-- Built-in scalar functions on stored fields and supported arithmetic work in filters, sorts and projections over the wire. The server validates the field and the function, then computes the result in SQL. Computed sorts support offset paging. [Built-in scalar functions](querying.md#built-in-scalar-functions)
+- Built-in scalar functions on stored fields work in filters, sorts and projections over the wire, and supported arithmetic in filters and projections. The server validates the field and the function, then computes the result in SQL. A query can also be sorted by a registered function or a child total (`Sum`, `Min`, `Max`); such computed sorts support offset paging. A sort by arithmetic (`OrderBy(x => x.Price * x.Count)`) is `SPO1013` on the client: sort by a stored field, or sort the loaded rows. [Built-in scalar functions](querying.md#built-in-scalar-functions)
 - **Substring search** is opt-in per entity (`SPO1220`), as described above.
 - **One row budget per answer:** an answer holds at most `MaxPageSize` rows (1000 by default), the rows of its loads and includes counted with
   the query's own. Past it the request fails with `SPO1210`, never with a shorter list; a `Take` above `MaxPageSize + 1` is `SPO1210` too, where a

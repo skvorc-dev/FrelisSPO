@@ -15,17 +15,33 @@ public interface ISpoUserService
     Task<TUser> CreateUserAsync<TUser>(ISpoObjectSpace space, string userName, string? password = null, bool mustChangePassword = false, CancellationToken cancellationToken = default) where TUser : SpoUser;
 
     /// <summary>Sets a user's password after applying the tenant policy.</summary>
+    /// <remarks>Passkeys and the second factor stay. For a compromised account call <c>RemovePasskeys</c> and <c>ResetSecondFactor</c> too.</remarks>
     void SetPassword(ISpoObjectSpace space, SpoUser user, string password, bool mustChangePassword = false);
 
     /// <summary>Asynchronous form of <c>SetPassword</c>.</summary>
     Task SetPasswordAsync(ISpoObjectSpace space, SpoUser user, string password, bool mustChangePassword = false, CancellationToken cancellationToken = default);
 
     /// <summary>For authorized user administration, verifies the active and unlocked user's current password and replaces it with a password that meets the tenant policy.</summary>
-    /// <remarks>This privileged management operation does not count interactive sign-in failures; apply management-endpoint limits in the host.</remarks>
+    /// <remarks>This privileged management operation does not count interactive sign-in failures; apply management-endpoint limits in the host.
+    /// A new password equal to the current one is refused with <c>SPO1376</c>.</remarks>
     void ChangePassword(ISpoObjectSpace space, SpoUser user, string currentPassword, string newPassword);
 
     /// <summary>Asynchronous form of <c>ChangePassword</c>.</summary>
     Task ChangePasswordAsync(ISpoObjectSpace space, SpoUser user, string currentPassword, string newPassword, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes every passkey of the user and gives the user a new security stamp.</summary>
+    /// <remarks>The commit requires a remaining primary factor: give a user who has passkeys only a password (or an external login) first.</remarks>
+    void RemovePasskeys(ISpoObjectSpace space, SpoUser user);
+
+    /// <summary>Asynchronous form of <c>RemovePasskeys</c>.</summary>
+    Task RemovePasskeysAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the user's authenticator enrollment and recovery codes and gives the user a new security stamp.</summary>
+    /// <remarks>Passkeys stay. A policy that requires a second factor asks the user to enroll again at the next sign-in.</remarks>
+    void ResetSecondFactor(ISpoObjectSpace space, SpoUser user);
+
+    /// <summary>Asynchronous form of <c>ResetSecondFactor</c>.</summary>
+    Task ResetSecondFactorAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default);
 
     /// <summary>Links the provider and subject verified by the application. Linking the same identity to the same user again makes no change.</summary>
     void AddExternalLogin(ISpoObjectSpace space, SpoUser user, string provider, string subjectId);

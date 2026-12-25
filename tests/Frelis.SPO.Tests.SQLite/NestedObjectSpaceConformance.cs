@@ -11,3 +11,5 @@ public sealed class NestedObjectSpaceTests(SqliteFixture fixture) : Conformance.
 public sealed class NestedWiringTests(SqliteFixture fixture) : Conformance.NestedWiringTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class NonPersistentObjectTests(SqliteFixture fixture) : Conformance.NonPersistentObjectTests(fixture), IClassFixture<SqliteFixture>;
 public sealed class NonPersistentSpaceTests(SqliteFixture fixture) : Conformance.NonPersistentSpaceTests(fixture), IClassFixture<SqliteFixture>;
+
+public sealed class ObjectSpaceModelTests(SqliteFixture fixture) : Conformance.ObjectSpaceModelTests(fixture), IClassFixture<SqliteFixture>;

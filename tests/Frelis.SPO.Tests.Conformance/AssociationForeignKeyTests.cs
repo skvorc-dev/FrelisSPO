@@ -47,6 +47,36 @@ public sealed class RequiredForeignKeyModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [FkCustomer.SpoMetadata, FkReceiptStrict.SpoMetadata];
 }
 
+[SpoEntity("5f0b6f0e-2f55-4a7b-9a3e-0d2f6f8b1c41"), SpoCompanyOwned]
+public partial class FkOwnedCustomer : SPOLiteObject<int>;
+
+[SpoEntity("5f0b6f0e-2f55-4a7b-9a3e-0d2f6f8b1c42"), SpoCompanyOwned]
+public partial class FkOwnedReceipt : SPOLiteObject<int>
+{
+    [SpoField(1), SpoAssociation("FkOwnedReceipt-Customer", ForeignKey = false)]
+    public partial FkOwnedCustomer? Customer { get; set; }
+}
+
+public sealed class OwnedOptOutModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [FkOwnedCustomer.SpoMetadata, FkOwnedReceipt.SpoMetadata];
+}
+
+[SpoEntity("5f0b6f0e-2f55-4a7b-9a3e-0d2f6f8b1c43"), SpoMaxLength(32)]
+public partial class FkCodeTarget : SPOLiteObject<string>;
+
+[SpoEntity("5f0b6f0e-2f55-4a7b-9a3e-0d2f6f8b1c44")]
+public partial class FkBareHolder : SPOLiteObject<int>
+{
+    [SpoField(1), SpoAssociation("FkBareHolder-Target", ForeignKey = false, Index = false)]
+    public partial FkCodeTarget? Target { get; set; }
+}
+
+public sealed class BareReferenceModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [FkCodeTarget.SpoMetadata, FkBareHolder.SpoMetadata];
+}
+
 /// <summary>Database constraint suppression leaves the logical association and its index in place.</summary>
 public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
@@ -170,6 +200,25 @@ public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : Conf
         var transition = SpoMigrationScaffolder.Scaffold(definition, provider, previous.ToJsonString(), new SpoScaffoldOptions { Version = 2, Name = "OptOut" });
         Assert.Equal(SpoScaffoldRefusalKind.ForeignKeyChange, Assert.Single(transition.Refused).Kind);
         Assert.Empty(transition.Operations);
+    }
+
+    [ConformanceFact]
+    public void AReferenceWithoutConstraintAndIndexKeepsTheLengthOfTheTargetsKey()
+    {
+        var model = new SpoModelBuilder().AddModule<BareReferenceModule>().Build(NewProvider());
+        var table = model.Schema.Tables.Single(table => table.Name.EndsWith(nameof(FkBareHolder), StringComparison.Ordinal));
+        Assert.Empty(table.ForeignKeys);
+        Assert.Empty(table.Indexes);
+        Assert.Equal(32, table.Columns.Single(column => column.Name == "Target").MaxLength);
+    }
+
+    [ConformanceFact]
+    public void TwoCompanyOwnedClassesCannotLeaveOutTheForeignKeyThatKeepsThemInOneCompany()
+    {
+        var provider = NewProvider();
+        var error = Assert.Throws<SpoModelException>(() => Builder<OwnedOptOutModule>().Build(provider));
+        Assert.Equal(SpoModelException.CompanyReferenceWithoutForeignKey, error.Code);
+        Assert.Contains(nameof(FkOwnedReceipt), error.Message, StringComparison.Ordinal);
     }
 
     [ConformanceFact]

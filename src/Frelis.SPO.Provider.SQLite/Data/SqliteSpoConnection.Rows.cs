@@ -71,6 +71,10 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(bound.Table.Name, ex);
+        }
         return ValueTask.FromResult(result);
     }
 
@@ -102,6 +106,10 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(query.Table.Name, ex);
+        }
         return ValueTask.CompletedTask;
     }
 
@@ -131,6 +139,10 @@ internal sealed partial class SqliteSpoConnection : ISpoRowConnection
         catch (Exception ex) when (Fail(ex) || SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(query.Table.Name, ex);
         }
         return ValueTask.CompletedTask;
     }

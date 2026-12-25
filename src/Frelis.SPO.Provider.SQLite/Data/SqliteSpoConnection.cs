@@ -27,7 +27,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public SpoTraceScope? Trace { get; set; }
 
     // A writing statement: the rows it affected are the trace's row count.
-    private int ExecuteWrite(SqliteCommand command)
+    private int ExecuteWrite(SqliteCommand command, string? table = null)
     {
         var traced = Trace?.Start(command);
         try
@@ -40,10 +40,14 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(table, ex);
+        }
     }
 
     // A statement that returns one value (a count, an existence check): one row read.
-    private object? ExecuteValue(SqliteCommand command)
+    private object? ExecuteValue(SqliteCommand command, string? table = null)
     {
         var traced = Trace?.Start(command);
         try
@@ -56,6 +60,10 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         catch (Exception ex) when (Fail(ex) || SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(table, ex);
         }
     }
 
@@ -416,6 +424,10 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(table.Name, ex);
+        }
     }
 
     public Task<IReadOnlyList<object?>?> ReadRowAsync(SchemaTable table, SpoKeyValue key, CancellationToken cancellationToken)
@@ -450,6 +462,10 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(query.Table.Name, ex);
+        }
         catch (SqliteException ex) when (query.Grouping is not null && ex.SqliteErrorCode == 1 && ex.Message.Contains("integer overflow", StringComparison.OrdinalIgnoreCase))
         {
             // A grouped SUM fails on overflow in SQLite where LINQ's Sum throws OverflowException (G-01).
@@ -481,6 +497,11 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
             command.Dispose();
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            command.Dispose();
+            throw SpoValueException.ProviderValueOutOfRange(query.Table.Name, ex);
+        }
         return Rows(command, reader, columns, query.Table.Name, traced);
     }
 
@@ -489,7 +510,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         var count = 0;
         try
         {
-            while (reader.Read())
+            while (Next(reader, table))
             {
                 if (count++ == 0)
                     traced?.FirstRow();
@@ -523,7 +544,11 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
             {
                 throw; // never reached: the filter only reports and lets the exception pass
             }
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            catch (SqliteException ex) when (IsQueryOverflow(ex))
+            {
+                throw SpoValueException.ProviderValueOutOfRange(query.Table.Name, ex);
+            }
+            while (await NextAsync(reader, query.Table.Name, cancellationToken).ConfigureAwait(false))
             {
                 if (count++ == 0)
                     traced?.FirstRow();
@@ -538,6 +563,31 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
                 traced?.Finish(count);
             }
             await command.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    // A row of a stream is computed when it is read, so the range check of the arithmetic can fail in the middle of one (#557).
+    private static bool Next(SqliteDataReader reader, string table)
+    {
+        try
+        {
+            return reader.Read();
+        }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(table, ex);
+        }
+    }
+
+    private static async Task<bool> NextAsync(SqliteDataReader reader, string table, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(table, ex);
         }
     }
 
@@ -616,7 +666,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     {
         ArgumentNullException.ThrowIfNull(query);
         using var command = Command(CurrentInner, ActiveRenderer.Count(query));
-        return Convert.ToInt64(ExecuteValue(command), System.Globalization.CultureInfo.InvariantCulture);
+        return Convert.ToInt64(ExecuteValue(command, query.Table.Name), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public Task<long> CountAsync(SpoQuery query, CancellationToken cancellationToken)
@@ -642,7 +692,9 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
             object? result;
             if (reader.IsDBNull(0))
             {
-                result = null;
+                // A NULL over values that are there is a sum or average that is not a number (#557).
+                result = schema.StorageType == SpoStorageType.Double && aggregate is SpoAggregate.Sum or SpoAggregate.Average && reader.GetInt64(1) > 0
+                    ? double.NaN : null;
             }
             else if (schema.StorageType == SpoStorageType.Decimal && aggregate is SpoAggregate.Sum or SpoAggregate.Average)
             {
@@ -664,6 +716,10 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqliteException ex) when (IsQueryOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(query.Table.Name, ex);
+        }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 1 && ex.Message.Contains("integer overflow", StringComparison.OrdinalIgnoreCase))
         {
             // SQLite's integer SUM fails on overflow, where LINQ's Sum throws OverflowException (S-05b1).
@@ -681,14 +737,14 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var command = Command(CurrentInner, ActiveRenderer.Probe(probes));
-        return ValueTask.FromResult(Convert.ToInt32(ExecuteValue(command), System.Globalization.CultureInfo.InvariantCulture));
+        return ValueTask.FromResult(Convert.ToInt32(ExecuteValue(command, probes[0].Table.Name), System.Globalization.CultureInfo.InvariantCulture));
     }
 
     public bool Any(SpoQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
         using var command = Command(CurrentInner, ActiveRenderer.Exists(query));
-        return Convert.ToInt64(ExecuteValue(command), System.Globalization.CultureInfo.InvariantCulture) != 0;
+        return Convert.ToInt64(ExecuteValue(command, query.Table.Name), System.Globalization.CultureInfo.InvariantCulture) != 0;
     }
 
     public Task<bool> AnyAsync(SpoQuery query, CancellationToken cancellationToken)
@@ -788,10 +844,25 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         foreach (var statement in ActiveRenderer.Bulk(command))
         {
             using var sql = Command(((SqliteSpoTransaction)transaction).Inner, statement);
-            affected = ExecuteWrite(sql); // the main statement is the last one
+            try
+            {
+                affected = ExecuteWrite(sql, command.Table.Name); // the main statement is the last one
+            }
+            catch (SqliteException ex) when (IsIntegerOverflow(ex))
+            {
+                throw SpoValueException.ProviderValueOutOfRange(command.Table.Name, ex);
+            }
         }
         return affected;
     }
+
+    // What the range check of a set statement raises (SqliteDialect.CheckedBulkValue), or that of the arithmetic in its filter.
+    private static bool IsIntegerOverflow(SqliteException ex) =>
+        IsQueryOverflow(ex) || (ex.SqliteErrorCode == 1 && ex.Message.Contains("integer overflow", StringComparison.OrdinalIgnoreCase));
+
+    // What the range check of integer arithmetic in a query raises (SqliteDialect.CheckedValue, #557), and nothing else does.
+    private static bool IsQueryOverflow(SqliteException ex) =>
+        ex.SqliteErrorCode == 1 && ex.Message.Contains(Sql.SqliteDialect.OverflowMarker, StringComparison.Ordinal);
 
     public Task<int> ExecuteBulkAsync(ISpoTransaction transaction, Frelis.SPO.Core.Sql.BulkCommand command, CancellationToken cancellationToken)
     {
@@ -808,7 +879,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         for (var i = 0; i < statements.Count - 1; i++)
         {
             using var before = Command(((SqliteSpoTransaction)transaction).Inner, statements[i]);
-            ExecuteWrite(before);
+            ExecuteWrite(before, command.Table.Name);
         }
         using var sql = Command(((SqliteSpoTransaction)transaction).Inner, statements[^1]);
         var traced = Trace?.Start(sql);
@@ -833,6 +904,10 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         catch (Exception ex) when (Fail(ex) || SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (SqliteException ex) when (IsIntegerOverflow(ex))
+        {
+            throw SpoValueException.ProviderValueOutOfRange(command.Table.Name, ex);
         }
     }
 

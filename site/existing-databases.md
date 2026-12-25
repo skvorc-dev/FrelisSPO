@@ -524,6 +524,10 @@ public Customer? HistoricalCustomer
 }
 ```
 
+In company mode `ForeignKey = false` is allowed where the target class is shared. A
+reference from a company-owned class to a company-owned class is refused at activation (`SPO1647`): only the foreign key, which
+contains the company column, keeps a row and its target in one company.
+
 This reference still participates in query scoping and in the ObjectSpace delete guard. An existing row may keep an orphan key.
 Loading its optional reference yields null when the target is missing from its scope. The database no longer enforces that
 reference at write time when the adopted table lacks the constraint. Other stored references retain their own declarations.
@@ -589,9 +593,10 @@ contracts. A model-created schema uses the configured storage formats. `CreateOr
   SQL Server `datetimeoffset` is read as a UTC `DateTime` and written at offset zero. `datetime` uses its native
   approximately 3.33 ms precision. `smalldatetime` is unsupported.
 - SQLite ISO-8601 UTC text accepts `yyyy-MM-dd HH:mm:ss[.fffffff]` with a space or `T` and an optional final `Z`. The
-  stored class must actually be text. The configured UTC ticks form is also recognized. Unix time and REAL are unsupported.
+  stored class must actually be text. The forms can be mixed: the same moment is one group key and one distinct value. The configured UTC ticks form is also recognized. Unix time and REAL are unsupported.
 - SQLite checks the storage class of each adapted value. A scaled decimal uses the model's declared precision and scale,
-  with at most 18 digits. Text decimals use invariant text and cannot be compared or summed in SQL. On the server providers,
+  with at most 18 digits; to compare, sort or sum it in a query, also set `SpoDecimalFormat.ScaledInteger` in the model
+  ([decimals](querying.md)), otherwise the query is refused with `SPO1013`. Text decimals use invariant text and cannot be compared or summed in SQL. On the server providers,
   a declared decimal type must hold the model's precision and scale. PostgreSQL unconstrained `numeric` is used when
   the field declares no precision. Floating-point and money types are unsupported.
 

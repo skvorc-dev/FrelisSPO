@@ -12,3 +12,7 @@ BenchmarkDotNet.Artifacts/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Generated from the documentation pages when the site is published
+site/llms.txt
+site/llms-full.txt

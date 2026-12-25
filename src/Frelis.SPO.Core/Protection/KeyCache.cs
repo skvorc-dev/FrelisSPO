@@ -151,7 +151,7 @@ internal sealed class KeyCache(TimeProvider clock, TimeSpan timeToLive) : IDispo
     }
 
     /// <summary>The time since a timestamp of this cache (<see cref="Now"/>).</summary>
-    public TimeSpan Elapsed(long timestamp) => TimeSpan.FromTicks(Now() - timestamp);
+    public TimeSpan Elapsed(long timestamp) => Now() - timestamp is var ticks and >= 0 ? TimeSpan.FromTicks(ticks) : TimeSpan.MaxValue; // set back: unknown, so stale
 
     /// <summary>Zeroes and drops every key of a tenant, and forgets its version.</summary>
     public void Clear(Guid tenantId)

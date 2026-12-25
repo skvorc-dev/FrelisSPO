@@ -83,22 +83,34 @@ else:
 ')
     read -r simulator state <<<"$device"
     started=false
+    # A simulator command can hang on a hosted Mac. macOS has no timeout command; an alarm survives exec and ends the command.
+    simulate() { perl -e 'alarm shift; exec @ARGV or exit 127' "$1" xcrun simctl "${@:2}"; }
     cleanup_ios() {
-      xcrun simctl terminate "$simulator" "$package" >/dev/null 2>&1 || true
-      if [[ "$started" == true ]]; then xcrun simctl shutdown "$simulator" >/dev/null 2>&1 || true; fi
+      simulate 30 terminate "$simulator" "$package" >/dev/null 2>&1 || true
+      if [[ "$started" == true ]]; then simulate 60 shutdown "$simulator" >/dev/null 2>&1 || true; fi
+    }
+    start_ios() {
+      simulate 420 bootstatus "$simulator" -b || return 1
+      simulate 60 uninstall "$simulator" "$package" >/dev/null 2>&1 || true
+      simulate 180 install "$simulator" "$app" || return 1
+      container=$(simulate 60 get_app_container "$simulator" "$package" data) || return 1
+      result="$container/Documents/spo-platform-smoke-result.txt"
+      test ! -e "$result" || { echo "iOS SQLite: stale result in new installation" >&2; exit 1; }
+      simulate 120 launch "$simulator" "$package" || return 1
     }
     trap cleanup_ios EXIT
     if [[ "$state" == Shutdown ]]; then
-      xcrun simctl boot "$simulator"
+      simulate 120 boot "$simulator"
       started=true
     fi
-    xcrun simctl bootstatus "$simulator" -b
-    xcrun simctl uninstall "$simulator" "$package" >/dev/null 2>&1 || true
-    xcrun simctl install "$simulator" "$app"
-    container=$(xcrun simctl get_app_container "$simulator" "$package" data)
-    result="$container/Documents/spo-platform-smoke-result.txt"
-    test ! -e "$result" || { echo "iOS SQLite: stale result in new installation" >&2; exit 1; }
-    xcrun simctl launch "$simulator" "$package"
+    # One new start of the simulator when it did not get as far as running the app; the result of the app itself is never retried.
+    if ! start_ios; then
+      echo "iOS SQLite: the simulator did not start the app; restarting it once" >&2
+      simulate 60 shutdown "$simulator" || true
+      started=true
+      simulate 120 boot "$simulator"
+      start_ios || { echo "iOS SQLite: the simulator did not start the app twice" >&2; exit 1; }
+    fi
     for _ in {1..90}; do
       if [[ -f "$result" ]]; then
         cp "$result" "$WORK/ios-run.log"
@@ -109,7 +121,7 @@ else:
       fi
       sleep 1
     done
-    xcrun simctl spawn "$simulator" log show --last 2m --predicate 'process == "IosSmoke"' | tail -100 >&2 || true
+    simulate 120 spawn "$simulator" log show --last 2m --predicate 'process == "IosSmoke"' | tail -100 >&2 || true
     echo "iOS SQLite run timed out waiting for its checksum" >&2
     exit 1
     ;;

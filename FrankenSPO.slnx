@@ -29,6 +29,7 @@
     <Project Path="samples/MiddleTier/Client/SpoExample.MiddleTier.Client.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="scripts/fixtures/mcp-model/McpFixtures.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Unit/Frelis.SPO.Tests.Unit.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Templates/Frelis.SPO.Tests.Templates.csproj" />
     <Project Path="tests/Frelis.SPO.Tests.Benchmarks/Frelis.SPO.Tests.Benchmarks.csproj" />

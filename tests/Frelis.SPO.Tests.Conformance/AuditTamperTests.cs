@@ -206,6 +206,54 @@ public abstract class AuditTamperTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task VerifyDetectsEntriesWhoseNewestSealWasRemoved()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero));
+        var root = new byte[32];
+        for (var i = 0; i < root.Length; i++) root[i] = (byte)(i + 11);
+        var definition = new SpoModelBuilder()
+            .AddModule<AuditTamperTestModule>()
+            .UseTimeProvider(clock)
+            .UseAudit(SpoAuditLevel.Values, a => a.SealLag(TimeSpan.FromSeconds(30)).SealInterval(TimeSpan.FromDays(1)))
+            .Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+            }));
+
+        using var sys = factory.CreateSystemObjectSpace("removed-seal");
+        await SaveAndSealAsync();
+        await SaveAndSealAsync();
+        var before = await sys.Audit.VerifyAsync();
+        Assert.True(before.IsValid, string.Join("; ", before.Findings.Select(f => $"{f.Kind}:{f.Detail}")));
+
+        using (var rawConn = provider.HasConnectionSource ? provider.Open() : provider.Open(Db.ConnectionString))
+        {
+            using var tx = rawConn.BeginTransaction();
+            if (rawConn is IAuditLockConnection guard)
+                await guard.EnableAuditPurgeAsync(true, tx, CancellationToken.None);
+            ((IRawWriteConnection)rawConn).ExecuteRaw(tx, [new RawText($"DELETE FROM {((ISqlDialectProvider)provider).Dialect.QuoteTable(AuditTables.SealName)} WHERE seal_number = 2")]);
+            tx.Commit();
+        }
+
+        var after = await sys.Audit.VerifyAsync();
+        Assert.False(after.IsValid);
+        Assert.Contains(after.Findings, f => f.Kind == SpoAuditVerifyFindingKind.SequenceGap && f.EntryId is not null);
+
+        async Task SaveAndSealAsync()
+        {
+            sys.CreateObject<AuditTamperItem>().Name = "Item";
+            await sys.CommitChangesAsync();
+            await sys.Audit.SealAsync(ignoreLag: true);
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+    }
+
+    [ConformanceFact]
     public async Task VerifyDetectsReorderedAndInsertedEntries()
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 14, 0, 0, TimeSpan.Zero));

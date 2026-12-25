@@ -178,6 +178,19 @@
   <data name="RuleFieldUnknown" xml:space="preserve">
     <value>La clase '{0}' no tiene el campo '{1}' para una regla o una protección.</value>
   </data>
+  <data name="RuleViewUnknown" xml:space="preserve">
+    <value>El rol '{0}' concede '{1}' como vista, pero el modelo no tiene ninguna vista de esa clase.</value>
+  </data>
+  <data name="RuleViewUndeclared" xml:space="preserve">
+    <value>El rol '{0}' concede la vista existente '{1}', que no declara ninguna regla propia. Márquela con [SpoViewFilter] o [SpoViewUnrestricted] para concederla.</value>
+  </data>
+  <data name="RuleViewCriteriaUnused" xml:space="preserve">
+    <value>El rol '{0}' indica criterios para la vista '{1}', marcada con [SpoViewUnrestricted]: no se aplicarían.</value>
+  </data>
+  <data name="RuleViewRejected" xml:space="preserve">
+    <value>No se puede guardar así una regla sobre una vista (SPO1650): una vista solo se concede para lectura y no admite concesiones de miembro; una vista [SpoViewUnrestricted] solo la concede un rol definido en el código; una vista existente necesita [SpoViewFilter] para concederse mediante datos.</value>
+    <comment>Error codes: SPO1650</comment>
+  </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">
     <value>Un campo se elige como una propiedad simple de la clase, por ejemplo e =&gt; e.Salary.</value>
   </data>

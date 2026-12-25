@@ -163,13 +163,19 @@ public abstract class RemoteBarrierTests(ProviderFixture fixture) : ConformanceT
                 // Outcome is the one held, after it read no marker and before it writes its void one; the commit runs meanwhile. Outcome may also
                 // find the commit's marker at once and never reach the hold.
                 outcome = Ask();
-                var held = await Task.WhenAny(hold.Entered.Task, outcome).WaitAsync(TimeSpan.FromSeconds(30)) == hold.Entered.Task;
-                // On SQLite the held outcome owns the write lock of its void marker's transaction, so the commit waits for it: a bounded wait.
-                if (held && order == ReleaseOrder.OutcomeWhileHeld)
-                    commitEndedWhileOutcomeHeld = await Task.WhenAny(commit, Task.Delay(250)) == commit;
-                else if (held && order == ReleaseOrder.OutcomeThenRelease && delay > 0)
-                    await Task.Delay(delay);
-                hold.Release.Set();
+                var asked = outcome;
+                commitEndedWhileOutcomeHeld = await OnItsOwnThread(() =>
+                {
+                    var held = Task.WaitAny([hold.Entered.Task, asked], TimeSpan.FromSeconds(30)) == 0;
+                    var ended = false;
+                    // On SQLite the held outcome owns the write lock of its void marker's transaction, so the commit waits for it: a bounded wait.
+                    if (held && order == ReleaseOrder.OutcomeWhileHeld)
+                        ended = Task.WaitAny([commit], 250) == 0;
+                    else if (held && order == ReleaseOrder.OutcomeThenRelease && delay > 0)
+                        Thread.Sleep(delay);
+                    hold.Release.Set();
+                    return ended;
+                });
             }
             else
             {
@@ -179,8 +185,13 @@ public abstract class RemoteBarrierTests(ProviderFixture fixture) : ConformanceT
                     case ReleaseOrder.OutcomeWhileHeld:
                         outcome = Ask();
                         // Outcome answers, or waits on a lock the held commit holds; either way the commit goes on after a bounded wait.
-                        outcomeAnsweredWhileCommitHeld = await Task.WhenAny(outcome, Task.Delay(250)) == outcome;
-                        hold.Release.Set();
+                        var waiting = outcome;
+                        outcomeAnsweredWhileCommitHeld = await OnItsOwnThread(() =>
+                        {
+                            var answered = Task.WaitAny([waiting], 250) == 0;
+                            hold.Release.Set();
+                            return answered;
+                        });
                         break;
                     case ReleaseOrder.ReleaseThenOutcome:
                         hold.Release.Set();
@@ -188,9 +199,12 @@ public abstract class RemoteBarrierTests(ProviderFixture fixture) : ConformanceT
                         break;
                     default:
                         outcome = Ask();
-                        if (delay > 0)
-                            await Task.Delay(delay);
-                        hold.Release.Set();
+                        await OnItsOwnThread(() =>
+                        {
+                            Thread.Sleep(delay);
+                            hold.Release.Set();
+                            return true;
+                        });
                         break;
                 }
             }
@@ -220,6 +234,11 @@ public abstract class RemoteBarrierTests(ProviderFixture fixture) : ConformanceT
                 Assert.True(answer == SpoCommitOutcome.Voided, where);
         }
     }
+
+    // A held request can own SQLite's write lock while the other side waits for it, so the release has a thread of its own. A continuation of the
+    // test waits for a free thread of the test runner: on a busy machine that took longer than the lock wait (10 s), and the commit timed out.
+    private static Task<bool> OnItsOwnThread(Func<bool> releases) =>
+        Task.Factory.StartNew(releases, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>Holds the request that reaches the armed point, on the armed point's route, until the test releases it.</summary>
     private sealed class CommitBarrier

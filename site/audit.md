@@ -20,6 +20,14 @@ Configure the model-wide default with `UseAudit(level, configure)` and override 
 | `Security` | Everything in `Values`, plus `Denied` (write-gate / field-access refusals) and `LockTimeout` entries written on the same connection after rollback (never storing refused values). | Same as `Changes`. |
 | `Reads` | Everything in `Security`, plus `spo_audit_read` and `spo_audit_read_key` rows for queries, pages, cursor pages, projections, aggregates, get-by-key, streams, and raw SQL reads; local and remote association loads and refresh (since `0.1.0-alpha.7`). | Adds `spo_audit_read`, `spo_audit_read_key` (`frankenspo-audit-reads` stream). |
 
+At level `Values` a new row writes a value row only for a field that differs from its type's default: none for `null`, `false`, zero (also the zero member of an enum), an empty text or byte array, `Guid.Empty` and the first date or midnight. In the entry of the creation, `null` and an empty text therefore look the same. A `DateTimeOffset` is written as its UTC instant, so the log does not hold its offset.
+
+`Denied` and `LockTimeout` entries are written for a refused or timed-out save, bulk statement or row lock, also when the middle tier
+refuses the write for a remote client. They are written after the refused work was rolled back. **In a transaction your application opened
+itself** there is no moment after its rollback: the entry is written inside your transaction, so it stays only if you commit. Let Frelis SPO
+open the transaction (`ExecuteInTransaction`) where refused attempts should stay on record. If writing such an entry fails, for example
+because the connection is lost, the caller still gets the original refusal, and only the diagnostics name the missing entry.
+
 ## Company-owned changes
 
 Since `0.1.0-alpha.7`, a row's audit entries at `Changes` or higher use the company of the row in the save, also when the current company differs. The link's two keys and company come from the link write itself. Removing a link by hard-deleting or purging an endpoint writes `LinkRemoved` even if the other endpoint was never loaded. Hard deletes and cascades preserve each row's company before it goes. Bulk changes use the company returned by each changed row. System privacy restriction, lift, export, erasure and retention events for company-owned rows use the scoped row company as well. A save fails if a required company cannot be resolved.
@@ -51,6 +59,10 @@ Precedence: **`[SpoAuditExclude]` > `[SpoGdpr]` / `[SpoPrivacy]` > `[SpoAuditMas
 | `[SpoAuditExclude]` | Nothing (`null`) | `[excluded]` | — |
 | `byte[]` (unprotected) | Byte length + keyed HMAC-SHA256 | `[42 KB]` | Audit purpose key |
 | `byte[]` with `[SpoGdpr]` / `[SpoPrivacy]` | Byte length only | `[42 KB, gdpr]` | — |
+
+When a save moves a row to another person, a changed `[SpoGdpr]` value has two keys: the old value stays under the former person's key and
+the new one goes under the new person's key. Without a former person the old value is under the unattributed key. If the former person's key
+is already destroyed, the old value is not recorded and reads as `[erased]`.
 
 ### The identifier rule
 
@@ -95,7 +107,7 @@ Frelis SPO provides layered tamper evidence with clear boundaries (the database 
 3. **SQL Server guard trigger (`SPO1381`)**: An `AFTER UPDATE, DELETE` trigger on each audit table refuses the statement unless the session value `spo.audit_purge` equals the current transaction's id (the purge sets it and clears it afterwards, so a value left behind opens nothing), and permits only the one-time `seq` assignment on `spo_audit` with every other column unchanged. A refusal rolls the whole transaction back; through Frelis SPO's own writes it is a `SpoObjectSpaceException` with code `SPO1381`. The limits are those of PostgreSQL: the trigger does not protect against someone who owns the tables, `TRUNCATE TABLE` fires none, and the database role split is the protection. The trigger is created with the table; tables that exist already get none.
 4. **SHA-256 entry hashes (`entry_hash`)**: Computed on every entry and its value rows in canonical format version 1 when written.
 5. **Keyed HMAC-SHA256 seal chain (`spo_audit_seal`)**: A background sealer (or `systemSpace.Audit.Seal()`) assigns monotonic `seq` values to entries older than `SealLag` (must exceed `UseLockWait`, `SPO1380`) and appends chained HMAC seals keyed from the tenant's key chain. Without a tenant key provider, activation fails closed (`SPO1387`) unless you explicitly opt out with `UseAudit(..., a => a.NoSeals())`.
-6. **What remains possible**: Anyone holding **both** write access to the database **and** the sealing key (including unwrapped database-stored root keys) can forge a new chain. Protect root keys outside the database and publish or archive seal hashes externally if your threat model includes full database compromise.
+6. **What remains possible**: the seals prove what they cover, not that nothing was removed. Someone with write access to the database, past the guard, needs **no key** to remove the newest entries together with their seals, to remove the whole log, or to delete the seals so that the sealer seals a rewritten log again from the start. With the sealing key as well (including root keys stored unwrapped in the database), they can forge any chain. To notice this, regularly store the number and the hash of the newest seal outside the database and check that this seal is still there with the same hash. Protect root keys outside the database.
 
 ### Canonical entry hash format (version 1)
 
@@ -152,7 +164,7 @@ Remote client hooks that read before sending a commit make independent server re
   > **Known issue in `0.1.0-alpha.6`.** With change auditing enabled, the reader checked only the primary class of a many-to-many link audit entry. An authorized audit reader could see a related class and row key even when that class was read-restricted. Fixed in `0.1.0-alpha.7`.
 
 - **`space.Audit.ForObject(obj, includeAggregated)`**, **`space.Audit.Query()`**, **`space.Audit.ReadsOf<T>(key)`**: Read history newest-first with shown values.
-- **`space.Audit.Decrypt(entries)`**: Requires `SpoAuditPermission.Decrypt`; writes one `AuditDecrypt` entry per call; destroyed keys return `[erased]` (`IsErased = true`).
+- **`space.Audit.Decrypt(entries)`**: Requires `SpoAuditPermission.Decrypt`; writes one `AuditDecrypt` entry per call; destroyed keys return `[erased]` (`IsErased = true`). The old and the new value may belong to two people; then only the erased one reads `[erased]`, and `IsDecrypted` is true as well.
 - **`systemSpace.Audit.Purge(olderThanUtc)`**: System-only; removes only whole sealed ranges older than `olderThanUtc`, writes an `AuditPurge` entry and a purge seal in the same transaction, keeps its own entry, and preserves chain verifiability.
 - **`space.Audit.GetStateAt(obj, atUtc)`** and **`space.Audit.Revert(obj, transactionId, force)`** (first scope: scalar fields and reference keys of one object; children and link membership are later): `GetStateAt` refuses times before the last `LevelChanged` to `Values` (`SPO1388`) and returns `null` before `Create`; `Revert` applies an `Update` commit's old values through normal setters so the next commit runs hooks, write gates, and version checks and records `SpoAuditKind.Revert` (`SPO1389` for refusals; `force: true` overrides only later-change conflicts, never erased/excluded/hashed values).
 - **Custom entries**: `space.Audit.Write(code, message, about)` enqueues a `SpoAuditKind.Custom` entry committed atomically with `CommitChanges` (cleared on `Rollback`); `WriteNow`/`WriteAsync` writes immediately. Codes must be 1–128 ASCII letters, digits, `.`, or `-`; messages are stored readable and must not contain personal data.

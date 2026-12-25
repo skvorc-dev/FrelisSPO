@@ -13,6 +13,7 @@ await space.CommitChangesAsync(cancellationToken);
 
 - Ordinary readable values are copied. Byte arrays are copied to independent storage. A property marked `[SpoNotCloned]` keeps its new-object value.
 - An owned reference or collection produces new copies of its objects. An ordinary reference keeps its target. A many-to-many association copies its links to the existing targets.
+- With soft delete, what a collection hides is not copied: a soft-deleted owned child, and a many-to-many link to a soft-deleted target, which a later `Restore` does not add to the copy. An ordinary reference to a soft-deleted target is kept. An owned reference to a soft-deleted object refuses the call (`SPO1634`) and creates nothing (`SoftDeletedTargetTests`).
 - The usual new-object key policy applies. The source's key, version, audit stamps, sequential numbers, and tenant or company values are excluded. Tenant and company rules apply when the new objects are saved.
 - A `SpoFile` or `SpoImage` property gets its own file ID and an independent content copy. The next commit assigns that file to the clone.
 - A protected value is copied only if `new SpoCloneOptions { IncludeProtected = true }` is passed and the caller can read the field. Erased values are excluded.

@@ -100,7 +100,8 @@ public sealed class SpoCollection<T> : SpoCollection, IList<T>, IReadOnlyList<T>
                 return;
             links.OnLinkChanged(Owner, PropertyName, item, added: true);
             SpoItemJoined(item);
-            item.SpoFindCollectionCore(AssociationName)?.SpoItemJoined(Owner);
+            // The collection of a new item is made for it when it was not read yet: nothing would load the link later.
+            item.SpoJoinCollection(AssociationName, Owner);
             return;
         }
         // The reference setter does the rest: it links the owner, tracks the change and puts the item into this collection.

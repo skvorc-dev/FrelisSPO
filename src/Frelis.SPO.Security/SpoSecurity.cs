@@ -37,8 +37,9 @@ public static class SpoSecurity
             throw SpoSecurityException.NoSecurity();
         if (!realm.IsExternal && factory is null)
             throw SpoSecurityException.FactoryRequired();
-        var model = new RuleModel(definition.Entities);
+        var model = new RuleModel(definition.Entities, definition.Views);
         CodeRules.CheckAgainst(model, realm);
+        model.SetCodeViewGrants(realm.CodeRoles);
         model.SetCodeProtectedFields(realm.CodeProtectedFields);
         // The state (cache, what is known of versions and stamps) belongs to the realm and the factory: services made again for the same pair share it.
         SecurityRuntime? runtime = null;

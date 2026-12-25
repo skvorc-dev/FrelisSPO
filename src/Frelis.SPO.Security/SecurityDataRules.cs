@@ -8,7 +8,8 @@ namespace Frelis.SPO.Security;
 /// <summary>
 /// Who may change security data (card P1.F14.4, D-89): the check every security class runs in its server hook and its delete hook, before any type grant
 /// of the write gate of card P1.F14.7 is asked. A change needs an administrative role or the named operation <c>security.manage</c>; assigning or implying an
-/// administrative role (directly or through other roles), making a role administrative and granting <c>security.manage</c> need an administrative role.
+/// administrative role (directly or through other roles), making a role administrative, granting <c>security.manage</c> and assigning or implying a role
+/// that carries it (directly or through other roles) need an administrative role.
 /// </summary>
 /// <remarks>
 /// <para>A system ObjectSpace passes (onboarding, the seeder; audited as in step F10). A context the security service did not seal is refused: fail closed.
@@ -212,7 +213,7 @@ internal static class SecurityDataRules
     internal static bool IsCleanup(ISpoObjectSpace space, Frelis.SPO.Abstractions.Metadata.EntityMetadata type) =>
         Cleanups.TryGetValue(space, out var types) && types.Contains(type.Id.Value);
 
-    private static void MarkCleanup(ISpoObjectSpace space, SPOLiteObject row, Frelis.SPO.Abstractions.Metadata.EntityMetadata type)
+    internal static void MarkCleanup(ISpoObjectSpace space, SPOLiteObject row, Frelis.SPO.Abstractions.Metadata.EntityMetadata type)
     {
         MarkVerified(space, row);
         Cleanups.GetOrCreateValue(space).Add(type.Id.Value);
@@ -256,7 +257,8 @@ internal static class SecurityDataRules
         return new Facts(roles, edges, assigned, operations, targetUserRoles);
     }
 
-    internal static async ValueTask RequireAsync(ISpoObjectSpace space, SPOLiteObject? target, Guid company, bool async, CancellationToken cancellationToken)
+    internal static async ValueTask RequireAsync(ISpoObjectSpace space, SPOLiteObject? target, Guid company, bool async, CancellationToken cancellationToken,
+        bool assigns = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var context = space.Context;
@@ -264,7 +266,7 @@ internal static class SecurityDataRules
             return;
 
         var facts = async ? await LoadAsync(space, context, target, cancellationToken).ConfigureAwait(false) : Load(space, context, target);
-        var verdict = Decide(space, context, target, isDeleting: false, facts, company);
+        var verdict = Decide(space, context, target, isDeleting: false, facts, company, assigns);
         if (verdict == Verdict.NeedsManage)
             throw SpoSecurityException.ManagementDenied();
         if (verdict == Verdict.NeedsAdministrator)
@@ -280,18 +282,24 @@ internal static class SecurityDataRules
         SpoUserRole assignment => OriginalKey(space, assignment, nameof(SpoUserRole.UserId)),
         SpoUserCompany link when space.IsNewObject(link) => link.UserId,
         SpoUserCompany link => OriginalKey(space, link, nameof(SpoUserCompany.UserId)),
+        SpoPasskey passkey => OriginalKey(space, passkey, nameof(SpoPasskey.UserId)),
+        SpoLoginState factor => OriginalKey(space, factor, nameof(SpoLoginState.UserId)),
+        SpoRecoveryCode code => OriginalKey(space, code, nameof(SpoRecoveryCode.UserId)),
         _ => Guid.Empty,
     };
 
     private static Verdict Decide(ISpoObjectSpace space, ISpoExecutionContext context, SPOLiteObject? target, bool isDeleting, Facts facts,
-        Guid? specifiedCompany = null)
+        Guid? specifiedCompany = null, bool assigns = false)
     {
         var companies = specifiedCompany is { } companyId ? [companyId] : TargetCompanies(space, target);
         if (!MayManage(context, companies, facts, out var anyMissingAdmin))
             return Verdict.NeedsManage;
         if (!anyMissingAdmin)
             return Verdict.Allowed;
-        return target is not null && NeedsAdministrator(space, target, isDeleting, facts) ? Verdict.NeedsAdministrator : Verdict.Allowed;
+        // assigns: the target is a role that is being given to a user or taken away, not changed.
+        return target is not null && (NeedsAdministrator(space, target, isDeleting, facts)
+            || (assigns && target is SpoRole assigned && CarriesManage(space, facts, assigned.Id)))
+            ? Verdict.NeedsAdministrator : Verdict.Allowed;
     }
 
     private static bool MayManage(ISpoExecutionContext context, Guid[] companies, Facts facts, out bool anyMissingAdmin)
@@ -353,6 +361,9 @@ internal static class SecurityDataRules
                 return AnyReachesAdministrative(space, facts,
                     assignment.Role?.Id ?? assignment.RoleId,
                     !isNew ? OriginalKey(space, assignment, nameof(SpoUserRole.RoleId)) : Guid.Empty)
+                    || CarriesManage(space, facts,
+                        assignment.Role?.Id ?? assignment.RoleId,
+                        !isNew ? OriginalKey(space, assignment, nameof(SpoUserRole.RoleId)) : Guid.Empty)
                     || UserReachesAdministrative(space, TargetUser(space, assignment), facts);
             case SpoUserCompany link:
                 return UserReachesAdministrative(space, TargetUser(space, link), facts);
@@ -361,11 +372,14 @@ internal static class SecurityDataRules
                     edge.Role?.Id ?? edge.RoleId,
                     !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.RoleId)) : Guid.Empty,
                     edge.ImpliedRole?.Id ?? edge.ImpliedRoleId,
-                    !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.ImpliedRoleId)) : Guid.Empty);
+                    !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.ImpliedRoleId)) : Guid.Empty)
+                    || CarriesManage(space, facts,
+                        edge.ImpliedRole?.Id ?? edge.ImpliedRoleId,
+                        !isNew ? OriginalKey(space, edge, nameof(SpoRoleImplies.ImpliedRoleId)) : Guid.Empty);
             case SpoUser user:
                 return !isNew && UserReachesAdministrative(space, user.Id, facts);
-            case SpoUserLogin login:
-                return UserReachesAdministrative(space, TargetUser(space, login), facts);
+            case SpoUserLogin or SpoPasskey or SpoLoginState or SpoRecoveryCode:
+                return UserReachesAdministrative(space, TargetUser(space, target), facts);
             case SpoSecuritySettings:
                 return true;
             case SpoProtectedField:
@@ -401,6 +415,19 @@ internal static class SecurityDataRules
     {
         foreach (var id in roleIds)
             if (id != Guid.Empty && ReachesAdministrative(space, id, facts))
+                return true;
+        return false;
+    }
+
+    // Whether one of the roles holds security.manage itself or through the roles it implies.
+    private static bool CarriesManage(ISpoObjectSpace space, Facts facts, params ReadOnlySpan<Guid> roleIds)
+    {
+        var managers = facts.Operations.Where(o => OperationNames.IsManage(o.Operation)).Select(o => o.RoleId).ToHashSet();
+        if (managers.Count == 0)
+            return false;
+        var graph = RoleGraph.Union(facts.Edges, space);
+        foreach (var id in roleIds)
+            if (id != Guid.Empty && graph.Closure([id]).Overlaps(managers))
                 return true;
         return false;
     }

@@ -27,6 +27,7 @@ public static class RemoteKnownFailures
         // Whole suites: every test of the suite calls a member a remote ObjectSpace refuses (or, for SpoFilterSqlTests, the local filter seam); a
         // suite where some tests do not is listed per test below (card P1.F26.24b).
         ["BlockOutcomeTests.*"] = "SPO1216: ExecuteInTransaction",
+        ["BulkSetTargetTests.*"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["BulkGuardTests.*"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
         ["ChunkedStreamingTests.*"] = "SPO1216: chunked streaming (AsEnumerable and AsAsyncEnumerable with a chunk size)",
         ["DistinctTests.*"] = "SPO1216: Distinct (one test also ToSqlString)",
@@ -42,6 +43,9 @@ public static class RemoteKnownFailures
         ["ServerCollectionBehaviorTests.*"] = "SPO1216: CreateServerCollection (not sent yet)",
         ["ServerCollectionTests.*"] = "SPO1216: CreateServerCollection (not sent yet)",
         ["SpoFilterSqlTests.*"] = "remote design: the suite queries through a SQL predicate it renders itself with the local FilterRenderer seam (an internal query root), which no remote query carries: a client sends the filter tree and the server renders it (D-164 (1), docs/architecture/remote-access.md, the sections \"One server pipeline, fail closed\" and \"The middle-tier protocol\"); such a root is SPO1013 on the client, behind the streaming AsEnumerable (SPO1216). Where(SpoFilter) over the wire runs in SpoFilterQueryTests.WhereWithAFilterSelectsTheRowsOfTheLambdaInEveryForm, NullRuleTests and CollectionConditionTests",
+        ["ValueRoundTripTests.ExecuteUpdateStoresTheValueUnchangedOrRefusesIt"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
+        ["ValueRoundTripTests.AStreamGivesTheStoredValue"] = "SPO1216: AsEnumerable and AsAsyncEnumerable (streaming)",
+        ["ValueRoundTripTests.AGroupKeyIsTheStoredValue"] = "SPO1216: GroupBy",
         ["StreamingTests.*"] = "SPO1216: AsEnumerable and AsAsyncEnumerable (streaming)",
         ["TransactionBlockRuleTests.*"] = "SPO1216: ExecuteInTransaction (in the server row of ABlockFromAHookOfACommitIsRefused the block is opened from OnSavingServer, which runs on the server's copy)",
 
@@ -66,6 +70,29 @@ public static class RemoteKnownFailures
         // Card P1.F26.23: tests whose queries now run remotely, left with one call a remote ObjectSpace refuses by design.
         ["HierarchyWiringTests.OwnTablesOfACompanyOwnedHierarchyHoldTheCompanyAndACompanySeesOnlyItsObjects"] = "SPO1216: ExecuteUpdate (bulk statements; the reads of the test run remotely)",
         ["ValueTypeQueryTests.GroupingByAMemberGroupsByItsColumn"] = "SPO1216: GroupBy",
+
+        // Integer overflow in queries (#557): the filters, selections and terminals of the suite run remotely; these calls do not.
+        ["QueryOverflowTests.ABulkStatementChangesNoRowWhenItsFilterLeaves64Bits"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
+        ["QueryOverflowTests.AStreamFailsInTheMiddle"] = "SPO1216: AsEnumerable and AsAsyncEnumerable (streaming)",
+        ["QueryOverflowTests.AGroupKeyFailsTheSame"] = "SPO1216: GroupBy",
+        ["QueryOverflowTests.AnOrderFailsTheSame"] = "SPO1013 (client): OrderBy over a calculation",
+        ["QueryResultParityTests.IntegerComparisonsAndArithmetic"] = "SPO1013 (client): OrderBy over a calculation, and GroupBy for the refused group key",
+        ["QueryResultParityTests.DoubleComparisonsAndArithmetic"] = "remote design: a condition with an infinity constant is not carried over the wire; the other rows run",
+        ["QueryResultParityTests.ScaledDecimalComparisonsAndArithmetic"] = "remote design: the server refuses decimal arithmetic in a condition (SPO1013), and OrderBy over a calculation is refused on the client",
+        ["QueryResultParityTests.TextComparisonsAndFunctions"] = "remote design: SPO1220, Contains and EndsWith with an empty term are shorter than MinSearchTermLength (D-173); the other rows run",
+        ["QueryResultParityTests.GuidBoolAndEnumComparisons"] = "remote design: an order comparison of a Guid and an enum value that matches no member are refused on the client (SPO1013); the other rows run",
+        ["QueryResultParityTests.ListsWithContains"] = "remote design: Contains over an empty list (SPO1200) and over lists of types other than int and string (SPO1013) are refused; the other rows run",
+        ["QueryResultParityTests.CoalesceAndConditionalsInAliases"] = "remote design: a remote condition or order does not take an alias (SPO1013, SPO1200)",
+        ["QueryResultParityTests.AggregatesAndSingleResults"] = "remote design: an aggregate over an alias is refused (SPO1013); the other rows run",
+        ["QueryResultParityTests.GroupsAndDistinct"] = "SPO1216: GroupBy",
+        ["QueryResultParityTests.TextStorageFormats"] = "remote design: an order comparison of an enum stored by name is refused (SPO1013)",
+        ["QueryResultParityTests.DefaultStorageFormats"] = "SPO1216: GroupBy",
+        ["QueryResultParityTests.TextWithANulCharacterComparesWhole"] = "SPO1216: GroupBy",
+        ["QueryResultParityTests.ABulkStatementWithATextFunctionChangesOnlyTheRowsItMatches"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
+        ["QueryResultParityTests.ABulkStatementWithDecimalArithmeticChangesOnlyTheRowsItMatches"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
+        ["QueryResultParityTests.ADoubleCalculationThatIsNotANumberNeverMatchesANull"] = "SPO1216: GroupBy",
+        ["QueryResultParityTests.TheSumAndAverageOfBothInfinitiesAreNaN"] = "SPO1216: GroupBy",
+        ["QueryResultParityTests.ANaNOrAnInfinityThatCannotBeCarriedIsATypedError"] = "SPO1216: ExecuteUpdate and ExecuteDelete (bulk statements)",
 
         // Card P1.F26.12b: the injection suites over the wire. The wire form of what a suite reaches only through a local seam runs in RemoteHostileTests.
         ["DynamicFilterInjectionTests.AHostileValueFindsOnlyItsOwnRowInEveryInputForm"] = "remote design: the suite queries through a SQL predicate it renders itself with the local FilterRenderer seam (an internal query root), which no remote query carries: a client sends the filter tree and the server renders it (D-164 (1), docs/architecture/remote-access.md, the sections \"One server pipeline, fail closed\" and \"The middle-tier protocol\"); such a root is SPO1013 on the client, behind the streaming AsEnumerable (SPO1216). The wire filter with the same payloads runs in RemoteHostileTests",

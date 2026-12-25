@@ -139,6 +139,9 @@ internal sealed partial class SpoObjectSpace
 
         /// <summary>The security-relevant types the bulk calls of this layer changed: the sinks hear of them when the block's transaction commits, and of none of them when it does not.</summary>
         public List<EntityMetadata>? SecurityTypes { get; set; }
+
+        /// <summary>The former locators of the files the commits of this layer moved to another person.</summary>
+        public List<Guid>? MovedLocators { get; set; }
     }
 
     private sealed class TransactionScope(int attempt, SpoIsolationLevel? isolation) : ISpoTransactionScope
@@ -319,7 +322,7 @@ internal sealed partial class SpoObjectSpace
             failed = false;
             ClearAuditTexts(); // card P1.F26.47: the block's commit is the one its values were for
             // The keys the block made are real now: other ObjectSpaces of the layer may use them from the cache (card P1.F16.4).
-            if (running.Keys is { } madeKeys && model.TenantKeys is { } keyChain)
+            if (running.Keys is { } madeKeys && TenantKeyChain is { } keyChain)
                 madeKeys.Publish(keyChain);
             // The block is committed: what it wrote is accepted.
             removedContent = running.RemovedContent;
@@ -433,7 +436,7 @@ internal sealed partial class SpoObjectSpace
         try
         {
             if (removedContent is not null)
-                await DeleteContentRemovedByBlockAsync(async, removedContent);
+                await DeleteContentRemovedByBlockAsync(async, KeepForApplication(removedContent));
             await RunAfterCommitHooksAsync(async, accepted, links, BuildResult(accepted, links, false), earlier: earlier, bulkSecurityTypes: securityTypes);
         }
         finally
@@ -713,6 +716,8 @@ internal sealed partial class SpoObjectSpace
     {
         if (layer.DatabaseReads is { } read)
             RestoreDatabaseReads(read, ref restoredReads);
+        foreach (var locator in layer.MovedLocators ?? [])
+            fileWork?.MovedLocators?.Remove(locator); // the rows name the former content again
         List<Tracked>? inserted = null;
         for (var i = layer.Order.Count - 1; i >= 0; i--)
         {
@@ -799,6 +804,8 @@ internal sealed partial class SpoObjectSpace
             foreach (var type in security)
                 if (!(outer.SecurityTypes ??= []).Contains(type))
                     outer.SecurityTypes.Add(type);
+        if (inner.MovedLocators is { } locators)
+            (outer.MovedLocators ??= []).AddRange(locators);
     }
 
     // The block committed: its rows stand. An inserted object is a saved one, a deleted object leaves the ObjectSpace, and what a

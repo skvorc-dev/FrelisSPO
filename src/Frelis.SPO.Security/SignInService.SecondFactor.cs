@@ -88,7 +88,7 @@ internal sealed partial class SignInService
         }).ConfigureAwait(false);
         return await AtKeyBoundaryAsync(() => CommittedAsync(space, async _ =>
         {
-            var user = await RequireUnlockedAsync(space, userId, stamp, ct).ConfigureAwait(false);
+            var user = await RequireUnlockedAsync(space, userId, stamp, ct, checksNoCode: true).ConfigureAwait(false);
             var codes = await secondFactors.ApplyRegenerationAsync(space, user, plan, ct).ConfigureAwait(false);
             SecurityVersions.TouchUser(space, user);
             await CommitRequiredAsync(space, ct).ConfigureAwait(false);
@@ -177,13 +177,15 @@ internal sealed partial class SignInService
         return (user, stamp);
     }
 
-    private async Task<SpoUser> RequireUnlockedAsync(ISpoObjectSpace space, Guid userId, Guid stamp, CancellationToken ct)
+    // A temporary password lock stops the steps of a sign-in and those that check a code; checksNoCode is for what a signed-in session does
+    // beside them, which only an administrator's lock stops.
+    private async Task<SpoUser> RequireUnlockedAsync(ISpoObjectSpace space, Guid userId, Guid stamp, CancellationToken ct, bool checksNoCode = false)
     {
         var user = await LockUserAsync(space, userId, ct).ConfigureAwait(false);
         if (!Usable(user, stamp))
             throw SpoSecurityException.ContextDenied();
         var state = await StateOfAsync(space, userId, ct).ConfigureAwait(false);
-        if (IsLocked(user!, state, Now()))
+        if (user!.IsLocked == true || (!checksNoCode && IsTemporarilyLocked(state, Now())))
             throw SpoSecurityException.ContextDenied();
         return user!;
     }

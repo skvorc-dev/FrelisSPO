@@ -80,6 +80,10 @@ internal sealed partial class SqlServerSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, bound.Table.Name) is { } error)
+        {
+            throw error;
+        }
         return result;
     }
 
@@ -121,6 +125,10 @@ internal sealed partial class SqlServerSpoConnection : ISpoRowConnection
         {
             throw; // never reached: the filter only reports and lets the exception pass
         }
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
+        {
+            throw error;
+        }
     }
 
     public async ValueTask QueryProjectionAsync(bool async, SpoQuery query, SchemaColumn?[] columns, int[] ordinals, Action<ISpoRowReader> onRow, CancellationToken cancellationToken)
@@ -159,6 +167,10 @@ internal sealed partial class SqlServerSpoConnection : ISpoRowConnection
         catch (Exception ex) when (SpoTraceCommand.Failed(traced, ex))
         {
             throw; // never reached: the filter only reports and lets the exception pass
+        }
+        catch (SqlException ex) when (SqlServerErrorMap.QueryError(ex, command.CommandText, query.Table.Name) is { } error)
+        {
+            throw error;
         }
     }
 

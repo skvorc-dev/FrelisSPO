@@ -11,7 +11,9 @@
     "resource": [
       {
         "files": [
-          "assets/**"
+          "assets/**",
+          "llms.txt",
+          "llms-full.txt"
         ],
         "src": "site"
       }

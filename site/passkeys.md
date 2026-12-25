@@ -35,7 +35,8 @@ credentials for that user. The password already proves the knowledge factor, so 
 `PublicKeyCredential.parseRequestOptionsFromJSON` and call `navigator.credentials.get`. Submit the
 credential JSON and pending handle to `CompletePasskeySignInAsync` in the same tenant.
 
-Temporary password lockout, administrator locks and account deactivation also block passkey sign-in. A verified discoverable assertion honors the user's required password change before a context is issued. Two zero signature counters are valid
+Administrator locks and account deactivation block passkey sign-in. The temporary lockout after failed passwords does not; it only
+stops a passkey used as the second step of a password sign-in. `ISpoUserService.RemovePasskeysAsync` removes a user's passkeys. A verified discoverable assertion honors the user's required password change before a context is issued. Two zero signature counters are valid
 for a synced credential. If either counter is nonzero, the signature must advance the stored count.
 
 ## Challenge handling
@@ -49,5 +50,5 @@ The security audit records `PasskeyRegistered` and `PasskeyCloneSuspected` when 
 registration also verifies in that transaction that the credential, the rotated stamp and any password removal were stored, and
 fails with `SPO1299` if a host `Committing` handler excluded one. `PasskeyCloneSuspected` and the `LockedOut` event of a rejected
 assertion are best effort: they are written after the attempt committed, and a failed write never replaces the result.
-It omits raw WebAuthn responses and continuations. The `spo.security` migration owns the credential and
-challenge schema.
+It omits raw WebAuthn responses and continuations. An older database gets the credential and
+challenge tables with [the security table upgrade](user-administration.md#upgrade-a-database-from-010-alpha5).

@@ -83,6 +83,19 @@ public sealed class WireContractTests
         Assert.Equal(value, decoded);
     }
 
+    // A server answers with what the database holds; another program may have stored a lone surrogate (SQL Server keeps one).
+    [Theory]
+    [InlineData("a\ud800b")]
+    [InlineData("\udc00\"\\\n\u0001\ud83d\ude00")]
+    public void AStoredTextThatIsNotUnicodeArrivesUnchanged(string value)
+    {
+        var row = new SpoRemoteRow { Key = SpoWireValue.From(42), Fields = [new SpoWireField(3, SpoWireValue.From(value))] };
+
+        var back = RoundTrip(row, SpoWireJsonContext.Default.SpoRemoteRow);
+
+        Assert.Equal(value, Assert.Single(back.Fields).Value.ToClr(Property(3, typeof(string), isNullable: false)));
+    }
+
     [Fact]
     public void AbsentFieldIsDistinctFromNull()
     {

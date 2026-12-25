@@ -19,6 +19,7 @@ internal static class SqlServerValueConverter
     /// <summary>The value to give the driver. <paramref name="textLength"/> is the column's declared text length, or 0.</summary>
     public static object ToStored(SchemaColumn column, object? value, string table, int textLength = 0)
     {
+        UnicodeText.Refuse(value, table, column.Name);
         if (column.ExistingStorage is { } storage)
             return value is null ? DBNull.Value : SqlServerParameters.CheckedExisting(ExistingColumnValues.Write(value, column, storage, table), table, column, textLength);
         if (value is null)
@@ -36,7 +37,9 @@ internal static class SqlServerValueConverter
             SpoStorageType.Int32 => (int)value,
             SpoStorageType.Int64 => (long)value,
             SpoStorageType.Decimal => DecimalToStored(column, (decimal)value, table),
-            SpoStorageType.Double => (double)value,
+            SpoStorageType.Double => (double)value is var number && !double.IsFinite(number)
+                ? throw SpoValueException.NumberNotStorable(table, column.Name)
+                : number,
             SpoStorageType.String => SqlServerParameters.Checked((string)value, table, column, textLength),
             SpoStorageType.Guid => SqlServerGuids.ToStored((Guid)value),
             SpoStorageType.DateTime => (DateTime)value is { Kind: DateTimeKind.Utc } utc
@@ -101,7 +104,7 @@ internal static class SqlServerValueConverter
         foreach (var member in column.EnumMembers ?? [])
         {
             if (string.Equals(member.Name, stored, StringComparison.Ordinal))
-                return column.StorageType == SpoStorageType.Int32 ? checked((int)member.Value) : member.Value;
+                return column.StorageType == SpoStorageType.Int32 ? (object)checked((int)member.Value) : member.Value; // cast: a bare ternary would widen to long
         }
         throw SpoValueException.EnumValueUnknown(table, column.Name);
     }

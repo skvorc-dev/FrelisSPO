@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "Meziantou.Analyzer": {
+        "type": "Direct",
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+      },
+      "Roslynator.Analyzers": {
+        "type": "Direct",
+        "requested": "[5.1.0, )",
+        "resolved": "5.1.0",
+        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
+      },
+      "frelis.spo.abstractions": {
+        "type": "Project"
+      },
+      "frelis.spo.core": {
+        "type": "Project",
+        "dependencies": {
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+        }
+      },
+      "spoexample.module": {
+        "type": "Project",
+        "dependencies": {
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+        }
+      }
+    }
+  }
+}
