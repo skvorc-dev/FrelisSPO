@@ -15,8 +15,13 @@ internal static class FilterValues
         }
         : value;
 
-    /// <summary>The field types a set membership takes: the key types, whose equality is the same in SQL and in memory.</summary>
-    public static bool IsKeyType(Type type) => type == typeof(Guid) || type == typeof(string) || type == typeof(int) || type == typeof(long);
+    /// <summary>
+    /// The field types a set membership takes: those a single comparison takes, except <c>byte[]</c> (no list of binary keys on any
+    /// provider). A type is checked against its stored form when the filter is rendered.
+    /// </summary>
+    public static bool IsListType(Type type) => type.IsEnum || type == typeof(Guid) || type == typeof(string) || type == typeof(int) || type == typeof(long)
+        || type == typeof(bool) || type == typeof(decimal) || type == typeof(double) || type == typeof(DateOnly) || type == typeof(TimeOnly)
+        || type == typeof(DateTime) || type == typeof(DateTimeOffset);
 
     /// <summary>A constant set without duplicates in a fixed order (strings ordinal), so equal sets give equal filters and the same SQL.</summary>
     public static SpoFilterLiteralSet Set(IEnumerable<object> values) =>

@@ -285,7 +285,7 @@ public abstract class ObjectSpaceModelTests(ProviderFixture fixture) : Conforman
                     else
                         ResetChild();
                     break;
-                case SmoOp.BeginChild when _child is null:
+                case SmoOp.BeginChild when _child is null && !Dangling(_main):
                     _childSpace = _space.CreateNestedObjectSpace();
                     _hiddenOwners = [.. _main.Objects.Values.Where(static o => o.Deleted).Select(static o => o.Id)];
                     ResetChild();
@@ -378,14 +378,15 @@ public abstract class ObjectSpaceModelTests(ProviderFixture fixture) : Conforman
             target.Set("Owner", owner);
         }
 
-        // A new object that is deleted leaves at once. The documents do not say what happens to what still refers to it or is linked to it,
-        // or to a pending link of an object that is deleted, or to a new or moved-in line of a deleted owner: such a delete is not made.
+        // A new object that is deleted leaves at once. What still refers to it keeps the reference, and the commit refuses that (outside a
+        // child; in a child the parent's side of it is not modelled). The documents do not say what happens to a link of it, to a pending
+        // link of an object that is deleted, or to a new or moved-in line of a deleted owner: such a delete is not made.
         private bool MayDelete(SmoObject target)
         {
             var referring = Session.Objects.Values.Where(o => o.Values.TryGetValue("Owner", out var r) && r is Guid id && id == target.Id);
             bool Links((Guid Owner, Guid Tag) l) => l.Owner == target.Id || l.Tag == target.Id;
             if (target.IsNew || target.ParentNew)
-                return !referring.Any() && !Session.Added.Concat(Session.Links).Any(Links);
+                return (_child is null ? !referring.Any(static o => o.Kind == SmoKind.Line) : !referring.Any()) && !Session.Added.Concat(Session.Links).Any(Links);
             return !Session.Added.Any(Links)
                 && !referring.Any(static o => o.Kind == SmoKind.Line && (o.IsNew || o.ParentNew || o.Original.ContainsKey("Owner")));
         }
@@ -397,6 +398,10 @@ public abstract class ObjectSpaceModelTests(ProviderFixture fixture) : Conforman
             else
                 target.Deleted = true;
         }
+
+        // A reference to a new object that was deleted again: no row holds it and none will.
+        private bool Dangling(SmoSession session) =>
+            session.Objects.Values.Any(o => o.Values.GetValueOrDefault("Owner") is Guid id && !session.Objects.ContainsKey(id) && !_rows.ContainsKey(id));
 
         private void Rollback()
         {
@@ -575,13 +580,23 @@ public abstract class ObjectSpaceModelTests(ProviderFixture fixture) : Conforman
             {
                 outcome = "unique";
             }
+            catch (SpoReferencedObjectException)
+            {
+                outcome = "referenced";
+            }
             var allowed = new List<string>();
-            if (pending && conflict)
-                allowed.Add("conflict");
-            if (pending && (duplicate || transient))
-                allowed.Add("unique");
-            if (!pending || (!conflict && !duplicate))
-                allowed.Add("success");
+            // Refused before any statement, so nothing else can be found first.
+            if (Dangling(session))
+                allowed.Add("referenced");
+            else
+            {
+                if (pending && conflict)
+                    allowed.Add("conflict");
+                if (pending && (duplicate || transient))
+                    allowed.Add("unique");
+                if (!pending || (!conflict && !duplicate))
+                    allowed.Add("success");
+            }
             if (!allowed.Contains(outcome))
                 throw new Mismatch("commit outcome", $"CommitChanges: expected {string.Join(" or ", allowed)}, actual {outcome}");
             if (outcome != "success")

@@ -222,6 +222,11 @@ public sealed class PathCheckTests
             { "nested array value", """{"field":"Title","op":"in","value":[["a"]]}""", Malformed },
             { "object value", """{"field":"Title","op":"eq","value":{"a":1}}""", Malformed },
             { "empty in", """{"field":"Title","op":"in","value":[]}""", Malformed },
+            // #557: lists of the other types, with the same limits
+            { "decimal in", """{"field":"Total","op":"in","value":["1.5","2",null]}""", Ok },
+            { "time in", """{"field":"Created","op":"in","value":["2026-01-01T00:00:00Z"]}""", Ok },
+            { "hostile decimal in a list", """{"field":"Total","op":"in","value":["1; DROP TABLE x; --"]}""", Malformed },
+            { "hostile time in a list", """{"field":"Created","op":"in","value":["2026-01-01' OR '1'='1"]}""", Malformed },
             // card P1.F26.19: a literal past MaxFilterLiteralLength (1024 by default) is the limit error
             { "absurd literal", "{\"field\":\"Title\",\"op\":\"eq\",\"value\":\"" + new string('x', 2000) + "\"}", Limit },
             { "absurd number", "{\"field\":\"Total\",\"op\":\"eq\",\"value\":1" + new string('0', 2000) + "}", Limit },
@@ -294,6 +299,9 @@ public sealed class PathCheckTests
         Assert.Equal(Limit, Run(Read(Order, F("{\"field\":\"Title\",\"op\":\"in\",\"value\":" + list + "}"))));
         var edge = "[" + string.Join(',', Enumerable.Range(0, 1000).Select(i => "\"v" + i + "\"")) + "]";
         Assert.Equal(Ok, Run(Read(Order, F("{\"field\":\"Title\",\"op\":\"in\",\"value\":" + edge + "}"))));
+
+        var times = "[" + string.Join(',', Enumerable.Range(0, 1001).Select(i => "\"" + new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(i).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture) + "\"")) + "]";
+        Assert.Equal(Limit, Run(Read(Order, F("{\"field\":\"Created\",\"op\":\"in\",\"value\":" + times + "}"))));
 
         static string Nest(int levels) => levels == 1 ? """{"constant":true}""" : "{\"logic\":\"not\",\"filters\":[" + Nest(levels - 1) + "]}";
         Assert.Equal(Ok, Run(Read(Order, F(Nest(16)))));

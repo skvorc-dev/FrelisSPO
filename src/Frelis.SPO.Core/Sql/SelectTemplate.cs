@@ -213,6 +213,9 @@ internal sealed class SelectTemplate
 
     // ---- describing the filter (once, at the first rendering) ----
 
+    /// <summary>What a comparison's own value adds to the SQL text: 0 for a parameter, else which of the two fixed values it is.</summary>
+    internal static int FixedCode(SpoComparisonPredicate comparison) => !comparison.IsFixed ? 0 : comparison.Value is true ? 2 : 1;
+
     private static bool Describe(SpoPredicate? predicate, SchemaTable table, ISqlDialect dialect, List<Op> ops, IReadOnlyList<SpoReferenceJoin>? references = null)
     {
         switch (predicate)
@@ -235,7 +238,7 @@ internal sealed class SelectTemplate
                 ops.Add(new Op(Kind.NullCheck, n.Column, schema, n.IsNull ? 1 : 0, 0));
                 return true;
             case SpoComparisonPredicate c when Find(table, references, c.Column) is { } schema:
-                ops.Add(new Op(Kind.Comparison, c.Column, schema, (int)c.Operator, 0));
+                ops.Add(new Op(Kind.Comparison, c.Column, schema, (int)c.Operator, FixedCode(c)));
                 return true;
             case SpoKeysetComparisonPredicate k when Find(table, references, k.Column) is { } schema:
                 ops.Add(new Op(Kind.KeysetComparison, k.Column, schema, (int)k.Operator, 0, [k.Collation ?? string.Empty]));
@@ -327,9 +330,13 @@ internal sealed class SelectTemplate
                 cursor.At++;
                 return true;
             case SpoComparisonPredicate c:
-                if (op.Kind != Kind.Comparison || op.A != (int)c.Operator || !string.Equals(op.Column, c.Column, StringComparison.Ordinal) || cursor.Count >= cursor.Args.Length)
+                if (op.Kind != Kind.Comparison || op.A != (int)c.Operator || op.B != FixedCode(c) || !string.Equals(op.Column, c.Column, StringComparison.Ordinal))
                     return false;
                 cursor.At++;
+                if (c.IsFixed)
+                    return true; // part of the text, no parameter
+                if (cursor.Count >= cursor.Args.Length)
+                    return false;
                 cursor.Args[cursor.Count++] = SqlRenderer.QueryValue(cursor.ToStored, op.Schema!, c.Value, cursor.Table);
                 return true;
             case SpoKeysetComparisonPredicate k:

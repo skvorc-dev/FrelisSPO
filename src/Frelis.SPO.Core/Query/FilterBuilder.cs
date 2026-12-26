@@ -601,7 +601,7 @@ internal static class FilterBuilder
             if (NumericComparisons.HasNumericConversion(item) && field.IsProtected)
                 throw SpoQueryNotSupportedException.ForProtected(field.Name);
             NumericComparisons.CheckConversion(item, field.Name, constantComparison: true);
-            if (field.IsReference || field.Type.IsEnum || !FilterValues.IsKeyType(field.Type))
+            if (field.IsReference || !FilterValues.IsListType(field.Type))
                 throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
             if (context is not null)
                 return context.ValueType == field.Type ? new SpoFilterIn(field.Name, context) : throw SpoQueryNotSupportedException.ForOperator(call.Method.Name);
@@ -616,7 +616,7 @@ internal static class FilterBuilder
                 if (value is null)
                     hasNull = true;
                 else if (value.GetType() == field.Type)
-                    list.Add(value);
+                    list.Add(LiteralTyping.Promoted(FilterValues.Time(field.Name, value)!)); // Safe: Time gives null for null only.
                 else if (!NumericComparisons.NeedsRewrite(field.Type, value))
                     throw SpoQueryNotSupportedException.ForColumn(field.Name, field.Type.Name);
                 else if (field.IsProtected)

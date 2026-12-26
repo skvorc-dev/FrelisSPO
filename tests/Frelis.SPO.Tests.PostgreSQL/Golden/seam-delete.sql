@@ -1,1 +1,1 @@
-DELETE FROM "QfNote" WHERE "Id" = @p0 AND ((("CreatedBy" IS NOT DISTINCT FROM @p1) AND ("Amount" < @p2)))
+DELETE FROM "QfNote" WHERE "Id" = @p0 AND ((("CreatedBy" IS NOT NULL AND "CreatedBy" = @p1) AND ("Amount" < @p2)))

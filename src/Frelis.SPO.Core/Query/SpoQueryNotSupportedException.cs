@@ -20,14 +20,24 @@ public sealed class SpoQueryNotSupportedException : Exception
     /// <summary>Creates a localized refusal for an operator the provider cannot translate exactly.</summary>
     /// <param name="operatorName">The logical operator or member name, without SQL or operand values.</param>
     public static SpoQueryNotSupportedException ForOperator(string operatorName) =>
-        new(operatorName, CoreMessages.QueryNotSupported(operatorName));
+        new(operatorName, CoreMessages.QueryNotSupported(operatorName)) { Unsupported = true };
+
+    /// <summary>
+    /// The refusal of a saved form (<c>SpoFilter.FromLambda</c>, <c>ToJson</c>) of what <see cref="Unsupported"/> marks: a query may accept
+    /// what a filter cannot hold, so the message says so instead of saying that the query cannot use it (#557).
+    /// </summary>
+    internal static SpoQueryNotSupportedException ForSavedFilter(string operatorName) =>
+        new(operatorName, CoreMessages.QuerySavedFilterNotSupported(operatorName));
+
+    /// <summary>Whether this refuses an operator or column as outside the subset, so that <see cref="ForSavedFilter"/> can reword it.</summary>
+    internal bool Unsupported { get; private init; }
 
     internal static SpoQueryNotSupportedException ForNaN() => new("NaN", CoreMessages.QueryNaN());
 
     internal static SpoQueryNotSupportedException ForInfinityInJson() => new("infinity", CoreMessages.QueryNotFiniteInJson());
 
     internal static SpoQueryNotSupportedException ForColumn(string column, string typeName) =>
-        new($"{column} ({typeName})", CoreMessages.QueryColumnNotSupported(column, typeName));
+        new($"{column} ({typeName})", CoreMessages.QueryColumnNotSupported(column, typeName)) { Unsupported = true };
 
     /// <summary>
     /// <see cref="ForColumn(string, string)"/> raised by a server for a remote query (card P1.F26.23): it also names the class and field of the

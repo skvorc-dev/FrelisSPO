@@ -284,6 +284,12 @@ internal interface ISqlDialect : ISpoSchemaDialect
     /// <summary>Equality of a column with a parameter that is never NULL; <paramref name="schema"/> lets a dialect add what its text comparison needs.</summary>
     string NullSafeEquals(string left, string right, SchemaColumn schema) => NullSafeEquals(left, right);
 
+    /// <summary>
+    /// <see cref="NullSafeEquals(string, string, SchemaColumn)"/> for a bare column, in a form the database can answer from an index: true or
+    /// false, never unknown, and false for a NULL column.
+    /// </summary>
+    string IndexableEquals(string column, string parameter, SchemaColumn schema) => NullSafeEquals(column, parameter, schema);
+
     /// <summary>Inequality of a column with a parameter that is never NULL; true for a NULL column, as in C#.</summary>
     string NullSafeNotEquals(string left, string right, SchemaColumn schema) => NullSafeNotEquals(left, right);
 

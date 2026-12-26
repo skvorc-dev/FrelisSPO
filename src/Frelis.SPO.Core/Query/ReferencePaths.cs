@@ -48,7 +48,7 @@ internal static class ReferencePaths
                     && a.AssociationName == collection.AssociationName && a.ForeignKeyFieldNumbers.Contains(number)))
                     throw SpoQueryNotSupportedException.ForOperator(member);
                 SpoPredicate? live = target.HasSoftDelete
-                    ? new SpoComparisonPredicate(target.Table.Columns[target.IsDeletedColumn].Name, SpoComparisonOperator.Equal, false)
+                    ? target.DeletedRows(false)
                     : null;
                 if (!joins.Exists(j => j.Path == path))
                     joins.Add(new(path, parent, current.Table.PrimaryKey[0], target.Table, target.Table.Columns[foreign].Name, live));

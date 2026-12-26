@@ -94,9 +94,11 @@ public sealed class SubjectExportJsonWriterTests
         var large = BuildManyRows(10_000);
 
         // Until the runtime has optimized the code, writing a text can allocate on some processors. That ends by itself; an
-        // allocation of the writer for each row would not.
+        // allocation of the writer for each row would not. The runtime waits with it while other tests still start new code, so the
+        // limit is longer than the whole test run takes.
         var (allocSmall, allocLarge) = (0L, 0L);
-        for (var attempt = 0; attempt < 50; attempt++)
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        do
         {
             allocSmall = Allocated(small);
             allocLarge = Allocated(large);
@@ -104,6 +106,7 @@ public sealed class SubjectExportJsonWriterTests
                 break;
             await Task.Delay(100);
         }
+        while (watch.Elapsed < TimeSpan.FromMinutes(2));
 
         Assert.True(Math.Abs(allocLarge - allocSmall) < 64 * 1024,
             $"Expected streaming allocation delta < 64 KB, got small={allocSmall} B, large={allocLarge} B.");

@@ -448,7 +448,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         pendingKeys?.Remove(tracked.Entity);
         deferredCloneKeys?.Remove(tracked.Entity);
         if (tracked.IsNew)
+        {
             ReleaseStaged(tracked.Entity); // content of a file that will never be written (card P1.F5d.3)
+            forgotNew = true; // a reference may still hold it (GuardReferencedInMemory)
+        }
         LeaveCollections(tracked); // it is nobody's child any more (D-83)
         ForgetLinks(tracked);
         Ungroup(tracked);

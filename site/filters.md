@@ -25,11 +25,13 @@ Supported operators:
 - Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=` on numbers, `string`, `bool`, `Guid`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `decimal`, enums, and `byte[]`. `Guid` and `byte[]` take `==` and `!=` only.
 - Null checks: `x.Note == null`, `x.Note != null`, `x.Customer == null`.
 - String matching: `StartsWith`, `EndsWith`, `Contains` (literal ordinal matching; `%`, `_` and `\` match themselves).
-- Set membership: `allowedValues.Contains(x.Status)` on `string`, `Guid`, `int` and `long` fields (an empty set renders `FALSE`, never `IN ()`). For an enum or another type write the comparisons with `||`; a query takes the list as it is.
+- Set membership: `allowedValues.Contains(x.Status)` on `string`, `Guid`, `int`, `long`, `bool`, `decimal`, `double`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` and enum fields, also their nullable forms (an empty set renders `FALSE`, never `IN ()`; `null` in the list matches a null field). The values follow the rules of a single comparison: a local `DateTime` becomes UTC and one of kind `Unspecified` is `SPO1013`, a `DateTimeOffset` compares by instant. A list of `byte[]` stays a query's own.
 - Reference key comparison: `x.Customer == null` or comparing a reference's key.
 - `[SpoAlias]` properties: boolean ones only. The text form below also takes the supported value aliases.
 
-Expressions outside this subset fail closed with `SpoQueryNotSupportedException` (`SPO1013`).
+Expressions outside this subset fail closed with `SpoQueryNotSupportedException` (`SPO1013`). The message says that the saved filter cannot hold it; a query's own `Where` may accept it, as it does for a value alias in a comparison.
+
+In the text and JSON forms an enum is written by its member name (`State in ('Open', 'Closed')`), so a value outside the declared names works in a filter built in code but `ToJson()` refuses it with `SPO1013`. A filter with an empty list, or with a list that holds only `null`, works, but its JSON is not read back (`SPO1230`): leave the condition out, or write the null check, before you save.
 
 ## Conditions over children
 

@@ -121,15 +121,20 @@ internal static class LiteralTyping
     {
         if (value is decimal number && field.Precision is { } size && !DecimalStorage.Fits(number, size.Precision, size.Scale))
             throw OutOfRange(position, kind);
-        if (value is Enum)
-            value = Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
-        return value switch
+        return Promoted(value) switch
         {
-            byte or sbyte or short or ushort => Convert.ToInt32(value, CultureInfo.InvariantCulture),
             DateTime moment => moment.ToUniversalTime(), // UTC stays as it is; local is converted (FilterValues.Time)
             byte[] bytes => bytes.Clone(),
-            _ => value,
+            var promoted => promoted,
         };
+    }
+
+    /// <summary>An enum as C# promotes it for a comparison, and a narrow whole number as an <see cref="int"/>; any other value as it is.</summary>
+    internal static object Promoted(object value)
+    {
+        if (value is Enum)
+            value = Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
+        return value is byte or sbyte or short or ushort ? Convert.ToInt32(value, CultureInfo.InvariantCulture) : value;
     }
 
     // Text may describe more significant digits or a smaller nonzero value than Decimal can store. Do not let TryParse round either.

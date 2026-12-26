@@ -155,6 +155,21 @@ public partial class DgWide : SPOLiteObject<int>
     [SpoField(31), SpoAssociation("DgWide-31")] public partial DgWideTarget? R31 { get; set; }
 }
 
+/// <summary>A reference the database declares no foreign key for.</summary>
+[SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b5200c")]
+public partial class DgLoose : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("Dg-Loose", ForeignKey = false)] public partial DgTarget? Target { get; set; }
+}
+
+public sealed class DeletedReferenceModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        DgTarget.SpoMetadata, DgReferrer.SpoMetadata, DgPart.SpoMetadata, DgLabel.SpoMetadata, DgLoose.SpoMetadata, DgNodeA.SpoMetadata, DgNodeB.SpoMetadata,
+    ];
+}
+
 public sealed class WideGuardModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [DgWideTarget.SpoMetadata, DgWide.SpoMetadata];
@@ -249,7 +264,7 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
             MarkPurge(space, target); // no referrer is in memory: the database is asked
             _trace.Clear();
 
-            var error = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+            var error = Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges());
 
             Assert.Single(GuardStatements()); // one statement for the three associations
             Assert.Equal("SPO1110", error.Code);
@@ -281,7 +296,7 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
         MarkPurge(space, target);
         _trace.Clear();
 
-        var error = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+        var error = Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges());
 
         // Found in memory: the database is not asked, and no transaction wrote anything. (The commit did read what the target owns.)
         Assert.Empty(GuardStatements());
@@ -310,7 +325,7 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
         {
             space.Delete(space.GetObjectByKey<DgLiteTarget>(1)!);
 
-            var error = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+            var error = Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges());
 
             var referring = Assert.Single(error.Referrers);
             Assert.EndsWith("DgLiteReferrer", referring.Entity, StringComparison.Ordinal);
@@ -336,7 +351,7 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
         space.Delete(referrers);
         space.Delete(other);
         MarkPurge(space, target);
-        var error = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+        var error = Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges());
         Assert.EndsWith("DgReferrer", Assert.Single(error.Referrers).Entity, StringComparison.Ordinal); // the lite referrer goes for good
 
         // Purged in the same commit, they go first by statement order and block nothing.
@@ -442,7 +457,7 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
         {
             space.Delete(space.GetObjectByKey<DgWideTarget>(1)!);
 
-            var error = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+            var error = Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges());
 
             var referring = Assert.Single(error.Referrers);
             Assert.EndsWith("DgWide", referring.Entity, StringComparison.Ordinal);
@@ -540,5 +555,277 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
 
         space.CommitChanges();
         Assert.Equal(["insert DgNodeA"], _log);
+    }
+
+    private SpoModel DeletedReferences() => new SpoModelBuilder().AddModule<DeletedReferenceModule>()
+        .Build(CommitFaultProvider.Wrap(NewProvider(), onWrite: w => _log.Add(w.Split(':')[0])));
+
+    private (Guid Target, Guid Referrer) SeedReference(SpoModel model)
+    {
+        using var space = Open(model);
+        var target = space.CreateObject<DgTarget>();
+        target.Name = "target";
+        var referrer = space.CreateObject<DgReferrer>();
+        (referrer.Number, referrer.First) = (1, target);
+        space.CommitChanges();
+        _log.Clear();
+        return (target.Id, referrer.Id);
+    }
+
+    [ConformanceFact]
+    public void AReferenceReadWhileItsTargetIsMarkedGivesTheTargetAgainAfterRollback()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using var space = Open(model);
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        var target = space.GetObjectByKey<DgTarget>(targetId)!;
+        space.Delete(target);
+
+        Assert.Null(referrer.First);
+        space.Rollback();
+
+        Assert.Same(target, referrer.First);
+        Assert.False(referrer.SpoHasChanges);
+        referrer.Number = 2;
+        space.CommitChanges();
+        using var fresh = Open(model);
+        Assert.Equal(targetId, fresh.GetObjectByKey<DgReferrer>(referrerId)!.First!.Id);
+    }
+
+    [ConformanceFact]
+    public async Task AnIncludedReferenceToAMarkedTargetGivesTheTargetAgainAfterRollback()
+    {
+        var model = DeletedReferences();
+        var (targetId, _) = SeedReference(model);
+        using var space = Open(model);
+        var target = space.GetObjectByKey<DgTarget>(targetId)!;
+        space.Delete(target);
+
+        var referrer = Assert.Single(await space.Query<DgReferrer>().Include(r => r.First).ToListAsync());
+        Assert.Null(referrer.First);
+        space.Rollback();
+
+        Assert.Same(target, referrer.First);
+    }
+
+    [ConformanceFact]
+    public void AReferenceSetToNothingByTheApplicationStaysNothingAfterRollbackOfAMarkedTarget()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using var space = Open(model);
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        referrer.First = null;
+        space.CommitChanges();
+        var target = space.GetObjectByKey<DgTarget>(targetId)!;
+        space.Delete(target);
+
+        Assert.Null(referrer.First);
+        space.Rollback();
+
+        Assert.Null(referrer.First);
+    }
+
+    private static void RefusedDeletedNewTarget(Action commit, DgTarget target, Guid? referrer)
+    {
+        var refused = Assert.Throws<SpoReferencedObjectException>(commit);
+        Assert.Equal("SPO1110", refused.Code);
+        Assert.Equal(typeof(DgTarget).FullName, refused.Entity);
+        if (referrer is { } id)
+        {
+            var referring = Assert.Single(refused.Referrers);
+            Assert.Equal(id, Assert.Single(referring.Keys).ValueAt(0));
+        }
+    }
+
+    [ConformanceFact]
+    public async Task ANewObjectThatIsDeletedWhileAnotherRefersToItIsRefusedBeforeAnyStatement()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var target = space.CreateObject<DgTarget>();
+        var referrer = space.CreateObject<DgReferrer>();
+        (referrer.Number, referrer.First) = (1, target);
+        space.Delete(target);
+
+        RefusedDeletedNewTarget(() => space.CommitChanges(), target, referrer.Id);
+        var refused = await Assert.ThrowsAsync<SpoReferencedObjectException>(() => space.CommitChangesAsync());
+        Assert.Same(target, refused.Object);
+        Assert.Empty(_log);
+        Assert.True(space.IsNewObject(referrer));
+
+        referrer.First = null;
+        space.CommitChanges();
+        using var fresh = Open(model);
+        Assert.Null(fresh.GetObjectByKey<DgReferrer>(referrer.Id)!.First);
+    }
+
+    [ConformanceFact]
+    public void AStoredObjectThatIsPointedAtADeletedNewObjectIsRefusedUntilItPointsElsewhere()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using var space = Open(model);
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        var target = space.CreateObject<DgTarget>();
+        referrer.First = target;
+        space.Delete(target);
+
+        RefusedDeletedNewTarget(() => space.CommitChanges(), target, referrerId);
+        Assert.Empty(_log);
+
+        referrer.First = space.GetObjectByKey<DgTarget>(targetId);
+        space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public void RollbackAfterARefusalGivesTheOldTargetAndTheNextCommitWorks()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using var space = Open(model);
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        var target = space.CreateObject<DgTarget>();
+        referrer.First = target;
+        space.Delete(target);
+        RefusedDeletedNewTarget(() => space.CommitChanges(), target, referrerId);
+
+        space.Rollback();
+
+        Assert.Equal(targetId, referrer.First!.Id);
+        referrer.Number = 3;
+        space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public void ASoftDeletedReferrerThatPointsAtADeletedNewObjectIsRefused()
+    {
+        var model = DeletedReferences();
+        var (_, referrerId) = SeedReference(model);
+        using var space = Open(model);
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        var target = space.CreateObject<DgTarget>();
+        referrer.First = target;
+        space.Delete(target);
+        space.Delete(referrer);
+
+        RefusedDeletedNewTarget(() => space.CommitChanges(), target, referrerId);
+        Assert.Empty(_log);
+    }
+
+    [ConformanceFact]
+    public void AReferrerThatGoesWithTheCommitDoesNotKeepTheDeletedNewObject()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var target = space.CreateObject<DgTarget>();
+        var referrer = space.CreateObject<DgReferrer>();
+        referrer.First = target;
+        space.Delete(target);
+        space.Delete(referrer);
+
+        space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public void ARequiredReferenceToADeletedNewObjectIsRefused()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var a = space.CreateObject<DgNodeA>();
+        var b = space.CreateObject<DgNodeB>();
+        b.A = a;
+        space.Delete(a);
+
+        Assert.Equal(typeof(DgNodeA).FullName, Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges()).Entity);
+        Assert.Empty(_log);
+    }
+
+    [ConformanceFact]
+    public void AReferenceWithoutAForeignKeyDoesNotStoreTheKeyOfADeletedNewObject()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var target = space.CreateObject<DgTarget>();
+        var loose = space.CreateObject<DgLoose>();
+        loose.Target = target;
+        space.Delete(target);
+
+        Assert.Throws<SpoReferencedObjectException>(() => space.CommitChanges());
+        Assert.Empty(_log);
+    }
+
+    [ConformanceFact]
+    public void AManyToManyLinkToADeletedNewObjectGoesWithIt()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var label = space.CreateObject<DgLabel>();
+        var target = space.CreateObject<DgTarget>();
+        label.Targets.Add(target);
+        space.Delete(target);
+
+        space.CommitChanges();
+
+        using var fresh = Open(model);
+        Assert.Empty(fresh.Query<DgTarget>().ToList());
+        Assert.Single(fresh.Query<DgLabel>().ToList());
+    }
+
+    [ConformanceFact]
+    public void ANewObjectOfTheParentThatTheChildDeletesIsRefusedAtTheCommit()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var referrer = space.CreateObject<DgReferrer>();
+        var target = space.CreateObject<DgTarget>();
+        referrer.First = target;
+        using var child = space.CreateNestedObjectSpace();
+        child.Delete(child.GetObject(target));
+
+        Assert.Throws<SpoReferencedObjectException>(() =>
+        {
+            child.CommitChanges();
+            space.CommitChanges();
+        });
+        Assert.Empty(_log);
+    }
+
+    [ConformanceFact]
+    public void ANewObjectOfTheChildThatIsDeletedThereDoesNotReachTheParent()
+    {
+        var model = DeletedReferences();
+        using var space = Open(model);
+        var referrer = space.CreateObject<DgReferrer>();
+        using var child = space.CreateNestedObjectSpace();
+        var childReferrer = child.GetObject(referrer);
+        var childTarget = child.CreateObject<DgTarget>();
+        childReferrer.First = childTarget;
+        child.Delete(childTarget);
+
+        Assert.Throws<SpoNestedConflictException>(() => child.CommitChanges());
+        Assert.Null(referrer.First);
+        childReferrer.First = null;
+        child.CommitChanges();
+        space.CommitChanges();
+    }
+
+    [ConformanceFact]
+    public void AReferenceReadInAChildWhileItMarkedTheTargetGivesTheTargetAgainAfterItsRollback()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using var space = Open(model);
+        using var child = space.CreateNestedObjectSpace();
+        var referrer = child.GetObject(space.GetObjectByKey<DgReferrer>(referrerId)!);
+        var target = child.GetObject(space.GetObjectByKey<DgTarget>(targetId)!);
+        child.Delete(target);
+        var whileMarked = referrer.First;
+
+        child.Rollback();
+
+        Assert.Same(target, referrer.First);
+        Assert.True(whileMarked is null || ReferenceEquals(whileMarked, target));
     }
 }

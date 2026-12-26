@@ -1,1 +1,1 @@
-SELECT "Id" FROM "SfTask" WHERE (((("Rank" < @p0) OR ("Rank" <= @p1)) OR COALESCE("Size" > @p2, FALSE)) OR COALESCE("Size" >= @p3, FALSE)) ORDER BY "Id" ASC
+SELECT "Id" FROM "SfTask" WHERE (((("Rank" < @p0) OR ("Rank" <= @p1)) OR ("Size" IS NOT NULL AND "Size" > @p2)) OR ("Size" IS NOT NULL AND "Size" >= @p3)) ORDER BY "Id" ASC

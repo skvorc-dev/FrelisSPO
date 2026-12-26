@@ -58,10 +58,10 @@ internal static class FilterNodes
             throw new SpoFilterSyntaxException(position, kind, SpoFilterSyntaxError.OperatorNotAllowed);
     }
 
-    /// <summary>Refuses <c>in</c> on a field whose equality may differ between SQL and memory: only <see cref="Guid"/>, text, <see cref="int"/> and <see cref="long"/>.</summary>
+    /// <summary>Refuses <c>in</c> on a reference and on a type without lists (<see cref="FilterValues.IsListType"/>).</summary>
     public static void CheckMembership(FilterField field, int position, SpoFilterTokenKind kind)
     {
-        if (field.IsReference || field.Type.IsEnum || !FilterValues.IsKeyType(field.Type))
+        if (field.IsReference || !FilterValues.IsListType(field.Type))
             throw new SpoFilterSyntaxException(position, kind, SpoFilterSyntaxError.OperatorNotAllowed);
     }
 

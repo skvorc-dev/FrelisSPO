@@ -1,1 +1,1 @@
-SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE ("IsDeleted" IS NOT DISTINCT FROM @p0) ORDER BY "Id" ASC
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Title", "Amount" FROM "Invoice" WHERE ("IsDeleted" IS NOT NULL AND "IsDeleted" = @p0) ORDER BY "Id" ASC

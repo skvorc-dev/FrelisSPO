@@ -1,1 +1,1 @@
-SELECT COUNT(*) FROM (SELECT 1 FROM "GfOwned" WHERE "TenantId" = @p0 AND ("CompanyId" = ANY(@p1)) AND (((("Name" IS NOT DISTINCT FROM @p2) AND ("IsDeleted" IS NOT DISTINCT FROM @p3)) AND (("Active" IS NOT DISTINCT FROM @p4) AND ("CreatedBy" IS NOT DISTINCT FROM @p5))))) AS t
+SELECT COUNT(*) FROM (SELECT 1 FROM "GfOwned" WHERE "TenantId" = @p0 AND ("CompanyId" = ANY(@p1)) AND (((("Name" IS NOT NULL AND "Name" = @p2) AND ("IsDeleted" = FALSE)) AND (("Active" IS NOT NULL AND "Active" = @p3) AND ("CreatedBy" IS NOT NULL AND "CreatedBy" = @p4))))) AS t

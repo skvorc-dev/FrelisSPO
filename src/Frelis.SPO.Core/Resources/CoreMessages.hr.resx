@@ -156,6 +156,10 @@
   <data name="QueryNotSupported" xml:space="preserve">
     <value>Upit koristi '{0}', što nije podržano.</value>
   </data>
+  <data name="QuerySavedFilterNotSupported" xml:space="preserve">
+    <value>'{0}' nije podržano u spremljenom filtru (SpoFilter) (SPO1013). Vlastiti Where upita to možda prihvaća.</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
   <data name="QueryNaN" xml:space="preserve">
     <value>Upit uspoređuje s NaN ili upisuje NaN, što ova baza ne može pohraniti (SPO1013).</value>
     <comment>Error codes: SPO1013</comment>

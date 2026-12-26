@@ -1,1 +1,1 @@
-SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Name", NULL, "Note", "Grade" FROM "FaEmployee" WHERE ("Name" IS NOT DISTINCT FROM @p0) ORDER BY "Id" ASC LIMIT @p1
+SELECT "Id", "CreatedAt", "ModifiedAt", "IsDeleted", "DeletedAt", "Version", "CreatedBy", "ModifiedBy", "DeletedBy", "Name", NULL, "Note", "Grade" FROM "FaEmployee" WHERE ("Name" IS NOT NULL AND "Name" = @p0) ORDER BY "Id" ASC LIMIT @p1

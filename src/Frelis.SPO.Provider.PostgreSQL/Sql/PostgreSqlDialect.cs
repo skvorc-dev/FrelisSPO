@@ -210,6 +210,9 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     public string NullSafeNotEquals(string left, string right) => $"{left} IS DISTINCT FROM {right}";
 
+    // PostgreSQL uses no index for IS NOT DISTINCT FROM. The parameter is never NULL, so = with a NULL test means the same.
+    public string IndexableEquals(string column, string parameter, SchemaColumn schema) => $"{column} IS NOT NULL AND {column} = {parameter}";
+
     // "C" keeps the header and its names ordinal.
     public string ListHeaderHas(string column, string prefix, string end, string items)
     {

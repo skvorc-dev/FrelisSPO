@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -444,6 +445,89 @@ public abstract class DeclaredIndexTests(ProviderFixture fixture) : ConformanceT
         // And the query itself returns the rows the index finds.
         using var check = Open(model);
         Assert.Equal(41L, check.Query<DxInvoice>().Single(x => x.Company == 1 && x.Series == 1 && x.Year == 2026 && x.Number == 41).Number);
+    }
+
+    [ConformanceFact]
+    public void TheStatementsOfAFilterAreAnsweredFromTheIndex()
+    {
+        // A small table: SQL Server and PostgreSQL would scan it, so there are enough rows for the index to be the better way.
+        var trace = new RecordingTrace();
+        using var model = Builder().UseTrace(trace).Build(NewProvider());
+        using (var space = Open(model))
+        {
+            for (var i = 1; i <= 3000; i++)
+            {
+                Invoice(space, i % 4, i % 5, 2020 + (i % 7), i);
+                var label = space.CreateObject<DxLabel>();
+                label.Shelf = i % 3;
+                label.Tag = i % 2 == 0 ? i : null;
+                space.CreateObject<DxCoupon>().Code = i;
+            }
+            space.CommitChanges();
+        }
+
+        using var read = Open(model);
+        string PlanOf(Func<List<Guid>> query, int expected)
+        {
+            trace.Clear();
+            Assert.Equal(expected, query().Count);
+            var sql = trace.Entries.Select(static e => e.Command?.Sql).Last(static q => q?.StartsWith("SELECT", StringComparison.Ordinal) == true)!;
+            return Db.QueryPlan(sql.Replace("@p0", "2998", StringComparison.Ordinal).Replace("$p0", "2998", StringComparison.Ordinal));
+        }
+
+        // The text the library sends, not one the test writes: an equality or a range on a column that can be NULL must still seek.
+        Assert.Contains("dx_label_tag", PlanOf(() => read.Query<DxLabel>().Where(x => x.Tag == 2998).Select(static x => x.Id).ToList(), 1), StringComparison.Ordinal);
+        Assert.Contains("dx_label_tag", PlanOf(() => read.Query<DxLabel>().Where(x => x.Tag >= 2998).Select(static x => x.Id).ToList(), 2), StringComparison.Ordinal);
+        // An index over the rows that are not deleted: a database uses it only when the statement itself says "not deleted".
+        Assert.Contains("ux_DxCoupon_Code", PlanOf(() => read.Query<DxCoupon>().Where(x => x.Code == 2998).Select(static x => x.Id).ToList(), 1), StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void DeletedAndLiveRowsStayApartWhenTheSameQueryRunsForBoth()
+    {
+        // The condition is part of the statement's text, so a statement kept for one of the two must not answer the other.
+        using var model = Builder().Build(NewProvider());
+        using (var space = Open(model))
+        {
+            var gone = space.CreateObject<DxCoupon>();
+            gone.Code = 7;
+            space.CommitChanges();
+            space.Delete(gone);
+            space.CreateObject<DxCoupon>().Code = 8;
+            space.CommitChanges();
+        }
+
+        using var read = Open(model);
+        for (var pass = 0; pass < 3; pass++)
+        {
+            Assert.Equal([8], read.Query<DxCoupon>().Where(static x => x.Code > 0).Select(static x => x.Code).ToList());
+            Assert.Equal([7], read.Query<DxCoupon>().OnlyDeleted().Where(static x => x.Code > 0).Select(static x => x.Code).ToList());
+            Assert.Equal([7, 8], read.Query<DxCoupon>().IncludeDeleted().Where(static x => x.Code > 0).OrderBy(static x => x.Code).Select(static x => x.Code).ToList());
+        }
+    }
+
+    [ConformanceFact]
+    public void ANegatedComparisonOfANullableColumnKeepsTheRowsWithoutAValue()
+    {
+        using var model = Builder().Build(NewProvider());
+        using (var space = Open(model))
+        {
+            foreach (var tag in new int?[] { null, 1, 2, 3 })
+            {
+                var label = space.CreateObject<DxLabel>();
+                label.Tag = tag;
+            }
+            space.CommitChanges();
+        }
+
+        using var read = Open(model);
+        int Count(System.Linq.Expressions.Expression<Func<DxLabel, bool>> where) => read.Query<DxLabel>().Where(where).Count();
+        // As in C#: a comparison with null is false, so its negation is true.
+        Assert.Equal((1, 3), (Count(x => x.Tag == 2), Count(x => !(x.Tag == 2))));
+        Assert.Equal((2, 2), (Count(x => x.Tag >= 2), Count(x => !(x.Tag >= 2))));
+        Assert.Equal((1, 3), (Count(x => x.Tag < 2), Count(x => !(x.Tag < 2))));
+        Assert.Equal(3, Count(x => !(x.Tag == 2 && x.Shelf == 0)));
+        Assert.Equal(2, Count(x => !(x.Tag == 2 || x.Tag > 2)));
     }
 
     // ---- model errors: refused before anything is created ----
