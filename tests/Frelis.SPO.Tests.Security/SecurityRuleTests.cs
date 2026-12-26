@@ -410,6 +410,8 @@ public abstract class SecurityRuleTests(ProviderFixture fixture) : ConformanceTe
         [
             "not json at all", "{\"field\":\"Nope\",\"op\":\"eq\",\"value\":1}", removedField, "{\"field\":\"Name\",\"op\":\"eq\",\"context\":\"NoSuchContextValue\"}",
             "{\"field\":\"Name\",\"op\":\"drop\",\"value\":\"x\"}", deep, wide,
+            // An empty list is readable as a saved filter but not as a rule: under "not" it would grant every row.
+            "{\"logic\":\"not\",\"filters\":[{\"field\":\"Name\",\"op\":\"in\",\"value\":[]}]}",
         ];
         string hostile = "{\"field\":\"Name\",\"op\":\"eq\",\"value\":\"x' OR '1'='1'; DROP TABLE spo_access_rule;--\"}";
 

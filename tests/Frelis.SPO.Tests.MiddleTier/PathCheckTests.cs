@@ -196,6 +196,8 @@ public sealed class PathCheckTests
             { "key of an unexposed reference: a column of the exposed class", """{"field":"Customer.Secret.Id","op":"eq","value":null}""", Ok },
             { "prefix match", """{"field":"Title","op":"startswith","value":"a"}""", Ok },
             { "in", """{"field":"Title","op":"in","value":["a","b"]}""", Ok },
+            { "empty in", """{"field":"Title","op":"in","value":[]}""", Ok },
+            { "empty in inside children", """{"collection":"Lines","quantifier":"all","filter":{"field":"Product","op":"in","value":[]}}""", Ok },
             { "groups", """{"logic":"and","filters":[{"field":"Title","op":"eq","value":"a"},{"logic":"not","filters":[{"field":"Total","op":"gt","value":1}]}]}""", Ok },
             { "columns", """{"field":"Title","op":"eq","column":"Note"}""", Ok },
             { "constant", """{"constant":true}""", Ok },
@@ -221,7 +223,8 @@ public sealed class PathCheckTests
             { "null ordered", """{"field":"Total","op":"gt","value":null}""", Malformed },
             { "nested array value", """{"field":"Title","op":"in","value":[["a"]]}""", Malformed },
             { "object value", """{"field":"Title","op":"eq","value":{"a":1}}""", Malformed },
-            { "empty in", """{"field":"Title","op":"in","value":[]}""", Malformed },
+            { "null in place of a list", """{"field":"Title","op":"in","value":null}""", Malformed },
+            { "object in place of a list", """{"field":"Title","op":"in","value":{}}""", Malformed },
             // #557: lists of the other types, with the same limits
             { "decimal in", """{"field":"Total","op":"in","value":["1.5","2",null]}""", Ok },
             { "time in", """{"field":"Created","op":"in","value":["2026-01-01T00:00:00Z"]}""", Ok },

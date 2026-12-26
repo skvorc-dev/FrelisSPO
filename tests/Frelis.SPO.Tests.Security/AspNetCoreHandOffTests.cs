@@ -544,6 +544,8 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
             [.. identity.ToClaims(), new Claim(SpoBuiltInIdentity.UserKeyClaimType, Guid.CreateVersion7().ToString("D"))], "Cookies"))));
         Assert.Null(SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(SpoBuiltInIdentity.UserKeyClaimType, "not-a-guid"), new Claim(SpoBuiltInIdentity.SecurityStampClaimType, identity.SecurityStamp.ToString("D"))], "Cookies"))));
+        // Claims of a further identity that no scheme authenticated do not count.
+        Assert.Null(SpoBuiltInIdentity.FromPrincipal(new ClaimsPrincipal([new ClaimsIdentity([new Claim("name", "a")], "Cookies"), new ClaimsIdentity(identity.ToClaims())])));
         Assert.Throws<ArgumentException>(() => new SpoBuiltInIdentity(Guid.Empty, identity.SecurityStamp));
         Assert.Throws<ArgumentException>(() => new SpoBuiltInIdentity(identity.UserKey, Guid.Empty));
     }

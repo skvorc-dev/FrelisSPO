@@ -78,6 +78,226 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal("recorded value", latest?.GetField(nameof(AuditCovItem.Name))?.Value);
     }
 
+    private sealed class FixedRoot : ISpoTenantKeyProvider
+    {
+        private static readonly byte[] Root = [.. Enumerable.Range(1, 32).Select(i => (byte)i)];
+        public byte[]? GetRootKey(Guid tenantId) => Root;
+        public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>(Root);
+    }
+
+    private sealed class AllowAllAudit : ISpoAuditAccess
+    {
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) => Task.FromResult(true);
+    }
+
+    private ISpoObjectSpaceFactory At(SpoAuditLevel level, bool tenantMode, TimeProvider clock, Action? onBegin = null)
+    {
+        var builder = new SpoModelBuilder().AddModule<AuditCoverageModule>().UseTimeProvider(clock).UseAudit(level, _ => { });
+        if (tenantMode)
+            builder.UseTenantMode();
+        var provider = NewProvider();
+        if (onBegin is not null)
+            provider = CommitFaultProvider.Wrap(provider, onBegin: onBegin);
+        var definition = builder.Define();
+        return SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o =>
+        {
+            o.AllowSystemObjectSpace = true;
+            o.UseTenantKeys(new FixedRoot());
+            o.UseAuditAccess(new AllowAllAudit());
+        }));
+    }
+
+    // The system ObjectSpace that sees the level entries: over all tenants in tenant mode.
+    private static ISpoObjectSpace Everything(ISpoObjectSpaceFactory factory, bool tenantMode) =>
+        factory.CreateSystemObjectSpace("levels", tenantMode ? SpoTenantScope.AllTenants : default);
+
+    private static async Task<string[]> LevelEntries(ISpoObjectSpaceFactory factory, bool tenantMode)
+    {
+        using var space = Everything(factory, tenantMode);
+        var entries = await space.Audit.Query().ByKind(SpoAuditKind.LevelChanged).ToListAsync();
+        return [.. entries.OrderBy(e => e.OccurredAtUtc).Select(e => e.Reason!)];
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AChangedLevelIsRecordedOnceAndOnlyASystemObjectSpaceOverEverythingSeesItInTenantMode(bool tenantMode)
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        foreach (var level in new[] { SpoAuditLevel.Values, SpoAuditLevel.Values, SpoAuditLevel.Changes, SpoAuditLevel.Changes })
+        {
+            clock.Now += TimeSpan.FromMinutes(1);
+            using var started = At(level, tenantMode, clock);
+            await started.ActivateAsync();
+        }
+
+        using var factory = At(SpoAuditLevel.Changes, tenantMode, clock);
+        Assert.Equal(["None -> Values", "Values -> Changes"], await LevelEntries(factory, tenantMode));
+
+        if (!tenantMode)
+            return;
+        var tenant = Guid.CreateVersion7();
+        using var ofTenant = factory.CreateSystemObjectSpace("one tenant", SpoTenantScope.ForTenant(tenant));
+        using var user = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(c => { c.UserId = "u"; c.TenantId = tenant; }) });
+        foreach (var space in new[] { ofTenant, user })
+        {
+            Assert.Empty(await space.Audit.Query().ByKind(SpoAuditKind.LevelChanged).ToListAsync());
+            var item = space.CreateObject<AuditCovItem>();
+            item.Name = "a";
+            await space.CommitChangesAsync();
+            Assert.DoesNotContain(await space.Audit.ForObjectAsync(item), e => e.Kind == SpoAuditKind.LevelChanged);
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATimeBeforeValueAuditingBeganIsRefusedInEveryTenant(bool tenantMode)
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        Guid[] tenants = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        SpoObjectSpaceOptions Of(Guid tenant) => new()
+        {
+            Context = SpoExecutionContext.Create(c => { c.UserId = "u"; if (tenantMode) c.TenantId = tenant; }),
+        };
+        var before = clock.GetUtcNow().UtcDateTime;
+        var keys = new Guid[2];
+        using (var original = At(SpoAuditLevel.Changes, tenantMode, clock))
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                using var write = original.CreateObjectSpace(Of(tenants[i]));
+                var item = write.CreateObject<AuditCovItem>();
+                item.Name = "before values";
+                keys[i] = item.Id;
+                await write.CommitChangesAsync();
+                clock.Now += TimeSpan.FromSeconds(1);
+                item.Name = "still before values";
+                await write.CommitChangesAsync();
+            }
+        }
+
+        clock.Now += TimeSpan.FromMinutes(1);
+        using var upgraded = At(SpoAuditLevel.Values, tenantMode, clock);
+        await upgraded.ActivateAsync();
+        for (var i = 0; i < 2; i++)
+        {
+            using var current = upgraded.CreateObjectSpace(Of(tenants[i]));
+            var saved = (await current.GetObjectByKeyAsync<AuditCovItem>(keys[i]))!;
+            clock.Now += TimeSpan.FromMinutes(1);
+            saved.Name = "recorded";
+            await current.CommitChangesAsync();
+
+            var failure = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => current.Audit.GetStateAtAsync(saved, before));
+            Assert.Equal(SpoObjectSpaceException.AuditHistoryIncomplete, failure.Code);
+            var early = (await current.Audit.ForObjectAsync(saved)).Last(e => e.Kind == SpoAuditKind.Update).TransactionId;
+            var revert = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => current.Audit.RevertAsync(saved, early, force: true));
+            Assert.Equal(SpoObjectSpaceException.AuditHistoryIncomplete, revert.Code);
+            var latest = await current.Audit.GetStateAtAsync(saved, clock.GetUtcNow().UtcDateTime);
+            Assert.Equal("recorded", latest?.GetField(nameof(AuditCovItem.Name))?.Value);
+        }
+    }
+
+    // Both read before either writes: the second one to write must see what the first wrote.
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TwoInstancesStartingTogetherRecordTheLevelOnce(bool tenantMode)
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        using (var prepare = At(SpoAuditLevel.Basic, tenantMode, clock))
+            prepare.Migrate();
+        using var other = At(SpoAuditLevel.Values, tenantMode, clock);
+        using (var schema = At(SpoAuditLevel.Values, tenantMode, clock))
+            schema.Migrate();
+
+        var interleaved = false;
+        Action? beforeTransaction = null;
+        using var factory = At(SpoAuditLevel.Values, tenantMode, clock, () => beforeTransaction?.Invoke());
+        beforeTransaction = () =>
+        {
+            if (interleaved)
+                return;
+            interleaved = true;
+            other.Activate();
+        };
+        factory.Activate();
+
+        Assert.True(interleaved);
+        Assert.Equal(["None -> Values"], await LevelEntries(other, tenantMode));
+    }
+
+    // The entry that says a class's level is the one a later start compares with: a purge keeps what it says.
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APurgedLevelEntryLeavesTheLevelRecordedAndNoFalseChangeFollows(bool tenantMode)
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        using (var first = At(SpoAuditLevel.Changes, tenantMode, clock))
+            await first.ActivateAsync();
+        clock.Now += TimeSpan.FromMinutes(1);
+        using var factory = At(SpoAuditLevel.Values, tenantMode, clock);
+        await factory.ActivateAsync();
+
+        clock.Now += TimeSpan.FromDays(1);
+        using (var space = Everything(factory, tenantMode))
+        {
+            Assert.Equal(2, (await space.Audit.SealAsync(ignoreLag: true)).EntriesSealed);
+            var purged = await space.Audit.PurgeAsync(clock.GetUtcNow().UtcDateTime);
+            Assert.Equal(2, purged.EntriesRemoved);
+        }
+
+        clock.Now += TimeSpan.FromMinutes(1);
+        using var restarted = At(SpoAuditLevel.Values, tenantMode, clock);
+        await restarted.ActivateAsync();
+
+        Assert.Equal(["Values -> Values"], await LevelEntries(restarted, tenantMode));
+        using var verify = Everything(restarted, tenantMode);
+        await verify.Audit.SealAsync(ignoreLag: true);
+        Assert.True((await verify.Audit.VerifyAsync()).IsValid);
+    }
+
+    [ConformanceFact]
+    public async Task APurgeOfOneTenantKeepsTheLevelEntries()
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        using var factory = At(SpoAuditLevel.Values, tenantMode: true, clock);
+        var tenant = Guid.CreateVersion7();
+        using (var write = factory.CreateSystemObjectSpace("write", SpoTenantScope.ForTenant(tenant)))
+        {
+            write.CreateObject<AuditCovItem>().Name = "a";
+            await write.CommitChangesAsync();
+        }
+
+        clock.Now += TimeSpan.FromDays(1);
+        using (var space = factory.CreateSystemObjectSpace("purge", SpoTenantScope.ForTenant(tenant)))
+        {
+            await space.Audit.SealAsync(ignoreLag: true);
+            Assert.Equal(1, (await space.Audit.PurgeAsync(clock.GetUtcNow().UtcDateTime)).EntriesRemoved);
+        }
+
+        Assert.Equal(["None -> Values"], await LevelEntries(factory, tenantMode: true));
+    }
+
+    // "system:<reason>" in the actor column means a system ObjectSpace; a user id of the same shape is written apart from it.
+    [ConformanceTheory]
+    [InlineData("system:nightly-cleanup", "user:system:nightly-cleanup")]
+    [InlineData("System:x", "user:System:x")]
+    [InlineData(" system:x", "user: system:x")]
+    [InlineData("\u0001system:x", "user:system:x")]
+    [InlineData("systematic", "systematic")]
+    public async Task AUserIdNeverReadsAsASystemActor(string userId, string actor)
+    {
+        var model = new SpoModelBuilder().AddModule<AuditCoverageModule>().UseAudit(SpoAuditLevel.Changes, a => a.NoSeals()).Build(NewProvider());
+        var options = new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(c => c.UserId = userId) };
+        using var space = NewProvider().HasConnectionSource ? model.OpenObjectSpace(options) : model.OpenObjectSpace(Db.ConnectionString, options);
+        space.CreateObject<AuditCovItem>().Name = "by a user";
+        await space.CommitChangesAsync();
+
+        Assert.Equal(actor, Text($"SELECT \"actor\" FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.Create}"));
+    }
+
     [ConformanceFact]
     public async Task RaisingAuditLevelWritesLevelChangedOnceAndSystemWorkRecordsSystemActor()
     {

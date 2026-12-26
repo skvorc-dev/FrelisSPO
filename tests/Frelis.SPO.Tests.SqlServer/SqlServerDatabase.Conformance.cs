@@ -185,6 +185,11 @@ public sealed partial class SqlServerDatabase
     public override void ExecuteWithoutForeignKeys(string table, string sql) =>
         Execute($"ALTER TABLE [{Schema}].[{Quote(table)}] NOCHECK CONSTRAINT ALL; {sql}; ALTER TABLE [{Schema}].[{Quote(table)}] CHECK CONSTRAINT ALL");
 
+    public override IReadOnlyList<string> ForeignKeyDescriptions(string table) =>
+        [.. CatalogRows("SELECT k.constraint_object_id, c.name FROM sys.foreign_key_columns k JOIN sys.columns c ON c.object_id = k.parent_object_id AND c.column_id = k.parent_column_id " +
+                        $"WHERE k.parent_object_id = OBJECT_ID(N'[{Schema}].[{Quote(table)}]') ORDER BY k.constraint_object_id, k.constraint_column_id")
+            .GroupBy(r => r[0]).Select(k => string.Join(",", k.Select(r => (string)r[1]!)))];
+
     public override IndexShape? IndexDescription(string table, string name)
     {
         var id = $"OBJECT_ID(N'[{Schema}].[{Quote(table)}]')";

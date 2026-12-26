@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -72,7 +73,7 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
     private static SpoObjectSpaceOptions UserOptions(Guid tenant, Guid company) =>
         new() { Context = SpoExecutionContext.Create(c => { c.UserId = "clerk"; c.TenantId = tenant; c.CurrentCompanyId = company; }) };
 
-    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock)
+    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, Action? onBegin = null)
     {
         var definition = new SpoModelBuilder()
             .UseTimeProvider(clock)
@@ -82,6 +83,10 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
             .UseAudit(SpoAuditLevel.Values, a => a.NoSeals())
             .Define();
         var provider = NewProvider();
+        if (onBegin is not null)
+            provider = provider is IMicrosecondTimestamps
+                ? new CommitRetryTests.MicrosecondWriteFaultProvider(provider, onBegin)
+                : new CommitRetryTests.WriteFaultProvider(provider, onBegin);
         return SpoDataLayers.Create(d => d.Default(
             definition,
             provider,
@@ -287,5 +292,50 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
         }
         var afterReport = await sys.PersonalData.FindExpiredAsync();
         Assert.Contains(afterReport.SubjectsWithNothingLeft, s => s.Entity == RetCustomer.SpoMetadata.ClrName && s.SubjectKey == readyId.ToString("D"));
+    }
+
+    [ConformanceTheory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public async Task ARestrictionSetWhileTheEraseRunsIsHonored(int batchSize)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        Action? beforeTransaction = null;
+        using var factory = CreateFactory(clock, () => beforeTransaction?.Invoke());
+        using var other = CreateFactory(clock);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        using (var space = factory.CreateObjectSpace(UserOptions(tenant, company)))
+        {
+            foreach (var label in new[] { "first", "second" })
+            {
+                var c = space.CreateObject<RetCustomer>();
+                c.Email = label + "@example.com";
+                c.ClosedOn = new DateOnly(2023, 1, 1);
+                c.Label = label;
+            }
+            await space.CommitChangesAsync();
+        }
+
+        using var sys = factory.CreateSystemObjectSpace("ret-erase", SpoTenantScope.ForTenant(tenant));
+        var items = (await sys.PersonalData.FindExpiredAsync()).Items.Where(i => i.Purpose == "ret.contact").ToList();
+        Assert.Equal(2, items.Count);
+        // Restrict the person of the last item from another data layer, right before the transaction that would erase it.
+        var held = (Guid)items[1].Key.ValueAt(0)!;
+        var transactions = 0;
+        beforeTransaction = () =>
+        {
+            if (++transactions != (batchSize == 1 ? 2 : 1))
+                return;
+            using var restricting = other.CreateSystemObjectSpace("hold", SpoTenantScope.ForTenant(tenant));
+            restricting.PersonalData.RestrictSubject<RetCustomer>(new SpoKeyValue(held), "hold");
+        };
+
+        var result = await sys.PersonalData.EraseExpiredAsync(items, "retention-sweep", batchSize);
+
+        Assert.Equal(1, result.ErasedCount);
+        Assert.Equal(1, result.SkippedRestricted);
+        using var check = factory.CreateObjectSpace(UserOptions(tenant, company));
+        Assert.NotNull((await check.GetObjectByKeyAsync<RetCustomer>(new SpoKeyValue(held)))!.Email);
     }
 }

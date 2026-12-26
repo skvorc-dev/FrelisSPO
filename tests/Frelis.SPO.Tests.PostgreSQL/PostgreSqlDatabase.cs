@@ -289,6 +289,12 @@ public sealed class PostgreSqlDatabase : ProviderDatabase
             Execute($"ALTER TABLE \"{table}\" ADD CONSTRAINT \"{key[0]}\" {key[1]} NOT VALID");
     }
 
+    public override IReadOnlyList<string> ForeignKeyDescriptions(string table) =>
+        [.. Rows("SELECT ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) " +
+                 "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum ORDER BY k.ord) FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid " +
+                 $"WHERE c.contype = 'f' AND t.relnamespace = to_regnamespace(current_schema()) AND t.relname = '{Quote(table)}'")
+            .Select(r => string.Join(",", (string[])r[0]!))];
+
     public override IndexShape? IndexDescription(string table, string name)
     {
         var rows = Rows("SELECT pg_get_expr(x.indpred, x.indrelid), ARRAY(SELECT a.attname::text FROM unnest(x.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord) " +
