@@ -1,1 +1,1 @@
-SELECT COUNT(*) FROM (SELECT 1 FROM "GfOwned" WHERE "TenantId" = $p0 AND ("CompanyId" IN ($p1, $p2)) AND (((("Name" IS $p3) AND ("IsDeleted" IS $p4)) AND (("Active" IS $p5) AND ("CreatedBy" IS $p6)))))
+SELECT COUNT(*) FROM (SELECT 1 FROM "GfOwned" WHERE "TenantId" = $p0 AND ("CompanyId" IN ($p1, $p2)) AND (((("Name" IS $p3) AND ("IsDeleted" = 0)) AND (("Active" IS $p4) AND ("CreatedBy" IS NOT NULL AND "CreatedBy" = $p5)))))

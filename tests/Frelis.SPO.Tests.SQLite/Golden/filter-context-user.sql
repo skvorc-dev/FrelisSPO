@@ -1,1 +1,1 @@
-SELECT "Id" FROM "SfTask" WHERE ("CreatedBy" IS $p0) ORDER BY "Id" ASC NULLS FIRST
+SELECT "Id" FROM "SfTask" WHERE ("CreatedBy" IS NOT NULL AND "CreatedBy" = $p0) ORDER BY "Id" ASC NULLS FIRST

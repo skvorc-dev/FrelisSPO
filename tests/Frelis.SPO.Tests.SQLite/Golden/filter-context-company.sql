@@ -1,1 +1,1 @@
-SELECT "Id" FROM "SfTask" WHERE ("Branch" IS $p0) ORDER BY "Id" ASC NULLS FIRST
+SELECT "Id" FROM "SfTask" WHERE ("Branch" IS NOT NULL AND "Branch" = $p0) ORDER BY "Id" ASC NULLS FIRST
