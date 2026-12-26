@@ -1,1 +1,1 @@
-SELECT "Id", "Email" FROM "Contact" WHERE "TenantId" = @p0 AND (("Email__h" IS NOT DISTINCT FROM @p1)) ORDER BY "Id" ASC LIMIT @p2
+SELECT "Id", "Email" FROM "Contact" WHERE "TenantId" = @p0 AND (("Email__h" IS NOT NULL AND "Email__h" = @p1)) ORDER BY "Id" ASC LIMIT @p2

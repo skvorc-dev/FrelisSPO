@@ -1,1 +1,1 @@
-SELECT "Id" FROM "SfTask" WHERE ("CreatedBy" IS NOT DISTINCT FROM @p0) ORDER BY "Id" ASC
+SELECT "Id" FROM "SfTask" WHERE ("CreatedBy" IS NOT NULL AND "CreatedBy" = @p0) ORDER BY "Id" ASC
