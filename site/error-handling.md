@@ -1,7 +1,7 @@
 # Error handling
 
 <!-- spo-feature: objectspace_crud -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.8`.
 
 Look up the cause and how to resolve a code in the [error-code catalog](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
 

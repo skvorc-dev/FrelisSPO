@@ -166,15 +166,24 @@ public abstract class RemoteBarrierTests(ProviderFixture fixture) : ConformanceT
                 var asked = outcome;
                 commitEndedWhileOutcomeHeld = await OnItsOwnThread(() =>
                 {
-                    var held = Task.WaitAny([hold.Entered.Task, asked], TimeSpan.FromSeconds(30)) == 0;
-                    var ended = false;
-                    // On SQLite the held outcome owns the write lock of its void marker's transaction, so the commit waits for it: a bounded wait.
-                    if (held && order == ReleaseOrder.OutcomeWhileHeld)
-                        ended = Task.WaitAny([commit], 250) == 0;
-                    else if (held && order == ReleaseOrder.OutcomeThenRelease && delay > 0)
-                        Thread.Sleep(delay);
-                    hold.Release.Set();
-                    return ended;
+                    try
+                    {
+                        var first = Task.WaitAny([hold.Entered.Task, asked], TimeSpan.FromSeconds(30));
+                        if (first < 0)
+                            throw new TimeoutException("The outcome request neither reached the hold nor ended.");
+                        var held = first == 0;
+                        var ended = false;
+                        // On SQLite the held outcome owns the write lock of its void marker's transaction, so the commit waits for it: a bounded wait.
+                        if (held && order == ReleaseOrder.OutcomeWhileHeld)
+                            ended = Task.WaitAny([commit], 250) == 0;
+                        else if (held && order == ReleaseOrder.OutcomeThenRelease && delay > 0)
+                            Thread.Sleep(delay);
+                        return ended;
+                    }
+                    finally
+                    {
+                        hold.Release.Set();
+                    }
                 });
             }
             else

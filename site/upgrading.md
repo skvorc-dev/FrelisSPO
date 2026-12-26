@@ -1,7 +1,7 @@
 # Upgrading between versions
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.8`.
 
 This page says how to move an application from one Frelis SPO build to the next: first the steps that hold for every upgrade, then
 what each version needs. The alpha API is not stable yet, so read every version between yours and the target, oldest first.
@@ -87,9 +87,8 @@ tools, restore it from source control too.
 
 ## Versions
 
-### 0.1.0-alpha.8 (not released)
+### 0.1.0-alpha.8
 
-This version is still in work, and this list can change.
 [Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.8.md)
 
 Update soon if one of these fits your application. `0.1.0-alpha.7` has errors there that this version fixes:

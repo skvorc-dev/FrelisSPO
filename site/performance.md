@@ -1,7 +1,7 @@
 # Speed: caching, batching and measured numbers
 
 <!-- spo-feature: query_cache, batched_inserts, batched_updates_deletes -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.8`.
 
 **Experimental.** The measured numbers, against EF Core, Dapper and hand-written ADO.NET, are on [Benchmarks](benchmarks.md). This page
 explains what makes the calls fast and what is not done yet.

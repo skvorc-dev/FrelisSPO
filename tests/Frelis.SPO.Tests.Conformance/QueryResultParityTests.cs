@@ -165,6 +165,14 @@ public abstract class QueryResultParityTests(ProviderFixture fixture) : Conforma
         _ => value.ToString()!,
     };
 
+    // Conditions a query runs and a saved filter refuses when it is made: alias properties, lists of these types and the order of Guid values.
+    private static readonly HashSet<string> NoSavedForm =
+    [
+        "CoalI == -7", "CoalI > 0", "CoalM == 0", "CoalM > 1", "AbsJ == 3", "AbsM == 2.5", "Label == alpha", "Label == ''", "Joined == '|'",
+        "Product == 9", "Sign == y", "bools.Contains(NB)", "days.Contains(Day)", "decimals.Contains(NM)", "doubles.Contains(D)", "fine.Contains(M)",
+        "instants.Contains(Off)", "kinds.Contains(NK)", "moments.Contains(At)", "times.Contains(Time)", "G < g", "G >= g",
+    ];
+
     private sealed class Probe(ISpoObjectSpace space, SpoModel model, List<ParityRow> data, string provider)
     {
         public string Provider => provider;
@@ -181,6 +189,7 @@ public abstract class QueryResultParityTests(ProviderFixture fixture) : Conforma
             var test = memory ?? where.Compile();
             var expected = Run(() => data.Where(test).Select(x => x.Id).ToList());
             Same(name, expected, Run(() => Rows.Where(where).ToList().Select(x => x.Id).Order().ToList()));
+            var noSavedForm = NoSavedForm.Contains(name);
             SpoFilter filter;
             try
             {
@@ -188,10 +197,12 @@ public abstract class QueryResultParityTests(ProviderFixture fixture) : Conforma
             }
             catch (Exception e)
             {
-                if (!new Outcome(null, e).Typed)
+                if (!noSavedForm || !new Outcome(null, e).Typed)
                     Failures.Add($"{name} (FromLambda): {e.GetType().Name}: {e.Message}");
                 return;
             }
+            if (noSavedForm)
+                Failures.Add($"{name} (FromLambda): expected a refusal, but the saved filter was made");
             var stored = Run(() => Rows.Where(filter).ToList().Select(x => x.Id).Order().ToList());
             if (savedRefused)
                 IsRefused(name + " (saved filter)", stored);

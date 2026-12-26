@@ -1,7 +1,7 @@
 # Built-in user administration
 
 <!-- spo-feature: user_administration -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.8`.
 
 `ISpoUserService` stages changes to built-in users in a local, persistent root ObjectSpace.
 Use `SpoSecurity.CreateUserService(definition)` or resolve it after `AddSpoSecurity()`.

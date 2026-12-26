@@ -1,7 +1,7 @@
 # Platforms: desktop, server, mobile and browser
 
 <!-- spo-feature: middle_tier, browser_local_sqlite, trimming_aot -->
-Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.8`.
 
 Pick your platform to see what is checked there and what is not. "Not checked" does not mean that it fails; it means that nothing in the
 repository shows that it works. Everything here is a pre-release.

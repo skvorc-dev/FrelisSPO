@@ -1,7 +1,7 @@
 # ObjectSpace events
 
 <!-- spo-feature: objectspace_events -->
-Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.8`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 

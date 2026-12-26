@@ -1,7 +1,7 @@
 # Writing a database provider
 
 <!-- spo-feature: provider_author_contract, provider_conformance_package -->
-Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.8`.
 
 Put the driver adapter in its own library and put database provisioning and raw verification queries in a test project.
 Reference `Frelis.SPO.Abstractions` from the adapter. Reference `Frelis.SPO.Core` from a test or application that builds
