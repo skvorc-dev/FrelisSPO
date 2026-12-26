@@ -1,7 +1,7 @@
 # Migrations
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.8`.
 
 This page covers how to scaffold the next migration from the model, two checks an application runs in its own tests, and how a stream
 declares its oldest supported version. The

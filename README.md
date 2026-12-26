@@ -19,15 +19,15 @@ It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 
 
 ## Try it
 
-The packages are on the [0.1.0-alpha.7 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.7), not on NuGet.
+The packages are on the [0.1.0-alpha.8 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.8), not on NuGet.
 
 ```bash
 # Create the project outside any clone of this repository: its nuget.config allows nuget.org only.
 # download the .nupkg files from the release into ./frelis-packages, then:
 dotnet nuget add source "$PWD/frelis-packages" -n frelis-local
 dotnet new console -n TryFrelis && cd TryFrelis
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.7
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.7
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.8
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.8
 ```
 
 The source generator ships inside `Frelis.SPO.Core` as an analyzer, so there is nothing else to install. Paste the
@@ -68,7 +68,7 @@ non-persistent ObjectSpace tests run on SQLite only; their PostgreSQL and SQL Se
 Features first shipped in these builds: transaction blocks, row locks, sequential numbers, tenant and company mode and security
 seams in `0.1.0-alpha.3`; inheritance and complex value types in `0.1.0-alpha.4.1`; the middle tier in `0.1.0-alpha.4.2`;
 users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`; built-in sign-in in `0.1.0-alpha.6`;
-templates, scaffolding and migration scripts in `0.1.0-alpha.7`.
+templates, scaffolding and migration scripts in `0.1.0-alpha.7`; view grants for roles and the provider conformance package in `0.1.0-alpha.8`.
 
 ### SQL Server
 
@@ -141,7 +141,7 @@ Data layers, configuration from `appsettings.json` and the generic host are expe
 ([data layers](site/data-layers.md), [configuration](site/configuration.md)).
 
 The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
-in the [release notes](docs/release-notes/0.1.0-alpha.7.md).
+in the [release notes](docs/release-notes/0.1.0-alpha.8.md).
 
 ## Development
 

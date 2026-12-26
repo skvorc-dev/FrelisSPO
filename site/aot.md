@@ -1,7 +1,7 @@
 # Trimming and Native AOT
 
 <!-- spo-feature: trimming_aot -->
-Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.8`.
 
 The package support below is available since `0.1.0-alpha.7`.
 

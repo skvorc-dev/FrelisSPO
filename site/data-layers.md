@@ -1,7 +1,7 @@
 # Data layers
 
 <!-- spo-feature: data_layer_configuration -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.8`.
 
 An application has one ObjectSpace factory (`ISpoObjectSpaceFactory`). The factory holds one or more data layers. Each layer
 binds a model definition to a provider and a database.

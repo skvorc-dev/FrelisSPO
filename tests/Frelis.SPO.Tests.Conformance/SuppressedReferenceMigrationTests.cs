@@ -171,6 +171,12 @@ public abstract class SuppressedReferenceMigrationTests(ProviderFixture fixture)
             foreach (var table in Builder(company, release).Build(NewProvider()).Schema.Tables)
                 foreach (var index in table.Indexes)
                     Assert.Equal(index.Columns, Db.IndexDescription(table.Name, index.Name)?.Columns);
+            // An index the model would have with the switch on, and does not have now, is not in the database either.
+            var schema = Builder(company, release).Build(NewProvider()).Schema;
+            foreach (var table in Builder(company, release with { Index = true }).Build(NewProvider()).Schema.Tables)
+                foreach (var index in table.Indexes)
+                    if (!schema.Tables.Single(t => t.Name == table.Name).Indexes.Any(i => i.Name == index.Name))
+                        Assert.Null(Db.IndexDescription(table.Name, index.Name));
         }
     }
 }

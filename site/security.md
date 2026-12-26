@@ -1,7 +1,7 @@
 # Security
 
 <!-- spo-feature: security_rules -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
 
 `Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
 a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused

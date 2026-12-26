@@ -1,7 +1,7 @@
 # Coming from EF Core
 
 <!-- spo-feature: objectspace_crud, source_generated_metadata, change_tracking, associations, schema_migrations, raw_sql_read, security_rules -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.8`.
 
 Keep the unit-of-work pattern. Open an ObjectSpace for one business operation, load or create the objects it owns, and commit and dispose it when the operation is complete. Keep the ObjectSpace factory for the application lifetime. The examples below use SQLite and separate databases.
 
