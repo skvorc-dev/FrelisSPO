@@ -1,7 +1,7 @@
 # Entity and migration tooling
 
 <!-- spo-feature: id_tooling, id_registry_checks, id_registry_ide_fixes, dotnet_templates, migration_scripts, catalog_reader, entity_scaffolder -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
 
 The registry checks and IDE code actions have been available since `0.1.0-alpha.5`. The templates, migration export and database scaffolding are available since `0.1.0-alpha.7`.
 

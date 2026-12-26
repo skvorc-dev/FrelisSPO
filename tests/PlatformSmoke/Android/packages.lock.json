@@ -61,13 +61,13 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )"
         }
       },

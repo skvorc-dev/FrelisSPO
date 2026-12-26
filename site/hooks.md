@@ -1,7 +1,7 @@
 # Lifecycle hooks
 
 <!-- spo-feature: lifecycle_hooks -->
-Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.2`. Current pre-release: `0.1.0-alpha.8`.
 
 **Experimental** ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). An entity reacts to its own
 life by overriding protected methods of its base class: when it is created, loaded, saved or deleted. This page says what calls

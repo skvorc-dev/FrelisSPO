@@ -2,6 +2,7 @@ using System.Globalization;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Security;
 
@@ -290,23 +291,8 @@ internal sealed class SmWays(SmWorld world, SmUser user, ISpoObjectSpace space, 
                         continue;
                     }
                     var allowed = user.Matches(row, SpoOperations.Write) && user.Matches(next, SpoOperations.Write);
-                    // The docs do not say whether an unchanged reference to a hidden row refuses a change: either answer is taken.
-                    if (row.Folder is { } folder && !user.Sees(folder))
-                    {
-                        var actual = await OutcomeAsync(async () =>
-                        {
-                            (item.Amount, item.Level, item.Note) = (next.Amount, next.Level, next.Note);
-                            await space.CommitChangesAsync();
-                            return "saved";
-                        });
-                        if (actual == "saved" && !allowed)
-                            problems.Add($"change {row.Name} (hidden folder): expected refused got saved");
-                        if (actual == "saved")
-                            Replace(row, next);
-                        else
-                            space.Rollback();
-                    }
-                    else if (await CommitAsync($"change {row.Name} to {next.Amount}/{next.Level}/{next.Note}", allowed,
+                    // An unchanged reference to a hidden row does not refuse the change.
+                    if (await CommitAsync($"change {row.Name} to {next.Amount}/{next.Level}/{next.Note}", allowed,
                         () => (item.Amount, item.Level, item.Note) = (next.Amount, next.Level, next.Note)))
                     {
                         Replace(row, next);
@@ -424,13 +410,24 @@ internal sealed class SmWays(SmWorld world, SmUser user, ISpoObjectSpace space, 
             system.CommitChanges();
         }
         Replace(row, next);
+        string Values() => Outcome(() => $"{item.Amount}:{item.Level}:{item.Memo}");
+        var before = Values();
         var outcome = Outcome(() =>
         {
-            space.ReloadObject(item);
-            return $"{item.Amount}:{item.Level}:{item.Memo}";
+            try
+            {
+                space.ReloadObject(item);
+                return "reloaded";
+            }
+            catch (SpoObjectSpaceException e) when (e.Code == SpoObjectSpaceException.ReloadRowGone)
+            {
+                return "gone";
+            }
         });
+        var after = Values();
         var fresh = $"{next.Amount}:{next.Level}:{next.Memo}";
-        if (user.Sees(next) ? outcome != fresh : outcome == fresh)
-            problems.Add($"refresh {row.Name}: visible after the change {user.Sees(next)}, reload gave [{outcome}]");
+        // Out of reach, the reload is refused and leaves none of the new values behind, not even one.
+        if (user.Sees(next) ? outcome != "reloaded" || after != fresh : outcome != "gone" || after != before)
+            problems.Add($"refresh {row.Name}: visible after the change {user.Sees(next)}, reload gave [{outcome}], values [{before}] then [{after}], stored [{fresh}]");
     }
 }

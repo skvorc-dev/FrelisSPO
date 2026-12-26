@@ -1,7 +1,7 @@
 # Built-in sign-in
 
 <!-- spo-feature: password_external_signin -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.8`.
 
 Configure [password policy and hashing](password-policy.md) for a built-in model, then use
 `ISpoSecurity.SignInWithPasswordAsync` to validate a password. For an external provider,

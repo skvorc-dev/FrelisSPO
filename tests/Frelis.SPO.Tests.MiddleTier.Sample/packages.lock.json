@@ -202,57 +202,57 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )"
         }
       },
       "frelis.spo.middletier": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
-          "Frelis.SPO.Hosting": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )",
+          "Frelis.SPO.Hosting": "[0.1.0-alpha.8, )"
         }
       },
       "frelis.spo.middletier.client": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )"
         }
       },
       "spoexample.middletier.client": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.MiddleTier.Client": "[0.1.0-alpha.7, )",
-          "SpoExample.Module": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.MiddleTier.Client": "[0.1.0-alpha.8, )",
+          "SpoExample.Module": "[0.1.0-alpha.8, )"
         }
       },
       "spoexample.middletier.server": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Hosting": "[0.1.0-alpha.7, )",
-          "Frelis.SPO.MiddleTier": "[0.1.0-alpha.7, )",
-          "Frelis.SPO.Provider.SQLite": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Hosting": "[0.1.0-alpha.8, )",
+          "Frelis.SPO.MiddleTier": "[0.1.0-alpha.8, )",
+          "Frelis.SPO.Provider.SQLite": "[0.1.0-alpha.8, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Microsoft.Bcl.Cryptography": "[10.0.16, )",
-          "SpoExample.Module": "[0.1.0-alpha.7, )"
+          "SpoExample.Module": "[0.1.0-alpha.8, )"
         }
       },
       "spoexample.module": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {

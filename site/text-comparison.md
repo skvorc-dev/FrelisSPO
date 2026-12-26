@@ -1,7 +1,7 @@
 # Text comparison and collations
 
 <!-- spo-feature: text_collations -->
-Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.4.1`. Current pre-release: `0.1.0-alpha.8`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). Collations work on SQLite, PostgreSQL and SQL Server.
 

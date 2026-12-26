@@ -35,6 +35,13 @@ public abstract class UngrantedReferenceTests(ProviderFixture fixture) : Conform
     private Task<SmWorld> WorldAsync(bool remote) =>
         SmWorld.CreateAsync(fixture.CreateDatabase(), new SmData([Category], [Folder, Other], [], [First, Second]), [Items, Folders], remote);
 
+    private static void BothWithoutFolder(IEnumerable<SmItem> items)
+    {
+        var found = items.ToList();
+        Assert.Equal(new[] { First.Id, Second.Id }.Order(), found.Select(item => item.Id).Order());
+        Assert.All(found, item => Assert.Null(item.Folder));
+    }
+
     [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -43,16 +50,16 @@ public abstract class UngrantedReferenceTests(ProviderFixture fixture) : Conform
         await using var world = await WorldAsync(remote);
 
         using (var space = await world.OpenAsync(Items, remote))
-            Assert.All(space.Query<SmItem>().ToList(), item => Assert.Null(item.Folder));
+            BothWithoutFolder(space.Query<SmItem>().ToList());
         using (var space = await world.OpenAsync(Items, remote))
-            Assert.All(space.Query<SmItem>().Include(x => x.Folder).ToList(), item => Assert.Null(item.Folder));
+            BothWithoutFolder(space.Query<SmItem>().Include(x => x.Folder).ToList());
         using (var space = await world.OpenAsync(Items, remote))
-            Assert.All(await space.Query<SmItem>().Include(x => x.Folder).ThenInclude(f => f!.Items).ToListAsync(), item => Assert.Null(item.Folder));
+            BothWithoutFolder(await space.Query<SmItem>().Include(x => x.Folder).ThenInclude(f => f!.Items).ToListAsync());
         using (var space = await world.OpenAsync(Items, remote))
         {
             var items = space.Query<SmItem>().ToList();
             await space.LoadAsync(items, x => x.Folder);
-            Assert.All(items, item => Assert.Null(item.Folder));
+            BothWithoutFolder(items);
         }
         using (var space = await world.OpenAsync(Items, remote))
         {
@@ -70,7 +77,7 @@ public abstract class UngrantedReferenceTests(ProviderFixture fixture) : Conform
         await using var world = await WorldAsync(remote);
         using var space = await world.OpenAsync(Items, remote);
         // The empty references were loaded first: nothing of it may stay behind to answer a direct read.
-        Assert.All(space.Query<SmItem>().ToList(), item => Assert.Null(item.Folder));
+        BothWithoutFolder(space.Query<SmItem>().ToList());
 
         foreach (var key in new[] { Folder.Id, Other.Id, Guid.CreateVersion7() })
         {

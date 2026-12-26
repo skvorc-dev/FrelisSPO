@@ -1,7 +1,7 @@
 # Filters and global query filters
 
 <!-- spo-feature: global_query_filters -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.8`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -22,11 +22,12 @@ SpoFilter activeOnly = SpoFilter.FromLambda<Invoice>(x => !x.IsArchived && x.Amo
 
 Supported operators:
 - Boolean logic: `&&`, `||`, `!`, and `bool` properties.
-- Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=` on numbers, `string`, `bool`, `Guid`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `decimal`, enums, and `byte[]` (`==` / `!=`).
+- Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=` on numbers, `string`, `bool`, `Guid`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `decimal`, enums, and `byte[]`. `Guid` and `byte[]` take `==` and `!=` only.
 - Null checks: `x.Note == null`, `x.Note != null`, `x.Customer == null`.
 - String matching: `StartsWith`, `EndsWith`, `Contains` (literal ordinal matching; `%`, `_` and `\` match themselves).
-- Set membership: `allowedValues.Contains(x.Status)` (an empty set renders `FALSE`, never `IN ()`).
+- Set membership: `allowedValues.Contains(x.Status)` on `string`, `Guid`, `int` and `long` fields (an empty set renders `FALSE`, never `IN ()`). For an enum or another type write the comparisons with `||`; a query takes the list as it is.
 - Reference key comparison: `x.Customer == null` or comparing a reference's key.
+- `[SpoAlias]` properties: boolean ones only. The text form below also takes the supported value aliases.
 
 Expressions outside this subset fail closed with `SpoQueryNotSupportedException` (`SPO1013`).
 

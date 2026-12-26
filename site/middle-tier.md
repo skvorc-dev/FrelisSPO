@@ -1,7 +1,7 @@
 # Middle tier
 
 <!-- spo-feature: middle_tier -->
-Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.8`.
 
 The middle tier lets a .NET client use the same ObjectSpace API against a server instead of a database.
 It is experimental; the API may still change. What works through it today: reads and commits, LINQ queries with paging and aggregates, saved

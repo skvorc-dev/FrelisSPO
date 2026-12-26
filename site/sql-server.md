@@ -1,7 +1,7 @@
 # SQL Server
 
 <!-- spo-feature: provider:sqlserver -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.7`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.8`.
 
 > **Experimental.** The SQL Server provider is in the package `Frelis.SPO.Provider.SqlServer`, in the tagged builds since `0.1.0-alpha.6`, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `experimental`: it is tested against a real server, but it is younger than SQLite and PostgreSQL and its API may change. See the [known limits](#known-limits).
 
