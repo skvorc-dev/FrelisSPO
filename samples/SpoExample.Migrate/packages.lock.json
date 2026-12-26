@@ -139,13 +139,13 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )",
           "Microsoft.Extensions.Configuration.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.16, )",
@@ -155,21 +155,21 @@
       "frelis.spo.provider.postgresql": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )",
           "Npgsql": "[11.0.0, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.7, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.8, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )"
         }
       },
       "spoexample.module": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.7, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
         }
       },
       "Microsoft.Data.Sqlite": {
