@@ -430,6 +430,32 @@ class McpToolTests(unittest.TestCase):
         self.assertIn("unrestricted development model", self.model_result(restricted, is_error=True)["message"])
         self.assertIn("SQLite refused", self.model_result(missing_file, is_error=True)["message"])
 
+    def test_development_read_works_with_generated_classes_and_refuses_file_content(self):
+        if self.invalid_model is None:
+            self.skipTest("Pass --invalid-model with the compiled MCP model fixtures.")
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "development.db"
+            with sqlite3.connect(database) as connection:
+                connection.execute("CREATE TABLE Product (Id BLOB, Name TEXT)")
+                connection.execute("INSERT INTO Product (Id, Name) VALUES (?, ?)", (b"\x01", "Lamp"))
+                connection.execute("CREATE TABLE spo_file (Id BLOB, Name TEXT)")
+                connection.execute("CREATE TABLE spo_file_content (Id BLOB, Data BLOB)")
+                connection.execute("INSERT INTO spo_file_content (Id, Data) VALUES (?, ?)", (b"\x01", b"content-sentinel"))
+            connection.close()
+            product, count, content = self.exchange([
+                self.model_call(1, "read_only_query", {"sql": "SELECT Name FROM Product"}),
+                self.model_call(2, "read_only_query", {"sql": "SELECT COUNT(*) FROM Product"}),
+                self.model_call(3, "read_only_query", {"sql": "SELECT Data FROM spo_file_content"}),
+            ], [
+                "--model-assembly", str(self.invalid_model),
+                "--model-factory", "McpFixtures.DevelopmentModel::DefineGenerated",
+                "--development-sqlite", str(database),
+            ])
+        self.assertEqual([["Lamp"]], self.model_result(product)["rows"])
+        self.assertEqual([[1]], self.model_result(count)["rows"])
+        self.assertIn("allowed model columns", self.model_result(content, is_error=True)["message"])
+        self.assertNotIn("content-sentinel", json.dumps(content))
+
     def test_no_development_database_is_opened_without_startup_opt_in(self):
         missing, = self.exchange([self.model_call(1, "read_only_query", {"sql": "SELECT 1"})])
         self.assertIn("--development-sqlite", self.model_result(missing, is_error=True)["message"])

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Core.Remote;
@@ -424,6 +425,7 @@ internal sealed class PathCheck
                     break;
                 case SpoChangeUpdate update:
                     Fields(metadata, update.Fields);
+                    ReplacedFiles(metadata, update.Fields);
                     break;
                 case SpoChangeLink link:
                     LinkEnd(metadata, link.Association);
@@ -442,7 +444,10 @@ internal sealed class PathCheck
                     break;
                 case SpoChangeRestore restore:
                     if (restore.Fields is not null)
+                    {
                         Fields(metadata, restore.Fields);
+                        ReplacedFiles(metadata, restore.Fields);
+                    }
                     Cascade(metadata, SpoRemoteAccess.Update);
                     break;
             }
@@ -500,6 +505,24 @@ internal sealed class PathCheck
                 RequireRead(target.Id.Value);
             }
         }
+    }
+
+    // A file belongs to the reference that holds it: clearing or replacing the reference deletes the file, so a change of a stored row that names
+    // such a field needs Delete on the file class. Asked of the model only, as in Cascade: the answer does not tell whether a file is there.
+    private void ReplacedFiles(EntityMetadata metadata, IReadOnlyList<SpoWireField> fields)
+    {
+        var guard = 0;
+        for (EntityMetadata? level = metadata; level is not null && guard++ <= byId.Count;
+            level = level.Hierarchy is { } h ? byId.GetValueOrDefault(h.ParentId.Value) : null)
+            foreach (var association in level.Associations)
+            {
+                if (!FileOwnership.IsFileReference(association) || !fields.Any(f => f.Number == association.ForeignKeyFieldNumbers[0]))
+                    continue;
+                if (!classesOf.TryGetValue(association.TargetEntityId.Value, out var classes))
+                    throw RemoteError.NotExposed(association.TargetEntityId.Value);
+                foreach (var id in classes)
+                    allowlist.Require(id, SpoRemoteAccess.Delete);
+            }
     }
 
     // A link or unlink names a many-to-many association of the owner (Update, checked above) by its association name, as the client sends it and the
@@ -790,10 +813,7 @@ internal sealed class PathCheck
         {
             if (literal.ValueKind != JsonValueKind.Array)
                 throw Malformed();
-            var items = literal.GetArrayLength();
-            if (items == 0)
-                throw Malformed();
-            if (items > filterOptions.MaxListItems)
+            if (literal.GetArrayLength() > filterOptions.MaxListItems)
                 throw RemoteError.Limit(400, nameof(SpoMiddleTierOptions.MaxInItems));
             foreach (var item in literal.EnumerateArray())
                 Scalar(item);

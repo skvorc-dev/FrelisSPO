@@ -114,7 +114,10 @@ internal sealed partial class SpoObjectSpace
     private void PruneCandidates()
     {
         if (candidateList is not { Count: > 0 } list)
+        {
+            ForgetHiddenByMark();
             return;
+        }
         var kept = 0;
         for (var i = 0; i < list.Count; i++)
         {
@@ -129,6 +132,8 @@ internal sealed partial class SpoObjectSpace
             list.RemoveRange(kept, list.Count - kept);
             candidateSnapshot = null;
         }
+        if (kept == 0)
+            ForgetHiddenByMark();
     }
 
     // What the next commit would write for a stored object: a change bit (also for a value set back to its original, D-106) or a delete mark.
@@ -316,13 +321,14 @@ internal sealed partial class SpoObjectSpace
             if (tracked.Settled)
                 return;
             List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
+            // A mark can go from the object itself and, after a commit that did not finish, from what it owns.
+            var marked = hiddenByMark is not null && (tracked.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
             DiscardOne(tracked, ref restored);
+            if (marked is not null)
+                ResolveReferencesToUnmarked(marked, ref restored);
             PruneMovedReferences();
             PruneCandidates();
-            if (restored is not null)
-                foreach (var (entity, names) in restored)
-                    foreach (var name in names)
-                        entity.SpoRaisePropertyChanged(name);
+            RaisePropertiesChanged(restored);
             RaiseStateChanges();
         }
         finally
@@ -480,9 +486,10 @@ internal sealed partial class SpoObjectSpace
                 // decides about the rest.
                 if (!tracked.Settled)
                 {
-                    if (tracked.PendingDelete)
+                    if (tracked.PendingDelete && hiddenByMark is not null)
                         (marked ??= []).Add(tracked);
                     Revert(tracked, ref restored);
+                    Core.Audit.AuditReconstructor.ClearPendingRevert(tracked.Entity);
                 }
             }
             if (marked is not null)
@@ -493,10 +500,7 @@ internal sealed partial class SpoObjectSpace
             ReleasedFiles = null;
             PruneCandidates();
 
-            if (restored is not null)
-                foreach (var (entity, names) in restored)
-                    foreach (var name in names)
-                        entity.SpoRaisePropertyChanged(name);
+            RaisePropertiesChanged(restored);
             RaiseStateChanges();
             Notify(RolledBack, "RolledBack");
         }
@@ -507,30 +511,44 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    private static void RaisePropertiesChanged(List<(SPOLiteObject Entity, List<string> Names)>? restored)
+    {
+        if (restored is not null)
+            foreach (var (entity, names) in restored)
+                foreach (var name in names)
+                    entity.SpoRaisePropertyChanged(name);
+    }
+
+    private List<Tracked> MarkedForDelete() => [.. map.Values.Where(static t => t.PendingDelete)];
+
     // A reference read for the first time while its target was marked for delete is loaded as nothing although its key stayed.
-    // With the mark gone it gives the target again.
+    // With the mark gone it gives the target again. Only those: a filter or a rule that hides a target still hides it.
     private void ResolveReferencesToUnmarked(List<Tracked> marked, ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
     {
+        if (hiddenByMark is not { Count: > 0 } hidden)
+            return;
         var unmarked = new Dictionary<(string Entity, SpoKeyValue Key), Tracked>(marked.Count);
         foreach (var tracked in marked)
             if (!tracked.PendingDelete)
                 unmarked[(tracked.Info.Identity, tracked.Key)] = tracked;
-        foreach (var tracked in map.Values)
+        foreach (var reference in hidden.ToArray())
         {
-            foreach (var association in tracked.Info.Metadata.Associations)
+            var (referrer, association) = reference;
+            // A referrer that left, or a reference that was loaded or set again since, is no longer of interest.
+            if (!TryTracked(referrer, out var tracked) || !association.GetIsLoaded(referrer) || association.GetValue(referrer) is not null)
             {
-                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers.Count != 1
-                    || !association.GetIsLoaded(tracked.Entity) || association.GetValue(tracked.Entity) is not null
-                    || model.FindEntity(association.TargetClrType) is not { } target)
-                    continue;
-                var column = tracked.Info.FindColumnByNumber(association.ForeignKeyFieldNumbers[0]);
-                if (column < 0 || tracked.Info.PropertyAt(column).GetValue!(tracked.Entity) is not { } key
-                    || !unmarked.TryGetValue((target.Identity, new SpoKeyValue(key)), out var owner)
-                    || !association.TargetClrType.IsInstanceOfType(owner.Entity))
-                    continue;
-                association.SetValue(tracked.Entity, owner.Entity);
-                (restored ??= []).Add((tracked.Entity, [association.Name]));
+                hidden.Remove(reference);
+                continue;
             }
+            var column = tracked.Info.FindColumnByNumber(association.ForeignKeyFieldNumbers[0]);
+            if (column < 0 || tracked.Info.PropertyAt(column).GetValue!(referrer) is not { } key
+                || model.FindEntity(association.TargetClrType) is not { } target
+                || !unmarked.TryGetValue((target.Identity, new SpoKeyValue(key)), out var owner)
+                || !association.TargetClrType.IsInstanceOfType(owner.Entity))
+                continue;
+            association.SetValue(referrer, owner.Entity);
+            (restored ??= []).Add((referrer, [association.Name]));
+            hidden.Remove(reference);
         }
     }
 

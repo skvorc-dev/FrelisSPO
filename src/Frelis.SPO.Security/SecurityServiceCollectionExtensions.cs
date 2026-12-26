@@ -28,10 +28,16 @@ public static class SecurityServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<ISpoSecurity>(sp =>
             SpoSecurity.Create(sp.GetRequiredService<SpoModelDefinition>(), sp.GetRequiredService<ISpoObjectSpaceFactory>()));
+        services.TryAddSingleton<ISpoSecurityStarter>(static sp => new SecurityStarter(sp));
         services.TryAddSingleton<ISpoUserService>(sp =>
             SpoSecurity.CreateUserService(sp.GetRequiredService<SpoModelDefinition>()));
         services.TryAddSingleton<ISpoAuditAccess>(sp =>
             new SecurityAuditAccess(sp.GetRequiredService<ISpoSecurity>()));
         return services;
+    }
+
+    private sealed class SecurityStarter(IServiceProvider services) : ISpoSecurityStarter
+    {
+        public void Start() => services.GetRequiredService<ISpoSecurity>();
     }
 }

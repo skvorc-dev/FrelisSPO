@@ -297,7 +297,7 @@ internal sealed class FilterJsonReader
             return Context(field, op.Value, named, key, value, start);
         if (field is null || key is not null)
             throw Missing(start);
-        return Condition(Resolve(field.Value), op.Value, value, start);
+        return Condition(Resolve(field.Value), op.Value, value, start, options.RefuseEmptyLists);
     }
 
     internal static SpoValueExpression ReadComputed(Type entity, string json, SpoFilterOptions options)
@@ -663,7 +663,7 @@ internal sealed class FilterJsonReader
         }
     }
 
-    private static SpoFilterNode Condition(FilterField field, Scalar op, Value? value, int start)
+    private static SpoFilterNode Condition(FilterField field, Scalar op, Value? value, int start, bool refuseEmptyList)
     {
         if (value is null)
             throw Missing(start);
@@ -683,7 +683,8 @@ internal sealed class FilterJsonReader
         if (op.Text != "in")
             throw new SpoFilterSyntaxException(op.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.UnknownOperator);
         FilterNodes.CheckMembership(field, op.Position, SpoFilterTokenKind.JsonValue);
-        if (value.Items is not { Count: > 0 } items)
+        // An empty list is what a lambda over an empty collection writes: false for every row, and true under "not".
+        if (value.Items is not { } items || (refuseEmptyList && items.Count == 0))
             throw new SpoFilterSyntaxException(value.Position, SpoFilterTokenKind.JsonValue, SpoFilterSyntaxError.InvalidLiteral);
         return FilterNodes.Membership(field, [.. items.Select(item => Typed(field, item))]);
     }

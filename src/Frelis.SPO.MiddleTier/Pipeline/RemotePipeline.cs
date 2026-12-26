@@ -128,14 +128,23 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
         if (route is not (RemoteRoute.Commit or RemoteRoute.Action or RemoteRoute.Outcome))
             return; // only these routes are keyed by the request log
         var now = TimeProvider.System.GetUtcNow(); // the clock that made the id, not a model clock a test or an application may have set
-        var bytes = requestId.ToByteArray(bigEndian: true);
-        var milliseconds = ((long)bytes[0] << 40) | ((long)bytes[1] << 32) | ((long)bytes[2] << 24) | ((long)bytes[3] << 16) | ((long)bytes[4] << 8) | bytes[5];
+        var milliseconds = MillisecondsOf(requestId);
         // Compared as a number first: a time past the last date a DateTimeOffset holds (up to 2^48 - 1 ms) is far ahead, not a failure.
         if (milliseconds > (now + RequestIdFutureSkew).ToUnixTimeMilliseconds())
             throw RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.RequestIdNotFresh);
-        var made = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
-        if (route != RemoteRoute.Outcome && made < now - options.RequestLogRetention)
+        // An outcome asks for a marker first, which may still be there; without one an old id is refused too (CommitOperation).
+        if (route != RemoteRoute.Outcome && OutlivesItsMarker(requestId, options.RequestLogRetention))
             throw RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.RequestIdNotFresh);
+    }
+
+    /// <summary>Whether a request id is older than the retention of the request log, so that its marker may be gone.</summary>
+    internal static bool OutlivesItsMarker(Guid requestId, TimeSpan retention) =>
+        MillisecondsOf(requestId) < (TimeProvider.System.GetUtcNow() - retention).ToUnixTimeMilliseconds();
+
+    private static long MillisecondsOf(Guid requestId)
+    {
+        var bytes = requestId.ToByteArray(bigEndian: true);
+        return ((long)bytes[0] << 40) | ((long)bytes[1] << 32) | ((long)bytes[2] << 24) | ((long)bytes[3] << 16) | ((long)bytes[4] << 8) | bytes[5];
     }
 
     /// <summary>

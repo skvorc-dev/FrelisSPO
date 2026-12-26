@@ -10,9 +10,14 @@ internal sealed partial class SpoObjectSpace
     // How many of the package's own reads are running; the ObjectSpace is used by one call at a time, so a plain counter is enough.
     private int elevation;
     private RowScope? elevatedScope;
+    // The same for reads that make tracked objects: the rows are found without the query filters, the field accesses stay (see ElevateRows).
+    private int rowElevation;
+    private RowScope? rowElevatedScope;
 
     // The tenant and company scope without the query filters and field accesses: the scope of the package's own reads (see Elevate).
     private RowScope ElevatedScope => elevatedScope ??= RowScope.For(model, Context, null, null);
+
+    private RowScope RowElevatedScope => rowElevatedScope ??= RowScope.For(model, Context, null, BaseScope.Grants);
 
     /// <summary>
     /// Forgets what the seams answered from the context's security knowledge: the query-filter answers, the field grants, the read grants and the gate evaluators
@@ -41,21 +46,40 @@ internal sealed partial class SpoObjectSpace
     internal Elevated Elevate()
     {
         elevation++;
-        return new Elevated(this);
+        return new Elevated(this, rowsOnly: false);
     }
 
-    /// <summary>The end of one elevated read (<see cref="Elevate"/>).</summary>
+    /// <summary>
+    /// Like <see cref="Elevate"/>, but the field accesses stay: a field the context may not read is withheld in the objects that are read. For reads that
+    /// give tracked objects to an ObjectSpace of the application, where <see cref="GetOriginalValue"/> would show it otherwise.
+    /// </summary>
+    internal Elevated ElevateRows()
+    {
+        rowElevation++;
+        return new Elevated(this, rowsOnly: true);
+    }
+
+    /// <summary>The end of one elevated read (<see cref="Elevate"/>, <see cref="ElevateRows"/>).</summary>
     internal readonly struct Elevated : IDisposable
     {
         private readonly SpoObjectSpace space;
+        private readonly bool rowsOnly;
 
-        internal Elevated(SpoObjectSpace space) => this.space = space;
+        internal Elevated(SpoObjectSpace space, bool rowsOnly)
+        {
+            this.space = space;
+            this.rowsOnly = rowsOnly;
+        }
 
         /// <summary>Ends the elevated read.</summary>
         public void Dispose()
         {
             // Never below zero, so a second Dispose of the same value cannot lift the read-grant check for the next statement.
-            if (space is not null && space.elevation > 0)
+            if (space is null)
+                return;
+            if (rowsOnly && space.rowElevation > 0)
+                space.rowElevation--;
+            else if (!rowsOnly && space.elevation > 0)
                 space.elevation--;
         }
     }
@@ -78,7 +102,7 @@ internal sealed partial class SpoObjectSpace
     private void CheckReadGranted(EntityInfo info)
     {
         RefuseRestrictedFileRead(info); // card P1.F5d.8: a rule on an owner holds for its files too
-        if (elevation <= 0 && !IsSystem && rowScope.Seam is { } seam && !seam.GrantsRead(info))
+        if (elevation <= 0 && rowElevation <= 0 && !IsSystem && rowScope.Seam is { } seam && !seam.GrantsRead(info))
             throw new SpoAccessDeniedException(info.Metadata.ClrName);
     }
 

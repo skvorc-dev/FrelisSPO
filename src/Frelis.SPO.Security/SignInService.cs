@@ -108,6 +108,10 @@ internal sealed partial class SignInService
         if (pending is null)
             return await FailAsync(space, cancellationToken).ConfigureAwait(false);
 
+        // As for a recovery code: no hash for a user the transaction refuses.
+        if (!await HashingWorthwhileAsync(space, pending, passwordChange: true, cancellationToken).ConfigureAwait(false))
+            return await FailAsync(space, cancellationToken).ConfigureAwait(false);
+
         var users = new UserService(realm);
         string encoded;
         try
@@ -221,6 +225,22 @@ internal sealed partial class SignInService
         state.FailedAttempts = failed;
         state.LockedUntilUtc = locked ? now.Add(LockoutDuration) : null;
         return locked;
+    }
+
+    // A best-effort read before the hashing of a continuation: whether the transaction, which decides again under the row lock, can still accept it.
+    private async Task<bool> HashingWorthwhileAsync(ISpoObjectSpace space, ChallengeStore.Pending pending, bool passwordChange, CancellationToken cancellationToken)
+    {
+        var user = await space.Query<SpoUser>().Where(row => row.Id == pending.UserId)
+            .Select(row => new ContinuationUserRow(row.SecurityStamp, row.IsActive, row.IsLocked, row.MustChangePassword))
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (user is not { IsActive: true } || user.IsLocked == true || !SecurityService.StampMatches(user.SecurityStamp, pending.Stamp))
+            return false;
+        // A temporary lock does not stop a forced password change.
+        if (passwordChange)
+            return user.MustChangePassword == true;
+        var lockedUntil = await space.Query<SpoUserState>().Where(state => state.UserId == pending.UserId).Select(state => state.LockedUntilUtc)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return lockedUntil is not { } end || end <= Now();
     }
 
     // A best-effort read before the transaction: a locked account or a forced change never gets the upgraded hash, so the hash is not paid for.

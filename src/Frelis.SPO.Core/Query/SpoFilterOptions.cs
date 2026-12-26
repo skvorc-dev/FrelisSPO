@@ -79,6 +79,12 @@ public sealed class SpoFilterOptions
     public bool AllowContextValues { get; init; }
 
     /// <summary>
+    /// Refuses <c>"op": "in"</c> with an empty list, which a saved filter may hold. Set for security rule criteria: under <c>not</c> such a
+    /// list is true for every row, and a stored rule that was never readable must not start to grant rows.
+    /// </summary>
+    internal bool RefuseEmptyLists { get; init; }
+
+    /// <summary>
     /// The classes a subtype condition of a text or JSON filter may name (card P1.F18.25): <c>is(CreditNote, Reason eq 'a')</c>,
     /// <c>{ "is": "CreditNote", "filter": { … } }</c>. Default null: no class, so every subtype condition is refused.
     /// </summary>

@@ -12,7 +12,12 @@ internal sealed class SecurityStartupCheckService(IServiceProvider services) : I
 {
     public Task StartingAsync(CancellationToken cancellationToken)
     {
-        if (services.GetService<SpoModelDefinition>() is { Options.ContextAdmission: { HasService: false } })
+        // AddSpoSecurity registers the service, but nothing has asked for it before the first request.
+        if (services.GetService<SpoModelDefinition>() is { Options.ContextAdmission: { HasService: false } admission })
+            services.GetService<ISpoSecurityStarter>()?.Start();
+        else
+            return Task.CompletedTask;
+        if (!admission.HasService)
             throw SpoMiddleTierException.NoSecurityService();
         return Task.CompletedTask;
     }

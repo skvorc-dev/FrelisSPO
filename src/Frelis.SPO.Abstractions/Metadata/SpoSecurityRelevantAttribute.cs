@@ -6,7 +6,7 @@ namespace Frelis.SPO.Abstractions.Metadata;
 /// </summary>
 /// <remarks>
 /// Experimental (D-64). The value is read at compile time and carried on <c>EntityMetadata.SecurityRelevant</c>, never read by reflection
-/// at runtime. See <c>ISpoSecurityChangeSink</c>. Only the entity's own attribute counts; it is not inherited.
+/// at runtime. See <c>ISpoSecurityChangeSink</c>. A class derived from a marked class is marked as well.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class SpoSecurityRelevantAttribute : Attribute

@@ -47,7 +47,7 @@ internal sealed partial class SpoObjectSpace
             var (relatedId, relatedKey) = ResolveAggregatedOwner(tracked.Info, tracked.Entity);
             SpoAuditKind? kindOverride = null;
             string? reasonOverride = null;
-            if (operation == SpoChangeOperation.Updated && AuditReconstructor.TryConsumePendingRevert(tracked.Entity, out var revertTxId))
+            if (operation == SpoChangeOperation.Updated && AuditReconstructor.TryConsumePendingRevert(tracked.Info, tracked.Entity, out var revertTxId))
             {
                 kindOverride = SpoAuditKind.Revert;
                 reasonOverride = "revert:" + revertTxId.ToString("D");

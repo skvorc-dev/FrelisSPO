@@ -59,6 +59,9 @@ on PostgreSQL and SQL Server only (see [Speed](performance.md)), so these runs i
 library's own share of the time is larger than in most real installations. Every library reads the same table of 1,000 rows, which has an
 index on category and amount. Each call opens a new session of the library (ObjectSpace, `DbContext`, connection) and connection pooling is on.
 Frelis SPO tracks the objects it reads here; EF Core uses `AsNoTracking`.
+No library prepares its statements automatically in this run. An application that gives Frelis SPO a connection string has this
+[on by default](postgresql.md): in a separate short measurement on the same machine it took the page of 20 rows from 341 to 249 µs with Frelis SPO, and
+from 269 to 201 µs with Dapper when switched on there too.
 
 | Scenario | Frelis SPO | Dapper | EF Core | Hand-written |
 |---|---:|---:|---:|---:|

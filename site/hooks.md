@@ -74,12 +74,16 @@ Source: `CreateObjectAndLoadHookTests`.
 4. **`OnSaved` and `OnDeleted`, after the commit.** The objects are in their committed state: no longer new, without changes,
    with their new version; a deleted object has left the ObjectSpace.
 
-A deleted object gets `OnDeleting` and `OnDeleted` only, never `OnSaving`, `OnSavingServer` or `OnSaved`, so a save rule cannot
-block a delete. A new object that is deleted before its first commit was never written and gets no hook. `OnDeleting` tells a soft
-delete from a real one through `delete.IsSoftDelete`.
+A deleted object gets `OnDeleting` and `OnDeleted` only, so a save rule cannot block a plain delete. **A soft delete that also saves
+changed values is checked like an update:** the object gets `OnSaving` first, then `OnDeleting`, and `OnSavingServer` in the transaction.
+The values stay in the row and come back with `Restore`, so they have to be valid. A rejection reaches the user as for a save; after
+`Rollback`, or after the value is corrected, the object can be deleted. What `OnDeleting` itself sets, such as a delete reason, asks for
+no save rule, and a real delete writes no values, so it is not checked. `OnSaved` does not run for a deleted object.
+
+A new object that is deleted before its first commit was never written and gets no hook. `OnDeleting` tells a soft delete from a real one through `delete.IsSoftDelete`.
 
 Source: `SavingHookTests` (the passes), `DeleteAndServerHookTests.OnDeletingRunsOnceForASoftAndAHardDeleteBeforeTheTransaction`,
-`AnObjectPendingDeleteGetsOnDeletingOnlyNeverOnSavingOrOnSavingServer`, `OnSavingServerRunsOnceInsideTheTransactionBehindEveryOnSaving`,
+`AnUnchangedObjectAndARealDeleteGetOnDeletingOnly`, `ASoftDeleteThatSavesChangedValuesPassesTheSaveRulesFirst`, `OnSavingServerRunsOnceInsideTheTransactionBehindEveryOnSaving`,
 `SavedHookTests.OnSavedRunsOnceAfterTheCommitForAnInsertAndAnUpdateOnTheCommittedObject`, `OnDeletedRunsOnceAfterTheCommitForASoftAndAHardDelete`.
 
 ### The saving context

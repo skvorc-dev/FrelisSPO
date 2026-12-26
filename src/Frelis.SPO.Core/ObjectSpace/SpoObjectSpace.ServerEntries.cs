@@ -261,16 +261,13 @@ internal sealed partial class SpoObjectSpace
     internal async Task<SpoRemoteRows> ServerQueryAsync(bool async, ServerQuery request, CancellationToken ct)
     {
         var info = ServerEntity(request.Entity);
-        var query = BuildServerQuery(info, request, ordered: true);
-        // Unlike a requested page size, the server's look-ahead limit does not change the read audit access kind.
-        if (request.Take is null && request.RowBudget is { } limit)
-            query = query with { Take = limit + 1 };
         if (request.Cursor is not null)
-            return await ServerPageAfterAsync(async, info, query, request, ct);
+            return await ServerPageAfterAsync(async, info, request, ct);
         if (request.Select is not null)
-            return await ServerProjectAsync(async, info, query, request, ct);
+            return await ServerProjectAsync(async, info, request, ct);
         return await ServerReadAsync(async, "ServerQuery", info, async (token, rows) =>
         {
+            var query = BuildServerListQuery(info, request);
             TraceAs(Diagnostics.SpoTraceOperation.Query, info);
             var found = await LoadEntitiesAsync(async, info, query, token);
             if (request.RowBudget is { } budget && found.Count > budget)
@@ -283,12 +280,22 @@ internal sealed partial class SpoObjectSpace
         }, ct);
     }
 
+    // The query of a list read. It is built inside the read call, after the read grant is checked: building asks the field access about the fields
+    // the request names, so a caller without the grant for the class must be refused before it. The same holds for a scalar.
+    private SpoQuery BuildServerListQuery(EntityInfo info, ServerQuery request)
+    {
+        var query = BuildServerQuery(info, request, ordered: true);
+        // Unlike a requested page size, the server's look-ahead limit does not change the read audit access kind.
+        return request.Take is null && request.RowBudget is { } limit ? query with { Take = limit + 1 } : query;
+    }
+
     // Card P1.F26.18: a projection of member paths. The values are read from the database like a local Select reads them (the caller's row filters,
     // the joins' filters and the field grants all apply, a denied field is SPO1169 before anything runs), and travel as wire values; the client builds the result
     // objects. The list is bounded like rows: past the budget the read fails, it is never a short list.
-    private async Task<SpoRemoteRows> ServerProjectAsync(bool async, EntityInfo info, SpoQuery query, ServerQuery request, CancellationToken ct) =>
+    private async Task<SpoRemoteRows> ServerProjectAsync(bool async, EntityInfo info, ServerQuery request, CancellationToken ct) =>
         await ServerReadAsync(async, "ServerProject", info, async (token, rows) =>
         {
+            var query = BuildServerListQuery(info, request);
             TraceAs(Diagnostics.SpoTraceOperation.Query, info);
             var found = async ? await connection.QueryAsync(rowScope.Query(query), token) : connection.Query(rowScope.Query(query));
             if (request.RowBudget is { } budget && found.Count > budget)
@@ -374,10 +381,14 @@ internal sealed partial class SpoObjectSpace
     {
         var info = ServerEntity(request.Entity);
         var paged = request.Skip is not null || request.Take is not null;
-        var query = BuildServerQuery(info, request, ordered: paged, pageKey: paged);
         object? result = null;
         await ServerReadAsync(async, "ServerScalar", info, async (token, _) =>
         {
+            // Without a page the order changes nothing and is not sent, but a local query refuses a sort over a withheld field at OrderBy,
+            // whatever follows: build the ordered query once for that refusal only.
+            if (!paged && request.Sort is { Count: > 0 })
+                BuildServerQuery(info, request, ordered: true);
+            var query = BuildServerQuery(info, request, ordered: paged, pageKey: paged);
             TraceAs(Diagnostics.SpoTraceOperation.Query, info);
             switch (terminal)
             {

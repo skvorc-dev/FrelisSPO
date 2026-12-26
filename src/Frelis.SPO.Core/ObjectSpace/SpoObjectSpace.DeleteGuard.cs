@@ -96,7 +96,7 @@ internal sealed partial class SpoObjectSpace
             }
         }
         if (first is not null)
-            throw new SpoReferencedObjectException(firstInfo!.Metadata.ClrName, firstInfo.KeyOf(first), first, // Safe: set with first
+            throw SpoReferencedObjectException.ForDeletedNewObject(firstInfo!.Metadata.ClrName, firstInfo.KeyOf(first), first, // Safe: set with first
                 [.. found!.Select(static pair => new SpoReferringClass(pair.Key, pair.Value))]); // Safe: found is set with first.
     }
 

@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Resources;
@@ -628,57 +629,22 @@ internal static class AuditWriter
     /// At data-layer activation, compares each persistent entity's resolved audit level against its last recorded
     /// <see cref="SpoAuditKind.LevelChanged"/> entry and writes a new entry whenever the level changed (D-92, card P1.F15.7).
     /// </summary>
+    /// <remarks>
+    /// A level belongs to the model, not to a tenant: in tenant mode the entries have the empty tenant id, one per class (card P1.AUDIT.LEVELS).
+    /// What is to be written is read again inside the writing transaction, under the lock of that chain, so that of two instances
+    /// starting together only one writes.
+    /// </remarks>
     internal static async ValueTask RecordLevelChangesAsync(
         bool async,
         SpoModel model,
         ISpoConnection connection,
         CancellationToken cancellationToken)
     {
-        if (model.AuditTable is not { } table || model.TenantMode)
+        if (model.AuditTable is not { } table)
             return;
 
-        // Read existing LevelChanged rows ordered by occurred_at ascending so the last one per entity_id wins.
-        var query = new Frelis.SPO.Abstractions.Query.SpoQuery(
-            table,
-            new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.Kind, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, (int)SpoAuditKind.LevelChanged),
-            [new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.OccurredAt, false)],
-            null,
-            null);
-        var existingRows = async
-            ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
-            : connection.Query(query);
-
-        var entityIdIdx = ColumnIndexOf(table, AuditTables.EntityId);
-        var reasonIdx = ColumnIndexOf(table, AuditTables.Reason);
-        var lastLevelByEntity = new Dictionary<Guid, string>();
-        for (var i = 0; i < existingRows.Count; i++)
-        {
-            if (existingRows[i][entityIdIdx] is Guid eid && existingRows[i][reasonIdx] is string r)
-            {
-                var arrow = r.LastIndexOf(" -> ", StringComparison.Ordinal);
-                var recorded = arrow >= 0 ? r[(arrow + 4)..] : r;
-                lastLevelByEntity[eid] = recorded;
-            }
-        }
-
-        List<(Guid EntityId, string ClrName, string Reason)>? toWrite = null;
-        foreach (var entity in model.Entities)
-        {
-            if (!entity.IsPersistent)
-                continue;
-            var current = model.ResolveAuditLevel(entity).ToString();
-            if (lastLevelByEntity.TryGetValue(entity.Id.Value, out var previous))
-            {
-                if (!string.Equals(previous, current, StringComparison.Ordinal))
-                    (toWrite ??= []).Add((entity.Id.Value, entity.ClrName, $"{previous} -> {current}"));
-            }
-            else if (model.ResolveAuditLevel(entity) >= SpoAuditLevel.Changes)
-            {
-                (toWrite ??= []).Add((entity.Id.Value, entity.ClrName, $"None -> {current}"));
-            }
-        }
-
-        if (toWrite is null || toWrite.Count == 0)
+        // Without a change nothing is locked and no transaction starts.
+        if ((await ChangedLevelsAsync(async, model, connection, table, cancellationToken).ConfigureAwait(false)).Count == 0)
             return;
 
         ISpoTransaction? tx = null;
@@ -687,6 +653,10 @@ internal static class AuditWriter
             tx = async
                 ? await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
                 : connection.BeginTransaction();
+            if (connection is IAuditLockConnection lockConnection)
+                await lockConnection.AcquireSealLockAsync(async, tx, Guid.Empty, cancellationToken).ConfigureAwait(false);
+
+            var toWrite = await ChangedLevelsAsync(async, model, connection, table, cancellationToken).ConfigureAwait(false);
             for (var i = 0; i < toWrite.Count; i++)
             {
                 var (eid, clrName, reason) = toWrite[i];
@@ -709,6 +679,75 @@ internal static class AuditWriter
                     tx.Dispose();
             }
         }
+    }
+
+    private static async ValueTask<List<(Guid EntityId, string ClrName, string Reason)>> ChangedLevelsAsync(
+        bool async,
+        SpoModel model,
+        ISpoConnection connection,
+        Frelis.SPO.Abstractions.Schema.SchemaTable table,
+        CancellationToken cancellationToken)
+    {
+        // Read existing LevelChanged rows ordered by occurred_at ascending so the last one per entity_id wins.
+        var query = new Frelis.SPO.Abstractions.Query.SpoQuery(
+            table,
+            LevelEntries(model),
+            [new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.OccurredAt, false)],
+            null,
+            null);
+        var existingRows = async
+            ? await connection.QueryAsync(query, cancellationToken).ConfigureAwait(false)
+            : connection.Query(query);
+
+        var entityIdIdx = ColumnIndexOf(table, AuditTables.EntityId);
+        var reasonIdx = ColumnIndexOf(table, AuditTables.Reason);
+        var lastLevelByEntity = new Dictionary<Guid, string>();
+        for (var i = 0; i < existingRows.Count; i++)
+        {
+            if (existingRows[i][entityIdIdx] is Guid eid && existingRows[i][reasonIdx] is string r)
+                lastLevelByEntity[eid] = LevelOf(r);
+        }
+
+        var toWrite = new List<(Guid EntityId, string ClrName, string Reason)>();
+        foreach (var entity in model.Entities)
+        {
+            if (!entity.IsPersistent)
+                continue;
+            var current = model.ResolveAuditLevel(entity).ToString();
+            if (lastLevelByEntity.TryGetValue(entity.Id.Value, out var previous))
+            {
+                if (!string.Equals(previous, current, StringComparison.Ordinal))
+                    toWrite.Add((entity.Id.Value, entity.ClrName, $"{previous} -> {current}"));
+            }
+            else if (model.ResolveAuditLevel(entity) >= SpoAuditLevel.Changes)
+            {
+                toWrite.Add((entity.Id.Value, entity.ClrName, $"None -> {current}"));
+            }
+        }
+
+        return toWrite;
+    }
+
+    /// <summary>The level a <see cref="SpoAuditKind.LevelChanged"/> reason leaves its class at.</summary>
+    internal static string LevelOf(string reason)
+    {
+        var arrow = reason.LastIndexOf(" -> ", StringComparison.Ordinal);
+        return arrow >= 0 ? reason[(arrow + 4)..] : reason;
+    }
+
+    /// <summary>
+    /// The level entries of the database. In tenant mode they are those with the empty tenant id, and no other entry of it: this is the one
+    /// read that looks outside the tenant of an ObjectSpace.
+    /// </summary>
+    internal static Frelis.SPO.Abstractions.Query.SpoPredicate LevelEntries(SpoModel model)
+    {
+        Frelis.SPO.Abstractions.Query.SpoPredicate predicate = new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(
+            AuditTables.Kind, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, (int)SpoAuditKind.LevelChanged);
+        return model.TenantMode
+            ? new Frelis.SPO.Abstractions.Query.SpoAndPredicate(
+                new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(AuditTables.TenantId, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, Guid.Empty),
+                predicate)
+            : predicate;
     }
 
     private static int ColumnIndexOf(Frelis.SPO.Abstractions.Schema.SchemaTable table, string name)

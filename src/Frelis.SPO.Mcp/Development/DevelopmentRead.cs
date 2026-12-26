@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Sql;
@@ -45,7 +46,7 @@ internal sealed class DevelopmentRead(ModelInputs inputs, ModelCatalog models)
         var definition = models.Configured.Definition;
         var options = definition.Options;
         if (options.TenantMode || options.CompanyMode || options.ContextAdmission is not null || options.QueryFilters.Count != 0 || options.FieldAccess.Count != 0
-            || definition.Entities.Any(static entity => entity.Rows is not null || entity.GlobalFilters.Count != 0))
+            || definition.Entities.Any(static entity => entity.GlobalFilters.Count != 0))
             throw new ModelToolException("Use an unrestricted development model for direct SQLite inspection.");
 
         try
@@ -172,7 +173,7 @@ internal sealed class DevelopmentRead(ModelInputs inputs, ModelCatalog models)
             {
                 if (mappedColumn < 0 || !tables.Contains(table.Name) || entity.PropertyAt(mappedColumn) is not { } property)
                     return;
-                var target = metadata.SecurityRelevant || property.ExportExclude || entity.IsProtectedColumn(mappedColumn)
+                var target = metadata.SecurityRelevant || FilesModule.IsInternal(metadata.Id) || property.ExportExclude || entity.IsProtectedColumn(mappedColumn)
                     ? denied : allowed;
                 if (!target.TryGetValue(table.Name, out var columns))
                     target.Add(table.Name, columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase));

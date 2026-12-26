@@ -189,6 +189,19 @@ internal static class AuditPurge
             var valIdIdx = AuditSealer.ColumnIndexOf(valueTable, AuditTables.Id);
             long removed = 0;
 
+            // What the purged level entries last said of each class: the next start compares with it.
+            var kindColumn = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Kind);
+            var occurredColumn = AuditSealer.ColumnIndexOf(auditTable, AuditTables.OccurredAt);
+            var entityIdColumn = AuditSealer.ColumnIndexOf(auditTable, AuditTables.EntityId);
+            var entityNameColumn = AuditSealer.ColumnIndexOf(auditTable, AuditTables.EntityName);
+            var reasonColumn = AuditSealer.ColumnIndexOf(auditTable, AuditTables.Reason);
+            var levels = targetRows
+                .Where(row => Convert.ToInt32(row[kindColumn]!, CultureInfo.InvariantCulture) == (int)SpoAuditKind.LevelChanged)
+                .OrderBy(row => (DateTime)row[occurredColumn]!)
+                .GroupBy(row => (Guid)row[entityIdColumn]!)
+                .Select(group => group.Last())
+                .ToList();
+
             for (var i = 0; i < targetRows.Count; i++)
             {
                 var entryId = (Guid)targetRows[i][auditIdIdx]!;
@@ -215,6 +228,22 @@ internal static class AuditPurge
                     ? await connection.DeleteAsync(tx, auditTable, entryKey, null, null, cancellationToken).ConfigureAwait(false)
                     : connection.Delete(tx, auditTable, entryKey);
                 removed += deleted;
+            }
+
+            foreach (var level in levels)
+            {
+                var entityId = (Guid)level[entityIdColumn]!;
+                var later = new SpoAndPredicate(AuditWriter.LevelEntries(model), new SpoComparisonPredicate(AuditTables.EntityId, SpoComparisonOperator.Equal, entityId));
+                var query = new SpoQuery(auditTable, later, [], null, null);
+                var count = async
+                    ? await connection.CountAsync(query, cancellationToken).ConfigureAwait(false)
+                    : connection.Count(query);
+                if (count > 0)
+                    continue;
+                var current = AuditWriter.LevelOf((string)level[reasonColumn]!);
+                await AuditWriter.WriteAdminEntryAsync(
+                    async, model, connection, tx, context, systemReason, SpoAuditKind.LevelChanged, entityId,
+                    (string?)level[entityNameColumn], null, $"{current} -> {current}", cancellationToken, companyIndependent: true).ConfigureAwait(false);
             }
 
             if (async) await tx.CommitAsync(cancellationToken).ConfigureAwait(false);

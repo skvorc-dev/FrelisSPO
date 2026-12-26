@@ -73,8 +73,8 @@ internal partial class SpoUserCompany : SPOBaseObject
         if (!SecurityDataRules.Admits(delete, this))
             return;
         delete.Space.Load(this, r => r.User);
-        SecurityVersions.TouchOriginalUser(delete.Space, this, User, nameof(UserId));
-        SecurityDataRules.OnDeleting(delete, this);
+        if (SecurityDataRules.OnDeleting(delete, this))
+            SecurityVersions.TouchOriginalUser(delete.Space, this, User, nameof(UserId));
     }
 
     /// <inheritdoc />
@@ -84,7 +84,7 @@ internal partial class SpoUserCompany : SPOBaseObject
         if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
             return;
         await delete.Space.LoadAsync(this, r => r.User, delete.CancellationToken).ConfigureAwait(false);
-        await SecurityVersions.TouchOriginalUserAsync(delete.Space, this, User, nameof(UserId), delete.CancellationToken).ConfigureAwait(false);
-        await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
+        if (await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false))
+            await SecurityVersions.TouchOriginalUserAsync(delete.Space, this, User, nameof(UserId), delete.CancellationToken).ConfigureAwait(false);
     }
 }

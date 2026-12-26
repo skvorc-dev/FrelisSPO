@@ -32,9 +32,12 @@ internal static class AuditEntryBuilder
     {
         if (context?.IsSystem == true || (context is null && !string.IsNullOrWhiteSpace(systemReason)))
             return Sanitize("system:" + (string.IsNullOrWhiteSpace(systemReason) ? "internal" : systemReason), AuditTables.ActorLength) ?? "system:internal";
-        if (!string.IsNullOrWhiteSpace(context?.UserId))
-            return Sanitize(context.UserId, AuditTables.ActorLength) ?? "anonymous";
-        return "anonymous";
+        if (string.IsNullOrWhiteSpace(context?.UserId) || Sanitize(context.UserId, AuditTables.ActorLength) is not { } user)
+            return "anonymous";
+        // "system:" is how a system ObjectSpace is written; a user id that starts like it is marked as a user's.
+        return user.TrimStart().StartsWith("system:", StringComparison.OrdinalIgnoreCase)
+            ? Sanitize("user:" + user, AuditTables.ActorLength)!
+            : user;
     }
 
     internal static string? ReasonOf(ISpoExecutionContext? context) =>

@@ -28,6 +28,19 @@ public sealed class SpoReferencedObjectException : Exception
         Referrers = referrers;
     }
 
+    // A new object that was deleted again: there is no row to delete, so the message says that instead.
+    internal static SpoReferencedObjectException ForDeletedNewObject(string entity, SpoKeyValue key, SPOLiteObject obj, IReadOnlyList<SpoReferringClass> referrers) =>
+        new(CoreMessages.ObjectSpaceReferencedNewObject(entity, string.Join(", ", referrers.Select(static r => r.Entity))), entity, key, obj, referrers);
+
+    private SpoReferencedObjectException(string message, string entity, SpoKeyValue key, SPOLiteObject obj, IReadOnlyList<SpoReferringClass> referrers)
+        : base(message)
+    {
+        Entity = entity;
+        Key = key;
+        Object = obj;
+        Referrers = referrers;
+    }
+
     // Rebuilt on a middle-tier client from the code (card P1.F26.20): the server sends no referring class, so none is listed and the message names
     // the placeholder instead.
     internal SpoReferencedObjectException(string entity, SpoKeyValue key, string referrersNotReported, SPOLiteObject? obj = null)

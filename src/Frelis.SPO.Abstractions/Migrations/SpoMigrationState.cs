@@ -19,4 +19,9 @@ public enum SpoMigrationState
     ChecksumMismatch,
     /// <summary>A stream is below its squash point, the oldest version the application supports (SPO1066).</summary>
     BelowOldestSupported,
+    /// <summary>
+    /// The database has the tables of a feature that the model has turned off: the audit trail, read auditing, personal data protection or
+    /// the encryption keys (SPO1648). It is not newer than the application, and <c>Migrate</c> refuses it: turn the feature on again.
+    /// </summary>
+    FeatureOff,
 }

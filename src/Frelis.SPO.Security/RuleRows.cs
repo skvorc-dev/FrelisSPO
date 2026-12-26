@@ -1,5 +1,7 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Security.Resources;
 
 namespace Frelis.SPO.Security;
@@ -7,11 +9,33 @@ namespace Frelis.SPO.Security;
 /// <summary>What the rows of the rule tables that belong to a role have in common (card P1.F14.4): the rows of a role defined in code belong to the code.</summary>
 internal static class RuleRows
 {
-    internal static void CheckOwner(SpoSavingContext save, SpoRole? role)
+    // The seeder is the only writer of what a code-defined role grants (D-89: code wins). The role the stored row belongs to counts as well:
+    // a row may not be moved from a code-defined role to another one.
+    internal static void CheckOwner(SpoSavingContext save, SPOLiteObject row, SpoRole? role, string roleKeyName)
     {
-        // The seeder is the only writer of what a code-defined role grants (D-89: code wins).
-        if (role is { IsCodeDefined: true } && !SeedMarker.IsSeeding(save.Space))
+        if (OfCodeRoleAsync(save.Space, row, role, roleKeyName, async: false, save.CancellationToken).GetAwaiter().GetResult()) // Safe: completes synchronously with async: false
             save.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
+    }
+
+    internal static async ValueTask CheckOwnerAsync(SpoSavingContext save, SPOLiteObject row, SpoRole? role, string roleKeyName)
+    {
+        if (await OfCodeRoleAsync(save.Space, row, role, roleKeyName, async: true, save.CancellationToken).ConfigureAwait(false))
+            save.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
+    }
+
+    internal static async ValueTask<bool> OfCodeRoleAsync(ISpoObjectSpace space, SPOLiteObject row, SpoRole? role, string roleKeyName, bool async,
+        CancellationToken cancellationToken)
+    {
+        if (SeedMarker.IsSeeding(space))
+            return false;
+        if (role is { IsCodeDefined: true })
+            return true;
+        if (space.IsNewObject(row) || space.GetOriginalValue(row, roleKeyName) is not Guid stored || stored == Guid.Empty)
+            return false;
+        // Asked even when the row was not moved: the flag of the role in memory can be changed.
+        using var elevated = PackageReads.Elevate(space);
+        var codeDefined = space.Query<SpoRole>().Where(r => r.Id == stored && r.IsCodeDefined);
+        return async ? await codeDefined.AnyAsync(cancellationToken).ConfigureAwait(false) : codeDefined.Any();
     }
 
     // A view can be granted for reading only, and a stored rule may not name one that only the code may grant (SPO1650). The seeder writes what
@@ -35,9 +59,15 @@ internal static class RuleRows
             save.Reject(SpoSecurityException.RuleReferencePath, SecurityMessages.RuleCriteriaPathRejected(model.ClrTypeOf(entityId)!.Name, path), nameof(SpoAccessRule.Criteria));
     }
 
-    internal static void CheckOwnerDelete(SpoDeletingContext delete, SpoRole? role)
+    internal static void CheckOwnerDelete(SpoDeletingContext delete, SPOLiteObject row, SpoRole? role, string roleKeyName)
     {
-        if (role is { IsCodeDefined: true } && !SeedMarker.IsSeeding(delete.Space))
+        if (OfCodeRoleAsync(delete.Space, row, role, roleKeyName, async: false, delete.CancellationToken).GetAwaiter().GetResult()) // Safe: completes synchronously with async: false
+            delete.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
+    }
+
+    internal static async ValueTask CheckOwnerDeleteAsync(SpoDeletingContext delete, SPOLiteObject row, SpoRole? role, string roleKeyName)
+    {
+        if (await OfCodeRoleAsync(delete.Space, row, role, roleKeyName, async: true, delete.CancellationToken).ConfigureAwait(false))
             delete.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
     }
 }

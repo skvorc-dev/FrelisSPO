@@ -484,6 +484,9 @@ internal static class CoreMessages
     internal static string ObjectSpaceReferencedObject(string entity, string referrers) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceReferencedObject)), entity, referrers);
 
+    internal static string ObjectSpaceReferencedNewObject(string entity, string referrers) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceReferencedNewObject)), entity, referrers);
+
     internal static string ObjectSpaceKeyAlreadyTracked(string entity) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ObjectSpaceKeyAlreadyTracked)), entity);
 

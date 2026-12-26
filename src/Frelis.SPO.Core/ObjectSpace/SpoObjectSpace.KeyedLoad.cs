@@ -63,8 +63,21 @@ internal sealed partial class SpoObjectSpace
         // A soft-deleted target is loaded: a reference that loads as null would look like a broken row (D-63).
         // One target is an object loaded on its own; more are the list their own lazy loads batch over.
         var group = keys.Count > 1 ? GroupFor(target, keys.Count) : null;
-        var rows = await ReadTargetsAsync(async, target, keys, ct, group,
-            new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name), cacheRender);
+        // Which marked rows this read brings; a hook of a loaded row may load references of its own, so the outer set is kept.
+        var outer = droppedForMark;
+        droppedForMark = null;
+        List<object?> rows;
+        HashSet<Tracked>? dropped;
+        try
+        {
+            rows = await ReadTargetsAsync(async, target, keys, ct, group,
+                new StatementCause(false, ownerInfo.Metadata.ClrName + "." + association.Name), cacheRender);
+            dropped = droppedForMark;
+        }
+        finally
+        {
+            droppedForMark = outer;
+        }
         group?.Close();
         var found = rows.OfType<object>().ToDictionary(e => target.KeyOf(e).ValueAt(0));
         // D-84: a reference declared as a class below a root reads only that class's rows; a key that found none may point at a row of
@@ -92,6 +105,9 @@ internal sealed partial class SpoObjectSpace
                 && association.TargetClrType.IsInstanceOfType(tracked.Entity))
                 match = tracked.Entity;
             association.SetValue(owner, match);
+            if (match is null && dropped is not null && readOnlyRows is null && storedKey(owner) is { } hidden
+                && map.TryGetValue((target.Identity, new SpoKeyValue(hidden)), out var marked) && dropped.Contains(marked))
+                NoteHiddenByMark((SPOLiteObject)owner, association);
         }
         return [.. found.Values];
     }

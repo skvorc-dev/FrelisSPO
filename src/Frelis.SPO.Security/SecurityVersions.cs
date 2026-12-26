@@ -124,7 +124,7 @@ internal static class SecurityVersions
         var origId = space.GetOriginalValue(link, userKeyPropertyName) is Guid id ? id : Guid.Empty;
         if (origId != Guid.Empty && origId != currentUser?.Id)
         {
-            using var elevated = PackageReads.Elevate(space);
+            using var elevated = PackageReads.ElevateRows(space);
             TouchUser(space, space.GetObjectByKey<SpoUser>(origId));
             return;
         }
@@ -138,7 +138,7 @@ internal static class SecurityVersions
         var origId = space.GetOriginalValue(link, userKeyPropertyName) is Guid id ? id : Guid.Empty;
         if (origId != Guid.Empty && origId != currentUser?.Id)
         {
-            using var elevated = PackageReads.Elevate(space);
+            using var elevated = PackageReads.ElevateRows(space);
             TouchUser(space, await space.GetObjectByKeyAsync<SpoUser>(origId, cancellationToken).ConfigureAwait(false));
             return;
         }

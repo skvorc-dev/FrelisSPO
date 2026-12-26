@@ -105,7 +105,8 @@ internal static class SecurityDataRules
     {
         if (!Applies(save.ExecutionContext))
             return true;
-        if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save, user))
+        if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save, user)
+            && HasAllowedLinkChangeAsync(save.Space, save.ExecutionContext, user, async: false, save.CancellationToken).GetAwaiter().GetResult()) // Safe: completes synchronously with async: false
         {
             MarkVerified(save.Space, target);
             return true;
@@ -122,7 +123,8 @@ internal static class SecurityDataRules
     {
         if (!Applies(save.ExecutionContext))
             return true;
-        if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save, user))
+        if (target is SpoUser user && !save.IsNew && SecurityVersions.ConsumeStampOnlyTouch(save, user)
+            && await HasAllowedLinkChangeAsync(save.Space, save.ExecutionContext, user, async: true, save.CancellationToken).ConfigureAwait(false))
         {
             MarkVerified(save.Space, target);
             return true;
@@ -133,6 +135,21 @@ internal static class SecurityDataRules
             MarkVerified(save.Space, target);
         Report(save, verdict);
         return verdict != Verdict.NeedsManage;
+    }
+
+    // A new stamp needs no right of its own only as the effect of another change of the user in the same commit that the caller may make. A stamp
+    // left over from a refused commit has no such change and is decided like any change of the user.
+    private static async ValueTask<bool> HasAllowedLinkChangeAsync(ISpoObjectSpace space, ISpoExecutionContext context, SpoUser user, bool async, CancellationToken cancellationToken)
+    {
+        foreach (var link in space.ModifiedObjects.Where(o => o is SpoUserRole or SpoUserCompany or SpoUserLogin or SpoPasskey or SpoLoginState).ToList())
+        {
+            if (TargetUser(space, link) != user.Id)
+                continue;
+            var facts = async ? await LoadAsync(space, context, link, cancellationToken).ConfigureAwait(false) : Load(space, context, link);
+            if (Decide(space, context, link, isDeleting: space.IsObjectToDelete(link), facts) == Verdict.Allowed)
+                return true;
+        }
+        return false;
     }
 
     // Returns whether the deletion stands: a denied one must not go on to stage dependent deletions.
@@ -167,7 +184,7 @@ internal static class SecurityDataRules
         var userId = user.Id;
         List<SpoUserState> states;
         List<SpoSecurityChallenge> challenges;
-        using (PackageReads.Elevate(space))
+        using (PackageReads.ElevateRows(space))
         {
             states = await RuleData.ListAsync(space.Query<SpoUserState>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
             challenges = await RuleData.ListAsync(space.Query<SpoSecurityChallenge>().Where(row => row.UserId == userId), async, cancellationToken).ConfigureAwait(false);
@@ -353,7 +370,8 @@ internal static class SecurityDataRules
             case SpoRole role:
                 return role.IsAdministrative
                     || (!isNew && space.GetOriginalValue(role, nameof(SpoRole.IsAdministrative)) is true)
-                    || ReachesAdministrative(space, role.Id, facts);
+                    || ReachesAdministrative(space, role.Id, facts)
+                    || (!isNew && CarriesManage(space, facts, role.Id));
             case SpoOperationGrant grant:
                 return OperationNames.IsManage(grant.Operation)
                     || (!isNew && OperationNames.IsManage(space.GetOriginalValue(grant, nameof(SpoOperationGrant.Operation)) as string));

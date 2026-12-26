@@ -75,7 +75,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
     {
         if (!SecurityDataRules.Admits(delete, this))
             return;
-        SecurityDataRules.OnDeleting(delete, this);
+        if (!SecurityDataRules.OnDeleting(delete, this))
+            return;
         delete.Space.Load(this, login => login.User);
         if (User is { } user)
         {
@@ -90,7 +91,8 @@ internal sealed partial class SpoUserLogin : SPOBaseObject
     {
         if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
             return;
-        await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
+        if (!await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false))
+            return;
         await delete.Space.LoadAsync(this, login => login.User, delete.CancellationToken).ConfigureAwait(false);
         if (User is { } user)
         {

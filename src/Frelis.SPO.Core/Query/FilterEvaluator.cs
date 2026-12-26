@@ -494,7 +494,15 @@ internal sealed class FilterEvaluator
 
     private sealed class ScalarComparison(Func<Row, Value> left, SpoComparisonOperator op, Func<Row, Value> right) : Node
     {
-        public override bool Matches(Row row) => Compare(left(row), op, right(row), collation: null);
+        public override bool Matches(Row row)
+        {
+            var first = left(row);
+            var second = right(row);
+            // A calculation can give NaN; no comparison with it answers as the database does.
+            RefuseNaN(first);
+            RefuseNaN(second);
+            return Compare(first, op, second, collation: null);
+        }
     }
 
     private static Value ApplyScalar(SpoScalarFunction function, SpoStorageType type, in Value value)
@@ -715,6 +723,8 @@ internal sealed class FilterEvaluator
             };
             if (subMicrosecond)
                 throw SpoQueryNotSupportedException.ForValue(schema.Name);
+            if (item is double number)
+                RefuseNaN(number);
             if (item is decimal && schema.StorageType == SpoStorageType.Decimal)
                 QueryTranslator.DeclaredSizeConstant(schema, item);
             return Value.From(item);
@@ -795,6 +805,19 @@ internal sealed class FilterEvaluator
         public override bool Matches(Row row) => kind == SpoFilterContextKind.ActiveCompanyIds
             ? item is Guid company && (row.Context?.ActiveCompanyIds.Contains(company) ?? false)
             : item is string role && (row.Context?.Roles.Contains(role) ?? false);
+    }
+
+    // No database compares NaN as C# does, and some refuse it (SPO1013): the predicate in memory refuses it, wherever it comes from.
+    private static void RefuseNaN(double number)
+    {
+        if (double.IsNaN(number))
+            throw SpoQueryNotSupportedException.ForNaN();
+    }
+
+    private static void RefuseNaN(in Value value)
+    {
+        if (value.Kind == ValueKind.Real)
+            RefuseNaN(value.Real);
     }
 
     /// <summary>C# null semantics made two-valued, as the renderer writes them (D-46).</summary>
@@ -909,6 +932,8 @@ internal sealed class FilterEvaluator
             if (comparison.Value is SpoFilterLiteral { Value: var raw }
                 && NumericComparisons.Rewrite(comparison.Field, NumericComparisons.IntegerType(column, isEnum), comparison.Operator, raw) is { } rewritten)
                 return Node(rewritten);
+            if (comparison.Value is SpoFilterLiteral { Value: double number })
+                RefuseNaN(number);
             return comparison.Value switch
             {
                 SpoFilterLiteral literal => new Comparison(index, comparison.Field, comparison.Operator,
@@ -933,6 +958,9 @@ internal sealed class FilterEvaluator
                 }
                 case SpoConstantValueExpression constant:
                 {
+                    // Refused here too: a NaN added to a missing value gives no NaN, and SQL refuses the constant whatever the row holds.
+                    if (constant.Value is double number)
+                        RefuseNaN(number);
                     var value = Value.From(constant.Value);
                     return _ => value;
                 }
@@ -984,6 +1012,13 @@ internal sealed class FilterEvaluator
             };
         }
 
+        // No database compares NaN as C# does, and some refuse it (SPO1013): the predicate in memory refuses it, alone and in a list.
+        private static void RefuseNaN(double number)
+        {
+            if (double.IsNaN(number))
+                throw SpoQueryNotSupportedException.ForNaN();
+        }
+
         private Node Membership(SpoFilterIn membership)
         {
             var (index, column, isEnum) = Column(membership.Field);
@@ -1000,6 +1035,10 @@ internal sealed class FilterEvaluator
                         : Node(new SpoFilterIn(membership.Field, FilterValues.Set(exact)));
                 }
             }
+            if (membership.Set is SpoFilterLiteralSet members)
+                foreach (var member in members.Values)
+                    if (member is double number)
+                        RefuseNaN(number);
             return membership.Set switch
             {
                 SpoFilterLiteralSet set => set.Values.Count == 0

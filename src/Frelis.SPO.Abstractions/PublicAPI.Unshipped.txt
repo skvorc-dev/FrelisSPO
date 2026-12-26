@@ -2734,3 +2734,4 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyCloneSuspected = 46 -> Frelis.
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRemoved = 47 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.SecondFactorReset = 48 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRegistered = 45 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
+Frelis.SPO.Abstractions.Migrations.SpoMigrationState.FeatureOff = 8 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState

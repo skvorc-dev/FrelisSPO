@@ -191,6 +191,9 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
         var marker = await RequestLog.ReadAsync(space, key, ct).ConfigureAwait(false);
         if (marker is null)
         {
+            // The marker of a commit that old may be purged already, so "voided" would be a guess: the id is refused as for a commit.
+            if (RemotePipeline.OutlivesItsMarker(asked, options.RequestLogRetention))
+                throw RemoteError.Of(StatusCodes.Status400BadRequest, RemoteErrorCodes.RequestIdNotFresh);
             if (await RequestLog.TryWriteVoidAsync(space, key, ct).ConfigureAwait(false))
                 return WriteOutcome(new SpoRemoteOutcome { Status = SpoRemoteOutcomeStatus.Voided });
             // A marker appeared between the read and the insert: it answers.
@@ -226,7 +229,7 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
     {
         var wanted = new Dictionary<Guid, List<SpoWireValue>>();
         foreach (var entry in marker.Accepted)
-            if (NeedsRow(space, entry) && (entry.Index >= 0 || allowlist.Allows(entry.Entity, SpoRemoteAccess.Read)))
+            if (NeedsRow(space, entry) && allowlist.Allows(entry.Entity, SpoRemoteAccess.Read))
             {
                 if (!wanted.TryGetValue(entry.Entity, out var keys))
                     wanted[entry.Entity] = keys = [];
@@ -236,9 +239,16 @@ internal sealed class CommitOperation(SpoMiddleTierOptions options, RemoteAllowl
         var current = new Dictionary<(Guid Entity, string Key), SpoRemoteRow>();
         foreach (var (entity, keys) in wanted)
         {
-            var rows = await space.ServerRefreshAsync(true, new SpoRemoteRefresh { Entity = entity, Keys = keys }, ct).ConfigureAwait(false);
-            foreach (var row in rows.Rows)
-                current[(entity, KeyText(row.Key))] = row;
+            try
+            {
+                var rows = await space.ServerRefreshAsync(true, new SpoRemoteRefresh { Entity = entity, Keys = keys }, ct).ConfigureAwait(false);
+                foreach (var row in rows.Rows)
+                    current[(entity, KeyText(row.Key))] = row;
+            }
+            catch (SpoAccessDeniedException)
+            {
+                // A caller who may write the class but not read it: the commit was made, and its rows are answered as hidden, as the first answer did.
+            }
         }
 
         var answers = new List<SpoRemoteEntryAnswer>();

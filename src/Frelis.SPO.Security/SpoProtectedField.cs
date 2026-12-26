@@ -50,6 +50,8 @@ internal partial class SpoProtectedField : SPOBaseObject
     protected override void OnDeleting(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!SecurityDataRules.Admits(delete, this))
+            return;
         SecurityVersions.Raise(delete.Space, delete.ExecutionContext);
         SecurityDataRules.OnDeleting(delete, this);
     }
@@ -58,6 +60,8 @@ internal partial class SpoProtectedField : SPOBaseObject
     protected override async ValueTask OnDeletingAsync(SpoDeletingContext delete)
     {
         ArgumentNullException.ThrowIfNull(delete);
+        if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
+            return;
         await SecurityVersions.RaiseAsync(delete.Space, delete.ExecutionContext, delete.CancellationToken).ConfigureAwait(false);
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
     }

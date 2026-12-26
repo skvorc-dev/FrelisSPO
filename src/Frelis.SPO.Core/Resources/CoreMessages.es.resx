@@ -408,6 +408,10 @@
     <value>El objeto '{0}' no se puede eliminar definitivamente: objetos de estas clases todavía hacen referencia a él: {1} (SPO1110). No se guardó nada. Elimínelos en el mismo commit o apunte sus referencias a otro lugar; la excepción indica hasta cinco claves por clase.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
+  <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
+    <value>El objeto '{0}' se eliminó antes de guardarse, por lo que nunca se almacenará, pero objetos de estas clases todavía hacen referencia a él: {1} (SPO1110). No se guardó nada. Apunte sus referencias a otro lugar o elimínelos antes del commit; la excepción indica hasta cinco claves por clase.</value>
+    <comment>Error codes: SPO1110</comment>
+  </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">
     <value>La entidad '{0}' declara un índice sobre el campo {1}, que no tiene columna en este modelo (una propiedad de borrado lógico o de versión con esa función desactivada, o un campo que la entidad no tiene). Quítelo del índice.</value>
     <comment>Error codes: SPO1118</comment>

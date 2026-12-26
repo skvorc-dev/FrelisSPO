@@ -348,10 +348,13 @@ internal sealed partial class SpoObjectSpace
                 if (ParentRecordOf(held) is { } record)
                 {
                     // A soft delete writes the changed fields with the mark (D-123), so they go up in front of it.
+                    var onlyByHook = held.ChangedByDeletingOnly && !held.Entity.SpoTouched && !record.Entity.SpoHasChanges;
                     ApplyToParent(held, record, ref failures);
+                    if (onlyByHook)
+                        record.Entity.SpoClearTouched();
                     try
                     {
-                        DeleteInParent(held, record);
+                        DeleteInParent(held, record, onlyByHook);
                     }
 #pragma warning disable CA1031 // as for a collection's handler above
                     catch (Exception failure)
@@ -789,12 +792,16 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private void DeleteInParent(NestedTracked held, Tracked record)
+    // onlyByHook: the parent's object had no change of its own and the child's deleting hook set the merged ones, so the root asks no saving hook for them.
+    private void DeleteInParent(NestedTracked held, Tracked record, bool onlyByHook)
     {
         var target = parent!;
         var purge = held.Purge;
         if (record.IsNew || !record.PendingDelete)
+        {
             target.MarkDeleted(record); // a new object of the parent is untracked at once
+            record.ChangedByDeletingOnly = onlyByHook && !record.Forgotten;
+        }
         if (purge && !record.Forgotten)
         {
             (record.PendingDelete, record.Purge, record.PendingRestore) = (true, true, false);

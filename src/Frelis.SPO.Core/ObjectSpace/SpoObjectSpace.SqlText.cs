@@ -26,6 +26,8 @@ internal sealed partial class SpoObjectSpace
             (var query, _, var projection, var project, _, _, _, _, var ignored, info) =
                 QueryTranslator.Translate(expression, info, dialect, InfoFor, this, model.FindEntity, model.OrderingCollations);
             IgnoreFilters(info, ignored);
+            CheckReadGranted(info); // D-178 (1): no statement text for a class the context may not read, as for running the query
+            CheckJoinedReadGranted(projection);
 
             // The statement a load sends: typed row access reads every stored column, the boxed way a view's own columns. A projection and a
             // grouping always take the second.

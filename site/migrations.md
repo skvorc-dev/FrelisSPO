@@ -243,7 +243,7 @@ PostgreSQL and SQL Server by `ALTER TABLE`):
 
 When a model no longer has a class with a [sequential number](sequential-numbers.md), or no longer serves the [middle tier](middle-tier.md), the database keeps the counter table or the request log with its rows, and the application opens it as before. A later version of those built-in streams than the application knows is still refused with `SPO1043`.
 
-Four features are different, because their tables must stay guarded: the [audit trail](audit.md), read auditing, [personal data](personal-data.md) protection, and the encryption keys (also tenant keys). When the database has their tables and the model has the feature turned off, `Migrate` and `RequireCurrent` fail with `SPO1648`, which names the feature, and nothing is opened, not even for reading. Turn the feature on again. `CreateOrCheck` and `CheckOnly` do not read the migration history, so they do not make this check: use `Migrate` or `RequireCurrent` for a database with these tables.
+Four features are different, because their tables must stay guarded: the [audit trail](audit.md), read auditing, [personal data](personal-data.md) protection, and the encryption keys (also tenant keys). When the database has their tables and the model has the feature turned off, `Migrate` and `RequireCurrent` fail with `SPO1648`, which names the feature, and nothing is opened, not even for reading. `GetMigrationStatus` reports such a database as `FeatureOff` (not `Newer`: the application is not older than the database). Turn the feature on again. `CreateOrCheck` and `CheckOnly` do not read the migration history, so they do not make this check: use `Migrate` or `RequireCurrent` for a database with these tables.
 
 ## Squash point
 

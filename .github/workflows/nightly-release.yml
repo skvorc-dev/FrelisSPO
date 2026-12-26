@@ -7,20 +7,26 @@ on:
     - cron: '30 1 * * *'
   workflow_dispatch:
 permissions:
-  contents: write
-  actions: read
+  contents: read
 concurrency:
   group: nightly-release
   cancel-in-progress: false
 jobs:
-  nightly:
+  build:
     if: github.repository == 'skvorc-dev/FrelisSPO' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read # the state of the CI runs
+    outputs:
+      build: ${{ steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true' }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Skip when main has not changed since the last nightly
         id: changed
         shell: bash
@@ -86,18 +92,62 @@ jobs:
       - name: Pack
         if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           dotnet pack FrankenSPO.slnx --configuration Release --no-build -p:VersionSuffix=${{ steps.version.outputs.suffix }} -o artifacts/packages
-          cd artifacts/packages && shopt -s nullglob && sha256sum *.nupkg *.snupkg > SHA256SUMS.txt && ls -la
-      - name: Replace the nightly release
+          python3 scripts/generate_sbom.py artifacts/packages --output "artifacts/packages/frelis-spo-$VERSION.spdx.json"
+          cd artifacts/packages && shopt -s nullglob && sha256sum *.nupkg *.snupkg *.spdx.json > SHA256SUMS.txt && ls -la
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.changed.outputs.build == 'true' && steps.systems.outputs.build == 'true'
+        with:
+          name: nightly-files
+          path: artifacts/packages/
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    if: needs.build.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # the short-lived signing certificate
+      attestations: write # storing the attestation
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nightly-files
+          path: artifacts/packages
+      - name: Check the checksums
+        working-directory: artifacts/packages
+        run: sha256sum --check SHA256SUMS.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: artifacts/packages/SHA256SUMS.txt
+
+  # The one job that may write to the repository; it runs nothing from it.
+  publish:
+    needs: [build, attest]
+    if: needs.build.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nightly-files
+          path: artifacts/packages
+      - name: Check the checksums
+        working-directory: artifacts/packages
+        run: sha256sum --check SHA256SUMS.txt
+      - name: Replace the nightly release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release delete nightly --cleanup-tag --yes || true
-          git push origin ":refs/tags/nightly" 2>/dev/null || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly" 2>/dev/null || true
           printf 'Automatic nightly build of main at %s (%s). Not a supported release: it may change or break at any time.\nPackages are versioned %s. For a stable pre-release, use the tagged alpha releases.\n' \
             "${GITHUB_SHA::8}" "$(date -u +%Y-%m-%d)" "$VERSION" > nightly-notes.md
           gh release create nightly artifacts/packages/* --target "$GITHUB_SHA" --prerelease --latest=false \

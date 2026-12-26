@@ -97,7 +97,8 @@ public sealed class SpoBuiltInIdentity
     private static bool TryReadOne(ClaimsPrincipal principal, string type, out Guid? value)
     {
         value = null;
-        var found = principal.FindAll(type).Take(2).ToList();
+        // Only what an authentication scheme vouches for: a principal can carry further identities that nobody signed in.
+        var found = principal.Identities.Where(identity => identity.IsAuthenticated).SelectMany(identity => identity.FindAll(type)).Take(2).ToList();
         if (found.Count == 0)
             return true;
         if (found.Count > 1 || !Guid.TryParseExact(found[0].Value, "D", out var parsed))

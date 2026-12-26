@@ -13,7 +13,7 @@ internal sealed partial class SpoObjectSpace
 {
     private static readonly byte[] UserLabel = Encoding.ASCII.GetBytes("SPO-USER-1");
 
-    private async Task<SpoRemoteRows> ServerPageAfterAsync(bool async, EntityInfo info, SpoQuery query, ServerQuery request, CancellationToken ct)
+    private async Task<SpoRemoteRows> ServerPageAfterAsync(bool async, EntityInfo info, ServerQuery request, CancellationToken ct)
     {
         var cursor = request.Cursor!; // Safe: the caller checked.
         var size = request.Take ?? throw Invalid();
@@ -21,6 +21,7 @@ internal sealed partial class SpoObjectSpace
             throw Invalid();
         return await ServerReadAsync(async, "ServerPageAfter", info, async (token, rows) =>
         {
+            var query = BuildServerListQuery(info, request);
             TraceAs(Diagnostics.SpoTraceOperation.Query, info);
             var dialect = Dialect;
             // Everything that can refuse the cursor runs here, before any statement: the signature, the age, then the query and user it belongs to.

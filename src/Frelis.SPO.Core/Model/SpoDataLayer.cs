@@ -204,7 +204,7 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
                 try
                 {
                     Model.PrepareLayerConnection(connection);
-                    if (Model.AuditTable is not null && !Model.TenantMode)
+                    if (Model.AuditTable is not null)
                         Audit.AuditWriter.RecordLevelChangesAsync(false, Model, connection, CancellationToken.None).GetAwaiter().GetResult();
                     MarkActivated();
                 }
@@ -240,7 +240,7 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
                     try
                     {
                         await Model.PrepareLayerConnectionAsync(connection, cancellationToken).ConfigureAwait(false);
-                        if (Model.AuditTable is not null && !Model.TenantMode)
+                        if (Model.AuditTable is not null)
                             await Audit.AuditWriter.RecordLevelChangesAsync(true, Model, connection, cancellationToken).ConfigureAwait(false);
                         MarkActivated();
                     }
