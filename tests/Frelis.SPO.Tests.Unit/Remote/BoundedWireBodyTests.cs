@@ -30,36 +30,34 @@ public sealed class BoundedWireBodyTests
     public async Task TheDeadlineInterruptsASynchronousMainReadOrEndProbe(int prefixLength)
     {
         using var source = new CancellationTokenSource();
-        using var stopped = new ManualResetEventSlim();
-        using var body = new WaitingBody(prefixLength, source, stopped);
+        using var body = new CancelledWhileReadingBody(prefixLength, source);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await BoundedWireBody.ReadAsync(body, false, 3, source.Token));
-        Assert.True(stopped.IsSet);
+        Assert.True(body.ClosedWhileReading);
     }
 
-    private sealed class WaitingBody(int prefixLength, CancellationTokenSource source, ManualResetEventSlim stopped)
-        : MemoryStream(new byte[prefixLength])
+    // The deadline passes while the read is running: the token is cancelled from inside it, so no thread, timer or wait decides the
+    // outcome. The body must be closed before Cancel returns (that is what ends a blocked read), and the end of data that a closed
+    // body may answer with must not count as a complete response.
+    private sealed class CancelledWhileReadingBody(int prefixLength, CancellationTokenSource source) : MemoryStream(new byte[prefixLength])
     {
+        private bool closed;
+
+        public bool ClosedWhileReading { get; private set; }
+
         public override int Read(Span<byte> buffer)
         {
             var read = base.Read(buffer);
             if (read != 0)
                 return read;
-            // A thread of its own: a timer of the source needs the thread pool, which other tests may keep busy for seconds.
-            new Thread(() =>
-            {
-                Thread.Sleep(20);
-                source.Cancel();
-            }) { IsBackground = true }.Start();
-            if (!stopped.Wait(TimeSpan.FromSeconds(30)))
-                throw new TimeoutException("The body read was not interrupted by the deadline.");
+            source.Cancel();
+            ClosedWhileReading = closed;
             return 0;
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-                stopped.Set();
+            closed |= disposing;
             base.Dispose(disposing);
         }
     }

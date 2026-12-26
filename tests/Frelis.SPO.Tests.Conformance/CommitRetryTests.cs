@@ -432,7 +432,7 @@ public abstract class CommitRetryTests : ConformanceTests
 
     // A provider whose connections keep the set-based and raw write paths of the real one (the commit fault wrapper hides them) and can fail
     // the start of a transaction, where a bulk call and a raw write begin their own.
-    private class WriteFaultProvider(ISpoProvider inner, Action onBegin) : ISpoProvider
+    internal class WriteFaultProvider(ISpoProvider inner, Action onBegin) : ISpoProvider
     {
         public string Name => inner.Name;
 
@@ -449,7 +449,7 @@ public abstract class CommitRetryTests : ConformanceTests
         public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin);
     }
 
-    private sealed class MicrosecondWriteFaultProvider(ISpoProvider inner, Action onBegin) : WriteFaultProvider(inner, onBegin), IMicrosecondTimestamps;
+    internal sealed class MicrosecondWriteFaultProvider(ISpoProvider inner, Action onBegin) : WriteFaultProvider(inner, onBegin), IMicrosecondTimestamps;
 
     private sealed class Connection(ISpoConnection inner, Action onBegin) : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider
     {

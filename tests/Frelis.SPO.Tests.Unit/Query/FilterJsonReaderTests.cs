@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Query;
 using Xunit;
@@ -46,7 +48,6 @@ public sealed class FilterJsonReaderTests
         int[] ranks = [3, 1];
         Assert.Equal(L(x => ranks.Contains(x.Rank)), J("{'field':'Rank','op':'in','value':[1,3]}"));
         Assert.Equal(L(x => branches.Contains(x.Branch)), J($"{{'field':'Branch','op':'in','value':['{Key}',null]}}"));
-        Fails("{'field':'Rank','op':'in','value':[]}", SpoFilterSyntaxError.InvalidLiteral);
         Fails("{'field':'Rank','op':'in','value':1}", SpoFilterSyntaxError.InvalidLiteral);
         Fails("{'field':'Rank','op':'eq','value':[1]}", SpoFilterSyntaxError.InvalidLiteral);
         Fails("{'field':'Rank','op':'in','value':[[1]]}", SpoFilterSyntaxError.UnexpectedToken);
@@ -200,6 +201,49 @@ public sealed class FilterJsonReaderTests
     }
 
     [Fact]
+    public void AnEmptyListReadsAsTheLambdaWritesIt()
+    {
+        List<int> none = [];
+        Assert.Equal(L(x => none.Contains(x.Rank)), J("{'field':'Rank','op':'in','value':[]}"));
+        Assert.Equal(L(x => !none.Contains(x.Rank)), J("{'logic':'not','filters':[{'field':'Rank','op':'in','value':[]}]}"));
+        Assert.Equal(L(x => none.Contains(x.Rank)), J("{'version':1,'filter':{'field':'Rank','op':'in','value':[]}}"));
+        Guid?[] onlyNull = [null];
+        Assert.Equal(L(x => onlyNull.Contains(x.Branch)), J("{'field':'Branch','op':'in','value':[null]}"));
+        foreach (var filter in (SpoFilter[])[L(x => none.Contains(x.Rank)), L(x => !none.Contains(x.Rank)), L(x => onlyNull.Contains(x.Branch)),
+            L(x => !onlyNull.Contains(x.Branch))])
+            Assert.Equal(filter, SpoFilter.FromJson<FpItem>(filter.ToJson()));
+    }
+
+    [Theory]
+    [InlineData("{'field':'Rank','op':'in','value':null}", SpoFilterSyntaxError.InvalidLiteral)]
+    [InlineData("{'field':'Rank','op':'in','value':{}}", SpoFilterSyntaxError.UnexpectedToken)]
+    [InlineData("{'field':'Rank','op':'in'}", SpoFilterSyntaxError.MissingMember)]
+    [InlineData("{'field':'Rank','op':'eq','value':[]}", SpoFilterSyntaxError.InvalidLiteral)]
+    [InlineData("{'field':'Title','op':'contains','value':[]}", SpoFilterSyntaxError.InvalidLiteral)]
+    [InlineData("{'field':'Data','op':'in','value':[]}", SpoFilterSyntaxError.OperatorNotAllowed)]
+    [InlineData("{'field':'Nope','op':'in','value':[]}", SpoFilterSyntaxError.UnknownName)]
+    public void MalformedListsStayRefused(string json, SpoFilterSyntaxError reason) => Fails(json, reason);
+
+    [Fact]
+    public void TheTextFormStillRefusesAnEmptyList() =>
+        Assert.Throws<SpoFilterSyntaxException>(() => SpoFilter.Parse<FpItem>("Rank in ()"));
+
+    [Fact]
+    public void AnEnumOfAnUnsignedBaseIsSavedByItsName()
+    {
+        JsonFlag[] flags = [JsonFlag.High, JsonFlag.Low];
+        foreach (var filter in (SpoFilter[])[SpoFilter.FromLambda<JsonFlagRow>(x => x.Flag == JsonFlag.High),
+            SpoFilter.FromLambda<JsonFlagRow>(x => flags.Contains(x.Flag))])
+        {
+            Assert.Contains("\"High\"", filter.ToJson(), StringComparison.Ordinal);
+            Assert.Equal(filter, SpoFilter.FromJson<JsonFlagRow>(filter.ToJson()));
+        }
+        JsonFlag[] unnamed = [(JsonFlag)7];
+        var other = SpoFilter.FromLambda<JsonFlagRow>(x => unnamed.Contains(x.Flag));
+        Assert.Equal("Flag (JsonFlag)", Assert.Throws<SpoQueryNotSupportedException>(other.ToJson).Operator);
+    }
+
+    [Fact]
     public void TheNonGenericFormTakesTheEntityType()
     {
         Assert.Equal(L(x => x.Rank == 1), SpoFilter.FromJson(typeof(FpItem), "{\"field\":\"Rank\",\"op\":\"eq\",\"value\":1}", null));
@@ -225,4 +269,16 @@ public sealed class FilterJsonReaderTests
                 Assert.DoesNotContain(word, ex.Message, StringComparison.OrdinalIgnoreCase);
         }
     }
+}
+
+public enum JsonFlag : uint
+{
+    Low = 1,
+    High = 3_000_000_000,
+}
+
+[SpoEntity("0199e3a0-5f11-7c2e-9d41-6b8a2f3c5b01")]
+public partial class JsonFlagRow : SPOBaseObject
+{
+    [SpoField(1)] public JsonFlag Flag { get => field; set => SetPropertyValue(nameof(Flag), ref field, value); }
 }

@@ -93,8 +93,8 @@ public sealed class MiddleTierStartupTests
     [Fact]
     public async Task ASecurityTableCannotBeExposed()
     {
-        // The derived class is not itself marked: the attribute is not inherited, so the refusal has to walk to the hierarchy root.
-        Assert.False(MtAppUser.SpoMetadata.SecurityRelevant);
+        // A class derived from a security table is marked like its root.
+        Assert.True(MtAppUser.SpoMetadata.SecurityRelevant);
         Assert.Equal(SpoUser.SpoMetadata.Id, MtAppUser.SpoMetadata.Hierarchy!.RootId);
         Assert.True(SpoUser.SpoMetadata.SecurityRelevant);
 

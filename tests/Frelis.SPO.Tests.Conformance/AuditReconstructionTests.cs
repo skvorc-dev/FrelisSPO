@@ -208,4 +208,64 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
         Assert.Equal(SpoAuditKind.Revert, afterRevert[0].Kind);
         Assert.Contains(update1Tx.ToString("D"), afterRevert[0].Reason!, StringComparison.Ordinal);
     }
+
+    // A revert that was never saved marks nothing: a later save of the same object is an ordinary update.
+    [ConformanceTheory]
+    [InlineData("rollback")]
+    [InlineData("set-back")]
+    [InlineData("rollback-then-same-value")]
+    [InlineData("reload")]
+    [InlineData("nothing-to-revert")]
+    public async Task ARevertThatIsNotSavedDoesNotMarkALaterUpdate(string discard)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        var definition = new SpoModelBuilder().AddModule<AuditReconTestModule>().UseTimeProvider(clock)
+            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o => o.AllowSystemObjectSpace = true));
+        using var sys = factory.CreateSystemObjectSpace("revert");
+
+        async Task SaveAsync()
+        {
+            clock.Advance(TimeSpan.FromSeconds(5));
+            await sys.CommitChangesAsync();
+        }
+
+        var order = sys.CreateObject<AuditReconOrder>();
+        order.Code = "A";
+        await SaveAsync();
+        order.Code = "B";
+        await SaveAsync();
+        var toB = (await sys.Audit.ForObjectAsync(order))[0].TransactionId;
+
+        if (discard == "nothing-to-revert")
+        {
+            order.Code = "A";
+            await SaveAsync();
+            await sys.Audit.RevertAsync(order, toB, force: true);
+        }
+        else
+        {
+            await sys.Audit.RevertAsync(order, toB);
+            if (discard == "rollback")
+                sys.Rollback();
+            else if (discard == "rollback-then-same-value")
+            {
+                sys.Rollback();
+                order.Code = "A";
+            }
+            else if (discard == "set-back")
+                order.Code = "B";
+            else
+                await sys.ReloadObjectAsync(order);
+        }
+        await SaveAsync();
+
+        order.Quantity = 7;
+        await SaveAsync();
+
+        var history = await sys.Audit.ForObjectAsync(order);
+        Assert.DoesNotContain(history, e => e.Kind == SpoAuditKind.Revert);
+    }
 }

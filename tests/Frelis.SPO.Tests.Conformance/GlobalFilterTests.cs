@@ -200,6 +200,60 @@ public abstract class GlobalFilterTests(ProviderFixture fixture) : ConformanceTe
         Assert.Equal([3], items[1].Lines.Select(l => l.Id));
     }
 
+    // A reference that reads nothing because a filter hides its target is not the delete mark's doing: clearing the mark leaves it.
+    [ConformanceTheory]
+    [InlineData("filter", "Rollback", false)]
+    [InlineData("filter", "Rollback", true)]
+    [InlineData("filter", "Discard", false)]
+    [InlineData("filter", "Discard", true)]
+    [InlineData("rule", "Rollback", false)]
+    [InlineData("rule", "Rollback", true)]
+    [InlineData("rule", "Discard", false)]
+    [InlineData("rule", "Discard", true)]
+    public void AReferenceAFilterHidesStaysNothingWhenTheMarkOfItsTargetIsCleared(string hiddenBy, string how, bool readWhileMarked)
+    {
+        using var space = Open(Seeded());
+        var line = space.GetObjectByKey<GfLine>(1)!;
+        var item = space.GetObjectByKey<GfItem>(1)!;
+        if (hiddenBy == "filter")
+            item.Active = false;
+        else
+            item.Level = 500;
+        space.CommitChanges(); // tracked here, hidden from reads from now on
+        if (!readWhileMarked)
+            Assert.Null(line.Item);
+        space.Delete(item);
+        Assert.Null(line.Item);
+
+        ClearMark(space, item, how);
+
+        Assert.Null(line.Item);
+    }
+
+    [ConformanceTheory]
+    [InlineData("Rollback")]
+    [InlineData("Discard")]
+    public void AReferenceToATargetAnIgnoringQueryReadStaysNothingWhenItsMarkIsCleared(string how)
+    {
+        using var space = Open(Seeded());
+        var line = space.GetObjectByKey<GfLine>(3)!;
+        Assert.Null(line.Item);
+        var hidden = space.Query<GfItem>().IgnoreFilter("active").Single(x => x.Id == 2);
+        space.Delete(hidden);
+
+        ClearMark(space, hidden, how);
+
+        Assert.Null(line.Item);
+    }
+
+    private static void ClearMark(ISpoObjectSpace space, GfItem item, string how)
+    {
+        if (how == "Rollback")
+            space.Rollback();
+        else
+            space.Discard(item);
+    }
+
     [ConformanceFact]
     public void ARuleThatCannotBeIgnoredIsATypedErrorAndSoIsAnUnknownName()
     {

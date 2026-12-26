@@ -171,6 +171,13 @@ public abstract class SuppressedReferenceMigrationTests(ProviderFixture fixture)
             foreach (var table in Builder(company, release).Build(NewProvider()).Schema.Tables)
                 foreach (var index in table.Indexes)
                     Assert.Equal(index.Columns, Db.IndexDescription(table.Name, index.Name)?.Columns);
+            // The foreign keys in the database are those of the model, and a reference declared without one has none.
+            foreach (var table in Builder(company, release).Build(NewProvider()).Schema.Tables)
+                Assert.Equal(table.ForeignKeys.Select(static k => string.Join(",", k.Columns)).Order(StringComparer.Ordinal),
+                    Db.ForeignKeyDescriptions(table.Name).Order(StringComparer.Ordinal));
+            if (release is { Source: true, Reference: true })
+                Assert.Equal(release.ForeignKey,
+                    Db.ForeignKeyDescriptions(nameof(SrSource)).Any(k => k.Split(',').Contains(nameof(SrSource.Target), StringComparer.Ordinal)));
             // An index the model would have with the switch on, and does not have now, is not in the database either.
             var schema = Builder(company, release).Build(NewProvider()).Schema;
             foreach (var table in Builder(company, release with { Index = true }).Build(NewProvider()).Schema.Tables)

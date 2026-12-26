@@ -1,3 +1,5 @@
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -218,6 +220,22 @@ public abstract class ResolvedDataLayerTests : ConformanceTests
         Assert.Equal(1, await space.Query<TiAccount>().CountAsync());
         Assert.Null(await space.GetObjectByKeyAsync<TiAccount>(2));
         Assert.Equal(2, Names(Db).Count);
+    }
+
+    [ConformanceFact]
+    public async Task InTenantModeWithADatabasePerTenantEachDatabaseRecordsItsLevels()
+    {
+        using var dbB = fixture.CreateDatabase();
+        var definition = new SpoModelBuilder().AddModule<TenantIsolationModule>().UseTenantMode()
+            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals()).Define();
+        await using var factory = SpoDataLayers.Create(d => d.DefaultResolved(definition, new MapResolver().Map(TenantA, "a", TargetOf(Db)).Map(TenantB, "b", TargetOf(dbB))));
+        await factory.ActivateAsync(null, "a");
+        await factory.ActivateAsync(null, "b");
+
+        var sql = $"SELECT count(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.LevelChanged}";
+        var classes = definition.Bind(Db.CreateProvider()).Entities.Count;
+        Assert.Equal(classes, Convert.ToInt32(Db.Scalar(sql), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(classes, Convert.ToInt32(dbB.Scalar(sql), System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [ConformanceFact]

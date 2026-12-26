@@ -319,6 +319,14 @@ public abstract class QueryResultParityTests(ProviderFixture fixture) : Conforma
     [ConformanceFact]
     public void ListsWithContains() => Check(Lists);
 
+    // Apart from the other lists: an infinity has no JSON form, so this filter does not travel to a server.
+    [ConformanceFact]
+    public void AListWithAnInfinity() => Check(p =>
+    {
+        List<double> doubles = [-0.0, p.Infinity, 2.5];
+        p.Where("doubles.Contains(D)", x => doubles.Contains(x.D));
+    });
+
     [ConformanceFact]
     public void CoalesceAndConditionalsInAliases() => Check(Aliases);
 
@@ -910,7 +918,7 @@ public abstract class QueryResultParityTests(ProviderFixture fixture) : Conforma
         p.Where("!empty.Contains(NI ?)", x => !new List<int?>().Contains(x.NI));
         List<long> longs = [-7, 4_000_000_000, 9_007_199_254_740_993];
         p.Where("longs.Contains(L)", x => longs.Contains(x.L));
-        List<double> doubles = [-0.0, p.Infinity, 2.5];
+        List<double> doubles = [-0.0, 2.5];
         p.Where("doubles.Contains(D)", x => doubles.Contains(x.D));
         List<decimal?> decimals = [2.5m, 0m, null];
         p.Where("decimals.Contains(NM)", x => decimals.Contains(x.NM));

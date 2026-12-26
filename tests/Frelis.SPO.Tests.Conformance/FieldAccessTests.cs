@@ -128,6 +128,60 @@ public abstract class FieldAccessTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public async Task ACountOrAggregateOverAnOrderByAReadDeniedFieldIsRefused()
+    {
+        Seed();
+        await using var space = OpenAs(NoSalaryRead());
+        IQueryable<FaEmployee> Sorted() => space.Query<FaEmployee>().OrderBy(x => x.Salary);
+
+        Assert.Equal("Salary", Assert.Throws<SpoFieldNotGrantedException>(() => Sorted().Count()).Property);
+        Assert.Throws<SpoFieldNotGrantedException>(() => Sorted().LongCount());
+        Assert.Throws<SpoFieldNotGrantedException>(() => Sorted().Any());
+        Assert.Throws<SpoFieldNotGrantedException>(() => Sorted().Max(x => x.Grade));
+        await Assert.ThrowsAsync<SpoFieldNotGrantedException>(() => Sorted().CountAsync());
+        await Assert.ThrowsAsync<SpoFieldNotGrantedException>(() => Sorted().SumAsync(x => x.Grade));
+    }
+
+    private sealed class NoReadOfEmployees : ISpoSpaceQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) => null;
+
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space) => null;
+
+        public bool GrantsRead(EntityMetadata type, ISpoExecutionContext context, ISpoObjectSpace space) => type.ClrName != FaEmployee.SpoMetadata.ClrName;
+    }
+
+    [ConformanceFact]
+    public async Task AClassWithoutAReadGrantIsRefusedBeforeItsWithheldFieldsAreNamed()
+    {
+        Seed();
+        var model = new SpoModelBuilder().AddModule<FieldAccessModule>().UseQueryFilter(new NoReadOfEmployees())
+            .UseFieldAccess(new Access(["Salary"], [])).Build(NewProvider());
+        using var space = OpenAs(model);
+        IQueryable<FaEmployee> All() => space.Query<FaEmployee>();
+
+        var reads = new Dictionary<string, Func<Task>>
+        {
+            ["filter"] = () => Task.FromResult(All().Where(x => x.Salary > 1).ToList()),
+            ["filter async"] = () => All().Where(x => x.Salary > 1).ToListAsync(),
+            ["sorted page"] = () => Task.FromResult(All().OrderBy(x => x.Salary).Skip(1).Take(1).ToList()),
+            ["projection"] = () => Task.FromResult(All().Select(x => x.Salary).ToList()),
+            ["projection async"] = () => All().Select(x => x.Salary).ToListAsync(),
+            ["keyset page"] = () => Task.FromResult(All().OrderBy(x => x.Salary).ToPageAfter(null, 2)),
+            ["keyset page async"] = () => All().OrderBy(x => x.Salary).ToPageAfterAsync(null, 2),
+            ["count"] = () => Task.FromResult(All().Where(x => x.Salary > 1).Count()),
+            ["sorted count"] = () => Task.FromResult(All().OrderBy(x => x.Salary).Count()),
+            ["sorted count async"] = () => All().OrderBy(x => x.Salary).CountAsync(),
+            ["sum"] = () => Task.FromResult(All().Sum(x => x.Salary)),
+        };
+        foreach (var (name, read) in reads)
+        {
+            var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(read);
+            Assert.True(SpoAccessDeniedException.TypeNotGranted == denied.ReasonCode, name);
+        }
+    }
+
+    [ConformanceFact]
     public async Task EvaluateAppliesTheSameFieldGrantsToBothForms()
     {
         Seed();

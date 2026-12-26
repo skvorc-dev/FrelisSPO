@@ -129,6 +129,10 @@ public sealed class SqliteDatabase : ProviderDatabase
     public override void ExecuteWithoutForeignKeys(string table, string sql) => Execute("PRAGMA foreign_keys = OFF; " + sql);
 
     // The condition is the text behind the WHERE of the database's own statement, as the schema check and the tenant switch read it.
+    public override IReadOnlyList<string> ForeignKeyDescriptions(string table) =>
+        [.. Rows($"SELECT id, \"from\" FROM pragma_foreign_key_list('{table.Replace("'", "''", StringComparison.Ordinal)}') ORDER BY id, seq")
+            .GroupBy(r => r[0]).Select(k => string.Join(",", k.Select(r => (string)r[1]!)))];
+
     public override IndexShape? IndexDescription(string table, string name)
     {
         var quoted = name.Replace("'", "''", StringComparison.Ordinal);
