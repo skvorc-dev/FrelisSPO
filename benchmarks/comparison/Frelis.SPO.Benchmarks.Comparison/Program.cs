@@ -46,7 +46,9 @@ if (args.Contains("--full", StringComparer.OrdinalIgnoreCase))
     // FreeSql and SqlSugar publish packages whose assemblies are not marked as optimized. They are measured as published.
     var config = DefaultConfig.Instance.WithOptions(ConfigOptions.DisableOptimizationsValidator);
     var summaries = BenchmarkSwitcher.FromAssembly(typeof(ReadComparisonBenchmarks).Assembly).Run(bdnArgs, config).ToList();
-    if (summaries.Count == 0 || summaries.Any(s => s.HasCriticalValidationErrors || s.Reports.IsEmpty || s.Reports.Any(r => !r.Success)))
+    // --list and --info only print; they give no summary.
+    var printsOnly = bdnArgs.Any(a => a is "--list" or "--info" or "--help");
+    if ((summaries.Count == 0 && !printsOnly) || summaries.Any(s => s.HasCriticalValidationErrors || s.Reports.IsEmpty || s.Reports.Any(r => !r.Success)))
     {
         Console.Error.WriteLine("The BenchmarkDotNet run is not complete.");
         return 1;

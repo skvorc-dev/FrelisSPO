@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Resources;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Unit.Query;
@@ -113,15 +114,13 @@ public sealed class SpoFilterListTests
         byte[][] hashes = [[1]];
         var refused = Assert.Throws<SpoQueryNotSupportedException>(() => L(x => hashes.Contains(x.Data!)));
         Assert.Equal("SPO1013", refused.Code);
-        Assert.Contains("saved filter", refused.Message, StringComparison.Ordinal);
         Assert.Contains("Data", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("Where", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("OrderBy", refused.Message, StringComparison.Ordinal);
+        AssertSavedFilterMessage(refused);
         var ordered = Assert.Throws<SpoQueryNotSupportedException>(() => L(x => x.Code > Guid.Empty));
-        Assert.Contains("saved filter", ordered.Message, StringComparison.Ordinal);
+        AssertSavedFilterMessage(ordered);
         var method = Assert.Throws<SpoQueryNotSupportedException>(() => L(x => x.Title.Equals("a")));
         Assert.Equal("Equals", method.Operator);
-        Assert.Contains("saved filter", method.Message, StringComparison.Ordinal);
+        AssertSavedFilterMessage(method);
     }
 
     [Fact]
@@ -130,6 +129,10 @@ public sealed class SpoFilterListTests
         FpLevel[] levels = [(FpLevel)7];
         var refused = Assert.Throws<SpoQueryNotSupportedException>(() => L(x => levels.Contains(x.Level)).ToJson());
         Assert.Equal("SPO1013", refused.Code);
-        Assert.Contains("saved filter", refused.Message, StringComparison.Ordinal);
+        AssertSavedFilterMessage(refused);
     }
+
+    // The text itself is compared, not a word of it: the tests also run in other languages.
+    private static void AssertSavedFilterMessage(SpoQueryNotSupportedException refused) =>
+        Assert.Equal(CoreMessages.QuerySavedFilterNotSupported(refused.Operator), refused.Message);
 }
