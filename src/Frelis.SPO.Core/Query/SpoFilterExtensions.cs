@@ -19,8 +19,9 @@ public static class SpoFilterExtensions
         /// <param name="predicate">
         /// The condition: comparisons of a stored field, a reference or a reference key (<c>x.Customer.Id</c>) with a constant or a
         /// <see cref="SpoFilterContext"/> value; null checks; <c>&amp;&amp;</c>, <c>||</c>, <c>!</c>; ordinal <c>StartsWith</c>,
-        /// <c>EndsWith</c>, <c>Contains</c> on text; membership of a <see cref="Guid"/>, text, <see cref="int"/> or <see cref="long"/> field
-        /// in a constant set or a context set.
+        /// <c>EndsWith</c>, <c>Contains</c> on text; membership of a <see cref="Guid"/>, text, <see cref="int"/>, <see cref="long"/>,
+        /// <see cref="bool"/>, <see cref="decimal"/>, <see cref="double"/>, date, time or enum field in a constant set, and of a
+        /// <see cref="Guid"/> or text field in a context set.
         /// </param>
         /// <returns>The filter; captured values are read now, context values when the filter is used.</returns>
         /// <exception cref="SpoQueryNotSupportedException">
@@ -36,7 +37,14 @@ public static class SpoFilterExtensions
             where T : class
         {
             CheckEntity(typeof(T));
-            return FilterBuilder.Build(predicate);
+            try
+            {
+                return FilterBuilder.Build(predicate);
+            }
+            catch (SpoQueryNotSupportedException refused) when (refused.Unsupported)
+            {
+                throw SpoQueryNotSupportedException.ForSavedFilter(refused.Operator);
+            }
         }
 
         /// <summary>
@@ -170,7 +178,17 @@ public static class SpoFilterExtensions
     /// member name, decimals as strings); context values by name, never by their current value. Store the text to keep a filter (a saved
     /// view, a row rule) and read it with <c>SpoFilter.FromJson</c>. Experimental (D-64).
     /// </remarks>
-    public static string ToJson(this SpoFilter filter) => FilterJsonWriter.Write(filter);
+    public static string ToJson(this SpoFilter filter)
+    {
+        try
+        {
+            return FilterJsonWriter.Write(filter);
+        }
+        catch (SpoQueryNotSupportedException refused) when (refused.Unsupported)
+        {
+            throw SpoQueryNotSupportedException.ForSavedFilter(refused.Operator);
+        }
+    }
 
     /// <summary>
     /// Compiles <paramref name="filter"/> into a check of one object in memory (card P1.F18.30, D-183): <c>true</c> when the SQL of the same

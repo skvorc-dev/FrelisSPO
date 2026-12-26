@@ -21,6 +21,7 @@ internal sealed partial class SpoObjectSpace
         public int? CommitMarker;
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
+        public bool ForgotNew;
     }
 
     private RareState? rare;
@@ -133,6 +134,17 @@ internal sealed partial class SpoObjectSpace
         {
             if (value is not null || rare is not null)
                 (rare ??= new()).CommitMarker = value;
+        }
+    }
+
+    // Whether a new object has left this ObjectSpace: only then a reference can hold an object that no commit will ever store.
+    private bool forgotNew
+    {
+        get => rare?.ForgotNew == true;
+        set
+        {
+            if (value || rare is not null)
+                (rare ??= new()).ForgotNew = value;
         }
     }
 }

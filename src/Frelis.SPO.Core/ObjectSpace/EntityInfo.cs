@@ -797,7 +797,10 @@ internal sealed class EntityInfo
     /// <summary>The condition of a framework read for the deleted rows, or for the live ones: a legacy marker is tested for NULL.</summary>
     public Frelis.SPO.Abstractions.Query.SpoPredicate DeletedRows(bool deleted) => HasDeleteMarker
         ? new Frelis.SPO.Abstractions.Query.SpoNullCheckPredicate(Table.Columns[IsDeletedColumn].Name, !deleted)
-        : new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(Table.Columns[IsDeletedColumn].Name, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, deleted);
+        : new Frelis.SPO.Abstractions.Query.SpoComparisonPredicate(Table.Columns[IsDeletedColumn].Name, Frelis.SPO.Abstractions.Query.SpoComparisonOperator.Equal, deleted)
+        {
+            IsFixed = Table.Columns[IsDeletedColumn].ExistingStorage is null,
+        };
 
     /// <summary>Whether the class is a <c>[SpoNonPersistent]</c> class: it is tracked and runs its hooks, and nothing of it is ever stored (card P1.F5b.4).</summary>
     public bool IsNonPersistent => !Metadata.IsPersistent;

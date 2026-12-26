@@ -465,6 +465,7 @@ internal sealed partial class SpoObjectSpace
             DropLoadGroups(); // what was loaded together before the rollback batches nothing any more (D-83)
             UndoLinks(); // while the new objects are still tracked: the pending links leave the loaded collections
             List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
+            List<Tracked>? marked = null;
             // Forget changes the map, so the entries are walked from a copy.
             foreach (var tracked in map.Values.ToArray())
             {
@@ -478,8 +479,14 @@ internal sealed partial class SpoObjectSpace
                 // written stays marked, and an object it wrote goes back to the values it was written with. The block's own end
                 // decides about the rest.
                 if (!tracked.Settled)
+                {
+                    if (tracked.PendingDelete)
+                        (marked ??= []).Add(tracked);
                     Revert(tracked, ref restored);
+                }
             }
+            if (marked is not null)
+                ResolveReferencesToUnmarked(marked, ref restored);
             retiredKeys.Clear();
             PruneMovedReferences();
             cascaded = null;
@@ -497,6 +504,33 @@ internal sealed partial class SpoObjectSpace
         {
             objectChanges = null;
             Leave(nested);
+        }
+    }
+
+    // A reference read for the first time while its target was marked for delete is loaded as nothing although its key stayed.
+    // With the mark gone it gives the target again.
+    private void ResolveReferencesToUnmarked(List<Tracked> marked, ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
+    {
+        var unmarked = new Dictionary<(string Entity, SpoKeyValue Key), Tracked>(marked.Count);
+        foreach (var tracked in marked)
+            if (!tracked.PendingDelete)
+                unmarked[(tracked.Info.Identity, tracked.Key)] = tracked;
+        foreach (var tracked in map.Values)
+        {
+            foreach (var association in tracked.Info.Metadata.Associations)
+            {
+                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers.Count != 1
+                    || !association.GetIsLoaded(tracked.Entity) || association.GetValue(tracked.Entity) is not null
+                    || model.FindEntity(association.TargetClrType) is not { } target)
+                    continue;
+                var column = tracked.Info.FindColumnByNumber(association.ForeignKeyFieldNumbers[0]);
+                if (column < 0 || tracked.Info.PropertyAt(column).GetValue!(tracked.Entity) is not { } key
+                    || !unmarked.TryGetValue((target.Identity, new SpoKeyValue(key)), out var owner)
+                    || !association.TargetClrType.IsInstanceOfType(owner.Entity))
+                    continue;
+                association.SetValue(tracked.Entity, owner.Entity);
+                (restored ??= []).Add((tracked.Entity, [association.Name]));
+            }
         }
     }
 

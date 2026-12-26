@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
@@ -26,6 +27,7 @@ internal sealed partial class SpoObjectSpace
     /// </summary>
     private void GuardReferencedInMemory()
     {
+        GuardDeletedNewTargets();
         Dictionary<(string Entity, SpoKeyValue Key), Tracked>? guarded = null;
         foreach (var tracked in PendingSnapshot())
             if (RowGoes(tracked) && model.ReferrersOf(tracked.Info).Count > 0)
@@ -57,6 +59,44 @@ internal sealed partial class SpoObjectSpace
         }
         if (first is not null)
             throw new SpoReferencedObjectException(first.Info.Metadata.ClrName, first.Key, first.Entity,
+                [.. found!.Select(static pair => new SpoReferringClass(pair.Key, pair.Value))]); // Safe: found is set with first.
+    }
+
+    // A new object that was deleted again has no row and will never get one, so a reference that still holds it would store a key of
+    // nothing: a foreign-key failure, or a dangling key where the database declares no constraint. It is refused like a delete of a
+    // referred row. Database-generated keys have their own refusal for this (CheckKeyPending, D-135).
+    private void GuardDeletedNewTargets()
+    {
+        if (!forgotNew)
+            return;
+        SPOLiteObject? first = null;
+        EntityInfo? firstInfo = null;
+        Dictionary<string, List<SpoKeyValue>>? found = null;
+        foreach (var tracked in PendingSnapshot())
+        {
+            if (tracked.SkipsDatabase || tracked.Forgotten || RowGoes(tracked))
+                continue;
+            foreach (var association in tracked.Info.Metadata.Associations)
+            {
+                if (association.Kind != AssociationKind.Reference || HeldTarget(association, tracked.Entity) is not { SpoOwner: null, SpoIsCommitted: false } target)
+                    continue;
+                var info = InfoFor(target.GetType());
+                // The same key may have been given to a new object since: that one is saved.
+                if (info.IsNonPersistent || info.Metadata.KeyGeneratedByDatabase || map.ContainsKey((info.Identity, info.KeyOf(target))))
+                    continue;
+                if (first is null)
+                    (first, firstInfo) = (target, info);
+                if (!ReferenceEquals(first, target))
+                    continue;
+                found ??= new(StringComparer.Ordinal);
+                if (!found.TryGetValue(tracked.Info.Metadata.ClrName, out var keys))
+                    found[tracked.Info.Metadata.ClrName] = keys = [];
+                if (keys.Count < ReferrerKeysShown && !keys.Contains(tracked.Key))
+                    keys.Add(tracked.Key);
+            }
+        }
+        if (first is not null)
+            throw new SpoReferencedObjectException(firstInfo!.Metadata.ClrName, firstInfo.KeyOf(first), first, // Safe: set with first
                 [.. found!.Select(static pair => new SpoReferringClass(pair.Key, pair.Value))]); // Safe: found is set with first.
     }
 

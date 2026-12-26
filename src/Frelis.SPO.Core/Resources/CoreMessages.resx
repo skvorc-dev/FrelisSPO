@@ -156,6 +156,10 @@
   <data name="QueryNotSupported" xml:space="preserve">
     <value>The query uses '{0}', which is not supported.</value>
   </data>
+  <data name="QuerySavedFilterNotSupported" xml:space="preserve">
+    <value>'{0}' is not supported in a saved filter (SpoFilter) (SPO1013). A query's own Where may accept it.</value>
+    <comment>Error codes: SPO1013</comment>
+  </data>
   <data name="QueryNaN" xml:space="preserve">
     <value>The query compares with or writes NaN, which this database cannot hold (SPO1013).</value>
     <comment>Error codes: SPO1013</comment>

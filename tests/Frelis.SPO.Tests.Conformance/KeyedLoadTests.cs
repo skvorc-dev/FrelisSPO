@@ -197,10 +197,9 @@ public abstract class KeyedLoadTests(ProviderFixture fixture) : ConformanceTests
         var commands = LoadCommands();
         if (Db.KeyListsAreArrays)
         {
-            // One statement with two parameters: the array of all keys and the soft-delete flag.
+            // One statement with one parameter: the array of all keys. "Not deleted" is part of the text.
             var command = Assert.Single(commands);
-            Assert.Equal(2, command.Parameters.Count);
-            Assert.Contains(command.Parameters, p => p.Type == typeof(int[]));
+            Assert.Equal(typeof(int[]), Assert.Single(command.Parameters).Type);
         }
         else
         {

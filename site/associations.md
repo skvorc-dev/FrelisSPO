@@ -310,6 +310,12 @@ space.Query<Order>().Where(o => o.CustomerId == id);
   the same commit, or point them elsewhere, and commit again. Sources:
   `DeleteGuardTests.APurgeOfAReferencedRowIsRefusedByOneStatementThatNamesTheClassesAndFiveKeysEach`,
   `DeleteGuardTests.AReferrerThatIsMovedAwayInTheSameCommitDoesNotBlock`.
+- **A new object that is deleted again.** `Delete` of a new object takes it out of the ObjectSpace at once, so it never
+  has a row. A changed or new object that still refers to it makes the commit fail with `SpoReferencedObjectException`
+  (`SPO1110`) before any statement, also when the schema declares no foreign key. Point the reference elsewhere and commit
+  again. For a key the database generates the code is `SPO1501`. In a child ObjectSpace, a new object of the child itself
+  is refused by the merge as `SpoNestedConflictException`. Source:
+  `DeleteGuardTests.ANewObjectThatIsDeletedWhileAnotherRefersToItIsRefusedBeforeAnyStatement`.
 - **The limit of the guard.** It gives a readable error; the foreign key is what protects against a referrer that another
   connection inserts at the same moment. On an existing schema without foreign keys that race is not covered.
 - **Aggregated children go with their owner.** A commit that deletes an owner deletes what it owns first, level by level:

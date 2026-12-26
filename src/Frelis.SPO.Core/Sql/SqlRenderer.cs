@@ -2025,12 +2025,21 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
                 }
                 case SpoComparisonPredicate c:
                 {
-                    var (name, column) = Operand(Column(c.Column, scope), scope);
-                    var p = Bind(column, QueryValue(toStored, column, c.Value, scope.Table.Name));
+                    var tested = Column(c.Column, scope);
+                    var (name, column) = Operand(tested, scope);
+                    var stored = QueryValue(toStored, column, c.Value, scope.Table.Name);
+                    // The framework's own condition on a column that is never NULL, such as "not deleted".
+                    if (c.IsFixed && !Literals)
+                        return $"({name} = {dialect.Literal(column, stored)})";
+                    var p = Bind(column, stored);
+                    // A bare column can be found through an index, so its comparison is written in the form the database can seek. Not for
+                    // an unknown legacy audit time, whose parameter can be NULL (D-135), and not in a view, whose stored text stays as it is.
+                    var bare = !Literals && !column.IsLegacyAuditTime && name == Reference(tested, scope);
                     return c.Operator switch
                     {
-                        SpoComparisonOperator.Equal => $"({dialect.NullSafeEquals(name, p, column)})",
+                        SpoComparisonOperator.Equal => $"({(bare ? dialect.IndexableEquals(name, p, column) : dialect.NullSafeEquals(name, p, column))})",
                         SpoComparisonOperator.NotEqual => $"({dialect.NullSafeNotEquals(name, p, column)})", // true for NULL, as in C#
+                        _ when bare && column.IsNullable => $"({name} IS NOT NULL AND {name} {Sql(c.Operator)} {p})",
                         _ => column.IsNullable
                             ? dialect.TwoValuedComparison(name, Sql(c.Operator), p)
                             : $"({name} {Sql(c.Operator)} {p})",

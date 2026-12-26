@@ -160,8 +160,11 @@ public sealed class FilterParserTests
         Assert.Equal(L(x => ranks.Contains(x.Rank)), P("Rank in (1, 3)"));
         Assert.Equal(L(x => branches.Contains(x.Branch)), P($"Branch in ('{Key}', null)"));
         Assert.Equal(L(x => one.Contains(x.Customer!.Id)), P($"Customer.Id in ('{Key}')"));
-        Fails("Level in ('Low')", SpoFilterSyntaxError.OperatorNotAllowed);
-        Fails("Ratio in (1.5)", SpoFilterSyntaxError.OperatorNotAllowed);
+        FpLevel[] levels = [FpLevel.Low];
+        double[] ratios = [1.5];
+        Assert.Equal(L(x => levels.Contains(x.Level)), P("Level in ('Low')"));
+        Assert.Equal(L(x => ratios.Contains(x.Ratio)), P("Ratio in (1.5)"));
+        Fails("Data in ('AQ==')", SpoFilterSyntaxError.OperatorNotAllowed);
         Fails($"Customer in ('{Key}')", SpoFilterSyntaxError.OperatorNotAllowed);
         Fails("Rank in ()", SpoFilterSyntaxError.UnexpectedToken);
         Fails("Rank in (1 2)", SpoFilterSyntaxError.UnexpectedToken);

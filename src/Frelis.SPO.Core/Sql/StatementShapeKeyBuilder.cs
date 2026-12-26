@@ -195,6 +195,7 @@ internal sealed class StatementShapeKeyBuilder
                 Name(comparison.Column);
                 stream.WriteByte((byte)comparison.Operator);
                 Name(comparison.Value.GetType().FullName ?? comparison.Value.GetType().Name); // the value itself is a parameter
+                stream.WriteByte((byte)SelectTemplate.FixedCode(comparison)); // but a value the framework writes is part of the text
                 break;
             case SpoStringMatchPredicate match:
                 stream.WriteByte(7);

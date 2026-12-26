@@ -434,6 +434,6 @@ public abstract class FindObjectTests(ProviderFixture fixture) : ConformanceTest
         // The predicate and the soft-delete filter, nothing else.
         var where = Assert.IsType<SpoAndPredicate>(statement.Where);
         Assert.Equal(new SpoComparisonPredicate("Rank", SpoComparisonOperator.Equal, 5), where.Left);
-        Assert.Equal(new SpoComparisonPredicate("IsDeleted", SpoComparisonOperator.Equal, false), where.Right);
+        Assert.Equal(new SpoComparisonPredicate("IsDeleted", SpoComparisonOperator.Equal, false) { IsFixed = true }, where.Right);
     }
 }

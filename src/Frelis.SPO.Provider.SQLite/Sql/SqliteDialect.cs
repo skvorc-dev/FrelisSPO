@@ -131,6 +131,7 @@ internal sealed class SqliteDialect : ISqlDialect
     public string Literal(SchemaColumn column, object? stored) => stored switch
     {
         null or DBNull => "NULL",
+        bool flag => BooleanLiteral(flag),
         long or int or short or byte => SqlLiteralText.Integer(column, stored),
         double number => SqlLiteralText.Float(column, number),
         string text => SqlLiteralText.Text(column, text),
@@ -163,6 +164,10 @@ internal sealed class SqliteDialect : ISqlDialect
     public string NullSafeEquals(string left, string right) => $"{left} IS {right}";
 
     public string NullSafeNotEquals(string left, string right) => $"{left} IS NOT {right}";
+
+    // IS finds a row through an index over all rows, but not through one that covers only the rows with a value (SpoIndexCondition.NotNull).
+    public string IndexableEquals(string column, string parameter, SchemaColumn schema) =>
+        schema.IsNullable ? $"{column} IS NOT NULL AND {column} = {parameter}" : NullSafeEquals(column, parameter);
 
     public string ListHeaderHas(string column, string prefix, string end, string items)
     {

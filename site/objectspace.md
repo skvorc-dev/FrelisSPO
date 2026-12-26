@@ -141,7 +141,8 @@ After a cancelled commit or a failure with a confirmed rollback, the pending edi
 
 - Changed objects get their old values back. `OnChanging` and `OnChanged` do not run, but `PropertyChanged` is raised for each restored property, so a bound form updates.
 - New objects leave the ObjectSpace. Using one with it afterwards is the "not tracked" error `SPO1012`.
-- Objects marked for delete, restore or purge stay tracked and are no longer marked.
+- Objects marked for delete, restore or purge stay tracked and are no longer marked. A reference that was first read
+  while its target was marked read `null`; after the rollback it gives the target again.
 - It is refused from a hook or an event handler of a running call (`SPO1085`).
 
 Source: `RollbackAndStateTests`.

@@ -439,6 +439,162 @@ public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : Confo
             x => none.Contains(x.Small), x => !none.Contains(x.Small), x => true, x => false, x => !(x.Small > 0) || false);
     }
 
+    // #557: a saved filter takes a list of every type a single comparison takes, and selects what the query and LINQ to Objects select.
+    [ConformanceFact]
+    public void ListsOfEveryTypeSelectTheRowsOfTheQueryInEveryForm()
+    {
+        var model = Model();
+        var created = Seed(model, 14, Fill);
+        using var space = Open(model);
+        var evaluated = space.Query<EqRow>().ToList();
+        var info = model.FindEntity(typeof(EqRow))!; // Safe: the module registers EqRow.
+
+        bool[] flags = [false];
+        List<bool?> maybeFlags = [null, false];
+        decimal?[] amounts = [null, 1.5000m, -0.01m];
+        double?[] ratios = [null, -0.0, 1.5];
+        DateOnly?[] days = [null, new DateOnly(1970, 1, 1), new DateOnly(9999, 12, 30)];
+        TimeOnly?[] times = [TimeOnly.MinValue, new TimeOnly(12, 0).Add(TimeSpan.FromTicks(10))];
+        DateTime?[] moments = [null, Noon, Noon.AddTicks(10)];
+        DateTimeOffset?[] instants = [Instants[1]!.Value.ToOffset(TimeSpan.FromHours(-7)), Instants[3]!.Value.ToOffset(TimeSpan.FromHours(5))];
+        EqState[] states = [EqState.Minus, EqState.Many];
+        List<EqState?> maybeStates = [null, EqState.Zero];
+        EqState[] camel = [EqState.Minus, EqState.One];
+        List<EqState?> pascal = [null, EqState.Many];
+
+        (Expression<Func<EqRow, bool>> Lambda, string Text, object?[] Arguments)[] cases =
+        [
+            (x => flags.Contains(x.Flag), "Flag in (false)", []),
+            (x => !maybeFlags.Contains(x.MaybeFlag), "not MaybeFlag in (null, false)", []),
+            (x => amounts.Contains(x.Amount), "Amount in (null, 1.50, -0.01)", []),
+            (x => ratios.Contains(x.Ratio), "Ratio in (null, 0, 1.5)", []),
+            (x => !days.Contains(x.OnDay), "not OnDay in (null, '1970-01-01', '9999-12-30')", []),
+            (x => times.Contains(x.AtTime), "AtTime in ('00:00', '12:00:00.000001')", []),
+            (x => moments.Contains(x.Moment), "Moment in (null, '2026-11-17T12:00:00Z', '2026-11-17T12:00:00.000001Z')", []),
+            (x => instants.Contains(x.Instant), "Instant in (?, ?)", [instants[0], instants[1]]),
+            (x => states.Contains(x.State), "State in ('Minus', ?)", [EqState.Many]),
+            (x => !maybeStates.Contains(x.MaybeState), "not MaybeState in (null, 'Zero')", []),
+            (x => camel.Contains(x.Camel), "Camel in ('Minus', 'One')", []),
+            (x => pascal.Contains(x.Pascal), "Pascal in (null, 'Many')", []),
+        ];
+        var evaluator = (SpoFilter filter) => Runner.Memory(filter, info, evaluated, null);
+        foreach (var (lambda, text, arguments) in cases)
+        {
+            var expected = created.Where(lambda.Compile()).Select(r => r.Tag).Order().ToArray();
+            var queried = space.Query<EqRow>().Where(lambda).ToList().Select(r => r.Tag).Order().ToArray();
+            Assert.True(expected.SequenceEqual(queried), $"{lambda} (query) on {model.Provider.Name}: expected {string.Join(",", expected)}, got {string.Join(",", queried)}");
+            var filter = SpoFilter.FromLambda(lambda);
+            foreach (var form in (SpoFilter[])[filter, SpoFilter.Parse<EqRow>(text, arguments), SpoFilter.FromJson<EqRow>(filter.ToJson())])
+            {
+                var selected = space.Query<EqRow>().Where(form).ToList().Select(r => r.Tag).Order().ToArray();
+                Assert.True(expected.SequenceEqual(selected), $"{lambda} on {model.Provider.Name}: expected {string.Join(",", expected)}, got {string.Join(",", selected)}");
+                Assert.True(expected.SequenceEqual(evaluator(form)), $"{lambda} in memory on {model.Provider.Name}");
+            }
+        }
+    }
+
+    // An empty list is FALSE and a list of null only is the null check, in the query and in the filter.
+    [ConformanceFact]
+    public void EmptyAndNullOnlyListsSelectTheRowsOfTheQuery()
+    {
+        var model = Model();
+        var created = Seed(model, 14, Fill);
+        using var space = Open(model);
+        var loaded = space.Query<EqRow>().ToList();
+        var info = model.FindEntity(typeof(EqRow))!; // Safe: the module registers EqRow.
+        List<EqState?> onlyNull = [null];
+        DateOnly?[] noDays = [];
+        bool?[] noFlags = [];
+        Expression<Func<EqRow, bool>>[] lambdas =
+        [
+            x => onlyNull.Contains(x.MaybeState), x => !onlyNull.Contains(x.MaybeState), x => noDays.Contains(x.OnDay), x => !noDays.Contains(x.OnDay),
+            x => noFlags.Contains(x.MaybeFlag),
+        ];
+        foreach (var lambda in lambdas)
+        {
+            var expected = created.Where(lambda.Compile()).Select(r => r.Tag).Order().ToArray();
+            Assert.Equal(expected, space.Query<EqRow>().Where(lambda).ToList().Select(r => r.Tag).Order());
+            var filter = SpoFilter.FromLambda(lambda);
+            Assert.Equal(expected, space.Query<EqRow>().Where(filter).ToList().Select(r => r.Tag).Order());
+            Assert.Equal(expected, Runner.Memory(filter, info, loaded, null));
+        }
+    }
+
+    // An enum value outside the declared names works in a filter made in code, as in a query; it has no name, so no JSON or wire form.
+    [ConformanceFact]
+    public void ListsWithEnumValuesOutsideTheDeclaredNamesSelectTheRowsOfTheQuery()
+    {
+        var model = Model();
+        var created = Seed(model, 14, Fill);
+        using var space = Open(model);
+        List<EqState> states = [.. Enumerable.Range(2000, 900).Select(i => (EqState)i), EqState.One];
+        List<EqState> camel = [.. states];
+        EqState[] few = [(EqState)7, EqState.Minus];
+        Expression<Func<EqRow, bool>>[] lambdas =
+        [
+            x => states.Contains(x.State), x => !states.Contains(x.State), x => camel.Contains(x.Camel), x => few.Contains(x.State), x => !few.Contains(x.State),
+        ];
+        foreach (var lambda in lambdas)
+        {
+            var expected = created.Where(lambda.Compile()).Select(r => r.Tag).Order().ToArray();
+            Assert.NotEmpty(expected);
+            var queried = Outcome(() => space.Query<EqRow>().Where(lambda).ToList());
+            var filter = SpoFilter.FromLambda(lambda);
+            var filtered = Outcome(() => space.Query<EqRow>().Where(filter).ToList());
+            Assert.Equal(queried, filtered);
+            Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => filter.ToJson()).Code);
+        }
+
+        // Stored by name, a value without a name may be refused; the query and the filter then agree on that.
+        static string Outcome(Func<List<EqRow>> read)
+        {
+            try
+            {
+                return string.Join(",", read().Select(r => r.Tag).Order());
+            }
+            catch (Exception failure) when (failure.GetType().Namespace!.StartsWith("Frelis.SPO", StringComparison.Ordinal)) // Safe: every exception type here has a namespace.
+            {
+                return failure.GetType().Name;
+            }
+        }
+    }
+
+    private static readonly SpoFilterOptions Large = new() { MaxInputLength = 1_000_000, MaxListItems = 10_000 };
+
+    // A list too long for one parameter per value goes as the query's own list does.
+    [ConformanceFact]
+    public void LongListsOfEveryTypeSelectTheRowsOfTheQuery()
+    {
+        var model = Model();
+        var created = Seed(model, 14, Fill);
+        using var space = Open(model);
+        var start = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var many = Enumerable.Range(0, 900).ToList();
+        List<decimal?> amounts = [.. many.Select(i => (decimal?)(i + 0.25m)), 1.5m, null];
+        List<double?> ratios = [.. many.Select(i => (double?)(i + 0.25)), 1.5];
+        List<DateOnly?> days = [.. many.Select(i => (DateOnly?)new DateOnly(2000, 1, 1).AddDays(i)), new DateOnly(1970, 1, 1)];
+        List<TimeOnly?> times = [.. many.Select(i => (TimeOnly?)new TimeOnly(1, 0).Add(TimeSpan.FromSeconds(i))), TimeOnly.MinValue];
+        List<DateTime?> moments = [.. many.Select(i => (DateTime?)start.AddDays(i)), Noon];
+        List<DateTimeOffset?> instants = [.. many.Select(i => (DateTimeOffset?)new DateTimeOffset(start.AddDays(i))), Instants[3]];
+
+        Expression<Func<EqRow, bool>>[] lambdas =
+        [
+            x => amounts.Contains(x.Amount), x => !amounts.Contains(x.Amount), x => ratios.Contains(x.Ratio), x => days.Contains(x.OnDay),
+            x => times.Contains(x.AtTime), x => moments.Contains(x.Moment), x => instants.Contains(x.Instant),
+        ];
+        foreach (var lambda in lambdas)
+        {
+            var expected = created.Where(lambda.Compile()).Select(r => r.Tag).Order().ToArray();
+            Assert.NotEmpty(expected);
+            var filter = SpoFilter.FromLambda(lambda);
+            var direct = space.Query<EqRow>().Where(lambda).ToList().Select(r => r.Tag).Order().ToArray();
+            Assert.Equal(expected, direct);
+            Assert.True(expected.SequenceEqual(space.Query<EqRow>().Where(filter).ToList().Select(r => r.Tag).Order()), $"{lambda} on {model.Provider.Name}");
+            // The same shape again with other values, so a cached plan binds the new list.
+            Assert.True(expected.SequenceEqual(space.Query<EqRow>().Where(SpoFilter.FromJson<EqRow>(filter.ToJson(), Large)).ToList().Select(r => r.Tag).Order()), $"{lambda} from JSON on {model.Provider.Name}");
+        }
+    }
+
     [ConformanceFact]
     public void TheCombinatorsOfTheModelAgree()
     {

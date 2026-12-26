@@ -165,12 +165,11 @@ public abstract class QueryResultParityTests(ProviderFixture fixture) : Conforma
         _ => value.ToString()!,
     };
 
-    // Conditions a query runs and a saved filter refuses when it is made: alias properties, lists of these types and the order of Guid values.
+    // Conditions a query runs and a saved filter refuses when it is made: alias properties and the order of Guid values.
     private static readonly HashSet<string> NoSavedForm =
     [
         "CoalI == -7", "CoalI > 0", "CoalM == 0", "CoalM > 1", "AbsJ == 3", "AbsM == 2.5", "Label == alpha", "Label == ''", "Joined == '|'",
-        "Product == 9", "Sign == y", "bools.Contains(NB)", "days.Contains(Day)", "decimals.Contains(NM)", "doubles.Contains(D)", "fine.Contains(M)",
-        "instants.Contains(Off)", "kinds.Contains(NK)", "moments.Contains(At)", "times.Contains(Time)", "G < g", "G >= g",
+        "Product == 9", "Sign == y", "G < g", "G >= g",
     ];
 
     private sealed class Probe(ISpoObjectSpace space, SpoModel model, List<ParityRow> data, string provider)

@@ -17,6 +17,10 @@ point in time. They are **not gated and not compared against**: the gate compare
 - `main-8a0236ce/`: the nightly of 2026-12-19 at commit `8a0236ce` (0.1.0-alpha.6), the same six reports, on SQLite, with the .NET 10.0.16
   runtime. The numbers of `site/benchmarks.md`. The line-of-business report also holds Frelis SPO-only rows for PostgreSQL and SQL Server,
   measured with connection pooling off, so the PostgreSQL rows (about 11 ms) are mostly the cost of opening a new connection per call.
+- `main-50d0c57b/`: the reads of the comparison suite on PostgreSQL 18 (2026-12-26, commit `50d0c57b`, after 0.1.0-alpha.8), all libraries, connection
+  pooling on, the BenchmarkDotNet report as it came out. The PostgreSQL numbers of `site/benchmarks.md`. BenchmarkDotNet shortens the long names: the
+  three `frank(...)` groups are, from top to bottom, long-lived tracked, read-only and short-lived tracked; the two `nhibe(...)acked` groups are
+  long-lived and short-lived; `efcor(...)cking` is `AsNoTracking`. The column "TempFile" has no meaning on PostgreSQL.
 
 ## The baseline of the line-of-business scenarios
 

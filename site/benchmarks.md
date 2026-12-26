@@ -1,10 +1,11 @@
 # Benchmarks
 
-**Experimental, one run.** The numbers below come from one run of commit `8a0236ce` (0.1.0-alpha.6) on 2026-12-19. Your hardware, database and model
-will give other numbers. Each of the four libraries runs the same scenario against the same SQLite database file.
+**Experimental, one run each.** The SQLite numbers come from one run of commit `8a0236ce` (0.1.0-alpha.6) on 2026-12-19, the PostgreSQL numbers from one
+run on 2026-12-26 ([below](#results-postgresql)). Your hardware, database and model will give other numbers. In each run every library executes the same
+scenario against the same database.
 
 - **Machine:** Intel Core i5-7500T (4 cores), Ubuntu 26.04.1 LTS, .NET 10.0.16, BenchmarkDotNet 0.15.8.
-- **Raw reports:** [`benchmarks/baseline/main-8a0236ce`](https://github.com/skvorc-dev/FrelisSPO/tree/main/benchmarks/baseline/main-8a0236ce).
+- **Raw reports of the SQLite run:** [`benchmarks/baseline/main-8a0236ce`](https://github.com/skvorc-dev/FrelisSPO/tree/main/benchmarks/baseline/main-8a0236ce).
 - **The suite:** [`benchmarks/Frelis.SPO.Benchmarks`](https://github.com/skvorc-dev/FrelisSPO/tree/main/benchmarks/Frelis.SPO.Benchmarks)
   (scenarios and setup), with how to run it in [docs/benchmarks.md](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/benchmarks.md).
 - **On every change:** the [benchmark gate](https://github.com/skvorc-dev/FrelisSPO/actions/workflows/benchmark-gate.yml) runs the five
@@ -51,8 +52,52 @@ The 1,000-row insert varied widely between iterations (median 12.6 ms for Frelis
 On SQLite the default batch size is 1, because a prepared row statement is faster there than a multi-row insert; batching is on by default
 on PostgreSQL and SQL Server only (see [Speed](performance.md)), so these runs insert row by row.
 
-**Not shown yet:** PostgreSQL and SQL Server results of the comparison suite will follow. Everything above is SQLite. You can run that suite
-yourself with `benchmarks/run-comparison.sh`.
+## Results (PostgreSQL)
+
+**Reads only, one run** of the [comparison suite](https://github.com/skvorc-dev/FrelisSPO/tree/main/benchmarks/comparison) on commit `50d0c57b`
+(development version after 0.1.0-alpha.8) on 2026-12-26, on the same machine as above. PostgreSQL 18 runs on that machine too, so there is no network between them and the
+library's own share of the time is larger than in most real installations. Every library reads the same table of 1,000 rows, which has an
+index on category and amount. Each call opens a new session of the library (ObjectSpace, `DbContext`, connection) and connection pooling is on.
+Frelis SPO tracks the objects it reads here; EF Core uses `AsNoTracking`.
+
+| Scenario | Frelis SPO | Dapper | EF Core | Hand-written |
+|---|---:|---:|---:|---:|
+| Get one row by key | 172 µs | 166 µs (0.96) | 390 µs (2.26) | 163 µs (0.95) |
+| List of 100 rows | 385 µs | 290 µs (0.75) | 531 µs (1.38) | 273 µs (0.71) |
+| Project 200 rows to a DTO | 448 µs | 400 µs (0.89) | 652 µs (1.45) | 369 µs (0.82) |
+| Filter, sort, page of 20 rows | 364 µs | 270 µs (0.74) | 553 µs (1.52) | 262 µs (0.72) |
+
+Memory allocated per call:
+
+| Scenario | Frelis SPO | Dapper | EF Core | Hand-written |
+|---|---:|---:|---:|---:|
+| Get one row by key | 5.4 KB | 2.1 KB | 40.9 KB | 1.8 KB |
+| List of 100 rows | 48.1 KB | 23.9 KB | 84.4 KB | 15.2 KB |
+| Project 200 rows to a DTO | 39.3 KB | 31.1 KB | 101.2 KB | 21.4 KB |
+| Filter, sort, page of 20 rows | 24.2 KB | 7.4 KB | 59.2 KB | 5.4 KB |
+
+More libraries in the same run (time, and the ratio to Frelis SPO):
+
+| Scenario | Frelis SPO | linq2db | NHibernate (stateless) | RepoDB | FreeSql | NPoco | SqlSugar |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Get one row by key | 172 µs | 249 µs (1.45) | 210 µs (1.22) | 177 µs (1.03) | 249 µs (1.44) | 244 µs (1.42) | 292 µs (1.69) |
+| List of 100 rows | 385 µs | 333 µs (0.86) | 710 µs (1.84) | 326 µs (0.85) | 362 µs (0.94) | 371 µs (0.96) | 463 µs (1.20) |
+| Project 200 rows to a DTO | 448 µs | 518 µs (1.16) | 586 µs (1.31) | 444 µs (0.99) | 774 µs (1.73) | 460 µs (1.03) | 643 µs (1.43) |
+| Filter, sort, page of 20 rows | 364 µs | 452 µs (1.24) | 527 µs (1.45) | 287 µs (0.79) | 431 µs (1.18) | 350 µs (0.96) | 549 µs (1.51) |
+
+Frelis SPO is close to Dapper at the single row and slower than Dapper at the list, the projection and the page; it is slower than
+hand-written code in all four. Of the other libraries, linq2db, RepoDB, FreeSql and NPoco are faster at the list, RepoDB and NPoco at the page, and RepoDB is
+level at the projection. Frelis SPO is faster than EF Core in all four scenarios and allocates more than Dapper in all of them.
+
+The same run on 0.1.0-alpha.8 took 459 µs for the page and 493 µs for the projection. Since then a filter on PostgreSQL is sent in a form that can
+use an index (see the [release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.9.md)); with 1,000 rows the
+difference is small, and it grows with the table.
+
+The full report, with the variants not shown here (long-lived sessions, read-only and tracked), is in
+[`benchmarks/baseline/main-50d0c57b`](https://github.com/skvorc-dev/FrelisSPO/tree/main/benchmarks/baseline/main-50d0c57b). The rules of the comparison are in
+[docs/benchmarks-method.md](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/benchmarks-method.md).
+
+**Not shown yet:** writes on PostgreSQL, and SQL Server.
 
 ## Line-of-business get by key, three modes
 
@@ -78,6 +123,13 @@ server's test suite), so each PostgreSQL call there pays for a new physical conn
 ```bash
 dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release -- \
   --filter '*InsertBenchmarks*' '*GetByKeyBenchmarks*' '*UpdateBenchmarks*' '*QueryFilterBenchmarks*' '*ProjectionBenchmarks*' '*LobGetByKeyBenchmarks*'
+```
+
+The PostgreSQL reads, with a connection string to an empty test database of your own:
+
+```bash
+export FRANKENSPO_PG_COMPARISON="Host=...;Database=...;Username=...;Password=..."
+dotnet run --project benchmarks/comparison/Frelis.SPO.Benchmarks.Comparison -c Release -- --full --provider postgresql --filter '*'
 ```
 
 If a scenario looks unfair to one of the libraries, please open an [issue](https://github.com/skvorc-dev/FrelisSPO/issues): we will

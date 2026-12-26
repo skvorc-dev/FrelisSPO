@@ -678,6 +678,9 @@ internal static class CoreMessages
     internal static string QueryNotSupported(string name) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(QueryNotSupported)), name);
 
+    internal static string QuerySavedFilterNotSupported(string name) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(QuerySavedFilterNotSupported)), name);
+
     internal static string QueryNaN() => Get(nameof(QueryNaN));
 
     internal static string QueryNotFiniteInJson() => Get(nameof(QueryNotFiniteInJson));

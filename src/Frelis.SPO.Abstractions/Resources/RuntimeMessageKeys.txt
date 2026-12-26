@@ -418,6 +418,7 @@ CoreMessages.QueryNotFiniteInJson||SPO1013
 CoreMessages.QueryNotSupported|{0}|
 CoreMessages.QueryPathFiltered|{0}|
 CoreMessages.QueryProtectedField|{0}|SPO1013
+CoreMessages.QuerySavedFilterNotSupported|{0}|SPO1013
 CoreMessages.QuerySequenceEmpty||
 CoreMessages.QuerySequenceMoreThanOne||
 CoreMessages.QuerySetMayBeNull|{0}|
