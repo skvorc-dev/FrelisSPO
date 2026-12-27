@@ -55,11 +55,11 @@ public abstract class GeneratedKeyMigrationTests(ProviderFixture fixture) : Conf
         return company ? builder.UseCompanyMode() : builder;
     }
 
-    private SpoScaffoldResult Scaffold<T>(string? previous = null, long version = 1, bool company = false) where T : ISpoModule, new() =>
+    private SpoMigrationScaffoldResult Scaffold<T>(string? previous = null, long version = 1, bool company = false) where T : ISpoModule, new() =>
         SpoMigrationScaffolder.Scaffold(Builder<T>(company).Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Version = version, Name = "V" + version });
+            new SpoMigrationScaffoldOptions { Version = version, Name = "V" + version });
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "V" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrate<T>(bool company, params SpoMigrationRegistration[] migrations) where T : ISpoModule, new() =>
@@ -195,5 +195,5 @@ public abstract class GeneratedKeyMigrationTests(ProviderFixture fixture) : Conf
 
     public static string InitialSql(ISpoProvider provider) =>
         SpoMigrationScaffolder.Scaffold(Builder<DkEntryModule>().Define(), provider, null,
-            new SpoScaffoldOptions { Version = 1, Name = "Identity" }).Script.TrimEnd('\r', '\n');
+            new SpoMigrationScaffoldOptions { Version = 1, Name = "Identity" }).Script.TrimEnd('\r', '\n');
 }

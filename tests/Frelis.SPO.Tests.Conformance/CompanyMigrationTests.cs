@@ -67,14 +67,14 @@ public abstract class CompanyMigrationTests(ProviderFixture fixture) : Conforman
         return tenantMode ? builder.UseTenantMode() : builder;
     }
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
     {
-        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrating(SpoModelBuilder builder, params SpoMigrationRegistration[] migrations) =>
@@ -167,7 +167,7 @@ public abstract class CompanyMigrationTests(ProviderFixture fixture) : Conforman
     {
         var plain = () => new SpoModelBuilder().AddModule<CompanySchemaTestsPlainModule>();
         var first = Scaffold(plain(), null, 1);
-        var scaffold = () => SpoMigrationScaffolder.Scaffold(plain().UseCompanyMode().Define(), NewProvider(), first.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "M2" });
+        var scaffold = () => SpoMigrationScaffolder.Scaffold(plain().UseCompanyMode().Define(), NewProvider(), first.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "M2" });
         Assert.Equal(SpoMigrationOperationKind.EnableCompanyMode, Assert.Single(scaffold().Operations).Kind);
     }
 

@@ -100,6 +100,26 @@ public abstract class FindObjectTests(ProviderFixture fixture) : ConformanceTest
     }
 
     [ConformanceFact]
+    public async Task ATrackedObjectOfAnotherClassOfTheHierarchyIsNotFoundByKey()
+    {
+        var model = new SpoModelBuilder().AddModule<HierarchyAssociationModule>().Build(NewProvider());
+        var id = Guid.CreateVersion7();
+        using (var seed = Open(model))
+        {
+            seed.CreateObject<HaInvoice>(id).Number = "I-1";
+            seed.CommitChanges();
+        }
+        await using var space = Open(model);
+        var invoice = space.GetObjectByKey<HaInvoice>(id)!;
+        var filter = SpoFilter.FromLambda<HaCreditNote>(c => c.Id == id);
+
+        Assert.Null(space.FindObject<HaCreditNote>(c => c.Id == id));
+        Assert.Null(await space.FindObjectAsync<HaCreditNote>(c => c.Id == id));
+        Assert.Null(space.FindObject<HaCreditNote>(filter));
+        Assert.Same(invoice, space.FindObject<HaDocument>(d => d.Id == id));
+    }
+
+    [ConformanceFact]
     public void TheFirstMatchInKeyOrderIsReturnedAndNullWhenNoRowMatches()
     {
         var model = Model();

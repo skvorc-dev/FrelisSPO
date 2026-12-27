@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/DeadlineClock.cs" Link="DeadlineClock.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../Shared/TestServerRequestScopes.cs" Link="TestServerRequestScopes.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

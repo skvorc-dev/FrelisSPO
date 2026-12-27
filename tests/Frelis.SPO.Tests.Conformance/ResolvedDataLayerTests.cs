@@ -196,6 +196,36 @@ public abstract class ResolvedDataLayerTests : ConformanceTests
     }
 
     [ConformanceFact]
+    public async Task MigrationScriptsUseTheSelectedTargetAndLeaveItsSchemaUntouched()
+    {
+        using var dbB = fixture.CreateDatabase();
+        var definition = Definition();
+        var resolver = new MapResolver().Map(TenantA, "a", TargetOf(Db)).Map(TenantB, "b", TargetOf(dbB));
+        var provider = Db.CreateProvider();
+        await using var factory = SpoDataLayers.Create(d => d
+            .Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString)
+            .AddResolved(Layer, definition, resolver));
+        await factory.MigrateAsync(Layer, "a");
+
+        Assert.True(factory.GenerateMigrationScript(Layer, "a").IsEmpty);
+        Assert.True((await factory.GenerateMigrationScriptAsync(Layer, "a")).IsEmpty);
+        var pending = factory.GenerateMigrationScript(Layer, "b");
+        Assert.False(pending.IsEmpty);
+        Assert.Equal(pending.Sql, (await factory.GenerateMigrationScriptAsync(Layer, "b")).Sql);
+        Assert.Equal(SpoMigrationState.Empty, factory.GetMigrationStatus(Layer, "b").State);
+        Assert.Empty(dbB.TableNames());
+        Assert.Equal(0, ResolvedOf(factory).Active("b")!.Activations);
+        Assert.Equal(SpoModelException.TargetKeyMismatch,
+            Assert.Throws<SpoModelException>(() => factory.GenerateMigrationScript(Layer)).Code);
+
+        var calls = resolver.Calls;
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => factory.GenerateMigrationScriptAsync(Layer, "b", cancelled.Token));
+        Assert.Equal(calls, resolver.Calls);
+    }
+
+    [ConformanceFact]
     public async Task WithTenantModeAndADatabasePerTenantTheTenantFilterStaysInEveryStatement()
     {
         using var dbB = fixture.CreateDatabase();

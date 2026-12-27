@@ -9,6 +9,9 @@ An object owns files and images through ordinary properties of the types `SpoFil
 them. A model has them only when it calls `UseFileStorage<TStore>`, where `TStore` is the application's enum of places content
 is kept in.
 
+`SpoFileBase.Sha256` exposes the byte array owned by the tracked file. Treat it as read-only. Copy it with
+`ToArray()` before changing any bytes. Editing the returned array in place bypasses property change tracking.
+
 ## Privacy: read this first
 
 - A file property marked `[SpoGdpr]` or `[SpoPrivacy]` encrypts the file content and name. The media type, size, hash and
@@ -98,7 +101,8 @@ collection gives an object any number of attachments.
 Content is read once. Its size and SHA-256 are counted while it is read, its type is told from its bytes (never from its name),
 and an image's width and height from its header. Nothing is decompressed and no image is decoded. SVG, HTML and other markup are
 neither images nor plain text. Limits come from the builder, from a store, and from `[SpoFileLimit]` on a property or a class;
-every limit that applies holds. `UseScanner` adds the application's own check: a refusal, an error, no answer and the call's
+every limit that applies holds. When constructed in code, `[SpoFileLimit]` copies its media types and exposes them through the
+read-only `AllowedTypes` list. `UseScanner` adds the application's own check: a refusal, an error, no answer and the call's
 timeout all keep the content out.
 
 The type detected at intake is kept on the row in a column FrankenSPO sets (`spo_detected_type`; the application cannot set it, and a

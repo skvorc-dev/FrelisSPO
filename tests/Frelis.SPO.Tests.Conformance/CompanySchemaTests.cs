@@ -374,7 +374,7 @@ public abstract class CompanySchemaTests(ProviderFixture fixture) : ConformanceT
     [ConformanceFact]
     public void AScaffoldedMigrationMarksOrUnmarksAnOwnedClass()
     {
-        var options = new SpoScaffoldOptions { Version = 1, Name = "M1" };
+        var options = new SpoMigrationScaffoldOptions { Version = 1, Name = "M1" };
         var plain = new SpoModelBuilder().AddModule<PlainModule>();
         var plainSnapshot = SpoMigrationScaffolder.Scaffold(plain.Define(), NewProvider(), null, options).Snapshot;
         var owned = new SpoModelBuilder().AddModule<CompanySchemaModule>().UseCompanyMode();

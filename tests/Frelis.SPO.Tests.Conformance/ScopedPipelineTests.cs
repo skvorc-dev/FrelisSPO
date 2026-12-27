@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
 using Xunit;
 
@@ -132,6 +133,27 @@ public abstract class ScopedPipelineTests(ProviderFixture fixture) : Conformance
         role.Members.Remove(member);
         space.CommitChanges();
         Assert.Equal(3, sink.Calls.Count);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnUncertainPlainCommitTellsTheSecurityChangeSink(bool async)
+    {
+        var sink = new Sink();
+        var definition = new SpoModelBuilder().AddModule<ScopedPipelineModule>().Define();
+        var provider = new CommitFaultProvider(NewProvider(), null, () => throw new IOException("commit acknowledgement lost"));
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o => o.UseSecurityChangeSink(sink)));
+        using var space = Open(factory, null);
+        space.CreateObject<SpRole>(1).Name = "role";
+        space.CreateObject<SpMember>(1).Name = "member";
+
+        var error = async
+            ? await Assert.ThrowsAsync<SpoCommitUncertainException>(() => space.CommitChangesAsync())
+            : Assert.Throws<SpoCommitUncertainException>(space.CommitChanges);
+        Assert.IsType<IOException>(error.InnerException);
+        Assert.Equal([SpRole.SpoMetadata.ClrName], Assert.Single(sink.Calls));
     }
 
     [ConformanceFact]

@@ -98,7 +98,7 @@ SpoFilter ownOrManager = SpoFilter.FromLambda<Invoice>(x =>
     SpoFilterContext.Roles.Contains("manager"));
 ```
 
-Every context value reaches SQL as a typed parameter, never interpolated into SQL text. In an all-tenants system ObjectSpace (`SpoTenantScope.AllTenants`), `SpoFilterContext.RowTenant` can also be projected in `Select(...)` to read each row's hidden tenant `Guid`.
+Values from the execution context are bound as typed parameters when the statement needs them. In an all-tenants system ObjectSpace (`SpoTenantScope.AllTenants`), `SpoFilterContext.RowTenant` can also be projected in `Select(...)` to read each row's hidden tenant `Guid`.
 
 ## Checking one object you hold
 

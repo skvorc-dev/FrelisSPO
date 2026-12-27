@@ -215,6 +215,57 @@ public abstract partial class ReferencePathTests(ProviderFixture fixture) : Conf
     }
 
     [ConformanceFact]
+    public async Task AggregatesFilterThroughAPath()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var filtered = space.Query<RpOrder>().Where(o => o.Customer!.Name == "ann");
+        var totals = filtered.OrderBy(o => o.Id).Select(o => o.Total).ToList();
+        Assert.Equal(2, totals.Count);
+
+        Assert.Equal(totals.Sum(), filtered.Sum(o => o.Total));
+        Assert.Equal(totals.Min(), filtered.Min(o => o.Total));
+        Assert.Equal(totals.Max(), filtered.Max(o => o.Total));
+        Assert.Equal(totals.Average(), filtered.Average(o => o.Total));
+        Assert.Equal(totals.Sum(), await filtered.SumAsync(o => o.Total));
+        Assert.Equal(totals.Min(), await filtered.MinAsync(o => o.Total));
+        Assert.Equal(totals.Max(), await filtered.MaxAsync(o => o.Total));
+        Assert.Equal(totals.Average(), await filtered.AverageAsync(o => o.Total));
+
+        var page = filtered.OrderBy(o => o.Id).Skip(1).Take(1);
+        Assert.Equal(totals[1], page.Sum(o => o.Total));
+        Assert.Equal(totals[1], page.Min(o => o.Total));
+        Assert.Equal(totals[1], await page.MaxAsync(o => o.Total));
+        Assert.Equal(totals[1], await page.AverageAsync(o => o.Total));
+    }
+
+    [ConformanceFact]
+    public async Task AggregatesFilterThroughAPathOfAHierarchy()
+    {
+        var model = new SpoModelBuilder().AddModule<ReferencePathHierarchyModule>().Build(NewProvider());
+        using (var space = Open(model))
+        {
+            var customer = space.CreateObject<HaCustomer>(Guid.CreateVersion7());
+            customer.Name = "ann";
+            foreach (var total in new[] { 5, 7 })
+            {
+                var invoice = space.CreateObject<HaInvoice>(Guid.CreateVersion7());
+                (invoice.Number, invoice.Customer, invoice.Total) = ("I-" + total, customer, total);
+            }
+            space.CreateObject<HaInvoice>(Guid.CreateVersion7()).Total = 100;
+            space.CommitChanges();
+        }
+        using var reader = Open(model);
+        var filtered = reader.Query<HaInvoice>().Where(i => i.Customer!.Name == "ann");
+
+        Assert.Equal(12, filtered.Sum(i => i.Total));
+        Assert.Equal(5, filtered.Min(i => i.Total));
+        Assert.Equal(7, await filtered.MaxAsync(i => i.Total));
+        Assert.Equal(6d, await filtered.AverageAsync(i => i.Total));
+    }
+
+    [ConformanceFact]
     public void PagingAndCountsKeepOneRowPerObject()
     {
         var model = Model();

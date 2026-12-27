@@ -432,7 +432,7 @@ public abstract class CommitRetryTests : ConformanceTests
 
     // A provider whose connections keep the set-based and raw write paths of the real one (the commit fault wrapper hides them) and can fail
     // the start of a transaction, where a bulk call and a raw write begin their own.
-    internal class WriteFaultProvider(ISpoProvider inner, Action onBegin) : ISpoProvider
+    internal class WriteFaultProvider(ISpoProvider inner, Action onBegin, Action<SpoQuery>? onQuery = null) : ISpoProvider
     {
         public string Name => inner.Name;
 
@@ -444,14 +444,14 @@ public abstract class CommitRetryTests : ConformanceTests
 
         public bool HasConnectionSource => inner.HasConnectionSource;
 
-        public ISpoConnection Open() => new Connection(inner.Open(), onBegin);
+        public ISpoConnection Open() => new Connection(inner.Open(), onBegin, onQuery);
 
-        public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin);
+        public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin, onQuery);
     }
 
-    internal sealed class MicrosecondWriteFaultProvider(ISpoProvider inner, Action onBegin) : WriteFaultProvider(inner, onBegin), IMicrosecondTimestamps;
+    internal sealed class MicrosecondWriteFaultProvider(ISpoProvider inner, Action onBegin, Action<SpoQuery>? onQuery = null) : WriteFaultProvider(inner, onBegin, onQuery), IMicrosecondTimestamps;
 
-    private sealed class Connection(ISpoConnection inner, Action onBegin) : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider
+    private sealed class Connection(ISpoConnection inner, Action onBegin, Action<SpoQuery>? onQuery) : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider
     {
         public ISqlDialect Dialect => ((ISqlDialectProvider)inner).Dialect;
 
@@ -504,9 +504,17 @@ public abstract class CommitRetryTests : ConformanceTests
         public Task<int> DeleteAsync(ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, string? versionColumn, long? expectedVersion, CancellationToken cancellationToken) =>
             inner.DeleteAsync(transaction, table, key, versionColumn, expectedVersion, cancellationToken);
 
-        public IReadOnlyList<IReadOnlyList<object?>> Query(SpoQuery query) => inner.Query(query);
+        public IReadOnlyList<IReadOnlyList<object?>> Query(SpoQuery query)
+        {
+            onQuery?.Invoke(query);
+            return inner.Query(query);
+        }
 
-        public Task<IReadOnlyList<IReadOnlyList<object?>>> QueryAsync(SpoQuery query, CancellationToken cancellationToken) => inner.QueryAsync(query, cancellationToken);
+        public Task<IReadOnlyList<IReadOnlyList<object?>>> QueryAsync(SpoQuery query, CancellationToken cancellationToken)
+        {
+            onQuery?.Invoke(query);
+            return inner.QueryAsync(query, cancellationToken);
+        }
 
         public long Count(SpoQuery query) => inner.Count(query);
 

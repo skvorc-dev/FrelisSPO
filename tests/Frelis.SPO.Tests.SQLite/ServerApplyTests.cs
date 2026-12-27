@@ -489,15 +489,48 @@ public sealed class ServerApplyTests : IDisposable
     {
         // Card P1.F26.28: the local write gate's denial (SpoAccessDeniedException, spo.field-not-granted), not SPO1218.
         var seeded = Seed("w");
-        using var server = Server();
+        // One ObjectSpace for each, as the server makes one for each request: the refused commit keeps its changes.
+        using var first = Server();
+        using var second = Server();
 
-        var onUpdate = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => Apply(server, Set(Update(seeded.Id, seeded.Version, F("Secret", "s")))));
-        var onInsert = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => Apply(server, Set(Insert(Guid.CreateVersion7(), F("Name", "n"), F("Secret", "s")))));
+        var onUpdate = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => Apply(first, Set(Update(seeded.Id, seeded.Version, F("Secret", "s")))));
+        var onInsert = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => Apply(second, Set(Insert(Guid.CreateVersion7(), F("Name", "n"), F("Secret", "s")))));
 
         Assert.Equal((SpoWriteOperation.Update, SpoAccessDeniedException.FieldNotGranted), (onUpdate.Operation, onUpdate.ReasonCode));
         Assert.Equal((SpoWriteOperation.Insert, SpoAccessDeniedException.FieldNotGranted), (onInsert.Operation, onInsert.ReasonCode));
         Assert.Equal(seeded.Version, Read(seeded.Id)!.Version);
         Assert.Equal(1, CountItems());
+    }
+
+    [Fact]
+    public async Task AFieldDenialLeavesChangesFromServerHooksUncommitted()
+    {
+        var seeded = Seed("restricted");
+        var newLog = Guid.Empty;
+        var ranServerHook = false;
+        XaScript.Saving = (_, save) =>
+        {
+            var log = save.Space.CreateObject<XaLog>();
+            log.Text = "staged by OnSaving";
+            newLog = log.Id;
+        };
+        XaScript.Server = (item, _) =>
+        {
+            ranServerHook = true;
+            item.Note = "staged by OnSavingServer";
+        };
+        using var server = Server();
+
+        var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(() =>
+            Apply(server, Set(Update(seeded.Id, seeded.Version, F("Secret", "changed")))));
+
+        Assert.Equal(SpoAccessDeniedException.FieldNotGranted, denied.ReasonCode);
+        Assert.NotEqual(Guid.Empty, newLog);
+        Assert.True(ranServerHook);
+        var stored = Read(seeded.Id)!;
+        Assert.Equal(("note", seeded.Version), (stored.Note, stored.Version));
+        using var check = Plain();
+        Assert.Null(check.GetObjectByKey<XaLog>(SpoKeyValue.FromGuid(newLog)));
     }
 
     [Fact]

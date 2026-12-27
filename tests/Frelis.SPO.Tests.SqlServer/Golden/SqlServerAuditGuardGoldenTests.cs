@@ -6,6 +6,7 @@ using Frelis.SPO.Provider.SqlServer.Data;
 using Frelis.SPO.Provider.SqlServer.Migrations;
 using Frelis.SPO.Provider.SqlServer.Schema;
 using Frelis.SPO.Provider.SqlServer.Sql;
+using Frelis.SPO.Tests.SqlServer;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Golden;
@@ -31,17 +32,27 @@ public sealed class SqlServerAuditGuardGoldenTests
     private const int SqlServerProviderLimit = Frelis.SPO.Provider.SqlServer.SqlServerProvider.IdentifierLimit;
 
     [Fact]
-    public void OnlyAuditTablesGetAGuard()
+    public void GuardCatalogLookupReturnsTheRequestedTableName()
     {
-        var other = new SchemaTable("Invoice", [new SchemaColumn("Id", SpoStorageType.Int32, false)], ["Id"]);
-
-        Assert.Empty(SqlServerAuditGuard.CreateStatements(Dialect, other));
+        var sql = SqlServerAuditGuard.CatalogSql(Dialect);
+        Assert.StartsWith("SELECT names.[value], m.definition", sql, StringComparison.Ordinal);
+        Assert.Contains("t.name = names.[value]", sql, StringComparison.Ordinal);
+        Assert.Contains("g.name = N'trg_' + names.[value] + N'_guard'", sql, StringComparison.Ordinal);
     }
 
-    private sealed class CreateSeal : SpoMigration
+    [Fact]
+    public void GuardDefinitionComparisonNormalizesBothSources()
     {
-        protected override void Up(SpoMigrationBuilder m) =>
-            m.CreateTable(AuditTables.SealName, [new SpoMigrationColumn(AuditTables.Id, SpoStorageType.Int64, false)], [AuditTables.Id]);
+        Assert.True(SqlServerAuditGuard.SameDefinition("CREATE TRIGGER test\nAS BEGIN END", "CREATE TRIGGER test\r\nAS BEGIN END"));
+        Assert.False(SqlServerAuditGuard.SameDefinition("CREATE TRIGGER test\nAS BEGIN END", "CREATE TRIGGER another\r\nAS BEGIN END"));
+    }
+
+    [Fact]
+    public void OnlyAuditTablesGetAGuard()
+    {
+        var other = new SchemaTable("custom_spo_audit", [new SchemaColumn("Id", SpoStorageType.Int32, false)], ["Id"]);
+
+        Assert.Empty(SqlServerAuditGuard.CreateStatements(Dialect, other));
     }
 
     [Fact]
@@ -49,11 +60,27 @@ public sealed class SqlServerAuditGuardGoldenTests
     {
         var renderer = new SqlServerMigrationRenderer(Dialect, "app_");
 
-        var statements = new CreateSeal().GetOperations().SelectMany(renderer.Render).ToList();
+        var registration = AuditTables.Migration(new SpoStorageFormats(), SqlServerProviderLimit, tenantMode: false, companyMode: false);
+        var operation = Assert.Single(registration.Migration.GetOperations(), op => op.Kind == SpoMigrationOperationKind.CreateTable && op.Table == AuditTables.SealName);
+        var statements = renderer.Render(operation);
 
         Assert.Equal(2, statements.Count);
         Assert.StartsWith("CREATE TABLE [dbo].[app_spo_audit_seal]", statements[0], StringComparison.Ordinal);
         Assert.StartsWith("EXEC(N'CREATE TRIGGER [dbo].[trg_app_spo_audit_seal_guard] ON [dbo].[app_spo_audit_seal] AFTER UPDATE, DELETE", statements[1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(229)]
+    [InlineData(262)]
+    [InlineData(3701)]
+    public void GuardRepairPermissionErrorPreservesTheDatabaseException(int errorNumber)
+    {
+        var denied = SqlServerTestErrors.Create(errorNumber);
+        var mismatch = Assert.IsType<SpoSchemaMismatchException>(SqlServerAuditGuard.MapRepairPermissionError("spo_audit", denied));
+        Assert.Equal(SpoSchemaMismatchKind.AuditGuardMissing, mismatch.Kind);
+        Assert.Equal("spo_audit", mismatch.Table);
+        Assert.Same(denied, mismatch.InnerException);
+        Assert.Null(SqlServerAuditGuard.MapRepairPermissionError("spo_audit", SqlServerTestErrors.Create(102)));
     }
 
     [Fact]

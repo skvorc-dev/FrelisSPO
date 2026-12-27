@@ -64,14 +64,14 @@ public abstract class TenantMigrationTests(ProviderFixture fixture) : Conformanc
 
     private static SpoModelBuilder Tenant() => Plain().UseTenantMode();
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
     {
-        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrating(SpoModelBuilder builder, params SpoMigrationRegistration[] migrations) =>
@@ -90,7 +90,7 @@ public abstract class TenantMigrationTests(ProviderFixture fixture) : Conformanc
 
     // Release 1 (plain) installed and filled: two customers (one the parent of the other), a tag linked to a customer, an order with a
     // number and its counter, a passport.
-    private SpoScaffoldResult InstallWithRows()
+    private SpoMigrationScaffoldResult InstallWithRows()
     {
         var first = Scaffold(Plain(), null, 1);
         Db.ApplyMigrations(Migrating(Plain(), Registration(first, 1)));
@@ -402,10 +402,10 @@ public abstract class TenantMigrationTests(ProviderFixture fixture) : Conformanc
     // Card P1.F10.15: the module's own stream, scaffolded by the module without tenant mode.
     private static readonly string ModuleStream = typeof(TenantSchemaModule).FullName!;
 
-    private SpoScaffoldResult ScaffoldModule(SpoModelBuilder builder, string? previous, long version)
+    private SpoMigrationScaffoldResult ScaffoldModule(SpoModelBuilder builder, string? previous, long version)
     {
         var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Stream = ModuleStream, Version = version, Name = "M" + version });
+            new SpoMigrationScaffoldOptions { Stream = ModuleStream, Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
@@ -458,7 +458,7 @@ public abstract class TenantMigrationTests(ProviderFixture fixture) : Conformanc
     private static SpoModelBuilder BothModules() => new SpoModelBuilder().AddModule<TenantNodeModule>().AddModule<TenantSchemaModule>();
 
     // A later module release, written after the switch without knowing it: it drops and re-creates the unique index on Code.
-    private static IReadOnlyList<SpoMigrationOperation> RecreateCodeIndex(SpoScaffoldResult first)
+    private static IReadOnlyList<SpoMigrationOperation> RecreateCodeIndex(SpoMigrationScaffoldResult first)
     {
         var unique = first.Operations.Single(o => o.Kind == SpoMigrationOperationKind.CreateUniqueIndex && o.Table == "TnCustomer");
         return new Ops(m => m.DropIndex("TnCustomer", unique.Name!).CreateUniqueIndex("TnCustomer", unique.Name!, unique.KeyColumns)).GetOperations();

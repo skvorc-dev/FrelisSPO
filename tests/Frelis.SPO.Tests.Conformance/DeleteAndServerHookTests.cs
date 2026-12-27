@@ -442,6 +442,86 @@ public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : Confor
         Assert.Equal(0L, Count("DhItem"));
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AQueuedDeleteChangedByAnotherHookSavesBeforeDeleting(bool async)
+    {
+        var model = Model();
+        var (docId, itemId) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        var item = space.GetObjectByKey<DhItem>(itemId)!;
+        var doc = space.GetObjectByKey<DhDoc>(docId)!;
+        Script.Deleting = (entity, _) =>
+        {
+            if (ReferenceEquals(entity, item))
+                doc.Total -= item.Amount;
+        };
+        space.Delete(item);
+        space.Delete(doc);
+
+        await Commit(space, async);
+
+        var saving = Trace.IndexOf("saving D-1");
+        Assert.True(saving >= 0);
+        Assert.True(saving < Trace.IndexOf("deleting D-1 soft=True"));
+        Assert.Equal(7L, Number("SELECT \"Total\" FROM \"DhDoc\""));
+        Assert.True(DocIsDeleted());
+    }
+
+    [ConformanceFact]
+    public void AThrowingDeleteHookKeepsItsOwnChangesExemptOnRetry()
+    {
+        Db.ServerSharesTheTestFlow = true;
+        var model = Model();
+        var (docId, _) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        var doc = space.GetObjectByKey<DhDoc>(docId)!;
+        var fail = true;
+        Script.Deleting = (entity, _) =>
+        {
+            ((DhDoc)entity).Note = "delete note";
+            if (fail)
+                throw new InvalidOperationException("delete failed");
+        };
+        Script.Saving = (_, save) => save.Reject("RULE", "A save rule.");
+        space.Delete(doc);
+
+        Assert.Throws<InvalidOperationException>(space.CommitChanges);
+        Assert.Equal("delete note", doc.Note);
+        fail = false;
+        space.CommitChanges();
+
+        Assert.True(DocIsDeleted());
+        Assert.Equal("delete note", Db.Scalar("SELECT \"Note\" FROM \"DhDoc\""));
+    }
+
+    [ConformanceFact]
+    public void AnEditAfterADeclinedSoftDeleteIsSavedOnRetry()
+    {
+        Db.ServerSharesTheTestFlow = true;
+        var model = Model();
+        var (docId, _) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        var doc = space.GetObjectByKey<DhDoc>(docId)!;
+        var reject = true;
+        Script.Deleting = (entity, delete) =>
+        {
+            ((DhDoc)entity).Note = "delete note";
+            if (reject)
+                delete.Reject("WAIT", "Try later.");
+        };
+        space.Delete(doc);
+        Assert.Throws<SpoCommitRejectedException>(space.CommitChanges);
+
+        doc.Total = 7;
+        reject = false;
+        space.CommitChanges();
+
+        Assert.Equal(7L, Number("SELECT \"Total\" FROM \"DhDoc\""));
+        Assert.True(DocIsDeleted());
+    }
+
     [ConformanceFact]
     public void ASavingAndADeletingRejectionComeTogetherAndNothingIsWritten()
     {

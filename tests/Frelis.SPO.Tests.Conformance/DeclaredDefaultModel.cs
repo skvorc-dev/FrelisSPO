@@ -32,7 +32,7 @@ public sealed class DeclaredDefaultModule : ISpoModule
         var model = builder.Build(provider);
         var definition = builder.Define();
         var initial = SpoMigrationScaffolder.Scaffold(definition, provider, null,
-            new SpoScaffoldOptions { Version = 1, Name = "DeclareInitialDefault" });
+            new SpoMigrationScaffoldOptions { Version = 1, Name = "DeclareInitialDefault" });
         Assert.Empty(initial.Refused);
         Assert.Equal(SpoMigrationOperationKind.CreateTable, Assert.Single(initial.Changes).Operation);
 
@@ -43,13 +43,13 @@ public sealed class DeclaredDefaultModule : ISpoModule
         defaults["postgresql"] = "41";
         defaults["sqlserver"] = "41";
         var change = SpoMigrationScaffolder.Scaffold(definition, provider, previous.ToJsonString(),
-            new SpoScaffoldOptions { Version = 2, Name = "ChangeDeclaredDefault" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "ChangeDeclaredDefault" });
         Assert.Empty(change.Refused);
         Assert.Equal(SpoMigrationOperationKind.ChangeColumnDefault, Assert.Single(change.Changes).Operation);
         Assert.Contains("ChangeColumnDefault", change.MigrationCode, StringComparison.Ordinal);
 
         var unchanged = SpoMigrationScaffolder.Scaffold(definition, provider, initial.Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "UnchangedDefault" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "UnchangedDefault" });
         Assert.Empty(unchanged.Changes);
         Assert.Empty(unchanged.Refused);
         var ddl = renderCreate(model.Schema.Tables.Single()) + ";\n" + initial.Script + change.Script;

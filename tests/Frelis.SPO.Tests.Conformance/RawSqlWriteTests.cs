@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
@@ -8,6 +9,17 @@ using Frelis.SPO.Core.ObjectSpace;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
+
+[SpoEntity("019ba950-6e17-78cd-90c7-b3592546589a"), SpoSecurityRelevant]
+public partial class RawSecuritySetting : SPOLiteObject<int>
+{
+    [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+public sealed class RawSecurityModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [RawSecuritySetting.SpoMetadata];
+}
 
 /// <summary>
 /// Raw SQL writes, <c>ExecuteSql</c> (card P1.F22.4, D-120 (4)): values are parameters, one statement only, no schema statement, the same
@@ -35,8 +47,13 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
     private sealed class Sink : ISpoSecurityChangeSink
     {
         public int Calls { get; private set; }
+        public List<EntityId> Types { get; } = [];
 
-        public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types) => Calls++;
+        public void SecurityDataChanged(Guid? tenantId, IReadOnlyList<EntityMetadata> types)
+        {
+            Calls++;
+            Types.AddRange(types.Select(type => type.Id));
+        }
     }
 
     private ISpoObjectSpaceFactory Factory(Action<SpoModelBuilder>? configure = null)
@@ -401,6 +418,49 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(before + 1, sink.Calls);
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeclaredRawWriteNotifiesEverySecurityTypeAfterCommit(bool useAsync)
+    {
+        var sink = new Sink();
+        var definition = new SpoModelBuilder().AddModule<BulkStatementModule>().AddModule<RawSecurityModule>().Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o => o.UseSecurityChangeSink(sink)));
+        using var space = factory.CreateObjectSpace();
+        space.CreateObject<BkRole>(1).Name = "initial";
+        space.CreateObject<RawSecuritySetting>(1).Name = "initial";
+        space.CommitChanges();
+        sink.Types.Clear();
+        var options = new SpoSqlWriteOptions { Tables = [typeof(BkRole), typeof(RawSecuritySetting), typeof(BkRole)] };
+        var expected = new[] { BkRole.SpoMetadata.Id, RawSecuritySetting.SpoMetadata.Id };
+
+        if (useAsync)
+        {
+            Assert.Equal(1, await space.ExecuteSqlAsync($"UPDATE {SpoSql.Table<BkRole>()} SET {SpoSql.Identifier("Name")} = {"first"}", options));
+            Assert.Equal<EntityId>(expected, sink.Types);
+            sink.Types.Clear();
+            await space.ExecuteInTransactionAsync(async _ =>
+            {
+                Assert.Equal(1, await space.ExecuteSqlAsync($"UPDATE {SpoSql.Table<BkRole>()} SET {SpoSql.Identifier("Name")} = {"second"}", options));
+                Assert.Empty(sink.Types);
+            });
+        }
+        else
+        {
+            Assert.Equal(1, space.ExecuteSql($"UPDATE {SpoSql.Table<BkRole>()} SET {SpoSql.Identifier("Name")} = {"first"}", options));
+            Assert.Equal<EntityId>(expected, sink.Types);
+            sink.Types.Clear();
+            space.ExecuteInTransaction(_ =>
+            {
+                Assert.Equal(1, space.ExecuteSql($"UPDATE {SpoSql.Table<BkRole>()} SET {SpoSql.Identifier("Name")} = {"second"}", options));
+                Assert.Empty(sink.Types);
+            });
+        }
+        Assert.Equal<EntityId>(expected, sink.Types);
+    }
+
     [ConformanceFact]
     public void ACancelledTokenStopsTheCallBeforeAnySql()
     {
@@ -621,14 +681,15 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
     [ConformanceFact]
     public async Task AGetStateAtAcrossARawWriteIsUnknownAndOlderCommitsStillCount()
     {
-        using var factory = AuditedFactory();
+        var clock = new AuditTestClock();
+        using var factory = AuditedFactory(configure: b => b.UseTimeProvider(clock));
         using var space = factory.CreateObjectSpace();
         var row = space.CreateObject<BaValued>(1);
         row.Text = "first";
         row.Amount = 5;
         space.CommitChanges();
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         space.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Text")} = {"raw"}",
             new SpoSqlWriteOptions { Tables = [typeof(BaValued)], AcceptUnaudited = true, Reason = "repair" });
 
@@ -641,20 +702,21 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(SpoAuditFieldStatus.Unknown, state.GetField("Amount")!.Status);
 
         // A state after the raw write is the current one.
-        var after = await sys.Audit.GetStateAtAsync(obj, DateTime.UtcNow.AddSeconds(1));
+        var after = await sys.Audit.GetStateAtAsync(obj, clock.Advance());
         Assert.Equal(SpoAuditFieldStatus.Known, after!.GetField("Text")!.Status);
     }
 
     [ConformanceFact]
     public async Task ARawWriteOnAnotherTableDoesNotMakeTheStateUnknown()
     {
-        using var factory = AuditedFactory();
+        var clock = new AuditTestClock();
+        using var factory = AuditedFactory(configure: b => b.UseTimeProvider(clock));
         using var space = factory.CreateObjectSpace();
         space.CreateObject<BaValued>(1).Text = "first";
         space.CreateObject<BaPlain>(1).Text = "p";
         space.CommitChanges();
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         space.ExecuteSql($"UPDATE {SpoSql.Table<BaPlain>()} SET {SpoSql.Identifier("Text")} = {"raw"}",
             new SpoSqlWriteOptions { Tables = [typeof(BaPlain)], AcceptUnaudited = true, Reason = "other table" });
 
@@ -691,13 +753,14 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
     [MemberData(nameof(Payloads))]
     public async Task AHostileValueOrReasonStaysDataAndNeverChangesWhichTablesTheEntryNames(string payload)
     {
-        using var factory = AuditedFactory();
+        var clock = new AuditTestClock();
+        using var factory = AuditedFactory(configure: b => b.UseTimeProvider(clock));
         using var space = factory.CreateObjectSpace();
         space.CreateObject<BaValued>(1).Text = "first";
         space.CreateObject<BaPlain>(1).Text = "p";
         space.CommitChanges();
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         // The column holds 40 characters (PostgreSQL and SQL Server enforce it): the value is the payload cut to fit, the reason takes it whole.
         var value = payload.Length > 40 ? payload[..40] : payload;
         // The reason tries to pass for the table list of another table; the value is a hole.
@@ -744,7 +807,8 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
     public async Task TheRawWriteBarrierOfAClassHoldsForAReaderWhoMayNotReadTheClassTheEntryIsFiledUnder()
     {
         var denied = BaChanged.SpoMetadata.Id.Value;
-        using var factory = AuditedFactory(options: o =>
+        var clock = new AuditTestClock();
+        using var factory = AuditedFactory(configure: b => b.UseTimeProvider(clock), options: o =>
         {
             o.UseTenantKeys(new FixedRoot());
             o.UseAuditAccess(new GrantRead());
@@ -757,8 +821,8 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         space.CommitChanges();
         row.Text = "second";
         space.CommitChanges();
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         using (var writer = factory.CreateSystemObjectSpace("raw-write-barrier"))
             writer.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
                 new SpoSqlWriteOptions { Tables = [typeof(BaChanged), typeof(BaValued)], AcceptUnaudited = true, AcceptUnfiltered = true, Reason = "repair" });

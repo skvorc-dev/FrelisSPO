@@ -74,15 +74,15 @@ public abstract class AuditCustomEntryTests(ProviderFixture fixture) : Conforman
         using var sys = factory.CreateSystemObjectSpace("custom-test");
 
         // 1. Invalid codes throw ArgumentException
-        Assert.Throws<ArgumentException>(() => sys.Audit.Write(""));
-        Assert.Throws<ArgumentException>(() => sys.Audit.Write("bad code with spaces"));
-        Assert.Throws<ArgumentException>(() => sys.Audit.Write("bad;DROP TABLE"));
-        Assert.Throws<ArgumentException>(() => sys.Audit.Write(new string('a', 129)));
+        Assert.Throws<ArgumentException>(() => sys.Audit.Stage(""));
+        Assert.Throws<ArgumentException>(() => sys.Audit.Stage("bad code with spaces"));
+        Assert.Throws<ArgumentException>(() => sys.Audit.Stage("bad;DROP TABLE"));
+        Assert.Throws<ArgumentException>(() => sys.Audit.Stage(new string('a', 129)));
 
         // 2. Pending entry tied to an entity commit shares its transaction_id
         var inv = sys.CreateObject<AuditCustomInvoice>();
         inv.Number = "INV-100";
-        sys.Audit.Write("invoice.printed", "Printed\x00\x07 for '; DROP TABLE spo_audit; --", inv);
+        sys.Audit.Stage("invoice.printed", "Printed\x00\x07 for '; DROP TABLE spo_audit; --", inv);
         await sys.CommitChangesAsync();
 
         var forInv = await sys.Audit.ForObjectAsync(inv);
@@ -94,22 +94,22 @@ public abstract class AuditCustomEntryTests(ProviderFixture fixture) : Conforman
         Assert.Contains("'; DROP TABLE spo_audit; --", customEntry.Reason!, StringComparison.Ordinal);
 
         // 3. Rollback discards pending custom entries
-        sys.Audit.Write("invoice.cancelled", "should not be written", inv);
+        sys.Audit.Stage("invoice.cancelled", "should not be written", inv);
         sys.Rollback();
         await sys.CommitChangesAsync();
         Assert.Empty(await sys.Audit.Query().ByCode("invoice.cancelled").ToListAsync());
 
         // 4. Commit with ONLY a custom entry opens a transaction and writes it
         clock.Advance(TimeSpan.FromSeconds(5));
-        sys.Audit.Write("tax.submitted", new string('X', 2000), inv);
+        sys.Audit.Stage("tax.submitted", new string('X', 2000), inv);
         await sys.CommitChangesAsync();
         var taxEntries = await sys.Audit.Query().ByCode("tax.submitted").ToListAsync();
         Assert.Single(taxEntries);
         Assert.True(taxEntries[0].Reason!.Length <= 1000);
 
-        // 5. WriteAsync writes immediately (and joins a transaction block)
+        // 5. WriteNowAsync writes immediately
         clock.Advance(TimeSpan.FromSeconds(5));
-        await sys.Audit.WriteAsync("export.done", "Immediate event", inv);
+        await sys.Audit.WriteNowAsync("export.done", "Immediate event", inv);
         var exportEntries = await sys.Audit.Query().ByCode("export.done").ToListAsync();
         Assert.Single(exportEntries);
 
@@ -133,9 +133,9 @@ public abstract class AuditCustomEntryTests(ProviderFixture fixture) : Conforman
             o => o.AllowSystemObjectSpace = true));
         using var sys = factory.CreateSystemObjectSpace("basic-only");
 
-        var ex1 = Assert.Throws<SpoObjectSpaceException>(() => sys.Audit.Write("app.event"));
+        var ex1 = Assert.Throws<SpoObjectSpaceException>(() => sys.Audit.Stage("app.event"));
         Assert.Equal(SpoObjectSpaceException.AuditNotEnabled, ex1.Code);
-        var ex2 = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => sys.Audit.WriteAsync("app.event"));
+        var ex2 = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => sys.Audit.WriteNowAsync("app.event"));
         Assert.Equal(SpoObjectSpaceException.AuditNotEnabled, ex2.Code);
     }
 }

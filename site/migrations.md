@@ -50,6 +50,15 @@ else
     await File.WriteAllTextAsync("pending.sql", script.Sql, cancellationToken);
 ```
 
+For a resolved layer, pass the target key as you would for migration status or `Migrate`:
+
+```csharp
+var tenantScript = await factory.GenerateMigrationScriptAsync("billing", tenantKey, cancellationToken);
+```
+
+The synchronous form for a resolved target is `GenerateMigrationScript("billing", tenantKey)`.
+Pass `null` as the layer name to select a resolved default layer.
+
 The synchronous form is `GenerateMigrationScript()`. Review the SQL and run it against the same database state it was
 generated from. Use a single session for the script. Generate a new script after another administrator changes the schema
 or applies migrations. A fresh database gets the schema and initial history stamp that `Migrate` would create. An upgrade
@@ -78,7 +87,7 @@ reviews the script, you commit the class and the snapshot, and `Migrate` applies
 ```csharp
 var previous = File.Exists("Migrations/M0001_Initial.snapshot.json") ? File.ReadAllText("Migrations/M0001_Initial.snapshot.json") : null;
 var result = SpoMigrationScaffolder.Scaffold(definition, provider, previous,
-    new SpoScaffoldOptions { Version = 2, Name = "AddRank", ClassName = "M0002_AddRank", Namespace = "MyApp.Migrations" });
+    new SpoMigrationScaffoldOptions { Version = 2, Name = "AddRank", ClassName = "M0002_AddRank", Namespace = "MyApp.Migrations" });
 foreach (var refusal in result.Refused)
     Console.WriteLine(refusal.Message);
 result.WriteFiles("Migrations");   // M0002_AddRank.cs, .sql and .snapshot.json: all three or none
@@ -175,6 +184,14 @@ SpoMigrationVerifier.ReplayMatchesModel(model, emptyDatabaseConnectionString);
 - Run it on every provider the application targets, in CI, for each release.
 - A stream with a squash point cannot be replayed from empty, because its earlier migrations are not in the model. The helper refuses
   it with `InvalidOperationException`.
+
+## Audit guard upgrades
+
+On PostgreSQL and SQL Server, an upgrade reconciles the guard triggers on the audit tables in the migration transaction. This also applies when the version history is current and the existing catalog needs a guard from a newer release. SQL Server rebuilds a guard to match the audit table's current columns. A reviewed migration script includes guard repairs for the existing database it inspected. `CreateOrCheck` can bring the guards up to date at activation. Run `CheckOnly` to inspect the catalog without applying the repairs. A guard mismatch is reported as `SPO1004` with `AuditGuardMissing` in `Differences`.
+
+`RequireCurrent` normally checks the migration history. Run `CheckOnly` to inspect the installed guards separately. When an adopted database needs a structural check to bind its existing columns, `RequireCurrent` also checks the guards without changing them.
+
+Before starting an upgraded application with a restricted runtime role, run `Migrate` or apply its reviewed migration script using the schema owner. This installs the PostgreSQL truncate guard on databases created by `0.1.0-alpha.8`. If the runtime role opens with `CreateOrCheck` and the database refuses the repair, the same mismatch includes the database error as `InnerException`.
 
 ## Index, length and number changes
 

@@ -40,9 +40,9 @@ internal static class ViewGolden
     public static string RenderScript(ISpoProvider provider)
     {
         var first = Frelis.SPO.Core.Migrations.SpoMigrationScaffolder.Scaffold(new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<VcoTablesModule>().Define(),
-            provider, null, new Frelis.SPO.Core.Migrations.SpoScaffoldOptions { Version = 1, Name = "Tables", Namespace = "GoldenMigrations" });
+            provider, null, new Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions { Version = 1, Name = "Tables", Namespace = "GoldenMigrations" });
         return Frelis.SPO.Core.Migrations.SpoMigrationScaffolder.Scaffold(new Frelis.SPO.Core.Model.SpoModelBuilder().AddModule<VcoModule>().Define(),
-            provider, first.Snapshot, new Frelis.SPO.Core.Migrations.SpoScaffoldOptions { Version = 2, Name = "Views", Namespace = "GoldenMigrations" }).Script.TrimEnd('\n');
+            provider, first.Snapshot, new Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions { Version = 2, Name = "Views", Namespace = "GoldenMigrations" }).Script.TrimEnd('\n');
     }
 
     /// <summary>The statement that drops each view, in the reverse of the creation order.</summary>

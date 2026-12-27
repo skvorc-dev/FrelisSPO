@@ -16,7 +16,7 @@ public static class ScaffoldScripts
     private const string Prefix = "app_";
 
     /// <summary>The scaffold of a golden case for <paramref name="provider"/>, release 1 to release 2 (the whole model for <c>create</c>).</summary>
-    public static SpoScaffoldResult Run(string name, ISpoProvider provider)
+    public static SpoMigrationScaffoldResult Run(string name, ISpoProvider provider)
     {
         var before = ScaffoldCases.Before(name);
         var previous = before is null ? null : Scaffold(before, provider, null, 1).Snapshot;
@@ -36,7 +36,7 @@ public static class ScaffoldScripts
     /// company mode; <c>company-new-tables</c> adds the order and branch tables to a first release in company mode, and
     /// <c>company-new-tables-tenant</c> does the same in tenant and company mode.
     /// </summary>
-    public static SpoScaffoldResult Company(string name, ISpoProvider provider)
+    public static SpoMigrationScaffoldResult Company(string name, ISpoProvider provider)
     {
         SpoModelBuilder Full() => new SpoModelBuilder().AddModule<CompanySchemaModule>().UseCompanyMode();
         SpoModelBuilder First() => new SpoModelBuilder().AddModule<CompanyFirstReleaseModule>().UseCompanyMode();
@@ -59,7 +59,7 @@ public static class ScaffoldScripts
     /// parent-table class, an own table and a parent-table class stored in it); <c>hierarchy-first-derived</c> adds the first derived class to a
     /// root that is there, which adds the type column with the root's id as the default for existing rows.
     /// </summary>
-    public static SpoScaffoldResult Hierarchy(string name, ISpoProvider provider)
+    public static SpoMigrationScaffoldResult Hierarchy(string name, ISpoProvider provider)
     {
         var result = name switch
         {
@@ -79,7 +79,7 @@ public static class ScaffoldScripts
     /// The scaffold of a company switch in tenant mode: <c>company-mark</c> goes from the classes shared, without company mode, to the
     /// company-owned model (the counter table's column on, then the mark); <c>company-unmark</c> goes back (the unmark, then the column off).
     /// </summary>
-    public static SpoScaffoldResult CompanySwitch(string name, ISpoProvider provider)
+    public static SpoMigrationScaffoldResult CompanySwitch(string name, ISpoProvider provider)
     {
         SpoModelBuilder Owned() => new SpoModelBuilder().AddModule<CompanySchemaModule>().UseCompanyMode().UseTenantMode();
         SpoModelBuilder Shared() => new SpoModelBuilder().AddModule<CompanySchemaTestsPlainModule>().UseTenantMode();
@@ -98,14 +98,14 @@ public static class ScaffoldScripts
     public static readonly string[] ViewSwitchCases = ["view-tenant-on", "view-tenant-off", "view-company-mark", "view-company-unmark"];
 
     /// <summary>The scaffold of a tenant or company switch of a model whose view reads a class the switch rebuilds.</summary>
-    public static SpoScaffoldResult ViewSwitch(string name, ISpoProvider provider)
+    public static SpoMigrationScaffoldResult ViewSwitch(string name, ISpoProvider provider)
     {
         SpoModelBuilder Owned() => new SpoModelBuilder().AddModule<CompanyViewModule>().UseCompanyMode().UseTenantMode();
         SpoModelBuilder Shared() => new SpoModelBuilder().AddModule<CompanyPlainViewModule>();
         // Without the application prefix of the other cases.
-        SpoScaffoldResult Step(SpoModelBuilder builder, string? previous, long version) => SpoMigrationScaffolder.Scaffold(builder.Define(), provider,
-            previous, new SpoScaffoldOptions { Version = version, Name = version == 1 ? "Initial" : "Change", Namespace = "Sample.Migrations" });
-        SpoScaffoldResult Change(SpoModelBuilder from, SpoModelBuilder to) => Step(to, Step(from, null, 1).Snapshot, 2);
+        SpoMigrationScaffoldResult Step(SpoModelBuilder builder, string? previous, long version) => SpoMigrationScaffolder.Scaffold(builder.Define(), provider,
+            previous, new SpoMigrationScaffoldOptions { Version = version, Name = version == 1 ? "Initial" : "Change", Namespace = "Sample.Migrations" });
+        SpoMigrationScaffoldResult Change(SpoModelBuilder from, SpoModelBuilder to) => Step(to, Step(from, null, 1).Snapshot, 2);
         var result = name switch
         {
             "view-tenant-on" => Change(Shared(), Shared().UseTenantMode()),
@@ -119,7 +119,7 @@ public static class ScaffoldScripts
     }
 
     /// <summary>Scaffolds a prefixed view with reference joins after its tables already exist.</summary>
-    public static SpoScaffoldResult PrefixedView(ISpoProvider provider, bool tenant = false)
+    public static SpoMigrationScaffoldResult PrefixedView(ISpoProvider provider, bool tenant = false)
     {
         var before = new SpoModelBuilder().AddModule<VmReferenceTablesModule>();
         var after = new SpoModelBuilder().AddModule<VmReferenceViewModule>();
@@ -138,7 +138,7 @@ public static class ScaffoldScripts
     public static readonly string[] SuppressedReferenceCases = ["suppressed-reference-new-table", "suppressed-reference-added"];
 
     /// <summary>The scaffold of a migration whose reference index is created behind the company switch.</summary>
-    public static SpoScaffoldResult SuppressedReference(string name, ISpoProvider provider)
+    public static SpoMigrationScaffoldResult SuppressedReference(string name, ISpoProvider provider)
     {
         SpoModelBuilder Builder(SrRelease release)
         {
@@ -174,9 +174,9 @@ public static class ScaffoldScripts
         Assert.All(foreignKeys, key => Assert.True(key.at < tenantSwitch, "Added after the tenant switch: " + key.line));
     }
 
-    private static SpoScaffoldResult Scaffold(SpoModelBuilder builder, ISpoProvider provider, string? previous, long version) =>
+    private static SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, ISpoProvider provider, string? previous, long version) =>
         SpoMigrationScaffolder.Scaffold(builder.UseTablePrefix(Prefix).Define(), provider, previous,
-            new SpoScaffoldOptions { Version = version, Name = version == 1 ? "Initial" : "Change", Namespace = "Sample.Migrations" });
+            new SpoMigrationScaffoldOptions { Version = version, Name = version == 1 ? "Initial" : "Change", Namespace = "Sample.Migrations" });
 
     /// <summary>
     /// Hostile names in a previous snapshot (quotes, semicolons, comments) never reach the C# or the script: the snapshot is refused
@@ -197,7 +197,7 @@ public static class ScaffoldScripts
             })
             {
                 var error = Assert.Throws<SpoModelException>(() => SpoMigrationScaffolder.Scaffold(ScaffoldCases.Current().UseTablePrefix(Prefix).Define(), provider, json,
-                    new SpoScaffoldOptions { Version = 2, Name = "Change" }));
+                    new SpoMigrationScaffoldOptions { Version = 2, Name = "Change" }));
                 Assert.Equal(SpoModelException.ScaffoldSnapshotInvalid, error.Code);
                 Assert.DoesNotContain("DROP", error.Message, StringComparison.Ordinal);
             }
@@ -205,7 +205,7 @@ public static class ScaffoldScripts
         // Not JSON, another format, and a field number that refers to nothing are refused the same way.
         foreach (var json in new[] { "not json", "{}", valid.Replace("\"primaryKey\":[", "\"primaryKey\":[99,", StringComparison.Ordinal) })
             Assert.Equal(SpoModelException.ScaffoldSnapshotInvalid, Assert.Throws<SpoModelException>(() => SpoMigrationScaffolder.Scaffold(
-                ScaffoldCases.Current().Define(), provider, json, new SpoScaffoldOptions { Version = 2, Name = "Change" })).Code);
+                ScaffoldCases.Current().Define(), provider, json, new SpoMigrationScaffoldOptions { Version = 2, Name = "Change" })).Code);
     }
 
     /// <summary>Table and column names that are SQL keywords appear quoted in the provider's way, and nowhere bare.</summary>

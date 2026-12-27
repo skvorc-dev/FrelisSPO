@@ -55,7 +55,7 @@ Keys ignore case. A value that is empty counts as not set.
 | `AllowSystemObjectSpace` | `true`, `false` | `true` lets the host create system ObjectSpaces on the layer; `false` is the default and `CreateSystemObjectSpace` is then `SPO1131`. |
 | `MaxPageSize` | whole number, 1 or more | The largest page size of `ToPage` and `ToPageAfter` (1000 by default). |
 | `Cursor:Keys` | list of base64 keys | The keys that sign `ToPageAfter` cursors: 1 to 8 keys of 32 to 1024 bytes, no two the same. The first signs, every one verifies, so to rotate put the new key first and keep the old one until its cursors are gone. Keep them in a secret store. A bad key is `SPO1138` and the message never shows it. Without keys one random key lives in the process, and cursors then stop working after a restart. |
-| `Options` | a section | The provider's own settings, passed to its factory. SQLite and SQL Server take none. PostgreSQL takes `SchemaChangeCounter` (`true` or `false`). A key the provider does not know is `SPO1135`. `Options:ConnectionString` counts as a connection string too, so setting it together with `ConnectionString` is `SPO1139`. |
+| `Options` | a section | The provider's own settings, passed to its factory. SQLite takes `PoolConnections` (`true` by default). PostgreSQL takes `SchemaChangeCounter` (`false` by default), `MaintenanceDatabase` (`postgres` by default), and the non-negative integer `MaxAutoPrepare` (50 by default, 0 to disable). SQL Server takes no additional settings here. An unknown provider setting is `SPO1135`. `Options:ConnectionString` counts as a connection string too, so setting it together with `ConnectionString` is `SPO1139`. |
 
 A value that cannot be read is `SPO1138`. The message names the key and the expected format, never the value.
 
@@ -114,6 +114,10 @@ Set in code per data layer (`SpoDataLayerOptions`); a value left `null` takes th
 | `BatchSize` | 100 on PostgreSQL and SQL Server, 1 on SQLite | the most rows of one statement of a commit; 1 writes row by row |
 
 ## Code after configuration
+
+In code, prefer `SpoHostingOptions.DataLayer` for data-layer settings. `SchemaMode`, `LockWait`, `ExplicitLoading`,
+`Availability` and `MaxPageSize` on `SpoHostingOptions` address the same settings on `DataLayer`. The last
+assignment wins, whichever path it uses. Both `Availability` paths return the same options instance.
 
 Each `AddSpo` overload takes an optional `configure` callback that runs after the section is read and can change anything:
 

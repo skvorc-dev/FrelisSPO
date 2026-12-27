@@ -179,7 +179,7 @@ public abstract class ExistingViewTests(ProviderFixture fixture) : ConformanceTe
 
         var definition = new SpoModelBuilder().AddModule<ExistingViewMigrationModule>().Define();
         var result = SpoMigrationScaffolder.Scaffold(definition, NewProvider(), null,
-            new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
         Assert.DoesNotContain(ViewName, result.Script, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(ViewName, result.Snapshot, StringComparison.OrdinalIgnoreCase);
     }
@@ -190,12 +190,12 @@ public abstract class ExistingViewTests(ProviderFixture fixture) : ConformanceTe
         var provider = NewProvider();
         var before = new SpoModelBuilder().AddModule<PreviouslyManagedViewModule>().Define();
         var initial = SpoMigrationScaffolder.Scaffold(before, provider, null,
-            new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
         Assert.Contains("CREATE VIEW", initial.Script, StringComparison.OrdinalIgnoreCase);
         var after = new SpoModelBuilder().AddModule<ExistingViewMigrationModule>().Define();
 
         var changed = SpoMigrationScaffolder.Scaffold(after, provider, initial.Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "ExternalOwnership", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "ExternalOwnership", Namespace = "TestMigrations" });
         Assert.Empty(changed.Refused);
         Assert.Empty(changed.Changes);
         Assert.Empty(changed.Script);
@@ -207,13 +207,13 @@ public abstract class ExistingViewTests(ProviderFixture fixture) : ConformanceTe
         var provider = NewProvider();
         var before = new SpoModelBuilder().UseTablePrefix("app_").AddModule<PreviouslyManagedViewModule>().Define();
         var initial = SpoMigrationScaffolder.Scaffold(before, provider, null,
-            new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
         Assert.Contains("CREATE VIEW", initial.Script, StringComparison.OrdinalIgnoreCase);
         // The application's view carries its physical name, which is the prefixed name the migration would have dropped.
         var after = new SpoModelBuilder().UseTablePrefix("app_").AddModule<PrefixedExistingViewModule>().Define();
 
         var changed = SpoMigrationScaffolder.Scaffold(after, provider, initial.Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "ExternalOwnership", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "ExternalOwnership", Namespace = "TestMigrations" });
         Assert.DoesNotContain("DROP VIEW", changed.Script, StringComparison.OrdinalIgnoreCase);
     }
 

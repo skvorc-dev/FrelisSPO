@@ -308,9 +308,9 @@ public abstract class ViewCheckOnlyTests(ProviderFixture fixture) : ConformanceT
     {
         var provider = NewProvider();
         var first = SpoMigrationScaffolder.Scaffold(new SpoModelBuilder().AddModule<VcoTablesModule>().Define(), provider, null,
-            new SpoScaffoldOptions { Version = 1, Name = "Tables", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 1, Name = "Tables", Namespace = "TestMigrations" });
         var script = SpoMigrationScaffolder.Scaffold(new SpoModelBuilder().AddModule<VcoModule>().Define(), provider, first.Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "Views", Namespace = "TestMigrations" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "Views", Namespace = "TestMigrations" });
 
         Assert.Empty(script.Refused);
         Assert.False(script.LosesData);

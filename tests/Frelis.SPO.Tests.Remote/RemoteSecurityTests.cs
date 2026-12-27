@@ -174,6 +174,8 @@ public abstract partial class RemoteSecurityTests(ProviderFixture fixture) : Con
                 {
                     r.Add("Rs.Manager").Allow<RsDoc>(SpoOperations.All).AllowField<RsDoc>(d => d.Secret, SpoOperations.Read | SpoOperations.Write);
                     r.Add("Rs.Clerk").Allow<RsDoc>(SpoOperations.Read | SpoOperations.Write, d => d.Amount < 100);
+                    r.Add("Rs.Restorer").Allow<RsDoc>(SpoOperations.Read)
+                        .Allow<RsDoc>(SpoOperations.Restore, d => d.Amount < 100);
                 });
                 localSecurity?.Invoke(o);
             });
@@ -251,6 +253,34 @@ public abstract partial class RemoteSecurityTests(ProviderFixture fixture) : Con
         }
 
         return new SecurityHost(app, definition, security!, clock, tokens);
+    }
+
+    [ConformanceFact]
+    public async Task ARestoreOnlyGrantAppliesOverTheWire()
+    {
+        await using var host = await StartHostAsync(external: true);
+        using (var setup = host.ServerFactory.CreateSystemObjectSpace("seed", SpoTenantScope.ForTenant(TenantA, [CompanyA])))
+        {
+            foreach (var doc in setup.Query<RsDoc>().ToList())
+                setup.Delete(doc);
+            await setup.CommitChangesAsync();
+        }
+        host.Tokens["restorer"] = new SpoRemoteIdentity
+        {
+            UserId = "u-restorer", TenantId = TenantA, Roles = ["Rs.Restorer"], AllowedCompanyIds = [CompanyA],
+        };
+
+        await using (var denied = await host.OpenClientAsync("restorer"))
+        {
+            var big = await denied.Query<RsDoc>().OnlyDeleted().Where(d => d.Title == "big").SingleAsync();
+            denied.Restore(big);
+            await Assert.ThrowsAsync<SpoAccessDeniedException>(() => denied.CommitChangesAsync());
+        }
+        await using var allowed = await host.OpenClientAsync("restorer");
+        var small = await allowed.Query<RsDoc>().OnlyDeleted().Where(d => d.Title == "small").SingleAsync();
+        allowed.Restore(small);
+        await allowed.CommitChangesAsync();
+        Assert.Equal("small", (await allowed.Query<RsDoc>().SingleAsync()).Title);
     }
 
     [ConformanceFact]

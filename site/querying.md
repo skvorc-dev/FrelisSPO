@@ -258,7 +258,7 @@ var page = space.Query<Invoice>().Where(i => i.Open).OrderBy(i => i.Date).ToPage
 var next = space.Query<Invoice>().Where(i => i.Open).OrderBy(i => i.Date).ToPageAfter(page.NextCursor, 50);
 ```
 
-Keyset paging: a page costs the same however far into the list it is, and a row added or removed meanwhile never moves another row to a different page. Experimental; there is also `ToPageAfterAsync`. Source: `CursorPagingTests` (SQLite, PostgreSQL, SQL Server), golden files `keyset-paging.sql`.
+Keyset paging reads after the last ordered key of the preceding page. Inserts and deletes before that key do not shift the boundary as they do with `Skip`. The cost depends on the query and its indexes, and each page sees the data available when it runs. Experimental; there is also `ToPageAfterAsync`. Source: `CursorPagingTests` (SQLite, PostgreSQL, SQL Server), golden files `keyset-paging.sql`.
 
 - The order is the query's order plus the primary key; a key that can be `NULL` sorts as everywhere (first ascending, last descending). The condition "after the last row" compares with the same operand `ORDER BY` uses, so the same collation and the same idea of equality (SQL Server ignores trailing spaces in both), and `NULL` keys, path keys (`x.Customer.Name`) and mixed directions work. SQLite and PostgreSQL use `(a, b) > (@1, @2)` where every key is never null, in one direction and sorted by the bare column; everything else is the expanded form.
 - Every type a query can order by pages, enums of any underlying type and the legacy columns of an existing database (`IsDeleted` over a delete marker, `Version` over a lock counter) included.

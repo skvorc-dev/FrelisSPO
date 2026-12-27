@@ -72,10 +72,10 @@ public abstract class CompanyModuleStreamTests(ProviderFixture fixture) : Confor
 
     protected static SpoModelBuilder Mode(SpoModelBuilder builder, bool tenantMode) => tenantMode ? builder.UseTenantMode() : builder;
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string stream, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string stream, string? previous, long version)
     {
         var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Stream = stream, Version = version, Name = "M" + version });
+            new SpoMigrationScaffoldOptions { Stream = stream, Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }

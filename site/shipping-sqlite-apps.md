@@ -14,15 +14,17 @@ the file, what that guarantees, what it does not, and the order of steps for an 
 | Setting | Default | Notes |
 |---------|---------|-------|
 | Journal mode | `WAL` for a file database; an in-memory database keeps its own | Readers do not block the writer and the writer does not block readers. A crash leaves a log that SQLite replays at the next open. The `-wal` and `-shm` files next to the database file belong to it: copy or move all of them, or none. |
-| `synchronous` | `FULL` | A committed transaction survives a power loss. `SqliteProviderOptions.SynchronousMode(SqliteSynchronousMode.Normal)` is faster, but a power loss or an operating-system crash can lose the most recent committed transactions (the file stays consistent; a crash of the application alone loses nothing). Choose it only for data you can enter again. |
+| `synchronous` | `FULL` | A committed transaction survives a power loss. `SynchronousMode = SqliteSynchronousMode.Normal` is faster, but a power loss or an operating-system crash can lose the most recent committed transactions (the file stays consistent; a crash of the application alone loses nothing). Choose it only for data you can enter again. |
 | `foreign_keys` | `ON` | Checked on every open, also for a pooled connection. |
-| Busy timeout | 5 seconds | How long a statement waits for a lock another copy of the application holds. `SqliteProviderOptions.BusyTimeout(TimeSpan)` changes it. A commit waits for the write lock as long as the model's `UseLockWait` (10 seconds by default), not as long as the busy timeout. |
-| Connection pool | On, for a data layer and for `OpenObjectSpace(connectionString)` | `PoolConnections(false)` turns it off for the provider; `Pooling=False` in a connection string turns it off for that string. See [Connection lifetime](#connection-lifetime). |
+| Busy timeout | 5 seconds | How long a statement waits for a lock another copy of the application holds. Set `SqliteProviderOptions.BusyTimeout` to change it. A commit waits for the write lock as long as the model's `UseLockWait` (10 seconds by default), not as long as the busy timeout. |
+| Connection pool | On, for a data layer and for `OpenObjectSpace(connectionString)` | `PoolConnections = false` turns it off for the provider; `Pooling=False` in a connection string turns it off for that string. See [Connection lifetime](#connection-lifetime). |
 
 ```csharp
-var layers = SpoDataLayers.Create(b => b.Default(definition, o => o.UseSqlite("Data Source=app.db", p => p
-    .BusyTimeout(TimeSpan.FromSeconds(8))
-    .SynchronousMode(SqliteSynchronousMode.Full))));
+var layers = SpoDataLayers.Create(b => b.Default(definition, o => o.UseSqlite("Data Source=app.db", p =>
+{
+    p.BusyTimeout = TimeSpan.FromSeconds(8);
+    p.SynchronousMode = SqliteSynchronousMode.Full;
+})));
 ```
 
 The journal mode is not an option: a shipped file database is always `WAL`.
@@ -43,7 +45,7 @@ ObjectSpace reuses a connection that already has its text functions, collations 
 - **The connection hook runs once per physical connection**, not once per ObjectSpace (see `SqliteProviderOptions.OnConnectionOpened`). Do
   not capture per-request state in it; read such state inside the function the hook registers, at call time.
 - **Opting out.** `Pooling=False` in the connection string gives one connection per ObjectSpace, closed when it is disposed, and the hook
-  runs for each. `PoolConnections(false)` does the same for every string of the provider.
+  runs for each. `PoolConnections = false` does the same for every string of the provider.
 - **Not pooled:** an in-memory database (every open is a new database, as before) and a connection you pass in yourself.
 - PostgreSQL and SQL Server connections are pooled by their drivers (`Pooling` in the connection string); the driver resets a connection
   when it returns to its pool, so their connection hook still runs for each ObjectSpace.
