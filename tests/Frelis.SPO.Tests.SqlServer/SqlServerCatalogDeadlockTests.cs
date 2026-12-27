@@ -33,7 +33,7 @@ public sealed class SqlServerCatalogDeadlockTests(SqlServerFixture fixture) : IC
         var unpooled = new SqlConnectionStringBuilder(database.ConnectionString) { Pooling = false };
         var provider = new SqlServerProvider(unpooled.ConnectionString, options =>
         {
-            options.UseSchema(database.Schema);
+            options.Schema = database.Schema;
             options.OnConnectionOpened(connection =>
             {
                 // Keep this application lock across the activation transaction's rollback. Closing the session releases it.

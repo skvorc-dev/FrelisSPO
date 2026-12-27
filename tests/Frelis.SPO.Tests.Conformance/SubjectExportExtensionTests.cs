@@ -22,6 +22,7 @@ public partial class ExportFileSubject : SPOBaseObject
     [SpoField(1), SpoAssociation("ExportFileSubject-File")] public partial SpoFile? File { get; set; }
     [SpoField(2), SpoAssociation("ExportFileSubject-Passport"), SpoGdpr] public partial SpoFile? Passport { get; set; }
     [SpoField(3), SpoAssociation("ExportFileSubject-Photo")] public partial SpoImage? Photo { get; set; }
+    [SpoField(4), SpoAssociation("ExportFileSubject-Excluded"), SpoGdpr(ExportExclude = true)] public partial SpoFile? Excluded { get; set; }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000001843")]
@@ -32,9 +33,30 @@ public partial class ExportFileCase : SPOBaseObject
     [SpoField(3), SpoAssociation("ExportFileCase-Scan"), SpoGdpr] public partial SpoFile? Scan { get; set; }
 }
 
+[SpoEntity("019b5c00-0004-7000-8000-000000000004")]
+public partial class ExportFileOnlyDoc : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("ExportFileSubject-FileOnlyDocs")] public partial ExportFileSubject? Subject { get; set; }
+    [SpoField(2), SpoAssociation("ExportFileOnlyDoc-Document"), SpoGdpr] public partial SpoFile? Document { get; set; }
+    [SpoField(3)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
+}
+
+[SpoEntity("019b5c00-0005-7000-8000-000000000005")]
+public partial class ExportFileExcludedDoc : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("ExportFileSubject-ExcludedDocs")] public partial ExportFileSubject? Subject { get; set; }
+    [SpoField(2), SpoAssociation("ExportFileExcludedDoc-Secret"), SpoGdpr(ExportExclude = true)] public partial SpoFile? Secret { get; set; }
+}
+
 public sealed class ExportFileSubjectModule : ISpoModule
 {
-    public IEnumerable<EntityMetadata> Entities => [ExportFileSubject.SpoMetadata, ExportFileCase.SpoMetadata];
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        ExportFileSubject.SpoMetadata,
+        ExportFileCase.SpoMetadata,
+        ExportFileOnlyDoc.SpoMetadata,
+        ExportFileExcludedDoc.SpoMetadata,
+    ];
 }
 
 public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : ConformanceTests(fixture)
@@ -274,6 +296,103 @@ public abstract class SubjectExportExtensionTests(ProviderFixture fixture) : Con
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportsPersonalFileOfFileOnlyRelatedClassAndExcludesExportExcludedFile(bool useAsync)
+    {
+        using var factory = FileFactory();
+        using var system = factory.CreateSystemObjectSpace("test file-only related export");
+        var subject = system.CreateObject<ExportFileSubject>();
+        subject.Excluded = SpoFile.FromStream(system, Bytes("Excluded subject file"), "excluded.txt");
+        var doc = system.CreateObject<ExportFileOnlyDoc>();
+        doc.Subject = subject;
+        doc.Label = "attachment-only";
+        doc.Document = SpoFile.FromStream(system, Bytes("Related personal document"), "related.txt");
+        var excluded = system.CreateObject<ExportFileExcludedDoc>();
+        excluded.Subject = subject;
+        excluded.Secret = SpoFile.FromStream(system, Bytes("Excluded file"), "secret.txt");
+        system.CommitChanges();
+        var key = new SpoKeyValue(subject.Id);
+
+        // Without IncludeFiles: file-only related row is in related and its file metadata is in files (no content); excluded file stays out.
+        using var metaStream = new MemoryStream();
+        if (useAsync)
+        {
+            var handle = await system.PersonalData.ExportSubjectAsync<ExportFileSubject>(key, new() { IncludeFiles = false });
+            await handle.WriteJsonAsync(metaStream);
+        }
+        else
+        {
+            var handle = system.PersonalData.ExportSubject<ExportFileSubject>(key, new() { IncludeFiles = false });
+            handle.WriteJson(metaStream);
+        }
+        using var metaJson = JsonDocument.Parse(metaStream.ToArray());
+        var metaRows = metaJson.RootElement.GetProperty("rows").EnumerateArray().ToList();
+        Assert.Contains(metaRows, r => r.GetProperty("type").GetString() == ExportFileOnlyDoc.SpoMetadata.ClrName
+            && r.GetProperty("key").GetString() == doc.Id.ToString("D"));
+        Assert.DoesNotContain(metaRows, r => r.GetProperty("type").GetString() == ExportFileExcludedDoc.SpoMetadata.ClrName);
+        var metaFiles = FilesByMember(metaJson);
+        Assert.True(metaFiles.ContainsKey(nameof(ExportFileOnlyDoc.Document)));
+        Assert.False(metaFiles.ContainsKey(nameof(ExportFileExcludedDoc.Secret)));
+        Assert.False(metaFiles.ContainsKey(nameof(ExportFileSubject.Excluded)));
+        Assert.Equal("related.txt", metaFiles[nameof(ExportFileOnlyDoc.Document)].GetProperty("name").GetString());
+        Assert.False(metaFiles[nameof(ExportFileOnlyDoc.Document)].GetProperty("withheld").GetBoolean());
+        Assert.False(metaFiles[nameof(ExportFileOnlyDoc.Document)].TryGetProperty("content", out _));
+
+        // With IncludeFiles: file content bytes are included and decrypted; excluded file still stays out.
+        using var dataStream = new MemoryStream();
+        if (useAsync)
+            await system.PersonalData.ExportSubjectAsync<ExportFileSubject>(key, new() { IncludeFiles = true }, dataStream, CancellationToken.None);
+        else
+            system.PersonalData.ExportSubject<ExportFileSubject>(key, new() { IncludeFiles = true }, dataStream);
+        using var dataJson = JsonDocument.Parse(dataStream.ToArray());
+        var dataFiles = FilesByMember(dataJson);
+        Assert.True(dataFiles.ContainsKey(nameof(ExportFileOnlyDoc.Document)));
+        Assert.False(dataFiles.ContainsKey(nameof(ExportFileExcludedDoc.Secret)));
+        Assert.False(dataFiles.ContainsKey(nameof(ExportFileSubject.Excluded)));
+        Assert.Equal("Related personal document", Encoding.UTF8.GetString(Content(dataFiles[nameof(ExportFileOnlyDoc.Document)])));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportsRelatedFileEvenWhenItsRowHasAnUnattributableValue(bool useAsync)
+    {
+        using var factory = FileFactory();
+        using var system = factory.CreateSystemObjectSpace("test mixed related export");
+        var subject = system.CreateObject<ExportFileSubject>();
+        var ownCase = system.CreateObject<ExportFileCase>();
+        ownCase.Subject = subject;
+        ownCase.Note = "current note";
+        ownCase.Scan = SpoFile.FromStream(system, Bytes("Attributable scan"), "current.txt");
+        var otherCase = system.CreateObject<ExportFileCase>();
+        otherCase.Subject = system.CreateObject<ExportFileSubject>();
+        otherCase.Note = "unrelated note";
+        system.CommitChanges();
+
+        // Model a legacy value without the row's current subject attribution. Only the scalar is unrelated.
+        Db.Execute($"""
+            UPDATE "ExportFileCase" SET "Note" = (SELECT "Note" FROM "ExportFileCase" WHERE "Id" = {Db.GuidLiteral(otherCase.Id)})
+            WHERE "Id" = {Db.GuidLiteral(ownCase.Id)}
+            """);
+
+        using var output = new MemoryStream();
+        var key = new SpoKeyValue(subject.Id);
+        if (useAsync)
+            await system.PersonalData.ExportSubjectAsync<ExportFileSubject>(key, new() { IncludeFiles = true }, output, CancellationToken.None);
+        else
+            system.PersonalData.ExportSubject<ExportFileSubject>(key, new() { IncludeFiles = true }, output);
+        using var json = JsonDocument.Parse(output.ToArray());
+        var file = Assert.Single(json.RootElement.GetProperty("files").EnumerateArray());
+        Assert.Equal(ownCase.Id.ToString("D"), file.GetProperty("owner").GetProperty("key").GetString());
+        Assert.Equal("Attributable scan", Encoding.UTF8.GetString(Content(file)));
+        var exportedCase = Assert.Single(json.RootElement.GetProperty("rows").EnumerateArray(),
+            row => row.GetProperty("key").GetString() == ownCase.Id.ToString("D"));
+        Assert.DoesNotContain(exportedCase.GetProperty("fields").EnumerateArray(),
+            field => field.GetProperty("name").GetString() == nameof(ExportFileCase.Note));
     }
 
     private static Dictionary<string, JsonElement> FilesByMember(JsonDocument result) =>

@@ -4,7 +4,10 @@ using Frelis.SPO.Abstractions.Data;
 namespace Frelis.SPO.Abstractions.Metadata;
 
 /// <summary>Immutable description of one persistent entity.</summary>
-/// <remarks>Produced by the source generator; it does not describe tables, relations or model revisions.</remarks>
+/// <remarks>
+/// Produced by the source generator; it does not describe tables, relations or model revisions.
+/// Each collection is copied at construction or initialization, also for hand-written metadata.
+/// </remarks>
 public sealed class EntityMetadata
 {
     private static readonly IReadOnlyDictionary<SpoHookMask, SpoHookSide> EmptyHookSides =
@@ -57,7 +60,7 @@ public sealed class EntityMetadata
 
     /// <summary>The navigation properties of the entity (references, collections, inverse references), in declaration order; empty when it declares none.</summary>
     /// <remarks>Set by the generator in an object initializer. Hand-written metadata has none unless it sets them.</remarks>
-    public IReadOnlyList<AssociationMetadata> Associations { get => associations; init => associations = value; }
+    public IReadOnlyList<AssociationMetadata> Associations { get => associations; init => associations = Snapshot(value); }
 
     private IReadOnlyList<AssociationMetadata> associations = Array.Empty<AssociationMetadata>();
 
@@ -65,13 +68,17 @@ public sealed class EntityMetadata
     public object? FileStore { get; init; }
 
     /// <summary>The <see cref="SpoFileLimitAttribute"/> of the class and of every class it derives from; empty without one (D-90, card P1.F5d.3).</summary>
-    public IReadOnlyList<SpoFileLimitMetadata> FileLimits { get; init; } = Array.Empty<SpoFileLimitMetadata>();
+    public IReadOnlyList<SpoFileLimitMetadata> FileLimits
+    {
+        get;
+        init => field = Snapshot(value);
+    } = Array.Empty<SpoFileLimitMetadata>();
 
     private IReadOnlyList<IndexMetadata> indexes = Array.Empty<IndexMetadata>();
 
     /// <summary>The indexes the class declares with <see cref="SpoIndexAttribute"/>, in declaration order; empty when it declares none (D-130).</summary>
     /// <remarks>Set by the generator in an object initializer. Hand-written metadata has none unless it sets them. Experimental (D-64).</remarks>
-    public IReadOnlyList<IndexMetadata> Indexes { get => indexes; init => indexes = value; }
+    public IReadOnlyList<IndexMetadata> Indexes { get => indexes; init => indexes = Snapshot(value); }
 
     /// <summary>A root whose table has the type column even without a derived class: a built-in class an application may extend later (D-90).</summary>
     internal bool HasTypeColumnAlways { get; private set; }
@@ -84,7 +91,7 @@ public sealed class EntityMetadata
     internal EntityMetadata WithAssociations(IReadOnlyList<AssociationMetadata> ends)
     {
         var copy = (EntityMetadata)MemberwiseClone();
-        copy.associations = ends;
+        copy.associations = Snapshot(ends);
         return copy;
     }
 
@@ -101,7 +108,7 @@ public sealed class EntityMetadata
         // A member-wise copy keeps every property, also one added later; only the four below differ.
         var copy = (EntityMetadata)MemberwiseClone();
         copy.BaseObject = baseObject;
-        copy.indexes = indexes;
+        copy.indexes = Snapshot(indexes);
         copy.HasTypeColumnAlways = typeColumn;
         copy.companyOwnedByModel = companyOwned || companyOwnedByModel;
         return copy;
@@ -109,11 +116,19 @@ public sealed class EntityMetadata
 
     /// <summary>The named global query filters the class declares with <see cref="SpoGlobalFilterAttribute"/>, in declaration order; empty when it declares none (D-128).</summary>
     /// <remarks>Set by the generator in an object initializer. Hand-written metadata has none unless it sets them. Experimental (D-64).</remarks>
-    public IReadOnlyList<GlobalFilterMetadata> GlobalFilters { get; init; } = Array.Empty<GlobalFilterMetadata>();
+    public IReadOnlyList<GlobalFilterMetadata> GlobalFilters
+    {
+        get;
+        init => field = Snapshot(value);
+    } = Array.Empty<GlobalFilterMetadata>();
 
     /// <summary>The alias properties the class declares with <see cref="SpoAliasAttribute"/>, in declaration order; empty when it declares none (D-83, card P1.F5e.2a).</summary>
     /// <remarks>Set by the generator in an object initializer. Hand-written metadata has none unless it sets them. Experimental (D-64).</remarks>
-    public IReadOnlyList<AliasMetadata> Aliases { get; init; } = Array.Empty<AliasMetadata>();
+    public IReadOnlyList<AliasMetadata> Aliases
+    {
+        get;
+        init => field = Snapshot(value);
+    } = Array.Empty<AliasMetadata>();
 
     /// <summary>Where the class sits in an inheritance hierarchy; null for a root, a class that derives from a framework base class (D-84, card P1.F2b.1).</summary>
     /// <remarks>Set by the generator in an object initializer. Experimental (D-64).</remarks>
@@ -196,7 +211,21 @@ public sealed class EntityMetadata
     /// Set by the generator: one entry per bit of <see cref="Hooks"/>, <see cref="SpoHookSide.Both"/> unless the override has a
     /// <see cref="SpoHookAttribute"/>. Empty on hand-written metadata and for a class without hooks. Experimental (D-64).
     /// </remarks>
-    public IReadOnlyDictionary<SpoHookMask, SpoHookSide> HookSides { get; init; } = EmptyHookSides;
+    public IReadOnlyDictionary<SpoHookMask, SpoHookSide> HookSides
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value.Count == 0 ? EmptyHookSides : new ReadOnlyDictionary<SpoHookMask, SpoHookSide>(new Dictionary<SpoHookMask, SpoHookSide>(value));
+        }
+    } = EmptyHookSides;
+
+    private static IReadOnlyList<T> Snapshot<T>(IReadOnlyList<T> value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Count == 0 ? Array.Empty<T>() : Array.AsReadOnly(value.ToArray());
+    }
 
     /// <summary>The row lock the commit takes on an object's row before its server saving hook runs (D-86).</summary>
     /// <remarks>

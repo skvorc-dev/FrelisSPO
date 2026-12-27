@@ -77,6 +77,9 @@ The factory carries the signed-in user's session, so resolve it from a service s
 
 `SpoMiddleTierClientOptions.Timeout` bounds the complete ordinary response, including the body and its final size check. Since `0.1.0-alpha.7`, the default HTTP handler also interrupts a waiting synchronous body read at the deadline. If you supply a handler, its synchronous response stream must unblock a pending read when disposed. For a custom `SocketsHttpHandler`, set `MaxResponseDrainSize = 0` so closing an incomplete response does not wait to drain it.
 
+For a remote ObjectSpace or named server action, `CompanyIds` is copied into a read-only list when you initialize the
+options. Order is preserved and the first company is current. Create new options to change the selection.
+
 ## Moving a local database to a server
 
 The server's model calls `UseMiddleTierRequestLog()`, which adds the request log table `spo_requests` and its migration stream `spo.middletier`. A database that was migrated without it (for example the local database of a desktop application) does not have that stream, so a server that starts with `RequireCurrent` refuses it. Add the stream by running the migration step once with the server's model (`ISpoObjectSpaceFactory.MigrateAsync`, as in `samples/SpoExample.Migrate`, but with `UseMiddleTierRequestLog()` on the model builder); it creates `spo_requests` and records the stream, and the application's own streams are left as they are. The reverse is not refused the same way: a model without the request log, opened on a database that has the stream, reports the state `Newer` (the database is ahead of the application: it has a stream the model does not know), so a client or a local application with the old model does not open a server's database by accident. A remote client's model never needs the log.
@@ -117,7 +120,9 @@ monitor.Start();           // a client app starts while the server is down, and 
 | No answer, connection refused, timeout, a redirect or any other status (a gateway page) | Not available, `SPO1244`. |
 
 The retries are those of the local monitor (attempt 1 of 3 at once, then after 10, 20 and 30 seconds, then `Unavailable`, back to `Available`
-at the first success); set them in `SpoMiddleTierClientOptions.Availability`. The monitor belongs to the client and is shared by every scope.
+at the first success). Configure the members of the existing `SpoMiddleTierClientOptions.Availability` instance, such as
+`o.Availability.CheckInterval = TimeSpan.FromSeconds(60)` in the client registration callback. The monitor belongs to the client
+and is shared by every scope.
 Real calls feed it once it is started: a call that cannot reach the server starts the retries at once (the failure is `SPO1244`), and a
 successful call ends them. Cancelling a check throws `OperationCanceledException`. Results and events hold the error code only, never the
 address.
@@ -274,7 +279,9 @@ Not sent yet, and refused the same way:
   that keeps its audit values runs on the server.
 - The text "by" columns hold the authenticated caller's user ID. In built-in security mode the model also stores the user's Guid in its actor ID columns. Locally the actor can be absent.
 - A field the caller may not write is refused whenever a change carries it, whatever its value, as `SpoAccessDeniedException`
-  (`spo.field-not-granted`), as a local commit does. A field the server sets stays `SPO1218`.
+  (`spo.field-not-granted`), as a local commit does. The write gate runs after the server's setters, `OnSaving` passes and `OnSavingServer`.
+  The setters and saving passes run before the write transaction, and `OnSavingServer` and the gate run inside it. A denial rolls back the
+  transaction, and no pending row edits or new rows from those hooks are saved. A field the server sets stays `SPO1218`.
 - A reference to a row of another class of a hierarchy is `SPO1191` only for a caller who may read that class; for any other the reference
   loads empty, as for a key no row holds, so the error never tells that a row exists.
 - When a remote commit fails, server-generated values from that failed transaction do not reach your objects. Your pending edits, including edits from client hooks, remain available.
@@ -401,6 +408,7 @@ Every member of `ISpoObjectSpace` and of the query surface, and what a remote cl
 | `PersonalData` | local | the accessor exists, but export, erasure, restriction, retention and key administration are refused remotely; run them on the server |
 | `GetTenantOf` | local |  |
 | `GetCompanyOf` | local | after a commit the company of a saved insert is kept; a saved row's company is read once |
+| `GetCompanyOfAsync` | local | reads the company asynchronously when the company is not already known |
 | `SetCompanyOf` | local |  |
 | `Query` | local | builds the queryable; its terminals are `read` |
 | `Dispose` | local |  |

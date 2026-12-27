@@ -17,7 +17,8 @@ internal sealed partial class SpoObjectSpace
     // Bounds the write of a stream's end entry when the ObjectSpace has no per-call timeout.
     private static readonly TimeSpan StreamEndAuditTimeout = TimeSpan.FromSeconds(30);
 
-    private sealed record StreamPlan(SpoQuery Query, Projection? Projection, Func<IReadOnlyList<object?>, object?>? Project, EntityInfo Info, bool ReadOnly);
+    private sealed record StreamPlan(SpoQuery Query, Projection? Projection, Func<IReadOnlyList<object?>, object?>? Project,
+        EntityInfo Info, bool ReadOnly, bool HasRowCompany, ProjectionCompanies? ProjectionCompanies);
 
     private StreamPlan PlanStream(Type entityType, Expression expression)
     {
@@ -37,9 +38,11 @@ internal sealed partial class SpoObjectSpace
         IgnoreFilters(info, ignored);
         CheckReadGranted(info); // D-178 (1): before any statement
         CheckJoinedReadGranted(projection);
-        var scoped = rowScope.Query(query);
+        var withCompany = NeedsRowCompanyForReadAudit(info) && projection is null && project is null && query.Columns is null && query.Grouping is null;
+        var scoped = withCompany ? rowScope.QueryWithCompany(query) : rowScope.Query(query);
+        var companies = projection is null ? null : AddProjectionCompanies(info, projection, ref scoped);
         ignoringScope = null;
-        return new StreamPlan(scoped, projection, project, info, readOnly);
+        return new StreamPlan(scoped, projection, project, info, readOnly, withCompany, companies);
     }
 
     // Turns one row into the element: a projection as it is, an entity through the identity map (or untracked when read-only).
@@ -48,7 +51,7 @@ internal sealed partial class SpoObjectSpace
     {
         if (plan.Projection is { } projection)
         {
-            item = (T)projection.Build(read)!;
+            item = (T)projection.Build(plan.ProjectionCompanies?.Read(read) ?? read)!;
             return true;
         }
         if (plan.Project is { } project)
@@ -135,7 +138,8 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private async ValueTask RecordStreamEndAsync(bool async, StreamPlan plan, int count, IReadOnlyList<string>? keys, bool completed)
+    private async ValueTask RecordStreamEndAsync(bool async, StreamPlan plan, int count, IReadOnlyList<string>? keys,
+        List<(string? Key, Guid? Company)>? companyRows, bool completed)
     {
         try
         {
@@ -143,7 +147,11 @@ internal sealed partial class SpoObjectSpace
             // follow the caller's token; it has a deadline of its own, so closing a stream cannot wait on a blocked insert for good.
             using var deadline = new CancellationTokenSource(callTimeout is { } timeout && timeout > TimeSpan.Zero ? timeout : StreamEndAuditTimeout,
                 CallTimeoutClock);
-            await RecordProjectionReadAuditAsync(async, plan.Info, plan.Projection, plan.Query, "stream", count, keys, deadline.Token).ConfigureAwait(false);
+            if (companyRows is { Count: > 0 })
+                await RecordGroupedKeyReadAuditAsync(async, plan.Info, "stream", plan.Query.Where, companyRows, deadline.Token).ConfigureAwait(false);
+            else
+                await RecordProjectionReadAuditAsync(async, plan.Info, plan.Projection, plan.Query, "stream", count, keys,
+                    deadline.Token, plan.ProjectionCompanies).ConfigureAwait(false);
         }
         catch when (!completed || model.AuditOptions.FailureMode == SpoAuditFailure.Log)
         {
@@ -162,6 +170,7 @@ internal sealed partial class SpoObjectSpace
         var completed = false;
         var count = 0;
         List<string>? keys = null;
+        List<(string? Key, Guid? Company)>? companyRows = null;
         try
         {
             RefuseNestedStream(nested);
@@ -181,12 +190,23 @@ internal sealed partial class SpoObjectSpace
                     Checkpoint(ct);
                     if (!rows.MoveNext())
                         break;
-                    if (TryMakeStreamed<T>(plan, rows.Current, out var item))
+                    var raw = rows.Current;
+                    if (TryMakeStreamed<T>(plan, raw, out var item))
                     {
                         count++;
-                        if (auditReads && plan.Projection is null && plan.Project is null && item is not null && (keys?.Count ?? 0) <= cap
-                            && Audit.AuditEntryBuilder.KeyTextOf(plan.Info, item) is { } k)
-                            (keys ??= []).Add(k);
+                        if (auditReads && plan.Projection is null && plan.Project is null && item is not null)
+                        {
+                            var k = Audit.AuditEntryBuilder.KeyTextOf(plan.Info, item);
+                            if (plan.HasRowCompany)
+                            {
+                                var comp = raw[^1] as Guid?;
+                                if (comp is { } g)
+                                    CompaniesW.AddOrUpdate(item, g);
+                                (companyRows ??= []).Add((k, comp));
+                            }
+                            else if ((keys?.Count ?? 0) <= cap && k is not null)
+                                (keys ??= []).Add(k);
+                        }
                         yield return item;
                     }
                 }
@@ -199,7 +219,7 @@ internal sealed partial class SpoObjectSpace
             try
             {
                 if (auditStarted)
-                    RecordStreamEndAsync(false, plan!, count, keys, completed).GetAwaiter().GetResult();
+                    RecordStreamEndAsync(false, plan!, count, keys, companyRows, completed).GetAwaiter().GetResult();
             }
             finally
             {
@@ -218,6 +238,7 @@ internal sealed partial class SpoObjectSpace
         var completed = false;
         var count = 0;
         List<string>? keys = null;
+        List<(string? Key, Guid? Company)>? companyRows = null;
         try
         {
             RefuseNestedStream(nested);
@@ -237,9 +258,19 @@ internal sealed partial class SpoObjectSpace
                 if (TryMakeStreamed<T>(plan, read, out var item))
                 {
                     count++;
-                    if (auditReads && plan.Projection is null && plan.Project is null && item is not null && (keys?.Count ?? 0) <= cap
-                        && Audit.AuditEntryBuilder.KeyTextOf(plan.Info, item) is { } k)
-                        (keys ??= []).Add(k);
+                    if (auditReads && plan.Projection is null && plan.Project is null && item is not null)
+                    {
+                        var k = Audit.AuditEntryBuilder.KeyTextOf(plan.Info, item);
+                        if (plan.HasRowCompany)
+                        {
+                            var comp = read[^1] as Guid?;
+                            if (comp is { } g)
+                                CompaniesW.AddOrUpdate(item, g);
+                            (companyRows ??= []).Add((k, comp));
+                        }
+                        else if ((keys?.Count ?? 0) <= cap && k is not null)
+                            (keys ??= []).Add(k);
+                    }
                     yield return item;
                 }
             }
@@ -251,7 +282,7 @@ internal sealed partial class SpoObjectSpace
             try
             {
                 if (auditStarted)
-                    await RecordStreamEndAsync(true, plan!, count, keys, completed).ConfigureAwait(false);
+                    await RecordStreamEndAsync(true, plan!, count, keys, companyRows, completed).ConfigureAwait(false);
             }
             finally
             {

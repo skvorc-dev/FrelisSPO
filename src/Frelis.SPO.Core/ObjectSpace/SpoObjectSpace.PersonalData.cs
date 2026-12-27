@@ -377,14 +377,15 @@ internal sealed partial class SpoObjectSpace
         // A privacy export records its reads in this transaction even when the ordinary read logger uses a background channel.
         var cap = model.AuditOptions.ReadKeyProbeLimit;
         var entries = new List<ReadAuditRecord>();
-        foreach (var group in set.RelatedRows.Prepend(set.OwnRow).GroupBy(row => row.Entity))
+        foreach (var group in set.RelatedRows.Prepend(set.OwnRow).GroupBy(row => (row.Entity,
+            CompanyId: row.Entity.Table.CompanyColumn is not null ? row.CompanyId : (model.CompanyMode ? context?.CurrentCompanyId : null))))
         {
-            var metadata = group.Key.Metadata;
+            var metadata = group.Key.Entity.Metadata;
             if (model.ResolveAuditLevel(metadata) < SpoAuditLevel.Reads)
                 continue;
             var keys = group.Take(cap).Select(row => BoundData.RowKeyText(row.Key.ValueAt(0)!)).ToArray();
             entries.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, metadata.Id.Value, metadata.ClrName,
-                "privacy-export", group.Count(), keys));
+                "privacy-export", group.Count(), keys, group.Key.CompanyId, explicitCompany: true));
         }
         await RecordReadAuditBatchAsync(async, conn, tx, null, entries, ct).ConfigureAwait(false);
     }

@@ -166,8 +166,8 @@ Reference or seed data is the application's install step, not a migration.
   snapshot format has room for them from the start, so adding them is not a format break.
 
 **As built:** `SpoMigrationScaffolder.Scaffold(definition, provider, previousSnapshot, options)` returns a
-`SpoScaffoldResult` with `Changes`, `Refused`, `MigrationCode`, `Script` and `Snapshot`. The previous snapshot is the committed text of
-`SpoModel.ExportSchemaSnapshot()` or of an earlier `SpoScaffoldResult.Snapshot`; null means a database without tables. It is outside
+`SpoMigrationScaffoldResult` with `Changes`, `Refused`, `MigrationCode`, `Script` and `Snapshot`. The previous snapshot is the committed text of
+`SpoModel.ExportSchemaSnapshot()` or of an earlier `SpoMigrationScaffoldResult.Snapshot`; null means a database without tables. It is outside
 input: it is read strictly and every name in it must be a valid identifier, or the scaffold fails with `SPO1143`. Operations run in a
 fixed order: indexes that go (under the old table names), tables that go (a referring table first), renames, dropped columns, changed
 columns, added columns, new tables, then new or rebuilt indexes; an index on a column whose type changes is rebuilt. A new field that is

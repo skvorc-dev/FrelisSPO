@@ -1,12 +1,13 @@
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Abstractions.Schema;
 
 namespace Frelis.SPO.Tooling;
 
-internal sealed class EntityScaffoldPlan(CatalogTable table, string name, CatalogColumn key, string keyType, SystemScaffoldPlan? system)
+internal sealed class EntityScaffoldPlan(SpoCatalogTable table, string name, SpoCatalogColumn key, string keyType, SystemScaffoldPlan? system)
 {
-    internal CatalogTable Table { get; } = table;
+    internal SpoCatalogTable Table { get; } = table;
     internal string Name { get; } = name;
-    internal CatalogColumn Key { get; } = key;
+    internal SpoCatalogColumn Key { get; } = key;
     internal string KeyType { get; } = keyType;
     internal SystemScaffoldPlan? System { get; } = system;
     internal List<FieldScaffoldPlan> Fields { get; } = [];
@@ -30,9 +31,9 @@ internal sealed class EntityScaffoldPlan(CatalogTable table, string name, Catalo
     internal bool Skipped { get; set; }
 }
 
-internal sealed class FieldScaffoldPlan(CatalogColumn column, string name, string clrType)
+internal sealed class FieldScaffoldPlan(SpoCatalogColumn column, string name, string clrType)
 {
-    internal CatalogColumn Column { get; } = column;
+    internal SpoCatalogColumn Column { get; } = column;
     internal string Name { get; } = name;
     internal string ClrType { get; } = clrType;
     internal AssociationScaffoldPlan? Association { get; set; }
@@ -41,12 +42,12 @@ internal sealed class FieldScaffoldPlan(CatalogColumn column, string name, strin
 internal sealed record AssociationScaffoldPlan(string Name, EntityScaffoldPlan Source, EntityScaffoldPlan Target,
     string? Collection, bool Unique);
 
-internal sealed record IndexScaffoldPlan(CatalogIndex Index, IReadOnlyList<string> Properties, bool NotDeleted);
+internal sealed record IndexScaffoldPlan(SpoCatalogIndex Index, IReadOnlyList<string> Properties, bool NotDeleted);
 
-internal sealed record SystemScaffoldPlan(ScaffoldSystemColumns Names, bool SoftDelete, bool Versioning,
+internal sealed record SystemScaffoldPlan(SpoScaffoldSystemColumns Names, bool SoftDelete, bool Versioning,
     bool LegacyDelete, bool LegacyLock)
 {
-    internal static SystemScaffoldPlan? Match(CatalogTable table, ScaffoldSystemColumns names)
+    internal static SystemScaffoldPlan? Match(SpoCatalogTable table, SpoScaffoldSystemColumns names)
     {
         var columns = table.Columns.ToDictionary(static column => column.Name, StringComparer.Ordinal);
         // The model makes CreatedAt and ModifiedAt nullable only for a legacy-mapped entity (a legacy delete marker or lock counter), and
@@ -72,23 +73,30 @@ internal sealed record SystemScaffoldPlan(ScaffoldSystemColumns Names, bool Soft
             && column.IsNullable == nullable && column.StorageType is SpoStorageType.Int32 or SpoStorageType.Int64;
     }
 
-    internal void AddMembers(Dictionary<string, string> members)
+    internal void AddMembers(Dictionary<string, string> members, string table)
     {
-        members.Add(Names.CreatedAt, "CreatedAt");
-        members.Add(Names.ModifiedAt, "ModifiedAt");
-        members.Add(Names.CreatedBy, "CreatedBy");
-        members.Add(Names.ModifiedBy, "ModifiedBy");
+        Add(Names.CreatedAt, "CreatedAt");
+        Add(Names.ModifiedAt, "ModifiedAt");
+        Add(Names.CreatedBy, "CreatedBy");
+        Add(Names.ModifiedBy, "ModifiedBy");
         if (LegacyDelete && Names.LegacyDeleteMarker is { } marker)
-            members.Add(marker, "IsDeleted");
+            Add(marker, "IsDeleted");
         else if (SoftDelete)
         {
-            members.Add(Names.IsDeleted, "IsDeleted");
-            members.Add(Names.DeletedAt, "DeletedAt");
-            members.Add(Names.DeletedBy, "DeletedBy");
+            Add(Names.IsDeleted, "IsDeleted");
+            Add(Names.DeletedAt, "DeletedAt");
+            Add(Names.DeletedBy, "DeletedBy");
         }
         if (LegacyLock && Names.LegacyLockCounter is { } counter)
-            members.Add(counter, "Version");
+            Add(counter, "Version");
         else if (Versioning)
-            members.Add(Names.Version, "Version");
+            Add(Names.Version, "Version");
+
+        void Add(string column, string property)
+        {
+            if (!members.TryAdd(column, property))
+                throw new SpoModelException(SpoModelException.ScaffoldRefused,
+                    $"Table '{table}' uses primary key column '{column}' for system property '{property}'. Change the system-column mapping.");
+        }
     }
 }

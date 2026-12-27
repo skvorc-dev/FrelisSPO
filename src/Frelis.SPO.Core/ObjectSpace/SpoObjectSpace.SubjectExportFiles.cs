@@ -32,12 +32,15 @@ internal sealed partial class SpoObjectSpace
                     || owner.Entity.FindColumnByNumber(field) is not (var column and >= 0))
                     continue;
 
+                var protection = ProtectedFileOf(owner.Entity, association);
+                if (owner.Entity.PropertyAt(column).ExportExclude || protection?.Protection.ExportExclude == true)
+                    continue;
+
                 var file = await ReadStoredExportFileAsync(async, owner, association, column, ct).ConfigureAwait(false);
                 if (file is null)
                     continue;
 
-                var protection = ProtectedFileOf(owner.Entity, association);
-                var withheld = grants?.Of(owner.Entity)?.ReadDenied[column] == true || owner.Entity.PropertyAt(column).ExportExclude
+                var withheld = grants?.Of(owner.Entity)?.ReadDenied[column] == true
                     || (state.Value == "erased" && protection?.Protection.Retain != true)
                     || (protection is not null && !CanExportProtectedFile(set, owner, protection));
                 var name = protection is not null && withheld ? string.Empty : file.Name;
@@ -137,7 +140,7 @@ internal sealed partial class SpoObjectSpace
 
     private bool CanExportProtectedFile(SubjectSet set, SetRow owner, ProtectedFileProperty file)
     {
-        if (!file.Protection.IsPersonalData || file.Protection.ExportExclude)
+        if (!file.Protection.IsPersonalData)
             return false;
         if (file.SubjectPath is not { Count: > 0 } path)
             return owner.IsSubject;

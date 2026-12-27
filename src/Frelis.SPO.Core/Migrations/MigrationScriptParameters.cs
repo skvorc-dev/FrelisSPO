@@ -105,6 +105,7 @@ internal static class MigrationScriptParameters
         if (c is '\'' or '"' || !postgreSql && c == '[' || sqlite && c == '`')
         {
             var delimiter = c == '[' ? ']' : c;
+            var canDoubleDelimiter = !sqlite || c != '[';
             var escapes = postgreSql && c == '\'' && index > 0 && sql[index - 1] is 'e' or 'E'
                 && (index == 1 || !IdentifierPart(sql[index - 2]));
             for (var i = index + 1; i < sql.Length; i++)
@@ -113,7 +114,7 @@ internal static class MigrationScriptParameters
                     i++;
                 else if (sql[i] == delimiter)
                 {
-                    if (i + 1 == sql.Length || sql[i + 1] != delimiter)
+                    if (!canDoubleDelimiter || i + 1 == sql.Length || sql[i + 1] != delimiter)
                         return i + 1;
                     i++;
                 }

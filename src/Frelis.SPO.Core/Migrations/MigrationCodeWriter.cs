@@ -14,7 +14,7 @@ internal static class MigrationCodeWriter
 {
     private const string Indent = "        ";
 
-    public static string Write(IReadOnlyList<SpoMigrationOperation> operations, SpoScaffoldOptions options)
+    public static string Write(IReadOnlyList<SpoMigrationOperation> operations, SpoMigrationScaffoldOptions options)
     {
         var losesData = operations.Any(static o => o.LosesData);
         var usesSchema = operations.Any(static o => o.Column is not null || o.Columns.Count > 0 || o.Condition is not null);

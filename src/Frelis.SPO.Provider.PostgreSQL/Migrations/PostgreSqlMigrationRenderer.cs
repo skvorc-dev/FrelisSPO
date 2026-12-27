@@ -38,7 +38,7 @@ internal sealed class PostgreSqlMigrationRenderer(string? tablePrefix)
                 var created = ToTable(operation);
                 // D-135: the schema of a table is created with its first table.
                 return [.. operation.Schema is { } named ? new[] { Dialect.RenderCreateSchema(named) } : [], .. PostgreSqlCollations.CreateStatements(created.Columns), Dialect.RenderCreateTable(created),
-                    .. Schema.PostgreSqlAuditGuard.CreateStatements(created.Name)];
+                    .. Schema.PostgreSqlAuditGuard.CreateStatements(created.Name, operation.AuditKind)];
             }
             case SpoMigrationOperationKind.DropTable:
                 return [$"DROP TABLE {T(table)}"];

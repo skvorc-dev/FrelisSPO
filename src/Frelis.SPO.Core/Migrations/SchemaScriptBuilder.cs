@@ -17,7 +17,8 @@ internal static class SchemaScriptBuilder
         string createHistory,
         Action<List<string>, SchemaHistoryMigration> render,
         Action<List<string>, List<string>, IReadOnlyList<SchemaHistoryMigration>> wrap,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<List<string>>? reconcileAuditGuards = null)
     {
         var body = new List<string>();
         var statements = new List<string>();
@@ -58,6 +59,7 @@ internal static class SchemaScriptBuilder
 
         foreach (var (stream, version, hash) in plan.Restamps)
             body.Add(sql.UpdateHistory(history.Table, "model_hash", hash, stream, version));
+        reconcileAuditGuards?.Invoke(body);
         if (body.Count > 0)
             wrap(statements, body, plan.Pending);
         return new(before, plan.RowsAfter, [], statements);

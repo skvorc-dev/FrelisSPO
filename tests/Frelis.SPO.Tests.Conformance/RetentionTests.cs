@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -35,9 +36,80 @@ public sealed partial class RetCustomer : SPOBaseObject
     public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
+[SpoEntity("019ba950-6e17-78cd-90c7-b3592546589b"), SpoCompanyOwned]
+public sealed partial class RetSharedRecord : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RetSharedRecord-FirstPerson")]
+    public partial RetCustomer? FirstPerson { get; set; }
+
+    [SpoField(2), SpoAssociation("RetSharedRecord-SecondPerson")]
+    public partial RetCustomer? SecondPerson { get; set; }
+
+    [SpoField(3)]
+    public DateOnly ClosedOn { get => field; set => SetPropertyValue(nameof(ClosedOn), ref field, value); }
+
+    [SpoField(4), SpoGdpr(Purpose = "ret.shared", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract, RetentionFrom = nameof(ClosedOn), SubjectVia = nameof(FirstPerson))]
+    public string? FirstValue { get => field; set => SetPropertyValue(nameof(FirstValue), ref field, value); }
+
+    [SpoField(5), SpoGdpr(Purpose = "ret.shared", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract, RetentionFrom = nameof(ClosedOn), SubjectVia = nameof(SecondPerson))]
+    public string? SecondValue { get => field; set => SetPropertyValue(nameof(SecondValue), ref field, value); }
+
+    [SpoField(6), SpoGdpr(Purpose = "ret.shared", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract, RetentionFrom = nameof(ClosedOn), SubjectVia = nameof(SecondPerson), Retain = true)]
+    public string? SecondRetainedValue { get => field; set => SetPropertyValue(nameof(SecondRetainedValue), ref field, value); }
+}
+
 public sealed class RetentionModule : ISpoModule
 {
-    public IEnumerable<EntityMetadata> Entities => [RetCustomer.SpoMetadata];
+    public IEnumerable<EntityMetadata> Entities => [RetCustomer.SpoMetadata, RetSharedRecord.SpoMetadata];
+}
+
+[SpoEntity("019b5c00-0006-7000-8000-000000000006")]
+[SpoDataSubject]
+[SpoCompanyOwned]
+public sealed partial class RetFileCustomer : SPOBaseObject
+{
+    [SpoField(1)]
+    [SpoGdpr(Purpose = "retfile.contact", Retention = "P1Y", LegalBasis = SpoLegalBasis.Contract, RetentionFrom = nameof(ClosedOn))]
+    public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+
+    [SpoField(2), SpoAssociation("RetFileCustomer-IdScan"), SpoGdpr]
+    public partial SpoFile? IdScan { get; set; }
+
+    [SpoField(3)]
+    public DateOnly? ClosedOn { get => field; set => SetPropertyValue(nameof(ClosedOn), ref field, value); }
+}
+
+[SpoEntity("019b5c00-0007-7000-8000-000000000007")]
+[SpoCompanyOwned]
+public sealed partial class RetExcludedChild : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RetFileCustomer-ExcludedChildren")]
+    public partial RetFileCustomer? Customer { get; set; }
+
+    [SpoField(2)]
+    [SpoGdpr(Purpose = "retfile.internal", Retention = "P1Y", LegalBasis = SpoLegalBasis.LegalObligation, ExportExclude = true)]
+    public string? InternalTag { get => field; set => SetPropertyValue(nameof(InternalTag), ref field, value); }
+}
+
+[SpoEntity("019b5c00-0008-7000-8000-000000000008")]
+[SpoCompanyOwned]
+public sealed partial class RetFileChild : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RetFileCustomer-FileChildren")]
+    public partial RetFileCustomer? Customer { get; set; }
+
+    [SpoField(2), SpoAssociation("RetFileChild-Attachment"), SpoGdpr]
+    public partial SpoFile? Attachment { get; set; }
+}
+
+public sealed class RetentionFilesModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        RetFileCustomer.SpoMetadata,
+        RetExcludedChild.SpoMetadata,
+        RetFileChild.SpoMetadata,
+    ];
 }
 
 /// <summary>
@@ -337,5 +409,142 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
         Assert.Equal(1, result.SkippedRestricted);
         using var check = factory.CreateObjectSpace(UserOptions(tenant, company));
         Assert.NotNull((await check.GetObjectByKeyAsync<RetCustomer>(new SpoKeyValue(held)))!.Email);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetentionUsesEachFieldsSubjectWhenTwoPeopleShareARow(bool useAsync)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFactory(clock);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        using var seed = factory.CreateObjectSpace(UserOptions(tenant, company));
+        var first = seed.CreateObject<RetCustomer>();
+        var second = seed.CreateObject<RetCustomer>();
+        var row = seed.CreateObject<RetSharedRecord>();
+        (row.FirstPerson, row.SecondPerson) = (first, second);
+        row.ClosedOn = new DateOnly(2024, 6, 15);
+        (row.FirstValue, row.SecondValue, row.SecondRetainedValue) = ("first", "second", "retained");
+        seed.CommitChanges();
+
+        using var system = factory.CreateSystemObjectSpace("test retention report", SpoTenantScope.ForTenant(tenant));
+        system.PersonalData.RestrictSubject<RetCustomer>(new SpoKeyValue(first.Id), "hold");
+        system.PersonalData.EraseSubject<RetCustomer>(new SpoKeyValue(second.Id), "erase second subject");
+        var report = useAsync ? await system.PersonalData.FindExpiredAsync() : system.PersonalData.FindExpired();
+        var items = report.Items.Where(item => item.Key.ValueAt(0)!.Equals(row.Id)).ToArray();
+
+        Assert.Equal(2, items.Length);
+        var restricted = Assert.Single(items, item => item.IsRestricted);
+        Assert.Equal(first.Id.ToString("D"), restricted.SubjectKey);
+        Assert.Equal([nameof(RetSharedRecord.FirstValue)], restricted.Fields);
+        var retained = Assert.Single(items, item => !item.IsRestricted);
+        Assert.Equal(second.Id.ToString("D"), retained.SubjectKey);
+        Assert.Equal([nameof(RetSharedRecord.SecondRetainedValue)], retained.Fields);
+
+        var result = useAsync
+            ? await system.PersonalData.EraseExpiredAsync(items, "expired retention")
+            : system.PersonalData.EraseExpired(items, "expired retention");
+        Assert.Equal(1, result.SkippedRestricted);
+        using var read = factory.CreateObjectSpace(UserOptions(tenant, company));
+        var reloaded = read.GetObjectByKey<RetSharedRecord>(row.Id)!;
+        Assert.Equal("first", reloaded.FirstValue);
+        Assert.Null(reloaded.SecondRetainedValue);
+    }
+
+    private enum RetFileStores { Database }
+
+    private ISpoObjectSpaceFactory CreateFileFactory(FixedClock clock)
+    {
+        var definition = new SpoModelBuilder()
+            .UseTimeProvider(clock)
+            .AddModule<RetentionFilesModule>()
+            .UseTenantMode()
+            .UseCompanyMode()
+            .UseFileStorage<RetFileStores>(files => files.AddDatabase(RetFileStores.Database).Default(RetFileStores.Database))
+            .Define();
+        var provider = NewProvider();
+        return SpoDataLayers.Create(d => d.Default(
+            definition,
+            provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(TestRoot()));
+            }));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubjectsWithNothingLeftExcludesOwnFilesChildFilesAndExportExcludedChildFields(bool useAsync)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFileFactory(clock);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var userOpts = UserOptions(tenant, company);
+
+        Guid ownFileId, childFileId, childExcludedId, trulyEmptyId;
+        Guid childFileRowId, childExcludedRowId;
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var withOwnFile = space.CreateObject<RetFileCustomer>();
+            withOwnFile.Email = null;
+            withOwnFile.IdScan = SpoFile.FromStream(space, new MemoryStream("own-scan"u8.ToArray()), "scan.txt");
+
+            var withChildFile = space.CreateObject<RetFileCustomer>();
+            withChildFile.Email = null;
+            var fileChild = space.CreateObject<RetFileChild>();
+            fileChild.Customer = withChildFile;
+            fileChild.Attachment = SpoFile.FromStream(space, new MemoryStream("child-doc"u8.ToArray()), "doc.txt");
+
+            var withChildExcluded = space.CreateObject<RetFileCustomer>();
+            withChildExcluded.Email = null;
+            var exclChild = space.CreateObject<RetExcludedChild>();
+            exclChild.Customer = withChildExcluded;
+            exclChild.InternalTag = "CONF-1";
+
+            var empty = space.CreateObject<RetFileCustomer>();
+            empty.Email = null;
+
+            space.CommitChanges();
+            ownFileId = withOwnFile.Id;
+            childFileId = withChildFile.Id;
+            childExcludedId = withChildExcluded.Id;
+            trulyEmptyId = empty.Id;
+            childFileRowId = fileChild.Id;
+            childExcludedRowId = exclChild.Id;
+        }
+
+        using var sys = factory.CreateSystemObjectSpace("ret-check", SpoTenantScope.ForTenant(tenant));
+        var report = useAsync
+            ? await sys.PersonalData.FindExpiredAsync()
+            : sys.PersonalData.FindExpired();
+
+        Assert.DoesNotContain(report.SubjectsWithNothingLeft, s => s.SubjectKey == ownFileId.ToString("D"));
+        Assert.DoesNotContain(report.SubjectsWithNothingLeft, s => s.SubjectKey == childFileId.ToString("D"));
+        Assert.DoesNotContain(report.SubjectsWithNothingLeft, s => s.SubjectKey == childExcludedId.ToString("D"));
+        Assert.Contains(report.SubjectsWithNothingLeft, s => s.SubjectKey == trulyEmptyId.ToString("D"));
+
+        // Clear all remaining personal files and ExportExclude fields: now all four appear in SubjectsWithNothingLeft.
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            space.GetObjectByKey<RetFileCustomer>(new SpoKeyValue(ownFileId))!.IdScan = null;
+            space.GetObjectByKey<RetFileChild>(new SpoKeyValue(childFileRowId))!.Attachment = null;
+            space.GetObjectByKey<RetExcludedChild>(new SpoKeyValue(childExcludedRowId))!.InternalTag = null;
+            space.CommitChanges();
+        }
+
+        var afterClear = useAsync
+            ? await sys.PersonalData.FindExpiredAsync()
+            : sys.PersonalData.FindExpired();
+
+        Assert.Contains(afterClear.SubjectsWithNothingLeft, s => s.SubjectKey == ownFileId.ToString("D"));
+        Assert.Contains(afterClear.SubjectsWithNothingLeft, s => s.SubjectKey == childFileId.ToString("D"));
+        Assert.Contains(afterClear.SubjectsWithNothingLeft, s => s.SubjectKey == childExcludedId.ToString("D"));
+        Assert.Contains(afterClear.SubjectsWithNothingLeft, s => s.SubjectKey == trulyEmptyId.ToString("D"));
     }
 }

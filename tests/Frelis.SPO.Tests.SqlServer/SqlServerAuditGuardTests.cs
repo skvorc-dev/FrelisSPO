@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
@@ -9,6 +10,7 @@ using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Sql;
 using Frelis.SPO.Provider.SqlServer;
 using Frelis.SPO.Provider.SqlServer.Schema;
+using Frelis.SPO.Provider.SqlServer.Sql;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
@@ -48,6 +50,22 @@ public sealed class SqlServerAuditGuardTests(SqlServerFixture fixture) : Conform
             // The form the provider stores, so that a row inserted here is the one the provider finds by its key.
             command.Parameters.AddWithValue("@id", SqlServerGuids.ToStored(value));
         return await command.ExecuteNonQueryAsync();
+    }
+
+    [ConformanceFact]
+    public async Task AuditGuardCatalogChangesInvalidateTheSchemaFingerprint()
+    {
+        var (provider, model, _) = await ActivateAsync();
+        var dialect = (SqlServerDialect)((ISqlDialectProvider)provider).Dialect;
+        await using var native = await RawAsync();
+        var before = SqlServerSchemaFingerprint.Read(native, null, model.Schema, SpoSchemaMode.CheckOnly, dialect);
+        Assert.NotNull(before);
+        await using var rename = new SqlCommand("EXEC sys.sp_rename @objname, N'renamed_audit_guard', N'OBJECT'", native);
+        rename.Parameters.AddWithValue("objname", dialect.QuoteTable("trg_spo_audit_guard"));
+        await rename.ExecuteNonQueryAsync();
+        var after = SqlServerSchemaFingerprint.Read(native, null, model.Schema, SpoSchemaMode.CheckOnly, dialect);
+        Assert.NotNull(after);
+        Assert.NotEqual(before, after);
     }
 
     // The rows this suite inserted: activation writes an entry of its own (the entity's audit level, card P1.F15.7).

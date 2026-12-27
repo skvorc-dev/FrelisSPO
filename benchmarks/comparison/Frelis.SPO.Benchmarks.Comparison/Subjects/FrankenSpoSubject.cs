@@ -391,7 +391,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
         {
             case ComparisonProvider.Sqlite:
                 var sqlite = storageMode == SqliteStorageMode.TempFileNormal
-                    ? new SqliteProvider(options => options.SynchronousMode(SqliteSynchronousMode.Normal))
+                    ? new SqliteProvider(options => options.SynchronousMode = SqliteSynchronousMode.Normal)
                     : new SqliteProvider();
                 return (builder.Build(sqlite), null);
             case ComparisonProvider.PostgreSql:

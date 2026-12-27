@@ -15,8 +15,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Schema;
 /// the check lists tables, and per column its name, position, type (with modifier, the base type of a domain and the type names), collation (D-154), nullability,
 /// default, identity and generated state, and the primary key; and every index of those tables that has the name of an index of the model,
 /// by name, columns, uniqueness and condition; and every foreign key of those tables, by its columns and the table and columns it refers to,
-/// which the check compares in tenant mode (card P1.F10.4b). Other tables, other indexes, triggers and other constraints do not take part,
-/// because the check ignores them.
+/// which the check compares in tenant mode (card P1.F10.4b). It also covers the model's audit guards and their functions.
 /// </para>
 /// <para>
 /// It returns <see langword="null"/>, so the full check runs at every open, for <see cref="SpoSchemaMode.RequireCurrent"/> and
@@ -47,7 +46,13 @@ internal static class PostgreSqlSchemaFingerprint
         "COALESCE((SELECT string_agg(k.conrelid::text || '|' || k.conkey::text || '|' || k.confrelid::text || '|' || k.confkey::text, ';' " +
         "ORDER BY k.conrelid, k.conkey::text, k.confrelid, k.confkey::text) " +
         "FROM pg_constraint k JOIN pg_class kc ON kc.oid = k.conrelid " +
-        "WHERE k.contype = 'f' AND kc.relnamespace = to_regnamespace(current_schema()) AND kc.relname::text = ANY(@tables::text[])), ''), 'UTF8')), 'hex') " +
+        "WHERE k.contype = 'f' AND kc.relnamespace = to_regnamespace(current_schema()) AND kc.relname::text = ANY(@tables::text[])), '') || '#' || " +
+        "COALESCE((SELECT jsonb_agg(jsonb_build_array(audit_table.relname, g.tgname, g.tgenabled, g.tgtype, g.tgqual::text, " +
+        "g.tgnargs, g.tgattr::text, n.nspname, p.proname, p.prosrc) ORDER BY audit_table.relname, g.tgname)::text " +
+        "FROM pg_trigger g JOIN pg_class audit_table ON audit_table.oid = g.tgrelid JOIN pg_proc p ON p.oid = g.tgfoid " +
+        "JOIN pg_namespace n ON n.oid = p.pronamespace " +
+        "WHERE audit_table.relnamespace = to_regnamespace(current_schema()) AND audit_table.relname::text = ANY(@auditTables::text[]) " +
+        "AND g.tgname::text = ANY(@auditGuards::text[]) AND NOT g.tgisinternal), ''), 'UTF8')), 'hex') " +
         "FROM pg_class c " +
         "JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped " +
         "WHERE c.relnamespace = to_regnamespace(current_schema()) AND c.relkind IN ('r', 'p', 'v') AND c.relname::text = ANY(@tables::text[]) " +
@@ -68,6 +73,7 @@ internal static class PostgreSqlSchemaFingerprint
         command.CommandText = Sql;
         command.Parameters.Add(new NpgsqlParameter("tables", tables));
         command.Parameters.Add(new NpgsqlParameter("indexes", IndexNames(model)));
+        AddAuditParameters(command, model);
         using var reader = command.ExecuteReader();
         return reader.Read() ? Token(connection, reader, 0, tables.Length) : null;
     }
@@ -96,6 +102,13 @@ internal static class PostgreSqlSchemaFingerprint
     /// <summary>The distinct index names of the model: the value of the <c>@indexes</c> parameter of <see cref="Sql"/>.</summary>
     internal static string[] IndexNames(SchemaModel model) =>
         model.Tables.SelectMany(t => t.Indexes).Select(i => i.Name).Distinct(StringComparer.Ordinal).ToArray();
+
+    internal static void AddAuditParameters(NpgsqlCommand command, SchemaModel model)
+    {
+        var auditTables = model.Tables.Where(static table => table.AuditKind != AuditTableKind.None).ToArray();
+        command.Parameters.Add(new NpgsqlParameter("auditTables", auditTables.Select(static table => table.Name).ToArray()));
+        command.Parameters.Add(new NpgsqlParameter("auditGuards", auditTables.SelectMany(PostgreSqlAuditGuard.NamesOf).Distinct(StringComparer.Ordinal).ToArray()));
+    }
 
     /// <summary>Builds the token from the four columns of <see cref="Sql"/>, starting at <paramref name="offset"/>.</summary>
     internal static string? Token(NpgsqlConnection connection, NpgsqlDataReader reader, int offset, int tableCount)

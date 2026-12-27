@@ -14,7 +14,7 @@ namespace Frelis.SPO.Core.ObjectSpace;
 
 internal sealed partial class SpoObjectSpace
 {
-    private async ValueTask WriteAuditChangesAsync(
+    private async ValueTask<List<(SPOLiteObject Entity, AuditReconstructor.PendingRevert Revert)>?> WriteAuditChangesAsync(
         bool async,
         ISpoTransaction transaction,
         List<(Tracked Tracked, long? NewVersion, SpoChangeOperation Operation)> pending,
@@ -29,6 +29,7 @@ internal sealed partial class SpoObjectSpace
 
         var middleMoved = MovesMiddleReference(pending);
         var items = new List<AuditWriter.ChangeItem>(pending.Count);
+        List<(SPOLiteObject Entity, AuditReconstructor.PendingRevert Revert)>? reverts = null;
         for (var i = 0; i < pending.Count; i++)
         {
             var (tracked, newVersion, operation) = pending[i];
@@ -47,17 +48,18 @@ internal sealed partial class SpoObjectSpace
             var (relatedId, relatedKey) = ResolveAggregatedOwner(tracked.Info, tracked.Entity);
             SpoAuditKind? kindOverride = null;
             string? reasonOverride = null;
-            if (operation == SpoChangeOperation.Updated && AuditReconstructor.TryConsumePendingRevert(tracked.Info, tracked.Entity, out var revertTxId))
+            if (operation == SpoChangeOperation.Updated && AuditReconstructor.PendingRevertFor(tracked.Info, tracked.Entity) is { } revert)
             {
                 kindOverride = SpoAuditKind.Revert;
-                reasonOverride = "revert:" + revertTxId.ToString("D");
+                reasonOverride = "revert:" + revert.TransactionId.ToString("D");
+                (reverts ??= []).Add((tracked.Entity, revert));
             }
             items.Add(new AuditWriter.ChangeItem(tracked.Entity, tracked.Info, newVersion, companyId, operation, values, relatedId, relatedKey, kindOverride, reasonOverride));
         }
 
         var customEntries = AuditCustomEntries.Peek(this);
         if (items.Count == 0 && (linkItems is null || linkItems.Count == 0) && customEntries is null)
-            return;
+            return null;
 
         await AuditWriter.WriteChangesAsync(
             async,
@@ -75,9 +77,7 @@ internal sealed partial class SpoObjectSpace
             AuditCorrelationId,
             saveTransactionId).ConfigureAwait(false);
 
-        for (var i = 0; i < items.Count; i++)
-            if (items[i].KindOverride == SpoAuditKind.Revert && items[i].Entity is SPOLiteObject revertedEntity)
-                AuditReconstructor.ClearPendingRevert(revertedEntity);
+        return reverts;
     }
 
     // A company-owned change must never become a shared audit entry. For a hard-deleted row the company was remembered before the DELETE.
@@ -425,10 +425,14 @@ internal sealed partial class SpoObjectSpace
         SpoAuditKind kind,
         EntityMetadata metadata,
         string? entityKey,
-        string? reasonCode)
+        string? reasonCode,
+        Guid? companyId = null)
     {
         if (model.AuditTable is null || model.ResolveAuditLevel(metadata) < SpoAuditLevel.Security)
             return ValueTask.CompletedTask;
+
+        var effectiveCompany = companyId
+            ?? (model.CompanyMode ? (metadata.CompanyOwned ? (rowScope.SingleActiveCompany ?? context?.CurrentCompanyId) : context?.CurrentCompanyId) : null);
 
         var blockCorr = block is not null
             ? (block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider))
@@ -438,7 +442,7 @@ internal sealed partial class SpoObjectSpace
             metadata.Id.Value,
             metadata.ClrName,
             entityKey,
-            context?.CurrentCompanyId,
+            effectiveCompany,
             reasonCode,
             blockCorr);
 
@@ -455,10 +459,26 @@ internal sealed partial class SpoObjectSpace
     }
 
     /// <summary>Records a refused write of an audited class: the class and the reason code, never a value (D-92).</summary>
-    private ValueTask RecordDeniedAsync(bool async, SpoAccessDeniedException denied) =>
-        FindAuditEntityByClrName(denied.Entity) is { } entity
-            ? RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null, denied.ReasonCode)
-            : ValueTask.CompletedTask;
+    private ValueTask RecordDeniedAsync(bool async, SpoAccessDeniedException denied)
+    {
+        if (FindAuditEntityByClrName(denied.Entity) is not { } entity)
+            return ValueTask.CompletedTask;
+        Guid? rowCompany = null;
+        if (model.CompanyMode && entity.CompanyOwned)
+        {
+            foreach (var tracked in map.Values)
+            {
+                if (tracked.Info.Metadata.Id == entity.Id
+                    && (tracked.IsNew || tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges)
+                    && TryGetCompany(tracked.Entity, out var known))
+                {
+                    rowCompany = (Guid)known;
+                    break;
+                }
+            }
+        }
+        return RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null, denied.ReasonCode, rowCompany);
+    }
 
     private EntityMetadata? FindAuditEntityByClrName(string? clrName)
     {
@@ -470,15 +490,15 @@ internal sealed partial class SpoObjectSpace
         return null;
     }
 
-    private EntityMetadata? FindFirstSecurityAuditedPendingEntity()
+    private (EntityMetadata Metadata, Guid? Company)? FindFirstSecurityAuditedPendingEntity()
     {
         for (var i = 0; i < added.Count; i++)
             if (!added[i].Excluded && !added[i].PendingDelete && model.ResolveAuditLevel(added[i].Info.Metadata) >= SpoAuditLevel.Security)
-                return added[i].Info.Metadata;
+                return (added[i].Info.Metadata, TryGetCompany(added[i].Entity, out var c) ? (Guid)c : null);
         foreach (var tracked in map.Values)
             if (!tracked.IsNew && !tracked.Excluded && (tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges)
                 && model.ResolveAuditLevel(tracked.Info.Metadata) >= SpoAuditLevel.Security)
-                return tracked.Info.Metadata;
+                return (tracked.Info.Metadata, TryGetCompany(tracked.Entity, out var c) ? (Guid)c : null);
         return null;
     }
 
@@ -496,7 +516,46 @@ internal sealed partial class SpoObjectSpace
     private bool AuditsReads(EntityInfo info) =>
         remote is null && model.AuditReadTable is not null && model.ResolveAuditLevel(info.Metadata) >= SpoAuditLevel.Reads;
 
-    /// <summary>Records a level-Reads audit entry for a query/load path (D-92, cards P1.F15.8 and P1.F15.9).</summary>
+    private bool NeedsRowCompanyForReadAudit(EntityInfo info) =>
+        AuditsReads(info) && info.Table.CompanyColumn is not null && rowScope.MayReturnMultipleCompanies;
+
+    private Guid? DefaultReadCompany(EntityInfo info) =>
+        !model.CompanyMode ? null
+        : info.Table.CompanyColumn is not null ? (rowScope.SingleActiveCompany ?? context?.CurrentCompanyId)
+        : context?.CurrentCompanyId;
+
+    private Guid? KnownRowCompany(EntityInfo info, object? item)
+    {
+        if (!model.CompanyMode)
+            return null;
+        if (info.Table.CompanyColumn is null)
+            return context?.CurrentCompanyId;
+        if (rowScope.SingleActiveCompany is { } single)
+            return single;
+        if (item is not null && TryGetCompany(item, out var known))
+            return (Guid)known;
+        return null;
+    }
+
+    private void AddCompanyScopedReadAudits(
+        List<ReadAuditRecord> target,
+        EntityInfo info,
+        string filterText,
+        int rowCount,
+        IReadOnlyList<string>? keys)
+    {
+        if (model.CompanyMode && info.Table.CompanyColumn is not null && keys is null && rowScope.ActiveCompanies is { Count: > 1 } active)
+        {
+            for (var i = 0; i < active.Count; i++)
+                target.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
+                    filterText, rowCount, null, active[i], explicitCompany: true));
+            return;
+        }
+        target.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
+            filterText, rowCount, keys, DefaultReadCompany(info), explicitCompany: true));
+    }
+
+    /// <summary>Records a level-Reads audit entry for a query/load path without per-row company breakdown (aggregates, projections, raw reads).</summary>
     private ValueTask RecordReadAuditAsync(
         bool async,
         EntityInfo info,
@@ -511,6 +570,15 @@ internal sealed partial class SpoObjectSpace
             return ValueTask.CompletedTask;
 
         var filterText = FilterTextWriter.Format(accessKind, predicate);
+        if (model.CompanyMode && info.Table.CompanyColumn is not null && keys is null && rowScope.ActiveCompanies is { Count: > 1 } active)
+        {
+            var entries = new List<ReadAuditRecord>(active.Count);
+            for (var i = 0; i < active.Count; i++)
+                entries.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
+                    filterText, rowCount, null, active[i], explicitCompany: true));
+            return RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, entries, ct);
+        }
+
         return ReadAuditRecorder.RecordAsync(
             async,
             model,
@@ -525,7 +593,133 @@ internal sealed partial class SpoObjectSpace
             rowCount,
             keys,
             ct,
-            this);
+            this,
+            DefaultReadCompany(info),
+            explicitCompany: true);
+    }
+
+    private ValueTask RecordSingleRowReadAuditAsync(
+        bool async,
+        EntityInfo info,
+        string accessKind,
+        string keyText,
+        Guid? rowCompany,
+        CancellationToken ct)
+    {
+        if (!AuditsReads(info))
+            return ValueTask.CompletedTask;
+
+        var filterText = FilterTextWriter.Format(accessKind, null);
+        var company = !model.CompanyMode ? null
+            : info.Table.CompanyColumn is not null ? (rowCompany ?? rowScope.SingleActiveCompany)
+            : context?.CurrentCompanyId;
+        return ReadAuditRecorder.RecordAsync(
+            async,
+            model,
+            connection,
+            ReadAuditTransaction,
+            model.ReadAuditChannel,
+            context,
+            SystemReason,
+            info.Metadata.Id.Value,
+            info.Metadata.ClrName,
+            filterText,
+            1,
+            [keyText],
+            ct,
+            this,
+            company,
+            explicitCompany: true);
+    }
+
+    private ValueTask RecordGroupedKeyReadAuditAsync(
+        bool async,
+        EntityInfo info,
+        string accessKind,
+        Frelis.SPO.Abstractions.Query.SpoPredicate? predicate,
+        IReadOnlyList<(string? Key, Guid? Company)> rows,
+        CancellationToken ct)
+    {
+        if (rows.Count == 0 || !AuditsReads(info))
+            return ValueTask.CompletedTask;
+
+        var filterText = FilterTextWriter.Format(accessKind, predicate);
+        var limit = model.AuditOptions.ReadKeyProbeLimit;
+        var firstCompany = rows[0].Company;
+        var singleCompany = true;
+        for (var i = 1; i < rows.Count; i++)
+        {
+            if (rows[i].Company != firstCompany)
+            {
+                singleCompany = false;
+                break;
+            }
+        }
+
+        if (singleCompany)
+        {
+            var keys = new List<string>(Math.Min(rows.Count, limit));
+            for (var i = 0; i < rows.Count && keys.Count < limit; i++)
+                if (rows[i].Key is { } k)
+                    keys.Add(k);
+            return ReadAuditRecorder.RecordAsync(
+                async,
+                model,
+                connection,
+                ReadAuditTransaction,
+                model.ReadAuditChannel,
+                context,
+                SystemReason,
+                info.Metadata.Id.Value,
+                info.Metadata.ClrName,
+                filterText,
+                rows.Count,
+                keys,
+                ct,
+                this,
+                firstCompany,
+                explicitCompany: true);
+        }
+
+        var groups = new List<(Guid? Company, int Count, List<string> Keys)>();
+        var indexByCompany = new Dictionary<Guid, int>();
+        var nullIndex = -1;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var (key, company) = rows[i];
+            int idx;
+            if (company is { } comp)
+            {
+                if (!indexByCompany.TryGetValue(comp, out idx))
+                {
+                    idx = groups.Count;
+                    indexByCompany[comp] = idx;
+                    groups.Add((comp, 0, []));
+                }
+            }
+            else
+            {
+                if (nullIndex < 0)
+                {
+                    nullIndex = groups.Count;
+                    groups.Add((null, 0, []));
+                }
+                idx = nullIndex;
+            }
+            var entry = groups[idx];
+            if (key is not null && entry.Keys.Count < limit)
+                entry.Keys.Add(key);
+            groups[idx] = (entry.Company, entry.Count + 1, entry.Keys);
+        }
+
+        var records = new List<ReadAuditRecord>(groups.Count);
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var (company, count, keys) = groups[i];
+            records.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
+                filterText, count, keys, company, explicitCompany: true));
+        }
+        return RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, records, ct);
     }
 
     private ValueTask RecordEntityListReadAuditAsync<T>(
@@ -539,14 +733,41 @@ internal sealed partial class SpoObjectSpace
         if (items.Count == 0 || !AuditsReads(info))
             return ValueTask.CompletedTask;
 
-        var limit = Math.Min(items.Count, model.AuditOptions.ReadKeyProbeLimit);
-        var keys = new List<string>(limit);
-        for (var i = 0; i < limit; i++)
+        if (!NeedsRowCompanyForReadAudit(info))
         {
-            if (items[i] is { } item && AuditEntryBuilder.KeyTextOf(info, item) is { } k)
-                keys.Add(k);
+            var limit = Math.Min(items.Count, model.AuditOptions.ReadKeyProbeLimit);
+            var keys = new List<string>(limit);
+            for (var i = 0; i < limit; i++)
+            {
+                if (items[i] is { } item && AuditEntryBuilder.KeyTextOf(info, item) is { } k)
+                    keys.Add(k);
+            }
+            return ReadAuditRecorder.RecordAsync(
+                async,
+                model,
+                connection,
+                ReadAuditTransaction,
+                model.ReadAuditChannel,
+                context,
+                SystemReason,
+                info.Metadata.Id.Value,
+                info.Metadata.ClrName,
+                FilterTextWriter.Format(accessKind, predicate),
+                items.Count,
+                keys,
+                ct,
+                this,
+                DefaultReadCompany(info),
+                explicitCompany: true);
         }
-        return RecordReadAuditAsync(async, info, accessKind, predicate, items.Count, keys, ct);
+
+        var rows = new (string? Key, Guid? Company)[items.Count];
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            rows[i] = (item is null ? null : AuditEntryBuilder.KeyTextOf(info, item), KnownRowCompany(info, item));
+        }
+        return RecordGroupedKeyReadAuditAsync(async, info, accessKind, predicate, rows, ct);
     }
 
     private async ValueTask RecordRawReadAuditAsync(
@@ -573,8 +794,7 @@ internal sealed partial class SpoObjectSpace
                 continue;
             if (!recorded.Add(info.Metadata.Id.Value))
                 continue;
-            entries.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
-                filterText, rowCount, null));
+            AddCompanyScopedReadAudits(entries, info, filterText, rowCount, null);
         }
         await RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, entries, ct).ConfigureAwait(false);
     }
@@ -631,6 +851,7 @@ internal sealed partial class SpoObjectSpace
 
     internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditForObjectAsync(bool async, SPOLiteObject obj, bool includeAggregated, CancellationToken ct)
     {
+        RefuseAllTenants();
         ArgumentNullException.ThrowIfNull(obj);
         var info = model.FindEntity(obj.GetType())
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(obj.GetType().Name));
@@ -734,6 +955,7 @@ internal sealed partial class SpoObjectSpace
 
     internal async ValueTask<IReadOnlyList<SpoAuditReadEntry>> AuditReadsOfAsync<T>(bool async, SpoKeyValue key, CancellationToken ct) where T : SPOLiteObject
     {
+        RefuseAllTenants();
         var info = model.FindEntity(typeof(T))
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
         var raw = key.ValueAt(0);
@@ -745,6 +967,7 @@ internal sealed partial class SpoObjectSpace
 
     internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditDecryptAsync(bool async, IEnumerable<SpoAuditEntry> entries, CancellationToken ct)
     {
+        RefuseAllTenants();
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         return await AuditReader.DecryptAsync(
             async, model, conn, context, SystemReason, IsSystem, KeyTenant, entries, ct, this).ConfigureAwait(false);
@@ -776,6 +999,7 @@ internal sealed partial class SpoObjectSpace
 
     internal async ValueTask<SpoAuditSnapshot<T>?> AuditGetStateAtAsync<T>(bool async, T obj, DateTime atUtc, CancellationToken ct) where T : SPOLiteObject
     {
+        RefuseAllTenants();
         ArgumentNullException.ThrowIfNull(obj);
         var info = model.FindEntity(typeof(T))
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
@@ -788,6 +1012,7 @@ internal sealed partial class SpoObjectSpace
 
     internal async ValueTask AuditRevertAsync<T>(bool async, T obj, Guid transactionId, bool force, CancellationToken ct) where T : SPOLiteObject
     {
+        RefuseAllTenants();
         ArgumentNullException.ThrowIfNull(obj);
         if (!ReferenceEquals(obj.SpoOwner, this))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.NotTracked, Core.Resources.CoreMessages.ObjectSpaceNotTracked(obj.GetType().Name));
@@ -802,6 +1027,7 @@ internal sealed partial class SpoObjectSpace
     internal void AuditWritePending(string code, string? message, SPOLiteObject? about)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        RefuseAllTenants();
         AuditReader.EnsureAuditEnabled(model);
         AuditCustomEntries.ValidateCode(code);
         var entry = BuildPendingCustom(code, message, about);
@@ -811,6 +1037,7 @@ internal sealed partial class SpoObjectSpace
     internal async ValueTask AuditWriteNowAsync(bool async, string code, string? message, SPOLiteObject? about, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        RefuseAllTenants();
         AuditReader.EnsureAuditEnabled(model);
         AuditCustomEntries.ValidateCode(code);
         var entry = BuildPendingCustom(code, message, about);
@@ -825,6 +1052,7 @@ internal sealed partial class SpoObjectSpace
         string? reason = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        RefuseAllTenants();
         if (!IsSystem)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, Core.Resources.CoreMessages.AuditAccessDenied(nameof(ISpoAudit.WriteSecurityEventAsync)));
         if (!AuditEntryBuilder.IsAuthenticationEvent(kind))
@@ -840,6 +1068,7 @@ internal sealed partial class SpoObjectSpace
 
     internal void AuditStageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about)
     {
+        RefuseAllTenants();
         ArgumentNullException.ThrowIfNull(trigger);
         if (kind is not ((>= SpoAuditKind.PasswordChanged and <= SpoAuditKind.SettingsChanged) or (>= SpoAuditKind.RecoveryCodeUsed and <= SpoAuditKind.PasskeyRegistered)
             or SpoAuditKind.PasskeyRemoved or SpoAuditKind.SecondFactorReset))

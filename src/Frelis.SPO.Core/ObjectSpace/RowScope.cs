@@ -111,6 +111,15 @@ internal sealed class RowScope
     /// <summary>The company new top-level company-owned rows get (the context's current company), or null without company mode.</summary>
     public Guid? CurrentCompany => currentCompany;
 
+    /// <summary>The sorted active companies of this scope, or null without company mode / when all companies are in scope.</summary>
+    public IReadOnlyList<Guid>? ActiveCompanies => companies;
+
+    /// <summary>Whether a query on a company-owned table may return rows from more than one company.</summary>
+    public bool MayReturnMultipleCompanies => allCompanies || (companies is { Length: > 1 });
+
+    /// <summary>The sole active company when this scope is restricted to exactly one company, or null otherwise.</summary>
+    public Guid? SingleActiveCompany => !allCompanies && companies is [var only] ? only : null;
+
     /// <summary>Whether <paramref name="company"/> is one of the ObjectSpace's active companies; false without company mode.</summary>
     public bool IsActive(Guid company) => allCompanies || (companies is not null && Array.BinarySearch(companies, company) >= 0);
 
@@ -214,8 +223,12 @@ internal sealed class RowScope
     public bool FiltersReads(EntityInfo info) => seam?.For(info, SpoOperation.Read) is not null;
 
     /// <summary>Whether a query filter restricts the updates or the deletes (a soft delete is one) of <paramref name="info"/>: its keyed write statement carries a condition behind the key (card P1.F6.3c).</summary>
-    public bool RestrictsWrites(EntityInfo info) =>
-        seam is not null && (seam.For(info, SpoOperation.Update) is not null || seam.For(info, SpoOperation.Delete) is not null);
+    public bool RestrictsWrites(EntityInfo info, SpoWriteOperation? exactWrite) => exactWrite switch
+    {
+        SpoWriteOperation.Restore => seam?.For(info, SpoOperation.Update, exactWrite: exactWrite) is not null,
+        SpoWriteOperation.Purge => seam?.For(info, SpoOperation.Delete, exactWrite: exactWrite) is not null,
+        _ => seam is not null && (seam.For(info, SpoOperation.Update) is not null || seam.For(info, SpoOperation.Delete) is not null),
+    };
 
     /// <summary>
     /// The view of an entity table without the hidden tenant and company columns and the hidden keyed-hash columns of searchable protected fields (card
@@ -282,11 +295,11 @@ internal sealed class RowScope
 
     // The stored table a keyed statement is sent for: with the active companies when the table is company-owned and its key is the Id
     // alone, and with the query filter of the operation (card P1.F10.7); null operation: a system write that is not filtered.
-    internal SchemaTable KeyedTable(SchemaTable table, SpoOperation? operation = SpoOperation.Read)
+    internal SchemaTable KeyedTable(SchemaTable table, SpoOperation? operation = SpoOperation.Read, SpoWriteOperation? exactWrite = null)
     {
         // D-84, card P1.F2b.5: a hierarchy class's view is read by key from its root's table, with the class's type condition beside the rest.
         // Card P1.F2b.10: the restriction is the class's (its view's), with the classes above and below it, not its root's.
-        var restriction = operation is { } op ? seam?.For(table, op) : null;
+        var restriction = operation is { } op ? seam?.For(table, op, exactWrite: exactWrite) : null;
         // Card P1.F18.11: a keyed statement has no alias for the children's correlation; such a filter is SPO1013, never a half-scoped statement.
         if (CollectionConditions.Contains(restriction))
             throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(CollectionName(restriction) ?? "collection");
@@ -351,7 +364,7 @@ internal sealed class RowScope
     };
 
     // The restriction of the first keyed write statement of a hierarchy object, one instance per class, operation and form (card P1.F2b.13).
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(EntityInfo Info, SpoOperation Operation, bool Plain), SpoPredicate?> writeChecks = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(EntityInfo Info, SpoOperation Operation, bool Plain, SpoWriteOperation? ExactWrite), SpoPredicate?> writeChecks = new();
 
     /// <summary>
     /// The stored table of the first keyed write statement of an object of the hierarchy class <paramref name="checkedAs"/> (card P1.F2b.13):
@@ -364,15 +377,15 @@ internal sealed class RowScope
     /// When the statement writes the root table and the filters read only columns of it (or the hierarchy has one table) the filter is a plain
     /// condition; otherwise it is an <c>EXISTS</c> over the class's joined tables that selects the one row by the statement's own key.
     /// </remarks>
-    internal SchemaTable KeyedWriteTable(SchemaTable table, SpoOperation operation, EntityInfo checkedAs)
+    internal SchemaTable KeyedWriteTable(SchemaTable table, SpoOperation operation, EntityInfo checkedAs, SpoWriteOperation? exactWrite = null)
     {
-        var restriction = WriteRestriction(table, operation, checkedAs);
+        var restriction = WriteRestriction(table, operation, checkedAs, exactWrite);
         return restriction is null ? KeyedTable(table, null) : Keyed(table, operation, restriction, null);
     }
 
-    private SpoPredicate? WriteRestriction(SchemaTable table, SpoOperation operation, EntityInfo info)
+    private SpoPredicate? WriteRestriction(SchemaTable table, SpoOperation operation, EntityInfo info, SpoWriteOperation? exactWrite)
     {
-        if (seam is null || seam.ForKeyedWrite(info, operation) is not { } chain)
+        if (seam is null || seam.ForKeyedWrite(info, operation, exactWrite) is not { } chain)
             return null;
         if (CollectionConditions.Contains(chain))
             throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(CollectionName(chain) ?? "collection");
@@ -383,7 +396,7 @@ internal sealed class RowScope
         var typed = info.Table.TypeFilter is { } type ? new SpoAndPredicate(type, chain) : chain;
         var plain = storedRead.Shape is null
             || (ReferenceEquals(table, info.Levels![0].Table) && HierarchyBulk.ColumnsOf(typed).All(c => ReadLevel(storedRead, c) == 0)); // Safe: a class with a read has levels.
-        return writeChecks.GetOrAdd((info, operation, plain), static (key, state) => key.Plain
+        return writeChecks.GetOrAdd((info, operation, plain, exactWrite), static (key, state) => key.Plain
             ? state.Typed
             : new SpoKeyedExistsPredicate(state.StoredRead, state.Scope.Where(state.Info.Table, state.Typed, filtered: false)),
             (Typed: typed, StoredRead: storedRead, Scope: this, Info: info));
@@ -427,6 +440,19 @@ internal sealed class RowScope
 
     /// <summary>The query for the stored table: the scope first in its filter and in its join's, and the view's columns when it names none.</summary>
     public SpoQuery Query(SpoQuery query) => Query(query, viewColumns: true, only: null, filtered: true);
+
+    /// <summary>
+    /// Like <see cref="Query(SpoQuery)"/>, appending the hidden company column as the trailing selected column when the table is company-owned.
+    /// Used when multi-company read auditing needs each loaded row's company without running another statement.
+    /// </summary>
+    public SpoQuery QueryWithCompany(SpoQuery query)
+    {
+        var scoped = Query(query, viewColumns: true, only: null, filtered: true);
+        if (scoped.Table.CompanyColumn is not { } companyCol || scoped.Grouping is not null)
+            return scoped;
+        var cols = scoped.Columns ?? [.. scoped.Table.Columns.Select(c => c.Name)];
+        return scoped with { Columns = [.. cols, companyCol] };
+    }
 
     /// <summary>
     /// Like <see cref="Query(SpoQuery)"/> without the query filters (card P1.F10.7): for the delete guard, which needs every referrer of
@@ -804,18 +830,55 @@ internal sealed class RowScope
         return view;
     }
 
+    /// <summary>Reads the hidden company value from a raw stored row before <see cref="Row"/> strips hidden columns.</summary>
+    public static Guid? ExtractCompany(SchemaTable table, IReadOnlyList<object?>? rawRow)
+    {
+        table = table.ReadAs ?? table;
+        if (rawRow is null || table.StoredTable is not { CompanyColumn: { } companyCol } stored || rawRow.Count != stored.Columns.Count)
+            return null;
+        for (var i = 0; i < stored.Columns.Count; i++)
+            if (Is(stored.Columns[i].Name, companyCol))
+                return rawRow[i] as Guid?;
+        return null;
+    }
+
     public IReadOnlyList<object?>? ReadRow(ISpoConnection connection, SchemaTable table, SpoKeyValue key) =>
         Row(table, connection.ReadRow(KeyedTable(table), Key(table, key)));
+
+    public (IReadOnlyList<object?>? Row, Guid? Company) ReadRowWithCompany(ISpoConnection connection, SchemaTable table, SpoKeyValue key)
+    {
+        var raw = connection.ReadRow(KeyedTable(table), Key(table, key));
+        return (Row(table, raw), ExtractCompany(table, raw));
+    }
 
     public async Task<IReadOnlyList<object?>?> ReadRowAsync(ISpoConnection connection, SchemaTable table, SpoKeyValue key, CancellationToken ct) =>
         Row(table, await connection.ReadRowAsync(KeyedTable(table), Key(table, key), ct).ConfigureAwait(false));
 
+    public async Task<(IReadOnlyList<object?>? Row, Guid? Company)> ReadRowWithCompanyAsync(ISpoConnection connection, SchemaTable table, SpoKeyValue key, CancellationToken ct)
+    {
+        var raw = await connection.ReadRowAsync(KeyedTable(table), Key(table, key), ct).ConfigureAwait(false);
+        return (Row(table, raw), ExtractCompany(table, raw));
+    }
+
     public IReadOnlyList<object?>? ReadRowLocked(IRowLockConnection connection, SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait) =>
         Row(table, connection.ReadRowLocked(KeyedTable(table), Key(table, key), mode, wait));
+
+    public (IReadOnlyList<object?>? Row, Guid? Company) ReadRowLockedWithCompany(IRowLockConnection connection, SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait)
+    {
+        var raw = connection.ReadRowLocked(KeyedTable(table), Key(table, key), mode, wait);
+        return (Row(table, raw), ExtractCompany(table, raw));
+    }
 
     public async Task<IReadOnlyList<object?>?> ReadRowLockedAsync(IRowLockConnection connection, SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait,
         CancellationToken ct) =>
         Row(table, await connection.ReadRowLockedAsync(KeyedTable(table), Key(table, key), mode, wait, ct).ConfigureAwait(false));
+
+    public async Task<(IReadOnlyList<object?>? Row, Guid? Company)> ReadRowLockedWithCompanyAsync(IRowLockConnection connection, SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait,
+        CancellationToken ct)
+    {
+        var raw = await connection.ReadRowLockedAsync(KeyedTable(table), Key(table, key), mode, wait, ct).ConfigureAwait(false);
+        return (Row(table, raw), ExtractCompany(table, raw));
+    }
 
     /// <summary>
     /// Locks the row of an own table of a hierarchy class by its key (card P1.F2b.10), after the read of the class locked the root row: the
@@ -843,24 +906,24 @@ internal sealed class RowScope
     /// <param name="checkedAs">For the first statement of the write of a hierarchy object (card P1.F2b.13), its class: the statement carries the
     /// filters of that class and its ancestors; <paramref name="operation"/> then names the operation. Null for any other statement.</param>
     public int Update(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, IReadOnlyList<SpoColumnValue> changes,
-        string? versionColumn, long? expectedVersion, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null) =>
-        connection.Update(transaction, KeyedFor(table, operation, checkedAs), Key(table, key), changes, versionColumn, expectedVersion);
+        string? versionColumn, long? expectedVersion, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null, SpoWriteOperation? exactWrite = null) =>
+        connection.Update(transaction, KeyedFor(table, operation, checkedAs, exactWrite), Key(table, key), changes, versionColumn, expectedVersion);
 
     public Task<int> UpdateAsync(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, IReadOnlyList<SpoColumnValue> changes,
-        string? versionColumn, long? expectedVersion, CancellationToken ct, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null) =>
-        connection.UpdateAsync(transaction, KeyedFor(table, operation, checkedAs), Key(table, key), changes, versionColumn, expectedVersion, ct);
+        string? versionColumn, long? expectedVersion, CancellationToken ct, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null, SpoWriteOperation? exactWrite = null) =>
+        connection.UpdateAsync(transaction, KeyedFor(table, operation, checkedAs, exactWrite), Key(table, key), changes, versionColumn, expectedVersion, ct);
 
     public int Delete(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, string? versionColumn = null, long? expectedVersion = null,
-        Guid? company = null, EntityInfo? checkedAs = null, bool scopeOnly = false) =>
-        connection.Delete(transaction, scopeOnly ? KeyedTable(table, null) : KeyedFor(table, SpoOperation.Delete, checkedAs), Key(table, key, company), versionColumn, expectedVersion);
+        Guid? company = null, EntityInfo? checkedAs = null, bool scopeOnly = false, SpoWriteOperation? exactWrite = null) =>
+        connection.Delete(transaction, scopeOnly ? KeyedTable(table, null) : KeyedFor(table, SpoOperation.Delete, checkedAs, exactWrite), Key(table, key, company), versionColumn, expectedVersion);
 
     public Task<int> DeleteAsync(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, string? versionColumn, long? expectedVersion,
-        CancellationToken ct, Guid? company = null, EntityInfo? checkedAs = null, bool scopeOnly = false) =>
-        connection.DeleteAsync(transaction, scopeOnly ? KeyedTable(table, null) : KeyedFor(table, SpoOperation.Delete, checkedAs), Key(table, key, company), versionColumn, expectedVersion, ct);
+        CancellationToken ct, Guid? company = null, EntityInfo? checkedAs = null, bool scopeOnly = false, SpoWriteOperation? exactWrite = null) =>
+        connection.DeleteAsync(transaction, scopeOnly ? KeyedTable(table, null) : KeyedFor(table, SpoOperation.Delete, checkedAs, exactWrite), Key(table, key, company), versionColumn, expectedVersion, ct);
 
     // A statement of a hierarchy object that is not its first carries the scope alone (card P1.F2b.13); without a class the table's own answer.
-    private SchemaTable KeyedFor(SchemaTable table, SpoOperation? operation, EntityInfo? checkedAs) =>
-        checkedAs is null ? KeyedTable(table, operation) : operation is { } op ? KeyedWriteTable(table, op, checkedAs) : KeyedTable(table, null);
+    private SchemaTable KeyedFor(SchemaTable table, SpoOperation? operation, EntityInfo? checkedAs, SpoWriteOperation? exactWrite) =>
+        checkedAs is null ? KeyedTable(table, operation, exactWrite) : operation is { } op ? KeyedWriteTable(table, op, checkedAs, exactWrite) : KeyedTable(table, null);
 
     /// <summary>
     /// The counter request of a sequential number for the stored tables (D-87): the tenant goes with it, so the counter row is the

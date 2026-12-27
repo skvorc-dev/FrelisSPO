@@ -56,6 +56,7 @@ internal sealed partial class SpoObjectSpace
                 (owners ??= []).Add(tracked);
         if (owners is null)
             return;
+        var unmarked = WatchesHiddenReferences ? new List<Tracked>() : null;
         while (owners.Count > 0)
         {
             var marked = new List<(Tracked Owner, Tracked Owned)>();
@@ -64,7 +65,7 @@ internal sealed partial class SpoObjectSpace
                 var list = sameKind.ToList();
                 foreach (var association in sameKind.Key.Info.Metadata.Associations)
                     if (association.IsAggregated && model.FindEntity(association.TargetClrType) is { IsReadable: true } target) // an abstract root reads its rows as their classes (D-84)
-                        await CascadeAsync(async, sameKind.Key.Info, association, KeyedLoad.RowType(target), sameKind.Key.Kind, list, marked, ct);
+                        await CascadeAsync(async, sameKind.Key.Info, association, KeyedLoad.RowType(target), sameKind.Key.Kind, list, marked, unmarked, ct);
                 foreach (var owner in list)
                 {
                     var own = (cascaded ??= []).TryGetValue(owner, out var earlier) ? earlier.Marked : [];
@@ -75,11 +76,17 @@ internal sealed partial class SpoObjectSpace
             // What was just marked owns objects too.
             owners = marked.Select(static m => m.Owned).Where(IsCascadeDue).ToList();
         }
+        if (unmarked is { Count: > 0 })
+        {
+            List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
+            ResolveReferencesToUnmarked(unmarked, ref restored);
+            RaisePropertiesChanged(restored);
+        }
         RaiseStateChanges();
     }
 
     private async ValueTask CascadeAsync(
-        bool async, EntityInfo info, AssociationMetadata association, EntityInfo target, Cascade kind, List<Tracked> owners, List<(Tracked Owner, Tracked Owned)> marked, CancellationToken ct)
+        bool async, EntityInfo info, AssociationMetadata association, EntityInfo target, Cascade kind, List<Tracked> owners, List<(Tracked Owner, Tracked Owned)> marked, List<Tracked>? unmarked, CancellationToken ct)
     {
         List<(Tracked Owner, Tracked Owned)> pairs;
         if (association.Kind == AssociationKind.Reference)
@@ -127,7 +134,10 @@ internal sealed partial class SpoObjectSpace
                             : owner.Entity.SystemDeletedAt is { } ownerTime && owned.Entity.SystemDeletedAt is { } ownedTime && SameInstant(ownerTime, ownedTime)))
                         continue;
                     if (owned.PendingDelete)
+                    {
                         Note(SpoObjectsChangeKind.Undeleted, owned.Entity);
+                        unmarked?.Add(owned);
+                    }
                     (owned.PendingDelete, owned.Purge, owned.PendingRestore) = (false, false, true);
                     AddCandidate(owned);
                     JoinCollections(owned);

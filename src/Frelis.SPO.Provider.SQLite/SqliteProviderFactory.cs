@@ -31,6 +31,6 @@ public sealed class SqliteProviderFactory : ISpoProviderFactory
         SpoProviderSettingsCheck.OnlyKnownKeys(settings, ProviderKey, SpoProviderSettings.ConnectionStringKey, PoolConnectionsKey);
         SpoProviderSettingsCheck.RequireConnectionString(settings, ProviderKey);
         var pooling = SpoProviderSettingsCheck.Boolean(settings, ProviderKey, PoolConnectionsKey, fallback: true);
-        return new SqliteProvider(o => o.PoolConnections(pooling));
+        return new SqliteProvider(o => o.PoolConnections = pooling);
     }
 }

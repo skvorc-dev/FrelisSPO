@@ -1,4 +1,8 @@
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
@@ -112,35 +116,109 @@ internal sealed partial class SpoObjectSpace
             CheckReadGranted(joined);
     }
 
+    private sealed record ProjectedCompany(int Side, int Ordinal)
+    {
+        public Dictionary<Guid, int> Counts { get; } = [];
+    }
+
+    private sealed class ProjectionCompanies(int valueCount, List<ProjectedCompany> columns)
+    {
+        public IReadOnlyDictionary<Guid, int>? CountsFor(int side) => columns.Find(column => column.Side == side)?.Counts;
+
+        public IReadOnlyList<object?> Read(IReadOnlyList<object?> row)
+        {
+            var values = new object?[valueCount];
+            var source = 0;
+            var output = 0;
+            foreach (var column in columns)
+            {
+                while (source < column.Ordinal)
+                    values[output++] = row[source++];
+                if (row[source++] is Guid company)
+                    column.Counts[company] = column.Counts.GetValueOrDefault(company) + 1;
+            }
+            while (output < values.Length)
+                values[output++] = row[source++];
+            return values;
+        }
+    }
+
+    // Company values are appended to each audited side's own result segment and removed before shaping the caller's result.
+    private ProjectionCompanies? AddProjectionCompanies(EntityInfo info, Projection? projection, ref SpoQuery scoped)
+    {
+        if (scoped.Distinct || scoped.Grouping is not null
+            || (!NeedsRowCompanyForReadAudit(info) && projection?.JoinedEntities.Any(NeedsRowCompanyForReadAudit) != true))
+            return null;
+
+        var columns = new List<ProjectedCompany>();
+        var ordinal = 0;
+        var visible = 0;
+        scoped = AppendCompany(scoped, info, 0);
+        if (scoped.Join is { } first)
+        {
+            var types = projection?.JoinedEntities;
+            scoped = scoped with { Join = first with { Inner = AppendCompany(first.Inner, TypeAt(0), 1) } };
+            if (scoped.MoreJoins is { Count: > 0 } more)
+                scoped = scoped with { MoreJoins = [.. more.Select((join, i) => join with { Inner = AppendCompany(join.Inner, TypeAt(i + 1), i + 2) })] };
+
+            EntityInfo? TypeAt(int index) => types is not null && index < types.Count ? types[index] : null;
+        }
+        if (columns.Count == 0)
+            return null;
+        scoped = scoped with { Render = null };
+        return new ProjectionCompanies(visible, columns);
+
+        SpoQuery AppendCompany(SpoQuery side, EntityInfo? type, int position)
+        {
+            var count = side.Columns?.Count ?? side.Table.Columns.Count;
+            visible += count;
+            ordinal += count;
+            if (type is null || !NeedsRowCompanyForReadAudit(type) || side.Table.CompanyColumn is not { } company)
+                return side;
+            columns.Add(new ProjectedCompany(position, ordinal++));
+            var selected = side.Columns ?? [.. side.Table.Columns.Select(static column => column.Name)];
+            return side with { Columns = [.. selected, company] };
+        }
+    }
+
     // A projection may expose several audited classes in one physical read. If one record fails, later class records also remain owed.
-    private ValueTask RecordProjectionReadAuditAsync(bool async, EntityInfo info, Frelis.SPO.Core.Query.Projection? projection,
-        Abstractions.Query.SpoQuery query, string accessKind, int rowCount, IReadOnlyList<string>? keys, CancellationToken ct)
+    private ValueTask RecordProjectionReadAuditAsync(bool async, EntityInfo info, Projection? projection,
+        SpoQuery query, string accessKind, int rowCount, IReadOnlyList<string>? keys, CancellationToken ct, ProjectionCompanies? companies = null)
     {
         if (model.AuditReadTable is null)
             return ValueTask.CompletedTask;
-        if (projection is not { JoinedEntities.Count: > 0 })
+        if (companies is null && projection is not { JoinedEntities.Count: > 0 })
             return RecordReadAuditAsync(async, info, accessKind, query.Where, rowCount, keys, ct);
-        var entries = PrepareProjectionReadAudits(info, projection, query, accessKind, rowCount, keys);
+        var entries = PrepareProjectionReadAudits(info, projection, query, accessKind, rowCount, keys, companies);
         return RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, entries, ct);
     }
 
-    private List<Core.Audit.ReadAuditRecord> PrepareProjectionReadAudits(EntityInfo info, Frelis.SPO.Core.Query.Projection? projection,
-        Abstractions.Query.SpoQuery query, string accessKind, int rowCount, IReadOnlyList<string>? keys)
+    private List<ReadAuditRecord> PrepareProjectionReadAudits(EntityInfo info, Projection? projection, SpoQuery query,
+        string accessKind, int rowCount, IReadOnlyList<string>? keys, ProjectionCompanies? companies = null)
     {
-        var entries = new List<Core.Audit.ReadAuditRecord>();
-        if (AuditsReads(info))
-            entries.Add(Core.Audit.ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
-                Core.Audit.FilterTextWriter.Format(accessKind, query.Where), rowCount, keys));
-        if (projection is not { JoinedEntities.Count: > 0 })
-            return entries;
-        var joins = Frelis.SPO.Core.Sql.SqlRenderer.Joins(query).ToList();
-        for (var i = 0; i < projection.JoinedEntities.Count && i < joins.Count; i++)
+        var entries = new List<ReadAuditRecord>();
+        AddSide(info, query.Where, keys, 0);
+        if (projection is { JoinedEntities.Count: > 0 })
         {
-            var joined = projection.JoinedEntities[i];
-            if (AuditsReads(joined))
-                entries.Add(Core.Audit.ReadAuditRecorder.Prepare(model, context, SystemReason, joined.Metadata.Id.Value, joined.Metadata.ClrName,
-                    Core.Audit.FilterTextWriter.Format(accessKind, joins[i].Inner.Where), rowCount, null));
+            var joins = SqlRenderer.Joins(query).ToList();
+            for (var i = 0; i < projection.JoinedEntities.Count && i < joins.Count; i++)
+                AddSide(projection.JoinedEntities[i], joins[i].Inner.Where, null, i + 1);
         }
         return entries;
+
+        void AddSide(EntityInfo type, SpoPredicate? predicate, IReadOnlyList<string>? sideKeys, int side)
+        {
+            if (!AuditsReads(type))
+                return;
+            var filterText = FilterTextWriter.Format(accessKind, predicate);
+            if (rowCount == 0 || companies?.CountsFor(side) is not { } counts)
+            {
+                AddCompanyScopedReadAudits(entries, type, filterText, rowCount, sideKeys);
+                return;
+            }
+            foreach (var (company, count) in counts)
+                entries.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, type.Metadata.Id.Value, type.Metadata.ClrName,
+                    filterText, count, null, company, explicitCompany: true));
+        }
     }
 }

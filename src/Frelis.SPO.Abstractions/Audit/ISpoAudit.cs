@@ -98,7 +98,7 @@ public interface ISpoAudit
     /// <param name="code">Stable event code: 1–128 ASCII letters, digits, dots (<c>.</c>), or hyphens (<c>-</c>).</param>
     /// <param name="message">Optional readable message (control characters removed, capped to fit the reason column; must not contain personal data).</param>
     /// <param name="about">Optional tracked entity this event is about (recorded by entity id and key).</param>
-    void Write(string code, string? message = null, SPOLiteObject? about = null);
+    void Stage(string code, string? message = null, SPOLiteObject? about = null);
 
     /// <summary>
     /// Writes a custom application audit entry (<see cref="SpoAuditKind.Custom"/>) immediately in its own short transaction
@@ -108,7 +108,7 @@ public interface ISpoAudit
     void WriteNow(string code, string? message = null, SPOLiteObject? about = null);
 
     /// <summary>Async twin of <see cref="WriteNow"/>.</summary>
-    Task WriteAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default);
+    Task WriteNowAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default);
 
     /// <summary>Writes one authentication or user-administration audit event using a system ObjectSpace.</summary>
     /// <param name="kind">A built-in authentication or user-administration event.</param>

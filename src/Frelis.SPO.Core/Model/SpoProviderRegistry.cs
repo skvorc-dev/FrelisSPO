@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Resources;
 
@@ -18,6 +19,7 @@ public static class SpoProviderRegistry
     /// <param name="factory">The factory.</param>
     /// <exception cref="SpoModelException">Another factory type is already registered under the key (SPO1134).</exception>
     /// <remarks>The same key with a factory of the same type again is ignored: the first registration stays.</remarks>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Register(ISpoProviderFactory factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
@@ -37,6 +39,7 @@ public static class SpoProviderRegistry
     }
 
     /// <summary>The registered keys, sorted.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static IReadOnlyList<string> Keys
     {
         get

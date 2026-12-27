@@ -93,14 +93,14 @@ public abstract class CompanySwitchTests(ProviderFixture fixture) : ConformanceT
     // Orders and branches company-owned, customers and tags shared: an owned class that refers to one the next release marks.
     private static SpoModelBuilder OrdersOwned() => new SpoModelBuilder().AddModule<CompanyOrdersOwnedModule>().UseCompanyMode();
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
     {
-        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrating(SpoModelBuilder builder, params SpoMigrationRegistration[] migrations) =>

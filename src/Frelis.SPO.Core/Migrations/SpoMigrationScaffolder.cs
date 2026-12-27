@@ -19,11 +19,11 @@ namespace Frelis.SPO.Core.Migrations;
 /// rename, and nothing is guessed. Covered: a new class, a removed class, a new and a removed property, a rename, a longer or removed
 /// length, a property that starts to accept null (not on SQLite, SPO1141), and new, removed or changed indexes, also of many-to-many
 /// link tables. A change it cannot express without losing data, such as a type change, is reported in
-/// <see cref="SpoScaffoldResult.Refused"/>, never scaffolded.
+/// <see cref="SpoMigrationScaffoldResult.Refused"/>, never scaffolded.
 /// </para>
 /// <para>
 /// It runs nothing and opens no connection: comparing with a live database is step F2c-2. The previous snapshot is the text of
-/// <see cref="SpoModel.ExportSchemaSnapshot"/>, or of <see cref="SpoScaffoldResult.Snapshot"/>, as committed with the last migration.
+/// <see cref="SpoModel.ExportSchemaSnapshot"/>, or of <see cref="SpoMigrationScaffoldResult.Snapshot"/>, as committed with the last migration.
 /// </para>
 /// </remarks>
 public static class SpoMigrationScaffolder
@@ -36,7 +36,7 @@ public static class SpoMigrationScaffolder
     /// <returns>The steps, the C# class, the script and the new snapshot; or what was refused.</returns>
     /// <exception cref="ArgumentException">An option is invalid, or the provider cannot write a migration script.</exception>
     /// <exception cref="SpoModelException">The previous snapshot cannot be read (SPO1143), or the model does not bind to the provider.</exception>
-    public static SpoScaffoldResult Scaffold(SpoModelDefinition definition, ISpoProvider provider, string? previousSnapshot, SpoScaffoldOptions options)
+    public static SpoMigrationScaffoldResult Scaffold(SpoModelDefinition definition, ISpoProvider provider, string? previousSnapshot, SpoMigrationScaffoldOptions options)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(provider);
@@ -89,20 +89,20 @@ public static class SpoMigrationScaffolder
                 }
             }
         if (refused.Count > 0)
-            return new SpoScaffoldResult(options.TypeName, [], refused, string.Empty, string.Empty, string.Empty);
+            return new SpoMigrationScaffoldResult(options.TypeName, [], refused, string.Empty, string.Empty, string.Empty);
         if (operations.Count == 0)
-            return new SpoScaffoldResult(options.TypeName, [], [], string.Empty, string.Empty, string.Empty);
+            return new SpoMigrationScaffoldResult(options.TypeName, [], [], string.Empty, string.Empty, string.Empty);
 
         var code = MigrationCodeWriter.Write(operations, options);
         var script = Script(scripts.RenderScript(operations, prefix), options, provider.Name, operations.Any(static o => o.LosesData));
         var snapshot = Encoding.UTF8.GetString(StreamSnapshotCodec.Write(next));
-        return new SpoScaffoldResult(options.TypeName, operations, [], code, script, snapshot);
+        return new SpoMigrationScaffoldResult(options.TypeName, operations, [], code, script, snapshot);
     }
 
     internal static SpoScaffoldRefusal Refusal(SpoScaffoldRefusalKind kind, string entity, string? property, string table, string? column, string provider) =>
         new(kind, entity, property, table, column, CoreMessages.ScaffoldChangeRefused(property is null ? entity : entity + "." + property, kind.ToString(), provider));
 
-    private static string Script(IReadOnlyList<string> lines, SpoScaffoldOptions options, string provider, bool losesData)
+    private static string Script(IReadOnlyList<string> lines, SpoMigrationScaffoldOptions options, string provider, bool losesData)
     {
         var text = new StringBuilder();
         text.Append("-- FrankenSPO migration script: stream '").Append(options.Stream).Append("', version ").Append(options.Version)
@@ -172,6 +172,26 @@ public static class SpoMigrationScaffolder
                 Name(link.SecondColumn);
                 if (!ids.Contains(link.First) || !ids.Contains(link.Second))
                     throw new InvalidDataException("A link refers to no entity.");
+            }
+            var viewNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var view in snapshot.Views)
+            {
+                TableName(view.Name);
+                if (!ids.Add(view.Id) || !viewNames.Add(view.Name))
+                    throw new InvalidDataException("A view ID or name is in the snapshot twice.");
+                if (view.Columns.Count == 0)
+                    throw new InvalidDataException("A view has no columns.");
+                var columns = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var column in view.Columns)
+                {
+                    Name(column.Name);
+                    if (!columns.Add(column.Name) || !Enum.TryParse<SpoStorageType>(column.StorageType, out var type) || !Enum.IsDefined(type))
+                        throw new InvalidDataException("A view column is invalid.");
+                }
+                foreach (var source in view.SourceTables)
+                    TableName(source);
+                foreach (var dependency in view.DependsOn)
+                    TableName(dependency);
             }
             return snapshot;
         }

@@ -178,6 +178,74 @@ public abstract class SoftDeletedTargetTests(ProviderFixture fixture) : Conforma
         Assert.False(space.IsModified);
     }
 
+    [ConformanceTheory]
+    [InlineData("rollback")]
+    [InlineData("discard")]
+    [InlineData("restore")]
+    public void AChildReferenceRecoversWhenTheParentClearsTheDeleteMark(string action)
+    {
+        var (model, seed) = Seeded();
+        if (action == "restore")
+            Delete<SdAuthor>(model, seed.Author);
+        using var root = Open(model);
+        var author = root.Query<SdAuthor>().IncludeDeleted().Single(a => a.Id == seed.Author);
+        root.Delete(author);
+        using var child = root.CreateNestedObjectSpace();
+        var doc = child.GetObjectByKey<SdDoc>(seed.Doc)!;
+        Assert.Null(doc.Author);
+
+        switch (action)
+        {
+            case "rollback":
+                root.Rollback();
+                break;
+            case "discard":
+                root.Discard(author);
+                break;
+            default:
+                root.Restore(author);
+                break;
+        }
+
+        Assert.Equal(seed.Author, doc.Author?.Id);
+        Assert.NotSame(author, doc.Author);
+        Assert.False(child.IsModified);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReloadNotificationSeesTheRecoveredReference(bool nested)
+    {
+        var (model, seed) = Seeded();
+        using var root = Open(model);
+        _ = root.GetObjectByKey<SdAuthor>(seed.Author);
+        using var child = nested ? root.CreateNestedObjectSpace() : null;
+        var space = child ?? root;
+        var author = space.GetObjectByKey<SdAuthor>(seed.Author)!;
+        space.Delete(author);
+        var doc = space.GetObjectByKey<SdDoc>(seed.Doc)!;
+        Assert.Null(doc.Author);
+
+        SdAuthor? atReloaded = null;
+        SdAuthor? atPropertyChanged = null;
+        space.ObjectReloaded += (_, _) =>
+        {
+            _ = space.IsModified;
+            atReloaded = doc.Author;
+        };
+        author.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == string.Empty)
+                atPropertyChanged = doc.Author;
+        };
+        space.ReloadObject(author);
+
+        Assert.Same(author, atReloaded);
+        Assert.Same(author, atPropertyChanged);
+        Assert.Same(author, doc.Author);
+    }
+
     [ConformanceFact]
     public void AChildDoesNotGetAnObjectTheParentMarkedForDelete()
     {

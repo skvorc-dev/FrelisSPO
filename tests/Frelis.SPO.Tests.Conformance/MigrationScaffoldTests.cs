@@ -44,14 +44,14 @@ public abstract class MigrationScaffoldTests(ProviderFixture fixture) : Conforma
 
     private bool IsSqlite => NewProvider().Name == "SQLite";
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version) =>
-        SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version) =>
+        SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     // Release 1 installed by its own scaffolded migration, so the history has it as version 1.
-    private SpoScaffoldResult Install(SpoModelBuilder before)
+    private SpoMigrationScaffoldResult Install(SpoModelBuilder before)
     {
         var first = Scaffold(before, null, 1);
         Assert.Empty(first.Refused);

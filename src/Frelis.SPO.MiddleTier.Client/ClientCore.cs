@@ -14,7 +14,7 @@ internal sealed class ClientCore : IDisposable
         Model = definition.BindRemote();
         Clock = clock ?? TimeProvider.System;
         Transport = transport ?? new HttpTransport(options, SpoModelFingerprint.Of(definition));
-        var availability = options.Availability ?? new SpoAvailabilityOptions();
+        var availability = options.Availability;
         // The monitor belongs to the client, not to the scoped factory: every scope shares what one server's state is. Its options are copied, with the
         // client's clock where the application gave none, so a test clock reaches the retries.
         Monitor = new SpoAvailabilityMonitor(PingAsync, new SpoAvailabilityOptions

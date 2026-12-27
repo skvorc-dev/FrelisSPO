@@ -67,7 +67,7 @@ internal sealed partial class SpoObjectSpace
         var outer = droppedForMark;
         droppedForMark = null;
         List<object?> rows;
-        HashSet<Tracked>? dropped;
+        HashSet<MapKey>? dropped;
         try
         {
             rows = await ReadTargetsAsync(async, target, keys, ct, group,
@@ -106,7 +106,7 @@ internal sealed partial class SpoObjectSpace
                 match = tracked.Entity;
             association.SetValue(owner, match);
             if (match is null && dropped is not null && readOnlyRows is null && storedKey(owner) is { } hidden
-                && map.TryGetValue((target.Identity, new SpoKeyValue(hidden)), out var marked) && dropped.Contains(marked))
+                && dropped.Contains((target.Identity, new SpoKeyValue(hidden))))
                 NoteHiddenByMark((SPOLiteObject)owner, association);
         }
         return [.. found.Values];

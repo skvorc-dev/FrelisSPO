@@ -937,19 +937,32 @@ public sealed class ClientCommitOutcomeTests
         var (host, handler, provider, factory) = await StartAsync();
         await using var _ = host;
         await using var __ = provider;
-        await using var space = await factory.CreateObjectSpaceAsync(new SpoMiddleTierObjectSpaceOptions { ObjectSpace = new SpoObjectSpaceOptions { Timeout = TimeSpan.FromMilliseconds(300) } });
+        var timeout = TimeSpan.FromSeconds(2);
+        await using var space = await factory.CreateObjectSpaceAsync(new SpoMiddleTierObjectSpaceOptions { ObjectSpace = new SpoObjectSpaceOptions { Timeout = timeout } });
+        var clock = new DeadlineClock();
+        ((SpoObjectSpace)space).CallTimeoutClock = clock;
         var order = space.CreateObject<ClOrder>();
         order.Name = "timed out";
-        // The first request waits past the ObjectSpace's per-call timeout before it reaches the server.
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ids = FailFirstCommit(handler, async (_, cancellationToken) =>
         {
-            // The delay waits on the request's token: the client gives up after its timeout, the token is cancelled, and the test ends with it
-            // instead of waiting out the whole delay.
-            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            entered.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
             return null;
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.CommitChangesAsync());
+        var commit = space.CommitChangesAsync();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            clock.Advance(timeout);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commit.WaitAsync(TimeSpan.FromSeconds(15)));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
         await AssertTheNextCommitHasAFreshIdAndSaves(space, order, ids);
     }
 

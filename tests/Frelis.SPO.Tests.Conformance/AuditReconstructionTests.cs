@@ -209,6 +209,41 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
         Assert.Contains(update1Tx.ToString("D"), afterRevert[0].Reason!, StringComparison.Ordinal);
     }
 
+    [ConformanceFact]
+    public async Task ARetryAfterATransactionRollbackStillRecordsTheRevert()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        var definition = new SpoModelBuilder().AddModule<AuditReconTestModule>()
+            .UseTimeProvider(clock).UseAudit(SpoAuditLevel.Values, a => a.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+        using var space = factory.CreateSystemObjectSpace("revert");
+        var order = space.CreateObject<AuditReconOrder>();
+        order.Quantity = 1;
+        await space.CommitChangesAsync();
+        clock.Advance(TimeSpan.FromSeconds(5));
+        order.Quantity = 2;
+        await space.CommitChangesAsync();
+        var source = Assert.Single(await space.Audit.ForObjectAsync(order), entry => entry.Kind == SpoAuditKind.Update);
+
+        await space.Audit.RevertAsync(order, source.TransactionId);
+        clock.Advance(TimeSpan.FromSeconds(5));
+        await Assert.ThrowsAsync<IOException>(() => space.ExecuteInTransactionAsync(async _ =>
+        {
+            await space.CommitChangesAsync();
+            throw new IOException("rollback after the audit write");
+        }));
+        Assert.Equal(1, order.Quantity);
+        Assert.DoesNotContain(await space.Audit.ForObjectAsync(order), entry => entry.Kind == SpoAuditKind.Revert);
+
+        clock.Advance(TimeSpan.FromSeconds(5));
+        await space.CommitChangesAsync();
+
+        var entry = Assert.Single(await space.Audit.ForObjectAsync(order), entry => entry.Kind == SpoAuditKind.Revert);
+        Assert.Contains(source.TransactionId.ToString("D"), entry.Reason!, StringComparison.Ordinal);
+    }
+
     // A revert that was never saved marks nothing: a later save of the same object is an ordinary update.
     [ConformanceTheory]
     [InlineData("rollback")]

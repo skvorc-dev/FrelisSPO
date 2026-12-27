@@ -4,7 +4,7 @@ namespace Frelis.SPO.Tooling;
 /// <param name="name">The column name, or null for an expression.</param>
 /// <param name="isDescending">Whether the column sorts in descending order.</param>
 /// <param name="isIncluded">Whether the column is included without participating in the key.</param>
-public sealed class CatalogIndexColumn(
+public sealed class SpoCatalogIndexColumn(
     string? name,
     bool isDescending,
     bool isIncluded)

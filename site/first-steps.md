@@ -1,7 +1,6 @@
 # First steps
 
-A small, complete program: two classes, one factory, and the everyday calls of an ObjectSpace. It runs on SQLite with no
-setup. PostgreSQL uses another provider configuration. For SQL Server, also declare a supported `[SpoPrecision]` on both decimal properties, for example `[SpoPrecision(19, 2)]`, and use the database settings in the [SQL Server guide](sql-server.md).
+A small, complete program: two classes, one factory, and the everyday calls of an ObjectSpace. It runs on SQLite and creates a local database file on first use. PostgreSQL uses another provider configuration. For SQL Server, also declare a supported `[SpoPrecision]` on both decimal properties, for example `[SpoPrecision(19, 2)]`, and use the database settings in the [SQL Server guide](sql-server.md).
 
 > **In development.** There is no NuGet package yet: reference the projects from a clone of the
 > [repository](https://github.com/skvorc-dev/FrelisSPO) (`src/Frelis.SPO.Core`, `src/Frelis.SPO.Provider.SQLite`, and
@@ -101,7 +100,7 @@ var definition = new SpoModelBuilder().AddModule<ShopModule>().Define();
 await using var factory = SpoDataLayers.Create(d => d.Default(definition, o => o.UseSqlite("Data Source=shop.db")));
 ```
 
-Create it once at startup and keep it. The tables are created on first use ([Migrations](migrations.md) covers a real schema
+Create the factory once at startup and dispose it when the application stops. With the default schema mode, the tables are created on first use ([Migrations](migrations.md) covers a real schema
 lifecycle, [Data layers](data-layers.md) several databases).
 
 ## 3. Create and save
@@ -130,7 +129,7 @@ using (var space = factory.CreateObjectSpace())
 {
     var ada = space.GetObjectByKey<Customer>(adaId)!;
     ada.Credit += 100m;
-    space.CommitChanges();   // writes only the changed column
+    space.CommitChanges();   // saves Credit and updates the row version and modification stamps
 }
 ```
 

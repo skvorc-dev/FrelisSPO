@@ -33,7 +33,7 @@ internal static partial class SqlServerMigrationRunner
 
         var milliseconds = ((int)SqlServerMigrationExecutor.DefaultLockTimeout.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
         return SchemaScriptBuilder.Build(history, before, sql, Adopt, Install,
-            dialect.RenderHistoryTable(history.Table), Render, Wrap, cancellationToken);
+            dialect.RenderHistoryTable(history.Table), Render, Wrap, cancellationToken, RepairAuditGuards);
 
         IReadOnlyList<SchemaHistoryRecord> Adopt()
         {
@@ -102,6 +102,14 @@ internal static partial class SqlServerMigrationRunner
                 SqlServerTenantSwitch.CheckNoRows(statements.Add, query, "A key or index still uses this column.");
                 return renderer.Render(operation);
             }
+        }
+
+        void RepairAuditGuards(List<string> body)
+        {
+            var present = model.Tables.Where(table => existing.Contains(table.Name)).ToArray();
+            var invalid = SqlServerAuditGuard.FindInvalidAsync(connection, transaction, dialect, present, async: false, cancellationToken).GetAwaiter().GetResult();
+            foreach (var table in invalid)
+                body.AddRange(SqlServerAuditGuard.RepairStatements(dialect, table));
         }
 
         void Wrap(List<string> statements, List<string> body, IReadOnlyList<SchemaHistoryMigration> pending)

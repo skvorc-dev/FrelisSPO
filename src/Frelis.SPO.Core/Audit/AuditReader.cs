@@ -31,20 +31,11 @@ internal static class AuditReader
         string operationName,
         CancellationToken cancellationToken)
     {
-        if (isSystem)
-            return;
-        if (model.AuditAccess is { } access && context is not null)
-        {
-            var allowed = async
-                ? await access.IsAllowedAsync(context, permission, cancellationToken).ConfigureAwait(false)
-                : access.IsAllowedAsync(context, permission, cancellationToken).GetAwaiter().GetResult();
-            if (allowed)
-                return;
-        }
-        throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied(operationName));
+        if (!await HasPermissionAsync(async, model, context, isSystem, permission, cancellationToken).ConfigureAwait(false))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditAccessDenied, CoreMessages.AuditAccessDenied(operationName));
     }
 
-    internal static async ValueTask<bool> HasPermissionAsync(
+    internal static ValueTask<bool> HasPermissionAsync(
         bool async,
         SpoModel model,
         ISpoExecutionContext? context,
@@ -53,14 +44,16 @@ internal static class AuditReader
         CancellationToken cancellationToken)
     {
         if (isSystem)
-            return true;
-        if (model.AuditAccess is { } access && context is not null)
-        {
-            return async
-                ? await access.IsAllowedAsync(context, permission, cancellationToken).ConfigureAwait(false)
-                : access.IsAllowedAsync(context, permission, cancellationToken).GetAwaiter().GetResult();
-        }
-        return false;
+            return ValueTask.FromResult(true);
+        if (model.AuditAccess is not { } access || context is null)
+            return ValueTask.FromResult(false);
+        if (async)
+            return new ValueTask<bool>(access.IsAllowedAsync(context, permission, cancellationToken));
+        if (access is ISpoSynchronousAuditAccess synchronous)
+            return ValueTask.FromResult(synchronous.IsAllowed(context, permission, cancellationToken));
+
+        // The public application adapter contract has only the asynchronous member. Preserve that fallback.
+        return ValueTask.FromResult(access.IsAllowedAsync(context, permission, cancellationToken).GetAwaiter().GetResult());
     }
 
     internal static void EnsureSystem(bool isSystem, string operationName)
@@ -344,29 +337,45 @@ internal static class AuditReader
         }
 
         var readIdIdx = AuditSealer.ColumnIndexOf(readKeyTable, AuditTables.ReadId);
-        var readIds = new List<object>(keyRows.Count);
+        var readIds = new List<IReadOnlyList<object>>(keyRows.Count);
         var seen = new HashSet<Guid>();
         for (var i = 0; i < keyRows.Count; i++)
         {
             var rid = (Guid)keyRows[i][readIdIdx]!;
             if (seen.Add(rid))
-                readIds.Add(rid);
+                readIds.Add([rid]);
         }
 
-        SpoPredicate readPred = new SpoComparisonPredicate(AuditTables.Id, SpoComparisonOperator.Equal, readIds[0]);
-        for (var i = 1; i < readIds.Count; i++)
-            readPred = new SpoOrPredicate(readPred, new SpoComparisonPredicate(AuditTables.Id, SpoComparisonOperator.Equal, readIds[i]));
+        // Batch read-id lookups with SpoKeyInPredicate so large read histories stay within every provider's parameter and expression limits.
+        const int batchSize = 256;
         var scope = BuildScopePredicate(model, tenantId, context, isSystem, hasCompanyColumn: true, readAudit: true);
-        if (scope is not null)
-            readPred = new SpoAndPredicate(scope, readPred);
+        var ordering = new SpoOrdering[] { new(AuditTables.OccurredAt, true), new(AuditTables.Id, true) };
+        var result = new List<SpoAuditReadEntry>(readIds.Count);
+        var batches = 0;
+        for (var start = 0; start < readIds.Count; start += batchSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(batchSize, readIds.Count - start);
+            var chunk = start == 0 && count == readIds.Count ? readIds : readIds.GetRange(start, count);
+            SpoPredicate readPred = new SpoKeyInPredicate([AuditTables.Id], chunk);
+            if (scope is not null)
+                readPred = new SpoAndPredicate(scope, readPred);
 
-        var readRows = async
-            ? await connection.QueryAsync(new SpoQuery(readTable, readPred, [new SpoOrdering(AuditTables.OccurredAt, true)], null, null), cancellationToken).ConfigureAwait(false)
-            : connection.Query(new SpoQuery(readTable, readPred, [new SpoOrdering(AuditTables.OccurredAt, true)], null, null));
+            var readRows = async
+                ? await connection.QueryAsync(new SpoQuery(readTable, readPred, ordering, null, null), cancellationToken).ConfigureAwait(false)
+                : connection.Query(new SpoQuery(readTable, readPred, ordering, null, null));
 
-        var result = new List<SpoAuditReadEntry>(readRows.Count);
-        for (var i = 0; i < readRows.Count; i++)
-            result.Add(ReadAuditReadEntry(readTable, model.CompanyMode, readRows[i]));
+            for (var i = 0; i < readRows.Count; i++)
+                result.Add(ReadAuditReadEntry(readTable, model.CompanyMode, readRows[i]));
+            batches++;
+        }
+
+        if (batches > 1 && result.Count > 1)
+            result.Sort(static (a, b) =>
+            {
+                var cmp = b.OccurredAtUtc.CompareTo(a.OccurredAtUtc);
+                return cmp != 0 ? cmp : b.Id.CompareTo(a.Id);
+            });
 
         await RecordAuditSelfReadAsync(async, model, connection, activeTransaction, context, systemReason,
             $"audit-read: ReadsOf({info.Metadata.ClrName})", result.Count, cancellationToken, space).ConfigureAwait(false);

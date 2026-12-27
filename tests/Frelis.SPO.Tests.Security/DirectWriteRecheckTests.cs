@@ -154,6 +154,38 @@ public abstract class DirectWriteRecheckTests(ProviderFixture fixture) : Conform
         Assert.Equal(2, check.Query<DwItem>().Count(i => i.Amount == 1));
     }
 
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASetStatementWithoutTheRightIsRefusedNotAnsweredWithNoRows(bool async)
+    {
+        using var env = await MakeAsync();
+        var (space, _) = await OpenedAsync(env, "Dw.Reader");
+        using var opened = space;
+
+        var update = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => UpdateAsync(space, async));
+        var delete = await Assert.ThrowsAsync<SpoAccessDeniedException>(async () =>
+            _ = async ? await space.Query<DwItem>().WithoutHooks().ExecuteDeleteAsync() : space.Query<DwItem>().WithoutHooks().ExecuteDelete());
+
+        Assert.Equal(("SPO1168", SpoWriteOperation.Update, DenialExplanation.TypeNotGranted), (update.Code, update.Operation, update.ReasonCode));
+        Assert.Equal(("SPO1168", SpoWriteOperation.Delete, DenialExplanation.TypeNotGranted), (delete.Code, delete.Operation, delete.ReasonCode));
+        Assert.Equal(["small", "big"], Titles(env));
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARightGivenAfterTheObjectSpaceOpenedCountsForASetStatement(bool async)
+    {
+        using var env = await MakeAsync();
+        await ChangeRuleAsync(env, SpoOperations.Read);
+        var (space, _) = await OpenedAsync(env, DataRole);
+        using var opened = space;
+        await ChangeRuleAsync(env, SpoOperations.Read | SpoOperations.Write);
+
+        Assert.Equal(2, await UpdateAsync(space, async));
+    }
+
     // A set statement runs no hook, and the hooks are what tells other processes and open ObjectSpaces of a changed right.
     [ConformanceTheory]
     [InlineData(true)]
@@ -258,18 +290,19 @@ public abstract class DirectWriteRecheckTests(ProviderFixture fixture) : Conform
     [ConformanceTheory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ARightTakenElsewhereLeavesTheNextSetStatementNoRows(bool inBlock)
+    public async Task ARightTakenElsewhereRefusesTheNextSetStatement(bool inBlock)
     {
         using var env = await MakeAsync();
         var (space, _) = await OpenedAsync(env, DataRole);
         using var opened = space;
         await ChangeRuleAsync(env, SpoOperations.Read);
 
-        // The rule is part of the statement's condition, so without the right it finds no row.
+        async Task RefusedAsync() => Assert.Equal(DenialExplanation.TypeNotGranted,
+            (await Assert.ThrowsAsync<SpoAccessDeniedException>(() => UpdateAsync(space, true))).ReasonCode);
         if (inBlock)
-            await space.ExecuteInTransactionAsync(async _ => Assert.Equal(0, await UpdateAsync(space, true)));
+            await space.ExecuteInTransactionAsync(async _ => await RefusedAsync());
         else
-            Assert.Equal(0, await UpdateAsync(space, true));
+            await RefusedAsync();
         Assert.Equal(["small", "big"], Titles(env));
     }
 }

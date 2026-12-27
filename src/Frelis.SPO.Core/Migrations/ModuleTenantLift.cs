@@ -34,6 +34,7 @@ internal sealed class ModuleTenantLift(string tenantColumn, string guidFormat, i
     {
         SpoMigrationOperationKind.CreateTable => new(operation.Kind, operation.Table)
         {
+            AuditKind = operation.AuditKind,
             Columns = [new SpoMigrationColumn(tenantColumn, SpoStorageType.Guid, false) { Format = guidFormat }, .. operation.Columns],
             KeyColumns = Lead(operation.KeyColumns),
             ForeignKeys = [.. operation.ForeignKeys.Select(Lead)],

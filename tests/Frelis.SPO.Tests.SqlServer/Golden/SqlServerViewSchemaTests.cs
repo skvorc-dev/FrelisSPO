@@ -8,7 +8,7 @@ namespace Frelis.SPO.Tests.Golden;
 public sealed class SqlServerViewSchemaTests
 {
     private static Frelis.SPO.Provider.SqlServer.SqlServerProvider InSchema(string schema) =>
-        new("Server=127.0.0.1,1;Connect Timeout=1", options => options.UseSchema(schema));
+        new("Server=127.0.0.1,1;Connect Timeout=1", options => options.Schema = schema);
 
     [Fact]
     public void ViewsAreCreatedDroppedAndReadInTheSchemaOfTheTables()

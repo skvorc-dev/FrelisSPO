@@ -728,8 +728,8 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
     {
         static SpoModelBuilder Release1() => new SpoModelBuilder().AddModule<SecNoteModule>();
         static SpoModelBuilder Release2() => SecuritySchemaCases.Builder(SecurityCase.BuiltIn, configure: NoteRules).AddModule<SecNoteModule>();
-        var first = SpoMigrationScaffolder.Scaffold(Release1().Define(), NewProvider(), null, new SpoScaffoldOptions { Version = 1, Name = "M1" });
-        var second = SpoMigrationScaffolder.Scaffold(Release2().Define(), NewProvider(), first.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "M2" });
+        var first = SpoMigrationScaffolder.Scaffold(Release1().Define(), NewProvider(), null, new SpoMigrationScaffoldOptions { Version = 1, Name = "M1" });
+        var second = SpoMigrationScaffolder.Scaffold(Release2().Define(), NewProvider(), first.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "M2" });
         Assert.Empty(second.Refused);
         var added = second.Operations.Where(o => o is { Kind: SpoMigrationOperationKind.AddColumn, Table: "SecNote" }).Select(o => o.Column!.Name).ToArray();
         Assert.Equal(["CreatedById", "DeletedById", "ModifiedById"], added.Order(StringComparer.Ordinal));
@@ -756,7 +756,7 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
         Assert.Equal(key, after.Query<SecNote>().Single(n => n.Title == "new").CreatedById);
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations) : SpoMigration

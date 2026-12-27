@@ -97,8 +97,8 @@ public abstract class LegacyAuditColumnTests(ProviderFixture fixture) : Conforma
     public void OneMigrationAddsTheAuditColumnsAndNothingElseAndTheOlderInsertStillWorks()
     {
         SpoModelBuilder Builder() => new SpoModelBuilder().AddModule<LaItemModule>();
-        SpoScaffoldResult Scaffold(string? previous, long version) =>
-            SpoMigrationScaffolder.Scaffold(Builder().Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        SpoMigrationScaffoldResult Scaffold(string? previous, long version) =>
+            SpoMigrationScaffolder.Scaffold(Builder().Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
         // The table as the older application has it: the model's own snapshot without the audit columns.
         var whole = Scaffold(null, 1);
         var snapshot = JsonNode.Parse(whole.Snapshot)!;

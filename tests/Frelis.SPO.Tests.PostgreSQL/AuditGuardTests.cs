@@ -1,7 +1,11 @@
 using Npgsql;
 using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Provider.PostgreSQL.Data;
+using Frelis.SPO.Provider.PostgreSQL.Schema;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
@@ -10,6 +14,38 @@ namespace Frelis.SPO.Tests.PostgreSQL;
 /// <summary>PostgreSQL append-only guard triggers on audit tables (card P1.F15.2).</summary>
 public sealed class AuditGuardTests(PostgreSqlFixture fixture) : ConformanceTests(fixture), IClassFixture<PostgreSqlFixture>
 {
+    [ConformanceTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AuditPurgeScopeEndsWithTheProviderSavepoint(bool useAsync, bool commit)
+    {
+        await using var native = await ((PostgreSqlDatabase)Db).DataSource.OpenConnectionAsync();
+        await using var outer = await native.BeginTransactionAsync();
+        using var connection = new PostgreSqlSpoConnection(native) { OwnsConnection = false, ApplicationTransaction = outer };
+        await using var transaction = useAsync
+            ? await connection.BeginTransactionAsync(CancellationToken.None)
+            : connection.BeginTransaction();
+        await using var state = new NpgsqlCommand("SELECT COALESCE(current_setting('spo.audit_purge', TRUE) = 'on', FALSE)", native, outer);
+        Assert.False(Assert.IsType<bool>(await state.ExecuteScalarAsync()));
+
+        await ((IAuditLockConnection)connection).EnableAuditPurgeAsync(useAsync, transaction, CancellationToken.None);
+        if (useAsync)
+        {
+            if (commit)
+                await transaction.CommitAsync(CancellationToken.None);
+            else
+                await transaction.RollbackAsync(CancellationToken.None);
+        }
+        else if (commit)
+            transaction.Commit();
+        else
+            transaction.Rollback();
+
+        Assert.False(Assert.IsType<bool>(await state.ExecuteScalarAsync()));
+    }
+
     [ConformanceFact]
     public async Task GuardTriggerRefusesRawUpdateAndDeleteAllowsOneTimeSeqAndAllowsPurgeSetting()
     {

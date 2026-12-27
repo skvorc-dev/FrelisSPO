@@ -29,8 +29,8 @@ public sealed class SqliteScaffoldGoldenTests
     public void MakingAColumnNullableIsRefusedAtScaffoldTime()
     {
         var result = SpoMigrationScaffolder.Scaffold(ScaffoldCases.Current().Define(), new SqliteProvider(),
-            SpoMigrationScaffolder.Scaffold(ScaffoldCases.Before("make-nullable")!.Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "M1" }).Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "M2" });
+            SpoMigrationScaffolder.Scaffold(ScaffoldCases.Before("make-nullable")!.Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "M1" }).Snapshot,
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "M2" });
         Assert.Equal(SpoScaffoldRefusalKind.NotSupportedByProvider, Assert.Single(result.Refused).Kind);
     }
 
@@ -39,9 +39,9 @@ public sealed class SqliteScaffoldGoldenTests
     public void CollatedColumnsMatchTheGoldenFiles()
     {
         var first = SpoMigrationScaffolder.Scaffold(new SpoModelBuilder().AddModule<CoWordWithoutNoteModule>().Define(), new SqliteProvider(), null,
-            new SpoScaffoldOptions { Name = "Initial", Namespace = "Sample.Migrations" });
+            new SpoMigrationScaffoldOptions { Name = "Initial", Namespace = "Sample.Migrations" });
         var next = SpoMigrationScaffolder.Scaffold(new SpoModelBuilder().AddModule<CoWordModule>().Define(), new SqliteProvider(), first.Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "AddNote", Namespace = "Sample.Migrations" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "AddNote", Namespace = "Sample.Migrations" });
 
         GoldenSql.VerifyText("scaffold-collation-create", first.MigrationCode.TrimEnd('\n'), ".cs.txt");
         GoldenSql.VerifyText("scaffold-collation-create", first.Script.TrimEnd('\n'));
@@ -55,11 +55,11 @@ public sealed class SqliteScaffoldGoldenTests
     public void TurningTenantModeOnAndOffMatchesTheGoldenFiles()
     {
         var plain = () => new SpoModelBuilder().AddModule<TenantSchemaModule>();
-        var first = SpoMigrationScaffolder.Scaffold(plain().Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "M1" });
+        var first = SpoMigrationScaffolder.Scaffold(plain().Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "M1" });
         var enable = SpoMigrationScaffolder.Scaffold(plain().UseTenantMode().Define(), new SqliteProvider(), first.Snapshot,
-            new SpoScaffoldOptions { Version = 2, Name = "EnableTenantMode" });
+            new SpoMigrationScaffoldOptions { Version = 2, Name = "EnableTenantMode" });
         var disable = SpoMigrationScaffolder.Scaffold(plain().Define(), new SqliteProvider(), enable.Snapshot,
-            new SpoScaffoldOptions { Version = 3, Name = "DisableTenantMode" });
+            new SpoMigrationScaffoldOptions { Version = 3, Name = "DisableTenantMode" });
 
         GoldenSql.VerifyText("scaffold-enable-tenant-mode", enable.MigrationCode.TrimEnd('\n'), ".cs.txt");
         GoldenSql.VerifyText("scaffold-enable-tenant-mode", enable.Script.TrimEnd('\n'));

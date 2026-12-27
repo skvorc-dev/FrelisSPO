@@ -10,11 +10,11 @@ namespace Frelis.SPO.Core.Migrations;
 /// Nothing here runs: an administrator reviews the script, the developer commits the class and the snapshot, and <c>Migrate</c> applies
 /// the migration (D-68). When anything is <see cref="Refused"/>, there are no steps, no class, no script and no snapshot.
 /// </remarks>
-public sealed class SpoScaffoldResult
+public sealed class SpoMigrationScaffoldResult
 {
     private readonly string typeName;
 
-    internal SpoScaffoldResult(string typeName, IReadOnlyList<SpoMigrationOperation> operations, IReadOnlyList<SpoScaffoldRefusal> refused,
+    internal SpoMigrationScaffoldResult(string typeName, IReadOnlyList<SpoMigrationOperation> operations, IReadOnlyList<SpoScaffoldRefusal> refused,
         string migrationCode, string script, string snapshot)
     {
         this.typeName = typeName;

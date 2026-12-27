@@ -468,7 +468,8 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
             });
             await contenderStarted.Task.WaitAsync(ConcurrentUpdateLimit);
             await ObserveConcurrentUpdateAsync(await script.Entered.Task, second);
-            // Longer than the five seconds a migration waits for a schema lock: a script may take its time while another instance starts.
+            // This wait checks that no schema-lock timeout ends the second update while the first script is still running.
+            // The observation must last longer than the ordinary five-second schema-lock wait.
             Assert.NotSame(second, await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(6))));
         }
         finally

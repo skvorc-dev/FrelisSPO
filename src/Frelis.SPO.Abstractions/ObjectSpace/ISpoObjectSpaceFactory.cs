@@ -171,6 +171,19 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     Task<Migrations.SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer = null, CancellationToken cancellationToken = default) =>
         Task.FromException<Migrations.SpoMigrationScript>(new NotSupportedException());
 
+    /// <summary>Generates the forward migration script for one target of a resolved layer, without activating the target or executing the script.</summary>
+    /// <param name="dataLayer">The name of a resolved layer, or null for a resolved default layer.</param>
+    /// <param name="targetKey">The target's key; the layer's resolver is asked for it.</param>
+    /// <exception cref="NotSupportedException">This factory cannot generate a migration script for a resolved target.</exception>
+    Migrations.SpoMigrationScript GenerateMigrationScript(string? dataLayer, string targetKey) => throw new NotSupportedException();
+
+    /// <summary>The async form of <see cref="GenerateMigrationScript(string?, string)"/>.</summary>
+    /// <param name="dataLayer">The name of a resolved layer, or null for a resolved default layer.</param>
+    /// <param name="targetKey">The target's key.</param>
+    /// <param name="cancellationToken">Cancels opening the connection or planning the script.</param>
+    Task<Migrations.SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer, string targetKey, CancellationToken cancellationToken = default) =>
+        Task.FromException<Migrations.SpoMigrationScript>(new NotSupportedException());
+
     /// <summary>Runs the pending update scripts and seeders of a data layer for one tenant or company (D-187).</summary>
     /// <param name="unit">The tenant and/or company to update; must match the model's tenant and company modes (<c>SPO1366</c>).</param>
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>

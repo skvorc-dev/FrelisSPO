@@ -59,16 +59,26 @@ internal sealed partial class SpoObjectSpace
 
             TraceAs(SpoTraceOperation.Get, info);
             IReadOnlyList<object?>? row;
+            Guid? loadedCompany = null;
+            var withCompany = NeedsRowCompanyForReadAudit(info);
             SpoLockWait? lockWait = null;
             if (mode == SpoLockMode.None)
-                row = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
+            {
+                if (withCompany)
+                    (row, loadedCompany) = async ? await rowScope.ReadRowWithCompanyAsync(connection, info.Table, key, ct) : rowScope.ReadRowWithCompany(connection, info.Table, key);
+                else
+                    row = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
+            }
             else
             {
                 // Without a wait of its own the call waits what its block waits; outside a block, the model's lock wait.
                 var bound = wait ?? new SpoLockWait(block?.LockWait ?? model.LockWait);
                 lockWait = bound;
                 // Safe: checked above for every mode but None.
-                row = async ? await rowScope.ReadRowLockedAsync(locks!, info.Table, key, mode, bound, ct) : rowScope.ReadRowLocked(locks!, info.Table, key, mode, bound);
+                if (withCompany)
+                    (row, loadedCompany) = async ? await rowScope.ReadRowLockedWithCompanyAsync(locks!, info.Table, key, mode, bound, ct) : rowScope.ReadRowLockedWithCompany(locks!, info.Table, key, mode, bound);
+                else
+                    row = async ? await rowScope.ReadRowLockedAsync(locks!, info.Table, key, mode, bound, ct) : rowScope.ReadRowLocked(locks!, info.Table, key, mode, bound);
             }
 
             await OpenRowAsync(async, info, row, ct); // D-93, card P1.F16.4
@@ -90,7 +100,9 @@ internal sealed partial class SpoObjectSpace
                 if (row is null || (info.HasSoftDelete && row[info.IsDeletedColumn] is true))
                     return null;
                 var locked = TrackLoaded(info, Materialize(info, row, deferLoaded: true), key);
-                await RecordLockedReadAsync(async, info, locked, ct);
+                if (loadedCompany is { } company)
+                    CompaniesW.AddOrUpdate(locked, company);
+                await RecordLockedReadAsync(async, info, locked, loadedCompany, ct);
                 if (Fills(info))
                     await FillAtLoadAsync(async, [locked], ct); // D-180: on the transaction that holds the lock
                 return (T)locked;
@@ -110,7 +122,9 @@ internal sealed partial class SpoObjectSpace
                     return null;
                 }
                 RefreshFromRow(tracked, row);
-                await RecordLockedReadAsync(async, info, entity, ct);
+                if (loadedCompany is { } refreshedCompany)
+                    CompaniesW.AddOrUpdate(entity, refreshedCompany);
+                await RecordLockedReadAsync(async, info, entity, loadedCompany, ct);
                 return (T)entity;
             }
 
@@ -129,9 +143,12 @@ internal sealed partial class SpoObjectSpace
             // D-92, card P1.F15.5: written when the block has ended, under the key text every other entry of the row has, so its history finds
             // it. A server hook of a plain commit has no block and its transaction is still open: the commit records its own failure.
             if (locked is SpoLockTimeoutException && block is not null && asked is not null)
+            {
+                Guid? timeoutCompany = map.TryGetValue((asked.Identity, key), out var held) && TryGetCompany(held.Entity, out var known) ? (Guid)known : null;
                 await RecordSecurityAuditAsync(
                     async, Abstractions.Audit.SpoAuditKind.LockTimeout, asked.Metadata, Audit.AuditEntryBuilder.KeyTextOf([.. key.Values], key.Count),
-                    SpoLockTimeoutException.ErrorCode).ConfigureAwait(false);
+                    SpoLockTimeoutException.ErrorCode, timeoutCompany).ConfigureAwait(false);
+            }
             throw locked; // D-86: the provider's lock error as the typed one, with the provider's exception inside
         }
         finally
@@ -144,9 +161,9 @@ internal sealed partial class SpoObjectSpace
     }
 
     // A row read by key is a read of its class for the trail, whichever method asks for it.
-    private ValueTask RecordLockedReadAsync(bool async, EntityInfo info, SPOLiteObject entity, CancellationToken ct) =>
+    private ValueTask RecordLockedReadAsync(bool async, EntityInfo info, SPOLiteObject entity, Guid? rowCompany, CancellationToken ct) =>
         AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf(info, entity) is { } keyText
-            ? RecordReadAuditAsync(async, info, "get-by-key", null, 1, [keyText], ct)
+            ? RecordSingleRowReadAuditAsync(async, info, "get-by-key", keyText, rowCompany ?? KnownRowCompany(info, entity), ct)
             : ValueTask.CompletedTask;
 
     /// <summary>

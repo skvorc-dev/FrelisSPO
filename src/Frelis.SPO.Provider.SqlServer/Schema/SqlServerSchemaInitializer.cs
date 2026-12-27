@@ -106,7 +106,7 @@ internal static class SqlServerSchemaInitializer
                     var rows = historyExists ? ReadHistoryRows(dialect, connection, transaction, history.TableName) : [];
                     history.RequireCurrent(existing.Count > 0, historyExists, rows);
                     if (bindings is not null && rows.Any(static row => row.Kind == "adopted"))
-                        Verify(dialect, connection, transaction, model, bindings);
+                        Verify(dialect, connection, transaction, model, bindings, checkAuditGuards: true);
                 }
                 else if (mode == SpoSchemaMode.CreateOrCheck && existing.Count == 0)
                 {
@@ -138,11 +138,29 @@ internal static class SqlServerSchemaInitializer
                     var differences = await DifferencesCore(connection, transaction, model.Tables, existing, mode, dialect, async, cancellationToken,
                         SchemaForeignKeyCheck.Applies(model, mode), bindings, trace);
                     await CollectViewsCore(connection, transaction, model.ViewsToCheck, dialect, differences, async, cancellationToken);
+                    if (mode == SpoSchemaMode.CheckOnly)
+                    {
+                        var present = model.Tables.Where(table => existing.Contains(table.Name)).ToArray();
+                        var invalid = await SqlServerAuditGuard.FindInvalidAsync(connection, transaction, dialect, present, async, cancellationToken);
+                        differences.AddRange(AuditGuardDifferences(invalid));
+                    }
                     if (differences.Count > 0)
                     {
                         foreach (var (table, column) in model.SoftDeleteStillIn(differences))
                             RefuseSoftDeletedRows(table, column, await SoftDeletedRowsCore(dialect, connection, transaction, table, column, async, cancellationToken));
                         throw new SpoSchemaMismatchException(differences);
+                    }
+                    if (mode == SpoSchemaMode.CreateOrCheck
+                        && (await SqlServerAuditGuard.FindInvalidAsync(connection, transaction, dialect, model.Tables, async, cancellationToken)).Count != 0)
+                    {
+                        await LockCreationCore(connection, transaction, dialect, shared: false, async, cancellationToken);
+                        if (catalogSettingsApplied)
+                        {
+                            await SetDeadlockPriorityCore(connection, transaction, low: false, async, cancellationToken, previousLockTimeout);
+                            catalogSettingsApplied = false;
+                        }
+                        creating = true;
+                        await RepairAuditGuardsCore(connection, transaction, dialect, model.Tables, async, cancellationToken, trace);
                     }
                 }
 
@@ -453,10 +471,17 @@ internal static class SqlServerSchemaInitializer
     internal static void CreateHistoryTable(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaHistory history) =>
         ExecuteCore(connection, transaction, dialect.RenderHistoryTable(history.Table), async: false, default, null).GetAwaiter().GetResult();
 
-    internal static void Verify(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null)
+    internal static void Verify(SqlServerDialect dialect, SqlConnection connection, SqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null,
+        bool checkAuditGuards = false)
     {
         var differences = TableDifferences(dialect, connection, transaction, model.Tables, bindings);
         CollectViewsCore(connection, transaction, model.ViewsToCheck, dialect, differences, async: false, default).GetAwaiter().GetResult();
+        if (checkAuditGuards)
+        {
+            var present = model.Tables.Where(table => !differences.Any(d => d.Kind == SpoSchemaMismatchKind.MissingTable && d.Table == table.Name)).ToArray();
+            var invalid = SqlServerAuditGuard.FindInvalidAsync(connection, transaction, dialect, present, async: false, default).GetAwaiter().GetResult();
+            differences.AddRange(AuditGuardDifferences(invalid));
+        }
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
     }
@@ -541,6 +566,32 @@ internal static class SqlServerSchemaInitializer
         RetryCatalogReadAsync(async: false, canRetry: transaction is null,
             _ => DifferencesCore(connection, transaction, tables, TableNames(dialect, connection, transaction), SpoSchemaMode.CheckOnly, dialect, async: false, default,
                 SchemaForeignKeyCheck.Applies(tables), bindings), default).GetAwaiter().GetResult();
+
+    internal static async Task RepairAuditGuardsCore(SqlConnection connection, SqlTransaction transaction, SqlServerDialect dialect,
+        IReadOnlyList<SchemaTable> tables, bool async, CancellationToken cancellationToken, SpoTraceScope? trace = null)
+    {
+        var invalid = await SqlServerAuditGuard.FindInvalidAsync(connection, transaction, dialect, tables, async, cancellationToken);
+        if (invalid.Count == 0)
+            return;
+        foreach (var table in invalid)
+        {
+            try
+            {
+                foreach (var statement in SqlServerAuditGuard.RepairStatements(dialect, table))
+                    await ExecuteCore(connection, transaction, statement, async, cancellationToken, trace);
+            }
+            catch (SqlException failure) when (SqlServerAuditGuard.MapRepairPermissionError(table.Name, failure) is { } mismatch)
+            {
+                throw mismatch;
+            }
+        }
+        var remaining = await SqlServerAuditGuard.FindInvalidAsync(connection, transaction, dialect, tables, async, cancellationToken);
+        if (remaining.Count != 0)
+            throw new SpoSchemaMismatchException(AuditGuardDifferences(remaining));
+    }
+
+    private static SpoSchemaDifference[] AuditGuardDifferences(IEnumerable<SchemaTable> invalid) =>
+        [.. invalid.Select(static table => new SpoSchemaDifference(SpoSchemaMismatchKind.AuditGuardMissing, table.Name))];
 
     /// <summary>The history rows as the check needs them: stream, version, model hash, kind and checksum (MG-03).</summary>
     internal static List<SpoHistoryRow> ReadHistoryRows(SqlServerDialect dialect, SqlConnection connection, SqlTransaction? transaction, string table)

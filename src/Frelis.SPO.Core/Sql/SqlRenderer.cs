@@ -492,7 +492,7 @@ internal sealed class SqlRenderer(ISqlDialect dialect, SqlValueConverter toStore
     private SqlStatement RenderAggregate(SpoQuery query, SpoAggregate aggregate, string column, Fit fit, out SchemaColumn schema)
     {
         // Aggregates are not padded, as before; only the form of a long list can change.
-        var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias) { JsonLists = fit.Lists };
+        var statement = new Statement(dialect, toStored, existingColumns, query.Table, query.Alias, query.Grouping, query.References) { JsonLists = fit.Lists };
         string innerSelect;
         if (query.AggregateExpression is { } expr)
         {

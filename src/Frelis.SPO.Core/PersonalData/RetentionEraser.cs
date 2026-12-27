@@ -97,17 +97,7 @@ internal static class RetentionEraser
         {
             ct.ThrowIfCancellationRequested();
 
-            // 1. Check live restriction state.
-            var isRestricted = item.IsRestricted
-                || (item.SubjectEntity is not null && item.SubjectKey is not null && restrictedSet.Contains((item.SubjectEntity, item.SubjectKey)));
-            if (isRestricted && overrideRestrictionReason is null)
-            {
-                skippedRestricted++;
-                skippedItems.Add(item);
-                continue;
-            }
-
-            // 2. Re-evaluate current policy for (companyId, purpose, today).
+            // Find the current fields described by the report. One item carries one purpose, retention source and subject path.
             var info = model.FindEntity(item.Entity);
             if (info is null || info.KeyColumns.Count != 1 || item.Key.Count != 1 || item.Key.ValueAt(0) is not { } rowKey)
             {
@@ -118,13 +108,19 @@ internal static class RetentionEraser
 
             var targetCols = new List<ProtectedColumn>();
             string? fromColName = null;
-            foreach (var fieldName in item.Fields)
+            foreach (var fieldName in item.Fields.Distinct(StringComparer.Ordinal))
             {
                 var col = info.Protected.FirstOrDefault(c => string.Equals(c.Property.ClrName, fieldName, StringComparison.Ordinal));
-                if (col is null || !col.Protection.IsPersonalData)
-                    continue;
+                if (col is null || !col.Protection.IsPersonalData || col.Protection.Purpose != item.Purpose
+                    || (targetCols.Count > 0 && !SameSubjectPath(targetCols[0].SubjectPath, col.SubjectPath))
+                    || RetentionSearch.ResolveRetentionFromColumn(model, info, col.Protection.RetentionFrom) is not { } fieldDate
+                    || (fromColName is not null && fromColName != fieldDate))
+                {
+                    targetCols.Clear();
+                    break;
+                }
                 targetCols.Add(col);
-                fromColName ??= RetentionSearch.ResolveRetentionFromColumn(model, info, col.Protection.RetentionFrom);
+                fromColName = fieldDate;
             }
 
             if (targetCols.Count == 0 || fromColName is null)
@@ -147,6 +143,24 @@ internal static class RetentionEraser
             if (stored.CompanyColumn is not null && (companyId is null || companyId == Guid.Empty))
             {
                 skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+
+            var subject = targetCols[0].SubjectPath is { } path
+                ? await RetentionSearch.ReadSubjectAsync(async, model, rowScope, connection, info, rowKey, companyId, path, ct).ConfigureAwait(false)
+                : null;
+            if (subject?.EntityName != item.SubjectEntity || subject?.KeyText != item.SubjectKey)
+            {
+                skippedChanged++;
+                skippedItems.Add(item);
+                continue;
+            }
+            var isRestricted = item.IsRestricted
+                || (subject is { } person && restrictedSet.Contains((person.EntityName, person.KeyText)));
+            if (isRestricted && overrideRestrictionReason is null)
+            {
+                skippedRestricted++;
                 skippedItems.Add(item);
                 continue;
             }
@@ -202,4 +216,7 @@ internal static class RetentionEraser
 
     private static string? Truncate(string? value, int maxLength) =>
         value is not null && value.Length > maxLength ? value[..maxLength] : value;
+
+    private static bool SameSubjectPath(IReadOnlyList<int>? first, IReadOnlyList<int>? second) =>
+        first is null ? second is null : second is not null && first.SequenceEqual(second);
 }

@@ -50,7 +50,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // Initializers run in order, so Context above has already refused a missing tenant; a system ObjectSpace has none (P1.F10.10).
     // Card P1.F10.7: with the query filters of the data layer, which render for the dialect of the connection, so the scope is made at
     // its first use, when the connection is open or opens.
-    private RowScope rowScope => elevation > 0 ? ElevatedScope : rowElevation > 0 ? RowElevatedScope : ignoringScope ?? BaseScope;
+    // A row that becomes a tracked object must keep field grants, including within a package projection's elevation.
+    private RowScope rowScope => rowElevation > 0 ? RowElevatedScope : elevation > 0 ? ElevatedScope : ignoringScope ?? BaseScope;
 
     // A system ObjectSpace keeps its tenant (card P1.F10.10); the seam and field access read IsSystem and stay off for it.
     // A remote client has no seam and no grants of its own: every rule is the server's, and a field the server withholds is absent from the row (D-164).
@@ -729,12 +730,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             CheckJoinedReadGranted(projection);
             if (projection is not null)
             {
-                var projected = await ProjectAsync<T>(async, query, projection, ct);
-                if (model.AuditReadTable is not null && projected.Count > 0)
-                {
-                    await RecordProjectionReadAuditAsync(async, info, projection, query, "projection", projected.Count, null, ct);
-                }
-                return projected;
+                return await ProjectAsync<T>(async, info, query, projection, ct);
             }
             if (project is not null)
             {
@@ -895,11 +891,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     var limited = query with { Take = Math.Min(query.Take ?? limit, limit) };
                     if (projection is not null)
                     {
-                        var projected = await ProjectAsync<TResult>(async, limited, projection, ct);
-                        if (model.AuditReadTable is not null && projected.Count > 0)
-                        {
-                            await RecordProjectionReadAuditAsync(async, info, projection, query, "projection", projected.Count, null, ct);
-                        }
+                        var projected = await ProjectAsync<TResult>(async, info, limited, projection, ct);
                         if (projected.Count == 0)
                             return terminal is QueryTerminal.First or QueryTerminal.Single
                                 ? throw EmptyTerminal(elementAt)
@@ -969,19 +961,26 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         ? new ArgumentOutOfRangeException("index")
         : new InvalidOperationException(CoreMessages.QuerySequenceEmpty);
 
-    private async Task<List<T>> ProjectAsync<T>(bool async, SpoQuery query, Projection projection, CancellationToken ct)
+    private async Task<List<T>> ProjectAsync<T>(bool async, EntityInfo info, SpoQuery query, Projection projection, CancellationToken ct)
     {
-        if (rowConnection is not null && projection.Reader<T>() is { } read)
+        var scoped = rowScope.Query(query);
+        var companies = AddProjectionCompanies(info, projection, ref scoped);
+        List<T> results;
+        if (companies is null && rowConnection is not null && projection.Reader<T>() is { } read)
         {
-            var results = new List<T>();
-            await rowConnection.QueryProjectionAsync(async, rowScope.Query(query), projection.SchemaColumns, projection.Ordinals, reader => results.Add(read(reader)), ct);
-            return results;
+            results = [];
+            await rowConnection.QueryProjectionAsync(async, scoped, projection.SchemaColumns, projection.Ordinals, reader => results.Add(read(reader)), ct);
         }
-        var rows = async ? await connection.QueryAsync(rowScope.Query(query), ct) : connection.Query(rowScope.Query(query));
-        var boxed = new List<T>(rows.Count);
-        foreach (var row in rows)
-            boxed.Add((T)projection.Build(row)!);
-        return boxed;
+        else
+        {
+            var rows = async ? await connection.QueryAsync(scoped, ct) : connection.Query(scoped);
+            results = new List<T>(rows.Count);
+            foreach (var row in rows)
+                results.Add((T)projection.Build(companies?.Read(row) ?? row)!);
+        }
+        if (results.Count > 0 && model.AuditReadTable is not null)
+            await RecordProjectionReadAuditAsync(async, info, projection, query, "projection", results.Count, null, ct, companies);
+        return results;
     }
 
     private const int DefaultLoadCapacity = 100;
@@ -1028,11 +1027,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         Regroup(existing, group);
                 }
                 else
-                    (droppedForMark ??= []).Add(existing);
+                    (droppedForMark ??= []).Add(new(info.Identity, id));
                 continue;
             }
             if (parent is not null && ChainHides(info.Identity, id)) // marked for delete in an ancestor: hidden here too (D-82)
+            {
+                (droppedForMark ??= []).Add(new(info.Identity, id));
                 continue;
+            }
             var entity = Materialize(rowInfo, row, deferLoaded: true);
             var loaded = NewLoaded(rowInfo, entity, id);
             MapW[new MapKey(info.Identity, id)] = loaded;
@@ -1233,9 +1235,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     /// restricts reads only, or a withheld field, does not change the statement of a write: the changed columns are the same, and the write gate has refused a
     /// field the context may not write before any statement (card P1.F6.3c). An insert has no condition behind a key and uses <see cref="TypedRowsOf"/>.
     /// </remarks>
-    private SpoRowTable? WriteRowsOf(EntityInfo info) =>
+    private SpoRowTable? WriteRowsOf(EntityInfo info, SpoWriteOperation? exactWrite = null) =>
         // D-135: the values of a legacy marker are the commit's to give, which the boxed way does.
-        rowConnection is not null && info.HasRowAccess && info.ProtectedFileNameColumn < 0 && !info.WritesRowByRow && !rowScope.RestrictsWrites(info) ? info.RowsFor(rowConnection) : null;
+        rowConnection is not null && info.HasRowAccess && info.ProtectedFileNameColumn < 0 && !info.WritesRowByRow && !rowScope.RestrictsWrites(info, exactWrite) ? info.RowsFor(rowConnection) : null;
 
     /// <summary>The table bound for typed row access of a read or an insert (cards P1.F6.3b, P1.F6.3c), or null when the connection or the entity has none and boxed rows are used.</summary>
     /// <remarks>
@@ -1260,13 +1262,22 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             return await LoadViewsAsync<T>(async, info, query, ct);
         if (readOnlyRows is { } scope)
             return await LoadReadOnlyAsync<T>(async, info, query, scope, ct);
-        if (info.Levels is not null && query.Columns is null && query.Grouping is null && HierarchyRowsOf(info) is { } hierarchy)
+        var withCompany = NeedsRowCompanyForReadAudit(info) && query.Columns is null && query.Grouping is null;
+        if (!withCompany && info.Levels is not null && query.Columns is null && query.Grouping is null && HierarchyRowsOf(info) is { } hierarchy)
             return await LoadHierarchyAsync<T>(async, info, hierarchy.Query, query, null, ct, group);
-        if (TypedRowsOf(info) is not { } rows || query.Columns is not null || query.Grouping is not null)
+        if (withCompany || TypedRowsOf(info) is not { } rows || query.Columns is not null || query.Grouping is not null)
         {
-            var found = async ? await connection.QueryAsync(rowScope.Query(query), ct) : connection.Query(rowScope.Query(query));
+            var scoped = withCompany ? rowScope.QueryWithCompany(query) : rowScope.Query(query);
+            var found = async ? await connection.QueryAsync(scoped, ct) : connection.Query(scoped);
             await OpenRowsAsync(async, info, found, ct); // D-93, card P1.F16.4
-            return Shape<T>(info, found, null, group);
+            if (!withCompany)
+                return Shape<T>(info, found, null, group);
+            var kept = new List<IReadOnlyList<object?>>(found.Count);
+            var shaped = Shape<T>(info, found, null, group, kept);
+            for (var i = 0; i < shaped.Count; i++)
+                if (shaped[i] is { } item && kept[i][^1] is Guid company)
+                    CompaniesW.AddOrUpdate(item, company);
+            return shaped;
         }
 
         var capacity = LoadCapacityOf(query);
@@ -1302,10 +1313,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         if (group is not null)
                             Regroup(existing, group);
                     }
+                    else
+                        (droppedForMark ??= []).Add(new(name, key));
                     return;
                 }
                 if (parent is not null && ChainHides(name, key))
+                {
+                    (droppedForMark ??= []).Add(new(name, key));
                     return;
+                }
                 if (!ensuredCapacity)
                 {
                     ensuredCapacity = true;
@@ -1436,10 +1452,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         if (group is not null)
                             Regroup(existing, group);
                     }
+                    else
+                        (droppedForMark ??= []).Add(new(name, key));
                     return;
                 }
                 if (parent is not null && ChainHides(name, key))
+                {
+                    (droppedForMark ??= []).Add(new(name, key));
                     return;
+                }
                 if (fresh.Count == 0)
                     MapW.EnsureCapacity(map.Count + capacity);
                 var entity = Materialize(concrete, reader, key, concrete.SlotCount, deferLoaded: true);
@@ -1496,13 +1517,22 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         Dictionary<(string Entity, SpoKeyValue Key), SPOLiteObject> scope, CancellationToken ct)
     {
         var name = info.Identity;
-        if (info.Levels is not null && query.Columns is null && query.Grouping is null && HierarchyRowsOf(info) is { } hierarchy)
+        var withCompany = NeedsRowCompanyForReadAudit(info) && query.Columns is null && query.Grouping is null;
+        if (!withCompany && info.Levels is not null && query.Columns is null && query.Grouping is null && HierarchyRowsOf(info) is { } hierarchy)
             return await LoadHierarchyAsync<T>(async, info, hierarchy.Query, query, scope, ct, null);
-        if (TypedRowsOf(info) is not { } rows || query.Columns is not null || query.Grouping is not null)
+        if (withCompany || TypedRowsOf(info) is not { } rows || query.Columns is not null || query.Grouping is not null)
         {
-            var found = async ? await connection.QueryAsync(rowScope.Query(query), ct) : connection.Query(rowScope.Query(query));
+            var scoped = withCompany ? rowScope.QueryWithCompany(query) : rowScope.Query(query);
+            var found = async ? await connection.QueryAsync(scoped, ct) : connection.Query(scoped);
             await OpenRowsAsync(async, info, found, ct); // D-93, card P1.F16.4
-            return ShapeReadOnly<T>(info, found, scope);
+            if (!withCompany)
+                return ShapeReadOnly<T>(info, found, scope);
+            var kept = new List<IReadOnlyList<object?>>(found.Count);
+            var shaped = ShapeReadOnly<T>(info, found, scope, kept);
+            for (var i = 0; i < shaped.Count; i++)
+                if (shaped[i] is { } item && kept[i][^1] is Guid company)
+                    CompaniesW.AddOrUpdate(item, company);
+            return shaped;
         }
 
         var results = new List<T>(LoadCapacityOf(query));
@@ -1652,12 +1682,12 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 if (!await HandleRowIsVisibleAsync(async, info, key, existing, ct))
                     return null;
                 if (model.AuditReadTable is not null && Audit.AuditEntryBuilder.KeyTextOf(info, existing.Entity) is { } existingKeyText)
-                    await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [existingKeyText], ct);
+                    await RecordSingleRowReadAuditAsync(async, info, "get-by-key", existingKeyText, KnownRowCompany(info, existing.Entity), ct);
                 return existing.Entity as T;
             }
             var read = await ReadByKeyAsync(async, info, key, ct, storedHandleRead: handleInfo is not null);
             if (read is not null && model.AuditReadTable is not null && Audit.AuditEntryBuilder.KeyTextOf(info, read) is { } readKeyText)
-                await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [readKeyText], ct);
+                await RecordSingleRowReadAuditAsync(async, info, "get-by-key", readKeyText, KnownRowCompany(info, read), ct);
             // D-180: a tracked object was filled when it was loaded; the one read now is filled here.
             if (read is not null && Fills(info))
                 await FillAtLoadAsync(async, [read], ct);
@@ -1787,9 +1817,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         TraceAs(SpoTraceOperation.Get, info);
         if (remote is not null)
             return await ReadByKeyRemoteAsync(async, info, key, ct, exactClass: storedHandleRead);
-        if (info.Levels is not null && HierarchyRowsOf(info) is { } hierarchy)
+        var withCompany = NeedsRowCompanyForReadAudit(info);
+        if (!withCompany && info.Levels is not null && HierarchyRowsOf(info) is { } hierarchy)
             return await ReadHierarchyByKeyAsync(async, info, hierarchy.Keyed, key, ct, exactClass: storedHandleRead);
-        if (TypedRowsOf(info) is { } rows)
+        if (!withCompany && TypedRowsOf(info) is { } rows)
         {
             var scoped = rowScope.Key(info.Table, key);
             // The statement carries the query filter behind the key and selects the withheld columns as NULL: the keyed table of the scope, which
@@ -1806,7 +1837,12 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         else
         {
             model.StatementCache?.NoteUncacheable(); // boxed rows: a filter, a withheld field or a connection without typed rows (card P1.F6b.2)
-            var read = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
+            IReadOnlyList<object?>? read;
+            Guid? loadedCompany = null;
+            if (withCompany)
+                (read, loadedCompany) = async ? await rowScope.ReadRowWithCompanyAsync(connection, info.Table, key, ct) : rowScope.ReadRowWithCompany(connection, info.Table, key);
+            else
+                read = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
             await OpenRowAsync(async, info, read, ct); // D-93, card P1.F16.4
             // D-84, card P1.F2b.5: the row's type column names the class the object is created as.
             var (concrete, row) = Concrete(info, read);
@@ -1817,6 +1853,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (row is null || (info.HasSoftDelete && row[info.IsDeletedColumn] is true))
                 return null;
             entity = Materialize(info, row, deferLoaded: true);
+            if (loadedCompany is { } company)
+                CompaniesW.AddOrUpdate(entity, company);
         }
 
         return TrackLoaded(info, entity, key);
@@ -2329,7 +2367,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                                 (expectedVersion, versionColumn) = (null, null);
                             }
 
-                            if (batchesWrites && info.Levels is null && info.CompanySlot < 0 && columns.Count > 0 && WriteRowsOf(info) is { } batchRows)
+                            if (batchesWrites && info.Levels is null && info.CompanySlot < 0 && columns.Count > 0 && WriteRowsOf(info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is { } batchRows)
                             {
                                 var kind = KindOf(tracked);
                                 if (writeRun is not null && !writeRun.Takes(info, columns, kind))
@@ -2397,7 +2435,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
                             // Card P1.F6.10: a row nothing refers to goes in a batch of single-row DELETEs with the rows before it; a row that is guarded
                             // (its guard asks the database, which must still see the earlier deletes) and a hierarchy row go alone.
-                            if (batchesWrites && info.Levels is null && info.CompanySlot < 0 && model.ReferrersOf(info) is not { Count: > 0 } && WriteRowsOf(info) is { } deleteRows)
+                            if (batchesWrites && info.Levels is null && info.CompanySlot < 0 && model.ReferrersOf(info) is not { Count: > 0 } && WriteRowsOf(info, tracked.Purge ? SpoWriteOperation.Purge : null) is { } deleteRows)
                             {
                                 if (deleteRun is not null && !deleteRun.Takes(info, null, 3))
                                 {
@@ -2447,9 +2485,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     Checkpoint(ct);
                     // One transaction id per save: the typed security events written below share it with the change entries above.
                     var saveTransactionId = stagedSecurityEvents is not null && model.AuditTable is not null ? SpoGuid.NewVersion7(model.TimeProvider) : (Guid?)null;
+                    List<(SPOLiteObject Entity, Core.Audit.AuditReconstructor.PendingRevert Revert)>? writtenReverts = null;
                     // D-92, cards P1.F15.3/4/6/15: write audit entries (objects, values, many-to-many links, custom entries) in the save's transaction before COMMIT.
                     if (model.AuditTable is not null && (pending.Count > 0 || auditedLinks is { Count: > 0 } || Core.Audit.AuditCustomEntries.HasPending(this)))
-                        await WriteAuditChangesAsync(async, transaction, pending, auditedLinks, running is not null, saveTransactionId, ct);
+                        writtenReverts = await WriteAuditChangesAsync(async, transaction, pending, auditedLinks, running is not null, saveTransactionId, ct);
                     // The typed security events of the changes just written go in the same transaction: a failed write fails the save and
                     // rolls the change back with it, and a rolled-back block leaves no event.
                     if (stagedSecurityEvents is not null)
@@ -2466,6 +2505,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     {
                         // The block's own commit decides; what this commit wrote is on record for an uncertain outcome (D-29).
                         await ReleaseSavepointAsync(async, running, savepoint);
+                        if (writtenReverts is not null)
+                        {
+                            Core.Audit.AuditReconstructor.ConsumeWrittenReverts(writtenReverts);
+                            (running.Top.WrittenReverts ??= []).AddRange(writtenReverts);
+                        }
                         Core.Audit.AuditCustomEntries.ClearEntries(this);
                         kept = true;
                     }
@@ -2475,6 +2519,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         if (async) await transaction.CommitAsync(CancellationToken.None);
                         else transaction.Commit();
                         auditCommitted = true;
+                        if (writtenReverts is not null)
+                            Core.Audit.AuditReconstructor.ConsumeWrittenReverts(writtenReverts);
                         PublishCommitKeys(); // the keys the commit made exist now (card P1.F16.4)
                         Core.Audit.AuditCustomEntries.Clear(this);
                     }
@@ -2497,6 +2543,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         // The commit may or may not have reached the database; nothing in memory can be trusted any more. The ObjectSpace
                         // is discarded behind CommitFailed, which still may read it. The change set is built once, here (D-79).
                         uncertain = true;
+                        if (model.SecurityChangeSinks.Count > 0)
+                        {
+                            List<Exception>? ignored = null;
+                            TellSecurityChange(pending, writtenLinks, null, ref ignored);
+                        }
                         var summary = new SpoChangeSummary[pending.Count];
                         for (var i = 0; i < pending.Count; i++)
                             summary[i] = SpoChangeSummary.Of(pending[i].Tracked.Info.Metadata.ClrName, pending[i].Tracked.Key, pending[i].Operation);
@@ -2554,8 +2605,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             catch (Exception failure) when (model.AuditTable is not null && IsLockTimeout(failure))
             {
                 // D-92, card P1.F15.5: record LockTimeout outside the rolled-back transaction (or defer to block end).
-                if (FindFirstSecurityAuditedPendingEntity() is { } lockedMeta)
-                    await RecordSecurityAuditAsync(async, Frelis.SPO.Abstractions.Audit.SpoAuditKind.LockTimeout, lockedMeta, null, SpoLockTimeoutException.ErrorCode).ConfigureAwait(false);
+                if (FindFirstSecurityAuditedPendingEntity() is { } lockedTarget)
+                    await RecordSecurityAuditAsync(async, Frelis.SPO.Abstractions.Audit.SpoAuditKind.LockTimeout, lockedTarget.Metadata, null, SpoLockTimeoutException.ErrorCode, lockedTarget.Company).ConfigureAwait(false);
                 throw;
             }
             catch (Exception attemptFailure) when (RetryableCommitFailure(attemptFailure, uncertain, ct) is { } transient)
@@ -2786,7 +2837,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private bool WritesThroughRowWriter(Tracked tracked) =>
         remote is null && (tracked.IsNew
             ? !tracked.Info.Metadata.KeyGeneratedByDatabase && !tracked.Info.WritesRowByRow && TypedRowsOf(tracked.Info) is not null
-            : WriteRowsOf(tracked.Info) is not null);
+            : WriteRowsOf(tracked.Info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is not null);
 
     // D-84, card P1.F2b.4: a property of a parent-table class that cannot be null has a nullable column (the other classes' rows have no value),
     // so the save checks it: all of a new object's, the changed ones of a loaded object. Nothing was written and nothing in memory changes.
@@ -3009,7 +3060,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // written then; an own table's row that is missing behind a root row that was found is "row missing". A lite class without a version or
     // a stamp has nothing to write on its root row when only own columns changed, and then the first own table's row decides.
     private async ValueTask<int> UpdateLevelsAsync(bool async, ISpoTransaction transaction, EntityInfo info, IReadOnlyList<EntityInfo.StorageLevel> levels,
-        Tracked tracked, List<SpoColumnValue> changes, List<int> columns, string? versionColumn, long? expectedVersion, SpoOperation operation, CancellationToken ct)
+        Tracked tracked, List<SpoColumnValue> changes, List<int> columns, string? versionColumn, long? expectedVersion, SpoOperation operation, SpoWriteOperation? exactWrite, CancellationToken ct)
     {
         var result = -1;
         // Card P1.F2b.13: the first statement that runs carries the filters of the class and its ancestors (before anything is written, so it
@@ -3031,8 +3082,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 var (statementOperation, checkedAs) = first ? ((SpoOperation?)operation, info) : (null, null);
                 first = false;
                 affected = async
-                    ? await rowScope.UpdateAsync(connection, transaction, level.Table, tracked.Key, own, version, expected, ct, statementOperation, checkedAs)
-                    : rowScope.Update(connection, transaction, level.Table, tracked.Key, own, version, expected, statementOperation, checkedAs);
+                    ? await rowScope.UpdateAsync(connection, transaction, level.Table, tracked.Key, own, version, expected, ct, statementOperation, checkedAs, exactWrite)
+                    : rowScope.Update(connection, transaction, level.Table, tracked.Key, own, version, expected, statementOperation, checkedAs, exactWrite);
             }
             catch (Exception ex) when (!level.IsRoot && MapViolation(ex, info, level.Table) is { } violation)
             {
@@ -3051,7 +3102,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // D-84, card P1.F2b.4: a hard delete removes the own tables from the bottom of the chain up, then the root row with its version check.
     // The root row's count decides: a conflict there throws in the caller and the transaction takes the own tables' deletes back.
     private async ValueTask<int> DeleteLevelsAsync(bool async, ISpoTransaction transaction, EntityInfo info, IReadOnlyList<EntityInfo.StorageLevel> levels,
-        SpoKeyValue key, string? versionColumn, long? expectedVersion, CancellationToken ct)
+        SpoKeyValue key, string? versionColumn, long? expectedVersion, SpoWriteOperation? exactWrite, CancellationToken ct)
     {
         // Card P1.F2b.13: the deepest table's statement runs first, while every table of the object still has its row, and carries the filters of
         // the class and its ancestors; a row they hide is not deleted at all (0). Every other table of the chain has a row too, or the object is
@@ -3063,8 +3114,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             try
             {
                 removed = async
-                    ? await rowScope.DeleteAsync(connection, transaction, levels[l].Table, key, null, null, ct, checkedAs: first ? info : null, scopeOnly: !first)
-                    : rowScope.Delete(connection, transaction, levels[l].Table, key, checkedAs: first ? info : null, scopeOnly: !first);
+                    ? await rowScope.DeleteAsync(connection, transaction, levels[l].Table, key, null, null, ct, checkedAs: first ? info : null, scopeOnly: !first, exactWrite: exactWrite)
+                    : rowScope.Delete(connection, transaction, levels[l].Table, key, checkedAs: first ? info : null, scopeOnly: !first, exactWrite: exactWrite);
             }
             catch (Exception ex) when (MapViolation(ex, info, levels[l].Table) is { } violation)
             {
@@ -3077,8 +3128,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         }
         var root = levels.Count == 1;
         var deleted = async
-            ? await rowScope.DeleteAsync(connection, transaction, levels[0].Table, key, versionColumn, expectedVersion, ct, checkedAs: root ? info : null, scopeOnly: !root)
-            : rowScope.Delete(connection, transaction, levels[0].Table, key, versionColumn, expectedVersion, checkedAs: root ? info : null, scopeOnly: !root);
+            ? await rowScope.DeleteAsync(connection, transaction, levels[0].Table, key, versionColumn, expectedVersion, ct, checkedAs: root ? info : null, scopeOnly: !root, exactWrite: exactWrite)
+            : rowScope.Delete(connection, transaction, levels[0].Table, key, versionColumn, expectedVersion, checkedAs: root ? info : null, scopeOnly: !root, exactWrite: exactWrite);
         return deleted;
     }
 
@@ -3119,7 +3170,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         string? versionColumn, long? expectedVersion, CancellationToken ct)
     {
         var entity = tracked.Entity;
-        if (WriteRowsOf(info) is { } rows)
+        if (WriteRowsOf(info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is { } rows)
         {
             writeInfo = info;
             writeEntity = entity;
@@ -3162,11 +3213,12 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             AddSealedFileNameChanges(info, entity, changes, columns);
             // A pending delete on this path is a soft delete: the query filter of a delete applies (card P1.F10.7).
             var operation = tracked.PendingDelete ? SpoOperation.Delete : SpoOperation.Update;
+            var exactWrite = tracked.PendingRestore ? SpoWriteOperation.Restore : (SpoWriteOperation?)null;
             if (info.Levels is { } levels)
-                return await UpdateLevelsAsync(async, transaction, info, levels, tracked, changes, columns, versionColumn, expectedVersion, operation, ct);
+                return await UpdateLevelsAsync(async, transaction, info, levels, tracked, changes, columns, versionColumn, expectedVersion, operation, exactWrite, ct);
             return async
-                ? await rowScope.UpdateAsync(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, ct, operation)
-                : rowScope.Update(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, operation);
+                ? await rowScope.UpdateAsync(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, ct, operation, exactWrite: exactWrite)
+                : rowScope.Update(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, operation, exactWrite: exactWrite);
 
         }
         catch (Exception ex) when (NoteClass(ex, info))
@@ -3523,30 +3575,40 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             for (var i = 0; i < deletingCount; i++)
             {
                 var tracked = deleting![i];
-                if (!IsDueForDeleting(tracked, attempt))
+                if (!IsDueForDeleting(tracked, attempt) || IsDueForSaving(tracked, attempt))
                     continue;
                 var entity = tracked.Entity;
                 deleteContext ??= new SpoDeletingContext(this, Context, ct);
                 deleteContext.Reset(entity, tracked.Info.HasSoftDelete && !tracked.Purge, tracked.Purge);
                 tracked.DeletingAttempt = attempt;
                 var (changedBefore, touchedBefore) = (SavesChangesWithDelete(tracked), entity.SpoTouched);
-                if ((HooksOf(tracked.Info) & DeletingHooks) != 0)
+                try
                 {
-                    var deletingBefore = remote is null || parent is not null || inMemorySpace ? null : RemoteDeletingBefore(tracked, changedBefore);
-                    var outer = BeginUserCode(UserCode.Passes, "OnDeleting");
-                    try
+                    if ((HooksOf(tracked.Info) & DeletingHooks) != 0)
                     {
-                        if (CallsAsyncForm(async, tracked.Info, SpoHookMask.OnDeletingAsync))
-                            await entity.SpoOnDeletingAsync(deleteContext);
-                        else
-                            entity.SpoOnDeleting(deleteContext);
+                        var deletingBefore = remote is null || parent is not null || inMemorySpace ? null : RemoteDeletingBefore(tracked, changedBefore);
+                        var outer = BeginUserCode(UserCode.Passes, "OnDeleting");
+                        try
+                        {
+                            if (CallsAsyncForm(async, tracked.Info, SpoHookMask.OnDeletingAsync))
+                                await entity.SpoOnDeletingAsync(deleteContext);
+                            else
+                                entity.SpoOnDeleting(deleteContext);
+                        }
+                        finally
+                        {
+                            EndUserCode(outer);
+                        }
+                        if (deletingBefore is not null)
+                            RemoteDeletingAfter(tracked, deletingBefore);
                     }
-                    finally
-                    {
-                        EndUserCode(outer);
-                    }
-                    if (deletingBefore is not null)
-                        RemoteDeletingAfter(tracked, deletingBefore);
+                }
+                finally
+                {
+                    // The hook's own changes ask for no saving hook, even after an exception. A later edit does.
+                    tracked.ChangedByDeletingOnly = !changedBefore && entity.SpoHasChanges;
+                    if (!changedBefore || !touchedBefore)
+                        entity.SpoClearTouched();
                 }
                 // What the hook changed on its own object asks for no saving hook; a later change does, as for OnSaving.
                 tracked.ChangedByDeletingOnly = !changedBefore && entity.SpoHasChanges;
@@ -3580,6 +3642,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         EndUserCode(outer);
                     }
                 }
+                // A pending delete reaches this pass only with changes that must also be saved.
+                if (tracked.PendingDelete)
+                    tracked.ChangedByDeletingOnly = false;
                 // What the object changed on itself in its own hook asks for no further run; a later change by another hook does,
                 // and so does a change a handler of the event makes (D-121): the bit is cleared in front of the event.
                 entity.SpoClearTouched();

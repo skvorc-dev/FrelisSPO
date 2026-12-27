@@ -197,6 +197,7 @@ internal sealed class SqlServerMigrationRenderer(SqlServerDialect dialect, strin
         var name = Table(operation.Table);
         return new SchemaTable(name, operation.Columns.Select(c => ToSchema(c, name)), operation.KeyColumns)
         {
+            AuditKind = operation.AuditKind,
             UniqueKeys = [.. operation.UniqueKeys],
             ForeignKeys = [.. operation.ForeignKeys.Select(key => new SchemaForeignKey(key.Columns, Table(key.ReferencedTable), key.ReferencedColumns))],
             TenantColumn = TenantColumn is { } tenant && operation.Columns.Any(c => string.Equals(c.Name, tenant, StringComparison.Ordinal)) ? tenant : null,

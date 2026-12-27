@@ -89,8 +89,13 @@ public sealed class RawSqlStringAnalyzer : DiagnosticAnalyzer
     }
 
     private static bool IsSpoSql(IOperation operand) =>
-        operand.Type is { Name: "SpoSqlIdentifier" }
-        || operand is IInvocationOperation { TargetMethod.ContainingType.Name: "SpoSql" };
+        operand.Type is { Name: "SpoSqlIdentifier", ContainingType: null } identifier && IsSpoQueryNamespace(identifier.ContainingNamespace)
+        || operand is IInvocationOperation { TargetMethod.ContainingType: { Name: "SpoSql", ContainingType: null } helper }
+            && IsSpoQueryNamespace(helper.ContainingNamespace);
+
+    private static bool IsSpoQueryNamespace(INamespaceSymbol? ns) =>
+        ns is { Name: "Query", ContainingNamespace: { Name: "Abstractions", ContainingNamespace: { Name: "SPO",
+            ContainingNamespace: { Name: "Frelis", ContainingNamespace.IsGlobalNamespace: true } } } };
 
     // Every value a local gets: its initializer and each assignment (a compound += contributes its right side). A local with no value in view
     // (a foreach variable, an out argument) yields a value that is not text.

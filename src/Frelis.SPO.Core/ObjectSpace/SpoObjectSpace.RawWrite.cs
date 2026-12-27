@@ -85,16 +85,17 @@ internal sealed partial class SpoObjectSpace
                     await UnauditedWriteGuard.RecordRawWriteAsync(async, model, connection!, transaction, context, SystemReason, audited, named, rows, hash, options!.Reason, ct);
                 return rows;
             }, ct);
-            if (affected > 0 && model.SecurityChangeSinks.Count > 0 && types.Exists(static t => t.SecurityRelevant))
+            if (affected > 0 && model.SecurityChangeSinks.Count > 0)
             {
-                var changed = types.Find(static t => t.SecurityRelevant)!; // Safe: Exists just said so
-                // Inside a block the statement is only a savepoint: the sinks are told with the block's commit, and of nothing it undoes (as for a bulk statement).
+                var changed = types.Where(static type => type.SecurityRelevant).DistinctBy(static type => type.Id).ToArray();
+                // Inside a block the statement is only a savepoint. Report its types when the block commits.
                 if (block is { } running)
                 {
-                    if (!(running.Top.SecurityTypes ??= []).Contains(changed))
-                        running.Top.SecurityTypes.Add(changed);
+                    foreach (var type in changed)
+                        if (!(running.Top.SecurityTypes ??= []).Contains(type))
+                            running.Top.SecurityTypes.Add(type);
                 }
-                else
+                else if (changed.Length != 0)
                     TellSecurityChanged(changed);
             }
             return affected;

@@ -61,7 +61,7 @@ public enum SpoAuditKind
     /// <summary>Old audit entries were purged.</summary>
     AuditPurge = 19,
 
-    /// <summary>An application-defined custom audit event written via <see cref="ISpoAudit.Write"/> or <see cref="ISpoAudit.WriteAsync"/>.</summary>
+    /// <summary>An application-defined custom audit event written via <see cref="ISpoAudit.Stage"/> or <see cref="ISpoAudit.WriteNowAsync"/>.</summary>
     Custom = 20,
 
     /// <summary>Personal data of a data subject was exported (D-94, step F17).</summary>

@@ -79,15 +79,13 @@ internal sealed partial class SpoObjectSpace
     }
 
     // A bulk hard delete: its own link deletes, narrowed to the rows whose end is in a restricted person's set, asked before it runs.
-    private async ValueTask CheckBulkLinkRestrictionsAsync(bool async, EntityInfo info, SpoWriteOperation operation, BulkCommand command, CancellationToken ct)
+    private async ValueTask CheckBulkLinkRestrictionsAsync(bool async, EntityInfo info, SpoWriteOperation operation, BulkCommand command,
+        IReadOnlyList<SubjectStateRow> restricted, CancellationToken ct)
     {
-        if (command.Before.Count == 0 || model.SubjectStateTable is null)
-            return;
-        var snapshot = await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct);
-        if (snapshot.Restricted.Count == 0 || (IsSystem && CurrentRestrictionOverrideReason is not null))
+        if (command.Before.Count == 0)
             return;
 
-        var restrictedByRoot = SubjectRestriction.KeysByRoot(model, snapshot.Restricted);
+        var restrictedByRoot = SubjectRestriction.KeysByRoot(model, restricted);
         foreach (var statements in command.Before.GroupBy(static b => b.Table, (table, group) => (Table: table, Rows: group.Select(static b => Unscoped(b.Where)).ToList())))
         {
             var link = model.Links.First(l => ReferenceEquals(l.Table, statements.Table));

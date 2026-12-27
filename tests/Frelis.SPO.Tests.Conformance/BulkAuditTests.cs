@@ -252,9 +252,13 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
 
     // --- Audit per affected row (card P1.F22.3 reopened, D-92) ---
 
-    private ISpoObjectSpaceFactory AuditedFactory(SpoAuditLevel level, int? limit = null, Action<SpoAuditOptions>? configure = null)
+    private ISpoObjectSpaceFactory AuditedFactory(SpoAuditLevel level, int? limit = null, Action<SpoAuditOptions>? configure = null,
+        TimeProvider? clock = null)
     {
-        var definition = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(level, a => { a.NoSeals(); configure?.Invoke(a); }).Define();
+        var builder = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseAudit(level, a => { a.NoSeals(); configure?.Invoke(a); });
+        if (clock is not null)
+            builder.UseTimeProvider(clock);
+        var definition = builder.Define();
         var provider = Db.CreateProvider();
         var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
         return SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o =>
@@ -510,7 +514,8 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
     [ConformanceFact]
     public async Task BulkEntriesVerifyInTheSealChainAndAGetStateAtThroughThemIsUnknownNotWrong()
     {
-        var definition = new SpoModelBuilder().AddModule<BulkAuditedModule>()
+        var clock = new AuditTestClock();
+        var definition = new SpoModelBuilder().AddModule<BulkAuditedModule>().UseTimeProvider(clock)
             .UseAudit(SpoAuditLevel.Values, a => a.SealLag(TimeSpan.FromSeconds(30)).SealInterval(TimeSpan.FromDays(1))).Define();
         var provider = Db.CreateProvider();
         var root = new byte[32];
@@ -523,8 +528,8 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
             }));
         SeedAudited(factory, 2);
         using var space = factory.CreateObjectSpace();
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         await space.Query<BaValued>().ExecuteUpdateAsync(s => s.Set(x => x.Text, "later"));
 
         using var sys = factory.CreateSystemObjectSpace("bulk-audit-seal");
@@ -542,12 +547,12 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
     [ConformanceFact]
     public async Task AGetStateAtThroughABulkUpdateAtLevelChangesKnowsNoFieldBeforeTheWrite()
     {
-        using var factory = AuditedFactory(SpoAuditLevel.Changes);
+        var clock = new AuditTestClock();
+        using var factory = AuditedFactory(SpoAuditLevel.Changes, clock: clock);
         SeedAudited(factory, 1);
         using var space = factory.CreateObjectSpace();
-        await Task.Delay(30);
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         await space.Query<BaChanged>().ExecuteUpdateAsync(s => s.Set(x => x.Amount, 9));
 
         using var sys = factory.CreateSystemObjectSpace("bulk-state-changes");
@@ -562,13 +567,14 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
     [ConformanceFact]
     public async Task ACommitWhoseReasonStartsWithBulkIsNotTreatedAsBulk()
     {
-        using var factory = AuditedFactory(SpoAuditLevel.Values);
+        var clock = new AuditTestClock();
+        using var factory = AuditedFactory(SpoAuditLevel.Values, clock: clock);
         using var space = factory.CreateObjectSpace();
         var row = space.CreateObject<BaValued>(1);
         row.Text = "first";
         space.CommitChanges();
-        var before = DateTime.UtcNow;
-        await Task.Delay(30);
+        var before = clock.Advance();
+        clock.Advance();
         space.AuditReason = "bulk import";
         row.Text = "second";
         space.CommitChanges();

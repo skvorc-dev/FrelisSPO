@@ -33,6 +33,8 @@ internal sealed partial class PostgreSqlSpoTransaction(NpgsqlTransaction inner, 
     /// </summary>
     internal string? LockTimeoutToRestore { get; set; }
 
+    internal bool AuditPurgeEnabled { get; set; }
+
     /// <summary>The level the transaction was begun with; null for the database's default and on the application's transaction.</summary>
     public Frelis.SPO.Abstractions.ObjectSpace.SpoIsolationLevel? Isolation { get; init; }
 
@@ -127,6 +129,9 @@ internal sealed partial class PostgreSqlSpoTransaction(NpgsqlTransaction inner, 
         {
             if (savepoint)
             {
+                // A rollback restores transaction-local settings. Releasing a savepoint keeps them.
+                if (AuditPurgeEnabled)
+                    await Run(Inner, "SET LOCAL spo.audit_purge = 'off'", async, cancellationToken);
                 // Releasing keeps what was done behind the savepoint, the block's lock wait included: the application's own value first.
                 if (LockTimeoutToRestore is { } previous)
                     await RestoreLockTimeout(previous, async, cancellationToken);

@@ -182,7 +182,7 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
         };
         SpoModelBuilder Without() => feature == "audit-reads" ? Audited(SpoAuditLevel.Changes) : new SpoModelBuilder().AddModule<BsPlainModule>();
 
-        var result = SpoMigrationScaffolder.Scaffold(With().Define(), NewProvider(), null, new SpoScaffoldOptions { Version = 1, Name = "M1" });
+        var result = SpoMigrationScaffolder.Scaffold(With().Define(), NewProvider(), null, new SpoMigrationScaffoldOptions { Version = 1, Name = "M1" });
         SpoMigrationRegistration[] migrations = [new("app", 1, "M1", new MigrationDataTests.Replay(result.Operations, null), null, result.LosesData)];
         Db.ApplyMigrations(With().UseSchemaMode(SpoSchemaMode.Migrate).UseMigrations(migrations).Build(NewProvider()));
 
@@ -248,7 +248,7 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
 
             var version = migrations.Count + 1;
             var result = SpoMigrationScaffolder.Scaffold(Builder().Define(), tests.NewProvider(), snapshot,
-                new SpoScaffoldOptions { Version = version, Name = "M" + version });
+                new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
             Assert.Empty(result.Refused);
             var next = migrations.ToList();
             if (result.HasChanges)
@@ -280,7 +280,7 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
         {
             var version = migrations.Count + 1;
             var result = SpoMigrationScaffolder.Scaffold(builder().Define(), NewProvider(), snapshot,
-                new SpoScaffoldOptions { Version = version, Name = "M" + version });
+                new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
             Assert.Empty(result.Refused);
             if (result.HasChanges)
             {

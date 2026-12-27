@@ -14,11 +14,11 @@ internal sealed partial class SpoObjectSpace
 {
     // Weak, so an object the ObjectSpace forgets does not stay alive for its company. A boxed Guid per object.
     // Created on the first company written: an ObjectSpace without company classes never pays for the table (card P1.F6.A10).
-    private ConditionalWeakTable<SPOLiteObject, object>? companyTable;
+    private ConditionalWeakTable<object, object>? companyTable;
 
-    private ConditionalWeakTable<SPOLiteObject, object> CompaniesW => companyTable ??= new();
+    private ConditionalWeakTable<object, object> CompaniesW => companyTable ??= new();
 
-    private bool TryGetCompany(SPOLiteObject entity, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out object? company)
+    private bool TryGetCompany(object entity, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out object? company)
     {
         if (companyTable is { } table)
             return table.TryGetValue(entity, out company);
@@ -40,15 +40,36 @@ internal sealed partial class SpoObjectSpace
         var nested = EnterMemoryRead("GetCompanyOf");
         try
         {
-            var tracked = TrackedOf(obj);
-            CompanyOwned(tracked.Info);
-            return CompanyOfAsync(false, tracked.Info, obj, 0, default).GetAwaiter().GetResult()
-                ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(tracked.Info.Metadata.ClrName), tracked.Key);
+            return ResolveCompanyOfAsync(false, obj, default).GetAwaiter().GetResult();
         }
         finally
         {
             Leave(nested);
         }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<Guid> GetCompanyOfAsync(SPOLiteObject obj, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        var nested = Enter(CallKind.Read, nameof(GetCompanyOfAsync));
+        try
+        {
+            var ct = await BeginReadCallAsync(nested, cancellationToken, true, nameof(GetCompanyOfAsync)).ConfigureAwait(false);
+            return await ResolveCompanyOfAsync(true, obj, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Leave(nested);
+        }
+    }
+
+    private async ValueTask<Guid> ResolveCompanyOfAsync(bool async, SPOLiteObject obj, CancellationToken ct)
+    {
+        var tracked = TrackedOf(obj);
+        CompanyOwned(tracked.Info);
+        return await CompanyOfAsync(async, tracked.Info, obj, 0, ct).ConfigureAwait(false)
+            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(tracked.Info.Metadata.ClrName), tracked.Key);
     }
 
     /// <inheritdoc />
@@ -179,6 +200,7 @@ internal sealed partial class SpoObjectSpace
         var company = info.Table.CompanyColumn!; // Safe: only called for a company-owned class.
         var query = new SpoQuery(info.Table,
             new SpoKeyInPredicate([info.Table.Columns[info.KeyColumns[0]].Name], [[key.ValueAt(0)]]), [], null, null, [company]);
+        await EnsureOpenAsync(async, ct).ConfigureAwait(false);
         TraceAs(Diagnostics.SpoTraceOperation.Query, info);
         var rows = async ? await connection.QueryAsync(rowScope.Query(query), ct) : connection.Query(rowScope.Query(query));
         if (rows.Count == 0 || rows[0][0] is not Guid found)

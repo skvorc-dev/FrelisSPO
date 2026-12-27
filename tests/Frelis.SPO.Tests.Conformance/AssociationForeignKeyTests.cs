@@ -178,7 +178,7 @@ public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : Conf
     {
         var definition = Builder<AssociationForeignKeyModule>().Define();
         var provider = NewProvider();
-        var create = SpoMigrationScaffolder.Scaffold(definition, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial" });
+        var create = SpoMigrationScaffolder.Scaffold(definition, provider, null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial" });
         Assert.Empty(create.Refused);
         var receipt = Assert.Single(create.Operations, operation => operation.Kind == SpoMigrationOperationKind.CreateTable
             && operation.Table.EndsWith("FkReceipt", StringComparison.Ordinal));
@@ -188,7 +188,7 @@ public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : Conf
         var replay = Builder<AssociationForeignKeyModule>(SpoSchemaMode.Migrate)
             .UseMigrations([new SpoMigrationRegistration("app", 1, "Initial", new Replay(create.Operations))]).Build(provider);
         SpoMigrationVerifier.ReplayMatchesModel(replay, provider.HasConnectionSource ? null : Db.ConnectionString);
-        var unchanged = SpoMigrationScaffolder.Scaffold(definition, provider, create.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "Unchanged" });
+        var unchanged = SpoMigrationScaffolder.Scaffold(definition, provider, create.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "Unchanged" });
         Assert.Empty(unchanged.Refused);
         Assert.False(unchanged.HasChanges);
 
@@ -197,7 +197,7 @@ public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : Conf
         var oldKey = oldReceipt!["foreignKeys"]!.AsArray().Single(key => key!["fields"]![0]!.GetValue<int>() == 1)!.AsObject();
         Assert.False(oldKey["generateConstraint"]!.GetValue<bool>());
         oldKey.Remove("generateConstraint");
-        var transition = SpoMigrationScaffolder.Scaffold(definition, provider, previous.ToJsonString(), new SpoScaffoldOptions { Version = 2, Name = "OptOut" });
+        var transition = SpoMigrationScaffolder.Scaffold(definition, provider, previous.ToJsonString(), new SpoMigrationScaffoldOptions { Version = 2, Name = "OptOut" });
         Assert.Equal(SpoScaffoldRefusalKind.ForeignKeyChange, Assert.Single(transition.Refused).Kind);
         Assert.Empty(transition.Operations);
     }
@@ -226,7 +226,7 @@ public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : Conf
     {
         var provider = NewProvider();
         var company = Builder<AssociationForeignKeyModule>().Define();
-        var initial = SpoMigrationScaffolder.Scaffold(company, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial" });
+        var initial = SpoMigrationScaffolder.Scaffold(company, provider, null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial" });
         Assert.Empty(initial.Refused);
         var previous = JsonNode.Parse(initial.Snapshot)!.AsObject();
         previous.Remove("companyMode");
@@ -234,7 +234,7 @@ public abstract class AssociationForeignKeyTests(ProviderFixture fixture) : Conf
             entity!["table"]!.GetValue<string>().EndsWith("FkReceipt", StringComparison.Ordinal))!.AsObject();
         Assert.True(oldReceipt.Remove("companyOwned"));
 
-        var next = SpoMigrationScaffolder.Scaffold(company, provider, previous.ToJsonString(), new SpoScaffoldOptions { Version = 2, Name = "Company" });
+        var next = SpoMigrationScaffolder.Scaffold(company, provider, previous.ToJsonString(), new SpoMigrationScaffoldOptions { Version = 2, Name = "Company" });
         Assert.Contains(next.Refused, refusal => refusal.Kind == SpoScaffoldRefusalKind.ForeignKeyChange && refusal.Column == "ArchivedCustomer");
         Assert.Empty(next.Operations);
     }

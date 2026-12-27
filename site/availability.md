@@ -33,6 +33,10 @@ monitor.Changed += (_, e) =>
 monitor.Start();                                       // returns at once; the first check runs in the background
 ```
 
+To wait for the initial check and its retries, call `await monitor.StartAndWaitAsync(cancellationToken)` and use the
+returned state. The monitor continues watching after the call completes. Cancelling the wait stops the monitor if that
+call started it. An already-running monitor keeps watching.
+
 | Step | What happens |
 |------|--------------|
 | Available | One check every 120 seconds. |
@@ -47,7 +51,7 @@ from the pool proves little and a failure in the middle of a call is not seen, s
 
 - **Threads.** `Changed` is raised on a thread of the monitor, one event at a time and in order, never on the thread of a database call
   and never while the monitor holds a lock. Keep the handler short; an exception in a handler is ignored.
-- **No idle cost.** Nothing runs until `Start()`. There is no timer when nothing is watched; disposing the factory stops the monitors.
+- **No idle cost.** Nothing runs until `Start()` or `StartAndWaitAsync()`. There is no timer when nothing is watched; disposing the factory stops the monitors.
   `monitor.Stop()` stops one, and `Start()` starts it again.
 - **No connection detail.** Results, events and exceptions hold the error code only (`SPO1350`), never a connection string, a host name
   or the driver's message.
@@ -68,6 +72,8 @@ SpoDataLayers.Create(d => d.Default(definition, o =>
     // o.Availability.TimeProvider = fake;  // a clock for tests
 }));
 ```
+
+`RetryDelays` copies the delays you assign and returns a read-only list. Assign a new list to change the schedule.
 
 With `AddSpo`, the same options are `SpoHostingOptions.Availability`.
 

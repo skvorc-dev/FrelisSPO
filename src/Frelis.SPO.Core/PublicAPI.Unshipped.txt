@@ -124,18 +124,18 @@ Frelis.SPO.Core.Migrations.SpoScaffoldChange.Operation.init -> void
 Frelis.SPO.Core.Migrations.SpoScaffoldChange.SpoScaffoldChange(Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationKind Operation, string! Table, string? Name, bool LosesData) -> void
 Frelis.SPO.Core.Migrations.SpoScaffoldChange.Table.get -> string!
 Frelis.SPO.Core.Migrations.SpoScaffoldChange.Table.init -> void
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.ClassName.get -> string?
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.ClassName.init -> void
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Name.get -> string!
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Name.init -> void
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Namespace.get -> string!
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Namespace.init -> void
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.SpoScaffoldOptions() -> void
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Stream.get -> string!
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Stream.init -> void
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Version.get -> long
-Frelis.SPO.Core.Migrations.SpoScaffoldOptions.Version.init -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.ClassName.get -> string?
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.ClassName.init -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Name.get -> string!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Name.init -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Namespace.get -> string!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Namespace.init -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.SpoMigrationScaffoldOptions() -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Stream.get -> string!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Stream.init -> void
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Version.get -> long
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions.Version.init -> void
 Frelis.SPO.Core.Migrations.SpoScaffoldRefusal
 Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.<Clone>$() -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusal!
 Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.Column.get -> string?
@@ -163,15 +163,15 @@ Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.NotSupportedByProvider = 7 -> 
 Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.NullabilityNarrowed = 1 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
 Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.SequentialChange = 5 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
 Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind.TypeChange = 0 -> Frelis.SPO.Core.Migrations.SpoScaffoldRefusalKind
-Frelis.SPO.Core.Migrations.SpoScaffoldResult
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.Changes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Migrations.SpoScaffoldChange!>!
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.HasChanges.get -> bool
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.LosesData.get -> bool
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.MigrationCode.get -> string!
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.Refused.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Migrations.SpoScaffoldRefusal!>!
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.Script.get -> string!
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.Snapshot.get -> string!
-Frelis.SPO.Core.Migrations.SpoScaffoldResult.WriteFiles(string! directory) -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.Changes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Migrations.SpoScaffoldChange!>!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.HasChanges.get -> bool
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.LosesData.get -> bool
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.MigrationCode.get -> string!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.Refused.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Core.Migrations.SpoScaffoldRefusal!>!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.Script.get -> string!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.Snapshot.get -> string!
+Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult.WriteFiles(string! directory) -> System.Collections.Generic.IReadOnlyList<string!>!
 Frelis.SPO.Core.Model.SpoDataLayerOptions
 Frelis.SPO.Core.Model.SpoDataLayerOptions.AllowSystemObjectSpace.get -> bool
 Frelis.SPO.Core.Model.SpoDataLayerOptions.AllowSystemObjectSpace.set -> void
@@ -433,7 +433,7 @@ static Frelis.SPO.Core.Diagnostics.SpoTraceCommit.operator !=(Frelis.SPO.Core.Di
 static Frelis.SPO.Core.Diagnostics.SpoTraceCommit.operator ==(Frelis.SPO.Core.Diagnostics.SpoTraceCommit left, Frelis.SPO.Core.Diagnostics.SpoTraceCommit right) -> bool
 static Frelis.SPO.Core.Diagnostics.SpoTraceParameter.operator !=(Frelis.SPO.Core.Diagnostics.SpoTraceParameter left, Frelis.SPO.Core.Diagnostics.SpoTraceParameter right) -> bool
 static Frelis.SPO.Core.Diagnostics.SpoTraceParameter.operator ==(Frelis.SPO.Core.Diagnostics.SpoTraceParameter left, Frelis.SPO.Core.Diagnostics.SpoTraceParameter right) -> bool
-static Frelis.SPO.Core.Migrations.SpoMigrationScaffolder.Scaffold(Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.Providers.ISpoProvider! provider, string? previousSnapshot, Frelis.SPO.Core.Migrations.SpoScaffoldOptions! options) -> Frelis.SPO.Core.Migrations.SpoScaffoldResult!
+static Frelis.SPO.Core.Migrations.SpoMigrationScaffolder.Scaffold(Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.Providers.ISpoProvider! provider, string? previousSnapshot, Frelis.SPO.Core.Migrations.SpoMigrationScaffoldOptions! options) -> Frelis.SPO.Core.Migrations.SpoMigrationScaffoldResult!
 static Frelis.SPO.Core.Migrations.SpoScaffoldChange.operator !=(Frelis.SPO.Core.Migrations.SpoScaffoldChange? left, Frelis.SPO.Core.Migrations.SpoScaffoldChange? right) -> bool
 static Frelis.SPO.Core.Migrations.SpoScaffoldChange.operator ==(Frelis.SPO.Core.Migrations.SpoScaffoldChange? left, Frelis.SPO.Core.Migrations.SpoScaffoldChange? right) -> bool
 static Frelis.SPO.Core.Migrations.SpoScaffoldRefusal.operator !=(Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? left, Frelis.SPO.Core.Migrations.SpoScaffoldRefusal? right) -> bool

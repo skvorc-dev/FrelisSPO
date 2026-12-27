@@ -57,7 +57,7 @@ internal sealed partial class SpoObjectSpace
 
             // Everything that can refuse the cursor runs here, before any statement: the signature, then the query it belongs to.
             var keys = Keyset.KeysOf(query, dialect);
-            var canonical = QueryFingerprint.Canonical(info.Metadata.Id.Value, rowScope.Query(query), keys, Context.SecurityVersion);
+            var canonical = QueryFingerprint.Canonical(info.Metadata.Id.Value, rowScope.Query(query), keys, SeenSecurityVersion());
             var ring = model.CursorKeys;
             var after = cursor is null ? null : CursorToken.Read(ring, cursor, canonical, keys);
 
@@ -93,7 +93,7 @@ internal sealed partial class SpoObjectSpace
             List<T> items;
             if (info.IsView)
             {
-                items = MaterializeViews<T>(info, pageRows);
+                items = MaterializeViews<T>(info, pageRows, rowScope.Grants?.Of(info)?.ReadDenied);
             }
             else if (readOnly)
             {

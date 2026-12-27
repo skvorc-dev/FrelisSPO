@@ -19,14 +19,15 @@ public sealed class SpoFileLimitAttribute : Attribute
     public SpoFileLimitAttribute(string? maxSize, params string[] allowedTypes)
     {
         MaxSize = maxSize;
-        AllowedTypes = allowedTypes;
+        ArgumentNullException.ThrowIfNull(allowedTypes);
+        AllowedTypes = Array.AsReadOnly(allowedTypes.ToArray());
     }
 
     /// <summary>The largest content, or null.</summary>
     public string? MaxSize { get; }
 
-    /// <summary>The media types allowed; empty for no type limit.</summary>
-    public string[] AllowedTypes { get; } = [];
+    /// <summary>A read-only snapshot of the allowed media types; empty for no type limit.</summary>
+    public IReadOnlyList<string> AllowedTypes { get; } = Array.Empty<string>();
 
     /// <summary>The most pixels an image may declare; zero for no limit of its own.</summary>
     public long MaxPixels { get; set; }

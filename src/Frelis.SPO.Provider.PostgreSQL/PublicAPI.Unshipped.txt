@@ -4,7 +4,8 @@ Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions
 Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.PostgreSqlProviderOptions() -> void
 Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.MaintenanceDatabase.get -> string!
 Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.MaintenanceDatabase.set -> void
-Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.UseSchemaChangeCounter() -> Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions!
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.UseSchemaChangeCounter.get -> bool
+Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderOptions.UseSchemaChangeCounter.set -> void
 Frelis.SPO.Provider.PostgreSQL.PostgreSqlDataLayerExtensions
 Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory
 Frelis.SPO.Provider.PostgreSQL.PostgreSqlProviderFactory.Create(Frelis.SPO.Abstractions.Providers.SpoProviderSettings! settings) -> Frelis.SPO.Abstractions.Providers.ISpoProvider!

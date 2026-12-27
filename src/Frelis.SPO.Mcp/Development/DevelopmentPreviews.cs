@@ -84,7 +84,7 @@ internal sealed class DevelopmentPreviews(ModelInputs inputs, ModelCatalog model
 
         try
         {
-            var result = SpoMigrationScaffolder.Scaffold(model, new SqliteProvider(), snapshot, new SpoScaffoldOptions { Name = "Preview" });
+            var result = SpoMigrationScaffolder.Scaffold(model, new SqliteProvider(), snapshot, new SpoMigrationScaffoldOptions { Name = "Preview" });
             return new
             {
                 sql = result.Script,

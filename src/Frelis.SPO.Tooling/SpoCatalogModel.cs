@@ -5,10 +5,10 @@ using Frelis.SPO.Abstractions.Schema;
 namespace Frelis.SPO.Tooling;
 
 /// <summary>A provider-neutral database catalog for scaffolding and review.</summary>
-public sealed class CatalogModel
+public sealed class SpoCatalogModel
 {
     /// <summary>Creates a catalog with deterministic ordering of its tables and views.</summary>
-    public CatalogModel(IReadOnlyList<CatalogTable> tables, IReadOnlyList<CatalogView> views)
+    public SpoCatalogModel(IReadOnlyList<SpoCatalogTable> tables, IReadOnlyList<SpoCatalogView> views)
     {
         ArgumentNullException.ThrowIfNull(tables);
         ArgumentNullException.ThrowIfNull(views);
@@ -19,18 +19,18 @@ public sealed class CatalogModel
     }
 
     /// <summary>Tables in ordinal schema and table name order.</summary>
-    public IReadOnlyList<CatalogTable> Tables { get; }
+    public IReadOnlyList<SpoCatalogTable> Tables { get; }
 
     /// <summary>Views in ordinal schema and view name order.</summary>
-    public IReadOnlyList<CatalogView> Views { get; }
+    public IReadOnlyList<SpoCatalogView> Views { get; }
 
     /// <summary>Serializes this catalog to deterministic, indented JSON.</summary>
-    public string ToJson() => JsonSerializer.Serialize(this, CatalogJsonContext.Default.CatalogModel);
+    public string ToJson() => JsonSerializer.Serialize(this, CatalogJsonContext.Default.SpoCatalogModel);
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,
     NewLine = "\n", UseStringEnumConverter = true)]
-[JsonSerializable(typeof(CatalogModel))]
+[JsonSerializable(typeof(SpoCatalogModel))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class CatalogJsonContext : JsonSerializerContext;
 

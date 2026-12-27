@@ -99,6 +99,7 @@ public abstract class SecuritySecretsTests(ProviderFixture fixture) : Conformanc
             var victim = await users.CreateUserAsync<SpoUser>(sys, "victim", ValidPassword);
             await users.AllowCompanyAsync(sys, victim, companyA);
             await users.AssignRoleAsync(sys, victim, "Clerk", companyA);
+            await users.AddExternalLoginAsync(sys, victim, "example-provider", "member-123");
 
             await sys.CommitChangesAsync();
             adminId = admin.Id;
@@ -131,6 +132,19 @@ public abstract class SecuritySecretsTests(ProviderFixture fixture) : Conformanc
             Assert.Contains(ex.Rejections, r => r.Code == SpoSecurityException.AdministratorRequired);
 
             Assert.DoesNotContain(space.ModifiedObjects.OfType<SpoUser>(), u => u.Id == adminId);
+        }
+
+        // Removing a login stages its row while the field protections still apply.
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = mgrCtx }))
+        {
+            var victim = await space.GetObjectByKeyAsync<SpoUser>(victimId);
+            Assert.NotNull(victim);
+            await users.RemoveLoginAsync(space, victim, "example-provider", "member-123");
+
+            var login = Assert.Single(space.ModifiedObjects.OfType<SpoUserLogin>());
+            Assert.True(space.IsObjectToDelete(login));
+            Assert.Throws<SpoFieldNotGrantedException>(() => space.GetOriginalValue(login, nameof(SpoUserLogin.Provider)));
+            Assert.Throws<SpoFieldNotGrantedException>(() => space.GetOriginalValue(login, nameof(SpoUserLogin.SubjectId)));
         }
 
         // A reset stages the rows of the user with their secrets withheld.

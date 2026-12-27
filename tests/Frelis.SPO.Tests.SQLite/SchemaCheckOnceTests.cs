@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
 using Frelis.SPO.Provider.SQLite;
+using Frelis.SPO.Provider.SQLite.Data;
 using Xunit;
 
 namespace Frelis.SPO.Tests.SQLite;
@@ -177,16 +178,20 @@ public sealed class SchemaCheckOnceTests : IDisposable
     public void MemoryLayerReusesOnlyACheckedPhysicalHandleWithAKnownCatalog(bool pooling, bool withTempTable)
     {
         var statements = new List<string>();
-        var provider = new SqliteProvider(options => options.PoolConnections(pooling).OnConnectionOpened(connection =>
+        var provider = new SqliteProvider(options =>
         {
-            if (withTempTable)
+            options.PoolConnections = pooling;
+            options.OnConnectionOpened(connection =>
             {
-                using var command = connection.CreateCommand();
-                command.CommandText = "CREATE TEMP TABLE extra (id INTEGER)";
-                command.ExecuteNonQuery();
-            }
-            SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => statements.Add(sql.utf8_to_string()), null);
-        }));
+                if (withTempTable)
+                {
+                    using var command = connection.CreateCommand();
+                    command.CommandText = "CREATE TEMP TABLE extra (id INTEGER)";
+                    command.ExecuteNonQuery();
+                }
+                SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => statements.Add(sql.utf8_to_string()), null);
+            });
+        });
         var definition = new SpoModelBuilder().AddModule<AccountModule>().Define();
         using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider, "Data Source=:memory:"));
         for (var i = 0; i < 2; i++)
@@ -339,6 +344,48 @@ public sealed class SchemaCheckOnceTests : IDisposable
 
         // The same path, schema version and table definitions: the same schema, so the one record still stands.
         Assert.Equal(1, model.CheckedSchemaCount);
+    }
+
+    [Fact]
+    public void FileSchemaTokenIncludesIndexesOfTheModelTables()
+    {
+        using var model = Model(SpoSchemaMode.CheckOnly);
+        const string ddl = "CREATE TABLE \"Account\" (\"Id\" BLOB NOT NULL PRIMARY KEY, \"Name\" TEXT NOT NULL)";
+        Run(ddl);
+        Run("CREATE INDEX AccountName ON Account(Name)");
+        var first = ReadToken();
+        File.Delete(_path);
+        Run(ddl);
+        Run("CREATE UNIQUE INDEX AccountName ON Account(Name)");
+        var replacement = ReadToken();
+
+        // The files reached the same catalog version through ordinary DDL and have the same tables.
+        Assert.Equal(first[..first.LastIndexOf('|')], replacement[..replacement.LastIndexOf('|')]);
+        Assert.NotEqual(first, replacement);
+
+        string ReadToken()
+        {
+            using var raw = new SqliteConnection(ConnectionString + ";Pooling=False");
+            raw.Open();
+            using var connection = new SqliteSpoConnection(raw) { OwnsConnection = false };
+            return Assert.IsType<string>(connection.ReadSchemaToken(model.Schema, SpoSchemaMode.CheckOnly));
+        }
+    }
+
+    [Theory]
+    [InlineData("CREATE TEMP TABLE extra_table (id INTEGER)")]
+    [InlineData("ATTACH DATABASE ':memory:' AS extra_schema")]
+    public void FileSchemaTokenRequiresAnUnambiguousMainSchema(string statement)
+    {
+        using var model = Model(SpoSchemaMode.CheckOnly);
+        using var raw = new SqliteConnection(ConnectionString + ";Pooling=False");
+        raw.Open();
+        using var connection = new SqliteSpoConnection(raw) { OwnsConnection = false };
+        Assert.NotNull(connection.ReadSchemaToken(model.Schema, SpoSchemaMode.CheckOnly));
+        using var command = raw.CreateCommand();
+        command.CommandText = statement;
+        command.ExecuteNonQuery();
+        Assert.Null(connection.ReadSchemaToken(model.Schema, SpoSchemaMode.CheckOnly));
     }
 
     [Fact]

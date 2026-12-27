@@ -27,7 +27,7 @@ internal sealed partial class SpoObjectSpace
             // Everything that can refuse the cursor runs here, before any statement: the signature, the age, then the query and user it belongs to.
             // The field grants were checked when the query was built, so a denied field never reaches a cursor decode.
             var keys = Keyset.KeysOf(query, dialect);
-            var canonical = BindToUser(QueryFingerprint.Canonical(info.Metadata.Id.Value, rowScope.Query(query), keys, Context.SecurityVersion), Context.UserId);
+            var canonical = BindToUser(QueryFingerprint.Canonical(info.Metadata.Id.Value, rowScope.Query(query), keys, SeenSecurityVersion()), Context.UserId);
             var ring = model.CursorKeys;
             var now = cursor.Time.GetUtcNow();
             var after = cursor.After is null ? null : CursorToken.Read(ring, cursor.After, canonical, keys, now, cursor.Lifetime);
@@ -70,6 +70,11 @@ internal sealed partial class SpoObjectSpace
                     AddIncludesAsync(async, RemoteIncludeTree(info, include), items.OfType<object>().ToList(), [], request.IncludeDeleted, rows, token));
         }, ct);
     }
+
+    // The version a cursor is bound to: what the security package has seen for the context's tenant (read at the first database call), so a
+    // cursor from before a change of the security data is refused; without the package, the context's own number.
+    private long SeenSecurityVersion() =>
+        (model.ContextAdmission as Model.ISpoPermissionSnapshotProvider)?.ObservedSecurityVersion(Context) ?? Context.SecurityVersion;
 
     // The user id is part of the query a cursor belongs to: another user's cursor is another query (NotThisQuery), whatever the filters say.
     private static byte[] BindToUser(byte[] canonical, string? userId)

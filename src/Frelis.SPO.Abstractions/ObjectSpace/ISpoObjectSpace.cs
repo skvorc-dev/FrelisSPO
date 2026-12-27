@@ -526,6 +526,21 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// </remarks>
     Guid GetCompanyOf(SPOLiteObject obj);
 
+    /// <summary>Gets the company of a tracked object, reading its row or its owner asynchronously if necessary.</summary>
+    /// <param name="obj">An object of a company-owned class that this ObjectSpace tracks.</param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
+    /// <remarks>
+    /// Custom implementations may use <see cref="GetCompanyOf"/> for cases they can guarantee require no I/O.
+    /// The default cannot determine that from the interface contract and requires an implementation.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">This ObjectSpace does not provide an asynchronous company lookup.</exception>
+    ValueTask<Guid> GetCompanyOfAsync(SPOLiteObject obj, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        cancellationToken.ThrowIfCancellationRequested();
+        throw new NotSupportedException("This ObjectSpace must implement GetCompanyOfAsync to look up an object's company without synchronous I/O.");
+    }
+
     /// <summary>Puts a new top-level object of a company-owned class into another of the ObjectSpace's active companies (D-88).</summary>
     /// <param name="obj">A new object of a company-owned class that this ObjectSpace tracks; any other is SPO1012.</param>
     /// <param name="companyId">One of the execution context's active companies; any other is SPO1160.</param>

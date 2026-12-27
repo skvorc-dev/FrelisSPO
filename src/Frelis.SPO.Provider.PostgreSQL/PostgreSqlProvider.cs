@@ -74,7 +74,7 @@ public sealed class PostgreSqlProvider : ISpoProvider, IMigrationScriptConnectio
         ArgumentNullException.ThrowIfNull(configure);
         var options = new PostgreSqlProviderOptions();
         configure(options);
-        SchemaCheck = options.SchemaChangeCounter ? PostgreSqlSchemaCheck.Counter : PostgreSqlSchemaCheck.Fingerprint;
+        SchemaCheck = options.UseSchemaChangeCounter ? PostgreSqlSchemaCheck.Counter : PostgreSqlSchemaCheck.Fingerprint;
         maintenanceDatabase = options.MaintenanceDatabase;
     }
 

@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Core.Model;
 using Frelis.SPO.Generators.Registry;
 
 namespace Frelis.SPO.Tooling;
@@ -41,7 +42,7 @@ internal sealed class ScaffoldRegistry
         }
     }
 
-    internal string? MappedName(CatalogTable table, string @namespace)
+    internal string? MappedName(SpoCatalogTable table, string @namespace)
     {
         var matches = MappedEntities.Where(record => record.Status == IdRecordStatus.Active
             && record.TableSchema == table.Schema && record.TableName == table.Name).Take(2).ToArray();
@@ -63,7 +64,7 @@ internal sealed class ScaffoldRegistry
         return name.Contains('.') ? null : name;
     }
 
-    internal string Entity(string fullName, CatalogTable table)
+    internal string Entity(string fullName, SpoCatalogTable table)
     {
         var existing = records.OfType<EntityIdRecord>().SingleOrDefault(record => record.Status == IdRecordStatus.Active
             && record.Class == fullName && record.Assembly == assembly);
@@ -88,8 +89,13 @@ internal sealed class ScaffoldRegistry
         var fields = records.OfType<FieldIdRecord>().Where(record => record.Root == fullName
             && (record.RootAssembly is null || record.RootAssembly == assembly)).ToArray();
         var reserved = fields.Select(static field => field.Number).ToHashSet();
-        var active = fields.Where(field => field.Status == IdRecordStatus.Active && field.Owner == fullName)
-            .ToDictionary(static field => field.Name, StringComparer.Ordinal);
+        var active = new Dictionary<string, FieldIdRecord>(StringComparer.Ordinal);
+        foreach (var field in fields.Where(field => field.Status == IdRecordStatus.Active && field.Owner == fullName))
+        {
+            if (!active.TryAdd(field.Name, field))
+                throw new SpoModelException(SpoModelException.ScaffoldRefused,
+                    $"The identifier registry has more than one active field named '{field.Name}' for '{fullName}'. Keep only the verified active record.");
+        }
         var allocated = new Dictionary<string, int>(StringComparer.Ordinal);
         var next = 1;
         foreach (var name in properties)

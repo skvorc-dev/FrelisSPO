@@ -110,6 +110,10 @@ internal static partial class SqlServerMigrationRunner
                 // company mode, indexes) before stamping, as after an upgrade. A mismatch throws and the transaction rolls back.
                 if (adoptedBindings is not null)
                     SqlServerSchemaInitializer.Verify(dialect, connection, transaction, model, adoptedBindings);
+                var missingAuditTable = model.Tables.FirstOrDefault(table => table.AuditKind != AuditTableKind.None && !existing.Contains(table.Name));
+                if (missingAuditTable is not null)
+                    throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, missingAuditTable.Name);
+                SqlServerSchemaInitializer.RepairAuditGuardsCore(connection, transaction, dialect, model.Tables, async: false, default).GetAwaiter().GetResult();
                 transaction.Commit();
                 return;
             }
@@ -132,6 +136,7 @@ internal static partial class SqlServerMigrationRunner
 
             // Verify: the migrations must have produced the model, or nothing commits (migrations.md, Applying an upgrade, step 6).
             SqlServerSchemaInitializer.Verify(dialect, connection, transaction, model, adoptedBindings);
+            SqlServerSchemaInitializer.RepairAuditGuardsCore(connection, transaction, dialect, model.Tables, async: false, default).GetAwaiter().GetResult();
             foreach (var (stream, version, hash) in history.Restamps(SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName)))
                 Restamp(connection, transaction, history, stream, version, hash, dialect);
             history.RequireCurrent(true, true, SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName));
@@ -249,6 +254,7 @@ internal static partial class SqlServerMigrationRunner
             var differences = SqlServerSchemaInitializer.TableDifferences(dialect, connection, transaction, model.Tables);
             if (differences.Count > 0)
                 throw new SpoSchemaMismatchException(differences);
+            SqlServerSchemaInitializer.RepairAuditGuardsCore(connection, transaction, dialect, model.Tables, async: false, default).GetAwaiter().GetResult();
             transaction.Commit();
         });
     }

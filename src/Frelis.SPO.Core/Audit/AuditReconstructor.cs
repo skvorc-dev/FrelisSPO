@@ -32,7 +32,7 @@ internal static class AuditReconstructor
         PendingReverts.AddOrUpdate(entity, new PendingRevert(transactionId, values));
 
     // A save is the revert only while it still writes a value the revert set. A reload, or a value set back by hand, leaves none.
-    internal static bool TryConsumePendingRevert(EntityInfo info, SPOLiteObject entity, out Guid transactionId)
+    internal static PendingRevert? PendingRevertFor(EntityInfo info, SPOLiteObject entity)
     {
         if (PendingReverts.TryGetValue(entity, out var pending))
         {
@@ -42,15 +42,24 @@ internal static class AuditReconstructor
                 if (slots[column] >= 0 && entity.SpoIsChanged(slots[column])
                     && info.PropertyAt(column) is var property && pending.Values.TryGetValue(property.Number, out var value)
                     && Equals(property.GetValue!(entity), value))
-                {
-                    transactionId = pending.TransactionId;
-                    return true;
-                }
+                    return pending;
             }
             PendingReverts.Remove(entity);
         }
-        transactionId = Guid.Empty;
-        return false;
+        return null;
+    }
+
+    internal static void ConsumeWrittenReverts(List<(SPOLiteObject Entity, PendingRevert Revert)> written)
+    {
+        foreach (var (entity, revert) in written)
+            if (PendingReverts.TryGetValue(entity, out var pending) && ReferenceEquals(pending, revert))
+                PendingReverts.Remove(entity);
+    }
+
+    internal static void RestoreWrittenReverts(List<(SPOLiteObject Entity, PendingRevert Revert)> written)
+    {
+        for (var i = written.Count - 1; i >= 0; i--)
+            PendingReverts.TryAdd(written[i].Entity, written[i].Revert);
     }
 
     internal static void ClearPendingRevert(SPOLiteObject entity) => PendingReverts.Remove(entity);

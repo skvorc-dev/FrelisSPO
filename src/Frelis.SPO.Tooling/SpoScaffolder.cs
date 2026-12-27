@@ -6,10 +6,10 @@ namespace Frelis.SPO.Tooling;
 public static class SpoScaffolder
 {
     /// <summary>Generates source, an identifier registry and a report without writing any files.</summary>
-    public static ScaffoldResult Generate(CatalogModel catalog, ScaffoldOptions? options = null)
+    public static SpoEntityScaffoldResult Generate(SpoCatalogModel catalog, SpoEntityScaffoldOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        options ??= new ScaffoldOptions();
+        options ??= new SpoEntityScaffoldOptions();
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Namespace);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.ModuleName);
         if (!options.Namespace.Split('.').All(NamingRules.IsCSharpName) || !NamingRules.IsCSharpName(options.ModuleName))
@@ -20,6 +20,7 @@ public static class SpoScaffolder
         if (!Enum.IsDefined(options.UnmappedColumns))
             throw new ArgumentOutOfRangeException(nameof(options), "Unknown unmapped-column behavior.");
         ArgumentNullException.ThrowIfNull(options.SystemColumns);
+        options.SystemColumns.Validate();
         if (options.AssemblyName is { } assembly)
             ArgumentException.ThrowIfNullOrWhiteSpace(assembly);
 
@@ -44,7 +45,7 @@ public static class SpoScaffolder
             files.Add(entity.Name + ".cs", EntitySourceWriter.Entity(options, entity, id, fields));
         }
         files.Add(options.ModuleName + ".cs", EntitySourceWriter.Module(options, entities));
-        return new ScaffoldResult(files, registry.ToJson(), new ScaffoldReport(planner.Report()));
+        return new SpoEntityScaffoldResult(files, registry.ToJson(), new SpoScaffoldReport(planner.Report()));
     }
 
     // Older registry records have only the class name. Among the tables without a physical binding, keep the old refusal when the registry
@@ -65,13 +66,13 @@ public static class SpoScaffolder
 
     private sealed class Planner
     {
-        private readonly ScaffoldOptions options;
+        private readonly SpoEntityScaffoldOptions options;
         private readonly ScaffoldRegistry registry;
         private readonly HashSet<string> names;
         private readonly Dictionary<(string Schema, string Table), EntityScaffoldPlan> tables = [];
         private readonly HashSet<(string Schema, string Table, string? Column, string Reason)> issues = [];
 
-        internal Planner(ScaffoldOptions options, ScaffoldRegistry registry)
+        internal Planner(SpoEntityScaffoldOptions options, ScaffoldRegistry registry)
         {
             this.options = options;
             this.registry = registry;
@@ -81,7 +82,7 @@ public static class SpoScaffolder
 
         internal IEnumerable<EntityScaffoldPlan> Entities => tables.Values;
 
-        internal void Add(CatalogTable table)
+        internal void Add(SpoCatalogTable table)
         {
             if (!NamingRules.IsSqlName(table.Name) || table.Schema != options.DefaultSchema && !NamingRules.IsSqlName(table.Schema))
             {
@@ -102,7 +103,7 @@ public static class SpoScaffolder
                 Issue(table.Schema, table.Name, keyName, "The primary key needs a supported, non-nullable column and SQL identifier.");
                 return;
             }
-            if (key.KeyGeneration != CatalogKeyGeneration.None && key.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64))
+            if (key.KeyGeneration != SpoCatalogKeyGeneration.None && key.StorageType is not (SpoStorageType.Int32 or SpoStorageType.Int64))
             {
                 Issue(table.Schema, table.Name, keyName, "Database-generated keys require an integer column.");
                 return;
@@ -112,7 +113,7 @@ public static class SpoScaffolder
             var system = SystemScaffoldPlan.Match(table, options.SystemColumns);
             var entity = new EntityScaffoldPlan(table, name, key, ClrType(key.StorageType) ?? throw new InvalidOperationException(), system);
             tables.Add((table.Schema, table.Name), entity);
-            system?.AddMembers(entity.Members);
+            system?.AddMembers(entity.Members, table.Name);
 
             foreach (var column in table.Columns)
             {
@@ -124,7 +125,7 @@ public static class SpoScaffolder
                     Omit(entity, column.Name, "The runtime refuses the database column identifier.");
                 else if (type is null)
                     Omit(entity, column.Name, $"Unsupported native type {column.NativeType}.");
-                else if (column.IsComputed || column.KeyGeneration != CatalogKeyGeneration.None)
+                else if (column.IsComputed || column.KeyGeneration != SpoCatalogKeyGeneration.None)
                     Omit(entity, column.Name, "A database-generated non-key column needs an explicit mapping.");
                 else if (column.MaxLength is <= 0 or > 1073741823 ||
                     column.Precision is < 1 or > 29 || column.Scale is < 0 or > 28 ||
@@ -189,7 +190,7 @@ public static class SpoScaffolder
             }
         }
 
-        private string? RelationshipProblem(EntityScaffoldPlan entity, CatalogForeignKey key)
+        private string? RelationshipProblem(EntityScaffoldPlan entity, SpoCatalogForeignKey key)
         {
             if (key.Columns.Count != 1 || key.ReferencedColumns.Count != 1)
                 return "A composite foreign key cannot be mapped to one reference.";
@@ -204,7 +205,7 @@ public static class SpoScaffolder
             return null;
         }
 
-        private EntityScaffoldPlan? Target(CatalogForeignKey key)
+        private EntityScaffoldPlan? Target(SpoCatalogForeignKey key)
         {
             if (tables.TryGetValue((key.ReferencedSchema, key.ReferencedTable), out var entity))
                 return entity;
@@ -263,16 +264,16 @@ public static class SpoScaffolder
         {
             Issue(entity.Table.Schema, entity.Table.Name, column, reason);
             entity.Omissions.TryAdd(column, reason);
-            if (options.UnmappedColumns == ScaffoldUnmappedColumnBehavior.SkipTable)
+            if (options.UnmappedColumns == SpoScaffoldUnmappedColumnBehavior.SkipTable)
                 entity.Skipped = true;
         }
 
         internal void Issue(string schema, string table, string? column, string reason) => issues.Add((schema, table, column, reason));
 
-        internal ScaffoldIssue[] Report() => issues.OrderBy(static value => value.Schema, StringComparer.Ordinal)
+        internal SpoScaffoldIssue[] Report() => issues.OrderBy(static value => value.Schema, StringComparer.Ordinal)
             .ThenBy(static value => value.Table, StringComparer.Ordinal).ThenBy(static value => value.Column, StringComparer.Ordinal)
             .ThenBy(static value => value.Reason, StringComparer.Ordinal)
-            .Select(static value => new ScaffoldIssue(value.Schema, value.Table, value.Column, value.Reason)).ToArray();
+            .Select(static value => new SpoScaffoldIssue(value.Schema, value.Table, value.Column, value.Reason)).ToArray();
     }
 
     private static string? ClrType(SpoStorageType? type) => type switch

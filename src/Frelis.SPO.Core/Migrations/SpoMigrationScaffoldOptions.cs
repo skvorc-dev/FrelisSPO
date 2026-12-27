@@ -2,7 +2,7 @@ namespace Frelis.SPO.Core.Migrations;
 
 /// <summary>What the migration scaffolder names the migration it writes (card P1.F9.4b).</summary>
 /// <remarks>Every name is checked before anything is compared, so the C# it writes always has the authoring form.</remarks>
-public sealed class SpoScaffoldOptions
+public sealed class SpoMigrationScaffoldOptions
 {
     /// <summary>The migration stream; the application's own stream is <c>app</c>.</summary>
     public string Stream { get; init; } = "app";
@@ -16,7 +16,7 @@ public sealed class SpoScaffoldOptions
     /// <summary>The namespace of the migration class.</summary>
     public string Namespace { get; init; } = "Migrations";
 
-    /// <summary>The name of the migration class and of the files <see cref="SpoScaffoldResult.WriteFiles"/> writes; null for <see cref="Name"/>.</summary>
+    /// <summary>The name of the migration class and of the files <see cref="SpoMigrationScaffoldResult.WriteFiles"/> writes; null for <see cref="Name"/>.</summary>
     public string? ClassName { get; init; }
 
     internal string TypeName => ClassName ?? Name;

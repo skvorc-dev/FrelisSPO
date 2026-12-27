@@ -26,7 +26,7 @@ internal sealed class SpoStartupCheckService(ISpoObjectSpaceFactory factory, Spo
             if (layer.Options.Resolver is not null)
                 continue;
             var monitor = factory.Availability(layer.Name);
-            if (await monitor.StartAsync(cancellationToken).ConfigureAwait(false) == SpoAvailabilityState.Unavailable)
+            if (await monitor.StartAndWaitAsync(cancellationToken).ConfigureAwait(false) == SpoAvailabilityState.Unavailable)
                 throw new SpoModelException(SpoModelException.DatabaseUnavailable,
                     CoreMessages.ModelDatabaseUnavailable(layer.Name ?? CoreMessages.DefaultDataLayer, layer.Options.Availability.RetryDelays.Count));
         }
