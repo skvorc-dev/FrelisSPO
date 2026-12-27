@@ -140,15 +140,22 @@ internal sealed partial class SpoObjectSpace
         var targets = ReferenceTargets(tracked);
         var undeleted = tracked.PendingDelete;
         var restored = ApplyRow(tracked, row, marked);
-        UnloadCollections(tracked);
-        Ungroup(tracked); // loaded on its own now: its next lazy load is for it alone (D-83)
-        FollowReloadedReferences(tracked, targets);
-        if (undeleted)
-            RejoinUndeleted(tracked);
-        // A row a nested ObjectSpace read itself again: what it saw of its ancestors before means nothing now.
-        if (tracked is NestedTracked copy)
-            (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
-        RaiseReloadPropertyChanges(tracked.Entity, restored);
+        try
+        {
+            RunReloadedHook(tracked);
+        }
+        finally
+        {
+            UnloadCollections(tracked);
+            Ungroup(tracked); // loaded on its own now: its next lazy load is for it alone (D-83)
+            FollowReloadedReferences(tracked, targets);
+            if (undeleted)
+                RejoinUndeleted(tracked);
+            // A row a nested ObjectSpace read itself again: what it saw of its ancestors before means nothing now.
+            if (tracked is NestedTracked copy)
+                (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
+            RaiseReloadPropertyChanges(tracked.Entity, restored);
+        }
         TellReloaded(tracked.Entity);
     }
 
@@ -254,43 +261,55 @@ internal sealed partial class SpoObjectSpace
             loadedWithout = null;
             List<(SPOLiteObject Entity, List<string>? Names)>? gone = null;
             List<(SPOLiteObject Entity, List<(SPOLiteObject Entity, List<string> Names)>? Restored)>? reloaded = null;
-            foreach (var tracked in map.Values.ToArray())
+            try
             {
-                if (tracked.IsNew)
+                foreach (var tracked in map.Values.ToArray())
                 {
-                    Forget(tracked);
-                    Note(SpoObjectsChangeKind.Removed, tracked.Entity);
+                    if (tracked.IsNew)
+                    {
+                        Forget(tracked);
+                        Note(SpoObjectsChangeKind.Removed, tracked.Entity);
+                    }
+                    else if (tracked.Info.IsNonPersistent && !(above is not null && above.TryGetValue(tracked, out var heldAbove) && heldAbove is not null))
+                        continue;
+                    else if (above is not null && above.TryGetValue(tracked, out var from) && from is not null)
+                        (reloaded ??= []).Add((tracked.Entity, CopyAgain((NestedTracked)tracked, from))); // Safe: only copies were put there.
+                    else if (rows.TryGetValue(tracked, out var row) && IsVisible(tracked, row))
+                    {
+                        var restored = ApplyRow(tracked, row);
+                        (reloaded ??= []).Add((tracked.Entity, restored));
+                        try
+                        {
+                            RunReloadedHook(tracked);
+                        }
+                        finally
+                        {
+                            UnloadCollections(tracked); // every collection is what the database says again (D-83)
+                            if (tracked is NestedTracked copy)
+                                (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
+                        }
+                    }
+                    else
+                    {
+                        (gone ??= []).Add((tracked.Entity, LeaveSpace(tracked)));
+                        Note(SpoObjectsChangeKind.Removed, tracked.Entity);
+                    }
                 }
-                else if (tracked.Info.IsNonPersistent && !(above is not null && above.TryGetValue(tracked, out var heldAbove) && heldAbove is not null))
-                    continue;
-                else if (above is not null && above.TryGetValue(tracked, out var from) && from is not null)
-                    (reloaded ??= []).Add((tracked.Entity, CopyAgain((NestedTracked)tracked, from))); // Safe: only copies were put there.
-                else if (rows.TryGetValue(tracked, out var row) && IsVisible(tracked, row))
-                {
-                    var restored = ApplyRow(tracked, row);
-                    UnloadCollections(tracked); // every collection is what the database says again (D-83)
-                    if (tracked is NestedTracked copy)
-                        (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
-                    (reloaded ??= []).Add((tracked.Entity, restored));
-                }
-                else
-                {
-                    (gone ??= []).Add((tracked.Entity, LeaveSpace(tracked)));
-                    Note(SpoObjectsChangeKind.Removed, tracked.Entity);
-                }
+                retiredKeys.Clear();
+                PruneMovedReferences();
+                cascaded = null;
+                ReleasedFiles = null;
             }
-            retiredKeys.Clear();
-            PruneMovedReferences();
-            cascaded = null;
-            ReleasedFiles = null;
-
-            if (reloaded is not null)
-                foreach (var (entity, restored) in reloaded)
-                    RaiseReloadPropertyChanges(entity, restored);
-            if (gone is not null)
-                foreach (var (entity, names) in gone)
-                    Raise(entity, names);
-            RaiseStateChanges();
+            finally
+            {
+                if (reloaded is not null)
+                    foreach (var (entity, restored) in reloaded)
+                        RaiseReloadPropertyChanges(entity, restored);
+                if (gone is not null)
+                    foreach (var (entity, names) in gone)
+                        Raise(entity, names);
+                RaiseStateChanges();
+            }
             // D-180: a row that names another target leaves the reference unloaded; the fields of every tracked object are filled again.
             if (FillsRelated)
                 await FillAtLoadAsync(async, [.. map.Values.Where(static t => t.Info.FillReferences.Length > 0).Select(static t => (object)t.Entity)], ct);
@@ -327,7 +346,7 @@ internal sealed partial class SpoObjectSpace
     private List<(SPOLiteObject Entity, List<string> Names)>? ApplyRow(Tracked tracked, IReadOnlyList<object?> row, List<Tracked>? marked = null)
     {
         var (info, entity) = (tracked.Info, tracked.Entity);
-        var hooks = HooksOf(info) & (SpoHookMask.OnLoading | SpoHookMask.OnLoaded);
+        var hooks = HooksOf(info) & SpoHookMask.OnLoading;
         entity.SpoBeginLoading();
         try
         {
@@ -349,10 +368,13 @@ internal sealed partial class SpoObjectSpace
         ForgetCascadesOf(tracked);
         if (tracked is NestedTracked copy)
             copy.PendingCompany = null;
-        var restored = RepairReferencesAfterReload(marked);
-        if (hooks != 0)
-            RunLoadHook(entity, hooks & SpoHookMask.OnLoaded, detachOnFailure: false);
-        return restored;
+        return RepairReferencesAfterReload(marked);
+    }
+
+    private void RunReloadedHook(Tracked tracked)
+    {
+        if ((HooksOf(tracked.Info) & SpoHookMask.OnLoaded) != 0)
+            RunLoadHook(tracked.Entity, SpoHookMask.OnLoaded, detachOnFailure: false);
     }
 
     // A reload writes every column of the row past the setters, so each slot takes a new change version (D-82, card P1.F5b.2a).

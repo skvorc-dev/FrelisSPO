@@ -113,9 +113,14 @@ internal sealed partial class SpoObjectSpace
             };
     }
 
-    private ValueTask RecordNumberDenialAsync(bool async, SpoObjectSpaceException denied) =>
-        RecordSecurityAuditAsync(async, SpoAuditKind.Denied, denied.NumberAdministrationEntity!, null,
-            SpoObjectSpaceException.NumberAdministrationDenied);
+    private ValueTask RecordNumberDenialAsync(bool async, SpoObjectSpaceException denied)
+    {
+        var entity = denied.NumberAdministrationEntity!; // The callers check that the refusal names an entity.
+        var companyOwned = model.FindEntity(entity.Id.Value)?.Table.CompanyColumn is not null;
+        return RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null,
+            SpoObjectSpaceException.NumberAdministrationDenied, companyOwned ? rowScope.CurrentCompany : null,
+            allowCompanyFallback: !companyOwned);
+    }
 
     // In company mode the administrative calls work on the series of the current company (D-157, card P1.F10.5a-3): a class that is not
     // company-owned has the empty company; without a current company a company-owned class has no series to work on (SPO1153).

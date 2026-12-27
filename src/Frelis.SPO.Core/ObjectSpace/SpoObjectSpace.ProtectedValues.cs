@@ -312,7 +312,8 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                 if (col < 0 || !tracked.Info.IsChanged(tracked.Entity, col))
                     continue;
                 foreach (var entry in field.Entries)
-                    (triggers ??= []).Add((tracked, entry));
+                    if (tracked.Info.Metadata.Associations.Contains(entry.Hops[entry.HopIndex].Association))
+                        (triggers ??= []).Add((tracked, entry));
             }
         }
         return triggers is null ? ValueTask.CompletedTask : ResealDownstreamCoreAsync(async, transaction, triggers, ct);
@@ -361,7 +362,9 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             return false;
         foreach (var (tracked, _, _) in pending)
             foreach (var field in model.SubjectPaths.DownstreamOf(RootOf(tracked.Info.Metadata)))
-                if (!tracked.IsNew && tracked.Info.FindColumnByNumber(field.FieldNumber) is var column and >= 0 && tracked.Info.IsChanged(tracked.Entity, column))
+                if (!tracked.IsNew && tracked.Info.FindColumnByNumber(field.FieldNumber) is var column and >= 0
+                    && tracked.Info.IsChanged(tracked.Entity, column)
+                    && field.Entries.Any(entry => tracked.Info.Metadata.Associations.Contains(entry.Hops[entry.HopIndex].Association)))
                     return true;
         return false;
     }

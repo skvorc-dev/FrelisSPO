@@ -464,8 +464,9 @@ internal sealed partial class SpoObjectSpace
     {
         if (FindAuditEntityByClrName(denied.Entity) is not { } entity)
             return ValueTask.CompletedTask;
+        var companyOwned = model.FindEntity(entity.Id.Value)?.Table.CompanyColumn is not null;
         return RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null, denied.ReasonCode,
-            denied.RowCompany, allowCompanyFallback: !entity.CompanyOwned);
+            denied.RowCompany, allowCompanyFallback: !companyOwned);
     }
 
     private EntityMetadata? FindAuditEntityByClrName(string? clrName)

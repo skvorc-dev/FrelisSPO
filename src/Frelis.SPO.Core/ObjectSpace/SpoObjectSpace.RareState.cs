@@ -20,6 +20,7 @@ internal sealed partial class SpoObjectSpace
         public List<Action<List<Exception>>>? MergeNotes;
         public bool DeferReferenceCollectionMoves;
         public int? CommitMarker;
+        public int LinkedConnectionBorrowers;
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
         public bool ForgotNew;
