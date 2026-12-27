@@ -363,6 +363,26 @@ public abstract class CompanyCounterTests(ProviderFixture fixture) : Conformance
         Assert.Equal(2L, third.Number); // seeded from the other tenant's own highest number, never from the 100 of the first
     }
 
+    [ConformanceFact]
+    public void ARefusedImportIsAuditedInTheCompanyOfItsRow()
+    {
+        var model = new SpoModelBuilder().AddModule<CompanyCounterModule>().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Security, o => o.NoSeals()).UseWriteGate(new WritesOnly()).Build(NewProvider());
+        using (var space = Open(model, CompanyA, CompanyB))
+        {
+            var order = space.CreateObject<CcOrder>(11);
+            space.SetCompanyOf(order, CompanyB);
+            using (space.AcceptSuppliedNumbers())
+            {
+                order.Number = 40;
+                AssertDenied(space.CommitChanges);
+            }
+        }
+
+        var row = Assert.Single(Db.Rows($"SELECT \"company_id\" FROM \"spo_audit\" WHERE \"kind\" = {(int)SpoAuditKind.Denied}"));
+        Assert.Equal(CompanyB, Db.ToGuid(row[0]));
+    }
+
     private static void AssertDenied(Action action) =>
         Assert.Equal(SpoObjectSpaceException.NumberAdministrationDenied, Assert.Throws<SpoObjectSpaceException>(action).Code);
 

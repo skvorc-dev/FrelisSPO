@@ -215,6 +215,24 @@ public partial class SubjectReceipt : SpoFile
     public partial AttachmentSubject? Buyer { get; set; }
 }
 
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51155"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectContract : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("SubjectContract-Scan")]
+    public partial SpoFile? Scan { get; set; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51156"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectLease : SubjectContract
+{
+    [SpoField(2)] public int Months { get => field; set => SetPropertyValue(nameof(Months), ref field, value); }
+}
+
+public sealed class SubjectContractModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [SubjectContract.SpoMetadata, SubjectLease.SpoMetadata];
+}
+
 public sealed class SubjectAttachmentModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -834,6 +852,21 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
                 Assert.Equal(SubjectReceipt.SpoMetadata.Id, receipt.Holder.Metadata.Id);
                 Assert.Equal("AttachmentSubject-Receipt", Assert.Single(receipt.Hops).Association.AssociationName);
             });
+    }
+
+    [ConformanceFact]
+    public void AnInheritedFileReferenceIsOneAssociationInTheWholeHierarchy()
+    {
+        var model = new SpoModelBuilder().AddModule<SubjectContractModule>()
+            .UseFileStorage<RestrFileStores>(files => files.AddDatabase(RestrFileStores.Database).Default(RestrFileStores.Database))
+            .Build(NewProvider());
+
+        var declared = Assert.Single(model.FindEntity(typeof(SubjectContract))!.Metadata.Associations);
+        var inherited = Assert.Single(model.FindEntity(typeof(SubjectLease))!.Metadata.Associations);
+
+        // Re-encryption after a changed reference finds the hop of a path in the changed class by this object.
+        Assert.True(declared.IsAggregated);
+        Assert.Same(declared, inherited);
     }
 
     private enum RestrFileStores { Database }
