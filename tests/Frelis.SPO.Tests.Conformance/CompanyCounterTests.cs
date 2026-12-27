@@ -380,7 +380,7 @@ public abstract class CompanyCounterTests(ProviderFixture fixture) : Conformance
         }
 
         var row = Assert.Single(Db.Rows($"SELECT \"company_id\" FROM \"spo_audit\" WHERE \"kind\" = {(int)SpoAuditKind.Denied}"));
-        Assert.Equal(CompanyB, Db.ToGuid(row[0]));
+        Assert.Equal(CompanyB, Db.ToGuid(Assert.IsAssignableFrom<object>(row[0])));
     }
 
     private static void AssertDenied(Action action) =>
