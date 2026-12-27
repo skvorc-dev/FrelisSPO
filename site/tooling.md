@@ -1,7 +1,7 @@
 # Entity and migration tooling
 
 <!-- spo-feature: id_tooling, id_registry_checks, id_registry_ide_fixes, dotnet_templates, migration_scripts, catalog_reader, entity_scaffolder -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 The registry checks and IDE code actions have been available since `0.1.0-alpha.5`. The templates, migration export and database scaffolding are available since `0.1.0-alpha.7`.
 
@@ -74,7 +74,7 @@ chose the same number for one hierarchy, assign a free number before that number
 ## Export migration SQL
 
 An administrator can call `GenerateMigrationScriptAsync` or `GenerateMigrationScript` on the
-ObjectSpace factory for an existing, fixed default or named layer. Review the SQL and history writes, then
+ObjectSpace factory for a fixed or resolved layer. A resolved layer takes the same target key as its migration status and migration calls. Review the SQL and history writes, then
 run the script against the same starting database state. A pending update script or seeder can supply
 provider SQL through `ISpoScriptableStep`. `SPO1646` names any pending steps without a declaration.
 

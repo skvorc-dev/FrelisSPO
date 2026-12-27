@@ -22,7 +22,7 @@ public partial class Customer : SPOBaseObject
         set => SetPropertyValue(nameof(Name), ref name, value);
     }
 
-    [SpoField(2)]
+    [SpoField(2), SpoPrecision(12, 2)]
     public decimal Credit
     {
         get => credit;

@@ -1,7 +1,7 @@
 # Personal-data and privacy fields
 
 <!-- spo-feature: personal_data_fields -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -96,6 +96,8 @@ A hash cannot be recomputed without the tenant's root key, so guessing a value n
 
 ## Rotation and the key check
 
+From audit level `Changes` on, audit entries pair a data-key rotation with its completion, including after a resume. [Key rotation audit](audit.md#key-rotation)
+
 `factory.Keys` (`ISpoKeyMaintenance`) is system work: it needs a reason (200 characters at most), runs on a system ObjectSpace of one tenant (the layer must allow system ObjectSpaces, `SPO1131`) and is traced.
 
 - **`RotateTenantRootAsync`** wraps the keys directly under the root again under a new root, in one transaction. The values are not touched. Afterwards only the new root opens the tenant. The same root again is refused (`SPO1420`).
@@ -105,6 +107,8 @@ A hash cannot be recomputed without the tenant's root key, so guessing a value n
 Limits: rotating the root while another instance of the application saves for the same tenant can leave a key created under the old root; **rotate when the tenant is quiet** and read its data afterwards. A rotation reads every row of every table with a protected value.
 
 ## Destroying keys
+
+From audit level `Changes` on, direct key destruction records an entry with the operation. [Key destruction audit](audit.md#key-destruction)
 
 - **A subject:** `space.PersonalData.DestroySubjectKeyAsync(person, reason)` on a system ObjectSpace that is not limited to some companies (`SPO1421` otherwise). In one transaction every key of the person becomes a tombstone and the searchable hashes of the person's non-retained values are cleared. Afterwards those values read as erased (`null` or the type's default, with `IsErased(obj)` and `IsErased(obj, "Property")` true), a save never writes an erased value back, and a search by the erased value finds nothing. `Retain` fields and `[SpoPrivacy]` fields stay readable. The call is idempotent. Do not put personal data in the reason.
 - **A tenant:** `factory.Keys.DestroyTenantKeysAsync(tenant, reason)` makes every key of the tenant a tombstone, so every protected value of the tenant reads as erased. Rows stay. Take the tenant out of use first: a later save would make new keys.

@@ -1,7 +1,7 @@
 # Files and images
 
 <!-- spo-feature: files_images -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -200,6 +200,10 @@ In company mode, when a company-owned class owns files, the tables of files and 
 column like the tables of the owner. A new file takes the company of its owner (not the current company, when the owner is of
 another active company), its pieces take the company of the file, and every read, update and delete of files, direct or
 through the owner, sees the active companies only. The unique owner index leads with the tenant and the company. Raw SQL goes around these rules, as everywhere.
+
+A system ObjectSpace has no current company. When creating a file for a company-owned object in a system space, call
+`space.SetCompanyOf(file, companyId)` on the new file before assigning it to the owner. Use the same company as the
+owner. The save requires a company for the new file and reports `SPO1153` if it cannot resolve one.
 
 ## Reading through the middle tier
 

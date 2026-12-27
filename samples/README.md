@@ -191,6 +191,9 @@ An ASP.NET Core server with the application's own JWT sign-in and a console clie
 
 ## SpoExample.Migrate
 
+If you enable change auditing when adapting this sample, `MigrateAsync` records each upgrade step that runs with existing
+audit tables in the same transaction as its migration history. [Schema migration audit](../site/audit.md#schema-migrations)
+
 For a field that gets its value from a database default on insert, the migrations guide shows a model declaration with a static expression and database read-back. See [Declared column defaults](../site/migrations.md#declared-column-defaults).
 
 The one supported way to migrate without a middle tier: an explicit step that the application runs at install, at

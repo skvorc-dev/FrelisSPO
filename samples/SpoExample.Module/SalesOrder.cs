@@ -19,7 +19,7 @@ public partial class SalesOrder : SPOBaseObject
         set => SetPropertyValue(nameof(Customer), ref customer, value);
     }
 
-    [SpoField(2)]
+    [SpoField(2), SpoPrecision(12, 2)]
     public decimal Total
     {
         get => total;

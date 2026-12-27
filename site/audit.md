@@ -1,7 +1,7 @@
 # Audit trail
 
 <!-- spo-feature: audit_levels -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -15,7 +15,7 @@ Configure the model-wide default with `UseAudit(level, configure)` and override 
 | Level | What is recorded | Tables created |
 |---|---|---|
 | `Basic` (default) | `CreatedAt`, `ModifiedAt`, `DeletedAt`, `CreatedBy`, `ModifiedBy`, `DeletedBy` on the entity row (and read-only UTC `DateTimeOffset` views `CreatedAtOffset`, `ModifiedAtOffset`, `DeletedAtOffset`, non-persistent and refused in queries). | None (zero overhead). |
-| `Changes` | One `spo_audit` row per inserted, updated, deleted, restored, or purged entity, plus many-to-many links (`LinkAdded`/`LinkRemoved`), aggregated owner links, migrations, level changes, and custom events. | `spo_audit`, `spo_audit_value`, `spo_audit_seal` (`frankenspo-audit` stream). |
+| `Changes` | One `spo_audit` row per inserted, updated, deleted, restored, or purged entity, plus many-to-many links (`LinkAdded`/`LinkRemoved`), aggregated owner links, migrations, level changes, changed number series, replaced or destroyed keys, and custom events. | `spo_audit`, `spo_audit_value`, `spo_audit_seal` (`frankenspo-audit` stream). |
 | `Values` | Everything in `Changes`, plus one `spo_audit_value` row per changed field with old and new values according to its treatment. | Same as `Changes`. |
 | `Security` | Everything in `Values`, plus `Denied` (write-gate / field-access refusals) and `LockTimeout` entries written on the same connection after rollback (never storing refused values). | Same as `Changes`. |
 | `Reads` | Everything in `Security`, plus `spo_audit_read` and `spo_audit_read_key` rows for queries, pages, cursor pages, projections, aggregates, get-by-key, streams, and raw SQL reads; local and remote association loads and refresh (since `0.1.0-alpha.7`). | Adds `spo_audit_read`, `spo_audit_read_key` (`frankenspo-audit-reads` stream). |
@@ -29,6 +29,97 @@ refuses the write for a remote client. They are written after the refused work w
 itself** there is no moment after its rollback: the entry is written inside your transaction, so it stays only if you commit. Let Frelis SPO
 open the transaction (`ExecuteInTransaction`) where refused attempts should stay on record. If writing such an entry fails, for example
 because the connection is lost, the caller still gets the original refusal, and only the diagnostics name the missing entry.
+
+## Schema migrations
+
+The native migration runner writes one `Migration` entry for each applied step once the audit tables are present. The
+entry shares its transaction with the migration history row and records the stream, version, checksum, duration in milliseconds,
+and actor `system:migration`. Baseline adoption records an entry with `status=adopted` when the audit tables are already present.
+Fresh installs and steps that create the audit tables do not write entries for themselves. Generated SQL from
+`GenerateMigrationScript` records migration history without writing these audit entries.
+
+In tenant mode, the entries belong to the model's administrative trail with an empty tenant id and no company. A system
+ObjectSpace over all tenants can read, seal and verify that trail. With seals enabled, the key provider needs to supply a root
+for `Guid.Empty` (`Keys:Root` with the configuration provider). If entries are due and the root is unavailable, `Seal()` reports
+`SPO1330` and leaves the entries unsealed.
+
+## Sequential numbers
+
+From level `Changes` on, a successful explicit start records `NumberAdministration`. An import or repair records an entry
+when it raises the series counter. The entry records the class, field, series, previous and new next numbers,
+actor and reason. A company-owned series puts its own company on the entry. The counter and its entry share a transaction.
+Protected and audit-excluded series values are shown as withheld. Field-access restrictions hide the administration details.
+A successful read-only check records no administration entry. At level `Security` or higher, a denied administration call records `Denied` with `SPO1176`
+and leaves the attempted series values out of the trail.
+
+## Key rotation
+
+If any class is at level `Changes` or higher, a root rotation records one `KeyRotation` entry in the transaction that rewraps the keys. A
+data-key rotation records its start and completion with the same correlation id. The entries record the kind, reason,
+actor and counts. An interrupted rotation shows a start without a matching completion. A resumed run completes the
+original entry pair and reports the counts from the completing call. The trail contains no key material.
+
+## Key destruction
+
+From level `Changes` on, direct subject-key destruction records `KeyDestroyed` in the subject's tenant trail, with its class,
+key, company, actor and reason. Destroying a tenant's keys records its tenant id, actor, reason and count in the administrative
+trail in the same transaction. A full subject erasure records `PrivacyErase`. Repeating a destruction that changes no keys
+creates no new entry. After tenant-wide key destruction, verification of its old seals reports `UnknownSealingKey` and names
+the destroyed key as the cause.
+
+## Written audit kinds
+
+Entries are subject to the audit level and permission rules for the operation.
+
+| Kind | Written when |
+|---|---|
+| `Create` | A tracked entity is inserted. |
+| `Update` | A tracked entity is updated. |
+| `Delete` | A tracked entity is soft-deleted or hard-deleted. |
+| `Restore` | A tracked soft-deleted entity is restored. |
+| `Purge` | A tracked soft-deleted entity is permanently removed. |
+| `Revert` | A successful save applies the changes staged by Revert. |
+| `LinkAdded` | A many-to-many link is added. |
+| `LinkRemoved` | A many-to-many link is removed, including implicit removal during deletion. |
+| `Denied` | A write gate, field grant, or number-administration permission refuses the operation. |
+| `LockTimeout` | A save, bulk statement or row lock times out. |
+| `Migration` | The native runner applies an eligible step or adopts a baseline. |
+| `LevelChanged` | Activation records a change in a class’s resolved audit level. |
+| `KeyRotation` | A root rotation commits, or data-key rotation starts or completes. |
+| `KeyDestroyed` | A direct subject or tenant key-destruction call tombstones keys. |
+| `NumberAdministration` | An explicit series start succeeds, or an import or repair raises a sequence counter. |
+| `AuditDecrypt` | An audit decrypt request processes protected values. |
+| `AuditVerify` | An audit verification writes its result marker. |
+| `AuditPurge` | An audit purge removes eligible sealed history. |
+| `Custom` | An application writes a custom event immediately or commits one it staged. |
+| `PrivacyExport` | A personal-data export completes. |
+| `PrivacyErase` | A subject erasure is recorded. |
+| `PrivacyRestrict` | A subject’s processing restriction is recorded. |
+| `PrivacyLift` | A subject’s processing restriction is lifted. |
+| `PrivacyPolicyChanged` | A retention policy is added or retired. |
+| `PrivacyRetentionErase` | A retention operation erases expired personal values. |
+| `BulkUpdate` | ExecuteUpdate changes a row. |
+| `BulkDelete` | ExecuteDelete soft-deletes or hard-deletes a row. |
+| `BulkPurge` | ExecuteDelete with purge enabled removes a soft-deleted row. |
+| `RawWrite` | ExecuteSql accepts and runs a declared write on audited tables. |
+| `SignIn` | A built-in sign-in succeeds. |
+| `SignInFailed` | A built-in sign-in attempt is refused. |
+| `LockedOut` | A user reaches the sign-in failure limit. |
+| `PasswordChanged` | A built-in user credential is replaced. |
+| `LoginAdded` | An external identity is linked to a built-in user. |
+| `LoginRemoved` | An external identity is unlinked from a built-in user. |
+| `UserLocked` | An administrator locks a built-in user. |
+| `UserUnlocked` | An administrator clears a built-in user’s lock. |
+| `UserDeactivated` | A built-in user is deactivated. |
+| `SettingsChanged` | Built-in security settings change. |
+| `SecuritySeed` | Role seeding writes a change to the stored roles. |
+| `RecoveryCodeUsed` | A built-in recovery code is consumed. |
+| `RecoveryCodesRegenerated` | A new set of recovery codes replaces the previous set. |
+| `MfaEnrolled` | A user’s authenticator enrollment is confirmed. |
+| `PasskeyRegistered` | A WebAuthn credential is registered for a built-in user. |
+| `PasskeyCloneSuspected` | A verified WebAuthn signature fails to advance a supported signature counter. |
+| `PasskeyRemoved` | A built-in user’s WebAuthn credential is removed. |
+| `SecondFactorReset` | An administrator resets a built-in user’s second factor. |
 
 ## Company-owned changes
 
@@ -155,7 +246,7 @@ Remote client hooks that read before sending a commit make independent server re
 - **Streaming (since `0.1.0-alpha.7`)**: Each physical stream writes a `stream-start` entry for every audited class before the data statement runs, with zero rows and no keys. After the reader closes, a `stream` entry records the rows actually yielded and their keys up to `ReadKeyCap`. This includes an empty stream, early break or disposal, an exception in the consumer or reader, and cancellation. A Block-mode start failure prevents the data statement and leaves the zero-row start/end pair owed for retry. An end failure on normal completion is thrown. On early disposal, exception or cancellation, an end failure leaves the record owed, preserving the original outcome. Block mode records on the stream's connection and its existing transaction boundary. Log mode keeps its best-effort buffered behavior.
 
   > **Known issue in `0.1.0-alpha.6`:** A stream stopped early could return rows without writing a read audit entry. Fixed in `0.1.0-alpha.7`.
-- **Limits**: Objects served from the identity map without a database query are not recorded. Raw SQL reads on a model with any `Reads`-level class must declare `SpoSqlOptions.Tables` (`SPO1384`); they record statement hash and row count without row keys. Read tables are not yet included in the HMAC seal chain.
+- **Limits**: Read entries cover database queries. This excludes an identity-map hit and a child ObjectSpace’s copy of an object already held by its parent. Raw SQL reads on a model with any `Reads`-level class must declare `SpoSqlOptions.Tables` (`SPO1384`); they record statement hash and row count without row keys. Read tables are not yet included in the HMAC seal chain.
 
 ## Reading, decrypting, purging, reconstructing, reverting, and custom entries
 
@@ -171,6 +262,12 @@ Remote client hooks that read before sending a commit make independent server re
 
 - **`space.Audit.ForObject(obj, includeAggregated)`**, **`space.Audit.Query()`**, **`space.Audit.ReadsOf<T>(key)`**: Read history newest-first with shown values. `ReadsOf` batches read-id lookups so histories with thousands of read entries stay within every database's parameter and expression limits.
 - **`space.Audit.Decrypt(entries)`**: Requires `SpoAuditPermission.Decrypt`; writes one `AuditDecrypt` entry per call; destroyed keys return `[erased]` (`IsErased = true`). The old and the new value may belong to two people; then only the erased one reads `[erased]`, and `IsDecrypted` is true as well.
+- `Verify()` reports `UnsealedPastLag` when an entry is older than `SealLag` and is still waiting for a seal. A changed entry can produce
+  `EntryHashMismatch`, while a seal whose hash differs produces `SealHashMismatch`. Each verification records its own `AuditVerify` entry.
+  If no background sealer runs, call `Seal()` before `Verify()` to cover entries that are already due for a seal.
+- A tenant with no audit entries has no seal. An explicit `Seal()` reports zero entries, and the first `Verify()` reports zero entries
+  and zero seals checked before writing its own `AuditVerify` entry. A purge that removes all business entries still leaves its
+  `AuditPurge` entry available for the next seal.
 - **`systemSpace.Audit.Purge(olderThanUtc)`**: System-only; removes only whole sealed ranges older than `olderThanUtc`, writes an `AuditPurge` entry and a purge seal in the same transaction, keeps its own entry, and preserves chain verifiability.
 - **`space.Audit.GetStateAt(obj, atUtc)`** and **`space.Audit.Revert(obj, transactionId, force)`** (first scope: scalar fields and reference keys of one object; children and link membership are later): `GetStateAt` refuses times before the last `LevelChanged` to `Values` (`SPO1388`) and returns `null` before `Create`; `Revert` applies an `Update` commit's old values through normal setters so the next commit runs hooks, write gates, and version checks and records `SpoAuditKind.Revert` (a save that writes none of the reverted values, for example after `Rollback` or a reload, is an ordinary update) (`SPO1389` for refusals; `force: true` overrides only later-change conflicts, never erased/excluded/hashed values). If a failed transaction leaves the reverted changes pending, a successful retry records them as a revert.
 - **Custom entries**: `space.Audit.Stage(code, message, about)` enqueues a `SpoAuditKind.Custom` entry committed atomically with `CommitChanges` (cleared on `Rollback`); `WriteNow` and `WriteNowAsync` write immediately. Codes must be 1–128 ASCII letters, digits, `.`, or `-`; messages are stored readable and must not contain personal data.

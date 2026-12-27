@@ -1,7 +1,7 @@
 # SQL Server
 
 <!-- spo-feature: provider:sqlserver -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The SQL Server provider is in the package `Frelis.SPO.Provider.SqlServer`, in the tagged builds since `0.1.0-alpha.6`, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `experimental`: it is tested against a real server, but it is younger than SQLite and PostgreSQL and its API may change. See the [known limits](#known-limits).
 
@@ -44,7 +44,7 @@ Multiple active result sets are not supported: a connection string that turns th
 | `ALLOW_SNAPSHOT_ISOLATION` | `ON` | `SPO1097` |
 | Compatibility level | 160 or higher | `SPO1098` |
 
-**An existing database is never changed.** Frelis SPO checks these settings at the first open and refuses a database that lacks one; it does not alter it.
+Frelis SPO leaves these settings of an existing database as configured. It checks them at the first open and refuses to open a database that lacks a required setting.
 
 The binary collation makes text compare by code point, as on SQLite and PostgreSQL: `"a"` and `"A"` are different, and an index orders text the way .NET's ordinal comparison does. The two snapshot settings make readers and writers not block each other.
 
@@ -65,7 +65,7 @@ ALTER DATABASE [app] SET READ_COMMITTED_SNAPSHOT ON;
 | .NET | SQL Server | Notes |
 |---|---|---|
 | `Guid` | `uniqueidentifier` | Stored in a fixed arrangement of its bytes; see [Guids](#guids) |
-| `string` | `nvarchar(450)` in a key, a unique key or a reference; otherwise `nvarchar(max)` | Binary collation. A NUL character is refused (`SPO1026`). See [Text](#text) |
+| `string` | `nvarchar(n)` for a declared length or a column that participates in a key constraint. Ordinary text uses `nvarchar(max)`. | Binary collation. A NUL character is refused (`SPO1026`). See [Text](#text) |
 | `bool` | `bit` | |
 | `int`, `long` | `int`, `bigint` | |
 | `double` | `float(53)` | NaN and the infinities cannot be stored (`SPO1262`) |
@@ -82,7 +82,7 @@ SQLite and PostgreSQL store a `decimal` without a declared size as it is. SQL Se
 
 ### Text
 
-- **Keys and references are bounded.** A text column that is a key, part of a unique key or a reference is `nvarchar(450)`: SQL Server cannot index `nvarchar(max)`, and 450 characters are the 900 bytes a clustered key may take. A longer value is refused at save with `SPO1077`. A reference to a text key with `ForeignKey = false` gets no length by itself and is refused at activation with `SPO1122`; put `[SpoMaxLength]` on the class with the text key. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. Declare a shorter length with `[SpoMaxLength]` for bounded text columns and string keys, for example to fit several columns in one index. Values exceeding that declared length are refused before sending a write. See [Indexes and text length](indexes.md).
+- **Keys and references.** Without a declared length, a text column in a primary key, unique key or foreign key uses `nvarchar(450)` in a plain model, `nvarchar(442)` in tenant-only or company-only mode, and `nvarchar(434)` when both modes are enabled. A longer value is refused at save with `SPO1077`. A reference with `ForeignKey = false` inherits its target’s declared `[SpoMaxLength]`. If the target has no declaration, the reference uses `nvarchar(max)` and an index on that reference is refused at activation (`SPO1122`). Declare the length on the target class to use a bounded reference. A key or unique key that is wider than SQL Server can index (900 bytes for the primary key, 1 700 for a unique index) is refused at activation with `SPO1104`. Declare a shorter length with `[SpoMaxLength]` for bounded text columns and string keys, for example to fit several columns in one index. Values exceeding that declared length are refused before sending a write. See [Indexes and text length](indexes.md).
 - **Trailing spaces.** SQL Server ignores trailing spaces when it compares text: `'A'` equals `'A '`. Frelis SPO closes that difference in two places. A query's text comparison also compares the stored length, so `x.Name == "A"` does not find `"A "`. And in a column of a key, a unique key or a reference, a value that ends in a space is refused at save (`SPO1105`), because the index could not tell it from the value without the space. Other text columns keep their trailing spaces.
 - **Text matches up to 1 998 characters.** `StartsWith`, `EndsWith` and `Contains` (and `startswith`, `endswith` and `contains` in a [text or JSON filter](filters.md)) run as `LIKE`, whose pattern SQL Server limits to 8 000 bytes. A text to match that is longer than 1 998 characters is refused with `SPO1231` before any SQL is sent. The message names the table, the column and the limit, never the text. SQLite and PostgreSQL have no such limit. Equality, ordering and `in` take any length.
 - **A nullable unique key** is a filtered unique index, so several rows may have no value, as on the other providers.
@@ -160,6 +160,6 @@ filters out null hashes so erased rows can coexist. [File storage and reads](fil
 - In alpha.6, database-generated keys are unavailable on SQL Server. Since `0.1.0-alpha.7`: SQL Server supports identity keys for new tables, including tenant mode. Existing tables must have a compatible identity column. See `DatabaseKeyTests`, `DatabaseKeyReferenceTests`, `DatabaseKeySchemaTests` and `SqlServerGeneratedKeyMigrationGoldenTests`.
 - The legacy delete marker and lock counter mappings remain unavailable on SQL Server. A legacy integer hierarchy type table can be read, but the application must insert missing type rows. See [existing databases](existing-databases.md#existing-integer-hierarchy-type-columns).
 
-The audit guard is available in alpha.6. A trigger protects audit rows from an unauthorized update or delete, with the typed error `SPO1381`; the sealer and the authorized purge path can make their permitted changes. New audit tables receive the trigger; existing tables do not receive it automatically. `SqlServerAuditGuardTests` and `SqlServerAuditGuardGoldenTests` cover these rules. Security role seeding also works, including concurrent attempts (`RoleSeedingConcurrencyTests`).
+SQL Server has installed an update and delete guard on new audit tables since `0.1.0-alpha.6`. The [migration guide](migrations.md#audit-guard-upgrades) explains how to check and reconcile audit guards on an existing schema. Security role seeding also works, including concurrent attempts (`RoleSeedingConcurrencyTests`).
 
 Sources: `SqlServerActivationTests`, `SqlServerActivationRuleTests`, `SqlServerIndexSizeTests`, `SqlServerGuidOrderTests`, `SqlServerRowReaderWriterTests`, `SqlServerDialectTests`, `SqlServerGoldenSqlTests`, `SqlServerSchemaDdlTests`, `SqlServerCheckOnlyTests`, `SqlServerMigrationOperationTests`, `SqlServerConstraintMapTests`, `SqlServerConstraintViolationTests`, `SqlServerInjectionTests`, `SqlServerConnectionHookInjectionTests`, `SqlServerKeyListTests`, `SqlServerStreamingTests`, `SqlServerCounterXactAbortTests`, `SqlServerSequentialRaceTests`, `SqlServerIsolationTests`, `SqlServerRowLockTests`, `SqlServerLockErrorMapTests`, `SqlServerErrorMapTests`, `SqlServerTransientDialectTests`, `SqlServerErrorTests`, `SqlServerInnerCommitTests`.

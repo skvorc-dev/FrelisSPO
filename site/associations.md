@@ -1,7 +1,7 @@
 # Associations
 
 <!-- spo-feature: associations, lazy_loading -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 > The declarations on this page need `0.1.0-alpha.3` or later, which replaced the earlier model; see its
@@ -311,9 +311,10 @@ space.Query<Order>().Where(o => o.CustomerId == id);
 - **The guard.** A row that goes for good (a delete of a class without soft delete, or a `Purge`) must not be referred to
   by a row that stays. The commit asks the tracked objects first and then the database, with one statement per row, and
   fails with `SpoReferencedObjectException` (`SPO1110`) before the row is deleted; nothing of the commit is written. The
-  exception names the referring classes with up to five keys each. Soft-deleted referrers count. Delete the referrers in
-  the same commit, or point them elsewhere, and commit again. Sources:
-  `DeleteGuardTests.APurgeOfAReferencedRowIsRefusedByOneStatementThatNamesTheClassesAndFiveKeysEach`,
+  exception names the referring classes with up to five keys each. Text keys collected from the database are reported in
+  ordinal order. Soft-deleted referrers count. Delete the referrers in the same commit, or point them elsewhere, and commit
+  again. Sources: `DeleteGuardTests.APurgeOfAReferencedRowIsRefusedByOneStatementThatNamesTheClassesAndFiveKeysEach`,
+  `DeleteGuardTests.ReferencedObjectErrorReportsTextKeysInStableOrder`,
   `DeleteGuardTests.AReferrerThatIsMovedAwayInTheSameCommitDoesNotBlock`.
 - **A new object that is deleted again.** `Delete` of a new object takes it out of the ObjectSpace at once, so it never
   has a row. A changed or new object that still refers to it makes the commit fail with `SpoReferencedObjectException`
