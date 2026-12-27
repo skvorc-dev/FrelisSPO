@@ -665,7 +665,7 @@ internal sealed partial class SpoObjectSpace
                 }
                 if (uncertain && opened is { } failed)
                 {
-                    if (linkedConnectionBorrowers == 0 && !HasBorrowingChild(failed))
+                    if (rare is not { LinkedConnectionBorrowers: > 0 } && !HasBorrowingChild(failed))
                         await GiveBackAsync(async, failed, useModelSource: true);
                     discarded = opened is not null;
                     if (model.SecurityChangeSinks.Count > 0 && uncertainWriteTypes is not null)

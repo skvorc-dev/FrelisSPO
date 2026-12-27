@@ -390,7 +390,7 @@ internal sealed partial class SpoObjectSpace
     // A field the client may set: known, once, not a system field (numbers above 1000000: key, stamps, version, soft delete, tenant, company,
     // spo_type; a value type member's packed number is an application field, card P1.F26.21), not a sequential number, and with a setter. Decoded to its CLR value here (SPO1200 for a malformed value).
     // Whether the caller may write it is not asked here: the commit asks, behind the class's rights and on the rights as they are then
-    // (SetApplyFields marks every field an entry carries as written, so it is refused whatever its value, card P1.F26.20). An insert carries
+    // (SetApplyFieldsAsync marks every field an entry carries as written, so it is refused whatever its value, card P1.F26.20). An insert carries
     // only the fields the client's code set (AfterConstruction included), as locally only a field the code set counts as written (card
     // P1.F10.9); every other field keeps the value the new object has on the server, AfterConstruction's.
     private List<(int Column, object? Value)> CheckFields(int index, EntityInfo info, IReadOnlyList<SpoWireField> fields)
@@ -597,7 +597,7 @@ internal sealed partial class SpoObjectSpace
                 run.Inserted.Add(tracked);
                 // Behind AfterConstruction, which runs on both sides: what it set the client set too.
                 BeginApplyCapture(capture, entity);
-                SetApplyFields(entry, entity);
+                await SetApplyFieldsAsync(async, entry, tracked, ct);
                 if (insert.Company is { } company)
                     SetCompanyOf(entity, company);
                 if (entry.Content is { } content && entity is Abstractions.Files.SpoFileBase file)
@@ -614,13 +614,13 @@ internal sealed partial class SpoObjectSpace
                 break;
             }
             case SpoChangeUpdate:
-                SetApplyFields(entry, entry.Tracked!.Entity);
+                await SetApplyFieldsAsync(async, entry, entry.Tracked!, ct);
                 break;
             case SpoChangeDelete:
                 // A soft delete writes the fields the client changed first with the mark, as a local soft delete of a changed object does.
                 if (entry.Fields is not null)
                 {
-                    SetApplyFields(entry, entry.Tracked!.Entity);
+                    await SetApplyFieldsAsync(async, entry, entry.Tracked!, ct);
                     await FillApplyAsync(async, [entry], ct); // OnDeleting runs in Delete
                 }
                 Delete(entry.Tracked!.Entity);
@@ -628,7 +628,7 @@ internal sealed partial class SpoObjectSpace
             case SpoChangeRestore:
                 // The other fields first, then the mark: one update, as a local Restore of a changed object writes it.
                 if (entry.Fields is not null)
-                    SetApplyFields(entry, entry.Tracked!.Entity);
+                    await SetApplyFieldsAsync(async, entry, entry.Tracked!, ct);
                 Restore(entry.Tracked!.Entity);
                 break;
             default:
@@ -640,9 +640,9 @@ internal sealed partial class SpoObjectSpace
     // A field the client sent is written even when its value equals the one the object holds (card P1.F26.28): the client sends a field whose bit
     // it holds, and locally a value set back keeps its bit and is written (D-106). The commit's field-access check reads the same bits, so it
     // also sees a new object's field sent with its default.
-    private void SetApplyFields(ApplyEntry entry, SPOLiteObject entity)
+    private async ValueTask SetApplyFieldsAsync(bool async, ApplyEntry entry, Tracked tracked, CancellationToken ct)
     {
-        var info = entry.Info;
+        var (info, entity) = (entry.Info, tracked.Entity);
         Dictionary<PropertyMetadata, (ValueTypeMetadata ValueType, object?[] Parts)>? members = null;
         var set = new List<(int Column, object? Value)>(entry.Fields!.Count);
         foreach (var (column, value) in entry.Fields!)
@@ -652,9 +652,17 @@ internal sealed partial class SpoObjectSpace
             // read nor write cannot be built from them, so that one is refused here: on a row the caller reads, which shows it withheld already.
             if (ValueMemberNumbers.IsMember(property.Number) && info.Slots(entity)[column] is var held and >= 0 && entity.SpoIsNotGranted(held)
                 && rowScope.Grants?.Of(info) is { } grants && grants.WriteDenied[column])
-                throw new SpoAccessDeniedException(info.Metadata.ClrName,
-                    entry.Change is SpoChangeDelete ? SpoWriteOperation.Delete : entry.Change is SpoChangeRestore ? SpoWriteOperation.Restore : SpoWriteOperation.Update,
-                    SpoAccessDeniedException.FieldNotGranted);
+            {
+                var operation = entry.Change switch
+                {
+                    SpoChangeInsert => SpoWriteOperation.Insert,
+                    SpoChangeDelete => SpoWriteOperation.Delete,
+                    SpoChangeRestore => SpoWriteOperation.Restore,
+                    _ => SpoWriteOperation.Update,
+                };
+                throw await DeniedOnRowAsync(async, tracked, operation, SpoAccessDeniedException.FieldNotGranted, ct,
+                    company: (entry.Change as SpoChangeInsert)?.Company);
+            }
             if (info.CollectMember(entity, property, value, ref members))
             {
                 set.Add((column, value));

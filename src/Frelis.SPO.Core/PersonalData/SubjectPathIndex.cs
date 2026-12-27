@@ -64,14 +64,11 @@ internal sealed class SubjectPathIndex
         foreach (var entity in model.Entities)
             byId[entity.Id] = entity;
 
-        // (subjectRoot, holderRoot, pathKey) -> mutable builder (for export, excluding ExportExclude)
-        var grouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder>();
-        // (subjectRoot, holderRoot, pathKey) -> mutable builder (full membership, including ExportExclude and personal files)
-        var membershipGrouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder>();
-        // (holderRoot, pathKey) -> mutable builder (for multi-hop re-seal: non-retained personal data and files, including ExportExclude, path length 2..3)
-        var resealGrouped = new Dictionary<(EntityId HolderRoot, string PathKey), EntryBuilder>();
-        // (subjectRoot, holderRoot, firstHopFieldNumber) for excluding 1-hop exportable personal paths from IncomingOf
-        var firstHops = new HashSet<(EntityId SubjectRoot, EntityId HolderRoot, int FirstHopField)>();
+        // Field numbers are local to the holder class. Inherited declarations use their declaring class.
+        var grouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderId, string PathKey), EntryBuilder>();
+        var membershipGrouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderId, string PathKey), EntryBuilder>();
+        var resealGrouped = new Dictionary<(EntityId HolderId, string PathKey), EntryBuilder>();
+        var firstHops = new HashSet<(EntityId SubjectRoot, AssociationMetadata FirstHop)>();
 
         foreach (var entity in model.Entities)
         {
@@ -86,20 +83,20 @@ internal sealed class SubjectPathIndex
                     continue;
 
                 var subjectRoot = RootIdOf(found.Target.Metadata, byId);
-                var holderRoot = RootIdOf(holder.Metadata, byId);
+                var holderId = holder.Metadata.Id;
                 var pathKey = string.Join(',', filePath);
-                var groupKey = (subjectRoot, holderRoot, pathKey);
+                var groupKey = (subjectRoot, holderId, pathKey);
 
                 MembershipBuilderOf(groupKey, holder, filePath, found).AddFile(file);
 
                 if (!file.Protection.ExportExclude)
                 {
                     ExportBuilderOf(groupKey, holder, filePath, found).AddFile(file);
-                    firstHops.Add((subjectRoot, holderRoot, filePath[0]));
+                    firstHops.Add((subjectRoot, found.Hops[0].Association));
                 }
 
                 if (!file.Protection.Retain && filePath.Count is 2 or 3)
-                    ResealBuilderOf((holderRoot, pathKey), holder, filePath, found).AddFile(file);
+                    ResealBuilderOf((holderId, pathKey), holder, filePath, found).AddFile(file);
             }
             foreach (var column in holder.Protected)
             {
@@ -107,44 +104,44 @@ internal sealed class SubjectPathIndex
                     continue;
                 if (column.SubjectPath is not { Count: >= 1 and <= 3 } path)
                     continue;
-                if (ResolvePath(model, holder, path, byId) is not { } resolved)
+                var declaringHolder = MostBaseDeclaringHolder(model, holder, column.Property.Number, byId);
+                if (ResolvePath(model, declaringHolder, path, byId) is not { } resolved)
                     continue;
 
                 var subjectRoot = RootIdOf(resolved.Target.Metadata, byId);
-                var declaringHolder = MostBaseDeclaringHolder(model, holder, column.Property.Number, byId);
-                var holderRoot = RootIdOf(declaringHolder.Metadata, byId);
+                var holderId = declaringHolder.Metadata.Id;
                 var pathKey = string.Join(',', path);
-                var groupKey = (subjectRoot, holderRoot, pathKey);
+                var groupKey = (subjectRoot, holderId, pathKey);
 
                 MembershipBuilderOf(groupKey, declaringHolder, path, resolved).AddColumn(column);
 
                 if (!column.Protection.ExportExclude)
                 {
                     ExportBuilderOf(groupKey, declaringHolder, path, resolved).AddColumn(column);
-                    firstHops.Add((subjectRoot, holderRoot, path[0]));
+                    firstHops.Add((subjectRoot, resolved.Hops[0].Association));
                 }
 
                 // Multi-hop non-retained personal-data columns (card P1.F16.8): encrypted under the person's key, even when ExportExclude is true.
                 if (!column.Protection.Retain && path.Count >= 2)
-                    ResealBuilderOf((holderRoot, pathKey), declaringHolder, path, resolved).AddColumn(column);
+                    ResealBuilderOf((holderId, pathKey), declaringHolder, path, resolved).AddColumn(column);
             }
         }
 
-        EntryBuilder ExportBuilderOf((EntityId SubjectRoot, EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
+        EntryBuilder ExportBuilderOf((EntityId SubjectRoot, EntityId HolderId, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
         {
             if (!grouped.TryGetValue(key, out var builder))
                 grouped[key] = builder = new EntryBuilder(holder, path, resolved.PathText, resolved.Hops);
             return builder;
         }
 
-        EntryBuilder MembershipBuilderOf((EntityId SubjectRoot, EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
+        EntryBuilder MembershipBuilderOf((EntityId SubjectRoot, EntityId HolderId, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
         {
             if (!membershipGrouped.TryGetValue(key, out var builder))
                 membershipGrouped[key] = builder = new EntryBuilder(holder, path, resolved.PathText, resolved.Hops);
             return builder;
         }
 
-        EntryBuilder ResealBuilderOf((EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
+        EntryBuilder ResealBuilderOf((EntityId HolderId, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
         {
             if (!resealGrouped.TryGetValue(key, out var builder))
                 resealGrouped[key] = builder = new EntryBuilder(holder, path, resolved.PathText, resolved.Hops);
@@ -152,7 +149,7 @@ internal sealed class SubjectPathIndex
         }
 
         static Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> BuildSubjectMap(
-            Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder> source)
+            Dictionary<(EntityId SubjectRoot, EntityId HolderId, string PathKey), EntryBuilder> source)
         {
             var map = new Dictionary<EntityId, List<SubjectPathEntry>>();
             foreach (var ((subjectRoot, _, _), builder) in source)
@@ -232,7 +229,8 @@ internal sealed class SubjectPathIndex
                 continue;
             foreach (var association in entity.Associations)
             {
-                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers is not [var fkField])
+                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers is not [var fkField]
+                    || HierarchyEnds.IsInherited(entity, association, byId))
                     continue;
                 if (!byId.TryGetValue(association.TargetEntityId, out var targetMeta))
                     continue;
@@ -246,7 +244,7 @@ internal sealed class SubjectPathIndex
                     var path = new[] { fkField };
                     if (ResolvePath(model, attachment, path, byId) is { } resolved)
                     {
-                        var groupKey = (targetRoot, fileRoot, string.Join(',', path));
+                        var groupKey = (targetRoot, attachment.Metadata.Id, string.Join(',', path));
                         if (!membershipGrouped.ContainsKey(groupKey))
                             membershipGrouped[groupKey] = new EntryBuilder(attachment, path, resolved.PathText, resolved.Hops);
                         if (attachment.FindColumnByNumber(fkField) is var colIdx and >= 0)
@@ -258,7 +256,7 @@ internal sealed class SubjectPathIndex
                     foreach (var (subjectRoot, entries) in membershipBySubject)
                         foreach (var entry in entries)
                         {
-                            if (RootIdOf(entry.Holder.Metadata, byId) != targetRoot)
+                            if (!HierarchyEnds.IsSameOrAncestor(entry.Holder.Metadata.Id, targetMeta, byId))
                                 continue;
                             var path = new int[entry.Path.Count + 1];
                             path[0] = fkField;
@@ -266,7 +264,7 @@ internal sealed class SubjectPathIndex
                                 path[i + 1] = entry.Path[i];
                             if (ResolvePath(model, attachment, path, byId) is { } resolved)
                             {
-                                var groupKey = (subjectRoot, fileRoot, string.Join(',', path));
+                                var groupKey = (subjectRoot, attachment.Metadata.Id, string.Join(',', path));
                                 if (!membershipGrouped.ContainsKey(groupKey))
                                     membershipGrouped[groupKey] = new EntryBuilder(attachment, path, resolved.PathText, resolved.Hops);
                                 if (attachment.FindColumnByNumber(fkField) is var colIdx and >= 0)
@@ -290,7 +288,6 @@ internal sealed class SubjectPathIndex
         {
             if (model.FindEntity(entity.ClrName) is not { } holder || holder.IsNonPersistent || !holder.IsReadable)
                 continue;
-            var holderRoot = RootIdOf(holder.Metadata, byId);
             foreach (var association in holder.Metadata.Associations)
             {
                 if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers.Count != 1)
@@ -302,7 +299,7 @@ internal sealed class SubjectPathIndex
 
                 var subjectRoot = RootIdOf(targetMeta, byId);
                 var fkField = association.ForeignKeyFieldNumbers[0];
-                if (firstHops.Contains((subjectRoot, holderRoot, fkField)))
+                if (firstHops.Contains((subjectRoot, association)))
                     continue;
                 var fkColIndex = holder.FindColumnByNumber(fkField);
                 if (fkColIndex < 0)

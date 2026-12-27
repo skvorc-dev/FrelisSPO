@@ -11,6 +11,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Resources;
+using Frelis.SPO.Core.Schema;
 
 namespace Frelis.SPO.Core.Audit;
 
@@ -145,7 +146,12 @@ internal static class AuditReader
                     new SpoNullCheckPredicate(AuditTables.EntityId, IsNull: true),
                     new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], owned)));
                 if (!readAudit)
-                    sharedEntity = new SpoOrPredicate(new SpoNullCheckPredicate(AuditTables.EntityKey, IsNull: true), sharedEntity);
+                {
+                    var companyIndependentMarker = new SpoAndPredicate(
+                        new SpoNullCheckPredicate(AuditTables.EntityKey, IsNull: true),
+                        new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.NotEqual, (int)SpoAuditKind.Denied));
+                    sharedEntity = new SpoOrPredicate(companyIndependentMarker, sharedEntity);
+                }
                 shared = new SpoAndPredicate(shared, sharedEntity);
             }
             var activeCompanies = context?.ActiveCompanyIds;
@@ -683,7 +689,9 @@ internal static class AuditReader
                 AuditEntryBuilder.RawWritePublicReason(reason), null, []);
 
         if (checkReadAccess && kind == SpoAuditKind.NumberAdministration
-            && (metadata is null || metadata.Properties.Any(property => IsFieldDeniedByAccess(space, metadata, property.Number))))
+            && (metadata is null || metadata.Properties.Any(property => property.ValueType is { } valueType
+                ? valueType.Members.Any(member => IsFieldDeniedByAccess(space, metadata, ValueMemberNumbers.Of(property.Number, member.Number)))
+                : IsFieldDeniedByAccess(space, metadata, property.Number))))
             reason = "[denied]";
 
         return new SpoAuditEntry(

@@ -48,6 +48,7 @@ for `Guid.Empty` (`Keys:Root` with the configuration provider). If entries are d
 From level `Changes` on, a successful explicit start records `NumberAdministration`. An import or repair records an entry
 when it raises the series counter. The entry records the class, field, series, previous and new next numbers,
 actor and reason. A company-owned series puts its own company on the entry. The counter and its entry share a transaction.
+On a provider that only returns the new value of an exact set, the previous next number is recorded as `unknown`.
 Protected and audit-excluded series values are shown as withheld. Field-access restrictions hide the administration details.
 A successful read-only check records no administration entry. At level `Security` or higher, a denied administration call records `Denied` with `SPO1176`
 and leaves the attempted series values out of the trail.

@@ -188,7 +188,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         opened = connection;
         openedRows = connection as ISpoRowConnection;
         openedTrace = (connection as ISpoTracedConnection)?.Trace;
-        linkedConnectionBorrowers = 0;
+        if (rare is not null)
+            rare.LinkedConnectionBorrowers = 0;
     }
 
     /// <summary>Whether the ObjectSpace has opened its connection; one of a data layer opens it at its first database call.</summary>
