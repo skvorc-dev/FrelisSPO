@@ -93,8 +93,8 @@ using Microsoft.Data.Sqlite;
 
 await using var connection = new SqliteConnection("Data Source=existing.sqlite;Mode=ReadOnly");
 await connection.OpenAsync();
-var catalog = await new SqliteCatalogReader().ReadAsync(connection);
-var result = SpoScaffolder.Generate(catalog, new ScaffoldOptions
+var catalog = await new SpoSqliteCatalogReader().ReadAsync(connection);
+var result = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
 {
     Namespace = "Scaffolded",
     AssemblyName = "MyApp",
@@ -102,7 +102,7 @@ var result = SpoScaffolder.Generate(catalog, new ScaffoldOptions
 });
 ```
 
-`result.Files` contains the generated C# source, `RegistryJson` contains the registry and `Report.Issues` lists the omissions. Generation itself writes no files. The caller reviews and saves them. `CatalogReadOptions` can restrict the schema and include or exclude table names, or strip a prefix for the suggested names. On PostgreSQL set `DefaultSchema` to the schema you want omitted from attributes (for example `public`) and set `AssemblyName` to the generated project's assembly name.
+`result.Files` contains the generated C# source, `RegistryJson` contains the registry and `Report.Issues` lists the omissions. Generation itself writes no files. The caller reviews and saves them. `SpoCatalogReadOptions` can restrict the schema and include or exclude table names, or strip a prefix for the suggested names. On PostgreSQL set `DefaultSchema` to the schema you want omitted from attributes (for example `public`) and set `AssemblyName` to the generated project's assembly name.
 
 | Catalog shape | Generated mapping |
 | --- | --- |

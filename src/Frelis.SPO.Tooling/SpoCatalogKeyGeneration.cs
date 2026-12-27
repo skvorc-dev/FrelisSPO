@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Tooling;
 
 /// <summary>How an existing database generates a column used as a key.</summary>
-public enum CatalogKeyGeneration
+public enum SpoCatalogKeyGeneration
 {
     /// <summary>The catalog did not report key generation.</summary>
     None,

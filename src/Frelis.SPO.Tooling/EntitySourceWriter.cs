@@ -6,7 +6,7 @@ namespace Frelis.SPO.Tooling;
 
 internal static class EntitySourceWriter
 {
-    internal static string Entity(ScaffoldOptions options, EntityScaffoldPlan entity, string id, IReadOnlyDictionary<string, int> fields)
+    internal static string Entity(SpoEntityScaffoldOptions options, EntityScaffoldPlan entity, string id, IReadOnlyDictionary<string, int> fields)
     {
         var source = new StringBuilder();
         source.AppendLine("using System;");
@@ -18,7 +18,7 @@ internal static class EntitySourceWriter
 
         var schema = entity.Table.Schema == options.DefaultSchema ? "" : ", Schema = " + Literal(entity.Table.Schema);
         source.AppendLine($"[SpoEntity({Literal(id)}, Table = {Literal(entity.Table.Name)}{schema})]");
-        if (entity.Key.KeyGeneration != CatalogKeyGeneration.None)
+        if (entity.Key.KeyGeneration != SpoCatalogKeyGeneration.None)
             source.AppendLine("[SpoDatabaseKey]");
         WriteSystem(source, entity);
         foreach (var index in entity.Indexes)
@@ -111,7 +111,7 @@ internal static class EntitySourceWriter
             source.AppendLine($"[SpoLegacyColumns({string.Join(", ", legacy)})]");
     }
 
-    internal static string Module(ScaffoldOptions options, IReadOnlyList<EntityScaffoldPlan> entities)
+    internal static string Module(SpoEntityScaffoldOptions options, IReadOnlyList<EntityScaffoldPlan> entities)
     {
         var source = new StringBuilder();
         source.AppendLine("using System;");

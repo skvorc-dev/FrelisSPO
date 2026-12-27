@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -146,5 +147,33 @@ public abstract class FileSystemStoreTests(ProviderFixture fixture) : Conformanc
 
         Assert.Equal(SpoModelException.FileFoldersNest, Refused(f => f.AddFileSystem(FcStores.Main, root).AddFileSystem(FcStores.Other, Path.Combine(root, "in")).Default(FcStores.Main)));
         Assert.Equal(SpoModelException.FileFoldersNest, Refused(f => f.AddFileSystem(FcStores.Main, root).StagingFolder(root).Default(FcStores.Main)));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BulkDeleteOnFilesIsRefusedForFileSystemOnlyStore(bool useAsync)
+    {
+        var model = Model();
+        using (var space = Open(model))
+        {
+            var card = space.CreateObject<FoCard>();
+            card.Name = "card";
+            card.Attachments.Add(SpoFileBase.CreateFromStream<FoAttachment>(space, new MemoryStream([1, 2, 3]), "stored.bin"));
+            space.CommitChanges();
+        }
+        var storedPath = Assert.Single(Files());
+
+        using (var space = Open(model))
+        {
+            var error = useAsync
+                ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Query<SpoFile>().ExecuteDeleteAsync())
+                : Assert.Throws<SpoObjectSpaceException>(() => space.Query<SpoFile>().ExecuteDelete());
+            Assert.Equal(SpoObjectSpaceException.BulkRefused, error.Code);
+        }
+
+        Assert.True(File.Exists(storedPath));
+        using (var check = Open(model))
+            Assert.Equal(1, check.Query<SpoFile>().Count());
     }
 }

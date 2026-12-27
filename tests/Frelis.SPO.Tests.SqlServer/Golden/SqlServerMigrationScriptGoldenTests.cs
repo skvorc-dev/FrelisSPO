@@ -10,6 +10,17 @@ namespace Frelis.SPO.Tests.SqlServer.Golden;
 public sealed class SqlServerMigrationScriptGoldenTests
 {
     [Fact]
+    public void ADoubleClosingBracketStaysInsideASqlServerIdentifier()
+    {
+        const string operation = "SELECT [display]]$value] + $value";
+        var sql = MigrationScriptParameters.Render(operation,
+            new Dictionary<string, object?> { ["value"] = 2L }, new SqlServerDialect("app"), "SQL Server");
+
+        Assert.Equal("SELECT [display]]$value] + 2", sql);
+        Assert.Equal("SELECT [display]]$value] + @value", MigrationScriptParameters.ForServerCommand(operation, ["value"], postgreSql: false));
+    }
+
+    [Fact]
     public void TheScriptQuotesConfiguredValuesAndKeepsPlaceholderTextInCommentsAndLiterals()
     {
         var dialect = new SqlServerDialect("app");

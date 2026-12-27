@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Modules;
@@ -5,7 +6,9 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Provider.SQLite;
+using Frelis.SPO.Provider.SQLite.Migrations;
 using Frelis.SPO.Provider.SQLite.Sql;
+using Microsoft.Data.Sqlite;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
@@ -30,9 +33,9 @@ public sealed class MigrationScriptReviewTests(SqliteFixture fixture) : Conforma
         }
     }
 
-    private SpoScaffoldResult Scaffold<T>(string? previous = null, long version = 1) where T : ISpoModule, new() =>
+    private SpoMigrationScaffoldResult Scaffold<T>(string? previous = null, long version = 1) where T : ISpoModule, new() =>
         SpoMigrationScaffolder.Scaffold(new SpoModelBuilder().AddModule<T>().Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Version = version, Name = "V" + version });
+            new SpoMigrationScaffoldOptions { Version = version, Name = "V" + version });
 
     private static SpoMigrationRegistration Registration(IReadOnlyList<SpoMigrationOperation> operations, long version) =>
         new("app", version, "V" + version, new Replay(operations), null, false);
@@ -62,6 +65,16 @@ public sealed class MigrationScriptReviewTests(SqliteFixture fixture) : Conforma
     }
 
     [Fact]
+    public void TheFirstClosingBracketEndsASqliteIdentifier()
+    {
+        const string operation = "SELECT [display]] + $value";
+        var sql = MigrationScriptParameters.Render(operation,
+            new Dictionary<string, object?> { ["value"] = 2L }, SqliteDialect.Instance, "SQLite");
+
+        Assert.Equal("SELECT [display]] + 2", sql);
+    }
+
+    [Fact]
     public void AGeneratedKeyChangeIsExportedAsARebuildNotAComment()
     {
         var original = Scaffold<DkAssignedEntryModule>();
@@ -79,6 +92,49 @@ public sealed class MigrationScriptReviewTests(SqliteFixture fixture) : Conforma
         Assert.Contains("AUTOINCREMENT", (string)Db.Scalar("SELECT sql FROM sqlite_master WHERE name = 'DkEntry'")!, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("kept", Db.Scalar("SELECT \"Name\" FROM \"DkEntry\" WHERE \"Id\" = 23"));
         Assert.Equal(2L, Convert.ToInt64(Db.Scalar("SELECT MAX(\"version\") FROM \"spo_migrations\"")));
+    }
+
+    private sealed class ObserveMigration : SpoMigration
+    {
+        protected override void Up(SpoMigrationBuilder migration) => migration.Sql("SQLite", "SELECT 1");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AHistoricalRebuildKeepsForeignKeysOnDuringLaterMigrations(bool concurrent)
+    {
+        var original = Scaffold<DkAssignedEntryModule>();
+        var next = Scaffold<DkEntryModule>(WithEntityId(original.Snapshot, DkEntry.SpoMetadata.Id.Value), version: 2);
+        var first = Registration(original.Operations, 1);
+        var rebuild = Registration(next.Operations, 2);
+        using (var install = Factory<DkAssignedEntryModule>(first))
+            install.Migrate();
+        using (var upgrade = Factory<DkEntryModule>(first, rebuild))
+            upgrade.Migrate();
+
+        var third = new SpoMigrationRegistration("app", 3, "V3", new ObserveMigration(), null, false);
+        var model = new SpoModelBuilder().AddModule<DkEntryModule>().UseSchemaMode(SpoSchemaMode.Migrate)
+            .UseMigrations([first, rebuild, third]).Build(NewProvider());
+        var commands = new ConcurrentQueue<string>();
+        var connectionString = new SqliteConnectionStringBuilder(Db.ConnectionString) { ForeignKeys = true }.ToString();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runs = Enumerable.Range(0, concurrent ? 2 : 1).Select(_ => Task.Run(async () =>
+        {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => commands.Enqueue(sql.utf8_to_string()), null);
+            await start.Task;
+            SqliteMigrationRunner.Migrate(connection, model.Schema);
+            using var check = connection.CreateCommand();
+            check.CommandText = "PRAGMA foreign_keys";
+            Assert.Equal(1L, check.ExecuteScalar());
+        })).ToArray();
+        start.SetResult();
+        await Task.WhenAll(runs).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.DoesNotContain(commands, sql => sql.Contains("PRAGMA foreign_keys = OFF", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1L, Convert.ToInt64(Db.Scalar("SELECT COUNT(*) FROM spo_migrations WHERE version = 3"), System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]

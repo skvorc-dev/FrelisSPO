@@ -13,9 +13,9 @@ public sealed class RawSqlStringAnalyzerTests
 {
     private const string Usings = "using System;\nusing Frelis.SPO.Abstractions.ObjectSpace;\nusing Frelis.SPO.Abstractions.Query;\n";
 
-    private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string body, string members = "")
+    private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string body, string members = "", string declarations = "")
     {
-        var code = Usings + "public class C { public const string Fixed = \"SELECT 1\"; public static readonly string Shared = \"SELECT 2\";\n" + members +
+        var code = Usings + declarations + "\npublic class C { public const string Fixed = \"SELECT 1\"; public static readonly string Shared = \"SELECT 2\";\n" + members +
             "public void M(ISpoObjectSpace space, string param, int id) {\n" + body + "\n} }";
         var tree = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.Latest));
         var compilation = GeneratorHarness.CreateCompilation(tree)
@@ -69,6 +69,27 @@ public sealed class RawSqlStringAnalyzerTests
     [InlineData("""var table = SpoSql.Identifier("t"); space.SqlQuery<int>("SELECT * FROM " + table, new SpoSqlParameters());""")]
     public async Task ConstantsHelpersUnseenOriginsAndTheInterpolatedOverloadAreNotReported(string body) =>
         Assert.Empty(await AnalyzeAsync(body, "private static string Build() => \"SELECT 1\";"));
+
+    [Theory]
+    [InlineData("OtherQuery")]
+    [InlineData("OtherQuery.Frelis.SPO.Abstractions.Query")]
+    public async Task SQLHelperNamesInAnotherNamespaceAreNotTrusted(string foreignNamespace)
+    {
+        var declarations = $$"""
+            namespace {{foreignNamespace}}
+            {
+                public static class SpoSql { public static string Text() => "1"; }
+                public readonly struct SpoSqlIdentifier { }
+            }
+            """;
+        var body = $$"""
+            space.SqlQuery<int>("SELECT " + {{foreignNamespace}}.SpoSql.Text(), new SpoSqlParameters());
+            space.SqlQuery<int>("SELECT " + new {{foreignNamespace}}.SpoSqlIdentifier(), new SpoSqlParameters());
+            """;
+
+        var diagnostics = await AnalyzeAsync(body, declarations: declarations);
+        Assert.Equal(2, diagnostics.Length);
+    }
 
     [Fact]
     public async Task AnotherMethodWithTheSameNameIsNotChecked() =>

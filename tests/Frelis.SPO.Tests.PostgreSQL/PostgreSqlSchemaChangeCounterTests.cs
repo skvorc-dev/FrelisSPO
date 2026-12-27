@@ -38,7 +38,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     public void TheCounterOptionAloneChecksAtEveryOpen()
     {
         Db.InstallCounter();
-        var model = new SpoModelBuilder().AddModule<AccountModule>().Build(new PostgreSqlProvider(Db.DataSource, options => options.UseSchemaChangeCounter()));
+        var model = new SpoModelBuilder().AddModule<AccountModule>().Build(new PostgreSqlProvider(Db.DataSource, options => options.UseSchemaChangeCounter = true));
         OpenAndClose(model);
         OpenAndClose(model);
 
@@ -182,7 +182,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     public void ModelOpensOnTheCounterAfterOneCheck()
     {
         Db.InstallCounter();
-        var model = new SpoModelBuilder().AddModule<AccountModule>().Build(new PostgreSqlProvider(Db.DataSource, o => o.UseSchemaChangeCounter()));
+        var model = new SpoModelBuilder().AddModule<AccountModule>().Build(new PostgreSqlProvider(Db.DataSource, o => o.UseSchemaChangeCounter = true));
         for (var i = 0; i < 3; i++)
         {
             using var space = model.OpenObjectSpace();
@@ -508,7 +508,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     {
         Assert.Equal(PostgreSqlSchemaCheck.Fingerprint, new PostgreSqlProvider(Db.DataSource).SchemaCheck);
         Assert.Equal(PostgreSqlSchemaCheck.Fingerprint, new PostgreSqlProvider(Db.DataSource, _ => { }).SchemaCheck);
-        Assert.Equal(PostgreSqlSchemaCheck.Counter, new PostgreSqlProvider(Db.DataSource, o => o.UseSchemaChangeCounter()).SchemaCheck);
+        Assert.Equal(PostgreSqlSchemaCheck.Counter, new PostgreSqlProvider(Db.DataSource, o => o.UseSchemaChangeCounter = true).SchemaCheck);
         Assert.Throws<ArgumentNullException>(() => new PostgreSqlProvider(Db.DataSource, null!));
     }
 

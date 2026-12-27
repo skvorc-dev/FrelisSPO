@@ -49,17 +49,27 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
     public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) => SpoFilter.False;
 
     /// <inheritdoc />
-    public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space)
+    public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space) =>
+        FilterFor(type, operation, context, space, null);
+
+    /// <inheritdoc />
+    public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space, SpoWriteOperation? exactWrite)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(space);
         if (context.IsSystem)
             return null;
-        if (Grant(operation) is not { } grant)
+        var requested = exactWrite switch
+        {
+            SpoWriteOperation.Restore => SpoOperations.Restore,
+            SpoWriteOperation.Purge => SpoOperations.Purge,
+            _ => Grant(operation),
+        };
+        if (requested is not { } grant)
             return SpoFilter.False;
         if (IsSignInState(type))
-            return operation == SpoOperation.Delete && SecurityDataRules.IsCleanup(space, type) ? null : SpoFilter.False;
+            return grant == SpoOperations.Delete && SecurityDataRules.IsCleanup(space, type) ? null : SpoFilter.False;
         if (grant != SpoOperations.Read && IsSecurityClass(type))
             return null;
         return RowsGranted(realm, type, grant, context, space);

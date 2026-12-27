@@ -334,8 +334,8 @@ public abstract class LegacyTypeColumnTests(ProviderFixture fixture) : Conforman
     [ConformanceFact]
     public void TheScaffoldedMigrationHasTheTypeColumnAndNeverTouchesTheTypeTable()
     {
-        SpoScaffoldResult Scaffold(string? previous, long version) => SpoMigrationScaffolder.Scaffold(
-            new SpoModelBuilder().AddModule<LtModule>().Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        SpoMigrationScaffoldResult Scaffold(string? previous, long version) => SpoMigrationScaffolder.Scaffold(
+            new SpoModelBuilder().AddModule<LtModule>().Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
 
         var first = Scaffold(null, 1);
         Assert.Empty(first.Refused);

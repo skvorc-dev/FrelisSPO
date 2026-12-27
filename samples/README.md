@@ -208,6 +208,9 @@ the current directory; delete it to start again.
 dotnet run --project samples/SpoExample.Migrate
 ```
 
+For deployments with a resolved data layer, an export command can preview a single target with
+`factory.GenerateMigrationScriptAsync(dataLayer: "billing", targetKey: tenantKey, cancellationToken)` before migrating that target.
+
 First run on an empty database:
 
 ```text

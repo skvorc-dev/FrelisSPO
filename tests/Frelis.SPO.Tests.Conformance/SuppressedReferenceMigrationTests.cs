@@ -143,9 +143,9 @@ public abstract class SuppressedReferenceMigrationTests(ProviderFixture fixture)
         return company ? builder.UseCompanyMode() : builder;
     }
 
-    private SpoScaffoldResult Scaffold(bool company, SrRelease release, string? previous, long version) =>
+    private SpoMigrationScaffoldResult Scaffold(bool company, SrRelease release, string? previous, long version) =>
         SpoMigrationScaffolder.Scaffold(Builder(company, release).Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Version = version, Name = "M" + version });
+            new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
 
     // Each release is scaffolded from the one before and applied; then the database is checked and a new scaffold finds nothing.
     private void Run(bool company, params SrRelease[] releases)

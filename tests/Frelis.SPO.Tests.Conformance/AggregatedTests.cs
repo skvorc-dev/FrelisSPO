@@ -100,6 +100,8 @@ public partial class AgPart : SPOBaseObject
 
     [SpoField(2), SpoAssociation("AgPart-Line")] public partial AgLine Line { get; set; }
 
+    [SpoField(3), SpoAssociation("AgPart-RelatedLine")] public partial AgLine? RelatedLine { get; set; }
+
     protected override void OnDeleting(SpoDeletingContext delete) => AgScript.Log.Add($"deleting part {Number}");
 
     protected override void OnDeleted() => AgScript.Log.Add($"deleted part {Number}");
@@ -314,6 +316,34 @@ public abstract class AggregatedTests(ProviderFixture fixture) : ConformanceTest
             // The notes had no soft delete: they are gone for good.
             Assert.Empty(space.Query<AgNote>().ToList());
         }
+    }
+
+    [ConformanceFact]
+    public void AReferenceToAnOwnedObjectRecoversWhenItsTargetIsRestoredByTheCascade()
+    {
+        var model = Model();
+        var data = Seed(model);
+        using (var setup = Open(model))
+        {
+            setup.Query<AgPart>().Single(p => p.Number == 211).RelatedLine =
+                setup.Query<AgLine>().Single(l => l.Number == 11);
+            setup.CommitChanges();
+            setup.Delete(setup.GetObjectByKey<AgInvoice>(data.One)!);
+            setup.CommitChanges();
+        }
+
+        using var space = Open(model);
+        var invoice = space.Query<AgInvoice>().OnlyDeleted().Single(i => i.Id == data.One);
+        var line = space.Query<AgLine>().OnlyDeleted().Single(l => l.Number == 11);
+        space.Delete(line);
+        var observer = space.Query<AgPart>().Single(p => p.Number == 211);
+        Assert.Null(observer.RelatedLine);
+
+        space.Restore(invoice);
+        space.CommitChanges();
+
+        Assert.Same(line, observer.RelatedLine);
+        Assert.False(line.IsDeleted);
     }
 
     // ---- Purge ----

@@ -136,7 +136,7 @@ internal sealed class AlApplication : IDisposable
                 continue;
             }
             var result = SpoMigrationScaffolder.Scaffold(Builder(release).Define(), provider, snapshot,
-                new SpoScaffoldOptions { Version = release, Name = "Release" + release.ToString(CultureInfo.InvariantCulture) });
+                new SpoMigrationScaffoldOptions { Version = release, Name = "Release" + release.ToString(CultureInfo.InvariantCulture) });
             Assert.Empty(result.Refused);
             Assert.True(result.HasChanges);
             migrations.Add(new("app", release, "Release" + release.ToString(CultureInfo.InvariantCulture), new Replay(result.Operations), null, result.LosesData));

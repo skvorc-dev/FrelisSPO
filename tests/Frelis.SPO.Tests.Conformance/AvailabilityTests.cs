@@ -30,7 +30,7 @@ public abstract class AvailabilityTests(ProviderFixture fixture) : ConformanceTe
 
         var result = await factory.CheckAvailabilityAsync();
         var monitor = factory.Availability();
-        var state = await monitor.StartAsync();
+        var state = await monitor.StartAndWaitAsync();
 
         Assert.True(result.IsAvailable);
         Assert.Null(result.ErrorCode);
@@ -52,7 +52,7 @@ public abstract class AvailabilityTests(ProviderFixture fixture) : ConformanceTe
         factory.Availability().Changed += (_, e) => events.Enqueue(e);
 
         var result = await factory.CheckAvailabilityAsync();
-        var state = await factory.Availability().StartAsync();
+        var state = await factory.Availability().StartAndWaitAsync();
 
         Assert.False(result.IsAvailable);
         Assert.Equal(SpoModelException.AvailabilityCheckFailed, result.ErrorCode);

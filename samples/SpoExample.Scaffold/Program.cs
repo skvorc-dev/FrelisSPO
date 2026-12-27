@@ -39,11 +39,11 @@ if (args.Length == 3)
 var readSettings = new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = SqliteOpenMode.ReadOnly };
 await using var database = new SqliteConnection(readSettings.ToString());
 await database.OpenAsync();
-var catalog = await new SqliteCatalogReader().ReadAsync(database);
+var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
 
 Directory.CreateDirectory(destination);
 var registry = Path.Combine(destination, "spo-ids.json");
-var source = SpoScaffolder.Generate(catalog, new ScaffoldOptions
+var source = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
 {
     Namespace = "Scaffolded",
     AssemblyName = "SpoExample.Scaffold.Verify",

@@ -236,7 +236,7 @@ public abstract class SideBySideTests(ProviderFixture fixture) : ConformanceTest
         }
 
         var migration = SpoMigrationScaffolder.Scaffold(builder.Define(),
-            NewProvider(), snapshot.ToJsonString(), new SpoScaffoldOptions { Version = 2, Name = "LegacyAudit" });
+            NewProvider(), snapshot.ToJsonString(), new SpoMigrationScaffoldOptions { Version = 2, Name = "LegacyAudit" });
         Assert.Empty(migration.Refused);
         Assert.All(migration.Changes, static change =>
         {

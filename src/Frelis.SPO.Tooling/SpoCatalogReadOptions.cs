@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Tooling;
 
 /// <summary>Limits the database objects included in a catalog.</summary>
-public sealed class CatalogReadOptions
+public sealed class SpoCatalogReadOptions
 {
     /// <summary>An exact database schema name, or null for all supported user schemas.</summary>
     public string? Schema { get; init; }

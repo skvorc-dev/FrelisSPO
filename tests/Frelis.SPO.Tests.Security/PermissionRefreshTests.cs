@@ -144,6 +144,34 @@ public abstract class PermissionRefreshTests(ProviderFixture fixture) : Conforma
     }
 
     [ConformanceFact]
+    public async Task ACursorIsRefusedAfterTheSecurityVersionChanged()
+    {
+        using var env = Make(SecurityCase.BuiltIn, new Clock());
+        await env.Security.SeedRolesAsync(TenantA);
+        await NewRoleAsync(env, "Data.Writer");
+        var actor = await ActorAsync(env, "Test.Clerk", "Data.Writer");
+        using (var system = SystemSpace(env))
+        {
+            foreach (var name in new[] { "ann", "bob" })
+                system.CreateObject<RuleEmployee>().Name = name;
+            await system.CommitChangesAsync();
+        }
+
+        static IQueryable<RuleEmployee> ByName(ISpoObjectSpace space) => space.Query<RuleEmployee>().OrderBy(e => e.Name);
+        string cursor;
+        using (var space = Open(env, actor))
+        {
+            cursor = (await ByName(space).ToPageAfterAsync(null, 1)).NextCursor!;
+            Assert.Single((await ByName(space).ToPageAfterAsync(cursor, 1)).Items);
+        }
+
+        await GrantWriteAsync(env, "Data.Writer"); // the same rows, another security version
+        using var after = Open(env, actor);
+        var refused = await Assert.ThrowsAsync<SpoCursorException>(() => ByName(after).ToPageAfterAsync(cursor, 1));
+        Assert.Equal("SPO1284", refused.Code);
+    }
+
+    [ConformanceFact]
     public async Task ADeactivatedUsersNextFirstCallIsTheExpiredErrorAndTheObjectSpaceStaysUnopened()
     {
         using var env = Make(SecurityCase.BuiltIn, new Clock());

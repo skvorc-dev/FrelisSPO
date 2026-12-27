@@ -83,6 +83,23 @@ public partial class VsBadGroupedView : SPOBaseView<int>, ISpoView<VsBadGroupedV
          });
 }
 
+// A view over a column that can be withheld, of a type a missing value does not convert to.
+[SpoView("0199e3b0-19a4-7c00-8000-000000000040")]
+public partial class VsCodeView : SPOBaseView<int>, ISpoView<VsCodeView>
+{
+    public partial string Code { get; init; }
+
+    public static IQueryable<VsCodeView> Define(ISpoViewSource s) =>
+        s.Query<VsInvoice>().Select(i => new VsCodeView { Id = i.Id, Code = i.SecretCode });
+}
+
+public sealed class ViewSecurityCodeModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [VsCustomer.SpoMetadata, VsInvoice.SpoMetadata];
+
+    public IEnumerable<ViewMetadata> Views => [VsCodeView.SpoMetadata];
+}
+
 // View joining a company-owned target (VsCustomer) from a non-company-owned main source (VsTicket).
 [DefaultProperty(nameof(Title))]
 [SpoView("0199e3b0-19a4-7c00-8000-000000000012")]
@@ -362,6 +379,22 @@ public abstract class ViewSecurityTests(ProviderFixture fixture) : ConformanceTe
         if (trace is not null)
             builder.UseTrace(trace);
         return builder.Build(NewProvider());
+    }
+
+    [ConformanceFact]
+    public async Task ACursorPageOfAViewReadsAWithheldColumnAsTheListDoes()
+    {
+        var model = new SpoModelBuilder().AddModule<ViewSecurityCodeModule>().UseTenantMode().UseCompanyMode()
+            .UseFieldAccess(new DenyFields(nameof(VsInvoice.SecretCode))).Build(NewProvider());
+        using var s = Db.OpenObjectSpace(model, Ctx(TenantA, Co1));
+        var invoice = s.CreateObject<VsInvoice>(1);
+        (invoice.Number, invoice.Year, invoice.Amount, invoice.SecretCode) = ("INV-1", 2026, 500, "VIP");
+        s.CommitChanges();
+        var views = s.Query<VsCodeView>().OrderBy(v => v.Id);
+
+        Assert.Equal(string.Empty, Assert.Single(views.ToList()).Code);
+        Assert.Equal(string.Empty, Assert.Single(views.ToPageAfter(null, 10).Items).Code);
+        Assert.Equal(string.Empty, Assert.Single((await views.ToPageAfterAsync(null, 10)).Items).Code);
     }
 
     [ConformanceFact]

@@ -26,7 +26,8 @@ Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.SqlServerProviderOptions(
 Frelis.SPO.Provider.SqlServer.SqlServerModelExtensions
 Frelis.SPO.Provider.SqlServer.SqlServerProvider
 Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.Kind.get -> Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationKind
-Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.UseSchema(string! schema) -> Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!
+Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.Schema.get -> string!
+Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.Schema.set -> void
 Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions.OnConnectionOpened(System.Action<Microsoft.Data.SqlClient.SqlConnection!>! hook) -> Frelis.SPO.Provider.SqlServer.SqlServerProviderOptions!
 Frelis.SPO.Provider.SqlServer.SpoSqlServerActivationException.Code.get -> string!
 Frelis.SPO.Provider.SqlServer.SqlServerProvider.SqlServerProvider(string! connectionString) -> void

@@ -15,6 +15,8 @@ Frelis SPO lets you run your own `SELECT` or `WITH` statement through `ISpoObjec
 
 ## The trust boundary
 
+Raw SQL runs in a local ObjectSpace. A nested ObjectSpace can read raw SQL, while raw writes require a root ObjectSpace.
+
 Raw SQL is an explicit trust boundary: **the SQL text is yours, every value is a parameter, and every identifier goes through `SpoSql`.**
 
 - Use the interpolated overload `space.SqlQuery<T>($"...")` (`SpoSqlInterpolatedStringHandler`): every `{value}` hole becomes a typed database parameter (lists expand to one parameter per item; an empty list matches nothing). Format specifiers and alignment inside a hole throw `ArgumentException`.
@@ -75,6 +77,8 @@ Raw SQL bypasses Frelis SPO's filter pipeline:
 - **Registered query filters, named global filters, field access:** any ObjectSpace must pass `AcceptUnfiltered = true` and a non-empty `Reason` (`SPO1180` otherwise). An accepted unfiltered read emits a trace warning (`SpoTraceEvent.RawUnfiltered`) with the reason and a hash of the SQL text (never SQL text or values).
 - **`Tables`:** `SpoSqlOptions.Tables` lets you declare which entity classes the query reads for telemetry/observers; Frelis SPO does not parse the SQL to infer tables.
 
+Both raw SQL options snapshot their `Tables` list when you initialize the options. Create new options to declare a different set of tables.
+
 ## Stored formats in raw SQL
 
 Raw SQL sees the **database's stored representation**, not CLR conversions. Arithmetic or comparisons in raw SQL can produce wrong results if you assume a different stored format:
@@ -105,7 +109,7 @@ int affected = await space.ExecuteSqlAsync(
 - **Column lists:** in `UPDATE ... SET` and `INSERT INTO ... (...)`, use `SpoSql.Identifier("ColumnName")` rather than `SpoSql.Column<T>(...)` (which renders a table-qualified name that SQLite and PostgreSQL refuse in target column lists).
 - **Refusal matrix (`SPO1180`):** same rules as raw reads (tenant/company mode requires a tenant-bound system ObjectSpace + `AcceptUnfiltered` + `Reason`; query filters, global filters and field access require `AcceptUnfiltered` + `Reason`), **plus** any registered `ISpoWriteGate` requires `AcceptUnfiltered` and a `Reason` because a raw statement has no objects for the gate to inspect. Soft-deleted rows are reachable; built-in soft delete alone does not trigger a refusal.
 - **Execution semantics:** runs immediately (inside an open transaction block behind a savepoint, or in its own transaction otherwise), never in `CommitChanges` and never retried. Stamps no `Version` or `ModifiedAt`/`ModifiedBy`, runs no hooks, and refreshes no tracked objects.
-- **`Tables` and security-change notice:** `SpoSqlWriteOptions.Tables` declares the entity classes the statement writes (Frelis SPO does not parse the SQL). When `affected > 0` and any listed class is marked `[SpoSecurityRelevant]`, registered `ISpoSecurityChangeSink` instances are notified.
+- **`Tables` and security-change notice:** `SpoSqlWriteOptions.Tables` declares the entity classes the statement writes (Frelis SPO does not parse the SQL). When `affected > 0`, registered `ISpoSecurityChangeSink` instances receive each listed class marked `[SpoSecurityRelevant]` once. A transaction block sends these notices with the block outcome.
 - **Audit (`SPO1383`):** a raw write cannot write the per-row entries a commit writes. When a class named in `Tables` (or a class below it) is at audit level `Changes` or higher, the call needs `AcceptUnaudited = true` and a `Reason`, and then writes **one `RawWrite` audit entry** in the statement's own transaction (in the open block, behind the same savepoint): the tables, the rows affected, a hash of the statement text (holes as `?`) and the reason, never a value or a key. The change and the entry stand or fall together. Without `AcceptUnaudited`, without a `Reason`, or with no `Tables` on a model that has any such class (the statement could change any table), the call is refused before any SQL. Even with acceptance, `GetStateAt` reports every field of a class whose table a later `RawWrite` named as unknown (`"raw-write"`), and `Revert` across one is refused (`SPO1389`), forced or not. `AuditReason` and the correlation id of the ObjectSpace are not used: the entry takes the `Reason` of the options. Prefer `CommitChanges` or a bulk call for audited rows.
   ```csharp
   space.ExecuteSql($"UPDATE {SpoSql.Table<Stock>()} SET {SpoSql.Identifier("Reserved")} = {0}",

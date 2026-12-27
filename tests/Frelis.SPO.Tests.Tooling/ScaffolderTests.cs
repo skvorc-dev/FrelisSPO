@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Generators;
@@ -34,7 +35,7 @@ public sealed class ScaffolderTests
         await using var database = new SqliteConnection(connectionString);
         await database.OpenAsync();
         await ExecuteAsync(database, Fixture("scaffold.sqlite.sql"));
-        var catalog = await new SqliteCatalogReader().ReadAsync(database);
+        var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
 
         var result = SpoScaffolder.Generate(catalog, Options(Registry));
         Assert.Empty(result.Report.Issues);
@@ -73,7 +74,7 @@ public sealed class ScaffolderTests
         try
         {
             await ExecuteAsync(database, Fixture("scaffold.postgresql.sql").Replace("{{schema}}", schema, StringComparison.Ordinal));
-            var catalog = await new PostgreSqlCatalogReader().ReadAsync(database, new CatalogReadOptions { Schema = schema });
+            var catalog = await new SpoPostgreSqlCatalogReader().ReadAsync(database, new SpoCatalogReadOptions { Schema = schema });
             var result = SpoScaffolder.Generate(catalog, Options(Registry, defaultSchema: schema));
             Assert.Empty(result.Report.Issues);
             Verify("scaffold.postgresql.cs.txt", result);
@@ -123,7 +124,7 @@ public sealed class ScaffolderTests
                 FOREIGN KEY (a,b) REFERENCES composite(a,b)
             );
             """);
-        var catalog = await new SqliteCatalogReader().ReadAsync(database);
+        var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
         var strict = SpoScaffolder.Generate(catalog);
         Assert.Single(strict.Files);
         Assert.Contains(strict.Report.Issues, issue => issue.Table == "bad-table" && issue.Reason.Contains("identifier", StringComparison.Ordinal));
@@ -133,9 +134,9 @@ public sealed class ScaffolderTests
         Assert.Contains(strict.Report.Issues, issue => issue.Column == "location" && issue.Reason.Contains("POINT", StringComparison.Ordinal));
         Assert.Contains(strict.Report.Issues, issue => issue.Column == "a" && issue.Reason.Contains("composite foreign key", StringComparison.Ordinal));
 
-        var omit = SpoScaffolder.Generate(catalog, new ScaffoldOptions
+        var omit = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
         {
-            AssemblyName = "ScaffoldedFixture", UnmappedColumns = ScaffoldUnmappedColumnBehavior.OmitColumn,
+            AssemblyName = "ScaffoldedFixture", UnmappedColumns = SpoScaffoldUnmappedColumnBehavior.OmitColumn,
         });
         Assert.Equal(2, omit.Files.Count);
         Assert.Contains("public string? Class", omit.Files["Valid.cs"], StringComparison.Ordinal);
@@ -143,6 +144,50 @@ public sealed class ScaffolderTests
         Assert.Contains("// not mapped: location.", omit.Files["Valid.cs"], StringComparison.Ordinal);
         Assert.Contains("// not mapped: a.", omit.Files["Valid.cs"], StringComparison.Ordinal);
         _ = Compile(omit);
+    }
+
+    [Fact]
+    public void APrimaryKeyMappedAsASystemColumnReportsTheConflictingColumn()
+    {
+        var table = new SpoCatalogTable("main", "record", "record",
+            [Column("CreatedAt", SpoStorageType.Int64), Column("ModifiedAt", SpoStorageType.Int64),
+             Column("CreatedBy", SpoStorageType.String), Column("ModifiedBy", SpoStorageType.String)],
+            ["CreatedAt"], [], []);
+        var error = Assert.Throws<SpoModelException>(() => SpoScaffolder.Generate(new SpoCatalogModel([table], []), Options(null)));
+        Assert.Equal(SpoModelException.ScaffoldRefused, error.Code);
+        Assert.Contains("CreatedAt", error.Message, StringComparison.Ordinal);
+        Assert.Contains("primary key", error.Message, StringComparison.Ordinal);
+
+        static SpoCatalogColumn Column(string name, SpoStorageType storageType) =>
+            new(name, "column", storageType, false, null, null, null, null, SpoCatalogKeyGeneration.None, false);
+    }
+
+    [Fact]
+    public void DuplicateSystemMappingsReportBothProperties()
+    {
+        var options = new SpoEntityScaffoldOptions { SystemColumns = new SpoScaffoldSystemColumns { ModifiedAt = "CreatedAt" } };
+        var error = Assert.Throws<SpoModelException>(() => SpoScaffolder.Generate(new SpoCatalogModel([], []), options));
+        Assert.Equal(SpoModelException.ScaffoldRefused, error.Code);
+        Assert.Contains("CreatedAt", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ModifiedAt", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DuplicateActiveRegistryFieldsReportTheirOwnerAndName()
+    {
+        var catalog = CollisionCatalog(("main", "item_log"));
+        var initial = SpoScaffolder.Generate(catalog, Options(null));
+        var registry = JsonNode.Parse(initial.RegistryJson)!.AsObject();
+        var records = registry["records"]!.AsArray();
+        var existing = Assert.Single(records, item => item!["kind"]!.GetValue<string>() == "field")!;
+        var duplicate = existing.DeepClone();
+        duplicate["number"] = existing["number"]!.GetValue<int>() + 1;
+        records.Add(duplicate);
+
+        var error = Assert.Throws<SpoModelException>(() => SpoScaffolder.Generate(catalog, Options(registry.ToJsonString())));
+        Assert.Equal(SpoModelException.ScaffoldRefused, error.Code);
+        Assert.Contains("Scaffolded.ItemLog", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Payload", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -163,11 +208,11 @@ public sealed class ScaffolderTests
                 memo TEXT
             );
             """);
-        var catalog = await new SqliteCatalogReader().ReadAsync(database);
-        var result = SpoScaffolder.Generate(catalog, new ScaffoldOptions
+        var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
+        var result = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
         {
             AssemblyName = "ScaffoldedFixture",
-            SystemColumns = new ScaffoldSystemColumns
+            SystemColumns = new SpoScaffoldSystemColumns
             {
                 CreatedAt = "created_time", ModifiedAt = "changed_time", CreatedBy = "added_by", ModifiedBy = "changed_by",
                 LegacyDeleteMarker = "gc_marker", LegacyLockCounter = "lock_counter",
@@ -254,10 +299,10 @@ public sealed class ScaffolderTests
         Assert.Contains("cannot tell which table owns", error.Message, StringComparison.Ordinal);
     }
 
-    private static CatalogModel CollisionCatalog(params (string Schema, string Name)[] names) => new(
-        [.. names.Select(name => new CatalogTable(name.Schema, name.Name, name.Name,
-            [new CatalogColumn("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, CatalogKeyGeneration.None, false),
-             new CatalogColumn("payload", "text", SpoStorageType.String, false, null, null, null, null, CatalogKeyGeneration.None, false)],
+    private static SpoCatalogModel CollisionCatalog(params (string Schema, string Name)[] names) => new(
+        [.. names.Select(name => new SpoCatalogTable(name.Schema, name.Name, name.Name,
+            [new SpoCatalogColumn("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, SpoCatalogKeyGeneration.None, false),
+             new SpoCatalogColumn("payload", "text", SpoStorageType.String, false, null, null, null, null, SpoCatalogKeyGeneration.None, false)],
             ["id"], [], []))], []);
 
     private static string LegacyRegistry(string text)
@@ -295,15 +340,15 @@ public sealed class ScaffolderTests
     [Fact]
     public void ARuntimeTypeNameAsATableNameDoesNotShadowTheGeneratedTypes()
     {
-        CatalogColumn Key() => new("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, CatalogKeyGeneration.None, false);
-        CatalogColumn Stamp() => new("stamp", "timestamp", SpoStorageType.DateTime, false, null, null, null, null, CatalogKeyGeneration.None, false);
-        var catalog = new CatalogModel([
-            new CatalogTable("main", "Guid", "Guid", [Key(), Stamp()], ["id"], [], []),
-            new CatalogTable("main", "DateTime", "DateTime", [Key(), Stamp()], ["id"], [], []),
-            new CatalogTable("main", "SpoEntity", "SpoEntity", [Key()], ["id"], [], []),
+        SpoCatalogColumn Key() => new("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, SpoCatalogKeyGeneration.None, false);
+        SpoCatalogColumn Stamp() => new("stamp", "timestamp", SpoStorageType.DateTime, false, null, null, null, null, SpoCatalogKeyGeneration.None, false);
+        var catalog = new SpoCatalogModel([
+            new SpoCatalogTable("main", "Guid", "Guid", [Key(), Stamp()], ["id"], [], []),
+            new SpoCatalogTable("main", "DateTime", "DateTime", [Key(), Stamp()], ["id"], [], []),
+            new SpoCatalogTable("main", "SpoEntity", "SpoEntity", [Key()], ["id"], [], []),
         ], []);
 
-        var result = SpoScaffolder.Generate(catalog, new ScaffoldOptions { AssemblyName = "ScaffoldedFixture" });
+        var result = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions { AssemblyName = "ScaffoldedFixture" });
 
         Assert.Contains("SPOLiteObject<global::System.Guid>", result.Files["Guid.cs"], StringComparison.Ordinal);
         Assert.Contains("public global::System.DateTime Stamp", result.Files["DateTime.cs"], StringComparison.Ordinal);
@@ -315,7 +360,7 @@ public sealed class ScaffolderTests
     [InlineData("Configure")]
     public void AModuleNameThatCollidesWithAGeneratedMemberIsRefused(string moduleName)
     {
-        Assert.Throws<ArgumentException>(() => SpoScaffolder.Generate(new CatalogModel([], []), new ScaffoldOptions { ModuleName = moduleName }));
+        Assert.Throws<ArgumentException>(() => SpoScaffolder.Generate(new SpoCatalogModel([], []), new SpoEntityScaffoldOptions { ModuleName = moduleName }));
     }
 
     [Fact]
@@ -326,7 +371,7 @@ public sealed class ScaffolderTests
             """);
         await using (database)
         {
-            var catalog = await new SqliteCatalogReader().ReadAsync(database);
+            var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
             var result = SpoScaffolder.Generate(catalog, Options(null));
 
             var file = result.Files["AuditNote.cs"];
@@ -346,7 +391,7 @@ public sealed class ScaffolderTests
             """);
         await using (database)
         {
-            var result = SpoScaffolder.Generate(await new SqliteCatalogReader().ReadAsync(database), Options(null));
+            var result = SpoScaffolder.Generate(await new SpoSqliteCatalogReader().ReadAsync(database), Options(null));
 
             var file = result.Files["AuditNote.cs"];
             Assert.Contains("SPOLiteObject<long>", file, StringComparison.Ordinal);
@@ -372,7 +417,7 @@ public sealed class ScaffolderTests
             """);
         await using (database)
         {
-            var result = SpoScaffolder.Generate(await new SqliteCatalogReader().ReadAsync(database), Options(null));
+            var result = SpoScaffolder.Generate(await new SpoSqliteCatalogReader().ReadAsync(database), Options(null));
             var source = result.Files["AuditNote.cs"];
             if (matches)
             {
@@ -396,14 +441,14 @@ public sealed class ScaffolderTests
             """);
         await using (database)
         {
-            var table = Assert.Single((await new SqliteCatalogReader().ReadAsync(database)).Tables);
+            var table = Assert.Single((await new SpoSqliteCatalogReader().ReadAsync(database)).Tables);
             // A case-sensitive catalog (such as PostgreSQL) can contain both quoted column names.
-            var distinctFlag = new CatalogColumn("isDeleted", "boolean", SpoStorageType.Boolean, false,
-                null, null, null, null, CatalogKeyGeneration.None, false);
-            var caseSensitive = new CatalogTable("scaffold_fixture", table.Name, table.UnprefixedName,
+            var distinctFlag = new SpoCatalogColumn("isDeleted", "boolean", SpoStorageType.Boolean, false,
+                null, null, null, null, SpoCatalogKeyGeneration.None, false);
+            var caseSensitive = new SpoCatalogTable("scaffold_fixture", table.Name, table.UnprefixedName,
                 [.. table.Columns, distinctFlag], table.PrimaryKey, table.ForeignKeys,
-                [new CatalogIndex("ux_audit_note_title", true, [new CatalogIndexColumn("title", false, false)], "\"isDeleted\" = false")]);
-            var result = SpoScaffolder.Generate(new CatalogModel([caseSensitive], []), Options(null, defaultSchema: "scaffold_fixture"));
+                [new SpoCatalogIndex("ux_audit_note_title", true, [new SpoCatalogIndexColumn("title", false, false)], "\"isDeleted\" = false")]);
+            var result = SpoScaffolder.Generate(new SpoCatalogModel([caseSensitive], []), Options(null, defaultSchema: "scaffold_fixture"));
 
             var source = result.Files["AuditNote.cs"];
             Assert.Contains("SpoColumn(\"isDeleted\")", source, StringComparison.Ordinal);
@@ -412,7 +457,7 @@ public sealed class ScaffolderTests
         }
     }
 
-    private static ScaffoldOptions Options(string? registry, string? defaultSchema = "main") => new()
+    private static SpoEntityScaffoldOptions Options(string? registry, string? defaultSchema = "main") => new()
     {
         AssemblyName = "ScaffoldedFixture",
         ExistingRegistryJson = registry,
@@ -420,7 +465,7 @@ public sealed class ScaffolderTests
         IncludeInverseCollections = true,
     };
 
-    private static SpoModelBuilder Compile(ScaffoldResult result)
+    private static SpoModelBuilder Compile(SpoEntityScaffoldResult result)
     {
         var parse = new CSharpParseOptions(LanguageVersion.Latest);
         var trees = result.Files.Select(file => CSharpSyntaxTree.ParseText(file.Value, parse, file.Key));
@@ -441,27 +486,27 @@ public sealed class ScaffolderTests
         return Assert.IsType<SpoModelBuilder>(configure?.Invoke(null, [new SpoModelBuilder()]));
     }
 
-    private static CatalogModel PostgreSqlFixtureShape()
+    private static SpoCatalogModel PostgreSqlFixtureShape()
     {
         const string schema = "scaffold_fixture";
-        CatalogColumn Key() => new("id", "bigint", SpoStorageType.Int64, false, null, null, null, null, CatalogKeyGeneration.Identity, false);
-        CatalogColumn Column(string name, string native, SpoStorageType type, int? length = null, int? precision = null, int? scale = null) =>
-            new(name, native, type, false, length, precision, scale, null, CatalogKeyGeneration.None, false);
+        SpoCatalogColumn Key() => new("id", "bigint", SpoStorageType.Int64, false, null, null, null, null, SpoCatalogKeyGeneration.Identity, false);
+        SpoCatalogColumn Column(string name, string native, SpoStorageType type, int? length = null, int? precision = null, int? scale = null) =>
+            new(name, native, type, false, length, precision, scale, null, SpoCatalogKeyGeneration.None, false);
 
-        return new CatalogModel([
-            new CatalogTable(schema, "class", "class", [Key(), Column("display_name", "character varying(60)", SpoStorageType.String, length: 60)],
-                ["id"], [], [new CatalogIndex("ux_class_name", true, [new CatalogIndexColumn("display_name", false, false)], null)]),
-            new CatalogTable(schema, "sale_order", "sale_order", [
+        return new SpoCatalogModel([
+            new SpoCatalogTable(schema, "class", "class", [Key(), Column("display_name", "character varying(60)", SpoStorageType.String, length: 60)],
+                ["id"], [], [new SpoCatalogIndex("ux_class_name", true, [new SpoCatalogIndexColumn("display_name", false, false)], null)]),
+            new SpoCatalogTable(schema, "sale_order", "sale_order", [
                 Key(), Column("customer_id", "bigint", SpoStorageType.Int64), Column("item_count", "bigint", SpoStorageType.Int64),
                 Column("gross_value", "numeric(8,2)", SpoStorageType.Decimal, precision: 8, scale: 2),
-            ], ["id"], [new CatalogForeignKey(null, ["customer_id"], schema, "class", ["id"], "NO ACTION", "NO ACTION")],
-                [new CatalogIndex("ix_sale_order_customer", false, [new CatalogIndexColumn("customer_id", false, false)], null)]),
+            ], ["id"], [new SpoCatalogForeignKey(null, ["customer_id"], schema, "class", ["id"], "NO ACTION", "NO ACTION")],
+                [new SpoCatalogIndex("ix_sale_order_customer", false, [new SpoCatalogIndexColumn("customer_id", false, false)], null)]),
         ], []);
     }
 
     private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
 
-    private static void Verify(string name, ScaffoldResult result, [CallerFilePath] string source = "")
+    private static void Verify(string name, SpoEntityScaffoldResult result, [CallerFilePath] string source = "")
     {
         var text = string.Join("\n", result.Files.Select(file => $"// {file.Key}\n{file.Value}"));
         if (Environment.GetEnvironmentVariable("SPO_UPDATE_GOLDEN") == "1")

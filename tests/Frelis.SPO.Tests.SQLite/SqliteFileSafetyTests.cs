@@ -67,7 +67,11 @@ public sealed class SqliteFileSafetyTests : IDisposable
     [Fact]
     public void NormalSynchronousAndAShorterBusyTimeoutAreOptions()
     {
-        var provider = new SqliteProvider(o => o.SynchronousMode(SqliteSynchronousMode.Normal).BusyTimeout(TimeSpan.FromMilliseconds(250)));
+        var provider = new SqliteProvider(o =>
+        {
+            o.SynchronousMode = SqliteSynchronousMode.Normal;
+            o.BusyTimeout = TimeSpan.FromMilliseconds(250);
+        });
         using var connection = provider.Open(_db.ConnectionString);
         Assert.Equal(1L, Pragma(connection, "PRAGMA synchronous")); // NORMAL
         Assert.Equal(250L, Pragma(connection, "PRAGMA busy_timeout"));
@@ -77,8 +81,8 @@ public sealed class SqliteFileSafetyTests : IDisposable
     [Fact]
     public void ABadBusyTimeoutOrModeIsRefused()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SqliteProviderOptions().BusyTimeout(TimeSpan.FromMilliseconds(-1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SqliteProviderOptions().SynchronousMode((SqliteSynchronousMode)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SqliteProviderOptions().BusyTimeout = TimeSpan.FromMilliseconds(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SqliteProviderOptions().SynchronousMode = (SqliteSynchronousMode)9);
     }
 
     [Fact]

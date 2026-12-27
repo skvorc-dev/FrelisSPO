@@ -66,6 +66,32 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
             Task.FromResult(set.Contains(permission));
     }
 
+    private sealed class SplitAuditAccess : ISpoAuditAccess, ISpoSynchronousAuditAccess
+    {
+        public bool IsAllowed(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken) =>
+            permission == SpoAuditPermission.Read;
+
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+    }
+
+    [ConformanceFact]
+    public async Task SynchronousAuditAccessUsesItsSynchronousDecision()
+    {
+        var definition = new SpoModelBuilder()
+            .AddModule<AuditReaderTestModule>()
+            .UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals())
+            .Define();
+        var model = definition.Bind(NewProvider(), definition.Options with { AuditAccess = new SplitAuditAccess(), TenantKeyProvider = new FixedRoot(new byte[32]) });
+        var context = SpoExecutionContext.Create(b => b.UserId = "auditor");
+
+        await AuditReader.EnsurePermissionAsync(false, model, context, false, SpoAuditPermission.Read, "Read", default);
+        var denied = await Assert.ThrowsAsync<SpoObjectSpaceException>(() =>
+            AuditReader.EnsurePermissionAsync(true, model, context, false, SpoAuditPermission.Read, "Read", default).AsTask());
+        Assert.Equal(SpoObjectSpaceException.AuditAccessDenied, denied.Code);
+        Assert.False(await AuditReader.HasPermissionAsync(false, model, context, false, SpoAuditPermission.Impersonate, default));
+    }
+
     private sealed class DenyRestrictedFieldAccess : ISpoFieldAccess
     {
         public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
@@ -171,7 +197,7 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         {
             var doc = sys.CreateObject<AuditReadDoc>();
             doc.Title = "hidden";
-            sys.Audit.Write("note.free");
+            sys.Audit.Stage("note.free");
             await sys.CommitChangesAsync();
         }
 
@@ -414,5 +440,141 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         // Log still verifies cleanly after purge!
         var report = await sys.Audit.VerifyAsync();
         Assert.True(report.IsValid, string.Join("; ", report.Findings.Select(f => $"{f.Kind}:{f.Detail}")));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AllTenantsSystemSpaceRefusesSingleTenantAuditCallsAndKeepsChainOperations(bool useAsync)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
+        var root = new byte[32];
+        for (var i = 0; i < root.Length; i++) root[i] = (byte)(i + 17);
+        var definition = new SpoModelBuilder()
+            .UseTimeProvider(clock)
+            .AddModule<AuditReaderTestModule>()
+            .UseTenantMode()
+            .UseAudit(SpoAuditLevel.Reads, a => a.SealLag(TimeSpan.FromSeconds(30)))
+            .Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(root));
+            }));
+
+        var tenantA = Guid.CreateVersion7();
+        AuditReadDoc detachedDoc;
+        Guid docId;
+        IReadOnlyList<SpoAuditEntry> tenantEntries;
+        using (var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(b => { b.UserId = "u1"; b.TenantId = tenantA; }) }))
+        {
+            var doc = space.CreateObject<AuditReadDoc>();
+            doc.Title = "T1";
+            doc.Secret = "s1";
+            doc.Card = "1111222233334444";
+            doc.Restricted = "r1";
+            await space.CommitChangesAsync();
+            docId = doc.Id;
+            detachedDoc = doc;
+        }
+        using (var tenantSys = factory.CreateSystemObjectSpace("inspect", SpoTenantScope.ForTenant(tenantA)))
+            tenantEntries = await tenantSys.Audit.Query().ByEntity<AuditReadDoc>().ToListAsync();
+
+        using var allSys = factory.CreateSystemObjectSpace("model-chain", SpoTenantScope.AllTenants);
+
+        // Tenant-independent model chain operations must keep working on AllTenants.
+        var queried = useAsync ? await allSys.Audit.Query().ToListAsync() : allSys.Audit.Query().ToList();
+        var counted = useAsync ? await allSys.Audit.Query().CountAsync() : allSys.Audit.Query().Count();
+        Assert.Equal(queried.Count, counted);
+        var sealedResult = useAsync ? await allSys.Audit.SealAsync(ignoreLag: true) : allSys.Audit.Seal(ignoreLag: true);
+        Assert.NotNull(sealedResult);
+        var verify = useAsync ? await allSys.Audit.VerifyAsync() : allSys.Audit.Verify();
+        Assert.True(verify.IsValid);
+        var purged = useAsync ? await allSys.Audit.PurgeAsync(clock.GetUtcNow().UtcDateTime.AddYears(-1)) : allSys.Audit.Purge(clock.GetUtcNow().UtcDateTime.AddYears(-1));
+        Assert.Equal(0L, purged.EntriesRemoved);
+
+        // Single-tenant operations must be refused with AllTenantsReadOnly (SPO1181).
+        static void AssertAllTenantsRefused(SpoObjectSpaceException ex) =>
+            Assert.Equal(SpoObjectSpaceException.AllTenantsReadOnly, ex.Code);
+
+        AssertAllTenantsRefused(useAsync
+            ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => allSys.Audit.ForObjectAsync(detachedDoc))
+            : Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.ForObject(detachedDoc)));
+        AssertAllTenantsRefused(useAsync
+            ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => allSys.Audit.ReadsOfAsync<AuditReadDoc>(new SpoKeyValue(docId)))
+            : Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.ReadsOf<AuditReadDoc>(new SpoKeyValue(docId))));
+        AssertAllTenantsRefused(useAsync
+            ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => allSys.Audit.DecryptAsync(tenantEntries))
+            : Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.Decrypt(tenantEntries)));
+        AssertAllTenantsRefused(useAsync
+            ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => allSys.Audit.GetStateAtAsync(detachedDoc, clock.GetUtcNow().UtcDateTime))
+            : Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.GetStateAt(detachedDoc, clock.GetUtcNow().UtcDateTime)));
+        AssertAllTenantsRefused(useAsync
+            ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => allSys.Audit.RevertAsync(detachedDoc, Guid.CreateVersion7()))
+            : Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.Revert(detachedDoc, Guid.CreateVersion7())));
+        AssertAllTenantsRefused(Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.Stage("custom.op", "note")));
+        AssertAllTenantsRefused(useAsync
+            ? await Assert.ThrowsAsync<SpoObjectSpaceException>(() => allSys.Audit.WriteNowAsync("custom.op", "note"))
+            : Assert.Throws<SpoObjectSpaceException>(() => allSys.Audit.WriteNow("custom.op", "note")));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReadsOfReturnsOverTwoThousandReadEntriesInDescendingOrder(bool useAsync)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
+        var provider = Db.CreateProvider();
+        var definition = new SpoModelBuilder()
+            .UseTimeProvider(clock)
+            .AddModule<AuditReadsModule>()
+            .UseAudit(SpoAuditLevel.Reads, a => a.NoSeals())
+            .Define();
+        var model = definition.Bind(provider);
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            o => o.AllowSystemObjectSpace = true));
+        await factory.ActivateAsync();
+
+        var patientKey = Guid.CreateVersion7();
+        var keyText = patientKey.ToString("D");
+        const int totalEntries = 2200;
+        var baseUtc = new DateTime(2026, 7, 2, 10, 0, 0, DateTimeKind.Utc);
+        var batch = new List<ReadAuditRecord>(totalEntries);
+        for (var i = 0; i < totalEntries; i++)
+        {
+            batch.Add(new ReadAuditRecord(
+                Id: Guid.CreateVersion7(),
+                TenantId: Guid.Empty,
+                CompanyId: null,
+                OccurredAtUtc: baseUtc.AddMilliseconds(i),
+                ActorId: null,
+                Actor: "bulk-reader",
+                EntityId: AuditPatient.SpoMetadata.Id.Value,
+                EntityName: AuditPatient.SpoMetadata.ClrName,
+                FilterText: "query",
+                RowCount: 1,
+                Truncated: false,
+                Keys: [keyText],
+                CorrelationId: null,
+                ClientInfo: null));
+        }
+
+        using (var conn = Db.OpenConnection(provider))
+            ReadAuditRecorder.WriteBatchSync(model, conn, batch);
+
+        using var sys = factory.CreateSystemObjectSpace("reads-many");
+        var reads = useAsync
+            ? await sys.Audit.ReadsOfAsync<AuditPatient>(new SpoKeyValue(patientKey))
+            : sys.Audit.ReadsOf<AuditPatient>(new SpoKeyValue(patientKey));
+
+        Assert.Equal(totalEntries, reads.Count);
+        Assert.Equal(baseUtc.AddMilliseconds(totalEntries - 1), reads[0].OccurredAtUtc);
+        Assert.Equal(baseUtc, reads[^1].OccurredAtUtc);
+        for (var i = 1; i < reads.Count; i++)
+            Assert.True(reads[i - 1].OccurredAtUtc >= reads[i].OccurredAtUtc);
     }
 }

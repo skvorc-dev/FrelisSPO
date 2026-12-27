@@ -65,9 +65,8 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
     /// <inheritdoc />
     /// <remarks>
     /// Rights, credentials and user access change through objects even for system ObjectSpaces. Security classes cannot be changed in bulk by a non-system ObjectSpace. For ordinary classes,
-    /// <see cref="SecurityQueryFilter"/> and <see cref="SecurityFieldAccess"/> enforce the per-company write and delete grants and the
-    /// protected-field grants in SQL on the bulk statement. The query filter knows no purge, so a purge gets the rows of the purge grant here,
-    /// as an extra filter, and is refused when no active company grants it.
+    /// <see cref="SecurityQueryFilter"/> and <see cref="SecurityFieldAccess"/> enforce the per-company write, delete and purge grants
+    /// and the protected-field grants in SQL on the bulk statement. The gate refuses a class on which no active company grants the operation.
     /// </remarks>
     public SpoBulkGateResult CheckBulk(SpoBulkChange change, ISpoExecutionContext context, ISpoObjectSpace space)
     {
@@ -78,12 +77,12 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
             return SkipsSecurityHooks(change) ? SpoBulkGateResult.Deny(DenialExplanation.HookBypassed) : SpoBulkGateResult.Allow;
         if (SecurityQueryFilter.IsSecurityClass(change.Type))
             return SpoBulkGateResult.Deny(DenialExplanation.HookBypassed);
-        if (change.Operation != SpoWriteOperation.Purge)
-            return SpoBulkGateResult.Allow;
-        var rows = SecurityQueryFilter.RowsGranted(realm, change.Type, SpoOperations.Purge, context, space);
-        if (rows is null)
-            return SpoBulkGateResult.Allow;
-        return SpoFilter.False.Equals(rows) ? SpoBulkGateResult.Deny(DenialExplanation.TypeNotGranted) : SpoBulkGateResult.AllowWith(rows);
+        if (MapOperation(change.Operation) is not { } grant)
+            return SpoBulkGateResult.Deny(DenialExplanation.TypeNotGranted);
+        var rows = SecurityQueryFilter.RowsGranted(realm, change.Type, grant, context, space);
+        if (SpoFilter.False.Equals(rows))
+            return SpoBulkGateResult.Deny(DenialExplanation.TypeNotGranted);
+        return SpoBulkGateResult.Allow;
     }
 
     private static SpoGateResult CheckAccountLockWrite(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, SpoUser user)

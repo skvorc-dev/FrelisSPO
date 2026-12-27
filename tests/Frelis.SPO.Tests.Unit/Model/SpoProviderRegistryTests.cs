@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Model;
@@ -8,6 +9,16 @@ namespace Frelis.SPO.Tests.Unit.Model;
 /// <summary>Choosing a provider by key or factory, and the settings that carry the connection string (card P1.F9.2).</summary>
 public sealed class SpoProviderRegistryTests
 {
+    [Theory]
+    [InlineData(nameof(SpoProviderRegistry.Register))]
+    [InlineData(nameof(SpoProviderRegistry.Keys))]
+    public void RegistryMembersArePublicInfrastructureHiddenFromCompletion(string memberName)
+    {
+        var member = Assert.Single(typeof(SpoProviderRegistry).GetMember(memberName));
+        var marker = Assert.Single(member.GetCustomAttributes(typeof(EditorBrowsableAttribute), inherit: false));
+        Assert.Equal(EditorBrowsableState.Never, Assert.IsType<EditorBrowsableAttribute>(marker).State);
+    }
+
     // The registry is process-wide: every test uses keys of its own so tests never meet.
     private static string NewKey(string name) => name + "-" + Guid.CreateVersion7().ToString("N");
 

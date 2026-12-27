@@ -47,5 +47,5 @@ public sealed class SpoMiddleTierClientOptions
     /// How the client watches the server's availability (D-185, card P1.F26.44): the check interval, the retry delays, the check timeout and the clock. Default: every
     /// 120 seconds, retries after 10, 20 and 30 seconds. The monitor is <c>ISpoObjectSpaceFactory.Availability()</c>; it starts only when the application starts it.
     /// </summary>
-    public Frelis.SPO.Abstractions.Availability.SpoAvailabilityOptions Availability { get; set; } = new();
+    public Frelis.SPO.Abstractions.Availability.SpoAvailabilityOptions Availability { get; } = new();
 }

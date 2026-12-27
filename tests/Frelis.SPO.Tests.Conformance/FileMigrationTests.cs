@@ -51,15 +51,15 @@ public abstract class FileMigrationTests(ProviderFixture fixture) : ConformanceT
     private static SpoModelBuilder Plain(bool softDelete = true) =>
         new SpoModelBuilder().UseFileStorage<FsStores>(f => f.SoftDelete<SpoFile>(softDelete));
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string stream, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string stream, string? previous, long version)
     {
         var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Stream = stream, Version = version, Name = "M" + version });
+            new SpoMigrationScaffoldOptions { Stream = stream, Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
 
-    private static SpoMigrationRegistration Registration(string stream, SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(string stream, SpoMigrationScaffoldResult result, long version) =>
         new(stream, version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrating(SpoModelBuilder builder, params SpoMigrationRegistration[] migrations) =>
@@ -77,7 +77,7 @@ public abstract class FileMigrationTests(ProviderFixture fixture) : ConformanceT
     }
 
     // The application's release that adds a file class with a column of its own: its migration adds the column to the file table.
-    private (SpoScaffoldResult Files, SpoScaffoldResult App) Documents()
+    private (SpoMigrationScaffoldResult Files, SpoMigrationScaffoldResult App) Documents()
     {
         var files = Scaffold(Plain(), FilesStream, null, 1);
         return (files, Scaffold(Plain().AddModule<FsModule>(), "app", files.Snapshot, 1));

@@ -83,14 +83,14 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
     private ISpoObjectSpace Open(SpoModel model, Guid? tenant = null, Guid? company = null) =>
         model.Definition!.Options.ContextAdmission is null ? Db.OpenObjectSpace(model) : Db.OpenObjectSpace(model, TestContexts.Seal(model, tenant, company));
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
     {
-        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrating(SpoModelBuilder builder, params SpoMigrationRegistration[] migrations) =>
@@ -366,7 +366,7 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         }
 
         var update = SpoMigrationScaffolder.Scaffold(Upgraded(SecurityCase.BuiltIn).Define(), NewProvider(), snapshot,
-            new SpoScaffoldOptions { Stream = stream, Version = stream == "app" ? 2 : 1, Name = "SecurityUpgrade" });
+            new SpoMigrationScaffoldOptions { Stream = stream, Version = stream == "app" ? 2 : 1, Name = "SecurityUpgrade" });
         Assert.Empty(update.Refused);
         Assert.False(update.LosesData);
         var upgrade = new SpoMigrationRegistration(stream, stream == "app" ? 2 : 1, "SecurityUpgrade", new Replay(update.Operations), null, false);

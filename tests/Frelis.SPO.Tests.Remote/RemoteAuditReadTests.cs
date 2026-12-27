@@ -119,6 +119,29 @@ public abstract class RemoteAuditReadTests(ProviderFixture fixture) : Conformanc
         return [.. Snapshot().Where(pair => !before.ContainsKey(pair.Key)).Select(pair => pair.Value).OrderBy(row => row.Filter, StringComparer.Ordinal)];
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemoteProjectionAuditsOnlyTheCompaniesOfItsSourceRows(bool useAsync)
+    {
+        var model = Seed();
+        var context = SpoExecutionContext.Create(b =>
+        {
+            b.TenantId = Tenant;
+            b.CurrentCompanyId = Company;
+            b.ActiveCompanyIds.Add(Company);
+            b.ActiveCompanyIds.Add(OtherCompany);
+            b.UserId = User;
+        });
+        using var space = Db.OpenObjectSpace(model, context);
+        var before = Snapshot();
+        var codes = space.Query<CmInvoice>().Where(i => i.Id >= 10).OrderBy(i => i.Id).Select(i => i.Id);
+        Assert.Equal([10, 11, 12], useAsync ? await codes.ToListAsync() : codes.ToList());
+
+        var read = Assert.Single(Snapshot(), entry => !before.ContainsKey(entry.Key)).Value;
+        Assert.Equal((OtherCompany, 3), (read.Company, read.Count));
+    }
+
     private sealed class DenySalary : ISpoFieldAccess
     {
         public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>

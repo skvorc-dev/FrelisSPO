@@ -221,9 +221,9 @@ Frelis SPO at the next open instead, turn the per-open check on. On PostgreSQL i
 |-----|---------------------|------|
 | Full check | The whole comparison of the model with the catalog | The first open of a database; with the per-open check also after any change, and always in `RequireCurrent` and `Migrate` |
 | Catalog fingerprint | One catalog query that hashes what the check compares for the model's tables; an unchanged hash skips the full check | Every open in `CreateOrCheck` and `CheckOnly`, with `SpoModelBuilder.CheckSchemaOnEveryOpen()`; see [Existing databases](existing-databases.md#checking-at-every-open) |
-| Schema change counter | One small read of a counter row and of the two event triggers that maintain it; an unchanged counter skips the fingerprint | With `UseSchemaChangeCounter()` and the administrator's script |
+| Schema change counter | One small read of a counter row and of the two event triggers that maintain it; an unchanged counter skips the fingerprint | With `UseSchemaChangeCounter = true` and the administrator's script |
 
-`UseSchemaChangeCounter()` turns the per-open check on by itself: the counter exists to be read at every open, so the option never
+`UseSchemaChangeCounter = true` turns the per-open check on by itself: the counter exists to be read at every open, so the option never
 does nothing. `CheckSchemaOnEveryOpen()` is not needed next to it.
 
 The fingerprint query grows with the model, the counter read does not. Use the counter when the model has many tables and the application
@@ -251,7 +251,7 @@ these numbers for your server):
 2. The application switches the option on:
 
 ```csharp
-var provider = new PostgreSqlProvider(dataSource, options => options.UseSchemaChangeCounter());
+var provider = new PostgreSqlProvider(dataSource, options => options.UseSchemaChangeCounter = true);
 ```
 
 ### What it guarantees

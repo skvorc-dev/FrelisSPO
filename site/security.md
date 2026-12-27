@@ -303,10 +303,13 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
   row probes apply the filter in SQL so hidden rows behave as missing. References and `Include`s to ungranted classes load `null` instead
   of failing the parent query.
 - **Writes (`SecurityWriteGate`)**: every insert, update, soft delete, hard delete, restore, and purge is checked per row company against
-  the compiled permission set. Soft deletes that also modify fields are checked as updates; restores check every non-null reference. Denials
-  throw `SpoAccessDeniedException` (`SPO1168`) with a structured `SpoDenialExplanation` carrying stable reason codes and never field values.
-  A bulk purge (`OnlyDeleted().ExecuteDelete(purge: true)`) is decided by the `Purge` grant: it removes only the rows the purge rules of
-  the active companies grant and is refused when none grants it.
+  the compiled permission set. `Restore` and `Purge` use their own grants and criteria. A restore that also saves field changes needs
+  `Write` on both the original and new values, and every non-null reference must be readable. Soft deletes that also save field changes
+  are checked as updates. Application query filters receive `Update` for a restore and `Delete` for a purge. Denials throw
+  `SpoAccessDeniedException` (`SPO1168`) with a structured `SpoDenialExplanation` carrying stable reason codes and never field values.
+  `ExecuteUpdate` needs the `Write` grant and `ExecuteDelete` the `Delete` grant: when no active company grants it, the call is refused
+  (`SPO1168`, `spo.type-not-granted`) instead of changing no rows. A bulk purge (`OnlyDeleted().ExecuteDelete(purge: true)`) is decided by
+  the `Purge` grant: it removes only the rows the purge rules of the active companies grant and is refused when none grants it.
 - **Company on the change entry** (since `0.1.0-alpha.7`): a public `ISpoWriteGate` reads `change.CompanyId` (the target company) and `change.OriginalCompanyId` (the company before an update, delete, restore or purge) from the `SpoChangeEntry`. Both are null outside company mode and for a class without a company, and equal what the security package's own gate decides on.
 - **Pre-flight checks (`CanAsync`)**: call `await security.CanAsync(context, SpoOperations.Delete, typeof(Invoice), ct)` (or pass a loaded
   instance) to ask the same compiled permission set whether an operation is allowed before offering a command.

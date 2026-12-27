@@ -131,10 +131,9 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
     public bool UsesSchemaTokenByDefault =>
         Pooled is not null && OwnsConnection && ApplicationTransaction is null && string.IsNullOrEmpty(connection.DataSource);
 
-    // File tokens are read only when the model checks at every open (D-117, opt-in since D-122). The file's full path, SQLite's schema_version (raised
-    // on every schema change by any connection or tool) and a hash of what
-    // sqlite_schema holds for the model's tables and views. The version alone does not identify the content: a file replaced by a restore or
-    // a redeploy can have the same path and the same version with other tables. One statement reads all three.
+    // File tokens are read only when the model checks at every open (D-117, opt-in since D-122). The file path, SQLite's
+    // schema_version and a hash of the model's tables, indexes and views identify the catalog. A restored or replaced file may
+    // have the same path and schema version with different definitions.
     // A pooled memory lease also has a token when the catalog covers all the checks. RequireCurrent and Migrate still read the
     // migration history rows, which the catalog cannot describe.
     public string? ReadSchemaToken(SchemaModel model, SpoSchemaMode mode)
@@ -146,8 +145,8 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         if (string.IsNullOrEmpty(file))
             return UsesSchemaTokenByDefault && !HasVersionedCollations(model) ? ReadMemorySchemaToken() : null;
         // A direct PRAGMA statement: the table-valued pragma_* functions can be shadowed by a user table or view of the same name.
-        // Without a schema version there is no evidence, so no token and the full check runs.
-        if (ReadMainSchemaVersion() is not { } version)
+        // Temporary objects and attached databases can affect name resolution independently of the main file.
+        if (HasTempOrAttachedSchema() || ReadMainSchemaVersion() is not { } version)
             return null;
         using var command = connection.CreateCommand();
         command.Transaction = CurrentInner;
@@ -158,9 +157,11 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         {
             if (reader.IsDBNull(0) || !IsModelTable(model, reader.GetString(0)))
                 continue;
-            // Name and definition, each with its length, so two rows cannot run into each other.
+            // Include the owning table and the object name, even for an automatic index with no SQL definition.
             Append(hash, reader.GetString(0));
-            Append(hash, reader.IsDBNull(1) ? string.Empty : reader.GetString(1));
+            Append(hash, reader.GetString(1));
+            Append(hash, reader.GetString(2));
+            Append(hash, reader.IsDBNull(3) ? string.Empty : reader.GetString(3));
         }
 
         Span<byte> digest = stackalloc byte[32];
@@ -252,10 +253,9 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
         return string.Concat(identity, "|", version.ToString(System.Globalization.CultureInfo.InvariantCulture), "|", Convert.ToHexString(digest));
     }
 
-    // Every table and view row of sqlite_schema; the schema version is read apart as a PRAGMA statement. The views
-    // take part because the check compares them (card P1.F19.5b): a replaced file with the same version and tables but another view is checked again.
+    // For an index, tbl_name is the table it belongs to. For a table or view, it is the object's own name.
     private const string SchemaTokenSql =
-        "SELECT name, sql FROM main.sqlite_schema WHERE type IN ('table', 'view') ORDER BY name";
+        "SELECT tbl_name, type, name, sql FROM main.sqlite_schema WHERE type IN ('table', 'index', 'view') ORDER BY type, name";
 
     // SQLite compares table and view names without regard to ASCII case.
     private static bool IsModelTable(SchemaModel model, string name)

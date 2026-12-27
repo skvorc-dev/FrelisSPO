@@ -29,7 +29,8 @@ public sealed class RemoteAvailabilityTests
             provider = ClientHost.Client(Handler, o =>
             {
                 o.SessionCacheDuration = TimeSpan.Zero; // every ObjectSpace is a real call
-                o.Availability = new SpoAvailabilityOptions { TimeProvider = Clock, CheckTimeout = TimeSpan.FromHours(1) };
+                o.Availability.TimeProvider = Clock;
+                o.Availability.CheckTimeout = TimeSpan.FromHours(1);
                 configure?.Invoke(o);
             });
             Factory = provider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
@@ -247,7 +248,7 @@ public sealed class RemoteAvailabilityTests
     {
         await using var host = await ClientHost.StartAsync();
         await using var fixture = new Fixture(host);
-        var second = ClientHost.Client(fixture.Handler, o => o.Availability = new SpoAvailabilityOptions { TimeProvider = fixture.Clock });
+        var second = ClientHost.Client(fixture.Handler, o => o.Availability.TimeProvider = fixture.Clock);
         await using (second)
         {
             using var scopeA = second.CreateScope();

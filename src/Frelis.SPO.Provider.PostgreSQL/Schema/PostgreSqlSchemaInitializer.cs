@@ -56,7 +56,7 @@ internal static class PostgreSqlSchemaInitializer
                 var rows = historyExists ? await ReadHistoryRowsCore(connection, transaction, history.TableName, dialect, async, cancellationToken) : [];
                 history.RequireCurrent(existing.Count > 0, historyExists, rows);
                 if (bindings is not null && rows.Any(static row => row.Kind == "adopted"))
-                    Verify(connection, transaction, model, bindings);
+                    Verify(connection, transaction, model, bindings, checkAuditGuards: true);
                 if (owned)
                 {
                     if (async)
@@ -141,12 +141,20 @@ internal static class PostgreSqlSchemaInitializer
                     CollectTable(actual[table.Name], table, mode, dialect, differences, indexes, foreignKeys, bindings, trace);
             }
             await CollectViewsCore(connection, transaction, model.ViewsToCheck, dialect, differences, async, cancellationToken);
+            var presentTables = model.Tables.Where(table => existing.Contains(table.Name)).ToArray();
+            if (mode == SpoSchemaMode.CheckOnly)
+            {
+                var invalid = await PostgreSqlAuditGuard.FindInvalidAsync(connection, transaction, presentTables, async, cancellationToken);
+                differences.AddRange(AuditGuardDifferences(invalid));
+            }
             if (differences.Count > 0)
             {
                 foreach (var (table, column) in model.SoftDeleteStillIn(differences))
                     RefuseSoftDeletedRows(table, column, await SoftDeletedRowsCore(connection, transaction, table, column, async, cancellationToken));
                 throw new SpoSchemaMismatchException(differences);
             }
+            if (mode == SpoSchemaMode.CreateOrCheck)
+                await RepairAuditGuardsCore(connection, transaction, model.Tables, async, cancellationToken, lockCreation: true, trace);
             if (owned)
             {
                 if (async)
@@ -651,10 +659,17 @@ internal static class PostgreSqlSchemaInitializer
     }
 
     /// <summary>The verify step: every table and view of the model exists and passes the <c>CheckOnly</c> structure check (migrations.md).</summary>
-    internal static void Verify(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null)
+    internal static void Verify(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaModel model, ExistingColumnMap? bindings = null,
+        bool checkAuditGuards = false)
     {
         var differences = TableDifferences(connection, transaction, model.Tables, bindings);
         CollectViewsCore(connection, transaction, model.ViewsToCheck, PostgreSqlDialect.Instance, differences, async: false, default).GetAwaiter().GetResult();
+        if (checkAuditGuards)
+        {
+            var present = model.Tables.Where(table => !differences.Any(d => d.Kind == SpoSchemaMismatchKind.MissingTable && d.Table == table.Name)).ToArray();
+            var invalid = PostgreSqlAuditGuard.FindInvalidAsync(connection, transaction, present, async: false, default).GetAwaiter().GetResult();
+            differences.AddRange(AuditGuardDifferences(invalid));
+        }
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
     }
@@ -795,6 +810,41 @@ internal static class PostgreSqlSchemaInitializer
         return differences;
     }
 
+    internal static async Task RepairAuditGuardsCore(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        IReadOnlyList<SchemaTable> tables, bool async, CancellationToken cancellationToken, bool lockCreation = false, SpoTraceScope? trace = null)
+    {
+        var invalid = await PostgreSqlAuditGuard.FindInvalidAsync(connection, transaction, tables, async, cancellationToken);
+        if (invalid.Count == 0)
+            return;
+        if (lockCreation)
+        {
+            await LockCreationCore(connection, transaction, async, cancellationToken);
+            invalid = await PostgreSqlAuditGuard.FindInvalidAsync(connection, transaction, tables, async, cancellationToken);
+        }
+        foreach (var (table, guard) in invalid)
+        {
+            try
+            {
+                foreach (var statement in guard.Install(table))
+                    await ExecuteCore(connection, transaction, statement, async, cancellationToken, trace);
+            }
+            catch (PostgresException failure) when (PostgreSqlAuditGuard.MapRepairPermissionError(table, failure) is { } mismatch)
+            {
+                throw mismatch;
+            }
+        }
+        if (invalid.Count != 0)
+        {
+            var remaining = await PostgreSqlAuditGuard.FindInvalidAsync(connection, transaction, tables, async, cancellationToken);
+            if (remaining.Count != 0)
+                throw new SpoSchemaMismatchException(AuditGuardDifferences(remaining));
+        }
+    }
+
+    private static SpoSchemaDifference[] AuditGuardDifferences(IEnumerable<(string Table, PostgreSqlAuditGuard.Trigger Guard)> invalid) =>
+        [.. invalid.Select(static entry => entry.Table).Distinct(StringComparer.Ordinal)
+            .Select(static table => new SpoSchemaDifference(SpoSchemaMismatchKind.AuditGuardMissing, table))];
+
     internal static void CreateHistoryTable(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaHistory history) =>
         ExecuteCore(connection, transaction, PostgreSqlDialect.Instance.RenderCreateTable(history.Table), async: false, default).GetAwaiter().GetResult();
 
@@ -871,7 +921,7 @@ internal static class PostgreSqlSchemaInitializer
         List<string> deferred, bool async, CancellationToken cancellationToken, Frelis.SPO.Core.Diagnostics.SpoTraceScope? trace = null)
     {
         await ExecuteCore(connection, transaction, PostgreSqlDialect.Instance.RenderCreateTable(table, created, deferred), async, cancellationToken, trace);
-        foreach (var guard in PostgreSqlAuditGuard.CreateStatements(table.Name))
+        foreach (var guard in PostgreSqlAuditGuard.CreateStatements(table.Name, table.AuditKind))
             await ExecuteCore(connection, transaction, guard, async, cancellationToken, trace);
         created.Add(table.Name);
     }

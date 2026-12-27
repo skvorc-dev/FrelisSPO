@@ -14,8 +14,8 @@ Add `Frelis.SPO.Tooling` to an inspection or scaffolding project. Pass an open S
 connection that can read the catalog. The caller owns the connection.
 
 ```csharp
-var reader = new PostgreSqlCatalogReader();
-var catalog = await reader.ReadAsync(connection, new CatalogReadOptions
+var reader = new SpoPostgreSqlCatalogReader();
+var catalog = await reader.ReadAsync(connection, new SpoCatalogReadOptions
 {
     Schema = "billing",
     IncludeTables = ["inv_customer", "inv_invoice"],
@@ -24,7 +24,7 @@ var catalog = await reader.ReadAsync(connection, new CatalogReadOptions
 Console.WriteLine(catalog.ToJson());
 ```
 
-`SqliteCatalogReader` reads SQLite's `main` schema. The filters use exact database names.
+`SpoSqliteCatalogReader` reads SQLite's `main` schema. The filters use exact database names.
 `ExcludeTables` takes precedence over `IncludeTables`. A table keeps its physical name, and the stripped
 name is available as `UnprefixedName`. Views are listed for the selected schema.
 
@@ -38,12 +38,12 @@ the schema and any declared defaults. It contains no application rows.
 ## Generate entity source
 
 `SpoScaffolder.Generate` turns a catalog into attributed entity classes, a module and `spo-ids.json`.
-Keep the registry and pass its contents in `ScaffoldOptions.ExistingRegistryJson` on the next run to retain
+Keep the registry and pass its contents in `SpoEntityScaffoldOptions.ExistingRegistryJson` on the next run to retain
 the entity IDs and field numbers.
 Scaffolded entity records store the exact physical schema and table name. The registered table keeps its class name, entity ID and field numbers when a new table would become the same class. New tables get free class names, including when a previously registered table is outside the current catalog selection.
 Older registry files without physical bindings still load. If their class names map unambiguously, regeneration adds the physical bindings. If several tables would become the same class and the older registry knows only some of those names, or a legacy class name matches only by case, `Generate` throws instead of guessing which table owns which ID. If a migration deliberately renames a table or moves it to another schema, review and update its recorded physical binding before regenerating.
 
-Review `ScaffoldResult.Report` before using the classes. The writer reports identifiers the runtime rejects,
+Review `SpoEntityScaffoldResult.Report` before using the classes. The writer reports identifiers the runtime rejects,
 unsupported column types, missing or composite primary keys, and foreign keys that need a manual mapping.
 `UnmappedColumns` controls whether a table with an unmappable column is skipped or has a comment at that
 column. Physical names are preserved in attributes for accepted C# renames. Use the generated module's
@@ -83,6 +83,7 @@ A mismatch throws `SpoSchemaMismatchException` (code `SPO1004`) and changes noth
 | `KeyDiffers` | The primary key columns differ. |
 | `MissingIndex` | An index of the model does not exist under its name (`CheckOnly` and the migration modes; `SpoSchemaDifference.Index` names it). |
 | `IndexDiffers` | An index has other columns, another column order, another uniqueness or another condition. |
+| `AuditGuardMissing` | PostgreSQL or SQL Server found an audit table whose guard needs to be installed, enabled or updated. Apply a reviewed migration or run `CreateOrCheck` with a role that can manage the schema. |
 | `ForeignKeyMissing` | Only in tenant or company mode, with `CheckOnly` and in the verification after a migration: no foreign key with the model's columns, referred table and columns; the difference names the table and the columns, never a constraint name. A reference with `ForeignKey = false` is not checked. |
 | `GeneratedLinkTableHasExtraColumns` | A generated many-to-many link table contains more columns. Map the table as a link class. |
 | `ExtraColumn` | A column the model does not have, which is not allowed. |
@@ -159,23 +160,14 @@ var model = new SpoModelBuilder()
 ```
 
 Every open then asks the database whether the checked schema is unchanged, as cheaply as the database allows, and runs the full check
-again after a change. It costs one extra statement per open.
+again after a change.
 
-On SQLite, in `CreateOrCheck` or `CheckOnly` mode, each open reads SQLite's `schema_version` and a hash of the definitions of the model's
-tables. SQLite raises that number on every schema change, also one made by another tool or connection, so the next open after such a change
-checks again and fails closed as above. The hash covers the case the number cannot: a file replaced by another database (a restore, a
-redeploy) that happens to have the same number. With the option every open in `RequireCurrent` and `Migrate` runs the full check, which
-reads the migration history.
+On SQLite, in `CreateOrCheck` or `CheckOnly` mode, each open reads `schema_version` and hashes the model's table, index and view definitions. The hash also detects a replacement file with the same schema version and different definitions. An attached database or temporary schema objects require a full check. With the option, every open in `RequireCurrent` and `Migrate` reads the migration history.
 Source: `SchemaCheckOnceTests`, `MigrationHistoryTests.RequireCurrentReadsTheHistoryAtEveryOpenOfTheSameModelWithTheOptIn`.
 
-PostgreSQL has no such counter. With the option each open in `CreateOrCheck` or `CheckOnly` mode runs one catalog query that hashes exactly what the
-check compares for the model's tables in the current schema: each table's identity, its columns with type, nullability, default, identity and
-generated state, and its primary key. When the hash equals one the model has already checked in the same mode, the full check is skipped; any
-other value runs the full check again. The query needs no extra rights and creates nothing in the database. Other tables, indexes, triggers
-and constraints do not change the hash, because the check ignores them. `RequireCurrent` and `Migrate` read the migration history at every
-open. Source: `PostgreSqlSchemaCheckOnceTests`.
-For a model with many tables an administrator can install an opt-in schema change counter that makes this query unnecessary while nothing
-changed; see [PostgreSQL](postgresql.md#schema-check-at-open-and-the-opt-in-schema-change-counter).
+On PostgreSQL and SQL Server, `CreateOrCheck` and `CheckOnly` can reuse a previous check when the catalog fingerprint matches. The fingerprint includes the model’s audit guard names, state and definitions, including the guard functions on PostgreSQL. `RequireCurrent` and `Migrate` read the migration history at every open with the per-open option.
+
+For a large PostgreSQL model, an administrator can install the optional schema change counter. Trigger and function changes advance the counter, so the next open reads a fresh fingerprint. See [PostgreSQL](postgresql.md#schema-check-at-open-and-the-opt-in-schema-change-counter).
 
 A database written by hand that matches the model works in `CheckOnly` mode. The statement below is the one `NamingConventionTests.CheckOnlyAcceptsAHandWrittenSnakeCaseSchema` runs, with the C# escapes removed:
 
@@ -183,7 +175,7 @@ A database written by hand that matches the model works in `CheckOnly` mode. The
 CREATE TABLE "media_items" ("id" BLOB NOT NULL, "created_at" INTEGER NOT NULL, "modified_at" INTEGER NOT NULL, "is_deleted" INTEGER NOT NULL, "deleted_at" INTEGER, "version" INTEGER NOT NULL, "title" TEXT NOT NULL, "last_played" INTEGER, "duration_ms" INTEGER NOT NULL, PRIMARY KEY ("id"))
 ```
 
-`CreateOrCheck` is the default. It creates the schema in an empty database and otherwise needs an exact match. It does not check the primary key, and it rejects any extra column.
+`CreateOrCheck` is the default. It creates the schema in an empty database. In an existing database it checks the model’s tables and views, requires matching columns, types and nullability, and rejects extra columns. Use `CheckOnly` or the verification after a migration to compare primary-key shape, indexes and the composite foreign keys of a tenant or company model.
 
 ## Move an application while the older client keeps running
 
@@ -690,6 +682,6 @@ Rules, all covered by `ApplicationConnectionTests` on SQLite and PostgreSQL:
 - Frelis SPO never opens, closes, commits, rolls back or disposes your connection or transaction; both stay usable after the ObjectSpace is disposed.
 - With a transaction, each `CommitChanges` is a savepoint inside it: it is undone if that commit fails, and your other work in the transaction stays.
 - After you roll back, dispose the ObjectSpace and open a new one: its tracking does not know the rows are gone.
-- The schema is checked, never created or migrated, on your connection (`CheckOnly`, or `RequireCurrent` if the model was built with it). Pass `schemaMode: SpoSchemaMode.CreateOrCheck` to create tables in an empty database. `Migrate` is refused; run `ApplyMigrations` on a source Frelis SPO opens.
+- The default on your connection is `CheckOnly`, or `RequireCurrent` if the model was built with it. To create tables in an empty database, explicitly choose `schemaMode: SpoSchemaMode.CreateOrCheck` and meet the provider’s rules for a supplied transaction. Apply migrations through a source Frelis SPO opens.
 - A closed connection fails with SPO1062, a transaction of another connection with SPO1063, and on SQLite foreign keys that are off inside your open transaction with SPO1064.
 - On SQLite the provider's connection hook is applied once to a connection you pass.

@@ -8,14 +8,14 @@ namespace Frelis.SPO.Tooling;
 /// <param name="primaryKey">The primary key columns in key order.</param>
 /// <param name="foreignKeys">The foreign keys declared on the table.</param>
 /// <param name="indexes">The table indexes other than its primary key.</param>
-public sealed class CatalogTable(
+public sealed class SpoCatalogTable(
     string schema,
     string name,
     string unprefixedName,
-    IReadOnlyList<CatalogColumn> columns,
+    IReadOnlyList<SpoCatalogColumn> columns,
     IReadOnlyList<string> primaryKey,
-    IReadOnlyList<CatalogForeignKey> foreignKeys,
-    IReadOnlyList<CatalogIndex> indexes)
+    IReadOnlyList<SpoCatalogForeignKey> foreignKeys,
+    IReadOnlyList<SpoCatalogIndex> indexes)
 {
     /// <summary>The exact database schema name.</summary>
     public string Schema { get; } = schema;
@@ -27,14 +27,14 @@ public sealed class CatalogTable(
     public string UnprefixedName { get; } = unprefixedName;
 
     /// <summary>The columns in catalog order.</summary>
-    public IReadOnlyList<CatalogColumn> Columns { get; } = columns;
+    public IReadOnlyList<SpoCatalogColumn> Columns { get; } = columns;
 
     /// <summary>The primary key columns in key order.</summary>
     public IReadOnlyList<string> PrimaryKey { get; } = primaryKey;
 
     /// <summary>The foreign keys declared on the table.</summary>
-    public IReadOnlyList<CatalogForeignKey> ForeignKeys { get; } = foreignKeys;
+    public IReadOnlyList<SpoCatalogForeignKey> ForeignKeys { get; } = foreignKeys;
 
     /// <summary>The table indexes other than its primary key.</summary>
-    public IReadOnlyList<CatalogIndex> Indexes { get; } = indexes;
+    public IReadOnlyList<SpoCatalogIndex> Indexes { get; } = indexes;
 }

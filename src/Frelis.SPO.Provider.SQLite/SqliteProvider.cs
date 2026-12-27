@@ -68,9 +68,9 @@ public sealed partial class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.
         var options = new SqliteProviderOptions();
         configure(options);
         connectionOpened = options.ConnectionOpened;
-        poolingEnabled = options.PoolingEnabled;
+        poolingEnabled = options.PoolConnections;
         busyTimeoutMilliseconds = options.BusyTimeoutMilliseconds;
-        synchronous = options.Synchronous;
+        synchronous = options.SynchronousMode;
     }
 
     /// <summary>Test seam: says the process runs with invariant globalization for this provider only, to test the refusal (D-154).</summary>
