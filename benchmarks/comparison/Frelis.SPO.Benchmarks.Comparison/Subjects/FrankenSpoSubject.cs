@@ -14,10 +14,10 @@ namespace Frelis.SPO.Benchmarks.Comparison.Subjects;
 [SpoEntity("7d41c2f0-9b34-4a12-8c55-1f2e3d4c5b01", Table = "comp_orders")]
 public partial class SpoCompOrder : SPOLiteObject<int>
 {
-    [SpoField(1), SpoColumn("name")]
+    [SpoField(1), SpoColumn("name"), SpoMaxLength(SeedData.SqlServerNameWidth)]
     public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = string.Empty;
 
-    [SpoField(2), SpoColumn("category")]
+    [SpoField(2), SpoColumn("category"), SpoMaxLength(SeedData.SqlServerCategoryWidth)]
     public string Category { get => field; set => SetPropertyValue(nameof(Category), ref field, value); } = string.Empty;
 
     [SpoField(3), SpoColumn("amount")]
@@ -36,7 +36,7 @@ public partial class SpoCompOrderLine : SPOLiteObject<int>
     [SpoField(1), SpoColumn("order_id"), SpoAssociation("SpoCompOrder-Lines")]
     public partial SpoCompOrder Order { get; set; }
 
-    [SpoField(2), SpoColumn("sku")]
+    [SpoField(2), SpoColumn("sku"), SpoMaxLength(SeedData.SqlServerSkuWidth)]
     public string Sku { get => field; set => SetPropertyValue(nameof(Sku), ref field, value); } = string.Empty;
 
     [SpoField(3), SpoColumn("quantity")]
@@ -49,6 +49,33 @@ public partial class SpoCompOrderLine : SPOLiteObject<int>
 public sealed class ComparisonSpoModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [SpoCompOrder.SpoMetadata, SpoCompOrderLine.SpoMetadata];
+}
+
+internal sealed class UnboundedComparisonSpoModule : ISpoModule
+{
+    // The PostgreSQL and SQLite comparison fixtures use unbounded text. Keep their table shape
+    // and the generated accessors while the SQL Server model uses its declared column widths.
+    private static readonly EntityMetadata[] Metadata =
+    [
+        WithoutTextWidths(SpoCompOrder.SpoMetadata),
+        WithoutTextWidths(SpoCompOrderLine.SpoMetadata),
+    ];
+
+    public UnboundedComparisonSpoModule()
+    {
+    }
+
+    public IEnumerable<EntityMetadata> Entities => Metadata;
+
+    private static EntityMetadata WithoutTextWidths(EntityMetadata entity) =>
+        new(entity.Id, entity.ClrName, entity.Properties.Select(WithoutWidth), entity.CreateInstance, entity.TableName)
+        {
+            Associations = entity.Associations,
+        };
+
+    private static PropertyMetadata WithoutWidth(PropertyMetadata property) =>
+        property.MaxLength is null ? property : new PropertyMetadata(property.Number, property.ClrName, property.ClrType,
+            property.IsNullable, property.EnumUnderlyingType, property.GetValue, property.SetValue, property.EnumMembers, property.ColumnName);
 }
 
 /// <summary>
@@ -385,8 +412,11 @@ public sealed class FrankenSpoSubject : IComparisonSubject
     public static (SpoModel Model, NpgsqlDataSource? DataSource) BuildModel(ComparisonProvider targetProvider, string cs, SqliteStorageMode storageMode)
     {
         // The shared fixture uses the lowercase id column on every provider, including case-sensitive PostgreSQL.
-        var builder = new SpoModelBuilder().AddModule<ComparisonSpoModule>()
-            .UseBaseObject(options => options.Column(SpoBaseColumn.Id, "id"));
+        var builder = new SpoModelBuilder().UseBaseObject(options => options.Column(SpoBaseColumn.Id, "id"));
+        if (targetProvider == ComparisonProvider.SqlServer)
+            builder.AddModule<ComparisonSpoModule>();
+        else
+            builder.AddModule<UnboundedComparisonSpoModule>();
         switch (targetProvider)
         {
             case ComparisonProvider.Sqlite:

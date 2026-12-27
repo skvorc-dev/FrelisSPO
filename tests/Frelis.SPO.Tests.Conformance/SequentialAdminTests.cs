@@ -1,8 +1,11 @@
 #pragma warning disable SPO0090 // these tests commit once per pass on purpose: each pass is the commit they count, time or order
+using System.Text.Json;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Xunit;
@@ -32,6 +35,240 @@ public abstract class SequentialAdminTests(ProviderFixture fixture) : Conformanc
     private long NextNumber() => Scalar("SELECT \"next_value\" FROM \"spo_sequence\" WHERE \"field_no\" = 4");
 
     private static string Code(Action call) => Assert.Throws<SpoObjectSpaceException>(call).Code;
+
+    private ISpoObjectSpaceFactory AuditedFactory(bool tenant = false, ISpoTrace? trace = null)
+    {
+        var builder = new SpoModelBuilder().AddModule<SequentialModule>()
+            .UseAudit(tenant ? SpoAuditLevel.Security : SpoAuditLevel.Changes, audit => audit.NoSeals());
+        if (tenant)
+            builder.UseTenantMode();
+        if (trace is not null)
+            builder.UseTrace(trace);
+        return Db.CreateFactory(builder.Define(), options => options.AllowSystemObjectSpace = true);
+    }
+
+    [ConformanceFact]
+    public async Task StartImportAndRepairWriteNumberAdministrationButACheckWritesNothing()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateSystemObjectSpace("administer invoice numbers");
+        var series = SaInvoice.NumberSeries("DEV1", 2026);
+
+        space.AuditReason = "start the invoice series";
+        await space.SetNextNumberAsync(series, 1);
+        Assert.Equal(1L, NextNumber());
+        var start = Assert.Single(await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        Assert.Equal("system:administer invoice numbers", start.Actor);
+        Assert.Equal(SaInvoice.SpoMetadata.Id.Value, start.EntityId);
+        Assert.Contains("Number", start.Reason, StringComparison.Ordinal);
+        Assert.Contains("DEV1", start.Reason, StringComparison.Ordinal);
+        Assert.Contains("2026", start.Reason, StringComparison.Ordinal);
+        Assert.Contains("old_next=1", start.Reason, StringComparison.Ordinal);
+        Assert.Contains("new_next=1", start.Reason, StringComparison.Ordinal);
+        Assert.Contains("start the invoice series", start.Reason, StringComparison.Ordinal);
+        Assert.Equal("SPO1127", Code(() => space.SetNextNumber(series, 1)));
+
+        using (space.AcceptSuppliedNumbers())
+        {
+            Invoice(space, number: 10);
+            Invoice(space);
+            await space.CommitChangesAsync();
+        }
+        Assert.Equal(12L, NextNumber());
+        var afterImport = await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync();
+        Assert.Equal(2, afterImport.Count);
+        var import = Assert.Single(afterImport, entry => entry.Id != start.Id);
+        Assert.Contains("old_next=1", import.Reason, StringComparison.Ordinal);
+        Assert.Contains("new_next=12", import.Reason, StringComparison.Ordinal);
+
+        using (space.AcceptSuppliedNumbers())
+        {
+            Invoice(space, number: 9);
+            await space.CommitChangesAsync();
+        }
+        Assert.Equal(2, (await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync()).Count);
+        Assert.Equal(12L, NextNumber());
+
+        Db.Execute("""UPDATE "spo_sequence" SET "next_value" = 2 WHERE "field_no" = 4""");
+        Assert.True((await space.CheckNumbersAsync<SaInvoice>(invoice => invoice.Number)).HasCountersBehind);
+        Assert.Equal(2, (await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync()).Count);
+        await space.CheckNumbersAsync<SaInvoice>(invoice => invoice.Number, repair: true);
+        var repair = Assert.Single(await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync(),
+            entry => entry.Id != start.Id && entry.Id != import.Id);
+        Assert.Contains("old_next=2", repair.Reason, StringComparison.Ordinal);
+        Assert.Contains("new_next=12", repair.Reason, StringComparison.Ordinal);
+        Assert.Equal(12L, NextNumber());
+    }
+
+    [ConformanceFact]
+    public void ADiscardedNumberChangeDoesNotLeaveAnAuditEntry()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateSystemObjectSpace("change a number and roll back");
+        var series = SaInvoice.NumberSeries("DEV1", 2026);
+
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.SetNextNumber(series, 100);
+            throw new InvalidOperationException("discard transaction");
+        }));
+
+        Assert.Empty(space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToList());
+        Assert.Equal(0L, Scalar("""SELECT COUNT(*) FROM "spo_sequence" WHERE "field_no" = 4"""));
+    }
+
+    [ConformanceFact]
+    public async Task DeniedNumberAdministrationRecordsTheRefusalWithoutSeriesValues()
+    {
+        using var factory = AuditedFactory(tenant: true);
+        var tenant = Guid.CreateVersion7();
+        using var user = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(context =>
+            {
+                context.TenantId = tenant;
+                context.UserId = "invoice reader";
+            }),
+        });
+        var series = SaInvoice.NumberSeries("SERIES", 2026);
+
+        var denied = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => user.SetNextNumberAsync(series, 100));
+
+        Assert.Equal(SpoObjectSpaceException.NumberAdministrationDenied, denied.Code);
+        using var system = factory.CreateSystemObjectSpace("verify refusal", SpoTenantScope.ForTenant(tenant));
+        Assert.Empty(await system.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        var audit = Assert.Single(await system.Audit.Query().ByKind(SpoAuditKind.Denied).ToListAsync());
+        Assert.Equal("invoice reader", audit.Actor);
+        Assert.Contains("SPO1176", audit.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("SERIES", audit.Reason, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void CommittingAnAdministrativeBlockKeepsTheCounterAndQuotesTheSeries()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateSystemObjectSpace("administer number series");
+        const string device = "X\" reason=approved";
+        var series = SaInvoice.NumberSeries(device, 2026);
+        space.AuditReason = "changed by an administrator";
+
+        space.ExecuteInTransaction(_ =>
+        {
+            space.SetNextNumber(series, 100);
+        });
+
+        Assert.Equal(100L, NextNumber());
+        var entry = Assert.Single(space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToList());
+        Assert.Contains($"DeviceCode=\"{JsonEncodedText.Encode(device)}\", Year=\"2026\"", entry.Reason, StringComparison.Ordinal);
+        Assert.Contains("reason=changed by an administrator", entry.Reason, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void RefusingAnAlreadyUsedNumberDoesNotCreateAMissingCounterOrAuditEntry()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateSystemObjectSpace("start an existing series");
+        Invoice(space);
+        Invoice(space);
+        space.CommitChanges();
+        Db.Execute("""DELETE FROM "spo_sequence" WHERE "field_no" = 4""");
+
+        Assert.Equal("SPO1127", Code(() => space.SetNextNumber(SaInvoice.NumberSeries("DEV1", 2026), 2)));
+
+        Assert.Equal(0L, Scalar("""SELECT COUNT(*) FROM "spo_sequence" WHERE "field_no" = 4"""));
+        Assert.Empty(space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToList());
+    }
+
+    [ConformanceFact]
+    public void UnauditedNumberAdministrationSendsOnlyTheOriginalCounterStatement()
+    {
+        var trace = new RecordingTrace();
+        var definition = new SpoModelBuilder().AddModule<SequentialModule>().UseTrace(trace).Define();
+        using var factory = Db.CreateFactory(definition);
+        factory.Activate();
+        using var space = factory.CreateObjectSpace();
+        trace.Clear();
+
+        space.SetNextNumber(SaInvoice.NumberSeries("DEV1", 2026), 100);
+
+        Assert.Single(trace.Entries, entry => entry.Id == SpoTraceEvent.CommandFinish
+            && entry.Command?.Sql.Contains("spo_sequence", StringComparison.OrdinalIgnoreCase) == true);
+        Assert.DoesNotContain(trace.Entries, entry => entry.Command?.Sql.Contains("spo_audit", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    private sealed class FirstUseTrace : ISpoTrace, IDisposable
+    {
+        private readonly ManualResetEventSlim release = new();
+        private int counterReads;
+        public bool IsActive => true;
+        public TaskCompletionSource Missing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int CounterReads => Volatile.Read(ref counterReads);
+        public void CommandStart(SpoTraceCommand command) { }
+        public void FirstRow(SpoTraceCommand command) { }
+        public void CommandFinish(SpoTraceCommand command)
+        {
+            if (!command.Sql.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
+                || !command.Sql.Contains("spo_sequence", StringComparison.OrdinalIgnoreCase))
+                return;
+            Interlocked.Increment(ref counterReads);
+            if (command.Rows == 0 && Missing.TrySetResult() && !release.Wait(TimeSpan.FromSeconds(15)))
+                throw new TimeoutException("The concurrent allocation did not finish in time.");
+        }
+        public void Error(SpoTraceEvent id, SpoTraceCommand? command, Type exception) { }
+        public void Message(SpoTraceEvent id, string message) { }
+        public void Release() => release.Set();
+        public void Dispose() => release.Dispose();
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdministeringTheFirstNumberReportsTheCounterCreatedByAConcurrentSave(bool useAsync)
+    {
+        // SQLite holds its database write lock before the read; only the row-lock providers can both see an absent counter.
+        var sqlite = string.Equals(NewProvider().Name, "SQLite", StringComparison.OrdinalIgnoreCase);
+        using var pause = new FirstUseTrace();
+        using var factory = AuditedFactory(trace: sqlite ? null : pause);
+        await factory.ActivateAsync();
+        using var admin = factory.CreateSystemObjectSpace("start a series");
+        using var save = factory.CreateSystemObjectSpace("allocate the first invoice");
+        var series = SaInvoice.NumberSeries("DEV1", 2026);
+
+        var starting = Task.Run(() =>
+        {
+            if (useAsync)
+                return admin.SetNextNumberAsync(series, 100);
+            admin.SetNextNumber(series, 100);
+            return Task.CompletedTask;
+        });
+        SaInvoice first;
+        try
+        {
+            if (!sqlite)
+                await pause.Missing.Task.WaitAsync(TimeSpan.FromSeconds(12));
+            first = Invoice(save);
+            if (useAsync)
+                await save.CommitChangesAsync();
+            else
+                save.CommitChanges();
+        }
+        finally
+        {
+            pause.Release();
+            await starting;
+        }
+
+        var audit = Assert.Single(await admin.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        if (sqlite)
+            Assert.Contains(first.Number, new[] { 1L, 100L });
+        else
+        {
+            Assert.Equal(1L, first.Number);
+            Assert.True(pause.CounterReads >= 2);
+        }
+        Assert.Contains(first.Number == 1L ? "old_next=2" : "old_next=1", audit.Reason, StringComparison.Ordinal);
+        Assert.Contains("new_next=100", audit.Reason, StringComparison.Ordinal);
+    }
 
     [ConformanceFact]
     public void SetNextNumberStartsAnEmptySeriesAndOnlyMovesUpward()

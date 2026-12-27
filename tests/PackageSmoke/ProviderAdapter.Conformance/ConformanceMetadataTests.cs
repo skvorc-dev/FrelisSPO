@@ -8,6 +8,18 @@ namespace ProviderAdapter.Conformance;
 public sealed class ConformanceMetadataTests
 {
     [Fact]
+    public void ReadmeShowsTheCompiledFixture()
+    {
+        var readme = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ConformancePackageReadme.md"));
+        var typeName = nameof(ContractObjectSpaceTests);
+        var fixtureName = nameof(ContractFixture);
+        var expected = $"public sealed class {typeName}({fixtureName} fixture)\n"
+            + $"    : {nameof(ObjectSpaceTests)}(fixture), {nameof(IClassFixture<>)}<{fixtureName}>, "
+            + $"{nameof(IClassFixture<>)}<{nameof(AuxiliaryFixture)}>;";
+        Assert.Contains(expected, readme.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryPackagedSuiteDeclaresItsProviderCapabilities()
     {
         var suites = typeof(ConformanceTests).Assembly.GetTypes().Where(type => type.IsAbstract && type.IsSubclassOf(typeof(ConformanceTests)));

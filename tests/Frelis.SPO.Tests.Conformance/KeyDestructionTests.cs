@@ -1,9 +1,11 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -117,6 +119,82 @@ public abstract class KeyDestructionTests(ProviderFixture fixture) : Conformance
         factory.CreateSystemObjectSpace("erasure test", SpoTenantScope.ForTenant(tenant));
 
     private static string Reason => "subject asked to be forgotten";
+
+    [ConformanceFact]
+    public async Task SubjectAndTenantKeyDestructionRecordTheirOwnTrails()
+    {
+        using var factory = Db.CreateFactory(Builder().UseAudit(SpoAuditLevel.Changes).UseTimeProvider(new AuditTestClock()).Define(), options =>
+        {
+            options.AllowSystemObjectSpace = true;
+            options.UseTenantKeys(new Fixed());
+        });
+        using var tenant = System(factory, TenantA);
+        var subject = tenant.CreateObject<DestPerson>();
+        (subject.Name, subject.Email, subject.Badge, subject.Plain) = ("subject", "subject.example", 100, "plain");
+        await tenant.CommitChangesAsync();
+        await tenant.PersonalData.DestroySubjectKeyAsync(subject, Reason);
+
+        var subjectEntry = Assert.Single(await tenant.Audit.Query().ByKind(SpoAuditKind.KeyDestroyed).ToListAsync());
+        Assert.Equal(DestPerson.SpoMetadata.Id.Value, subjectEntry.EntityId);
+        Assert.Equal(subject.Id.ToString("D"), subjectEntry.EntityKey);
+        Assert.Equal("system:erasure test", subjectEntry.Actor);
+        Assert.Contains(Reason, subjectEntry.Reason, StringComparison.Ordinal);
+        Assert.Empty(await tenant.Audit.Query().ByKind(SpoAuditKind.PrivacyErase).ToListAsync());
+        Assert.True((await tenant.Audit.SealAsync(ignoreLag: true)).EntriesSealed > 0);
+        Assert.True((await tenant.Audit.VerifyAsync()).IsValid);
+
+        var destroyed = await factory.Keys.DestroyTenantKeysAsync(TenantA, "tenant left");
+        Assert.True(destroyed > 0);
+        Assert.Equal(0, await factory.Keys.DestroyTenantKeysAsync(TenantA, "tenant left"));
+        Assert.Single(await tenant.Audit.Query().ByKind(SpoAuditKind.KeyDestroyed).ToListAsync());
+        var oldVerification = await tenant.Audit.VerifyAsync();
+        Assert.NotEmpty(oldVerification.Findings);
+        Assert.All(oldVerification.Findings, finding =>
+        {
+            Assert.Equal(SpoAuditVerifyFindingKind.UnknownSealingKey, finding.Kind);
+            Assert.Contains("destroyed", finding.Detail, StringComparison.OrdinalIgnoreCase);
+        });
+
+        using var administrative = factory.CreateSystemObjectSpace("verify administrative key audit", SpoTenantScope.AllTenants);
+        var all = await administrative.Audit.Query().ByKind(SpoAuditKind.KeyDestroyed).ToListAsync();
+        var tenantEntry = Assert.Single(all, entry => entry.EntityKey == TenantA.ToString("D"));
+        Assert.Equal("system:tenant left", tenantEntry.Actor);
+        Assert.Null(tenantEntry.CompanyId);
+        Assert.Contains($"keys_destroyed={destroyed}", tenantEntry.Reason, StringComparison.Ordinal);
+        Assert.True((await administrative.Audit.SealAsync(ignoreLag: true)).EntriesSealed > 0);
+        Assert.True((await administrative.Audit.VerifyAsync()).IsValid);
+    }
+
+    [ConformanceFact]
+    public async Task ASharedSubjectKeyAuditHasNoCompanyEvenWhenTheActorHasOne()
+    {
+        var provider = NewProvider();
+        var model = Builder().UseCompanyMode().UseAudit(SpoAuditLevel.Changes, audit => audit.NoSeals())
+            .UseTenantKeys(new Fixed()).Build(provider);
+        var company = Guid.CreateVersion7();
+        Guid subjectId;
+        using (var setup = Db.OpenObjectSpace(model, SpoExecutionContext.Create(context =>
+            (context.TenantId, context.CurrentCompanyId, context.UserId) = (TenantA, company, "alice"))))
+        {
+            var subject = setup.CreateObject<DestPerson>();
+            subject.Name = "shared subject";
+            await setup.CommitChangesAsync();
+            subjectId = subject.Id;
+        }
+
+        // Exercise the entry writer directly. The public destruction call requires a system space covering every company.
+        using var connection = provider.HasConnectionSource ? provider.Open() : provider.Open(Db.ConnectionString);
+        await using var transaction = await connection.BeginTransactionAsync(CancellationToken.None);
+        var actor = SpoExecutionContext.CreateSystem(TenantA, currentCompanyId: company);
+        await AuditWriter.WriteSubjectKeyDestroyedAsync(model, connection, transaction, actor, "audit shared subject",
+            DestPerson.SpoMetadata, subjectId.ToString("D"), null, 1, Reason, CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
+
+        var row = Assert.Single(Db.Rows($"""
+            SELECT "company_id" FROM "kd_spo_audit" WHERE "kind" = {(int)SpoAuditKind.KeyDestroyed}
+            """));
+        Assert.Null(row[0]);
+    }
 
     [ConformanceFact]
     public async Task DestroyingASubjectKeyErasesTheirValuesOnEveryTableOfThePathAndClearsTheirHashes()

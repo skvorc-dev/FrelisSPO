@@ -65,7 +65,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
     }
 
     private Setup Create(Clock clock, Keys? keys = null, SpoMfaRequirement requirement = SpoMfaRequirement.Off, bool tenant = false,
-        bool removePassword = false, RecordingTrace? trace = null, Action<ISpoObjectSpace>? onSystemSpace = null)
+        bool removePassword = false, RecordingTrace? trace = null, Action<ISpoObjectSpace>? onSystemSpace = null, bool audit = false)
     {
         var builder = new SpoModelBuilder().UseTimeProvider(clock)
             .UseSecurity(SpoPasswordPolicy.Default, options =>
@@ -77,7 +77,9 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         if (tenant)
             builder.UseTenantMode();
         if (trace is not null)
-            builder.UseTrace(trace).UseAudit(SpoAuditLevel.Security, audit => audit.NoSeals());
+            builder.UseTrace(trace);
+        if (audit || trace is not null)
+            builder.UseAudit(SpoAuditLevel.Security, settings => settings.NoSeals());
         var definition = builder.Define();
         var provider = NewProvider();
         var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
@@ -329,7 +331,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
     [InlineData(true)]
     public async Task RemovedPasskeysNoLongerSignInAndTheUserGetsANewStamp(bool async)
     {
-        using var setup = Create(new Clock());
+        using var setup = Create(new Clock(), audit: true);
         using var authenticator = new SoftwareAuthenticator();
         var id = await AddUser(setup);
         var (context, _) = await RegisterAsync(setup, authenticator);
@@ -354,6 +356,7 @@ public abstract class PasskeyTests(ProviderFixture fixture) : ConformanceTests(f
         await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.CreateContextAsync(null, id, context.SecurityStamp!.Value));
         await using var read = setup.Open();
         Assert.Empty(read.Query<SpoPasskey>().ToList());
+        Assert.Single(await read.Audit.Query().ToListAsync(), item => item.Kind == SpoAuditKind.PasskeyRemoved);
     }
 
     [ConformanceFact]

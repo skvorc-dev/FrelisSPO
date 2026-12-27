@@ -825,6 +825,91 @@ public abstract class NestedCommitTests : ConformanceTests
     }
 
     [ConformanceFact]
+    public void FailedRootWriteKeepsTheMergedChangesAndAnOpenSiblingCanStillMerge()
+    {
+        if (_remote)
+            return; // the fault hook belongs to the local provider
+
+        var injectFailure = false;
+        var writes = 0;
+        var failure = new InvalidOperationException("The second write failed.");
+        using var model = new SpoModelBuilder().AddModule<NestedCommitModule>().Build(CommitFaultProvider.Wrap(
+            NewProvider(), onWrite: _ =>
+            {
+                if (injectFailure && ++writes == 2)
+                    throw failure;
+            }));
+        var data = Seed(model);
+        using var parent = Open(model);
+        var first = Get(parent, data.First);
+        var second = Get(parent, data.Second);
+        using var child = parent.CreateNestedObjectSpace();
+        using var sibling = parent.CreateNestedObjectSpace();
+        child.GetObject(first).Total = 5;
+        child.GetObject(second).Total = 6;
+        sibling.GetObject(first).Note = "sibling";
+        child.CommitChanges();
+
+        injectFailure = true;
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(parent.CommitChanges));
+        injectFailure = false;
+
+        Assert.Equal(2, writes);
+        Assert.True(parent.IsModified);
+        Assert.False(child.IsModified);
+        Assert.True(sibling.IsModified);
+        Assert.Equal((5, 6), (first.Total, second.Total));
+        using (var read = Open(model))
+            Assert.Equal((1, 1), (Get(read, data.First).Total, Get(read, data.Second).Total));
+
+        sibling.CommitChanges();
+        parent.CommitChanges();
+
+        using var check = Open(model);
+        Assert.Equal((5, "sibling"), (Get(check, data.First).Total, Get(check, data.First).Note));
+        Assert.Equal(6, Get(check, data.Second).Total);
+    }
+
+    [ConformanceFact]
+    public void ChildRollbackDiscardsPendingRestoreAndPurge()
+    {
+        if (_remote)
+            return; // a remote ObjectSpace refuses Purge
+
+        using var model = Model();
+        var data = Seed(model);
+        using (var seed = Open(model))
+        {
+            seed.Delete(Get(seed, data.First));
+            seed.Delete(Get(seed, data.Second));
+            seed.CommitChanges();
+        }
+
+        using var parent = Open(model);
+        var deleted = parent.Query<NcInvoice>().IncludeDeleted().OrderBy(invoice => invoice.Number).ToList();
+        using var child = parent.CreateNestedObjectSpace();
+        var restore = child.GetObject(deleted[0]);
+        var purge = child.GetObject(deleted[1]);
+        child.Restore(restore);
+        child.Purge(purge);
+        Assert.True(child.IsModified);
+        Assert.True(child.IsObjectToDelete(purge));
+
+        child.Rollback();
+
+        Assert.False(child.IsModified);
+        Assert.False(child.IsObjectToDelete(purge));
+        Assert.True(restore.IsDeleted);
+        Assert.True(purge.IsDeleted);
+        Assert.False(parent.IsModified);
+        Assert.Empty(child.CommitChanges().Restored);
+        Assert.Empty(parent.CommitChanges().Purged);
+        using var check = Open(model);
+        Assert.Equal(2, check.Query<NcInvoice>().IncludeDeleted().Count());
+        Assert.Empty(check.Query<NcInvoice>());
+    }
+
+    [ConformanceFact]
     public void RestoreAndPurgeMarksMoveUp()
     {
         if (_remote)

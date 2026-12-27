@@ -1,5 +1,11 @@
 # Frelis.SPO.Conformance
 
+Run shared xUnit provider tests against a real database. Development pre-release for .NET 10.
+[Read the provider guide](https://spo.frelis.dev/provider-guide.html).
+
+Add the matching version from your local feed with `dotnet add package Frelis.SPO.Conformance --version {version} --no-restore`, then restore using the feed.
+See the package-only example below for a reusable database fixture.
+
 Use this xUnit package to run the shared Frelis SPO provider tests against a real database. Reference
 `Frelis.SPO.Conformance` from your test project at the same version as the Frelis SPO libraries you are testing.
 Your test project supplies the xUnit runner and owns the provider and database configuration. Record the conformance
@@ -16,22 +22,12 @@ package version with any test results you publish.
    `null` when the tests can run. Configure your test gate to require the database.
 
 ```csharp
-using Frelis.SPO.Tests.Conformance;
-using Xunit;
-using static Frelis.SPO.Abstractions.Providers.SpoCapability;
-
-[ConformanceProviderCapabilities(AtomicSaveChanges, Savepoints)]
-public sealed class ExampleFixture : ProviderFixture
-{
-    public override ProviderDatabase CreateDatabase() => new ExampleDatabase();
-}
-
-public sealed class ExampleObjectSpaceTests(ExampleFixture fixture)
-    : ObjectSpaceTests(fixture), IClassFixture<ExampleFixture>;
+public sealed class ContractObjectSpaceTests(ContractFixture fixture)
+    : ObjectSpaceTests(fixture), IClassFixture<ContractFixture>, IClassFixture<AuxiliaryFixture>;
 ```
 
 See the [package-only SQLite example](https://github.com/skvorc-dev/FrelisSPO/tree/main/tests/PackageSmoke/ProviderAdapter.Conformance)
-for a fixture that creates and checks its own database. Use `ConformanceRequirements.ForSuite(typeof(ObjectSpaceTests))`
+for the complete fixture and imports. The package smoke test compiles this class against the package. Use `ConformanceRequirements.ForSuite(typeof(ObjectSpaceTests))`
 to inspect a suite's requirements. Suites that need specialized migration, renderer, or other internal runtime
 integrations are appropriate once the provider offers those integrations. The [provider contract](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/providers.md)
 documents the available seams. Raw verification SQL uses double-quoted identifiers and neutral types such as

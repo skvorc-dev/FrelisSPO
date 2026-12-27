@@ -89,6 +89,67 @@ public abstract class AuditSecurityTests(ProviderFixture fixture) : ConformanceT
         return v is null || v is DBNull ? null : Convert.ToString(v, CultureInfo.InvariantCulture);
     }
 
+    private sealed class CompanyRecordWriteGate : ISpoWriteGate
+    {
+        public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context) =>
+            change.Object is CompanyReadRecord { Code: "needs approval" }
+                ? SpoGateResult.Deny("policy.approval-required")
+                : SpoGateResult.Allow;
+    }
+
+    [ConformanceFact]
+    public async Task ARefusedWriteUsesTheCompanyOfTheRowThatNeedsApproval()
+    {
+        var definition = new SpoModelBuilder().AddModule<CompanyReadAuditModule>().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Security, o => o.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o => o.UseWriteGate(new CompanyRecordWriteGate())));
+        var first = Guid.CreateVersion7();
+        var second = Guid.CreateVersion7();
+
+        ISpoObjectSpace Open(Guid current, Guid? alsoActive = null) => factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(b =>
+            {
+                b.CurrentCompanyId = current;
+                b.UserId = "editor";
+                if (alsoActive is { } other)
+                    b.ActiveCompanyIds.Add(other);
+            }),
+        });
+
+        Guid firstId;
+        Guid secondId;
+        using (var seed = Open(first))
+        {
+            var row = seed.CreateObject<CompanyReadRecord>();
+            row.Code = "first";
+            await seed.CommitChangesAsync();
+            firstId = row.Id;
+        }
+        using (var seed = Open(second))
+        {
+            var row = seed.CreateObject<CompanyReadRecord>();
+            row.Code = "second";
+            await seed.CommitChangesAsync();
+            secondId = row.Id;
+        }
+        using (var edit = Open(first, second))
+        {
+            (await edit.GetObjectByKeyAsync<CompanyReadRecord>(firstId))!.Code = "approved";
+            (await edit.GetObjectByKeyAsync<CompanyReadRecord>(secondId))!.Code = "needs approval";
+            var refused = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => edit.CommitChangesAsync());
+            Assert.Equal("policy.approval-required", refused.ReasonCode);
+        }
+
+        Assert.Equal(1L, Count($"""
+            SELECT COUNT(*) FROM "{AuditTables.AuditName}"
+            WHERE "kind" = {(int)SpoAuditKind.Denied}
+              AND "company_id" = {Db.GuidLiteral(second)} AND "reason" = 'policy.approval-required'
+            """));
+    }
+
     [ConformanceFact]
     public async Task DeniedSaveByGateAndFieldAccessWritesEntryOutsideRollbackAndInsideTransactionBlocks()
     {

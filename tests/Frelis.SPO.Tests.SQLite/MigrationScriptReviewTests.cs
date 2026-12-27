@@ -138,6 +138,29 @@ public sealed class MigrationScriptReviewTests(SqliteFixture fixture) : Conforma
     }
 
     [Fact]
+    public void AnUnauditedMigrationAddsNoAuditCatalogQueryOrWrite()
+    {
+        var original = Scaffold<DkAssignedEntryModule>();
+        var first = Registration(original.Operations, 1);
+        using (var baseline = Factory<DkAssignedEntryModule>(first))
+            baseline.Migrate();
+
+        var next = new SpoMigrationRegistration("app", 2, "Observe", new ObserveMigration(), null, false);
+        var model = new SpoModelBuilder().AddModule<DkAssignedEntryModule>().UseSchemaMode(SpoSchemaMode.Migrate)
+            .UseMigrations([first, next]).Build(NewProvider());
+        using var connection = new SqliteConnection(Db.ConnectionString);
+        connection.Open();
+        var statements = new List<string>();
+        SQLitePCL.raw.sqlite3_trace(connection.Handle, (_, sql) => statements.Add(sql.utf8_to_string()), null);
+
+        SqliteMigrationRunner.Migrate(connection, model.Schema);
+
+        var catalogQuery = SqliteDialect.Instance.ListTables();
+        Assert.Equal(2, statements.Count(sql => sql == catalogQuery));
+        Assert.DoesNotContain(statements, sql => sql.Contains("spo_audit", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void ADefaultRebuildScriptKeepsTheSequenceHighWaterMark()
     {
         var original = Scaffold<DkEntryModule>();

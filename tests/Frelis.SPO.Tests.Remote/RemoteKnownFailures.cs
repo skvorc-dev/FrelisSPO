@@ -153,6 +153,7 @@ public static class RemoteKnownFailures
         ["CommitResultTests.AnInnerCommitIsPendingAndTheBlockCommittedEventHasTheCombinedSetOnce"] = "SPO1216: ExecuteInTransaction",
         ["CommitResultTests.OneCommitListsEveryKindOfChangeAndTheLinks"] = "SPO1216: Purge",
         ["CompanyCounterTests.AGateThatDeniesAdministrationRefusesTheCallsAndAllowsTheRest"] = "SPO1216: SetNextNumber, CheckNumbers and AcceptSuppliedNumbers (number administration stays on the server)",
+        ["CompanyCounterTests.AdministeringAnOwnedCounterIsAuditedInItsOwnCompany"] = "SPO1216: SetNextNumber (number administration stays on the server)",
         ["CompanyCounterTests.AHostileSeriesValueStaysDataInTheCompanysCounter"] = "SPO1216: CheckNumbers",
         ["CompanyCounterTests.ASeriesStartsBehindTheHighestNumberOfItsOwnCompanyOnly"] = "SPO1216: AcceptSuppliedNumbers",
         ["CompanyCounterTests.AdministrativeCallsNeverTouchAnotherTenantsCounters"] = "SPO1216: SetNextNumber",

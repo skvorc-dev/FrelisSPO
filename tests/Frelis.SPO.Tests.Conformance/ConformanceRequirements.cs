@@ -100,6 +100,7 @@ public static class ConformanceRequirements
         [typeof(CursorCompanyScopeTests)] = [AtomicSaveChanges, TenantPolicy],
         [typeof(CursorPagingTests)] = [AtomicSaveChanges, TenantPolicy],
         [typeof(CursorValueTypeTests)] = Portable,
+        [typeof(DifferentialQueryTests)] = Portable,
         [typeof(DataKeepingTests)] = Portable,
         [typeof(DataLayerTests)] = Portable,
         [typeof(DatabaseFileBlockTests)] = [AtomicSaveChanges, Savepoints],

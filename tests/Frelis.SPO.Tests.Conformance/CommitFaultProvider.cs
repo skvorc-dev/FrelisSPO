@@ -441,7 +441,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
         public MigrationDatabaseState ReadMigrationState(SchemaModel model) => state.ReadMigrationState(model);
     }
 
-    private sealed class Transaction(ISpoTransaction inner, Action? beforeCommit, Action? afterCommit, Action<string>? onSavepoint) : ISpoTransaction
+    internal sealed class Transaction(ISpoTransaction inner, Action? beforeCommit, Action? afterCommit, Action<string>? onSavepoint) : ISpoTransaction
     {
         public ISpoTransaction Inner => inner;
 

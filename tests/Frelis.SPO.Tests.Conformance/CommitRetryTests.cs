@@ -1,4 +1,5 @@
 using System.Globalization;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
@@ -163,7 +164,7 @@ public abstract class CommitRetryTests : ConformanceTests
 
     private ISpoObjectSpaceFactory KeyFactory() => Factory(keys: true);
 
-    private ISpoObjectSpaceFactory Factory(int? maxRetries = 3, TimeSpan? baseDelay = null, bool keys = false)
+    private ISpoObjectSpaceFactory Factory(int? maxRetries = 3, TimeSpan? baseDelay = null, bool keys = false, bool faultAfterCommit = false)
     {
         var builder = new SpoModelBuilder().UseTrace(trace).UseTimeProvider(clock);
         var definition = (keys ? builder.AddModule<CommitRetryKeyModule>() : builder.AddModule<CommitRetryModule>()).Define();
@@ -189,7 +190,8 @@ public abstract class CommitRetryTests : ConformanceTests
             else
                 Step(kind);
         };
-        ISpoProvider provider = !keys ? CommitFaultProvider.Wrap(inner, beforeCommit: beforeCommit, onBegin: onBegin, onWrite: onWrite, onRows: onRows)
+        ISpoProvider provider = !keys ? CommitFaultProvider.Wrap(inner, beforeCommit: faultAfterCommit ? null : beforeCommit,
+                afterCommit: faultAfterCommit ? beforeCommit : null, onBegin: onBegin, onWrite: onWrite, onRows: onRows)
             : inner is IMicrosecondTimestamps ? new KeyedMicrosecondFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows)
             : new KeyedFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows);
         var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
@@ -373,10 +375,12 @@ public abstract class CommitRetryTests : ConformanceTests
         Assert.Equal(["server a", "server a", "saved a"], CrScript.Now);
     }
 
-    [ConformanceFact]
-    public void AFailureDuringCommitOfUnknownOutcomeIsTheUncertainCommitAndIsNeverRetried()
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFailureDuringCommitOfUnknownOutcomeIsTheUncertainCommitAndIsNeverRetried(bool afterCommit)
     {
-        using var factory = Factory();
+        using var factory = Factory(faultAfterCommit: afterCommit);
         Warm(factory);
         using var space = factory.CreateObjectSpace();
         Item(space, "a");
@@ -388,7 +392,8 @@ public abstract class CommitRetryTests : ConformanceTests
         Assert.Equal(1, Attempts);
         Assert.Empty(clock.Pauses);
         Assert.Empty(RetryEvents());
-        Assert.Throws<SpoObjectSpaceException>(space.CommitChanges); // the ObjectSpace is discarded
+        Assert.Equal(SpoObjectSpaceException.Discarded, Assert.Throws<SpoObjectSpaceException>(space.CommitChanges).Code);
+        Assert.Equal(afterCommit ? 1L : 0L, Count("CrItem"));
     }
 
     [ConformanceFact]
@@ -431,9 +436,12 @@ public abstract class CommitRetryTests : ConformanceTests
     }
 
     // A provider whose connections keep the set-based and raw write paths of the real one (the commit fault wrapper hides them) and can fail
-    // the start of a transaction, where a bulk call and a raw write begin their own.
+    // the start of a transaction or interrupt its commit.
     internal class WriteFaultProvider(ISpoProvider inner, Action onBegin, Action<SpoQuery>? onQuery = null) : ISpoProvider
     {
+        internal Action? BeforeCommit { get; set; }
+        internal Action? AfterCommit { get; set; }
+
         public string Name => inner.Name;
 
         public IReadOnlySet<SpoCapability> Capabilities => inner.Capabilities;
@@ -444,14 +452,15 @@ public abstract class CommitRetryTests : ConformanceTests
 
         public bool HasConnectionSource => inner.HasConnectionSource;
 
-        public ISpoConnection Open() => new Connection(inner.Open(), onBegin, onQuery);
+        public ISpoConnection Open() => new Connection(inner.Open(), onBegin, onQuery, BeforeCommit, AfterCommit);
 
-        public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin, onQuery);
+        public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin, onQuery, BeforeCommit, AfterCommit);
     }
 
     internal sealed class MicrosecondWriteFaultProvider(ISpoProvider inner, Action onBegin, Action<SpoQuery>? onQuery = null) : WriteFaultProvider(inner, onBegin, onQuery), IMicrosecondTimestamps;
 
-    private sealed class Connection(ISpoConnection inner, Action onBegin, Action<SpoQuery>? onQuery) : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider
+    private sealed class Connection(ISpoConnection inner, Action onBegin, Action<SpoQuery>? onQuery, Action? beforeCommit, Action? afterCommit)
+        : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider
     {
         public ISqlDialect Dialect => ((ISqlDialectProvider)inner).Dialect;
 
@@ -459,50 +468,58 @@ public abstract class CommitRetryTests : ConformanceTests
 
         public Task EnsureSchemaAsync(SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken) => inner.EnsureSchemaAsync(model, mode, cancellationToken);
 
+        private ISpoTransaction Wrap(ISpoTransaction transaction) =>
+            beforeCommit is null && afterCommit is null
+                ? transaction
+                : new CommitFaultProvider.Transaction(transaction, beforeCommit, afterCommit, onSavepoint: null);
+
+        private static ISpoTransaction Unwrap(ISpoTransaction transaction) =>
+            transaction is CommitFaultProvider.Transaction wrapped ? wrapped.Inner : transaction;
+
         public ISpoTransaction BeginTransaction()
         {
             onBegin();
-            return inner.BeginTransaction();
+            return Wrap(inner.BeginTransaction());
         }
 
-        public Task<ISpoTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
+        public async Task<ISpoTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
         {
             onBegin();
-            return inner.BeginTransactionAsync(cancellationToken);
+            return Wrap(await inner.BeginTransactionAsync(cancellationToken));
         }
 
         public ISpoTransaction BeginTransaction(SpoTransactionStart start)
         {
             onBegin();
-            return inner.BeginTransaction(start);
+            return Wrap(inner.BeginTransaction(start));
         }
 
-        public Task<ISpoTransaction> BeginTransactionAsync(SpoTransactionStart start, CancellationToken cancellationToken)
+        public async Task<ISpoTransaction> BeginTransactionAsync(SpoTransactionStart start, CancellationToken cancellationToken)
         {
             onBegin();
-            return inner.BeginTransactionAsync(start, cancellationToken);
+            return Wrap(await inner.BeginTransactionAsync(start, cancellationToken));
         }
 
         public IReadOnlyList<object?>? ReadRow(SchemaTable table, SpoKeyValue key) => inner.ReadRow(table, key);
 
         public Task<IReadOnlyList<object?>?> ReadRowAsync(SchemaTable table, SpoKeyValue key, CancellationToken cancellationToken) => inner.ReadRowAsync(table, key, cancellationToken);
 
-        public IReadOnlyList<object?> Insert(ISpoTransaction transaction, SchemaTable table, IReadOnlyList<object?> values) => inner.Insert(transaction, table, values);
+        public IReadOnlyList<object?> Insert(ISpoTransaction transaction, SchemaTable table, IReadOnlyList<object?> values) => inner.Insert(Unwrap(transaction), table, values);
 
         public Task<IReadOnlyList<object?>> InsertAsync(ISpoTransaction transaction, SchemaTable table, IReadOnlyList<object?> values, CancellationToken cancellationToken) =>
-            inner.InsertAsync(transaction, table, values, cancellationToken);
+            inner.InsertAsync(Unwrap(transaction), table, values, cancellationToken);
 
         public int Update(ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, IReadOnlyList<SpoColumnValue> changes, string? versionColumn, long? expectedVersion) =>
-            inner.Update(transaction, table, key, changes, versionColumn, expectedVersion);
+            inner.Update(Unwrap(transaction), table, key, changes, versionColumn, expectedVersion);
 
         public Task<int> UpdateAsync(ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, IReadOnlyList<SpoColumnValue> changes, string? versionColumn,
-            long? expectedVersion, CancellationToken cancellationToken) => inner.UpdateAsync(transaction, table, key, changes, versionColumn, expectedVersion, cancellationToken);
+            long? expectedVersion, CancellationToken cancellationToken) => inner.UpdateAsync(Unwrap(transaction), table, key, changes, versionColumn, expectedVersion, cancellationToken);
 
         public int Delete(ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, string? versionColumn = null, long? expectedVersion = null) =>
-            inner.Delete(transaction, table, key, versionColumn, expectedVersion);
+            inner.Delete(Unwrap(transaction), table, key, versionColumn, expectedVersion);
 
         public Task<int> DeleteAsync(ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, string? versionColumn, long? expectedVersion, CancellationToken cancellationToken) =>
-            inner.DeleteAsync(transaction, table, key, versionColumn, expectedVersion, cancellationToken);
+            inner.DeleteAsync(Unwrap(transaction), table, key, versionColumn, expectedVersion, cancellationToken);
 
         public IReadOnlyList<IReadOnlyList<object?>> Query(SpoQuery query)
         {
@@ -529,20 +546,20 @@ public abstract class CommitRetryTests : ConformanceTests
 
         public Task<bool> AnyAsync(SpoQuery query, CancellationToken cancellationToken) => inner.AnyAsync(query, cancellationToken);
 
-        public int ExecuteBulk(ISpoTransaction transaction, BulkCommand command) => ((IBulkConnection)inner).ExecuteBulk(transaction, command);
+        public int ExecuteBulk(ISpoTransaction transaction, BulkCommand command) => ((IBulkConnection)inner).ExecuteBulk(Unwrap(transaction), command);
 
         public Task<int> ExecuteBulkAsync(ISpoTransaction transaction, BulkCommand command, CancellationToken cancellationToken) =>
-            ((IBulkConnection)inner).ExecuteBulkAsync(transaction, command, cancellationToken);
+            ((IBulkConnection)inner).ExecuteBulkAsync(Unwrap(transaction), command, cancellationToken);
 
-        public BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, BulkCommand command, int keep) => ((IBulkConnection)inner).ExecuteBulkReturning(transaction, command, keep);
+        public BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, BulkCommand command, int keep) => ((IBulkConnection)inner).ExecuteBulkReturning(Unwrap(transaction), command, keep);
 
         public Task<BulkOutcome> ExecuteBulkReturningAsync(ISpoTransaction transaction, BulkCommand command, int keep, CancellationToken cancellationToken) =>
-            ((IBulkConnection)inner).ExecuteBulkReturningAsync(transaction, command, keep, cancellationToken);
+            ((IBulkConnection)inner).ExecuteBulkReturningAsync(Unwrap(transaction), command, keep, cancellationToken);
 
-        public int ExecuteRaw(ISpoTransaction transaction, IReadOnlyList<RawPart> parts) => ((IRawWriteConnection)inner).ExecuteRaw(transaction, parts);
+        public int ExecuteRaw(ISpoTransaction transaction, IReadOnlyList<RawPart> parts) => ((IRawWriteConnection)inner).ExecuteRaw(Unwrap(transaction), parts);
 
         public Task<int> ExecuteRawAsync(ISpoTransaction transaction, IReadOnlyList<RawPart> parts, CancellationToken cancellationToken) =>
-            ((IRawWriteConnection)inner).ExecuteRawAsync(transaction, parts, cancellationToken);
+            ((IRawWriteConnection)inner).ExecuteRawAsync(Unwrap(transaction), parts, cancellationToken);
 
         public void Dispose() => inner.Dispose();
 
@@ -579,6 +596,127 @@ public abstract class CommitRetryTests : ConformanceTests
         Assert.Empty(clock.Pauses);
         Assert.Empty(RetryEvents());
         Assert.Equal(1L, Convert.ToInt64(Db.Scalar("SELECT count(*) FROM \"CrNote\" WHERE \"Name\" = 'a'"), CultureInfo.InvariantCulture));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, true, true)]
+    [InlineData(false, true, false, true)]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, true, true)]
+    public async Task SetBasedWritesReportAnUncertainCommitAndKeepPendingChanges(bool raw, bool afterCommit, bool async, bool audit)
+    {
+        var inner = Db.CreateProvider();
+        var attempts = 0;
+        Action onBegin = () => attempts++;
+        var provider = inner is IMicrosecondTimestamps
+            ? new MicrosecondWriteFaultProvider(inner, onBegin)
+            : new WriteFaultProvider(inner, onBegin);
+        var builder = new SpoModelBuilder().AddModule<CommitRetryModule>().UseTrace(trace).UseTimeProvider(clock);
+        if (audit)
+            builder.UseAudit(SpoAuditLevel.Changes, options => options.NoSeals());
+        using var factory = SpoDataLayers.Create(layers => layers.Default(builder.Define(), provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options =>
+            {
+                options.RetryOnTransientError(3, TimeSpan.FromMilliseconds(100));
+                options.AllowSystemObjectSpace = audit; // the audit entries are read by a system ObjectSpace
+            }));
+
+        Guid id;
+        using (var seed = factory.CreateObjectSpace())
+        {
+            var note = seed.CreateObject<CrNote>();
+            note.Name = "initial";
+            seed.CommitChanges();
+            id = note.Id;
+        }
+        attempts = 0;
+        var interruptions = 0;
+        var fault = LostConnection();
+        Action interrupt = () =>
+        {
+            interruptions++;
+            throw fault;
+        };
+        if (afterCommit)
+            provider.AfterCommit = interrupt;
+        else
+            provider.BeforeCommit = interrupt;
+
+        using var space = factory.CreateObjectSpace();
+        var pending = Item(space, "pending");
+        var rawOptions = audit ? new SpoSqlWriteOptions { Tables = [typeof(CrNote)], AcceptUnaudited = true, Reason = "update note" } : null;
+        SpoCommitUncertainException error;
+        if (async)
+        {
+            error = raw
+                ? await Assert.ThrowsAsync<SpoCommitUncertainException>(() => space.ExecuteSqlAsync(
+                    $"UPDATE {SpoSql.Table<CrNote>()} SET {SpoSql.Identifier("Name")} = {"changed"}", rawOptions))
+                : await Assert.ThrowsAsync<SpoCommitUncertainException>(() => space.Query<CrNote>().ExecuteUpdateAsync(set => set.Set(note => note.Name, "changed")));
+        }
+        else
+        {
+            error = raw
+                ? Assert.Throws<SpoCommitUncertainException>(() => space.ExecuteSql(
+                    $"UPDATE {SpoSql.Table<CrNote>()} SET {SpoSql.Identifier("Name")} = {"changed"}", rawOptions))
+                : Assert.Throws<SpoCommitUncertainException>(() => space.Query<CrNote>().ExecuteUpdate(set => set.Set(note => note.Name, "changed")));
+        }
+
+        Assert.Equal(SpoCommitUncertainException.ErrorCode, error.Code);
+        Assert.Same(fault, error.InnerException);
+        Assert.Empty(error.Changes);
+        Assert.Equal(0, error.Result.Count);
+        Assert.Equal(1, interruptions);
+        Assert.Equal(1, attempts);
+        Assert.Empty(clock.Pauses);
+        Assert.Empty(RetryEvents());
+        Assert.True(space.IsNewObject(pending));
+
+        // The callbacks are captured at open. The old connection would still throw if the next commit reused it.
+        provider.BeforeCommit = null;
+        provider.AfterCommit = null;
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+        Assert.False(space.IsNewObject(pending));
+
+        using var independent = factory.CreateObjectSpace();
+        Assert.Equal(afterCommit ? "changed" : "initial", independent.GetObjectByKey<CrNote>(id)!.Name);
+        if (audit)
+        {
+            using var system = factory.CreateSystemObjectSpace("verify the write audit");
+            var entries = system.Audit.Query().ByKind(raw ? SpoAuditKind.RawWrite : SpoAuditKind.BulkUpdate).ToList();
+            Assert.Equal(afterCommit ? 1 : 0, entries.Count);
+        }
+    }
+
+    [ConformanceFact]
+    public void StandaloneCommitRefusedBeforeSendingKeepsItsError()
+    {
+        var inner = Db.CreateProvider();
+        var certainty = new SpoTransientException(LostConnection(), SpoTransientPhase.BeforeSend);
+        var provider = inner is IMicrosecondTimestamps
+            ? new MicrosecondWriteFaultProvider(inner, static () => { })
+            : new WriteFaultProvider(inner, static () => { });
+        var definition = new SpoModelBuilder().AddModule<CommitRetryModule>().Define();
+        using var factory = SpoDataLayers.Create(layers =>
+            layers.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString));
+        using (var seed = factory.CreateObjectSpace())
+        {
+            seed.CreateObject<CrNote>().Name = "initial";
+            seed.CommitChanges();
+        }
+
+        provider.BeforeCommit = () => throw certainty;
+        using var space = factory.CreateObjectSpace();
+        var fault = Assert.Throws<SpoTransientException>(() =>
+            space.Query<CrNote>().ExecuteUpdate(set => set.Set(note => note.Name, "changed")));
+        Assert.Same(certainty, fault);
+        Assert.Equal("initial", Assert.Single(space.Query<CrNote>()).Name);
     }
 
     [ConformanceFact]
