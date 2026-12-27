@@ -12,12 +12,11 @@ internal sealed partial class SpoObjectSpace
     private RowScope? elevatedScope;
     // The same for reads that make tracked objects: the rows are found without the query filters, the field accesses stay (see ElevateRows).
     private int rowElevation;
-    private RowScope? rowElevatedScope;
 
     // The tenant and company scope without the query filters and field accesses: the scope of the package's own reads (see Elevate).
     private RowScope ElevatedScope => elevatedScope ??= RowScope.For(model, Context, null, null);
 
-    private RowScope RowElevatedScope => rowElevatedScope ??= RowScope.For(model, Context, null, BaseScope.Grants);
+    private RowScope RowElevatedScope => (rare ??= new()).RowElevatedScope ??= RowScope.For(model, Context, null, BaseScope.Grants);
 
     /// <summary>
     /// Forgets what the seams answered from the context's security knowledge: the query-filter answers, the field grants, the read grants and the gate evaluators

@@ -24,6 +24,7 @@ internal sealed partial class SpoObjectSpace
         public FileWork? Files;
         public bool ForgotNew;
         public HashSet<Tracked>? DroppedForMark;
+        public RowScope? RowElevatedScope;
         public HashSet<(SPOLiteObject Referrer, AssociationMetadata Association)>? HiddenByMark;
     }
 
