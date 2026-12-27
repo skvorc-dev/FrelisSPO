@@ -112,8 +112,8 @@ internal sealed partial class SpoObjectSpace
             if (supplied != 0 && !tracked.IsNew)
                 continue;
             // A supplied number is an import (card P1.F10.11): the same check as the other administrative number calls.
-            if (supplied != 0)
-                CheckNumberAdministration(info);
+            if (supplied != 0 && !MayAdministerNumbers(info))
+                throw NumberAdministrationDenied(info, ofRow: true, await CompanyOfRefusedRowAsync(async, tracked, ct));
             if (supplied == 0 && sequential.Property.Sequential!.AssignWhen is { } assignWhen && !assignWhen(tracked.Entity))
                 continue;
             var key = SeriesKeyOf(tracked, sequential);

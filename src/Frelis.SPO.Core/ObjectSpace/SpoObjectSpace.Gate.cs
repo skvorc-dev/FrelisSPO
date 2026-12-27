@@ -272,23 +272,25 @@ internal sealed partial class SpoObjectSpace
         };
 
     // A row denial may precede the save's normal company lookup. Resolve it only on an audited refusal.
-    // If the lookup cannot establish the company, the denial stays visible only to the system audit.
     private async ValueTask<SpoAccessDeniedException> DeniedOnRowAsync(bool async, Tracked tracked, SpoWriteOperation operation,
-        string reason, CancellationToken ct, Guid? company = null)
+        string reason, CancellationToken ct, Guid? company = null) =>
+        DeniedOnRow(tracked, operation, reason, company ?? await CompanyOfRefusedRowAsync(async, tracked, ct));
+
+    // If the lookup cannot establish the company, the denial stays visible only to the system audit.
+    private async ValueTask<Guid?> CompanyOfRefusedRowAsync(bool async, Tracked tracked, CancellationToken ct)
     {
-        if (company is null && tracked.Info.Table.CompanyColumn is not null && model.AuditTable is not null
-            && model.ResolveAuditLevel(tracked.Info.Metadata) >= SpoAuditLevel.Security)
+        if (tracked.Info.Table.CompanyColumn is null || model.AuditTable is null
+            || model.ResolveAuditLevel(tracked.Info.Metadata) < SpoAuditLevel.Security)
+            return null;
+        try
         {
-            try
-            {
-                company = await CompanyOfAsync(async, tracked.Info, tracked.Entity, 0, ct);
-            }
-            catch (Exception failure)
-            {
-                model.Trace?.Error(SpoTraceEvent.CommandFailed, null, failure.GetType());
-            }
+            return await CompanyOfAsync(async, tracked.Info, tracked.Entity, 0, ct);
         }
-        return DeniedOnRow(tracked, operation, reason, company);
+        catch (Exception failure)
+        {
+            model.Trace?.Error(SpoTraceEvent.CommandFailed, null, failure.GetType());
+            return null;
+        }
     }
 
     internal bool RestoreWritesOtherFields(SPOLiteObject entity) =>
