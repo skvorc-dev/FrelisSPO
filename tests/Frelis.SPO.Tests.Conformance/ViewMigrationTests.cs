@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Migrations;
@@ -237,7 +238,7 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
     {
         var provider = NewProvider();
         var defV1 = new SpoModelBuilder().AddModule<VmChainV1Module>().Define();
-        var initial = SpoMigrationScaffolder.Scaffold(defV1, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+        var initial = SpoMigrationScaffolder.Scaffold(defV1, provider, null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
 
         Assert.Empty(initial.Refused);
         Assert.False(initial.LosesData);
@@ -249,7 +250,7 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
         // Changing a view definition constant scaffolds DropView + CreateView with no data loss.
         var defChanged = new SpoModelBuilder().AddModule<VmChainChangedConstModule>().Define();
         var v1Snap = initial.Snapshot;
-        var changed = SpoMigrationScaffolder.Scaffold(defChanged, provider, v1Snap, new SpoScaffoldOptions { Version = 2, Name = "ChangeFilter", Namespace = "TestMigrations" });
+        var changed = SpoMigrationScaffolder.Scaffold(defChanged, provider, v1Snap, new SpoMigrationScaffoldOptions { Version = 2, Name = "ChangeFilter", Namespace = "TestMigrations" });
         Assert.Empty(changed.Refused);
         Assert.False(changed.LosesData);
         // Drops Top -> Mid -> Base (dependents first), then recreates Base.
@@ -260,12 +261,58 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
 
         // Dropping a column (Extra) on VmOrder (VmOrderV2) drops dependent views before DropColumn and recreates after.
         var defV2 = new SpoModelBuilder().AddModule<VmChainRenamedModule>().Define();
-        var colDrop = SpoMigrationScaffolder.Scaffold(defV2, provider, v1Snap, new SpoScaffoldOptions { Version = 2, Name = "DropExtra", Namespace = "TestMigrations" });
+        var colDrop = SpoMigrationScaffolder.Scaffold(defV2, provider, v1Snap, new SpoMigrationScaffoldOptions { Version = 2, Name = "DropExtra", Namespace = "TestMigrations" });
         Assert.Empty(colDrop.Refused);
         var dropViewIdx = colDrop.Operations.ToList().FindIndex(o => o.Kind == SpoMigrationOperationKind.DropView);
         var dropColIdx = colDrop.Operations.ToList().FindIndex(o => o.Kind == SpoMigrationOperationKind.DropColumn);
         var createViewIdx = colDrop.Operations.ToList().FindIndex(o => o.Kind == SpoMigrationOperationKind.CreateView);
         Assert.True(dropViewIdx >= 0 && dropColIdx > dropViewIdx && createViewIdx > dropColIdx);
+    }
+
+    [ConformanceTheory]
+    [InlineData("duplicate-id")]
+    [InlineData("duplicate-name")]
+    [InlineData("invalid-name")]
+    [InlineData("invalid-column")]
+    [InlineData("invalid-type")]
+    [InlineData("invalid-source")]
+    [InlineData("invalid-dependency")]
+    public void MalformedPreviousViewsAreRefusedAsInvalidSnapshots(string defect)
+    {
+        var provider = NewProvider();
+        var definition = new SpoModelBuilder().AddModule<VmChainV1Module>().Define();
+        var initial = SpoMigrationScaffolder.Scaffold(definition, provider, null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial" });
+        var snapshot = JsonNode.Parse(initial.Snapshot)!.AsObject();
+        var views = snapshot["views"]!.AsArray();
+        var first = views[0]!;
+        switch (defect)
+        {
+            case "duplicate-id":
+                views[1]!["id"] = first["id"]!.GetValue<string>();
+                break;
+            case "duplicate-name":
+                views[1]!["name"] = first["name"]!.GetValue<string>();
+                break;
+            case "invalid-name":
+                first["name"] = "invalid view";
+                break;
+            case "invalid-column":
+                first["columns"]![0]!["name"] = "invalid column";
+                break;
+            case "invalid-type":
+                first["columns"]![0]!["type"] = "unknown-type";
+                break;
+            case "invalid-source":
+                views.First(view => view!["sources"] is JsonArray { Count: > 0 })!["sources"]![0] = "invalid source";
+                break;
+            case "invalid-dependency":
+                views.First(view => view!["dependsOn"] is JsonArray { Count: > 0 })!["dependsOn"]![0] = "invalid dependency";
+                break;
+        }
+
+        var error = Assert.Throws<SpoModelException>(() => SpoMigrationScaffolder.Scaffold(definition, provider,
+            snapshot.ToJsonString(), new SpoMigrationScaffoldOptions { Version = 2, Name = "Upgrade" }));
+        Assert.Equal(SpoModelException.ScaffoldSnapshotInvalid, error.Code);
     }
 
     [ConformanceFact]
@@ -359,7 +406,7 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
         SpoModelBuilder Builder() => prefix.Length == 0 ? new SpoModelBuilder() : new SpoModelBuilder().UseTablePrefix(prefix);
         var provider = NewProvider();
         var defV1 = Builder().AddModule<VmChainV1Module>().Define();
-        var initial = SpoMigrationScaffolder.Scaffold(defV1, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
+        var initial = SpoMigrationScaffolder.Scaffold(defV1, provider, null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial", Namespace = "TestMigrations" });
         Assert.Empty(initial.Refused);
         Assert.All(initial.Operations.Where(o => o.Kind == SpoMigrationOperationKind.CreateView),
             o => Assert.Equal(prefix.Length > 0, o.Sql?.Contains("{prefix}", StringComparison.Ordinal) == true));
@@ -385,7 +432,7 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
 
         // Upgrade to VmChainChangedConstModule (drops Top/Mid/Base, recreates Base with Amount >= 50).
         var defChanged = Builder().AddModule<VmChainChangedConstModule>().Define();
-        var changed = SpoMigrationScaffolder.Scaffold(defChanged, NewProvider(), initial.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "ChangeFilter", Namespace = "TestMigrations" });
+        var changed = SpoMigrationScaffolder.Scaffold(defChanged, NewProvider(), initial.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "ChangeFilter", Namespace = "TestMigrations" });
         var reg2 = new SpoMigrationRegistration("app", 2, "ChangeFilter", new Replay(changed.Operations), null, changed.LosesData);
 
         var v2Model = Builder()
@@ -447,7 +494,7 @@ public abstract class ViewMigrationTests(ProviderFixture fixture) : ConformanceT
     {
         var provider = NewProvider();
         var definition = new SpoModelBuilder().AddModule<VmExistingSourceModule>().UseTablePrefix("app_").Define();
-        var result = SpoMigrationScaffolder.Scaffold(definition, provider, null, new SpoScaffoldOptions { Version = 1, Name = "Initial" });
+        var result = SpoMigrationScaffolder.Scaffold(definition, provider, null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial" });
         Assert.Empty(result.Refused);
         var select = Assert.Single(result.Operations).Sql ?? throw new InvalidOperationException();
         Assert.Contains("app_v_external_items", select, StringComparison.Ordinal);

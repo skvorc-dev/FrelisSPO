@@ -62,6 +62,25 @@ public abstract class NestedCompanyTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
+    public async Task AsyncCompanyLookupHonorsCancellationAndReadsTheCompanyOfACopiedSavedRow()
+    {
+        using var root = BothCompanies(Model());
+        var invoice = root.CreateObject<CmInvoice>(1);
+        root.SetCompanyOf(invoice, CompanyB);
+        await root.CommitChangesAsync();
+        using var child = root.CreateNestedObjectSpace();
+        var copy = child.GetObject(invoice)!;
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => child.GetCompanyOfAsync(copy, cancelled.Token).AsTask());
+        var syncTrips = Db.SyncRoundTrips;
+        Assert.Equal(CompanyB, await child.GetCompanyOfAsync(copy));
+        Assert.Equal(CompanyB, await child.GetCompanyOfAsync(copy));
+        Assert.Equal(syncTrips, Db.SyncRoundTrips);
+    }
+
+    [ConformanceFact]
     public void AGrandchildSeesTheCompanyOfAnObjectTheChildMade()
     {
         using var root = BothCompanies(Model());

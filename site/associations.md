@@ -156,6 +156,11 @@ Sources: `ManyToManyTests.TheLinkTableHasTwoKeyColumnsThePairAsPrimaryKeyAndTwoF
 `[SpoAggregated]` on a collection says that the lines belong to the invoice; on a reference it says that the target does.
 Owned objects are deleted, purged and restored with their owner: see [deleting](#deleting).
 
+Generated and hand-written `EntityMetadata` both snapshot association lists when initialized and expose them as read-only views.
+
+The public `AssociationMetadata.SetValue` and `SetIsLoaded` delegates are generated-code infrastructure.
+Use the entity properties and the ObjectSpace loading methods in application code.
+
 ## Working with collections
 
 A `SpoCollection<T>` is live: it is the in-memory view of the references, and both ends always agree.

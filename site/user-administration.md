@@ -92,7 +92,7 @@ have none:
 ```csharp
 var previous = File.ReadAllText("Migrations/Alpha5.snapshot.json");
 var result = SpoMigrationScaffolder.Scaffold(builder.Define(), provider, previous,
-    new SpoScaffoldOptions { Version = 1, Name = "SecurityUpgrade" });
+    new SpoMigrationScaffoldOptions { Version = 1, Name = "SecurityUpgrade" });
 result.WriteFiles("Migrations");
 ```
 

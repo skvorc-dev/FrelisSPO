@@ -463,12 +463,12 @@ public abstract class MigrationDataTests(ProviderFixture fixture) : ConformanceT
         return tenantMode ? builder.UseTenantMode() : builder;
     }
 
-    private SpoScaffoldResult Scaffold(MdRelease release, bool textFormats, string? previous, long version, bool tenantMode = false,
+    private SpoMigrationScaffoldResult Scaffold(MdRelease release, bool textFormats, string? previous, long version, bool tenantMode = false,
         SpoStorageFormats? formats = null) =>
         SpoMigrationScaffolder.Scaffold(Builder(release, textFormats, tenantMode, formats).Define(), NewProvider(), previous,
-            new SpoScaffoldOptions { Version = version, Name = "M" + version });
+            new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
 
-    private (SpoScaffoldResult Result, SpoMigrationRegistration Registration, SpoModel Model) Install(MdRelease release, bool textFormats)
+    private (SpoMigrationScaffoldResult Result, SpoMigrationRegistration Registration, SpoModel Model) Install(MdRelease release, bool textFormats)
     {
         var first = Scaffold(release, textFormats, null, 1);
         Assert.Empty(first.Refused);
@@ -483,7 +483,7 @@ public abstract class MigrationDataTests(ProviderFixture fixture) : ConformanceT
         return model;
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version, object? fill = null) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version, object? fill = null) =>
         new("app", version, "M" + version, new Replay(result.Operations, fill), null, result.LosesData);
 
     private static SpoMigrationRegistration Hand(long version, Action<SpoMigrationBuilder> steps)

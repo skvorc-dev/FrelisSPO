@@ -131,14 +131,14 @@ public abstract class ValueTypeSchemaTests(ProviderFixture fixture) : Conformanc
 
     private SpoModelBuilder Current() => new SpoModelBuilder().AddModule<ValueTypeModule>();
 
-    private SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
+    private SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version)
     {
-        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+        var result = SpoMigrationScaffolder.Scaffold(builder.Define(), NewProvider(), previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
         Assert.Empty(result.Refused);
         return result;
     }
 
-    private static SpoMigrationRegistration Registration(SpoScaffoldResult result, long version) =>
+    private static SpoMigrationRegistration Registration(SpoMigrationScaffoldResult result, long version) =>
         new("app", version, "M" + version, new Replay(result.Operations), null, result.LosesData);
 
     private SpoModel Migrating(SpoModelBuilder builder, params SpoMigrationRegistration[] migrations) =>
@@ -149,7 +149,7 @@ public abstract class ValueTypeSchemaTests(ProviderFixture fixture) : Conformanc
 
     private static SchemaTable Table(SpoModel model, string name) => model.Schema.Tables.Single(t => t.Name == name);
 
-    private SpoScaffoldResult Install(SpoModelBuilder release1)
+    private SpoMigrationScaffoldResult Install(SpoModelBuilder release1)
     {
         var first = Scaffold(release1, null, 1);
         Db.ApplyMigrations(release1.UseSchemaMode(SpoSchemaMode.Migrate).UseMigrations([Registration(first, 1)]).Build(NewProvider()));

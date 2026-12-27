@@ -24,6 +24,9 @@ listed in the [provider contract reference](https://github.com/skvorc-dev/Frelis
    typed error's sanitized message at application boundaries. Keep SQL, parameter values, and connection secrets out of
    application-visible diagnostics.
 
+`SpoProviderRegistry.Register` and `Keys` are public infrastructure for generated provider discovery and diagnostics.
+Applications choose a provider through `UseProvider` or a provider-specific configuration method.
+
 ## Run conformance tests
 
 The `Frelis.SPO.Conformance` package is newer than `0.1.0-alpha.7`. Until the next pre-release, pack it from a checkout.

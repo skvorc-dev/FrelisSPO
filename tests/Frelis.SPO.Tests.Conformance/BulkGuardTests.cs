@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -186,6 +187,41 @@ public abstract class BulkGuardTests(ProviderFixture fixture) : ConformanceTests
             Assert.Equal(2, space.Query<BgItem>().ExecuteUpdate(s => s.Set(x => x.Amount, 0)));
         using var read = Open(Model());
         Assert.Equal([11, 0, 0], read.Query<BgItem>().OrderBy(x => x.Id).Select(x => x.Amount).ToList());
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATargetHiddenJustBeforeTheWriteTransactionIsNoLongerAReference(bool async)
+    {
+        SeedItemsAndDocs();
+        Action? hide = null;
+        var inner = NewProvider();
+        Action onBegin = () =>
+        {
+            var once = hide;
+            hide = null;
+            once?.Invoke();
+        };
+        ISpoProvider provider = inner is IMicrosecondTimestamps
+            ? new CommitRetryTests.MicrosecondWriteFaultProvider(inner, onBegin)
+            : new CommitRetryTests.WriteFaultProvider(inner, onBegin);
+        using var space = Db.OpenObjectSpace(new SpoModelBuilder().AddModule<BulkGuardModule>().UseQueryFilter(new HideBigItems()).Build(provider));
+        var visible = space.GetObjectByKey<BgItem>(1)!;
+        hide = () =>
+        {
+            using var other = Open(Model());
+            other.GetObjectByKey<BgItem>(1)!.Amount = 500;
+            other.CommitChanges();
+        };
+
+        var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(async () => _ = async
+            ? await space.Query<BgDoc>().ExecuteUpdateAsync(s => s.Set(x => x.Item, visible))
+            : space.Query<BgDoc>().ExecuteUpdate(s => s.Set(x => x.Item, visible)));
+
+        Assert.Equal(SpoAccessDeniedException.ReferenceNotReadable, denied.ReasonCode);
+        using var read = Open(Model());
+        Assert.Equal(0, read.Query<BgDoc>().Count(d => d.Item != null));
     }
 
     [ConformanceFact]

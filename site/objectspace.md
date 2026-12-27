@@ -133,7 +133,7 @@ Sources: `DeleteTests`, `RestoreAndPurgeTests`, `CollectionPendingTests`, `Aggre
 
 `CommitChanges()` returns a `SpoCommitResult` that lists what the commit saved; you may ignore it ([Commit result and server changes](commit-result.md)). A commit with nothing to save opens no transaction.
 
-After a cancelled commit or a failure with a confirmed rollback, the pending edits and their old values remain. Fix the cause and commit again, or give the changes up with `Rollback()`. An uncertain commit (`SPO1014`) discards the ObjectSpace because the database outcome is unknown. A `SpoAfterCommitException` (`SPO1087`) reports a failure after the changes were committed. See [Transactions and concurrency](transactions.md).
+After a cancelled commit or a failure with a confirmed rollback, the pending edits and their old values remain. Fix the cause and commit again, or give the changes up with `Rollback()`. An uncertain commit (`SPO1014`) discards the ObjectSpace because the database outcome is unknown. The security-change sinks receive the affected security-relevant types so they can invalidate cached permissions. A `SpoAfterCommitException` (`SPO1087`) reports a callback failure after a successful commit. Its commit result identifies the changes already saved. See [Transactions and concurrency](transactions.md).
 
 ## Rollback
 
@@ -143,8 +143,10 @@ After a cancelled commit or a failure with a confirmed rollback, the pending edi
 - New objects leave the ObjectSpace. Using one with it afterwards is the "not tracked" error `SPO1012`.
 - Objects marked for delete, restore or purge stay tracked and are no longer marked. A reference that was first read
   while its target was marked read `null`; after the rollback it gives the target again. The same holds after
-  `Discard`, `Restore` and `ReloadObject` clear the mark. A target that
-  a filter or a row rule hides still reads `null`.
+  `Discard`, `Restore` and `ReloadObject` clear the mark. A reload repairs the reference before it announces the reloaded values.
+  A nested ObjectSpace also repairs the reference when an ancestor
+  clears the mark. A restore cascade repairs references to the owned objects it unmarks. Targets hidden by a filter or row
+  rule still read as `null`.
 - It is refused from a hook or an event handler of a running call (`SPO1085`).
 
 Source: `RollbackAndStateTests`.

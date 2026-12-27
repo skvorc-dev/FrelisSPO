@@ -1,9 +1,11 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
@@ -123,6 +125,60 @@ public sealed partial class RestrDeal : SPOBaseObject
     public string? AgentNote { get => field; set => SetPropertyValue(nameof(AgentNote), ref field, value); }
 }
 
+[SpoEntity("019b5c00-0001-7000-8000-000000000001")]
+[SpoDataSubject]
+[SpoCompanyOwned]
+public sealed partial class RestrFilePerson : SPOBaseObject
+{
+    [SpoField(1)]
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+
+    [SpoField(2), SpoAssociation("RestrFilePerson-Photo")]
+    public partial SpoFile? Photo { get; set; }
+
+    [SpoField(3), SpoAssociation("RestrFilePerson-Avatar")]
+    public partial SpoImage? Avatar { get; set; }
+}
+
+[SpoEntity("019b5c00-0002-7000-8000-000000000002")]
+[SpoCompanyOwned]
+public sealed partial class RestrExcludedNote : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RestrFilePerson-ExcludedNotes")]
+    public partial RestrFilePerson? Person { get; set; }
+
+    [SpoField(2)]
+    [SpoGdpr(Purpose = "restr.internal", Retention = "P1Y", LegalBasis = SpoLegalBasis.LegalObligation, ExportExclude = true)]
+    public string? InternalCode { get => field; set => SetPropertyValue(nameof(InternalCode), ref field, value); }
+
+    [SpoField(3)]
+    public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
+}
+
+[SpoEntity("019b5c00-0003-7000-8000-000000000003")]
+[SpoCompanyOwned]
+public sealed partial class RestrPersonalDoc : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RestrFilePerson-Docs")]
+    public partial RestrFilePerson? Person { get; set; }
+
+    [SpoField(2), SpoAssociation("RestrPersonalDoc-File"), SpoGdpr]
+    public partial SpoFile? Document { get; set; }
+
+    [SpoField(3)]
+    public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
+}
+
+public sealed class SubjectRestrictionFilesModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+    [
+        RestrFilePerson.SpoMetadata,
+        RestrExcludedNote.SpoMetadata,
+        RestrPersonalDoc.SpoMetadata,
+    ];
+}
+
 public sealed class SubjectRestrictionModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -186,7 +242,7 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
     private static SpoObjectSpaceOptions UserOptions(Guid tenant, Guid company) =>
         new() { Context = SpoExecutionContext.Create(c => { c.UserId = "clerk"; c.TenantId = tenant; c.CurrentCompanyId = company; }) };
 
-    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, ISpoTrace? trace = null, bool audit = true)
+    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, ISpoTrace? trace = null, bool audit = true, ISpoProvider? wrapped = null)
     {
         var builder = new SpoModelBuilder()
             .UseTimeProvider(clock)
@@ -198,7 +254,7 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
         if (trace is not null)
             builder.UseTrace(trace);
         var definition = builder.Define();
-        var provider = NewProvider();
+        var provider = wrapped ?? NewProvider();
         return SpoDataLayers.Create(d => d.Default(
             definition,
             provider,
@@ -387,6 +443,65 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
         }
     }
 
+    [ConformanceTheory]
+    [InlineData("update", true)]
+    [InlineData("update", false)]
+    [InlineData("delete", true)]
+    [InlineData("purge links", true)]
+    public async Task ARestrictionCommittedJustBeforeTheWriteTransactionStopsTheSetStatement(string statement, bool async)
+    {
+        Action? restrict = null;
+        var inner = NewProvider();
+        Action onBegin = () =>
+        {
+            var once = restrict;
+            restrict = null;
+            once?.Invoke();
+        };
+        ISpoProvider wrapped = inner is IMicrosecondTimestamps
+            ? new CommitRetryTests.MicrosecondWriteFaultProvider(inner, onBegin)
+            : new CommitRetryTests.WriteFaultProvider(inner, onBegin);
+        using var factory = CreateFactory(new FixedClock(new DateTimeOffset(2026, 8, 4, 10, 0, 0, TimeSpan.Zero)),
+            audit: statement != "purge links", wrapped: wrapped); // a set statement never removes the link rows of an audited class
+        var tenant = Guid.CreateVersion7();
+        var options = UserOptions(tenant, Guid.CreateVersion7());
+        Guid personId;
+        using (var setup = factory.CreateObjectSpace(options))
+        {
+            var person = setup.CreateObject<RestrPerson>();
+            var order = setup.CreateObject<RestrOrder>();
+            order.Person = person;
+            var tag = setup.CreateObject<RestrTag>();
+            person.Tags.Add(tag);
+            await setup.CommitChangesAsync();
+            personId = person.Id;
+            if (statement == "purge links")
+            {
+                setup.Delete(tag);
+                await setup.CommitChangesAsync();
+            }
+        }
+        using var space = factory.CreateObjectSpace(options);
+        restrict = () =>
+        {
+            using var system = factory.CreateSystemObjectSpace("restrict", SpoTenantScope.ForTenant(tenant));
+            Assert.True(system.PersonalData.RestrictSubject<RestrPerson>(new SpoKeyValue(personId), "disputed"));
+        };
+
+        var error = await Assert.ThrowsAsync<SpoSubjectRestrictedException>(async () => _ = (statement, async) switch
+        {
+            ("update", true) => await space.Query<RestrOrder>().ExecuteUpdateAsync(s => s.Set(o => o.Total, 777)),
+            ("update", false) => space.Query<RestrOrder>().ExecuteUpdate(s => s.Set(o => o.Total, 777)),
+            ("delete", _) => await space.Query<RestrOrder>().ExecuteDeleteAsync(),
+            _ => await space.Query<RestrTag>().OnlyDeleted().ExecuteDeleteAsync(purge: true),
+        });
+
+        Assert.Equal(SpoSubjectRestrictedException.ErrorCode, error.Code);
+        using var read = factory.CreateObjectSpace(options);
+        Assert.Equal(0, (await read.Query<RestrOrder>().SingleAsync()).Total);
+        Assert.Equal(1, await read.Query<RestrTag>().IncludeDeleted().CountAsync());
+    }
+
     [ConformanceFact]
     public async Task TheReportedSubjectIsTheOneWhoseSetHoldsTheRow()
     {
@@ -572,5 +687,290 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
             await space.CommitChangesAsync();
             Assert.Equal(0, trace.QueryCount);
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoWriteOperation.Update, false)]
+    [InlineData(SpoWriteOperation.Update, true)]
+    [InlineData(SpoWriteOperation.Delete, false)]
+    [InlineData(SpoWriteOperation.Delete, true)]
+    [InlineData(SpoWriteOperation.Purge, false)]
+    [InlineData(SpoWriteOperation.Purge, true)]
+    public async Task KnownBulkRestrictionRefusesBeforeOpeningAWriteTransaction(SpoWriteOperation operation, bool useAsync)
+    {
+        var queried = new List<string>();
+        var starts = 0;
+        var queriesAtBegin = 0;
+        void OnBegin()
+        {
+            starts++;
+            queriesAtBegin = queried.Count;
+        }
+        void OnQuery(SpoQuery query) => queried.Add(query.Table.Name);
+        var provider = NewProvider();
+        var wrapped = provider is IMicrosecondTimestamps
+            ? new CommitRetryTests.MicrosecondWriteFaultProvider(provider, OnBegin, OnQuery)
+            : new CommitRetryTests.WriteFaultProvider(provider, OnBegin, OnQuery);
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 3, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFactory(clock, audit: false, wrapped: wrapped);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var options = UserOptions(tenant, company);
+        using var seed = factory.CreateObjectSpace(options);
+        var person = seed.CreateObject<RestrPerson>();
+        person.Name = "restricted";
+        seed.CommitChanges();
+        if (operation == SpoWriteOperation.Update)
+        {
+            // With a warm, unrestricted cache, the write must still consult stored state after beginning its transaction.
+            using var unrestricted = factory.CreateObjectSpace(options);
+            var rows = unrestricted.Query<RestrPerson>().Where(row => row.Id == person.Id);
+            var updated = useAsync
+                ? await rows.ExecuteUpdateAsync(s => s.Set(row => row.Name, "allowed"))
+                : rows.ExecuteUpdate(s => s.Set(row => row.Name, "allowed"));
+            Assert.Equal(1, updated);
+            Assert.Contains("spo_subject_state", queried.Skip(queriesAtBegin));
+        }
+        using (var sys = factory.CreateSystemObjectSpace("restrict subject", SpoTenantScope.ForTenant(tenant)))
+            sys.PersonalData.RestrictSubject<RestrPerson>(new SpoKeyValue(person.Id), "hold");
+
+        using var space = factory.CreateObjectSpace(options);
+        var query = space.Query<RestrPerson>().Where(row => row.Id == person.Id);
+        if (operation == SpoWriteOperation.Purge)
+            query = query.OnlyDeleted();
+        var before = starts;
+        if (useAsync)
+        {
+            Task<int> WriteAsync() => operation == SpoWriteOperation.Update
+                ? query.ExecuteUpdateAsync(s => s.Set(row => row.Name, "changed"))
+                : query.ExecuteDeleteAsync(purge: operation == SpoWriteOperation.Purge);
+            await Assert.ThrowsAsync<SpoSubjectRestrictedException>(WriteAsync);
+            Assert.Equal(before, starts);
+            await space.ExecuteInTransactionAsync(async _ =>
+            {
+                await Assert.ThrowsAsync<SpoSubjectRestrictedException>(WriteAsync);
+            });
+        }
+        else
+        {
+            int Write() => operation == SpoWriteOperation.Update
+                ? query.ExecuteUpdate(s => s.Set(row => row.Name, "changed"))
+                : query.ExecuteDelete(purge: operation == SpoWriteOperation.Purge);
+            Assert.Throws<SpoSubjectRestrictedException>(() => Write());
+            Assert.Equal(before, starts);
+            space.ExecuteInTransaction(_ => { Assert.Throws<SpoSubjectRestrictedException>(() => Write()); });
+        }
+        Assert.Equal(before + 1, starts);
+    }
+
+    private enum RestrFileStores { Database }
+
+    private ISpoObjectSpaceFactory CreateFileFactory(FixedClock clock, ISpoTrace? trace = null)
+    {
+        var builder = new SpoModelBuilder()
+            .UseTimeProvider(clock)
+            .AddModule<SubjectRestrictionFilesModule>()
+            .UseTenantMode()
+            .UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals())
+            .UseFileStorage<RestrFileStores>(files => files.AddDatabase(RestrFileStores.Database).Default(RestrFileStores.Database));
+        if (trace is not null)
+            builder.UseTrace(trace);
+        var definition = builder.Define();
+        var provider = NewProvider();
+        return SpoDataLayers.Create(d => d.Default(
+            definition,
+            provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot(TestRoot()));
+                o.UseAuditAccess(new AllowAllAuditAccess());
+            }));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestrictionCoversOwnedFilesAndExcludedOrFileOnlyRelatedRows(bool useAsync)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 4, 10, 0, 0, TimeSpan.Zero));
+        var trace = new CountingTrace();
+        using var factory = CreateFileFactory(clock, trace);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var userOpts = UserOptions(tenant, company);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==");
+
+        Guid personId, photoId, avatarId, noteId, docId, docFileId;
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var person = space.CreateObject<RestrFilePerson>();
+            person.Name = "Alice";
+            person.Photo = SpoFile.FromStream(space, new MemoryStream("photo"u8.ToArray()), "photo.txt");
+            person.Avatar = SpoImage.FromStream(space, new MemoryStream(png), "avatar.png");
+
+            var note = space.CreateObject<RestrExcludedNote>();
+            note.Person = person;
+            note.InternalCode = "SECRET-1";
+            note.Label = "initial";
+
+            var doc = space.CreateObject<RestrPersonalDoc>();
+            doc.Person = person;
+            doc.Title = "contract";
+            doc.Document = SpoFile.FromStream(space, new MemoryStream("doc-body"u8.ToArray()), "contract.txt");
+
+            if (useAsync)
+                await space.CommitChangesAsync();
+            else
+                space.CommitChanges();
+
+            personId = person.Id;
+            photoId = person.Photo.Id;
+            avatarId = person.Avatar.Id;
+            noteId = note.Id;
+            docId = doc.Id;
+            docFileId = doc.Document.Id;
+        }
+
+        // Warm cache while unrestricted: a plain save on an unrelated note runs 0 restriction queries.
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var note = space.GetObjectByKey<RestrExcludedNote>(new SpoKeyValue(noteId))!;
+            note.Label = "before-restrict";
+            space.CommitChanges();
+
+            note.Label = "before-restrict-2";
+            trace.Reset();
+            if (useAsync)
+                await space.CommitChangesAsync();
+            else
+                space.CommitChanges();
+            Assert.Equal(0, trace.QueryCount);
+        }
+
+        // Restrict the person.
+        using (var sys = factory.CreateSystemObjectSpace("restrict-files", SpoTenantScope.ForTenant(tenant)))
+        {
+            if (useAsync)
+                await sys.PersonalData.RestrictSubjectAsync<RestrFilePerson>(new SpoKeyValue(personId), "hold");
+            else
+                sys.PersonalData.RestrictSubject<RestrFilePerson>(new SpoKeyValue(personId), "hold");
+        }
+
+        // 1. Direct rename / change / delete / purge on owned SpoFile and SpoImage must fail with SPO1482.
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var photo = space.GetObjectByKey<SpoFile>(new SpoKeyValue(photoId))!;
+            photo.FileName = "renamed.txt";
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var avatar = space.GetObjectByKey<SpoImage>(new SpoKeyValue(avatarId))!;
+            avatar.FileName = "renamed.png";
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var photo = space.GetObjectByKey<SpoFile>(new SpoKeyValue(photoId))!;
+            space.Delete(photo);
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var photo = space.GetObjectByKey<SpoFile>(new SpoKeyValue(photoId))!;
+            space.Delete(photo);
+            space.Purge(photo);
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var docFile = space.GetObjectByKey<SpoFile>(new SpoKeyValue(docFileId))!;
+            docFile.FileName = "tampered.txt";
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var person = space.GetObjectByKey<RestrFilePerson>(new SpoKeyValue(personId))!;
+            person.Photo = SpoFile.FromStream(space, new MemoryStream("replacement"u8.ToArray()), "new.txt");
+            await AssertRestrictedAsync(useAsync, space);
+        }
+
+        // 2. Related class with only ExportExclude = true personal data must fail on update, insert, delete, and bulk.
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var note = space.GetObjectByKey<RestrExcludedNote>(new SpoKeyValue(noteId))!;
+            note.Label = "edited";
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var extra = space.CreateObject<RestrExcludedNote>();
+            extra.Person = space.GetObjectByKey<RestrFilePerson>(new SpoKeyValue(personId));
+            extra.Label = "inserted";
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var ex = useAsync
+                ? await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => space.Query<RestrExcludedNote>().ExecuteUpdateAsync(s => s.Set(n => n.Label, "bulk")))
+                : Assert.Throws<SpoSubjectRestrictedException>(() => space.Query<RestrExcludedNote>().ExecuteUpdate(s => s.Set(n => n.Label, "bulk")));
+            Assert.Equal(SpoSubjectRestrictedException.ErrorCode, ex.Code);
+        }
+
+        // 3. Related class whose only personal data is a file property must fail on update, insert, and bulk.
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var doc = space.GetObjectByKey<RestrPersonalDoc>(new SpoKeyValue(docId))!;
+            doc.Title = "edited";
+            await AssertRestrictedAsync(useAsync, space);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var ex = useAsync
+                ? await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => space.Query<RestrPersonalDoc>().ExecuteUpdateAsync(s => s.Set(d => d.Title, "bulk")))
+                : Assert.Throws<SpoSubjectRestrictedException>(() => space.Query<RestrPersonalDoc>().ExecuteUpdate(s => s.Set(d => d.Title, "bulk")));
+            Assert.Equal(SpoSubjectRestrictedException.ErrorCode, ex.Code);
+        }
+
+        // 4. Bulk ExecuteUpdate on SpoFile / SpoImage must fail while a file-owning subject is restricted.
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var ex = useAsync
+                ? await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => space.Query<SpoFile>().ExecuteUpdateAsync(s => s.Set(f => f.MimeType, "application/octet-stream")))
+                : Assert.Throws<SpoSubjectRestrictedException>(() => space.Query<SpoFile>().ExecuteUpdate(s => s.Set(f => f.MimeType, "application/octet-stream")));
+            Assert.Equal(SpoSubjectRestrictedException.ErrorCode, ex.Code);
+        }
+        using (var space = factory.CreateObjectSpace(userOpts))
+        {
+            var ex = useAsync
+                ? await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => space.Query<SpoImage>().ExecuteUpdateAsync(s => s.Set(f => f.MimeType, "application/octet-stream")))
+                : Assert.Throws<SpoSubjectRestrictedException>(() => space.Query<SpoImage>().ExecuteUpdate(s => s.Set(f => f.MimeType, "application/octet-stream")));
+            Assert.Equal(SpoSubjectRestrictedException.ErrorCode, ex.Code);
+        }
+
+        // 5. System override allows modifying both owned files and excluded/file-only related rows.
+        using (var sys = factory.CreateSystemObjectSpace("override-files", SpoTenantScope.ForTenant(tenant)))
+        using (sys.PersonalData.OverrideRestriction("legal-fix"))
+        {
+            var photo = sys.GetObjectByKey<SpoFile>(new SpoKeyValue(photoId))!;
+            photo.FileName = "approved.txt";
+            var note = sys.GetObjectByKey<RestrExcludedNote>(new SpoKeyValue(noteId))!;
+            note.Label = "approved";
+            if (useAsync)
+                await sys.CommitChangesAsync();
+            else
+                sys.CommitChanges();
+        }
+    }
+
+    private static async Task AssertRestrictedAsync(bool useAsync, ISpoObjectSpace space)
+    {
+        var ex = useAsync
+            ? await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => space.CommitChangesAsync())
+            : Assert.Throws<SpoSubjectRestrictedException>(() => space.CommitChanges());
+        Assert.Equal(SpoSubjectRestrictedException.ErrorCode, ex.Code);
     }
 }

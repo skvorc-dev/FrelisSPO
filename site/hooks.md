@@ -67,7 +67,8 @@ Source: `CreateObjectAndLoadHookTests`.
    changed) and calls `OnSaving` again for an object that *another* object's hook changed after its own hook ran, so a rule never
    passes on values that change afterwards. What an object changes on itself asks for no further run. `OnDeleting` runs once per
    commit. The order of the objects inside a pass is not guaranteed, and a hook must be safe to repeat. After 10 passes with a
-   hook still due the commit fails (`SPO1080`).
+   hook still due the commit fails (`SPO1080`). If an earlier hook changes fields on an object queued for soft deletion, that object
+   runs `OnSaving` before `OnDeleting`.
 2. **`OnSavingServer`, inside the transaction,** once per inserted or updated object, after the passes have settled and before
    the first statement. It may change its own object only; keep it short, because the transaction is open.
 3. **The statements and the `COMMIT`.**
@@ -210,7 +211,8 @@ Source: `HookAnalyzerTests`, `SavingHookTests` (the `SPO1082` cases), `DeleteAnd
 | What happened | Written | Exception |
 |---|---|---|
 | A rejection, the pass limit, a hook's own exception or cancellation, before the transaction | nothing; no transaction was opened | `SPO1081`, `SPO1080`, the hook's exception, `OperationCanceledException` |
-| Anything inside the transaction, `OnSavingServer` included | nothing; rolled back | the exception of the failure |
+| A statement or `OnSavingServer` fails and the transaction rolls back | nothing | the exception of the failure |
+| The database outcome of `COMMIT` is unknown | unknown; the ObjectSpace is discarded | `SpoCommitUncertainException` (`SPO1014`) |
 | `OnSaved` or `OnDeleted` threw | **everything; the commit stands** | `SpoAfterCommitException` (`SPO1087`) |
 
 - **A failed commit undoes nothing a hook did.** The values a hook set stay as tracked changes, the objects it created stay
@@ -243,6 +245,9 @@ All codes are in the [error code list](https://github.com/skvorc-dev/FrelisSPO/b
 
 A hook can declare where it runs with `[SpoHook(SpoHookSide.Client)]`, `Server` or `Both` (the default). With a direct connection,
 the hook runs once whatever its side. A [middle-tier ObjectSpace](middle-tier.md#hooks-and-the-execution-context) runs client and server hooks on their specified sides, including both sides for an unmarked hook. Hooks of the server phase, such as `OnSavingServer`, run only on the server, inside its transaction, whatever their mark. A server hook's async form runs on the server even for a synchronous client commit.
+
+For remote changes, the server applies the setters and runs its `OnSaving` passes before opening the write transaction. Inside that transaction,
+`OnSavingServer` runs before the write gate. If the gate denies a field, the server rolls back the transaction and discards the pending changes from its hooks.
 
 ## Not there yet
 

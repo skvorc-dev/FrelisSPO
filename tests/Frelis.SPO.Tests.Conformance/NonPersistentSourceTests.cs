@@ -184,6 +184,9 @@ public abstract class NonPersistentSourceTests(ProviderFixture fixture) : Confor
 
         Assert.Same(ann, space.GetObjectByKey<NsRow>(1));
         Assert.Same(ann, space.FindObject<NsRow>(r => r.Id == 1));
+        var unsaved = space.CreateObject<NsRow>(100);
+        Assert.Same(unsaved, space.FindObject<NsRow>(r => r.Id == 100));
+        Assert.Same(unsaved, space.GetObjectByKey<NsRow>(100));
         Assert.Equal(["find 1"], _source.Asked);
         Assert.Null(space.GetObjectByKey<NsRow>(99));
         // FindObject is a load of one object; only a hit of the identity map for Id == value saves it.

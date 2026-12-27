@@ -136,7 +136,7 @@ public abstract class AuditPromiseTests(ProviderFixture fixture) : ConformanceTe
         }
         using var space = factory.CreateSystemObjectSpace("custom");
         var clash = space.CreateObject<AuditPromiseDoc>(taken);
-        space.Audit.Write("order.sent", "pending");
+        space.Audit.Stage("order.sent", "pending");
 
         Assert.ThrowsAny<Exception>(() => space.CommitChanges());
 

@@ -82,7 +82,7 @@ Database [views](views.md) go through the same query-filter and field-access sea
 
 ## Security-change notice (`ISpoSecurityChangeSink`)
 
-Mark permission/role/membership tables with `[SpoSecurityRelevant]` and register an `ISpoSecurityChangeSink` via `UseSecurityChangeSink`. After a commit that changes any marked class succeeds, Frelis SPO notifies every sink with `(tenantId, changedTypes)` so the application can bump `SecurityVersion` or invalidate its policy cache.
+Mark permission/role/membership tables with `[SpoSecurityRelevant]` and register an `ISpoSecurityChangeSink` via `UseSecurityChangeSink`. After a commit that changes any marked class succeeds, Frelis SPO notifies every sink with `(tenantId, changedTypes)` so the application can bump `SecurityVersion` or invalidate its policy cache. The sinks also receive the affected types when a plain commit or a transaction block ends with an uncertain commit result (`SPO1014`).
 
 Source: `QueryFilterSeamTests`, `WriteGateTests`, `FieldAccessTests`, `IsolationMatrixTests`, `SystemObjectSpaceTests` (run on SQLite, PostgreSQL and SQL Server).
 

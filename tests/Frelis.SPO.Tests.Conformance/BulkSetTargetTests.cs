@@ -110,6 +110,18 @@ public partial class BstPerson : SPOBaseObject
     [SpoField(1)] public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
 }
 
+[SpoEntity("019b5c00-0011-7000-8000-000000000011"), SpoDataSubject]
+public sealed partial class BstProtectedFileOwner : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("BstProtectedFileOwner-Doc"), SpoGdpr]
+    public partial SpoFile? Document { get; set; }
+}
+
+public sealed class BstProtectedFileModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [BstProtectedFileOwner.SpoMetadata];
+}
+
 /// <summary>A case of a person: it holds no personal data itself, its entries do.</summary>
 [SpoEntity("3c8a4f20-6d1e-4b7a-8f52-9e1d2c3b4a09")]
 public partial class BstCase : SPOBaseObject
@@ -991,5 +1003,56 @@ public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceT
         Assert.DoesNotContain(trace.Entries, static e => e.Command is { } command && command.Sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase));
         using var read = Open(model);
         Assert.Equal(["card1", "card2"], read.Query<BstCard>().OrderBy(c => c.Id).ToList().Select(c => c.Name).ToList());
+    }
+
+    private enum BstProtectedStores { Database }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BulkUpdateRefusesProtectedFileNameAndLeavesNoPlaintextInAudit(bool useAsync)
+    {
+        var definition = new SpoModelBuilder()
+            .AddModule<BstProtectedFileModule>()
+            .UseFileStorage<BstProtectedStores>(f => f.AddDatabase(BstProtectedStores.Database).Default(BstProtectedStores.Database))
+            .UseAudit(Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Values, a => a.NoSeals())
+            .UseTrace(trace)
+            .Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(
+            definition,
+            provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString,
+            o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseTenantKeys(new FixedRoot());
+            }));
+
+        Guid fileId;
+        using (var space = factory.CreateObjectSpace())
+        {
+            var owner = space.CreateObject<BstProtectedFileOwner>();
+            owner.Document = SpoFile.FromStream(space, new MemoryStream("secret"u8.ToArray()), "original.txt");
+            space.CommitChanges();
+            fileId = owner.Document.Id;
+        }
+
+        using (var space = factory.CreateObjectSpace())
+        {
+            trace.Clear();
+            var error = useAsync
+                ? await Assert.ThrowsAsync<SpoQueryNotSupportedException>(() => space.Query<SpoFile>().ExecuteUpdateAsync(s => s.Set(f => f.FileName, "leaked.txt")))
+                : Assert.Throws<SpoQueryNotSupportedException>(() => space.Query<SpoFile>().ExecuteUpdate(s => s.Set(f => f.FileName, "leaked.txt")));
+            Assert.Equal("SPO1013", error.Code);
+            Assert.DoesNotContain(trace.Entries, static e => e.Command is { } command && command.Sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Confirm stored file name remained untouched and no plaintext leaked.
+        using (var check = factory.CreateObjectSpace())
+        {
+            var file = check.GetObjectByKey<SpoFile>(new SpoKeyValue(fileId))!;
+            Assert.Equal("original.txt", file.FileName);
+        }
     }
 }
