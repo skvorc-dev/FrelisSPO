@@ -47,6 +47,7 @@ internal abstract class ExampleContext
     protected Guid tenantId;
     protected Guid tenantA;
     protected Guid tenantB;
+    protected string tenantKey = "";
     protected Guid invoiceId;
     protected Guid remove;
     protected Guid companyId;

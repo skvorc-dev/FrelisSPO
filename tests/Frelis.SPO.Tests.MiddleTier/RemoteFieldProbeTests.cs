@@ -190,6 +190,38 @@ public sealed class RemoteFieldProbeTests
     }
 
     [Fact]
+    public async Task AFieldTheCallerMayNotWriteIsRefusedByTheCommitAndNotBeforeIt()
+    {
+        var definition = new SpoModelBuilder().AddModule<FpStaffModule>().UseMiddleTierRequestLog().Define();
+        await using var host = await TestServerHost.StartAsync(o => o.Expose<FpStaff>(), definition: definition,
+            layer: o => o.DataLayer.UseFieldAccess(new Deny(FpStaff.SpoMetadata.Id.Value, nameof(FpStaff.Salary))));
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var seed = scope.ServiceProvider.GetRequiredService<ISpoObjectSpace>();
+            var ann = seed.CreateObject<FpStaff>(1);
+            (ann.Name, ann.Salary) = ("ann", 10);
+            await seed.CommitChangesAsync();
+        }
+        var staff = FpStaff.SpoMetadata.Id.Value;
+        var name = Number(FpStaff.SpoMetadata, nameof(FpStaff.Name));
+        var salary = Number(FpStaff.SpoMetadata, nameof(FpStaff.Salary));
+        SpoChangeUpdate Update(int key, int field, object value) =>
+            new() { Entity = staff, Key = SpoWireValue.From(key), Fields = [CommitWire.Field(field, value)] };
+
+        // A row that is not there answers alike for both fields.
+        var (openStatus, open) = await CommitWire.FailAsync(host, CommitWire.Of(Update(99, name, "x")));
+        var (deniedStatus, denied) = await CommitWire.FailAsync(host, CommitWire.Of(Update(99, salary, 1)));
+        Assert.Equal((openStatus, open?.Code), (deniedStatus, denied?.Code));
+        Assert.NotEqual(403, deniedStatus);
+        // The stored value and the value a new object has are refused like any other.
+        var (updateStatus, update) = await CommitWire.FailAsync(host, CommitWire.Of(Update(1, salary, 10)));
+        Assert.Equal((403, "SPO1168"), (updateStatus, update?.Code));
+        var insert = new SpoChangeInsert { Entity = staff, Key = SpoWireValue.From(2), Fields = [CommitWire.Field(name, "bob"), CommitWire.Field(salary, 0)] };
+        var (insertStatus, inserted) = await CommitWire.FailAsync(host, CommitWire.Of(insert));
+        Assert.Equal((403, "SPO1168"), (insertStatus, inserted?.Code));
+    }
+
+    [Fact]
     public async Task AnUploadNamedByTwoEntriesIsRefusedBeforeItsContentIsRead()
     {
         var trace = new PieceReads();

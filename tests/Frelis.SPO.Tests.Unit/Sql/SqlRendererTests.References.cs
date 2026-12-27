@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Sql;
 using Xunit;
@@ -87,6 +88,27 @@ public sealed partial class SqlRendererTests
     }
 
     private sealed record BoundValue(SchemaColumn Column, object Value, string Table);
+
+    [Fact]
+    public void ATemplateBindsARowComparisonAsTheFirstRenderingDoes()
+    {
+        var small = new SchemaColumn("Small", SpoStorageType.Int32, false) { ExistingStorage = new(ExistingColumnKind.Int16) };
+        var table = new SchemaTable("T", [new("Id", SpoStorageType.Int32, false), small], ["Id"]);
+        var renderer = new SqlRenderer(new NumberedDialect(rows: true),
+            (column, value, name) => column.ExistingStorage is { } storage ? ExistingColumnValues.Write(value!, column, storage, name) : value!);
+        var renders = new List<bool>();
+        var render = new SpoRenderSlot(false, renders.Add);
+        SpoQuery Query(int value) => new(table, new SpoRowComparisonPredicate(["Small", "Id"], SpoComparisonOperator.GreaterThan, [value, 1]), [], null, null)
+        { Render = render };
+
+        _ = renderer.Select(Query(5));
+        var beyond = Query(40000); // past a smallint: the comparison goes with the wider type, not as a refused write
+        var selected = renderer.Select(beyond);
+
+        Assert.True(SelectTemplate.Same(renderer.Select(beyond with { Render = null }), selected));
+        Assert.Equal([false, true], renders);
+    }
+
 
     [Fact]
     public void ATemplateBindsTheExactPathColumnAndTheCurrentScopeAfterPaging()

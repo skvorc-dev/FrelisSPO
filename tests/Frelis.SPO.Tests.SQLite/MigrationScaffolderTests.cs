@@ -11,13 +11,13 @@ public sealed class MigrationScaffolderTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("spo-scaffold-");
 
-    private static SpoScaffoldResult Scaffold(string? previous = null, SpoScaffoldOptions? options = null) =>
-        SpoMigrationScaffolder.Scaffold(ScaffoldCases.Current().Define(), new SqliteProvider(), previous, options ?? new SpoScaffoldOptions { Name = "Initial" });
+    private static SpoMigrationScaffoldResult Scaffold(string? previous = null, SpoMigrationScaffoldOptions? options = null) =>
+        SpoMigrationScaffolder.Scaffold(ScaffoldCases.Current().Define(), new SqliteProvider(), previous, options ?? new SpoMigrationScaffoldOptions { Name = "Initial" });
 
     [Fact]
     public void WriteFilesWritesTheClassTheScriptAndTheSnapshotNamedAfterTheClass()
     {
-        var result = Scaffold(options: new SpoScaffoldOptions { Name = "Initial", ClassName = "M0001_Initial" });
+        var result = Scaffold(options: new SpoMigrationScaffoldOptions { Name = "Initial", ClassName = "M0001_Initial" });
 
         var paths = result.WriteFiles(directory.FullName);
 
@@ -27,7 +27,7 @@ public sealed class MigrationScaffolderTests : IDisposable
         Assert.Equal(result.Snapshot, File.ReadAllText(paths[2]));
         Assert.Contains("public sealed class M0001_Initial : SpoMigration", result.MigrationCode, StringComparison.Ordinal);
         // The snapshot is what the next scaffold starts from: nothing changed, so there is nothing to write.
-        var next = Scaffold(File.ReadAllText(paths[2]), new SpoScaffoldOptions { Version = 2, Name = "Next" });
+        var next = Scaffold(File.ReadAllText(paths[2]), new SpoMigrationScaffoldOptions { Version = 2, Name = "Next" });
         Assert.False(next.HasChanges);
         Assert.Empty(next.WriteFiles(directory.FullName));
         Assert.Equal(3, directory.GetFiles().Length);
@@ -48,8 +48,8 @@ public sealed class MigrationScaffolderTests : IDisposable
     [Fact]
     public void ThePlaceholderOfAMissingDefaultDoesNotCompileAndNoDatabaseAcceptsIt()
     {
-        var before = SpoMigrationScaffolder.Scaffold(ScaffoldCases.Before("add-required-property")!.Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "M1" });
-        var result = Scaffold(before.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "M2" });
+        var before = SpoMigrationScaffolder.Scaffold(ScaffoldCases.Before("add-required-property")!.Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "M1" });
+        var result = Scaffold(before.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "M2" });
 
         Assert.Contains("DefaultValue = FILL_IN_DEFAULT_VALUE }", result.MigrationCode, StringComparison.Ordinal);
         Assert.Contains("DEFAULT (FILL_IN_DEFAULT_VALUE)", result.Script, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public sealed class MigrationScaffolderTests : IDisposable
     [InlineData("Initial", null, "Migrations", "a'pp")]
     [InlineData("Initial", null, "Migrations", "")]
     public void OptionsThatWouldNotGiveTheAuthoringFormAreRefused(string name, string? className, string space, string stream) =>
-        Assert.Throws<ArgumentException>(() => Scaffold(options: new SpoScaffoldOptions { Name = name, ClassName = className, Namespace = space, Stream = stream }));
+        Assert.Throws<ArgumentException>(() => Scaffold(options: new SpoMigrationScaffoldOptions { Name = name, ClassName = className, Namespace = space, Stream = stream }));
 
     public void Dispose() => directory.Delete(recursive: true);
 }

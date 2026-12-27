@@ -1,4 +1,5 @@
 #pragma warning disable SPO0047 // These tests evaluate objects on their own, without an ObjectSpace: every 'new' on an entity class here is on purpose.
+using System.Diagnostics;
 using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -327,12 +328,11 @@ public sealed class SpoFilterEvaluatorTests
         }
 
         // Measure around the exact evaluator.Matches calls; under heavy parallel test load, background tiered JIT
-        // compilation can still be finishing after 200 warmup rounds, so allow brief yields before failing.
+        // compilation can still be finishing after 200 warmup rounds. Retry until a round allocates nothing or the warmup budget expires.
+        var warmup = Stopwatch.StartNew();
         var lowest = long.MaxValue;
-        for (var attempt = 0; attempt < 20 && lowest != 0; attempt++)
+        do
         {
-            if (attempt > 0)
-                Thread.Sleep(attempt <= 3 ? 0 : 10);
             for (var t = 0; t < tasks.Length; t++)
             {
                 _ = evaluator.Matches(tasks[t], context);
@@ -348,7 +348,11 @@ public sealed class SpoFilterEvaluatorTests
                 }
             }
             lowest = Math.Min(lowest, GC.GetAllocatedBytesForCurrentThread() - before);
+            if (lowest != 0)
+                Thread.Yield();
         }
+        while (lowest != 0 && warmup.Elapsed < TimeSpan.FromMilliseconds(200));
+
         Assert.Equal(0, lowest);
     }
 

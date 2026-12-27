@@ -1,7 +1,9 @@
 #pragma warning disable SPO0090 // one test commits once per pass on purpose: each pass is the commit whose re-check it counts
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Security;
 using Frelis.SPO.Tests.Conformance;
@@ -82,6 +84,36 @@ public abstract class CommitRecheckTests(ProviderFixture fixture) : ConformanceT
 
     private bool HoldsSharedRowLocks => NewProvider().Name is "PostgreSQL";
 
+    protected virtual bool? HasWaitingCommit(ISpoObjectSpace lockHolder) => null;
+
+    protected virtual ISpoProvider CreateCommitProvider() => NewProvider();
+
+    protected virtual (Task Commit, Task Started) StartCommit(ISpoObjectSpace space) =>
+        (Task.Run(() => space.CommitChangesAsync()), Task.CompletedTask);
+
+    private async Task AssertCommitWaitsAsync(ISpoObjectSpace lockHolder, Task contender, Task started, string failure)
+    {
+        Assert.Same(started, await Task.WhenAny(started, contender).WaitAsync(Long));
+        var elapsed = Stopwatch.StartNew();
+        var waiting = HasWaitingCommit(lockHolder);
+        if (waiting is null)
+        {
+            // SQLite has no waiting-session list. After its connection starts BEGIN IMMEDIATE, observe that
+            // the contender cannot finish while the writer still holds its lock.
+            await Task.WhenAny(contender, Task.Delay(500));
+            Assert.False(contender.IsCompleted, failure);
+            return;
+        }
+
+        while (waiting == false && elapsed.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            Assert.False(contender.IsCompleted, failure);
+            await Task.WhenAny(contender, Task.Delay(10));
+            waiting = HasWaitingCommit(lockHolder);
+        }
+        Assert.True(waiting, "the database did not report a session waiting on the held lock");
+    }
+
     private async Task<Env> MakeAsync(SecurityCase shape)
     {
         var definition = new SpoModelBuilder().UseSecurity(o =>
@@ -96,7 +128,7 @@ public abstract class CommitRecheckTests(ProviderFixture fixture) : ConformanceT
             });
         }).AddModule<RuleModelModule>().UseTenantMode().Define();
         var gate = new ProbeGate();
-        var provider = NewProvider();
+        var provider = CreateCommitProvider();
         var connection = provider.HasConnectionSource ? null : Db.ConnectionString;
         void Configure(SpoDataLayerOptions o)
         {
@@ -220,13 +252,16 @@ public abstract class CommitRecheckTests(ProviderFixture fixture) : ConformanceT
         // The commit now holds the shared lock of the version row (SQLite: the write lock). The rule change on another connection must wait for it.
         using var change = SystemSpace(env.Factory);
         GrantWrite(change);
-        var rule = Task.Run(() => change.CommitChangesAsync());
-        await Task.WhenAny(rule, Task.Delay(500));
-        Assert.False(rule.IsCompleted, "the rule change committed while a commit past its re-check was running");
-
-        watch.Release!.Set();
-        await commit;
-        await rule;
+        var (rule, started) = StartCommit(change);
+        try
+        {
+            await AssertCommitWaitsAsync(space, rule, started, "the rule change committed while a commit past its re-check was running");
+        }
+        finally
+        {
+            watch.Release!.Set();
+            await Task.WhenAll(commit, rule).WaitAsync(Long);
+        }
         Assert.False(watch.SawWrite); // serialized before the change: the old set, and the change was not visible yet
         Assert.Equal(before + 1, Version(env));
         Assert.Equal(1, Employees(env));
@@ -255,27 +290,30 @@ public abstract class CommitRecheckTests(ProviderFixture fixture) : ConformanceT
 
         var watch = env.Gate.Watch(space);
         AddEmployee(space, "second");
-        var commit = Task.Run(() => space.CommitChangesAsync());
-        await Task.WhenAny(commit, Task.Delay(500));
-        if (HoldsSharedRowLocks || NewProvider().Name == "SQLite")
+        var (commit, started) = StartCommit(space);
+        var waitForRule = HoldsSharedRowLocks || NewProvider().Name == "SQLite";
+        try
         {
-            // PostgreSQL: FOR SHARE waits for FOR NO KEY UPDATE. SQLite: the second writer waits for the write lock.
-            Assert.False(commit.IsCompleted, "a commit passed its re-check while a rule change held the version row");
+            if (waitForRule)
+            {
+                // PostgreSQL: FOR SHARE waits for FOR NO KEY UPDATE. SQLite: the second writer waits for the write lock.
+                await AssertCommitWaitsAsync(change, commit, started, "a commit passed its re-check while a rule change held the version row");
+            }
+            else
+            {
+                // SQL Server can share the held update lock and reads the old version. The rule change is still held in its gate.
+                await commit.WaitAsync(Long);
+                Assert.False(rule.IsCompleted, "the rule change committed before the commit that read the old version");
+                Assert.False(watch.SawWrite);
+            }
+        }
+        finally
+        {
             held.Release!.Set();
-            await rule;
-            await commit;
+            await Task.WhenAll(rule, commit).WaitAsync(Long);
+        }
+        if (waitForRule)
             Assert.True(watch.SawWrite); // it read the version after the change committed
-        }
-        else
-        {
-            // SQL Server: the change holds an update lock, which a shared lock shares; the commit reads the stored (old) version, and the change's
-            // update of the row then waits for this commit's shared lock: the commit is serialized before the change, with the old set.
-            await commit;
-            Assert.False(rule.IsCompleted, "the rule change committed before the commit that read the old version");
-            Assert.False(watch.SawWrite);
-            held.Release!.Set();
-            await rule;
-        }
         Assert.Equal(before + 1, Version(env));
         Assert.Equal(1, Employees(env));
     }

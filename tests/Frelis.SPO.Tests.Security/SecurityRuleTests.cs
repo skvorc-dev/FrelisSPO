@@ -1,10 +1,12 @@
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Security;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
@@ -571,6 +573,54 @@ public abstract class SecurityRuleTests(ProviderFixture fixture) : ConformanceTe
         }
         Assert.True((await env.Service.LoadRuleSetAsync(await ActorAsync(env, "Data.Writer"))).FieldAllowed(EmployeeId, salary, SpoOperations.Write));
         Assert.Empty(await env.Security.CheckRulesAsync(null));
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFieldGrantedJustBeforeAChangeSetIsAppliedCounts(bool async)
+    {
+        using var env = await MakeAsync(SecurityCase.External, options: o => o.ProtectField<RuleEmployee>(e => e.Salary));
+        Guid employee;
+        using (var space = SystemSpace(env))
+        {
+            var role = DataRole(space, "Data.Writer");
+            var rule = space.CreateObject<SpoAccessRule>();
+            (rule.Role, rule.EntityId, rule.Operations) = (role, EmployeeId, (int)(SpoOperations.Read | SpoOperations.Write));
+            var created = space.CreateObject<RuleEmployee>();
+            created.Name = "ann";
+            employee = created.Id;
+            await space.CommitChangesAsync();
+        }
+        using var server = (SpoObjectSpace)Open(env, await ActorAsync(env, "Data.Writer"));
+        server.RunningSide = SpoHookSide.Server;
+        Assert.Equal(1, server.Query<RuleEmployee>().Count()); // the ObjectSpace holds the rights of this moment
+        using (var space = SystemSpace(env))
+        {
+            var grant = space.CreateObject<SpoMemberGrant>();
+            grant.Role = space.Query<SpoRole>().Single(r => r.Name == "Data.Writer");
+            grant.EntityId = EmployeeId;
+            grant.FieldNumber = FieldNumber("Salary");
+            grant.Operations = (int)SpoOperations.Write;
+            await space.CommitChangesAsync();
+        }
+        var set = new SpoChangeSet
+        {
+            RequestId = Guid.CreateVersion7(),
+            Entries =
+            [
+                new SpoChangeUpdate
+                {
+                    Entity = EmployeeId, Key = SpoWireValue.From(employee), Version = 1,
+                    Fields = [new SpoWireField(FieldNumber("Salary"), SpoWireValue.From(100))],
+                },
+            ],
+        };
+
+        var answer = async ? await server.ApplyChangeSetAsync(true, set, null, default)
+            : server.ApplyChangeSetAsync(false, set, null, default).GetAwaiter().GetResult();
+
+        Assert.Equal(SpoRemoteEntryStatus.Saved, answer.Entries[0].Status);
     }
 
     [ConformanceFact]

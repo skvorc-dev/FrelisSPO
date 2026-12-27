@@ -189,7 +189,11 @@ public sealed class SqliteConnectionPoolTests : IDisposable
         Assert.Equal(1, HooksAfterThreeObjectSpaces((o, hook) => o.UseSqlite(ConnectionString, p => p.OnConnectionOpened(hook))));
         SqliteConnection.ClearAllPools();
         File.Delete(_path);
-        Assert.True(HooksAfterThreeObjectSpaces((o, hook) => o.UseSqlite(ConnectionString, p => p.OnConnectionOpened(hook).PoolConnections(false))) >= 3);
+        Assert.True(HooksAfterThreeObjectSpaces((o, hook) => o.UseSqlite(ConnectionString, p =>
+        {
+            p.PoolConnections = false;
+            p.OnConnectionOpened(hook);
+        })) >= 3);
     }
 
     [Fact]

@@ -67,7 +67,7 @@ public sealed class CompanySwitchOperationTests
     {
         var operations = new Ops(m => m.MarkCompanyOwned(CompanyA, "CompanyId", ["a"], ["l"], [Order])).GetOperations();
 
-        var code = MigrationCodeWriter.Write(operations, new SpoScaffoldOptions { Version = 2, Name = "M2" });
+        var code = MigrationCodeWriter.Write(operations, new SpoMigrationScaffoldOptions { Version = 2, Name = "M2" });
 
         Assert.Contains("using System;", code, StringComparison.Ordinal);
         Assert.Contains("#error Fill in the company that owns the existing rows", code, StringComparison.Ordinal);

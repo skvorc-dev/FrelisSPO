@@ -18,8 +18,8 @@ public sealed class PostgreSqlSchemaNameGoldenTests
 
     private static SpoModelBuilder Builder() => new SpoModelBuilder().AddModule<SnModule>().UseSchema("app");
 
-    private static SpoScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version) =>
-        SpoMigrationScaffolder.Scaffold(builder.Define(), Provider, previous, new SpoScaffoldOptions { Version = version, Name = "M" + version });
+    private static SpoMigrationScaffoldResult Scaffold(SpoModelBuilder builder, string? previous, long version) =>
+        SpoMigrationScaffolder.Scaffold(builder.Define(), Provider, previous, new SpoMigrationScaffoldOptions { Version = version, Name = "M" + version });
 
     [Fact]
     public void TheCreatedSchemaMatchesTheGoldenFile()

@@ -53,9 +53,10 @@ internal sealed class TestServerHost : IAsyncDisposable
     /// <param name="definition">The served model; the default classes of <see cref="MiddleTierModel"/> when null.</param>
     public static async Task<TestServerHost> StartAsync(Action<SpoMiddleTierOptions>? configure = null, string environment = "Production",
         bool authentication = true, Action<SpoHostingOptions>? layer = null, TimeProvider? clock = null, SpoModelDefinition? definition = null,
-        Action<IServiceCollection>? services = null, bool cursorKeys = true)
+        Action<IServiceCollection>? services = null, bool cursorKeys = true, Action<WebApplication>? pipeline = null)
     {
         var (app, path) = Build(configure, environment, authentication, layer, clock: clock, definition: definition, services: services, cursorKeys: cursorKeys);
+        pipeline?.Invoke(app);
         app.MapSpoMiddleTier("/spo");
         await app.StartAsync();
         return new TestServerHost(app, path, SpoModelFingerprint.Of(definition ?? MiddleTierModel.Definition(clock: clock)));

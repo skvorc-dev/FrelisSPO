@@ -1,9 +1,11 @@
 using System.Globalization;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Remote;
 using Frelis.SPO.Security;
 using Frelis.SPO.Tests.Conformance;
 using Xunit;
@@ -64,6 +66,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
                     .Allow<QfShared>(SpoOperations.Read, s => s.Level < 5);
                 r.Add("Wg.Creator").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Create, d => d.Amount < 100);
                 r.Add("Wg.Reader").Allow<QfShared>(SpoOperations.Read);
+                r.Add("Wg.Remover").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete);
             });
         }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace).UseTimeProvider(clock ?? TimeProvider.System).Define();
         var provider = NewProvider();
@@ -170,6 +173,89 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
         Assert.DoesNotContain(SentinelTitle, combined, StringComparison.Ordinal);
         Assert.DoesNotContain(SentinelAmount.ToString(CultureInfo.InvariantCulture), combined, StringComparison.Ordinal);
         Assert.DoesNotContain(SentinelSecret.ToString(CultureInfo.InvariantCulture), combined, StringComparison.Ordinal);
+    }
+
+    // ---- a soft delete that changes fields, and a change set applied on the server ----
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASoftDeleteThatChangesAFieldIsAskedAsAnUpdateTooAndExplained(bool async)
+    {
+        using var env = await MakeAsync(SecurityCase.External);
+        using var space = Open(env, await ActorAsync(env, ["Wg.Remover"], ["Wg.Remover"]));
+        var doc = space.Query<QfDoc>().Single(d => d.Title == "a-small");
+        doc.Title = "changed";
+        space.Delete(doc);
+
+        var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(async () =>
+        {
+            if (async)
+                await space.CommitChangesAsync();
+            else
+                space.CommitChanges();
+        });
+
+        Assert.Equal((SpoWriteOperation.Update, DenialExplanation.TypeNotGranted), (denied.Operation, denied.ReasonCode));
+        Assert.NotNull(denied.Explanation);
+        Assert.Equal(doc.Id.ToString("D"), denied.Explanation!.Key);
+    }
+
+    private static int DocField(string name) => QfDoc.SpoMetadata.Properties.Single(p => p.ClrName == name).Number;
+
+    private static SpoWireField Wire(string name, object value) => new(DocField(name), SpoWireValue.From(value));
+
+    private static async Task<SpoRemoteCommitAnswer> ApplyAsync(Env env, SpoSecurityContext context, bool async, SpoRemoteChange entry)
+    {
+        using var server = (SpoObjectSpace)Open(env, context);
+        server.RunningSide = SpoHookSide.Server;
+        var set = new SpoChangeSet { RequestId = Guid.CreateVersion7(), Entries = [entry] };
+        return async ? await server.ApplyChangeSetAsync(true, set, null, default) : server.ApplyChangeSetAsync(false, set, null, default).GetAwaiter().GetResult();
+    }
+
+    private static SpoChangeInsert InsertDoc(params SpoWireField[] fields) =>
+        new() { Entity = QfDoc.SpoMetadata.Id.Value, Key = SpoWireValue.From(Guid.CreateVersion7()), Fields = fields };
+
+    private static SpoChangeUpdate UpdateDoc(Guid key, long version, params SpoWireField[] fields) =>
+        new() { Entity = QfDoc.SpoMetadata.Id.Value, Key = SpoWireValue.From(key), Version = version, Fields = fields };
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AChangeSetWithoutRightsIsAnsweredTheSameForAProtectedAndAnUnprotectedField(bool async)
+    {
+        using var env = await MakeAsync(SecurityCase.External);
+        var context = await ActorAsync(env, ["Wg.Reader"], ["Wg.Reader"]);
+
+        foreach (var field in new[] { Wire(nameof(QfDoc.Title), "x"), Wire(nameof(QfDoc.Secret), 1) })
+        {
+            await Assert.ThrowsAsync<SpoConcurrencyException>(() => ApplyAsync(env, context, async, UpdateDoc(Guid.CreateVersion7(), 1, field)));
+            var insert = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => ApplyAsync(env, context, async, InsertDoc(field)));
+            Assert.Equal((SpoWriteOperation.Insert, DenialExplanation.TypeNotGranted), (insert.Operation, insert.ReasonCode));
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AChangeSetIsRefusedForAProtectedFieldSentWithTheValueItHasAlready(bool async)
+    {
+        using var env = await MakeAsync(SecurityCase.External);
+        var context = await ActorAsync(env, ["Wg.Clerk", "Wg.Creator"], ["Wg.Clerk", "Wg.Creator"]);
+        QfDoc stored;
+        using (var space = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA])))
+            stored = space.Query<QfDoc>().Single(d => d.Title == "a-small");
+
+        // The stored value on an update, and the value of a new object on an insert.
+        var update = await Assert.ThrowsAsync<SpoAccessDeniedException>(() =>
+            ApplyAsync(env, context, async, UpdateDoc(stored.Id, stored.Version, Wire(nameof(QfDoc.Secret), 1))));
+        var insert = await Assert.ThrowsAsync<SpoAccessDeniedException>(() =>
+            ApplyAsync(env, context, async, InsertDoc(Wire(nameof(QfDoc.Title), "new"), Wire(nameof(QfDoc.Secret), 0))));
+
+        Assert.Equal((SpoWriteOperation.Update, DenialExplanation.FieldNotGranted), (update.Operation, update.ReasonCode));
+        Assert.Equal((SpoWriteOperation.Insert, DenialExplanation.FieldNotGranted), (insert.Operation, insert.ReasonCode));
+        var saved = await ApplyAsync(env, context, async, InsertDoc(Wire(nameof(QfDoc.Title), "new")));
+        Assert.Equal(SpoRemoteEntryStatus.Saved, saved.Entries[0].Status);
     }
 
     // ---- per-row company write gate & structured explanations ----

@@ -20,6 +20,25 @@ internal sealed partial class ClientActionJson : JsonSerializerContext;
 /// <summary>Card P1.F26.11: <c>RunServerActionAsync</c> against a real server; the policy lets <c>alice</c> in and nobody else.</summary>
 public sealed class ClientActionTests
 {
+    [Fact]
+    public void CompanySelectionsAreReadOnlySnapshotsInRequestOrder()
+    {
+        var current = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var companyIds = new List<Guid> { current, second };
+        var action = new SpoServerActionOptions { CompanyIds = companyIds };
+        var space = new SpoMiddleTierObjectSpaceOptions { CompanyIds = companyIds };
+        companyIds.Reverse();
+        companyIds.Add(Guid.NewGuid());
+
+        foreach (var snapshot in new[] { action.CompanyIds, space.CompanyIds })
+        {
+            Assert.Equal([current, second], snapshot);
+            var view = Assert.IsAssignableFrom<IList<Guid>>(snapshot);
+            Assert.Throws<NotSupportedException>(() => view[0] = second);
+        }
+    }
+
     private static async Task<(ClientHost Host, ScriptedHandler Handler, ServiceProvider Provider, SpoMiddleTierObjectSpaceFactory Factory)> StartAsync(string user = "alice")
     {
         var host = await ClientHost.StartAsync(

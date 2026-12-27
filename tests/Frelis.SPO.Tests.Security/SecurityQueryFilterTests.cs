@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
@@ -40,8 +41,8 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
     }
 
     // The manager reads and changes every document and its secret; the clerk reads and changes the small ones and never the secret; the reader reads only the
-    // shared class. Nobody reads the hidden class or the lines.
-    private async Task<Env> MakeAsync(SecurityCase shape, bool audit = false, SpoAuditLevel auditLevel = SpoAuditLevel.Reads)
+    // shared class. The restore roles can also read the documents’ referenced rows.
+    private async Task<Env> MakeAsync(SecurityCase shape, bool audit = false, SpoAuditLevel auditLevel = SpoAuditLevel.Reads, ISpoQueryFilter? applicationFilter = null)
     {
         var builder = new SpoModelBuilder().UseSecurity(o =>
         {
@@ -55,6 +56,14 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
                 r.Add("Qf.Clerk").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Write, d => d.Amount < 100).Allow<QfShared>(SpoOperations.Read, s => s.Level < 5);
                 r.Add("Qf.Reader").Allow<QfShared>(SpoOperations.Read);
                 r.Add("Qf.Deleter").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete);
+                r.Add("Qf.Restorer").Allow<QfDoc>(SpoOperations.Read)
+                    .Allow<QfDoc>(SpoOperations.Restore, d => d.Amount < 100)
+                    .Allow<QfHidden>(SpoOperations.Read);
+                r.Add("Qf.RestoreWithWrite").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Restore)
+                    .Allow<QfDoc>(SpoOperations.Write, d => d.Amount < 100)
+                    .Allow<QfHidden>(SpoOperations.Read);
+                r.Add("Qf.Purger").Allow<QfDoc>(SpoOperations.Read)
+                    .Allow<QfDoc>(SpoOperations.Purge, d => d.Amount < 100);
                 r.Add("Qf.SecurityManager").AllowOperation("security.manage");
             });
         }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace);
@@ -65,6 +74,8 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
         var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o =>
         {
             o.AllowSystemObjectSpace = true;
+            if (applicationFilter is not null)
+                o.UseQueryFilter(applicationFilter);
             if (audit)
                 o.UseAuditAccess(new AuditReadAccess());
         }));
@@ -303,7 +314,98 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
         Assert.Equal(2, space.Query<QfDoc>().ExecuteUpdate(s => s.Set(d => d.Hidden, (QfHidden?)null)));
     }
 
-    // The query filter knows no purge: a bulk purge is decided by the purge grant, as a purge of one object is.
+    [ConformanceFact]
+    public async Task ARestoreUsesItsOwnGrantAndNeedsWriteForOtherChanges()
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn);
+        using (var setup = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA, CompanyB])))
+            Assert.Equal(4, setup.Query<QfDoc>().ExecuteDelete());
+
+        var restorer = await ActorAsync(env, ["Qf.Restorer"], ["Qf.Clerk"]);
+        foreach (var (title, allowed, edit) in new[]
+        {
+            ("a-small", false, true),
+            ("a-big", false, false),
+            ("b-small", false, false),
+            ("a-small", true, false),
+        })
+        {
+            using var space = Open(env, restorer);
+            var doc = space.Query<QfDoc>().OnlyDeleted().Single(d => d.Title == title);
+            Assert.Equal(title == "a-small", await env.Security.CanAsync(restorer, SpoOperations.Restore, doc));
+            space.Restore(doc);
+            if (edit)
+            {
+                doc.Title = "edited";
+                Assert.False(await env.Security.CanAsync(restorer, SpoOperations.Restore, doc));
+            }
+            if (allowed)
+                await space.CommitChangesAsync();
+            else
+                await Assert.ThrowsAsync<SpoAccessDeniedException>(() => space.CommitChangesAsync());
+        }
+    }
+
+    [ConformanceFact]
+    public async Task ARestoreWithEditsChecksWriteOnBothVersions()
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn);
+        using (var setup = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA])))
+            Assert.Equal(2, setup.Query<QfDoc>().ExecuteDelete());
+
+        var actor = await ActorAsync(env, ["Qf.RestoreWithWrite"], [], bothActive: false);
+        foreach (var (title, amount, allowed) in new[]
+        {
+            ("a-big", 10, false),
+            ("a-small", 500, false),
+            ("a-small", 20, true),
+        })
+        {
+            using var space = Open(env, actor);
+            var doc = space.Query<QfDoc>().OnlyDeleted().Single(d => d.Title == title);
+            space.Restore(doc);
+            doc.Amount = amount;
+            Assert.Equal(allowed, await env.Security.CanAsync(actor, SpoOperations.Restore, doc));
+            if (allowed)
+                await space.CommitChangesAsync();
+            else
+                await Assert.ThrowsAsync<SpoAccessDeniedException>(() => space.CommitChangesAsync());
+        }
+    }
+
+    private sealed class RestrictApplicationWrites : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            type.ClrName == QfDoc.SpoMetadata.ClrName && operation is SpoOperation.Update or SpoOperation.Delete
+                ? SpoFilter.FromLambda<QfDoc>(d => d.Amount >= 100)
+                : null;
+    }
+
+    [ConformanceFact]
+    public async Task ApplicationUpdateAndDeleteFiltersStillRestrictRestoreAndPurge()
+    {
+        using var env = await MakeAsync(SecurityCase.BuiltIn, applicationFilter: new RestrictApplicationWrites());
+        using (var setup = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA])))
+            Assert.Equal(2, setup.Query<QfDoc>().ExecuteDelete());
+
+        var actor = await ActorAsync(env, ["Qf.Restorer", "Qf.Purger"], [], bothActive: false);
+        foreach (var purge in new[] { false, true })
+        {
+            using var space = Open(env, actor);
+            var doc = space.Query<QfDoc>().OnlyDeleted().Single(d => d.Title == "a-small");
+            if (purge)
+                space.Purge(doc);
+            else
+                space.Restore(doc);
+            var error = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => space.CommitChangesAsync());
+            Assert.Equal(purge ? SpoWriteOperation.Purge : SpoWriteOperation.Restore, error.Operation);
+            Assert.Equal(SpoAccessDeniedException.RowFilter, error.ReasonCode);
+        }
+        using var bulk = Open(env, actor);
+        Assert.Equal(0, bulk.Query<QfDoc>().OnlyDeleted().ExecuteDelete(purge: true));
+    }
+
+    // Bulk and keyed purges are decided by the same grant.
     [ConformanceFact]
     public async Task ABulkPurgeNeedsThePurgeGrant()
     {
@@ -320,12 +422,34 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
             // The lines hold the documents' keys; they go first so the purge below meets no foreign key.
             space.Query<QfLine>().ExecuteDelete();
             Assert.Equal(4, space.Query<QfLine>().OnlyDeleted().ExecuteDelete(purge: true));
+            var extra = space.CreateObject<QfDoc>();
+            extra.Title = "a-extra";
+            extra.Amount = 10;
+            space.SetCompanyOf(extra, CompanyA);
+            space.CommitChanges();
+            space.Delete(extra);
+            space.CommitChanges();
         }
-        // A manager holds the purge grant in A only: the purge removes the rows of A.
-        using (var space = Open(env, await ActorAsync(env, ["Qf.Manager"], ["Qf.Deleter"])))
-            Assert.Equal(2, space.Query<QfDoc>().OnlyDeleted().ExecuteDelete(purge: true));
+        // The purge-only role grants small rows in A; Delete in B does not grant Purge.
+        var purger = await ActorAsync(env, ["Qf.Purger"], ["Qf.Deleter"]);
+        using (var space = Open(env, purger))
+        {
+            var extra = space.Query<QfDoc>().OnlyDeleted().Single(d => d.Title == "a-extra");
+            Assert.True(await env.Security.CanAsync(purger, SpoOperations.Purge, extra));
+            space.Purge(extra);
+            await space.CommitChangesAsync();
+            foreach (var title in new[] { "a-big", "b-small" })
+            {
+                var doc = space.Query<QfDoc>().OnlyDeleted().Single(d => d.Title == title);
+                Assert.False(await env.Security.CanAsync(purger, SpoOperations.Purge, doc));
+                space.Purge(doc);
+                await Assert.ThrowsAsync<SpoAccessDeniedException>(() => space.CommitChangesAsync());
+                space.Rollback();
+            }
+            Assert.Equal(1, space.Query<QfDoc>().OnlyDeleted().ExecuteDelete(purge: true));
+        }
         using (var space = env.Factory.CreateSystemObjectSpace("test", SpoTenantScope.ForCompanies([CompanyA, CompanyB])))
-            Assert.Equal(["b-big", "b-small"], [.. space.Query<QfDoc>().OnlyDeleted().OrderBy(d => d.Title).ToList().Select(d => d.Title)]);
+            Assert.Equal(["a-big", "b-big", "b-small"], [.. space.Query<QfDoc>().OnlyDeleted().OrderBy(d => d.Title).ToList().Select(d => d.Title)]);
     }
 
     [ConformanceTheory]

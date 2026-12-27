@@ -124,7 +124,11 @@ public sealed class ModelConnectionPoolTests : IDisposable
     public void ThePoolOptionOfTheProviderTurnsModelPoolingOff()
     {
         var hooks = 0;
-        var provider = new SqliteProvider(o => o.PoolConnections(false).OnConnectionOpened(_ => hooks++));
+        var provider = new SqliteProvider(o =>
+        {
+            o.PoolConnections = false;
+            o.OnConnectionOpened(_ => hooks++);
+        });
         var model = Model(provider);
         Seed(model, Cs(File1));
         using (var space = model.OpenObjectSpace(Cs(File1)))
