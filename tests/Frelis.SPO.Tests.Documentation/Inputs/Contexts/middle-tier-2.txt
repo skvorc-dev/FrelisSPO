@@ -19,7 +19,7 @@ public sealed class SampleModule : ISpoModule
 
 internal static class Exercise
 {
-    private static async Task RunAsync(IServiceCollection services, IServiceScope scope, string token)
+    private static async Task RunAsync(string token)
     {
         // block current
     }

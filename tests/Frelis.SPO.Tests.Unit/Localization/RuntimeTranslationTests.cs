@@ -136,6 +136,15 @@ public sealed class RuntimeTranslationTests
         Assert.Throws<ArgumentException>("translations", () => SpoLocalization.RegisterCulture(CultureInfo.GetCultureInfo("nl"),
             new Dictionary<string, string> { [key] = "Application description." }));
 
+    [Theory]
+    [InlineData("en", "a soft-deleted row keeps its reference")]
+    [InlineData("de", "eine per Soft Delete gelöschte Zeile behält ihre Referenz")]
+    [InlineData("es", "una fila con borrado lógico conserva su referencia")]
+    [InlineData("hr", "meko obrisani redak zadržava svoju referencu")]
+    public void ReferringObjectMessageExplainsWhyRemovingSavedReferrersNeedsPurge(string culture, string explanation) =>
+        InCulture(culture, () => Assert.Contains(explanation,
+            Frelis.SPO.Core.Resources.CoreMessages.ObjectSpaceReferencedNewObject("Target", "Owner"), StringComparison.Ordinal));
+
     private static void InCulture(string name, Action action)
     {
         var previous = CultureInfo.CurrentUICulture;

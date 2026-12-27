@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -13,8 +14,8 @@ namespace Frelis.SPO.Tests.Conformance;
 [SpoEntity("7a1c3e50-2b4d-4f6a-8c0e-1d2f3a4b5f01")]
 public partial class CcOrder : SPOLiteObject<int>
 {
-    [SpoField(1), SpoMaxLength(40)] public string Device { get => field; set => SetPropertyValue(nameof(Device), ref field, value); } = "";
-    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(Device) })] public long Number { get => field; set => SetPropertyValue(nameof(Number), ref field, value); }
+    [SpoField(1), SpoMaxLength(40), SpoAuditExclude] public string Device { get => field; set => SetPropertyValue(nameof(Device), ref field, value); } = "";
+    [SpoField(2), SpoSequential(SeriesBy = new[] { nameof(Device) })] public long Number { get => GetPropertyValue(nameof(Number), ref field); set => SetPropertyValue(nameof(Number), ref field, value); }
 
     [SpoAssociation("CcLine-Order"), SpoAggregated] public partial SpoCollection<CcLine> Lines { get; }
 }
@@ -362,6 +363,26 @@ public abstract class CompanyCounterTests(ProviderFixture fixture) : Conformance
         Assert.Equal(2L, third.Number); // seeded from the other tenant's own highest number, never from the 100 of the first
     }
 
+    [ConformanceFact]
+    public void ARefusedImportIsAuditedInTheCompanyOfItsRow()
+    {
+        var model = new SpoModelBuilder().AddModule<CompanyCounterModule>().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Security, o => o.NoSeals()).UseWriteGate(new WritesOnly()).Build(NewProvider());
+        using (var space = Open(model, CompanyA, CompanyB))
+        {
+            var order = space.CreateObject<CcOrder>(11);
+            space.SetCompanyOf(order, CompanyB);
+            using (space.AcceptSuppliedNumbers())
+            {
+                order.Number = 40;
+                AssertDenied(space.CommitChanges);
+            }
+        }
+
+        var row = Assert.Single(Db.Rows($"SELECT \"company_id\" FROM \"spo_audit\" WHERE \"kind\" = {(int)SpoAuditKind.Denied}"));
+        Assert.Equal(CompanyB, Db.ToGuid(Assert.IsAssignableFrom<object>(row[0])));
+    }
+
     private static void AssertDenied(Action action) =>
         Assert.Equal(SpoObjectSpaceException.NumberAdministrationDenied, Assert.Throws<SpoObjectSpaceException>(action).Code);
 
@@ -370,6 +391,65 @@ public abstract class CompanyCounterTests(ProviderFixture fixture) : Conformance
     private sealed class WritesOnly : ISpoWriteGate
     {
         public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context) => SpoGateResult.Allow;
+    }
+
+    private sealed class NumberAuditReadAccess : ISpoAuditAccess
+    {
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken) =>
+            Task.FromResult(permission == SpoAuditPermission.Read);
+    }
+
+    private sealed class NumberFieldAccess : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == CcOrder.SpoMetadata.Id && field.Number == 2 && operation == SpoOperation.Read && context.UserId == "invoice reader"
+                ? SpoFieldGrant.Denied
+                : SpoFieldGrant.Granted;
+    }
+
+    [ConformanceFact]
+    public async Task AdministeringAnOwnedCounterIsAuditedInItsOwnCompany()
+    {
+        var definition = new SpoModelBuilder().AddModule<CompanyCounterModule>().UseTenantMode().UseCompanyMode()
+            .UseWriteGate(NumberAdministrationGate.Instance).UseAudit(SpoAuditLevel.Changes, audit => audit.NoSeals()).Define();
+        using var factory = Db.CreateFactory(definition, options =>
+        {
+            options.AllowSystemObjectSpace = true;
+            options.UseFieldAccess(new NumberFieldAccess());
+            options.UseAuditAccess(new NumberAuditReadAccess());
+        });
+        using var issuer = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(context =>
+            {
+                (context.TenantId, context.CurrentCompanyId, context.UserId) = (Tenant, CompanyA, "invoice issuer");
+                context.ActiveCompanyIds.Add(CompanyB);
+            }),
+        });
+
+        await issuer.SetNextNumberAsync(CcOrder.NumberSeries("private device"), 50);
+
+        using var same = factory.CreateSystemObjectSpace("verify company audit", SpoTenantScope.ForTenant(Tenant, [CompanyA]));
+        var audit = Assert.Single(await same.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        Assert.Equal(CompanyA, audit.CompanyId);
+        Assert.Equal("invoice issuer", audit.Actor);
+        Assert.Contains("Device=\"[withheld]\"", audit.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("private device", audit.Reason, StringComparison.Ordinal);
+
+        using var restricted = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(context =>
+                (context.TenantId, context.CurrentCompanyId, context.UserId) = (Tenant, CompanyA, "invoice reader")),
+        });
+        var withheld = Assert.Single(await restricted.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        Assert.Equal("[denied]", withheld.Reason);
+
+        using var other = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(context =>
+                (context.TenantId, context.CurrentCompanyId, context.UserId) = (Tenant, CompanyB, "other company reader")),
+        });
+        Assert.Empty(await other.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
     }
 
     [ConformanceFact]

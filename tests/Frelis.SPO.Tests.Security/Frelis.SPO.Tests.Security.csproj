@@ -17,5 +17,10 @@
     <InternalsVisibleTo Include="Frelis.SPO.Tests.PostgreSQL" />
     <InternalsVisibleTo Include="Frelis.SPO.Tests.SqlServer" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../UpgradeFixtures/ReleaseUpgradeTests.cs" Link="UpgradeFixtures/ReleaseUpgradeTests.cs" />
+    <Compile Include="../UpgradeFixtures/UpgradeFixtureModel.cs" Link="UpgradeFixtures/UpgradeFixtureModel.cs" />
+    <EmbeddedResource Include="../UpgradeFixtures/Fixtures/*.sql" LogicalName="UpgradeFixtures.%(Filename)%(Extension)" />
+  </ItemGroup>
   <Import Project="../ConformanceReference.props" />
 </Project>

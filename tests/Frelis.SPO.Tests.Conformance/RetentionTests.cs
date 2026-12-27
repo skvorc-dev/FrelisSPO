@@ -453,6 +453,60 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
         Assert.Null(reloaded.SecondRetainedValue);
     }
 
+    [ConformanceTheory]
+    [InlineData(100, false)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    public async Task RetentionContinuesAfterItsOwnUpdateAndStillDetectsAnIndependentWrite(int batchSize, bool independentWrite)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        Action? beforeTransaction = null;
+        using var factory = CreateFactory(clock, () => beforeTransaction?.Invoke());
+        using var other = CreateFactory(clock);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var user = UserOptions(tenant, company);
+        Guid rowId;
+        using (var seed = factory.CreateObjectSpace(user))
+        {
+            var row = seed.CreateObject<RetSharedRecord>();
+            row.FirstPerson = seed.CreateObject<RetCustomer>();
+            row.SecondPerson = seed.CreateObject<RetCustomer>();
+            row.ClosedOn = new DateOnly(2024, 6, 15);
+            (row.FirstValue, row.SecondValue) = ("first", "second");
+            await seed.CommitChangesAsync();
+            rowId = row.Id;
+        }
+
+        using var system = factory.CreateSystemObjectSpace("test retention", SpoTenantScope.ForTenant(tenant));
+        var items = (await system.PersonalData.FindExpiredAsync()).Items
+            .Where(item => item.Key.ValueAt(0)!.Equals(rowId))
+            .OrderBy(item => Assert.Single(item.Fields), StringComparer.Ordinal).ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.Equal(items[0].RowVersion, items[1].RowVersion);
+        if (independentWrite)
+        {
+            var transaction = 0;
+            beforeTransaction = () =>
+            {
+                if (++transaction != 2)
+                    return;
+                using var independent = other.CreateObjectSpace(user);
+                independent.GetObjectByKey<RetSharedRecord>(rowId)!.ClosedOn = new DateOnly(2024, 1, 1);
+                independent.CommitChanges();
+            };
+        }
+
+        var result = await system.PersonalData.EraseExpiredAsync(items, "scheduled retention", batchSize);
+        Assert.Equal(independentWrite ? 1 : 2, result.ErasedCount);
+        Assert.Equal(independentWrite ? 1 : 0, result.SkippedChangedOrNoLongerExpired);
+
+        using var read = factory.CreateObjectSpace(user);
+        var reloaded = read.GetObjectByKey<RetSharedRecord>(rowId)!;
+        Assert.Null(reloaded.FirstValue);
+        Assert.Equal(independentWrite ? "second" : null, reloaded.SecondValue);
+    }
+
     private enum RetFileStores { Database }
 
     private ISpoObjectSpaceFactory CreateFileFactory(FixedClock clock)

@@ -181,6 +181,40 @@ public abstract class AuditReadPathTests(ProviderFixture fixture) : ConformanceT
             await Assert.ThrowsAnyAsync<Exception>(() => space.GetObjectAsync(patient));
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NestedLookupAuditsTheDatabaseReadOnceAndReusesParentCopies(bool useAsync)
+    {
+        using var factory = await ReadsFactoryAsync<AuditReadsModule>();
+        using var owner = factory.CreateObjectSpace(Nurse());
+        var patient = owner.CreateObject<AuditPatient>();
+        patient.Code = "P-1";
+        await owner.CommitChangesAsync();
+
+        using (var child = owner.CreateNestedObjectSpace())
+        {
+            var copy = await Find(child);
+            Assert.NotNull(copy);
+            Assert.NotSame(patient, copy);
+            Assert.Same(copy, await Find(child));
+        }
+        Assert.Equal(0L, Count(ByKey));
+
+        using (var other = factory.CreateObjectSpace(Nurse()))
+        using (var child = other.CreateNestedObjectSpace())
+        {
+            var loaded = await Find(child);
+            Assert.NotNull(loaded);
+            Assert.Same(loaded, await Find(child));
+        }
+        Assert.Equal(1L, Count(ByKey));
+
+        async Task<AuditPatient?> Find(ISpoObjectSpace space) => useAsync
+            ? await space.GetObjectByKeyAsync<AuditPatient>(patient.Id)
+            : space.GetObjectByKey<AuditPatient>(patient.Id);
+    }
+
     [ConformanceFact]
     public async Task ViewRowsReadByKeysWriteOneEntryWithTheirCount()
     {

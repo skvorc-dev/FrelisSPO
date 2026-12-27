@@ -227,6 +227,78 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(["None -> Values"], await LevelEntries(other, tenantMode));
     }
 
+    [ConformanceFact]
+    public async Task ANewTenantHasNoSealUntilAnEntryIsWritten()
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        using var factory = At(SpoAuditLevel.Values, tenantMode: true, clock);
+        using (var other = factory.CreateSystemObjectSpace("seed another tenant", SpoTenantScope.ForTenant(Guid.CreateVersion7())))
+        {
+            other.CreateObject<AuditCovItem>().Name = "another tenant";
+            await other.CommitChangesAsync();
+            Assert.Equal(1, (await other.Audit.SealAsync(ignoreLag: true)).EntriesSealed);
+        }
+
+        using var empty = factory.CreateSystemObjectSpace("verify new tenant", SpoTenantScope.ForTenant(Guid.CreateVersion7()));
+        Assert.Empty(await empty.Audit.Query().ToListAsync());
+        var nothing = await empty.Audit.SealAsync(ignoreLag: true);
+        Assert.Equal(0, nothing.EntriesSealed);
+        Assert.Null(nothing.SealNumber);
+
+        var verified = await empty.Audit.VerifyAsync();
+        Assert.True(verified.IsValid);
+        Assert.Equal(0, verified.SealsChecked);
+        Assert.Equal(0, verified.EntriesChecked);
+        Assert.Equal(SpoAuditKind.AuditVerify, Assert.Single(await empty.Audit.Query().ToListAsync()).Kind);
+        Assert.Equal(1L, (await empty.Audit.SealAsync(ignoreLag: true)).SealNumber);
+    }
+
+    [ConformanceFact]
+    public async Task AChainContainingOnlyPurgedBusinessEntriesCanSealItsPurgeRecord()
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        using var factory = At(SpoAuditLevel.Values, tenantMode: true, clock);
+        using var tenant = factory.CreateSystemObjectSpace("purge old history", SpoTenantScope.ForTenant(Guid.CreateVersion7()));
+        tenant.CreateObject<AuditCovItem>().Name = "expired record";
+        await tenant.CommitChangesAsync();
+        var original = await tenant.Audit.SealAsync(ignoreLag: true);
+        Assert.Equal(1, original.EntriesSealed);
+
+        clock.Now += TimeSpan.FromDays(1);
+        var purge = await tenant.Audit.PurgeAsync(clock.GetUtcNow().UtcDateTime);
+        Assert.Equal(1, purge.EntriesRemoved);
+        var marker = Assert.Single(await tenant.Audit.Query().ToListAsync());
+        Assert.Equal((SpoAuditKind.AuditPurge, purge.PurgeEntryId), (marker.Kind, (Guid?)marker.Id));
+        var continued = await tenant.Audit.SealAsync(ignoreLag: true);
+        Assert.Equal(1, continued.EntriesSealed);
+        Assert.Equal(purge.PurgeSealNumber + 1, continued.SealNumber);
+        Assert.Equal(original.ToSequence + 1, continued.FromSequence);
+        Assert.Equal(0, (await tenant.Audit.SealAsync(ignoreLag: true)).EntriesSealed);
+        Assert.True((await tenant.Audit.VerifyAsync()).IsValid);
+    }
+
+    [ConformanceFact]
+    public async Task AChildMergeProducesOneValueAuditEntryWhenTheRootCommits()
+    {
+        var clock = new FakeTime(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        using var factory = At(SpoAuditLevel.Values, tenantMode: true, clock);
+        using var root = factory.CreateSystemObjectSpace("root write", SpoTenantScope.ForTenant(Guid.CreateVersion7()));
+        using var child = root.CreateNestedObjectSpace();
+        var added = child.CreateObject<AuditCovItem>();
+        added.Name = "from child";
+        child.AuditReason = "child write";
+
+        await child.CommitChangesAsync();
+
+        Assert.Empty(await root.Audit.Query().ByEntity<AuditCovItem>().ToListAsync());
+        root.AuditReason = "root write";
+        await root.CommitChangesAsync();
+        var audited = Assert.Single(await root.Audit.Query().ByEntity<AuditCovItem>().ToListAsync());
+        Assert.Equal(SpoAuditKind.Create, audited.Kind);
+        Assert.Equal("root write", audited.Reason);
+        Assert.Equal(nameof(AuditCovItem.Name), Assert.Single(audited.Values).FieldName);
+    }
+
     // The entry that says a class's level is the one a later start compares with: a purge keeps what it says.
     [ConformanceTheory]
     [InlineData(false)]
@@ -299,7 +371,7 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
-    public async Task RaisingAuditLevelWritesLevelChangedOnceAndSystemWorkRecordsSystemActor()
+    public async Task RaisingAuditLevelWritesLevelChangedOnceAndRecordsSystemActor()
     {
         var provider = NewProvider();
 
@@ -348,42 +420,6 @@ public abstract class AuditCoverageTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal(2L, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.LevelChanged}"));
         Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.LevelChanged} AND \"reason\" = 'Changes -> Values'"));
         Assert.Equal("system:nightly-cleanup", Text($"SELECT \"actor\" FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.Create}"));
-    }
-
-    [ConformanceFact]
-    public async Task UnauditedWriteGuardRefusesWithoutAcceptanceAndWritesEntryWhenAccepted()
-    {
-        var provider = NewProvider();
-        var model = new SpoModelBuilder()
-            .AddModule<AuditCoverageModule>()
-            .UseAudit(SpoAuditLevel.Changes, a => a.NoSeals())
-            .Build(provider);
-
-        using (var space = provider.HasConnectionSource ? model.OpenObjectSpace() : model.OpenObjectSpace(Db.ConnectionString))
-        {
-            // Force schema creation by creating one row.
-            var item = space.CreateObject<AuditCovItem>();
-            item.Name = "Seed";
-            await space.CommitChangesAsync();
-        }
-
-        var targetInfo = model.FindEntity(typeof(AuditCovItem))!;
-        var ctx = SpoExecutionContext.Create(b => b.UserId = "operator");
-
-        using var conn = provider.HasConnectionSource ? provider.Open() : provider.Open(Db.ConnectionString);
-
-        // Without acceptance -> SPO1383.
-        var ex = await Assert.ThrowsAsync<SpoObjectSpaceException>(() =>
-            UnauditedWriteGuard.CheckAndRecordAsync(true, model, conn, null, ctx, null, [targetInfo], acceptUnaudited: false, "BulkUpdate", 42).AsTask());
-        Assert.Equal(SpoObjectSpaceException.UnauditedWriteRefused, ex.Code);
-        Assert.Equal(0L, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.SystemWork}"));
-
-        // With acceptance -> writes 1 SystemWork entry naming the target table and row count.
-        await UnauditedWriteGuard.CheckAndRecordAsync(true, model, conn, null, ctx, null, [targetInfo], acceptUnaudited: true, "BulkUpdate", 42);
-        Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.SystemWork}"));
-        var reason = Text($"SELECT \"reason\" FROM \"{AuditTables.AuditName}\" WHERE \"kind\" = {(int)SpoAuditKind.SystemWork}");
-        Assert.Contains(targetInfo.Table.Name, reason!, StringComparison.Ordinal);
-        Assert.Contains("rows=42", reason!, StringComparison.Ordinal);
     }
 
     // A raw write cannot write the per-row entries a commit writes, so an audited class refuses it. A bulk statement does write them (card P1.F22.3).

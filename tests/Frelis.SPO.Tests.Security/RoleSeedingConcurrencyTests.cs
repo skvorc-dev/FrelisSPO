@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Security;
@@ -39,7 +40,7 @@ public abstract class RoleSeedingConcurrencyTests(ProviderFixture fixture) : Con
             if (shape == SecurityCase.External)
                 o.ExternalIdentity();
             o.Roles(Roles);
-        }).UseTenantMode().Define();
+        }).UseTenantMode().UseAudit(SpoAuditLevel.Security, audit => audit.NoSeals()).Define();
         // Each instance is its own data layer on the same database, as two processes would be. The schema exists before they race.
         var factories = Enumerable.Range(0, Instances).Select(_ => Factory(definition)).ToList();
         try
@@ -63,6 +64,7 @@ public abstract class RoleSeedingConcurrencyTests(ProviderFixture fixture) : Con
                 Assert.All(roles, r => Assert.True(r.IsCodeDefined));
                 Assert.Equal(3, space.Query<SpoRoleImplies>().Count());
                 Assert.Single(space.Query<SpoSecurityVersion>().ToList());
+                Assert.Single(await space.Audit.Query().ToListAsync(), entry => entry.Kind == SpoAuditKind.SecuritySeed);
             }
         }
         finally

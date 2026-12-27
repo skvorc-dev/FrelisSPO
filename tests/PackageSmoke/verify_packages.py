@@ -46,7 +46,21 @@ def verify_identity(archive, metadata, identifier, rule):
     for key in ("description", "tags", "readme", "icon"):
         require(metadata.findtext(f"{{*}}{key}"), f"{identifier}: missing {key}")
     require(metadata.findtext("{*}license") == "MIT", f"{identifier}: expected the MIT license")
-    require(metadata.findtext("{*}readme") in archive.namelist(), f"{identifier}: readme is missing from the archive")
+    readme = metadata.findtext("{*}readme")
+    require(readme in archive.namelist(), f"{identifier}: readme is missing from the archive")
+    page = REPO / "docs" / "package-pages" / f"{identifier}.md"
+    if not page.is_file():
+        page = (REPO / rule["project"]).with_name("README.md")
+    packed_readme = archive.read(readme).decode("utf-8")
+    version = metadata.findtext("{*}version")
+    template = page.read_text(encoding="utf-8")
+    require("{version}" in template, f"{identifier}: readme template has no version token")
+    require("{version}" not in packed_readme and version in packed_readme,
+            f"{identifier}: packed readme does not name package version {version}")
+    require(packed_readme.splitlines() == template.replace("{version}", version).splitlines(),
+            f"{identifier}: packed readme differs from its source template")
+    require(any("Development pre-release" in line for line in packed_readme.splitlines()[:10]),
+            f"{identifier}: the packed readme must say it is a pre-release")
     require(metadata.findtext("{*}icon") in archive.namelist(), f"{identifier}: icon is missing from the archive")
 
     repository = metadata.find("{*}repository")

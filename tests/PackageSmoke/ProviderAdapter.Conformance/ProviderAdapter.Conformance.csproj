@@ -7,6 +7,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <None Include="../../Frelis.SPO.Tests.Conformance/README.md" Link="ConformancePackageReadme.md" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../ProviderAdapter/ProviderAdapter.csproj" />
   </ItemGroup>
   <Import Project="../../ConformanceReference.props" />
