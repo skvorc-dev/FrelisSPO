@@ -47,13 +47,14 @@ internal sealed class MigrationAudit(SchemaModel model, IReadOnlySet<string> exi
 
         var tenantMode = columns.Any(column => column.Name == AuditTables.TenantId);
         var companyMode = columns.Any(column => column.Name == AuditTables.CompanyId);
+        var transactionId = SpoGuid.NewVersion7(audit.Clock);
         foreach (var record in entries)
         {
             var now = audit.Clock.GetUtcNow();
             var reason = FormattableString.Invariant($"stream={record.Stream} version={record.Version} checksum={record.Checksum} duration_ms={record.DurationMs} status={record.Kind}");
             var entry = new AuditCanonicalWriter.EntryInput(tenantMode, Guid.Empty, SpoGuid.NewVersion7(audit.Clock, now),
                 null, AuditWriter.WholeMicroseconds(now), null, AuditEntryBuilder.ActorOf(null, "migration"), null, null,
-                SpoAuditKind.Migration, null, null, null, null, null, null, SpoGuid.NewVersion7(audit.Clock, now),
+                SpoAuditKind.Migration, null, null, null, null, null, null, transactionId,
                 null, null, AuditEntryBuilder.Sanitize(reason, AuditTables.ReasonLength), null);
             var row = AuditEntryBuilder.BuildAdminRow(in entry, companyMode);
             command.Parameters.Clear();
