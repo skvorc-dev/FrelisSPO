@@ -42,15 +42,22 @@ public sealed class PingRouteTests
         {
             Interlocked.Increment(ref calls);
             if (Hold is { } hold)
-                await hold;
+                await hold.WaitAsync(cancellationToken);
             if (Throws)
                 throw new InvalidOperationException("Host=db.internal;Password=secret");
             return Up ? new SpoAvailabilityResult(true, null, TimeSpan.Zero) : new SpoAvailabilityResult(false, "SPO1350", TimeSpan.Zero);
         }
     }
 
-    private static Task<TestServerHost> StartAsync(FakeDatabase database, ManualClock clock) =>
-        TestServerHost.StartAsync(services: s => s.AddSingleton(new PingProbe(database.CheckAsync, clock)));
+    private static Task<TestServerHost> StartAsync(FakeDatabase database, ManualClock clock, Action? endpointYielded = null) =>
+        TestServerHost.StartAsync(services: s => s.AddSingleton(new PingProbe(database.CheckAsync, clock)),
+            pipeline: endpointYielded is null ? null : app => app.Use(next => context =>
+            {
+                // The ping endpoint calls the shared probe before its first incomplete await.
+                var pending = next(context);
+                endpointYielded();
+                return pending;
+            }));
 
     private static async Task AssertNothingRevealedAsync(HttpResponseMessage response)
     {
@@ -171,37 +178,62 @@ public sealed class PingRouteTests
     [Fact]
     public async Task PingsWhileACheckIsRunningShareThatOneCheck()
     {
-        var release = new TaskCompletionSource();
+        const int requestCount = 20;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var remaining = requestCount;
         var database = new FakeDatabase { Hold = release.Task };
-        await using var host = await StartAsync(database, new ManualClock());
-
-        var pings = Enumerable.Range(0, 20).Select(_ => host.Client.GetAsync(Route)).ToArray();
-        await Task.Delay(100); // real time only so that the requests have reached the held check; the check itself waits on the gate
-        release.SetResult();
-        var answers = await Task.WhenAll(pings);
-
-        Assert.All(answers, a => Assert.Equal(System.Net.HttpStatusCode.OK, a.StatusCode));
-        Assert.Equal(1, database.Calls);
+        await using var host = await StartAsync(database, new ManualClock(), () =>
+        {
+            if (Interlocked.Decrement(ref remaining) == 0)
+                arrived.TrySetResult();
+        });
+        var pings = Enumerable.Range(0, requestCount).Select(_ => host.Client.GetAsync(Route)).ToArray();
+        try
+        {
+            await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(1, database.Calls);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        var answers = await Task.WhenAll(pings).WaitAsync(TimeSpan.FromSeconds(10));
         foreach (var answer in answers)
-            answer.Dispose();
+        {
+            using (answer)
+                Assert.Equal(System.Net.HttpStatusCode.OK, answer.StatusCode);
+        }
     }
 
     [Fact]
     public async Task APingThatTheCallerCancelsLeavesTheSharedCheckToTheOthers()
     {
-        var release = new TaskCompletionSource();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var remaining = 2;
         var database = new FakeDatabase { Hold = release.Task };
-        await using var host = await StartAsync(database, new ManualClock());
+        await using var host = await StartAsync(database, new ManualClock(), () =>
+        {
+            if (Interlocked.Decrement(ref remaining) == 0)
+                arrived.TrySetResult();
+        });
         using var cancel = new CancellationTokenSource();
 
         var cancelled = host.Client.GetAsync(Route, cancel.Token);
         var other = host.Client.GetAsync(Route);
-        await Task.Delay(100);
-        await cancel.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
-        release.SetResult();
-        using var answer = await other;
+        try
+        {
+            await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await cancel.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
 
+        using var answer = await other.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(System.Net.HttpStatusCode.OK, answer.StatusCode);
         Assert.Equal(1, database.Calls);
     }

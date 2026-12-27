@@ -99,6 +99,24 @@ public sealed class AvailabilityMonitorTests
     }
 
     [Fact]
+    public void RetryDelaysAreValidatedReadOnlySnapshots()
+    {
+        var options = new SpoAvailabilityOptions();
+        var defaultDelays = Assert.IsAssignableFrom<IList<TimeSpan>>(options.RetryDelays);
+        Assert.Throws<NotSupportedException>(() => defaultDelays[0] = TimeSpan.Zero);
+        Assert.Equal(TimeSpan.FromSeconds(10), new SpoAvailabilityOptions().RetryDelays[0]);
+
+        var delays = new[] { TimeSpan.FromSeconds(2) };
+        options.RetryDelays = delays;
+        delays[0] = TimeSpan.Zero;
+        Assert.Equal(TimeSpan.FromSeconds(2), options.RetryDelays[0]);
+        var configuredDelays = Assert.IsAssignableFrom<IList<TimeSpan>>(options.RetryDelays);
+        Assert.Throws<NotSupportedException>(() => configuredDelays[0] = TimeSpan.Zero);
+        Assert.Throws<ArgumentOutOfRangeException>(() => options.RetryDelays = delays);
+        Assert.Same(configuredDelays, options.RetryDelays);
+    }
+
+    [Fact]
     public async Task ACustomIntervalDelaysAndTriesAreHonoured()
     {
         var (monitor, clock, check, events) = Create(o =>
@@ -145,8 +163,8 @@ public sealed class AvailabilityMonitorTests
         for (var done = 0; done < Starts; done += Together)
         {
             var batch = Enumerable.Range(0, Together).Select(_ => Create(o => o.RetryDelays = [])).ToArray();
-            // StartAsync ends when the first cycle does, and the event is raised before that, so no polling is needed.
-            var states = await Task.WhenAll(batch.Select(m => m.Monitor.StartAsync())).WaitAsync(Wait.Limit);
+            // StartAndWaitAsync ends when the first cycle does, and the event is raised before that, so no polling is needed.
+            var states = await Task.WhenAll(batch.Select(m => m.Monitor.StartAndWaitAsync())).WaitAsync(Wait.Limit);
             Assert.All(states, s => Assert.Equal(SpoAvailabilityState.Unavailable, s));
             Assert.All(batch, m => Assert.Equal(SpoAvailabilityState.Unavailable, Assert.Single(m.Events).State));
             Assert.All(batch, m => m.Monitor.Dispose());
@@ -167,7 +185,7 @@ public sealed class AvailabilityMonitorTests
         {
             monitor.Start();
             monitor.Stop();
-            Assert.Equal(SpoAvailabilityState.Unavailable, await monitor.StartAsync().WaitAsync(Wait.Limit));
+            Assert.Equal(SpoAvailabilityState.Unavailable, await monitor.StartAndWaitAsync().WaitAsync(Wait.Limit));
             monitor.Stop();
         }
         monitor.Dispose();
@@ -322,10 +340,10 @@ public sealed class AvailabilityMonitorTests
     }
 
     [Fact]
-    public async Task StartAsyncCompletesWithTheStateTheFirstCycleEndsIn()
+    public async Task StartAndWaitAsyncCompletesWithTheStateTheFirstCycleEndsIn()
     {
         var (monitor, clock, check, _) = Create();
-        var start = monitor.StartAsync();
+        var start = monitor.StartAndWaitAsync();
         await clock.AdvanceWhenArmedAsync(TimeSpan.FromSeconds(10));
         await clock.AdvanceWhenArmedAsync(TimeSpan.FromSeconds(20));
         await clock.AdvanceWhenArmedAsync(TimeSpan.FromSeconds(30));
@@ -334,17 +352,17 @@ public sealed class AvailabilityMonitorTests
         monitor.Dispose();
 
         var (healthy, _, _, events) = Create(ok: true);
-        Assert.Equal(SpoAvailabilityState.Available, await healthy.StartAsync().WaitAsync(Wait.Limit));
+        Assert.Equal(SpoAvailabilityState.Available, await healthy.StartAndWaitAsync().WaitAsync(Wait.Limit));
         Assert.Empty(events);
         healthy.Dispose();
     }
 
     [Fact]
-    public async Task CancellingStartAsyncStopsTheWaitAndTheMonitor()
+    public async Task CancellingStartAndWaitAsyncStopsTheWaitAndTheMonitor()
     {
         var (monitor, clock, _, _) = Create();
         using var cts = new CancellationTokenSource();
-        var start = monitor.StartAsync(cts.Token);
+        var start = monitor.StartAndWaitAsync(cts.Token);
         await Wait.UntilAsync(() => clock.HasTimerIn(TimeSpan.FromSeconds(10)), "the first retry wait");
         await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
@@ -402,7 +420,7 @@ public sealed class AvailabilityMonitorTests
         var monitor = new SpoAvailabilityMonitor(null, new SpoAvailabilityOptions { TimeProvider = clock }, Code);
         monitor.Start();
         Assert.False(monitor.IsStarted);
-        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAsync());
+        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAndWaitAsync());
         Assert.True((await monitor.CheckAsync(CancellationToken.None)).IsAvailable);
         Assert.Equal(0, clock.TimerCount);
         monitor.Dispose();
@@ -451,10 +469,10 @@ public sealed class AvailabilityMonitorTests
         var options = new SpoAvailabilityOptions { CheckInterval = longest, CheckTimeout = longest, RetryDelays = [longest] };
         using var monitor = new SpoAvailabilityMonitor(new FakeCheck { Ok = true }.RunAsync, options, Code);
 
-        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAsync().WaitAsync(Wait.Limit));
+        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAndWaitAsync().WaitAsync(Wait.Limit));
         monitor.Stop();
         await monitor.Completion.WaitAsync(Wait.Limit);
-        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAsync().WaitAsync(Wait.Limit));
+        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAndWaitAsync().WaitAsync(Wait.Limit));
     }
 
     /// <summary>The system clock, except that a timer of the chosen lengths cannot be made while it is broken.</summary>
@@ -476,13 +494,13 @@ public sealed class AvailabilityMonitorTests
         var options = new SpoAvailabilityOptions { TimeProvider = clock, CheckInterval = Interval, CheckTimeout = TimeSpan.FromHours(1) };
         using var monitor = new SpoAvailabilityMonitor(new FakeCheck { Ok = true }.RunAsync, options, Code);
 
-        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAsync().WaitAsync(Wait.Limit));
+        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAndWaitAsync().WaitAsync(Wait.Limit));
         await Assert.ThrowsAsync<InvalidOperationException>(() => monitor.Completion.WaitAsync(Wait.Limit));
         Assert.False(monitor.IsStarted);
 
         clock.Broken = false;
         monitor.Stop();
-        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAsync().WaitAsync(Wait.Limit));
+        Assert.Equal(SpoAvailabilityState.Available, await monitor.StartAndWaitAsync().WaitAsync(Wait.Limit));
         Assert.True(monitor.IsStarted);
     }
 
@@ -495,7 +513,7 @@ public sealed class AvailabilityMonitorTests
         var options = new SpoAvailabilityOptions { TimeProvider = clock, CheckInterval = Interval, CheckTimeout = timeout };
         using var monitor = new SpoAvailabilityMonitor(new FakeCheck { Ok = true }.RunAsync, options, Code);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => monitor.StartAsync().WaitAsync(Wait.Limit));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => monitor.StartAndWaitAsync().WaitAsync(Wait.Limit));
         await Assert.ThrowsAsync<InvalidOperationException>(() => monitor.Completion.WaitAsync(Wait.Limit));
         Assert.False(monitor.IsStarted);
     }

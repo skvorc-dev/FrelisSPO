@@ -121,7 +121,7 @@ public sealed class AvailabilityLayerTests
 
         Assert.True(result.IsAvailable);
         Assert.False(factory.Availability().IsStarted);
-        Assert.Equal(SpoAvailabilityState.Available, await factory.Availability().StartAsync());
+        Assert.Equal(SpoAvailabilityState.Available, await factory.Availability().StartAndWaitAsync());
         Assert.Equal(0, clock.TimerCount);
     }
 

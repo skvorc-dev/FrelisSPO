@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
@@ -70,6 +71,65 @@ public partial class AssocNode : SPOLiteObject<int>
 
 public sealed class AssociationMetadataTests
 {
+    [Theory]
+    [InlineData(nameof(AssociationMetadata.SetValue))]
+    [InlineData(nameof(AssociationMetadata.SetIsLoaded))]
+    public void MaterializationDelegatesArePublicInfrastructureHiddenFromCompletion(string propertyName)
+    {
+        var property = typeof(AssociationMetadata).GetProperty(propertyName);
+        Assert.NotNull(property);
+        var marker = Assert.Single(property.GetCustomAttributes(typeof(EditorBrowsableAttribute), inherit: false));
+        Assert.Equal(EditorBrowsableState.Never, Assert.IsType<EditorBrowsableAttribute>(marker).State);
+    }
+
+    [Fact]
+    public void EntityMetadataSnapshotsTheCollectionsAssignedByTheInitializer()
+    {
+        var association = AssocCustomer.SpoMetadata.Associations[0];
+        var index = new IndexMetadata([1]);
+        var alias = new AliasMetadata("Alias", typeof(int), [], () => (AssocCustomer _) => 1);
+        var filter = new GlobalFilterMetadata("Filter", false, static () => null);
+        var limit = new SpoFileLimitMetadata("1MB", 0, "image/*");
+        var associations = new List<AssociationMetadata> { association };
+        var indexes = new List<IndexMetadata> { index };
+        var aliases = new List<AliasMetadata> { alias };
+        var filters = new List<GlobalFilterMetadata> { filter };
+        var limits = new List<SpoFileLimitMetadata> { limit };
+        var hooks = new Dictionary<SpoHookMask, SpoHookSide> { [SpoHookMask.OnSaving] = SpoHookSide.Both };
+
+        var metadata = new EntityMetadata(AssocCustomer.SpoMetadata.Id, "Customer", [])
+        {
+            Associations = associations,
+            Indexes = indexes,
+            Aliases = aliases,
+            GlobalFilters = filters,
+            FileLimits = limits,
+            HookSides = hooks,
+        };
+        associations.Clear();
+        indexes.Clear();
+        aliases.Clear();
+        filters.Clear();
+        limits.Clear();
+        hooks[SpoHookMask.OnSaving] = SpoHookSide.Server;
+
+        CheckView(association, metadata.Associations);
+        CheckView(index, metadata.Indexes);
+        CheckView(alias, metadata.Aliases);
+        CheckView(filter, metadata.GlobalFilters);
+        CheckView(limit, metadata.FileLimits);
+        Assert.Equal(SpoHookSide.Both, metadata.HookSides[SpoHookMask.OnSaving]);
+        var hookView = Assert.IsAssignableFrom<IDictionary<SpoHookMask, SpoHookSide>>(metadata.HookSides);
+        Assert.Throws<NotSupportedException>(() => hookView.Clear());
+
+        static void CheckView<T>(T expected, IReadOnlyList<T> result)
+        {
+            Assert.Equal(expected, Assert.Single(result));
+            var view = Assert.IsAssignableFrom<IList<T>>(result);
+            Assert.Throws<NotSupportedException>(() => view.Clear());
+        }
+    }
+
     private static AssociationMetadata Association(EntityMetadata entity, string name) => entity.Associations.Single(a => a.Name == name);
 
     private static PropertyMetadata Property(EntityMetadata entity, string name) => entity.Properties.Single(p => p.ClrName == name);

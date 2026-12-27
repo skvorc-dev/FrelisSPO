@@ -64,14 +64,14 @@ public sealed class SqliteDataLayerTests
         var connectionString = $"Data Source={path};Pooling=False;Default Timeout=1";
         try
         {
-            var provider = new SqliteProvider(o => o.BusyTimeout(TimeSpan.FromMilliseconds(300)));
+            var provider = new SqliteProvider(o => o.BusyTimeout = TimeSpan.FromMilliseconds(300));
             using (var seed = SpoDataLayers.Create(d => d.Default(Definition(), provider, connectionString)))
             {
                 using var space = seed.CreateObjectSpace();
                 Assert.Empty(space.Query<IncRegion>().ToList());
             }
 
-            using var factory = SpoDataLayers.Create(d => d.Default(Definition(), new SqliteProvider(o => o.BusyTimeout(TimeSpan.FromMilliseconds(300))), connectionString));
+            using var factory = SpoDataLayers.Create(d => d.Default(Definition(), new SqliteProvider(o => o.BusyTimeout = TimeSpan.FromMilliseconds(300)), connectionString));
             using (var holder = new SqliteConnection(connectionString))
             {
                 holder.Open();

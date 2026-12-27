@@ -38,7 +38,7 @@ public sealed class SqlServerCatalogLockWaitTests(SqlServerFixture fixture, ITes
 
         var connectionString = new SqlConnectionStringBuilder(database.ConnectionString) { Pooling = false }.ConnectionString;
         var factories = Enumerable.Range(0, 4).Select(_ => SpoDataLayers.Create(layers => layers.Default(definition,
-            new SqlServerProvider(connectionString, options => options.UseSchema(database.Schema))))).ToArray();
+            new SqlServerProvider(connectionString, options => options.Schema = database.Schema)))).ToArray();
         try
         {
             var restartsBefore = SqlServerSchemaInitializer.ActivationLockWaitRestarts;

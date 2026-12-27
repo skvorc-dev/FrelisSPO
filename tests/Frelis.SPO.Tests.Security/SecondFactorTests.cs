@@ -148,7 +148,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
     public void AScaffoldKeepsTheKeyTablesWithoutATenantKeyProviderWhileActivationStillRefuses()
     {
         var model = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, options => options.RequireMfa(SpoMfaRequirement.Optional));
-        var result = SpoMigrationScaffolder.Scaffold(model.Define(), NewProvider(), null, new SpoScaffoldOptions { Version = 1, Name = "Initial" });
+        var result = SpoMigrationScaffolder.Scaffold(model.Define(), NewProvider(), null, new SpoMigrationScaffoldOptions { Version = 1, Name = "Initial" });
         Assert.Empty(result.Refused);
         Assert.NotEmpty(result.Operations);
         Assert.Equal(SpoSecurityException.MfaKeysRequired, Assert.Throws<SpoSecurityException>(() => model.Build(NewProvider())).Code);

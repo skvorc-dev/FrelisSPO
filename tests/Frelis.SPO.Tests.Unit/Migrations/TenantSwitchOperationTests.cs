@@ -94,7 +94,7 @@ public sealed class TenantSwitchOperationTests
     {
         var operations = new Ops(m => m.AddColumn("Node", Other, new SpoMigrationForeignKey(["TenantId", "Other"], "Node", ["TenantId", "Id"]))).GetOperations();
 
-        var code = MigrationCodeWriter.Write(operations, new SpoScaffoldOptions { Version = 2, Name = "M2" });
+        var code = MigrationCodeWriter.Write(operations, new SpoMigrationScaffoldOptions { Version = 2, Name = "M2" });
 
         Assert.Contains("new SpoMigrationForeignKey([\"TenantId\", \"Other\"], \"Node\", [\"TenantId\", \"Id\"])", code, StringComparison.Ordinal);
     }

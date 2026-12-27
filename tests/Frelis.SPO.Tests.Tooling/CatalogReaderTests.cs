@@ -23,7 +23,7 @@ public sealed class CatalogReaderTests
         await database.OpenAsync();
         await ExecuteAsync(database, Fixture("catalog.sqlite.sql"));
         await ExecuteAsync(database, "PRAGMA query_only = ON");
-        var reader = new SqliteCatalogReader();
+        var reader = new SpoSqliteCatalogReader();
         var commands = new List<string>();
         var handle = database.Handle ?? throw new InvalidOperationException("The SQLite connection has no handle.");
         raw.sqlite3_trace(handle, (strdelegate_trace)((state, command) =>
@@ -32,7 +32,7 @@ public sealed class CatalogReaderTests
                 entries.Add(command);
         }), commands);
 
-        var model = await reader.ReadAsync(database, new CatalogReadOptions
+        var model = await reader.ReadAsync(database, new SpoCatalogReadOptions
         {
             IncludeTables = SelectedTables, ExcludeTables = ["sc_unlisted"], TablePrefix = "sc_",
         });
@@ -46,12 +46,12 @@ public sealed class CatalogReaderTests
         Assert.Equal("GEOGRAPHY", mystery.NativeType);
         Assert.Null(mystery.StorageType);
         Assert.Equal(SpoStorageType.Decimal, parent.Columns.Single(column => column.Name == "score").StorageType);
-        Assert.Equal(CatalogKeyGeneration.None, model.Tables.Single(table => table.Name == "sc_descending").Columns.Single().KeyGeneration);
+        Assert.Equal(SpoCatalogKeyGeneration.None, model.Tables.Single(table => table.Name == "sc_descending").Columns.Single().KeyGeneration);
 
-        var filtered = await reader.ReadAsync(database, new CatalogReadOptions { Schema = "main", IncludeTables = [Hostile] });
+        var filtered = await reader.ReadAsync(database, new SpoCatalogReadOptions { Schema = "main", IncludeTables = [Hostile] });
         Assert.Empty(filtered.Tables);
         Assert.Single(filtered.Views);
-        var unknown = await reader.ReadAsync(database, new CatalogReadOptions { Schema = Hostile });
+        var unknown = await reader.ReadAsync(database, new SpoCatalogReadOptions { Schema = Hostile });
         Assert.Empty(unknown.Tables);
         Assert.Empty(unknown.Views);
         Assert.Contains((await reader.ReadAsync(database)).Tables, table => table.Name == "sc_parent");
@@ -67,7 +67,7 @@ public sealed class CatalogReaderTests
             CREATE TABLE Child (Id INTEGER PRIMARY KEY, ParentId INTEGER REFERENCES PARENT(ID), ByCode TEXT REFERENCES parent(code), Implicit INTEGER REFERENCES parent);
             """);
 
-        var model = await new SqliteCatalogReader().ReadAsync(database);
+        var model = await new SpoSqliteCatalogReader().ReadAsync(database);
 
         var keys = model.Tables.Single(table => table.Name == "Child").ForeignKeys;
         Assert.All(keys, key => Assert.Equal("Parent", key.ReferencedTable));
@@ -87,9 +87,9 @@ public sealed class CatalogReaderTests
             CREATE INDEX i😀WHERE ON u(x) WHERE x > 0;
             """);
 
-        var model = await new SqliteCatalogReader().ReadAsync(database);
+        var model = await new SpoSqliteCatalogReader().ReadAsync(database);
 
-        Assert.Equal(CatalogKeyGeneration.RowId, model.Tables.Single(table => table.Name == "t😀AUTOINCREMENT").Columns.Single().KeyGeneration);
+        Assert.Equal(SpoCatalogKeyGeneration.RowId, model.Tables.Single(table => table.Name == "t😀AUTOINCREMENT").Columns.Single().KeyGeneration);
         Assert.Equal("x > 0", model.Tables.Single(table => table.Name == "u").Indexes.Single().PredicateSql);
     }
 
@@ -103,7 +103,7 @@ public sealed class CatalogReaderTests
             CREATE TABLE Child (Id INTEGER PRIMARY KEY, Upper TEXT REFERENCES Parent("Ä"),
                 Lower TEXT REFERENCES Parent("ä"), Ascii TEXT REFERENCES PARENT(CODE));
             """);
-        var model = await new SqliteCatalogReader().ReadAsync(database);
+        var model = await new SpoSqliteCatalogReader().ReadAsync(database);
         var child = model.Tables.Single(table => table.Name == "Child");
         var references = child.ForeignKeys.ToDictionary(key => Assert.Single(key.Columns), key => Assert.Single(key.ReferencedColumns));
         Assert.Equal("Ä", references["Upper"]);
@@ -122,7 +122,7 @@ public sealed class CatalogReaderTests
         try
         {
             await ExecuteAsync(admin, $"CREATE SCHEMA \"{schema}\"; CREATE TABLE \"{schema}\".item (id bigint, payload text, PRIMARY KEY (id) INCLUDE (payload));");
-            var model = await new PostgreSqlCatalogReader().ReadAsync(admin, new CatalogReadOptions { Schema = schema });
+            var model = await new SpoPostgreSqlCatalogReader().ReadAsync(admin, new SpoCatalogReadOptions { Schema = schema });
             Assert.Equal(["id"], model.Tables.Single().PrimaryKey);
         }
         finally
@@ -150,7 +150,7 @@ public sealed class CatalogReaderTests
             }.ToString()))
             {
                 await readOnly.OpenAsync();
-                var catalog = await new SqliteCatalogReader().ReadAsync(readOnly);
+                var catalog = await new SpoSqliteCatalogReader().ReadAsync(readOnly);
                 Assert.Contains(catalog.Tables, table => table.Name == "sc_parent");
             }
             Assert.Equal(before, await File.ReadAllBytesAsync(path));
@@ -199,25 +199,25 @@ public sealed class CatalogReaderTests
             }
             log.Clear();
 
-            var reader = new PostgreSqlCatalogReader();
-            var mainCatalog = await reader.ReadAsync(database, new CatalogReadOptions
+            var reader = new SpoPostgreSqlCatalogReader();
+            var mainCatalog = await reader.ReadAsync(database, new SpoCatalogReadOptions
             {
                 Schema = main, IncludeTables = SelectedTables, ExcludeTables = ["sc_unlisted"], TablePrefix = "sc_",
             });
-            var auxCatalog = await reader.ReadAsync(database, new CatalogReadOptions { Schema = aux, TablePrefix = "sc_" });
+            var auxCatalog = await reader.ReadAsync(database, new SpoCatalogReadOptions { Schema = aux, TablePrefix = "sc_" });
             var commands = log.Commands;
             Assert.Contains(commands, command => command.Contains("pg_catalog.pg_class", StringComparison.Ordinal));
             Assert.All(commands, command => Assert.True(IsCatalogCommand(command), command));
             Assert.DoesNotContain(commands, command => command.Contains(Hostile, StringComparison.Ordinal));
             Assert.DoesNotContain(commands, command => command.Contains(main, StringComparison.Ordinal));
 
-            var model = new CatalogModel(mainCatalog.Tables.Concat(auxCatalog.Tables).ToArray(), mainCatalog.Views);
+            var model = new SpoCatalogModel(mainCatalog.Tables.Concat(auxCatalog.Tables).ToArray(), mainCatalog.Views);
             var normalized = model.ToJson().Replace(aux, "catalog_aux", StringComparison.Ordinal).Replace(main, "catalog_main", StringComparison.Ordinal);
             Verify("catalog.postgresql.json", normalized);
             var mystery = model.Tables.Single(table => table.Name == "sc_parent").Columns.Single(column => column.Name == "mystery");
             Assert.Equal("point", mystery.NativeType);
             Assert.Null(mystery.StorageType);
-            Assert.Empty((await reader.ReadAsync(database, new CatalogReadOptions { Schema = Hostile })).Tables);
+            Assert.Empty((await reader.ReadAsync(database, new SpoCatalogReadOptions { Schema = Hostile })).Tables);
         }
         finally
         {

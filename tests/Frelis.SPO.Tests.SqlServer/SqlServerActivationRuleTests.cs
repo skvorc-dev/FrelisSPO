@@ -173,10 +173,10 @@ public sealed class SqlServerActivationRuleTests
     public void TheSchemaOptionTakesAPlainIdentifierOnly()
     {
         Assert.Equal("dbo", new SqlServerProvider("Server=.;Database=app").Schema);
-        Assert.Equal("sales", new SqlServerProvider("Server=.;Database=app", o => o.UseSchema("sales")).Schema);
+        Assert.Equal("sales", new SqlServerProvider("Server=.;Database=app", o => o.Schema = "sales").Schema);
 
         foreach (var hostile in new[] { "", " ", "a]b", "a b", "a;DROP", "a'b", "a--b", new string('s', 129) })
-            Assert.ThrowsAny<ArgumentException>(() => new SqlServerProvider("Server=.;Database=app", o => o.UseSchema(hostile)));
+            Assert.ThrowsAny<ArgumentException>(() => new SqlServerProvider("Server=.;Database=app", o => o.Schema = hostile));
     }
 
     [Fact]

@@ -169,11 +169,11 @@ public sealed class NewEntityIdCodeFixTests
     [Fact]
     public async Task ARepairedScaffoldedEntityKeepsItsClassIdAndFieldNumbersWhenScaffoldedAgain()
     {
-        var catalog = new CatalogModel([new CatalogTable("main", "item_log", "item_log",
-            [new CatalogColumn("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, CatalogKeyGeneration.None, false),
-             new CatalogColumn("payload", "text", SpoStorageType.String, false, null, null, null, null, CatalogKeyGeneration.None, false)],
+        var catalog = new SpoCatalogModel([new SpoCatalogTable("main", "item_log", "item_log",
+            [new SpoCatalogColumn("id", "uuid", SpoStorageType.Guid, false, null, null, null, null, SpoCatalogKeyGeneration.None, false),
+             new SpoCatalogColumn("payload", "text", SpoStorageType.String, false, null, null, null, null, SpoCatalogKeyGeneration.None, false)],
             ["id"], [], [])], []);
-        ScaffoldOptions Options(string? registryJson) => new() { AssemblyName = AssemblyName, ExistingRegistryJson = registryJson, DefaultSchema = "main" };
+        SpoEntityScaffoldOptions Options(string? registryJson) => new() { AssemblyName = AssemblyName, ExistingRegistryJson = registryJson, DefaultSchema = "main" };
         var first = SpoScaffolder.Generate(catalog, Options(null));
 
         using var workspace = new AdhocWorkspace();

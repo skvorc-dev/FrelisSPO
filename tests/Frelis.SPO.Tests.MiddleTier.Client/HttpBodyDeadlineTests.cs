@@ -21,6 +21,7 @@ public sealed class HttpBodyDeadlineTests
         builder.Logging.ClearProviders();
         await using var host = builder.Build();
         var headersSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishBody = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Run(async context =>
         {
             if (context.Request.Path == "/warm")
@@ -34,7 +35,7 @@ public sealed class HttpBodyDeadlineTests
             headersSent.SetResult();
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(12), context.RequestAborted);
+                await finishBody.Task.WaitAsync(context.RequestAborted);
                 if (!probe)
                     await context.Response.Body.WriteAsync(new byte[1], context.RequestAborted);
             }
@@ -55,9 +56,17 @@ public sealed class HttpBodyDeadlineTests
         }, "test");
         var request = new TransportRequest(SpoWireProtocol.ScalarRoute, Guid.NewGuid(), [], null, []);
         var stopwatch = Stopwatch.StartNew();
-        var failure = await Assert.ThrowsAsync<TransportException>(async () => await transport.PostAsync(false, request, default));
-        Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerException);
-        Assert.True(headersSent.Task.IsCompletedSuccessfully);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(8), $"The body was held for {stopwatch.Elapsed} despite a two-second deadline.");
+        var post = Task.Run(async () => await transport.PostAsync(false, request, default));
+        try
+        {
+            var failure = await Assert.ThrowsAsync<TransportException>(() => post.WaitAsync(TimeSpan.FromSeconds(8)));
+            Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerException);
+            Assert.True(headersSent.Task.IsCompletedSuccessfully);
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(8), $"The body was held for {stopwatch.Elapsed} despite a two-second deadline.");
+        }
+        finally
+        {
+            finishBody.TrySetResult();
+        }
     }
 }

@@ -229,21 +229,21 @@ public sealed class CollationMigrationTests : IDisposable
     [Fact]
     public void TheScaffolderCarriesTheCollationAndItsSnapshotGivesNoChangeTheNextTime()
     {
-        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "Initial" });
+        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "Initial" });
 
         Assert.Contains("Collation = \"hr-HR\", CollationIgnoresCase = true", first.MigrationCode, StringComparison.Ordinal);
         Assert.Contains("COLLATE \"spo_hr_hr_ci\"", first.Script, StringComparison.Ordinal);
         Assert.Contains("\"collation\":\"hr-HR\",\"collationIgnoresCase\":true", first.Snapshot, StringComparison.Ordinal);
-        var next = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), first.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "Next" });
+        var next = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), first.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "Next" });
         Assert.False(next.HasChanges);
     }
 
     [Fact]
     public void TheScaffolderAddsACollatedColumn()
     {
-        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordWithoutNoteModule>().Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "Initial" });
+        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordWithoutNoteModule>().Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "Initial" });
 
-        var next = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), first.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "Next" });
+        var next = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), first.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "Next" });
 
         Assert.Empty(next.Refused);
         Assert.Contains("m.AddColumn(\"CoWord\", new SpoMigrationColumn(\"Note\", SpoStorageType.String, true) { Collation = \"unicode\" });", next.MigrationCode, StringComparison.Ordinal);
@@ -253,9 +253,9 @@ public sealed class CollationMigrationTests : IDisposable
     [Fact]
     public void TheScaffolderRefusesAChangedCollation()
     {
-        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "Initial" });
+        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "Initial" });
 
-        var next = SpoMigrationScaffolder.Scaffold(Builder<CoWordUnicodeWordModule>().Define(), new SqliteProvider(), first.Snapshot, new SpoScaffoldOptions { Version = 2, Name = "Next" });
+        var next = SpoMigrationScaffolder.Scaffold(Builder<CoWordUnicodeWordModule>().Define(), new SqliteProvider(), first.Snapshot, new SpoMigrationScaffoldOptions { Version = 2, Name = "Next" });
 
         var refusal = Assert.Single(next.Refused);
         Assert.Equal(SpoScaffoldRefusalKind.CollationChange, refusal.Kind);
@@ -269,12 +269,12 @@ public sealed class CollationMigrationTests : IDisposable
     [InlineData("")]
     public void AMalformedCollationInAPreviousSnapshotIsRefused(string name)
     {
-        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), null, new SpoScaffoldOptions { Name = "Initial" });
+        var first = SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), null, new SpoMigrationScaffoldOptions { Name = "Initial" });
         var hostile = first.Snapshot.Replace("\"collation\":\"unicode\"", "\"collation\":\"" + name + "\"", StringComparison.Ordinal);
         Assert.NotEqual(first.Snapshot, hostile);
 
         var error = Assert.Throws<SpoModelException>(() =>
-            SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), hostile, new SpoScaffoldOptions { Version = 2, Name = "Next" }));
+            SpoMigrationScaffolder.Scaffold(Builder<CoWordModule>().Define(), new SqliteProvider(), hostile, new SpoMigrationScaffoldOptions { Version = 2, Name = "Next" }));
 
         Assert.Equal(SpoModelException.ScaffoldSnapshotInvalid, error.Code);
     }

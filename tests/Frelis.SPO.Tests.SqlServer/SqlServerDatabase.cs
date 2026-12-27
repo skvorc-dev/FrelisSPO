@@ -76,7 +76,7 @@ public sealed partial class SqlServerDatabase : ProviderDatabase
     public SqlServerProvider CreateProvider(Action<SqlServerProviderOptions>? configure = null) =>
         new(_connectionString, options =>
         {
-            options.UseSchema(Schema);
+            options.Schema = Schema;
             configure?.Invoke(options);
         });
 
