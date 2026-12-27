@@ -98,7 +98,9 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         Assert.NotEqual(before, stored.PasswordHash);
         Assert.Contains(",t=4,", stored.PasswordHash!, StringComparison.Ordinal);
         Assert.Equal(member.Stamp, stored.SecurityStamp);
-        Assert.DoesNotContain(await inspect.Audit.Query().ToListAsync(), item => item.Kind == SpoAuditKind.PasswordChanged);
+        var entries = await inspect.Audit.Query().ToListAsync();
+        Assert.DoesNotContain(entries, item => item.Kind == SpoAuditKind.PasswordChanged);
+        Assert.Single(entries, item => item.Kind == SpoAuditKind.SignIn);
         Assert.NotNull(await original.Security.CreateContextAsync(null, member.Id, member.Stamp));
         Assert.NotNull(context);
     }

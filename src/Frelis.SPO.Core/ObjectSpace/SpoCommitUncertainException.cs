@@ -5,9 +5,11 @@ namespace Frelis.SPO.Core.ObjectSpace;
 
 /// <summary>Thrown when a save failed while committing, so it is unknown whether the changes reached the database.</summary>
 /// <remarks>
-/// The ObjectSpace that threw it is discarded: every further call except <c>Dispose</c> throws <see cref="SpoObjectSpaceException"/>
-/// with <see cref="SpoObjectSpaceException.Discarded"/>. Open a new ObjectSpace and read the data to find out what was stored.
-/// The message and <see cref="Changes"/> name entities and IDs only, never values or SQL (D-29, D-32).
+/// A tracked commit or a transaction block discards the ObjectSpace. A standalone bulk or raw write keeps it usable when
+/// it can replace its connection and no open child or linked space is borrowing it. Calls on a discarded space throw
+/// <see cref="SpoObjectSpaceException"/> with <see cref="SpoObjectSpaceException.Discarded"/>. Read the affected data to
+/// determine the outcome before sending the operation again.
+/// The message and <see cref="Changes"/> disclose only entity names and IDs (D-29, D-32).
 /// </remarks>
 public sealed class SpoCommitUncertainException : Exception
 {
@@ -25,10 +27,10 @@ public sealed class SpoCommitUncertainException : Exception
     /// <summary>The stable error code, <see cref="ErrorCode"/>.</summary>
     public string Code => ErrorCode;
 
-    /// <summary>The changes the save tried to commit: entity, ID and operation.</summary>
+    /// <summary>The tracked changes the save tried to commit, by entity, ID and operation. Empty for a standalone bulk or raw write.</summary>
     public IReadOnlyList<SpoChangeSummary> Changes { get; }
 
-    /// <summary>The objects and links the save tried to commit; the same instance the commit's <c>Committed</c> event would have carried (D-80).</summary>
+    /// <summary>The objects and links the save tried to commit. A standalone bulk or raw write returns <see cref="SpoCommitResult.Empty"/> here.</summary>
     public SpoCommitResult Result { get; }
 
     /// <summary>The request ID of a middle-tier client's commit whose answer was lost; null for a commit on a database.</summary>

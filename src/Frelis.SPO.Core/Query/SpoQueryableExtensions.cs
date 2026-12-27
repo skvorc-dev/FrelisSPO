@@ -91,18 +91,17 @@ public static class SpoQueryableExtensions
     /// version + 1 and the modified stamps. Hooks, a write gate or field access of the layer, and a class with owned children (for a delete)
     /// refuse the call (<c>SPO1177</c>). Experimental (D-64).
     /// </remarks>
+    /// <exception cref="SpoObjectSpaceException">The operation is unsupported by this space, for example on a remote space (SPO1216) or a nested space (SPO1300).</exception>
+    /// <exception cref="SpoCommitUncertainException">The standalone transaction's outcome is unknown (SPO1014). Verify the stored data before sending the write again.</exception>
     public static int ExecuteUpdate<T>(this IQueryable<T> source, Func<SpoSetBuilder<T>, SpoSetBuilder<T>> set) where T : class
     {
         var (space, builder) = BulkTarget(source, set);
         return space.ExecuteBulkAsync(false, EntityOf(source), source.Expression, builder, false, default).GetAwaiter().GetResult();
     }
 
-    /// <summary>The async twin of <see cref="ExecuteUpdate{T}"/>.</summary>
-    /// <typeparam name="T">The entity type.</typeparam>
-    /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
-    /// <param name="set">The assignments.</param>
-    /// <param name="cancellationToken">Cancels the call before the statement starts.</param>
-    /// <returns>The number of rows changed.</returns>
+    /// <summary>Asynchronously updates the selected rows in one set-based operation.</summary>
+    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/typeparam|/param|/returns|/remarks|/exception"/>
+    /// <param name="cancellationToken">Cancels the update before its transaction commits.</param>
     public static Task<int> ExecuteUpdateAsync<T>(this IQueryable<T> source, Func<SpoSetBuilder<T>, SpoSetBuilder<T>> set, CancellationToken cancellationToken = default) where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -118,6 +117,7 @@ public static class SpoQueryableExtensions
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <returns>The number of rows deleted.</returns>
     /// <remarks>The same rules as <see cref="ExecuteUpdate{T}"/>; tracked objects are not refreshed.</remarks>
+    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/exception"/>
     public static int ExecuteDelete<T>(this IQueryable<T> source) where T : class
     {
         var (space, _) = BulkTarget<T>(source, null);
@@ -129,10 +129,11 @@ public static class SpoQueryableExtensions
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c> that says <c>OnlyDeleted()</c>, on a class with soft delete.</param>
-    /// <param name="purge">Must be true; <c>false</c> is the plain <see cref="ExecuteDelete{T}"/>.</param>
+    /// <param name="purge">True purges soft-deleted rows. False uses the ordinary delete behavior.</param>
     /// <returns>The number of rows deleted.</returns>
     /// <remarks>The link rows of the rows go first. A row that is still referenced fails through the database's foreign key as the typed
     /// foreign-key violation, and the whole call is rolled back. A class with owned children refuses it (<c>SPO1177</c>).</remarks>
+    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/exception"/>
     public static int ExecuteDelete<T>(this IQueryable<T> source, bool purge) where T : class
     {
         var (space, _) = BulkTarget<T>(source, null);
@@ -145,6 +146,7 @@ public static class SpoQueryableExtensions
     /// <param name="purge">True to delete soft-deleted rows for good.</param>
     /// <param name="cancellationToken">Cancels the call before the statement starts.</param>
     /// <returns>The number of rows deleted.</returns>
+    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/exception"/>
     public static Task<int> ExecuteDeleteAsync<T>(this IQueryable<T> source, bool purge, CancellationToken cancellationToken = default) where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -157,6 +159,7 @@ public static class SpoQueryableExtensions
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <param name="cancellationToken">Cancels the call before the statement starts.</param>
     /// <returns>The number of rows deleted.</returns>
+    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/exception"/>
     public static Task<int> ExecuteDeleteAsync<T>(this IQueryable<T> source, CancellationToken cancellationToken = default) where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -347,14 +350,9 @@ public static class SpoQueryableExtensions
     public static SpoPage<T> ToPage<T>(this IQueryable<T> source, int page, int size, bool count = true) where T : class =>
         Paging.RunAsync(false, source, page, size, count, default).GetAwaiter().GetResult();
 
-    /// <summary>The async twin of <see cref="ToPage{T}(IQueryable{T}, int, int, bool)"/>.</summary>
-    /// <typeparam name="T">The element type.</typeparam>
-    /// <param name="source">A sorted query from <c>ISpoObjectSpace.Query</c>.</param>
-    /// <param name="page">The page number, starting at 1.</param>
-    /// <param name="size">The rows per page.</param>
-    /// <param name="count">False leaves the count out.</param>
-    /// <param name="cancellationToken">Cancels the call between its statements.</param>
-    /// <returns>The page.</returns>
+    /// <summary>Asynchronously reads a page by its one-based page number.</summary>
+    /// <inheritdoc cref="ToPage{T}(IQueryable{T}, int, int, bool)" path="/typeparam|/param|/returns|/remarks|/exception"/>
+    /// <param name="cancellationToken">Cancels the paging queries.</param>
     public static Task<SpoPage<T>> ToPageAsync<T>(this IQueryable<T> source, int page, int size, bool count = true, CancellationToken cancellationToken = default)
         where T : class =>
         Paging.RunAsync(true, source, page, size, count, cancellationToken);
@@ -545,24 +543,23 @@ public static class SpoQueryableExtensions
     }
 
     /// <summary>
-    /// Streams the objects of the query one by one with one open reader, instead of reading them all first (card P1.F18.6a, D-91).
+    /// Streams query results on demand. Queries with includes or other deferred fills stream through buffered chunks.
     /// </summary>
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>; a query of another provider is returned as it is.</param>
     /// <returns>A sequence that runs the statement when it is first read.</returns>
-    /// <exception cref="SpoQueryNotSupportedException">SPO1013: the query ends in a single result or a scalar, or uses <c>Include</c> (chunked streaming comes with a later card).</exception>
+    /// <exception cref="SpoQueryNotSupportedException">The query uses an unsupported streaming shape (SPO1013).</exception>
     /// <remarks>
     /// <para>
-    /// <b>The ObjectSpace is busy from the first row until the sequence is disposed</b> (a <c>foreach</c> does this when it ends, breaks or
-    /// throws): every other member except <c>Cancel()</c> and <c>CancellationToken</c> is <c>SPO1010</c>, a lazy read of a streamed
-    /// object and a commit inside the loop included. Commit after the loop, or use a second ObjectSpace. A stream started from a hook is
-    /// refused. <c>Cancel()</c> stops the stream with <see cref="OperationCanceledException"/> before the next row.
+    /// A stream using one open reader keeps its ObjectSpace busy until the reader closes. Another call during that interval is
+    /// refused (SPO1010), including a lazy load or commit from the loop body. A chunked stream closes the reader before yielding
+    /// each chunk's rows. A stream started from a hook is refused. <c>Cancel()</c> stops the stream with
+    /// <see cref="OperationCanceledException"/> before the next row.
     /// </para>
     /// <para>
-    /// Objects are tracked like any query result, so memory grows by one object per row; with <c>ReadOnly()</c> they are not tracked and
-    /// memory stays flat. Load hooks run for each object as it is made. Streamed objects join no load group. A row of an object this
-    /// ObjectSpace marked for delete is left out. This replaces the <c>AsEnumerable</c> of LINQ for ObjectSpace queries: it does not
-    /// buffer. Experimental (D-64).
+    /// Results are tracked unless the query uses <c>ReadOnly()</c>. A row marked for delete in this ObjectSpace is left out.
+    /// A chunked stream fixes the key list at the start and reads current values for each chunk. The default chunk size is 100.
+    /// Experimental (D-64).
     /// </para>
     /// </remarks>
     public static IEnumerable<T> AsEnumerable<T>(this IQueryable<T> source)

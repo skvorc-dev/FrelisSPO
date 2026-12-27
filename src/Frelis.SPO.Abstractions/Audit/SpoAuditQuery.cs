@@ -4,8 +4,7 @@ using Frelis.SPO.Abstractions.Entities;
 namespace Frelis.SPO.Abstractions.Audit;
 
 /// <summary>
-/// Fluent, SQL-backed query over <c>spo_audit</c> entries (D-92, card P1.F15.10). Every filter translates to parameterized SQL
-/// and enforces tenant, company, read-gate, and field-access rules.
+/// SQL-backed query over audit entries. The ObjectSpace enforces tenant and company scope, audit permission, row visibility and field access.
 /// </summary>
 /// <remarks>Experimental (D-64).</remarks>
 public abstract class SpoAuditQuery
@@ -38,10 +37,12 @@ public abstract class SpoAuditQuery
     /// <summary>Filters entries with <c>occurred_at &lt;= toUtc</c>.</summary>
     public abstract SpoAuditQuery To(DateTime toUtc);
 
-    /// <summary>Skips the first <paramref name="count"/> matching entries.</summary>
+    /// <summary>Skips the first <paramref name="count"/> matching entries when listing results.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
     public abstract SpoAuditQuery Skip(int count);
 
-    /// <summary>Limits the result to at most <paramref name="count"/> entries.</summary>
+    /// <summary>Limits the number of listed entries to <paramref name="count"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is zero or negative.</exception>
     public abstract SpoAuditQuery Take(int count);
 
     /// <summary>Controls whether <c>spo_audit_value</c> rows are loaded with each entry (default: true).</summary>
@@ -54,10 +55,11 @@ public abstract class SpoAuditQuery
     /// <summary>Executes the query asynchronously, returning entries newest-first.</summary>
     public abstract Task<IReadOnlyList<SpoAuditEntry>> ToListAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Counts matching entries synchronously.</summary>
+    /// <summary>Counts all matching entries before pagination.</summary>
     [UnsupportedOSPlatform("browser")]
     public abstract long Count();
 
-    /// <summary>Counts matching entries asynchronously.</summary>
+    /// <summary>Asynchronously counts all matching entries before pagination.</summary>
+    /// <param name="cancellationToken">Cancels the count.</param>
     public abstract Task<long> CountAsync(CancellationToken cancellationToken = default);
 }

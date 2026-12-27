@@ -14,10 +14,17 @@ namespace Frelis.SPO.Core.PersonalData;
 /// <summary>
 /// Explicit erasure of expired personal-data fields in batches (D-94, card P1.F17.5).
 /// Sets expired fields and their search hashes to <c>NULL</c>, increments the row version, stamps modified columns,
-/// re-checks version and cut-off in SQL <c>WHERE</c>, writes one <c>PrivacyRetentionErase</c> audit entry per row, and never destroys any key.
+/// re-checks version and cut-off in SQL <c>WHERE</c>, writes a <c>PrivacyRetentionErase</c> audit entry for each erased item, and never destroys any key.
 /// </summary>
 internal static class RetentionEraser
 {
+    internal sealed class RowErasure(long reportVersion)
+    {
+        internal long ReportVersion { get; } = reportVersion;
+        internal long WrittenVersion { get; set; }
+        internal HashSet<string> Fields { get; } = new(StringComparer.Ordinal);
+    }
+
     internal static BulkCommand BuildEraseCommand(
         RowScope rowScope,
         EntityInfo info,
@@ -84,6 +91,7 @@ internal static class RetentionEraser
         string? overrideRestrictionReason,
         string cleanedReason,
         List<SpoExpiredItem> skippedItems,
+        Dictionary<(string Entity, Guid? Company, object Key), RowErasure> changedByThisRun,
         CancellationToken ct)
     {
         var nowUtc = TruncateToMicroseconds(model.TimeProvider.GetUtcNow().UtcDateTime);
@@ -176,7 +184,21 @@ internal static class RetentionEraser
             var cutoffDate = RetentionCutoff.ComputeCutoffDate(today, currentPolicy.Retention);
             var cutoffParam = RetentionCutoff.ToParameterValue(cutoffDate, fromSchema.StorageType);
 
-            var command = BuildEraseCommand(rowScope, info, targetCols, fromColName, rowKey, companyId, item.RowVersion, cutoffParam, nowUtc, actor);
+            var row = (item.Entity, companyId, rowKey);
+            var expectedVersion = item.RowVersion;
+            changedByThisRun.TryGetValue(row, out var previous);
+            if (previous is not null && expectedVersion == previous.ReportVersion)
+            {
+                if (item.Fields.All(previous.Fields.Contains))
+                {
+                    skippedChanged++;
+                    skippedItems.Add(item);
+                    continue;
+                }
+                expectedVersion = previous.WrittenVersion;
+            }
+
+            var command = BuildEraseCommand(rowScope, info, targetCols, fromColName, rowKey, companyId, expectedVersion, cutoffParam, nowUtc, actor);
             var affected = async
                 ? await bulk.ExecuteBulkAsync(transaction, command, ct).ConfigureAwait(false)
                 : bulk.ExecuteBulk(transaction, command);
@@ -186,6 +208,14 @@ internal static class RetentionEraser
                 skippedChanged++;
                 skippedItems.Add(item);
                 continue;
+            }
+
+            if (info.VersionColumn >= 0 && expectedVersion is { } storedVersion)
+            {
+                var erasure = previous ?? new RowErasure(storedVersion);
+                erasure.WrittenVersion = storedVersion + 1;
+                erasure.Fields.UnionWith(item.Fields);
+                changedByThisRun[row] = erasure;
             }
 
             erased++;

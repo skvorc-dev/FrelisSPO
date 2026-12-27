@@ -118,8 +118,8 @@ public sealed class PropertyMetadata
 
     /// <summary>How the property is protected (<see cref="SpoGdprAttribute"/> or <see cref="SpoPrivacyAttribute"/>, D-93), or null for every other property.</summary>
     /// <remarks>
-    /// Set by the generator. The column of a protected property is to be one binary column whatever <see cref="ClrType"/> says, but
-    /// nothing encrypts yet and a model with such a property is refused at activation. Experimental (D-64).
+    /// The generator supplies this setting. The protected value is stored in a binary column regardless of <see cref="ClrType"/>.
+    /// A model with protected properties needs a tenant key provider (SPO1333). Experimental (D-64).
     /// </remarks>
     public ProtectionMetadata? Protection { get; init; }
 

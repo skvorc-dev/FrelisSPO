@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -107,6 +108,86 @@ public abstract class KeyRotationTests(ProviderFixture fixture) : ConformanceTes
     private static SpoKeyKindCheck Of(SpoKeyCheckReport report, SpoDataKeyKind kind) => report.Kinds.Single(k => k.Kind == kind);
 
     private static string Reason => "key rotation test";
+
+    [ConformanceFact]
+    public async Task RootRotationAndResumedDataRotationWriteOneVerifiableEntryPerPhase()
+    {
+        var roots = new Roots(RootOne);
+        var definition = Builder().UseAudit(SpoAuditLevel.Changes).Define();
+        using var factory = Db.CreateFactory(definition, options =>
+        {
+            options.AllowSystemObjectSpace = true;
+            options.UseTenantKeys(roots);
+        });
+        using (var seed = factory.CreateSystemObjectSpace("seed audit fixture", SpoTenantScope.ForTenant(TenantA)))
+        {
+            Seed(seed, 3, "audit");
+            await seed.CommitChangesAsync();
+            Assert.True((await seed.Audit.SealAsync(ignoreLag: true)).EntriesSealed > 0);
+        }
+
+        await factory.Keys.RotateTenantRootAsync(TenantA, RootTwo, "rotate tenant root");
+        roots.Current = RootTwo;
+        var pending = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, "rotate subject keys",
+            new SpoKeyRotationOptions { MaxBatches = 0 });
+        Assert.False(pending.IsComplete);
+
+        using var audit = factory.CreateSystemObjectSpace("verify key maintenance", SpoTenantScope.ForTenant(TenantA));
+        var interrupted = await audit.Audit.Query().ByKind(SpoAuditKind.KeyRotation).ToListAsync();
+        Assert.Equal(2, interrupted.Count);
+        var root = Assert.Single(interrupted, entry => entry.Reason?.Contains("operation=root", StringComparison.Ordinal) == true);
+        Assert.Contains("rotate tenant root", root.Reason, StringComparison.Ordinal);
+        var started = Assert.Single(interrupted, entry => entry.Reason?.Contains("phase=started", StringComparison.Ordinal) == true);
+        Assert.Contains("kind=Person", started.Reason, StringComparison.Ordinal);
+        Assert.NotNull(started.CorrelationId);
+
+        var options = new SpoKeyRotationOptions { ResumeOnly = true, BatchSize = 1 };
+        Assert.True((await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, "finish subject keys", options)).IsComplete);
+        Assert.True((await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, "resume again", options)).IsComplete);
+
+        var entries = await audit.Audit.Query().ByKind(SpoAuditKind.KeyRotation).ToListAsync();
+        Assert.Equal(3, entries.Count);
+        var completed = Assert.Single(entries, entry => entry.Reason?.Contains("phase=completed", StringComparison.Ordinal) == true);
+        Assert.Equal(started.CorrelationId, completed.CorrelationId);
+        Assert.Contains("finish subject keys", completed.Reason, StringComparison.Ordinal);
+        Assert.Contains("moved=", completed.Reason, StringComparison.Ordinal);
+        Assert.All(entries, entry =>
+        {
+            Assert.DoesNotContain(Convert.ToBase64String(RootOne), entry.Reason, StringComparison.Ordinal);
+            Assert.DoesNotContain(Convert.ToBase64String(RootTwo), entry.Reason, StringComparison.Ordinal);
+        });
+        Assert.True((await audit.Audit.SealAsync(ignoreLag: true)).EntriesSealed > 0);
+        Assert.True((await audit.Audit.VerifyAsync()).IsValid);
+    }
+
+    [ConformanceFact]
+    public async Task ANewFullRotationCompletesBothItsOwnStartAndAnEarlierOpenStart()
+    {
+        var definition = Builder().UseAudit(SpoAuditLevel.Changes).Define();
+        using var factory = Db.CreateFactory(definition, options =>
+        {
+            options.AllowSystemObjectSpace = true;
+            options.UseTenantKeys(new Roots(RootOne));
+        });
+        using var audit = factory.CreateSystemObjectSpace("seed another rotation", SpoTenantScope.ForTenant(TenantA));
+        Seed(audit, 2, "repeat");
+        await audit.CommitChangesAsync();
+
+        var paused = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, "pause this rotation",
+            new SpoKeyRotationOptions { MaxBatches = 0 });
+        Assert.False(paused.IsComplete);
+        var finished = await factory.Keys.RotateDataKeysAsync(TenantA, SpoDataKeyKind.Person, "replace the active keys again");
+        Assert.True(finished.IsComplete);
+
+        var entries = await audit.Audit.Query().ByKind(SpoAuditKind.KeyRotation).ToListAsync();
+        Assert.Equal(4, entries.Count);
+        foreach (var group in entries.GroupBy(entry => entry.CorrelationId))
+        {
+            Assert.NotNull(group.Key);
+            Assert.Single(group, entry => entry.Reason?.Contains("phase=started", StringComparison.Ordinal) == true);
+            Assert.Single(group, entry => entry.Reason?.Contains("phase=completed", StringComparison.Ordinal) == true);
+        }
+    }
 
     [ConformanceFact]
     public async Task RootRotationMakesTheNewRootOpenTheKeysAndTheOldOneFail()

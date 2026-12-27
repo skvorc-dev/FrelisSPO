@@ -23,9 +23,9 @@
     <ProjectReference Include="../../src/Frelis.SPO.Security.AspNetCore/Frelis.SPO.Security.AspNetCore.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The packable projects currently all package the root README.md. -->
     <None Include="../../README.md" Link="Pages/README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/**/README.md" Exclude="../../src/**/bin/**;../../src/**/obj/**" Link="Pages/src/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/package-pages/*.md" Link="Pages/packages/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../site/*.md" Link="Pages/site/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Inputs/**/*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

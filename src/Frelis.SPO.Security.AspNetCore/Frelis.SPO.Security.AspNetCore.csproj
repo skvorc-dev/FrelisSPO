@@ -13,7 +13,4 @@
     <ProjectReference Include="../Frelis.SPO.Security/Frelis.SPO.Security.csproj" />
     <ProjectReference Include="../Frelis.SPO.Hosting/Frelis.SPO.Hosting.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
-  </ItemGroup>
 </Project>

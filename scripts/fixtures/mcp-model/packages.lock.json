@@ -20,13 +20,13 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.9, )"
         }
       },
       "spoexample.module": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.8, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.9, )"
         }
       }
     }

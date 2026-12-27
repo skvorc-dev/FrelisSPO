@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq.Expressions;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
@@ -80,6 +81,11 @@ internal sealed partial class SpoObjectSpace
                 throw new SpoObjectSpaceException(
                     SpoObjectSpaceException.SequentialSeriesPast, CoreMessages.ObjectSpaceSequentialSeriesPast(info.Metadata.ClrName, sequential.Property.ClrName));
         }
+        catch (SpoObjectSpaceException denied) when (denied.NumberAdministrationEntity is not null)
+        {
+            await RecordNumberDenialAsync(async, denied).ConfigureAwait(false);
+            throw;
+        }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {
             throw locked; // D-86: the provider's lock error as the typed one
@@ -94,14 +100,37 @@ internal sealed partial class SpoObjectSpace
     // is not a system ObjectSpace needs every write gate to allow it, and at least one gate. The series stay the ObjectSpace's own.
     private void CheckNumberAdministration(EntityInfo info)
     {
+        if (!MayAdministerNumbers(info))
+            throw NumberAdministrationDenied(info);
+    }
+
+    private bool MayAdministerNumbers(EntityInfo info)
+    {
         if (IsSystem || !(model.TenantMode || model.CompanyMode || model.WriteGates.Count > 0))
-            return;
+            return true;
         var gates = model.WriteGates;
         var allowed = gates.Count > 0;
         for (var i = 0; allowed && i < gates.Count; i++)
             allowed = gates[i].CheckAdministration(info.Metadata, SpoOperation.AdministerNumbers, Context).IsAllowed;
-        if (!allowed)
-            throw new SpoObjectSpaceException(SpoObjectSpaceException.NumberAdministrationDenied, CoreMessages.ObjectSpaceNumberAdministrationDenied(info.Metadata.ClrName));
+        return allowed;
+    }
+
+    private static SpoObjectSpaceException NumberAdministrationDenied(EntityInfo info, bool ofRow = false, Guid? company = null) =>
+        new(SpoObjectSpaceException.NumberAdministrationDenied, CoreMessages.ObjectSpaceNumberAdministrationDenied(info.Metadata.ClrName))
+        {
+            NumberAdministrationEntity = info.Metadata,
+            NumberAdministrationOfRow = ofRow,
+            NumberAdministrationCompany = company,
+        };
+
+    private ValueTask RecordNumberDenialAsync(bool async, SpoObjectSpaceException denied)
+    {
+        var entity = denied.NumberAdministrationEntity!; // The callers check that the refusal names an entity.
+        var companyOwned = model.FindEntity(entity.Id.Value)?.Table.CompanyColumn is not null;
+        var company = denied.NumberAdministrationOfRow ? denied.NumberAdministrationCompany : rowScope.CurrentCompany;
+        return RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null,
+            SpoObjectSpaceException.NumberAdministrationDenied, companyOwned ? company : null,
+            allowCompanyFallback: !companyOwned);
     }
 
     // In company mode the administrative calls work on the series of the current company (D-157, card P1.F10.5a-3): a class that is not
@@ -133,6 +162,20 @@ internal sealed partial class SpoObjectSpace
     private async ValueTask<long[]> RunNumberRequestsAsync(bool async, EntityInfo info, IReadOnlyList<SpoNumberRequest> requests, CancellationToken ct)
     {
         var results = new long[requests.Count];
+        if (AuditsNumberAdministration(info))
+        {
+            await RunWriteAsync(async, async transaction =>
+            {
+                for (var index = 0; index < requests.Count; index++)
+                {
+                    var request = requests[index];
+                    results[index] = await ChangeAuditedNumberAsync(async, info, transaction, request, request.Exact ? "set-next" : "repair", ct);
+                }
+                return results.Length;
+            }, ct).ConfigureAwait(false);
+            return results;
+        }
+
         if (block is { } running)
         {
             for (var i = 0; i < requests.Count; i++)
@@ -244,6 +287,11 @@ internal sealed partial class SpoObjectSpace
                     entries[entry] = new SpoNumberCheckEntry(entries[entry].SeriesValues, entries[entry].HighestNumber, entries[entry].NextNumber, SpoNumberCheckState.Repaired);
             }
             return new SpoNumberCheck(entries, stored.Count);
+        }
+        catch (SpoObjectSpaceException denied) when (denied.NumberAdministrationEntity is not null)
+        {
+            await RecordNumberDenialAsync(async, denied).ConfigureAwait(false);
+            throw;
         }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {

@@ -33,6 +33,10 @@ public static class SeedData
 
     private static readonly string[] Categories = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"];
 
+    internal const int SqlServerNameWidth = 200;
+    internal const int SqlServerCategoryWidth = 100;
+    internal const int SqlServerSkuWidth = 100;
+
     /// <summary>Creates the shared tables, indexes, and seeds deterministic rows.</summary>
     public static void CreateSchemaAndSeed(DatabaseTarget target, bool verifyFileDurability = false)
     {
@@ -74,14 +78,14 @@ public static class SeedData
                     );
                     CREATE INDEX ix_comp_order_lines_order_id ON comp_order_lines (order_id);
                     """,
-                ComparisonProvider.SqlServer => """
+                ComparisonProvider.SqlServer => $"""
                     IF OBJECT_ID(N'dbo.comp_order_lines', N'U') IS NOT NULL DROP TABLE dbo.comp_order_lines;
                     IF OBJECT_ID(N'dbo.comp_orders', N'U') IS NOT NULL DROP TABLE dbo.comp_orders;
 
                     CREATE TABLE dbo.comp_orders (
                         id int NOT NULL CONSTRAINT pk_comp_orders PRIMARY KEY,
-                        name nvarchar(200) COLLATE Latin1_General_100_BIN2 NOT NULL,
-                        category nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                        name nvarchar({SqlServerNameWidth}) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                        category nvarchar({SqlServerCategoryWidth}) COLLATE Latin1_General_100_BIN2 NOT NULL,
                         amount int NOT NULL,
                         priority int NOT NULL
                     );
@@ -90,7 +94,7 @@ public static class SeedData
                     CREATE TABLE dbo.comp_order_lines (
                         id int NOT NULL CONSTRAINT pk_comp_order_lines PRIMARY KEY,
                         order_id int NOT NULL CONSTRAINT fk_comp_order_lines_order_id REFERENCES dbo.comp_orders(id) ON DELETE CASCADE,
-                        sku nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                        sku nvarchar({SqlServerSkuWidth}) COLLATE Latin1_General_100_BIN2 NOT NULL,
                         quantity int NOT NULL,
                         unit_price int NOT NULL
                     );

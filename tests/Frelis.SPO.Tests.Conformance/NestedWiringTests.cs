@@ -214,6 +214,43 @@ public abstract class NestedWiringTests : ConformanceTests
     }
 
     [ConformanceFact]
+    public void ChildRollbackRestoresLoadedCollectionsAndLinks()
+    {
+        using var model = Model();
+        var data = Seed(model);
+        using var parent = Open(model);
+        var first = parent.GetObjectByKey<WrOrder>(data.First)!;
+        var second = parent.GetObjectByKey<WrOrder>(data.Second)!;
+        Assert.Equal(["L1"], Names(first.Lines));
+        Assert.Empty(second.Lines);
+        Assert.Equal(["T1"], Names(first.Tags));
+
+        using var child = parent.CreateNestedObjectSpace();
+        var copy = child.GetObject(first);
+        var other = child.GetObject(second);
+        var line = Assert.Single(copy.Lines);
+        Assert.Empty(other.Lines);
+        line.Order = other;
+        copy.Tags.Remove(Assert.Single(copy.Tags));
+        copy.Tags.Add(child.GetObject(parent.GetObjectByKey<WrTag>(data.TagTwo)!));
+        Assert.Empty(copy.Lines);
+        Assert.Equal(["L1"], Names(other.Lines));
+        Assert.Equal(["T2"], Names(copy.Tags));
+
+        child.Rollback();
+
+        Assert.False(child.IsModified);
+        Assert.False(parent.IsModified);
+        Assert.Same(copy, line.Order);
+        Assert.Equal(["L1"], Names(copy.Lines));
+        Assert.Empty(other.Lines);
+        Assert.Equal(["T1"], Names(copy.Tags));
+        Assert.Equal(["L1"], Names(first.Lines));
+        Assert.Empty(second.Lines);
+        Assert.Equal(["T1"], Names(first.Tags));
+    }
+
+    [ConformanceFact]
     public void ALinkAChildMadeForItsNewObjectIsListedOnBothEndsInTheParent()
     {
         var model = Model();

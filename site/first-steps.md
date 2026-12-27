@@ -1,10 +1,8 @@
 # First steps
 
-A small, complete program: two classes, one factory, and the everyday calls of an ObjectSpace. It runs on SQLite and creates a local database file on first use. PostgreSQL uses another provider configuration. For SQL Server, also declare a supported `[SpoPrecision]` on both decimal properties, for example `[SpoPrecision(19, 2)]`, and use the database settings in the [SQL Server guide](sql-server.md).
+This example uses two entity classes, one factory and a SQLite database created on first use. Put the classes and module in `ShopModel.cs`. Use the blocks in steps 2 through 5 in `Program.cs`, in order. The same model works with PostgreSQL and SQL Server.
 
-> **In development.** There is no NuGet package yet: reference the projects from a clone of the
-> [repository](https://github.com/skvorc-dev/FrelisSPO) (`src/Frelis.SPO.Core`, `src/Frelis.SPO.Provider.SQLite`, and
-> `src/Frelis.SPO.Generators` as an analyzer), as [`samples/SpoExample.Console`](https://github.com/skvorc-dev/FrelisSPO/tree/main/samples/SpoExample.Console) does.
+> **In development.** There is no NuGet.org package yet. Use the packages from a GitHub pre-release or a local feed. For a project-reference setup with the source generator, see [`samples/SpoExample.Console`](https://github.com/skvorc-dev/FrelisSPO/tree/main/samples/SpoExample.Console).
 
 ## Start with a template
 
@@ -33,12 +31,36 @@ project includes a registry, use **Synchronize registry** on the missing-record 
 `dotnet new spo-module -n Sales` writes `SalesModule.cs`. Add your namespace as needed, list the model's entity
 metadata in the module, and register it with `SpoModelBuilder.AddModule<T>()`.
 
+## Start from a console project
+
+If you are building the example without the template, create a .NET 10 console project outside the repository. Add both library packages at the same version from your local feed. Core includes the source generator.
+
+```bash
+dotnet new console -n Shop -f net10.0
+cd Shop
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.9 --no-restore
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.9 --no-restore
+dotnet restore --source /path/to/local/feed --source https://api.nuget.org/v3/index.json
+```
+
+Use the version in your feed if it differs from the example. Replace the generated `Program.cs` with steps 2 through 5, then run `dotnet run --no-restore`.
+
+To use [PostgreSQL](postgresql.md#setup-with-an-npgsqldatasource), install `Frelis.SPO.Provider.PostgreSQL` in place of the SQLite provider and
+use `o.UsePostgreSql(connectionString)` in step 2. Import `Frelis.SPO.Provider.PostgreSQL`.
+
+To use [SQL Server](sql-server.md#the-database-frelis-spo-needs), install `Frelis.SPO.Provider.SqlServer`, import
+`Frelis.SPO.Provider.SqlServer` and use `o.UseSqlServer(connectionString)` in step 2. Before the first run, prepare
+the database with the binary collation `Latin1_General_100_BIN2`, both snapshot settings enabled and compatibility
+level 160 or higher. The [database setup statements](sql-server.md#creating-the-database) show how to create it.
+The two decimal properties below already declare precision and scale, which SQL Server requires.
+
 ## 1. Business objects
 
 A persistent class derives from an SPO base class and carries a stable id. Every stored property has a field number and a
 setter that calls `SetPropertyValue`: that call stores the value and tells the ObjectSpace what changed.
 
 ```csharp
+using System.Collections.Generic;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -56,7 +78,7 @@ public partial class Customer : SPOBaseObject
         set => SetPropertyValue(nameof(Name), ref name, value);
     }
 
-    [SpoField(2)]
+    [SpoField(2), SpoPrecision(12, 2)]
     public decimal Credit
     {
         get => credit;
@@ -75,7 +97,7 @@ public partial class Order : SPOBaseObject
     [SpoField(1), SpoAssociation("Order-Customer")]
     public Customer Customer { get => customer; set => SetPropertyValue(nameof(Customer), ref customer, value); }
 
-    [SpoField(2)]
+    [SpoField(2), SpoPrecision(12, 2)]
     public decimal Total { get => field; set => SetPropertyValue(nameof(Total), ref field, value); }
 }
 
@@ -93,6 +115,8 @@ public sealed class ShopModule : ISpoModule
 ## 2. One factory for the application
 
 ```csharp
+using System;
+using System.Linq;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Provider.SQLite;
 
@@ -153,6 +177,8 @@ memory: for example, SQLite stores a `decimal` as text, so filtering or sorting 
 [Querying](querying.md).
 
 ## 6. The same, asynchronously
+
+This block uses `factory` and `adaId` from the preceding example.
 
 ```csharp
 await using (var space = factory.CreateObjectSpace())

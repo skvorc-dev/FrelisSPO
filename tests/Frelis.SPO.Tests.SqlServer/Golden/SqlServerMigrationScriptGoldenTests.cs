@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Provider.SqlServer.Migrations;
 using Frelis.SPO.Provider.SqlServer.Sql;
@@ -41,4 +42,11 @@ public sealed class SqlServerMigrationScriptGoldenTests
             sql.DataStatement(body), sql.InsertHistory(history, row)]);
         GoldenSql.VerifyText("migration-script-history-and-values", MigrationScriptSql.Render(statements).TrimEnd('\n'));
     }
+    [Fact]
+    public void TheNativeRunnerParameterizesTheMigrationAuditRow()
+    {
+        var table = AuditTables.AuditTable(null, new SpoStorageFormats(), 63, tenantMode: true, companyMode: true);
+        GoldenSql.VerifyText("migration-audit-insert", MigrationAudit.InsertCommand(table, new SqlServerDialect("app")).Sql);
+    }
+
 }

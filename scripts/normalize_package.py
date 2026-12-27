@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Normalize the ZIP and OPC metadata of an unsigned NuGet pack output."""
+"""Finalize the README and archive metadata of an unsigned NuGet pack output."""
 
 import argparse
 import hashlib
@@ -35,7 +35,7 @@ def normalize_relationships(data, old_core):
 
 
 def normalize(package):
-    """Rewrite archive metadata while preserving each package payload."""
+    """Stamp the README and normalize archive metadata before signing or publication."""
     package = Path(package)
     with tempfile.NamedTemporaryFile(dir=package.parent, prefix=package.name + ".", delete=False) as handle:
         temporary = Path(handle.name)
@@ -50,9 +50,20 @@ def normalize(package):
             if len(core_properties) != 1 or RELATIONSHIPS not in names:
                 raise ValueError(f"{package.name} must contain one OPC core-properties part and its relationships")
             old_core = core_properties[0]
+            manifests = [name for name in names if "/" not in name and name.endswith(".nuspec")]
+            readme = None
+            version = None
+            if len(manifests) == 1:
+                metadata = ET.fromstring(source.read(manifests[0])).find("{*}metadata")
+                readme = metadata.findtext("{*}readme")
+                version = metadata.findtext("{*}version")
             paths = {CORE_PROPERTIES if name == old_core else name: name for name in names}
             for path, source_path in sorted(paths.items()):
                 data = source.read(source_path)
+                if path == readme and b"{version}" in data:
+                    if not version:
+                        raise ValueError(f"{package.name} is missing the README version")
+                    data = data.replace(b"{version}", version.encode("utf-8"))
                 if path == RELATIONSHIPS:
                     data = normalize_relationships(data, old_core)
                 info = zipfile.ZipInfo(path, ZIP_EPOCH)

@@ -73,7 +73,8 @@ internal sealed partial class SpoObjectSpace
         {
             if (link.disposed)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.NonPersistentLinkDisposed, CoreMessages.NonPersistentLinkDisposed);
-            return link.RootSpace.connection;
+            var root = link.RootSpace;
+            return root.BorrowConnection();
         }
 
         public async ValueTask<ISpoConnection> OpenAsync(CancellationToken cancellationToken)
@@ -82,7 +83,7 @@ internal sealed partial class SpoObjectSpace
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.NonPersistentLinkDisposed, CoreMessages.NonPersistentLinkDisposed);
             var root = link.RootSpace;
             await root.EnsureOpenAsync(true, cancellationToken);
-            return root.connection;
+            return root.BorrowConnection();
         }
 
         public void Release()
@@ -148,7 +149,7 @@ internal sealed partial class SpoObjectSpace
             if (linkChanges is not null || left is not null)
                 AfterLinksCommitted(linkChanges?.All().ToList(), left);
             if (excluded is null)
-                added.Clear();
+                addedObjects?.Clear();
             else
                 added.RemoveAll(static t => !t.IsNew);
             retiredKeys.Clear();

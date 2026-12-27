@@ -11,6 +11,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Resources;
+using Frelis.SPO.Core.Schema;
 
 namespace Frelis.SPO.Core.Audit;
 
@@ -145,7 +146,12 @@ internal static class AuditReader
                     new SpoNullCheckPredicate(AuditTables.EntityId, IsNull: true),
                     new SpoNotPredicate(new SpoKeyInPredicate([AuditTables.EntityId], owned)));
                 if (!readAudit)
-                    sharedEntity = new SpoOrPredicate(new SpoNullCheckPredicate(AuditTables.EntityKey, IsNull: true), sharedEntity);
+                {
+                    var companyIndependentMarker = new SpoAndPredicate(
+                        new SpoNullCheckPredicate(AuditTables.EntityKey, IsNull: true),
+                        new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.NotEqual, (int)SpoAuditKind.Denied));
+                    sharedEntity = new SpoOrPredicate(companyIndependentMarker, sharedEntity);
+                }
                 shared = new SpoAndPredicate(shared, sharedEntity);
             }
             var activeCompanies = context?.ActiveCompanyIds;
@@ -266,7 +272,7 @@ internal static class AuditReader
             }
 
             results.Add(ReadAuditEntry(auditTable, model.TenantMode, model.CompanyMode, row, values,
-                redactCompanyRawWrite: model.CompanyMode && !isSystem && !ignoreReadGate));
+                space, entityMeta, checkReadAccess: !isSystem && !ignoreReadGate));
         }
 
         return results;
@@ -645,7 +651,9 @@ internal static class AuditReader
         bool companyMode,
         IReadOnlyList<object?> row,
         IReadOnlyList<SpoAuditValue> values,
-        bool redactCompanyRawWrite)
+        SpoObjectSpace space,
+        EntityMetadata? metadata,
+        bool checkReadAccess)
     {
         var tenantId = tenantMode ? (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.TenantId)]! : Guid.Empty;
         var id = (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.Id)]!;
@@ -675,10 +683,16 @@ internal static class AuditReader
 
         // The raw statement may have touched other companies. Public company readers see the marker and hash only;
         // the reconstruction barrier and system audit reader still use the full, sealed entry.
-        if (redactCompanyRawWrite && kind == SpoAuditKind.RawWrite)
+        if (companyMode && checkReadAccess && kind == SpoAuditKind.RawWrite)
             return new SpoAuditEntry(tenantId, id, companyId, null, occurredAt, actorId, actor, null, null,
                 kind, entityId, entityName, null, null, null, null, Guid.Empty, null, null,
                 AuditEntryBuilder.RawWritePublicReason(reason), null, []);
+
+        if (checkReadAccess && kind == SpoAuditKind.NumberAdministration
+            && (metadata is null || metadata.Properties.Any(property => property.ValueType is { } valueType
+                ? valueType.Members.Any(member => IsFieldDeniedByAccess(space, metadata, ValueMemberNumbers.Of(property.Number, member.Number)))
+                : IsFieldDeniedByAccess(space, metadata, property.Number))))
+            reason = "[denied]";
 
         return new SpoAuditEntry(
             tenantId, id, companyId, seq, occurredAt, actorId, actor, onBehalfId, onBehalf,

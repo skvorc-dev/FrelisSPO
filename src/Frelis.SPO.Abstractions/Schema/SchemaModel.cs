@@ -28,6 +28,9 @@ public sealed class SchemaModel
     /// <summary>The migration history of the database, or null when the model does not record one (MG-03). Internal until the migration cards land.</summary>
     internal SchemaHistory? History { get; init; }
 
+    /// <summary>The tables and clock for recording a native migration in its history transaction, or null without change auditing.</summary>
+    internal (SchemaTable Entries, SchemaTable Values, SchemaTable Seals, TimeProvider Clock)? MigrationAudit { get; init; }
+
     /// <summary>
     /// The hidden tenant column of tenant mode (D-88, card P1.F10.3a), or null without tenant mode. Every table of application rows
     /// starts with it; the migration history table does not have it. In tenant mode the schema check also compares foreign keys.

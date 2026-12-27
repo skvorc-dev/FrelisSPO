@@ -664,6 +664,8 @@ internal sealed partial class SpoObjectSpace
             var overrideReason = CurrentRestrictionOverrideReason;
             int totalErased = 0, totalSkippedChanged = 0, totalSkippedRestricted = 0;
             var skippedItems = new List<SpoExpiredItem>();
+            // Only versions this erasure wrote can carry across its batches. An independent write still fails the SQL version check.
+            var changedByThisRun = new Dictionary<(string Entity, Guid? Company, object Key), RetentionEraser.RowErasure>();
 
             for (var offset = 0; offset < list.Count; offset += batchSize)
             {
@@ -683,7 +685,7 @@ internal sealed partial class SpoObjectSpace
                         restrictedSet.Add((model.FindEntity(r.EntityId)?.Metadata.ClrName ?? r.EntityId.ToString("D"), r.SubjectKey));
                     (batchErased, batchSkippedChanged, batchSkippedRestricted) = await RetentionEraser.EraseBatchInTransactionAsync(
                         async, model, rowScope, connection, transaction, Context, SystemReason,
-                        KeyTenant, batch, restrictedSet, overrideReason, cleaned, skippedItems, ct);
+                        KeyTenant, batch, restrictedSet, overrideReason, cleaned, skippedItems, changedByThisRun, ct);
                     return batchErased;
                 }, ct);
 
@@ -751,13 +753,21 @@ internal sealed partial class SpoObjectSpace
             {
                 await RunWriteAsync(true, async transaction =>
                 {
-                    await chain.DestroyOwnerKeysAsync(true, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant,
-                        KeyKind.Person, owner, cleaned, ct);
+                    var destroyed = await chain.DestroyOwnerKeysAsync(true, connection, transaction,
+                        () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant, KeyKind.Person, owner, cleaned, ct);
                     foreach (var (holder, command) in clearing)
                     {
                         Checkpoint(ct);
                         TraceAs(SpoTraceOperation.Update, holder);
                         await ((IBulkConnection)connection).ExecuteBulkAsync(transaction, command, ct);
+                    }
+                    if (destroyed > 0 && model.AuditTable is not null && model.ResolveAuditLevel(info.Metadata) >= SpoAuditLevel.Changes)
+                    {
+                        var company = info.Table.CompanyColumn is null ? Guid.Empty
+                            : await VerifySubjectAndReadCompanyAsync(true, info, rowKey, ct).ConfigureAwait(false);
+                        await AuditWriter.WriteSubjectKeyDestroyedAsync(model, connection, transaction, Context, SystemReason,
+                            info.Metadata, BoundData.RowKeyText(rowKey), company == Guid.Empty ? null : company, destroyed,
+                            cleaned, ct).ConfigureAwait(false);
                     }
                     return 0;
                 }, ct);
@@ -793,8 +803,16 @@ internal sealed partial class SpoObjectSpace
             {
                 await RunWriteAsync(true, async transaction =>
                 {
-                    destroyed = await chain.DestroyAllKeysAsync(true, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant,
-                        reason, ct);
+                    destroyed = await chain.DestroyAllKeysAsync(true, connection, transaction,
+                        () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant, reason, ct);
+                    if (destroyed > 0 && AuditsKeyMaintenance)
+                    {
+                        var reasonText = FormattableString.Invariant($"keys_destroyed={destroyed} reason={reason}");
+                        // No execution context puts tenant administration in the model-wide audit trail.
+                        await AuditWriter.WriteAdminEntryAsync(true, model, connection, transaction, null, SystemReason,
+                            SpoAuditKind.KeyDestroyed, null, null, KeyTenant.ToString("D"), reasonText, ct,
+                            companyIndependent: true).ConfigureAwait(false);
+                    }
                     return destroyed;
                 }, ct);
             }

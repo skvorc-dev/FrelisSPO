@@ -134,12 +134,18 @@ internal sealed partial class SpoObjectSpace
             {
                 while (source < column.Ordinal)
                     values[output++] = row[source++];
-                if (row[source++] is Guid company)
-                    column.Counts[company] = column.Counts.GetValueOrDefault(company) + 1;
+                source++; // the appended company column
             }
             while (output < values.Length)
                 values[output++] = row[source++];
             return values;
+        }
+
+        public void Count(IReadOnlyList<object?> row)
+        {
+            foreach (var column in columns)
+                if (row[column.Ordinal] is Guid company)
+                    column.Counts[company] = column.Counts.GetValueOrDefault(company) + 1;
         }
     }
 

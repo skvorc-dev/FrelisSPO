@@ -40,8 +40,7 @@ public enum SpoAuditKind
     /// <summary>An entity or model audit level changed.</summary>
     LevelChanged = 12,
 
-    /// <summary>Work performed by a system ObjectSpace.</summary>
-    SystemWork = 13,
+    // Value 13 was SystemWork and is reserved.
 
     /// <summary>A tenant or subject encryption key was rotated.</summary>
     KeyRotation = 14,

@@ -1,7 +1,7 @@
 # Upgrading between versions
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.9`.
 
 This page says how to move an application from one Frelis SPO build to the next: first the steps that hold for every upgrade, then
 what each version needs. The alpha API is not stable yet, so read every version between yours and the target, oldest first.
@@ -86,6 +86,35 @@ install the old version. Data written after the backup is lost. If the ID regist
 tools, restore it from source control too.
 
 ## Versions
+
+### 0.1.0-alpha.9
+
+[Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.9.md)
+
+Update soon if one of these fits your application. `0.1.0-alpha.8` has errors there that this version fixes:
+
+- several threads that save at the same time, each with its own ObjectSpace (`InvalidOperationException`, "Collection was modified")
+- filters on PostgreSQL over larger tables: `==` could not use an index
+- roles that may manage security and are edited by users who are not administrators
+- personal data with processing restrictions, retention runs or files
+- a soft delete of an object with other changed fields: invalid values could be stored and came back with `Restore`
+
+What to do:
+
+1. Rename the changed types and members. The compiler reports each of them; the release notes have the
+   [table of old and new names](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.9.md#breaking-changes).
+2. Rebuild every project with a class derived from `SpoUser` or from another `[SpoSecurityRelevant]` class.
+3. Keep the keys the earlier version used, also for the audit trail. On PostgreSQL with an audit trail and a restricted application
+   role, run `Migrate` or its script once as the owner of the schema before the application starts.
+4. With an audit trail, verify it after the migration. If the only finding is `UnsealedPastLag`, seal it and verify again.
+5. Code that does not start on `SpoMigrationState.Newer` should treat the new state `FeatureOff` the same way (`SPO1648`): the database
+   has the tables of a feature the model has turned off.
+6. Review who may restore and purge: `Restore` and `Purge` now use their own grants, and a restore that also saves changed fields
+   needs `Write`.
+7. Middle tier: update clients and servers together, and expose `SpoFile` or `SpoImage` with `SpoRemoteAccess.Delete` where users
+   clear or replace files.
+8. Look at code that relied on `ExecuteUpdate` or `ExecuteDelete` returning 0 without a grant: the call now throws `SPO1168`. A lost
+   COMMIT of a bulk or raw SQL write now throws `SPO1014`, as `CommitChanges` does: check the stored data before you send it again.
 
 ### 0.1.0-alpha.8
 

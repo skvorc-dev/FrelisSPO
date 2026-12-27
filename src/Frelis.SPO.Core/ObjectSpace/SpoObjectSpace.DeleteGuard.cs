@@ -161,7 +161,10 @@ internal sealed partial class SpoObjectSpace
         {
             var info = sameClass.Key;
             var keyColumn = info.Table.PrimaryKey[0];
-            var keys = new SortedSet<SpoKeyValue>(Comparer<SpoKeyValue>.Create(static (a, b) => Comparer<object>.Default.Compare(a.ValueAt(0), b.ValueAt(0))));
+            var keys = new SortedSet<SpoKeyValue>(Comparer<SpoKeyValue>.Create(static (a, b) =>
+                a.ValueAt(0) is string left && b.ValueAt(0) is string right
+                    ? StringComparer.Ordinal.Compare(left, right)
+                    : Comparer<object>.Default.Compare(a.ValueAt(0), b.ValueAt(0))));
             var hidden = 0L;
             foreach (var i in sameClass)
             {

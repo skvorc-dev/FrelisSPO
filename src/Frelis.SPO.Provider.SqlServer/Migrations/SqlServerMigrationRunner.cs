@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -6,6 +7,7 @@ using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Schema;
+using Frelis.SPO.Provider.SqlServer.Data;
 using Frelis.SPO.Provider.SqlServer.Schema;
 using Frelis.SPO.Provider.SqlServer.Sql;
 
@@ -23,6 +25,15 @@ namespace Frelis.SPO.Provider.SqlServer.Migrations;
 /// </remarks>
 internal static partial class SqlServerMigrationRunner
 {
+
+    private static readonly Func<string, SchemaTable, SchemaColumn, object?, DbParameter> AuditParameter =
+        static (name, table, column, value) =>
+        {
+            var length = SqlServerParameters.TextLength(table, column);
+            var parameter = SqlServerParameters.Create(name, column, length);
+            parameter.Value = SqlServerValueConverter.ToStored(column, value, table.Name, length);
+            return parameter;
+        };
     public static void Migrate(SqlConnection connection, SchemaModel model, SqlServerDialect dialect, bool canRetry = true,
         ExistingColumnMap? bindings = null)
     {
@@ -83,6 +94,7 @@ internal static partial class SqlServerMigrationRunner
                 Commit(connection, transaction, history, applied, dialect);
                 return;
             }
+            var migrationAudit = model.MigrationAudit is null ? null : new MigrationAudit(model, existing);
             if (!existing.Contains(history.TableName))
             {
                 SqlServerSchemaInitializer.CheckExistingViewsCore(connection, transaction, model, dialect, async: false, default).GetAwaiter().GetResult();
@@ -97,7 +109,10 @@ internal static partial class SqlServerMigrationRunner
                 });
                 SqlServerSchemaInitializer.CreateHistoryTable(dialect, connection, transaction, history);
                 foreach (var record in adopted)
+                {
                     SqlServerSchemaInitializer.InsertHistoryRow(dialect, connection, transaction, history, record);
+                    migrationAudit?.Adopted(record);
+                }
             }
 
             var rows = SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName);
@@ -114,6 +129,7 @@ internal static partial class SqlServerMigrationRunner
                 if (missingAuditTable is not null)
                     throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, missingAuditTable.Name);
                 SqlServerSchemaInitializer.RepairAuditGuardsCore(connection, transaction, dialect, model.Tables, async: false, default).GetAwaiter().GetResult();
+                migrationAudit?.Write(connection, transaction, dialect, AuditParameter);
                 transaction.Commit();
                 return;
             }
@@ -130,7 +146,9 @@ internal static partial class SqlServerMigrationRunner
                 {
                     throw new SpoMigrationRunException(SpoMigrationRunKind.MigrationFailed, migration.Stream, migration.Version, migration.Name, ex);
                 }
-                SqlServerSchemaInitializer.InsertHistoryRow(dialect, connection, transaction, history, history.RecordFor(migration, clock.ElapsedMilliseconds));
+                var record = history.RecordFor(migration, clock.ElapsedMilliseconds);
+                SqlServerSchemaInitializer.InsertHistoryRow(dialect, connection, transaction, history, record);
+                migrationAudit?.Applied(record, SqlServerSchemaInitializer.TableNames(dialect, connection, transaction));
                 applied.Add(migration);
             }
 
@@ -140,6 +158,7 @@ internal static partial class SqlServerMigrationRunner
             foreach (var (stream, version, hash) in history.Restamps(SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName)))
                 Restamp(connection, transaction, history, stream, version, hash, dialect);
             history.RequireCurrent(true, true, SqlServerSchemaInitializer.ReadHistoryRows(dialect, connection, transaction, history.TableName));
+            migrationAudit?.Write(connection, transaction, dialect, AuditParameter);
             Commit(connection, transaction, history, applied, dialect);
         }
         finally

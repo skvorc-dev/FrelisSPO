@@ -166,7 +166,10 @@ public interface ISpoSecurity
     /// <returns>True when the compiled permission set for the context's current company grants every bit of <paramref name="operation"/> on the class (or a base class of it).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> or <paramref name="entityType"/> is null.</exception>
     /// <exception cref="SpoSecurityException">The context was not sealed by this service (SPO1298), or the service has no ObjectSpace factory (SPO1299).</exception>
-    /// <remarks>Answers from the compiled permission set without a database call once cached; does not evaluate row criteria. Experimental (D-64).</remarks>
+    /// <remarks>
+    /// This checks the type grant. Use the object overload to evaluate row criteria. Unknown types or operations, empty operations,
+    /// and operations other than read on a view return false. Permission resolution can check stored security state.
+    /// </remarks>
     Task<bool> CanAsync(SpoSecurityContext context, SpoOperations operation, Type entityType, CancellationToken cancellationToken = default);
 
     /// <summary>Whether the context may perform <paramref name="operation"/> on <paramref name="obj"/>, evaluating rule criteria in memory (card P1.F14.7).</summary>
@@ -177,7 +180,10 @@ public interface ISpoSecurity
     /// <returns>True when the compiled permission set for the object's company (or the context's current company) grants every bit of <paramref name="operation"/> and its criteria match <paramref name="obj"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> or <paramref name="obj"/> is null.</exception>
     /// <exception cref="SpoSecurityException">The context was not sealed by this service (SPO1298), or the service has no ObjectSpace factory (SPO1299).</exception>
-    /// <remarks>Agrees with the security write gate for the object's current and original values and company. Experimental (D-64).</remarks>
+    /// <remarks>
+    /// The check uses the object's company scope and its current and original values where the operation requires both.
+    /// Restoring an object that would also write changed fields checks the write grant as well.
+    /// </remarks>
     Task<bool> CanAsync(SpoSecurityContext context, SpoOperations operation, SPOLiteObject obj, CancellationToken cancellationToken = default);
 #pragma warning restore RS0026
 }

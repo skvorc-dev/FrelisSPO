@@ -32,12 +32,14 @@ internal sealed partial class SpoObjectSpace
     private bool CanReplaceConnection => opener is not null && parent is null && !inMemorySpace && !LeaveConnectionOpen;
 
     /// <summary>
-    /// The error of a COMMIT that certainly never reached the database: a transient error that arrived before anything was sent. Only with
-    /// the retry switched on; without it every failed COMMIT stays uncertain as before (D-29).
+    /// Returns a definite COMMIT failure. A reported constraint violation rolled the transaction back.
+    /// A before-send error means the database never saw the commit.
     /// </summary>
-    private SpoTransientException? CommitNeverSent(Exception failure)
+    private Exception? KnownCommitFailure(Exception failure, bool checkBeforeSend)
     {
-        if (model.TransientRetry is null)
+        if (MapViolation(failure, null) is { } violation)
+            return violation;
+        if (!checkBeforeSend)
             return null;
         var typed = failure as SpoTransientException ?? LockError(failure) as SpoTransientException;
         return typed is { Phase: SpoTransientPhase.BeforeSend } ? typed : null;

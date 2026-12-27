@@ -17,7 +17,7 @@ public partial class Product : SPOLiteObject<Guid>
     }
 
     // Without a backing field: the object keeps the value; read it with GetPropertyValue, write it with SetPropertyValue.
-    [SpoField(2)]
+    [SpoField(2), SpoPrecision(12, 2)]
     public decimal Price
     {
         get => GetPropertyValue<decimal>(nameof(Price));

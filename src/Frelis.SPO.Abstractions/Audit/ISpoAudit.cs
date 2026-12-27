@@ -14,21 +14,30 @@ namespace Frelis.SPO.Abstractions.Audit;
 /// </remarks>
 public interface ISpoAudit
 {
-    /// <summary>Reads the audit history of <paramref name="obj"/>, newest first, with values in shown form.</summary>
+    /// <summary>Reads the audit history of <paramref name="obj"/>, newest first, with stored display values.</summary>
+    /// <param name="obj">The object whose history to read.</param>
+    /// <param name="includeAggregated">True includes entries for owned objects. The default is false.</param>
+    /// <remarks>The audit read permission is required (SPO1385). A model without an audit trail reports SPO1386.</remarks>
     [UnsupportedOSPlatform("browser")]
     IReadOnlyList<SpoAuditEntry> ForObject(SPOLiteObject obj, bool includeAggregated = false);
 
-    /// <summary>Async twin of <see cref="ForObject"/>.</summary>
+    /// <summary>Reads the audit history of an object asynchronously.</summary>
+    /// <inheritdoc cref="ForObject(SPOLiteObject, bool)" path="/param|/remarks"/>
+    /// <param name="cancellationToken">Cancels the audit read.</param>
     Task<IReadOnlyList<SpoAuditEntry>> ForObjectAsync(SPOLiteObject obj, bool includeAggregated = false, CancellationToken cancellationToken = default);
 
     /// <summary>Starts a filtered query over audit entries.</summary>
     SpoAuditQuery Query();
 
-    /// <summary>Reads the level-Reads audit entries that returned row <paramref name="key"/> of <typeparamref name="T"/>.</summary>
+    /// <summary>Reads the recorded read-audit entries for row <paramref name="key"/> of <typeparamref name="T"/>.</summary>
+    /// <remarks>The audit read permission is required (SPO1385). A model without read audit tables reports SPO1386.</remarks>
     [UnsupportedOSPlatform("browser")]
     IReadOnlyList<SpoAuditReadEntry> ReadsOf<T>(SpoKeyValue key) where T : SPOLiteObject;
 
-    /// <summary>Async twin of <see cref="ReadsOf{T}"/>.</summary>
+    /// <summary>Reads the audit entries for a row asynchronously.</summary>
+    /// <inheritdoc cref="ReadsOf{T}(SpoKeyValue)" path="/remarks"/>
+    /// <param name="key">The key of the entity row.</param>
+    /// <param name="cancellationToken">Cancels the audit read.</param>
     Task<IReadOnlyList<SpoAuditReadEntry>> ReadsOfAsync<T>(SpoKeyValue key, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>
@@ -38,7 +47,10 @@ public interface ISpoAudit
     [UnsupportedOSPlatform("browser")]
     IReadOnlyList<SpoAuditEntry> Decrypt(IEnumerable<SpoAuditEntry> entries);
 
-    /// <summary>Async twin of <see cref="Decrypt"/>.</summary>
+    /// <summary>Decrypts copies of the given entries asynchronously and records the decryption.</summary>
+    /// <param name="entries">The entries whose protected or masked values to decrypt.</param>
+    /// <param name="cancellationToken">Cancels reading and decrypting the entries.</param>
+    /// <remarks>The audit decrypt permission is required (SPO1385).</remarks>
     Task<IReadOnlyList<SpoAuditEntry>> DecryptAsync(IEnumerable<SpoAuditEntry> entries, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -48,7 +60,10 @@ public interface ISpoAudit
     [UnsupportedOSPlatform("browser")]
     SpoAuditPurgeResult Purge(DateTime olderThanUtc);
 
-    /// <summary>Async twin of <see cref="Purge"/>.</summary>
+    /// <summary>Asynchronously purges eligible sealed ranges and records the purge in the same transaction.</summary>
+    /// <param name="olderThanUtc">The upper age boundary in UTC.</param>
+    /// <param name="cancellationToken">Cancels work before the purge commits.</param>
+    /// <remarks>A system ObjectSpace is required (SPO1385).</remarks>
     Task<SpoAuditPurgeResult> PurgeAsync(DateTime olderThanUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -78,7 +93,12 @@ public interface ISpoAudit
     [UnsupportedOSPlatform("browser")]
     SpoAuditSnapshot<T>? GetStateAt<T>(T obj, DateTime atUtc) where T : SPOLiteObject;
 
-    /// <summary>Async twin of <see cref="GetStateAt{T}"/>.</summary>
+    /// <summary>Asynchronously reconstructs an object's state from its value history.</summary>
+    /// <param name="obj">The object whose history to read.</param>
+    /// <param name="atUtc">The point in time to reconstruct, in UTC.</param>
+    /// <param name="cancellationToken">Cancels the audit read.</param>
+    /// <returns>The reconstructed state, or null if the object had not yet been created.</returns>
+    /// <remarks>Incomplete value history can prevent reconstruction (SPO1388).</remarks>
     Task<SpoAuditSnapshot<T>?> GetStateAtAsync<T>(T obj, DateTime atUtc, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>
@@ -88,7 +108,12 @@ public interface ISpoAudit
     [UnsupportedOSPlatform("browser")]
     void Revert<T>(T obj, Guid transactionId, bool force = false) where T : SPOLiteObject;
 
-    /// <summary>Async twin of <see cref="Revert{T}"/>.</summary>
+    /// <summary>Asynchronously stages a tracked revert for the next commit.</summary>
+    /// <param name="obj">The tracked object to revert.</param>
+    /// <param name="transactionId">The earlier update's transaction ID.</param>
+    /// <param name="force">True allows overwriting fields changed by later tracked updates. The default is false.</param>
+    /// <param name="cancellationToken">Cancels reading and staging the requested revert.</param>
+    /// <remarks>The revert can be refused for incomplete history (SPO1388) or unusable previous values or overlapping changes (SPO1389).</remarks>
     Task RevertAsync<T>(T obj, Guid transactionId, bool force = false, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>

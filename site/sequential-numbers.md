@@ -1,7 +1,7 @@
 # Sequential numbers
 
 <!-- spo-feature: sequential_numbers -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -97,6 +97,9 @@ A saver that waits longer than the lock wait gets `SpoLockTimeoutException`; not
 Source: `SequentialConcurrencyTests`.
 
 ## Administrative calls
+
+From audit level `Changes` on, starting a series, importing numbers and repairing counters record an audit entry in the
+same transaction as the change. [Sequential number audit](audit.md#sequential-numbers)
 
 These three calls change or inspect counters. A counter only ever moves upward. Without tenant mode, company mode or a write gate, the application decides who may call them. With any of them, a call from an ObjectSpace that is not a system ObjectSpace needs every write gate to allow it (`ISpoWriteGate.CheckAdministration`, asked with `SpoOperation.AdministerNumbers`); otherwise it fails with `SPO1176` and changes nothing. In tenant and company mode each call works on the series of the ObjectSpace's own tenant and company. Audit comes with a later step.
 

@@ -427,7 +427,7 @@ internal sealed class KeyChain : IDisposable
     /// <exception cref="SpoModelException">The new root is the current one (SPO1420).</exception>
     /// <exception cref="SpoTenantKeyUnavailableException">The provider failed or has no root for the tenant.</exception>
     /// <exception cref="SpoTenantKeyMismatchException">The current root does not open the tenant's stored keys.</exception>
-    public async ValueTask RotateRootAsync(bool async, ISpoConnection connection, ISpoTransaction transaction, Func<SpoSavepoint> savepoint, Guid tenantId,
+    public async ValueTask<int> RotateRootAsync(bool async, ISpoConnection connection, ISpoTransaction transaction, Func<SpoSavepoint> savepoint, Guid tenantId,
         ReadOnlyMemory<byte> newRoot, CancellationToken cancellationToken)
     {
         RequireAsyncInBrowser(async);
@@ -477,6 +477,7 @@ internal sealed class KeyChain : IDisposable
             }
             // The root is not the one in the cache any more; other instances follow with the version.
             Forget(tenantId);
+            return rewrapped.Count;
         }
         finally
         {

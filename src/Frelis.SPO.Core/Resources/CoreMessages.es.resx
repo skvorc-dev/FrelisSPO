@@ -409,7 +409,7 @@
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
-    <value>El objeto '{0}' se eliminó antes de guardarse, por lo que nunca se almacenará, pero objetos de estas clases todavía hacen referencia a él: {1} (SPO1110). No se guardó nada. Haga que sus referencias apunten a otros objetos o elimine los objetos que hacen referencia a él antes del commit. Elimine de forma definitiva los objetos guardados que usen borrado lógico. La excepción indica hasta cinco claves por clase.</value>
+    <value>El objeto '{0}' se eliminó antes de guardarse, por lo que nunca se almacenará, pero objetos de estas clases todavía hacen referencia a él: {1} (SPO1110). No se guardó nada. Haga que sus referencias apunten a otros objetos o elimine los objetos que hacen referencia a él antes del commit. Para quitar un objeto guardado que usa borrado lógico y hace referencia al objeto, elimínelo definitivamente: una fila con borrado lógico conserva su referencia. La excepción indica hasta cinco claves por clase.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">

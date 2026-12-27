@@ -1,7 +1,7 @@
 # Nested ObjectSpace
 
 <!-- spo-feature: nested_objectspace -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)). The tests run on SQLite, PostgreSQL and SQL Server, and through the middle tier.
 
@@ -150,8 +150,9 @@ Sources: `NestedWiringTests` (`ALineAddedAndALineRemovedInAChildReachTheParentsL
 
 - The whole tree (parent and children) is used by **one thread at a time**. While a call runs on any ObjectSpace of the tree, a call on another one is refused (`SPO1010`). A hook or handler may do on another ObjectSpace of the tree what it may do on its own; a commit among those is refused (`SPO1085`).
 - `Cancel()` on an ObjectSpace also cancels the calls in flight below it. A call a child makes inside its parent's call is cancelled with that call.
-- `Rollback()` of a child touches the child only. `ReloadObject` and `Refresh` of a child copy again from the **nearest ancestor that holds the object**, with no statement; only an object no ancestor holds is read from the database. An object that is deleted above leaves the child (`ReloadObject` gives `SPO1092`).
-- A parent may roll back, refresh and commit while children are open; a child then conflicts where it changed what the parent put back.
+- `Rollback()` of a child discards its pending objects, field changes, delete and restore marks, and links. Loaded child collections reflect those changes being undone. `ReloadObject` and `Refresh` of a child copy again from the **nearest ancestor that holds the object**, with no statement. An object no ancestor holds is read from the database. An object that is deleted above leaves the child (`ReloadObject` gives `SPO1092`).
+- A parent may roll back, refresh and commit while children are open. A child conflicts where it changed what the parent put back.
+- If the root write fails before the transaction commits and the failure leaves the root usable, the merged changes remain pending in the root. A child that already merged stays clean. Another open child may still merge under the usual conflict rules. See [Resilience](resilience.md) for a commit of uncertain outcome.
 
 Sources: `NestedLifecycleTests`.
 

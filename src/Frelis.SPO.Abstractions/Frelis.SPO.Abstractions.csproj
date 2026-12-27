@@ -23,7 +23,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/RuntimeMessageKeys.txt" LogicalName="Frelis.SPO.Abstractions.Resources.RuntimeMessageKeys.txt" />
-    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
     <!-- The metadata of the built-in file classes (card P1.F5d.1a) comes from the generator; no package dependency. -->

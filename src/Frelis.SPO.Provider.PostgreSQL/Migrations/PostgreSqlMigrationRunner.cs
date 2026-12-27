@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -6,6 +7,7 @@ using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Schema;
+using Frelis.SPO.Provider.PostgreSQL.Data;
 using Frelis.SPO.Provider.PostgreSQL.Schema;
 using Frelis.SPO.Provider.PostgreSQL.Sql;
 
@@ -22,6 +24,8 @@ namespace Frelis.SPO.Provider.PostgreSQL.Migrations;
 /// </remarks>
 internal static partial class PostgreSqlMigrationRunner
 {
+    private static readonly Func<string, SchemaTable, SchemaColumn, object?, DbParameter> AuditParameter =
+        static (name, table, column, value) => new NpgsqlParameter(name, PostgreSqlValueConverter.ToStored(column, value, table.Name));
     public static void Migrate(NpgsqlConnection connection, SchemaModel model, ExistingColumnMap? bindings = null)
     {
         var history = model.History ?? throw new InvalidOperationException("The model has no migration history to apply.");
@@ -46,6 +50,7 @@ internal static partial class PostgreSqlMigrationRunner
                 Commit(connection, transaction, history, applied);
                 return;
             }
+            var migrationAudit = model.MigrationAudit is null ? null : new MigrationAudit(model, existing);
             if (!existing.Contains(history.TableName))
             {
                 PostgreSqlSchemaInitializer.CheckExistingViewsCore(connection, transaction, model, PostgreSqlDialect.Instance, async: false, default).GetAwaiter().GetResult();
@@ -60,7 +65,10 @@ internal static partial class PostgreSqlMigrationRunner
                 });
                 PostgreSqlSchemaInitializer.CreateHistoryTable(connection, transaction, history);
                 foreach (var record in adopted)
+                {
                     PostgreSqlSchemaInitializer.InsertHistoryRow(connection, transaction, history, record);
+                    migrationAudit?.Adopted(record);
+                }
             }
 
             var rows = PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName);
@@ -77,6 +85,7 @@ internal static partial class PostgreSqlMigrationRunner
                 if (missingAuditTable is not null)
                     throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, missingAuditTable.Name);
                 PostgreSqlSchemaInitializer.RepairAuditGuardsCore(connection, transaction, model.Tables, async: false, default).GetAwaiter().GetResult();
+                migrationAudit?.Write(connection, transaction, PostgreSqlDialect.Instance, AuditParameter);
                 transaction.Commit();
                 return;
             }
@@ -93,7 +102,9 @@ internal static partial class PostgreSqlMigrationRunner
                 {
                     throw new SpoMigrationRunException(SpoMigrationRunKind.MigrationFailed, migration.Stream, migration.Version, migration.Name, ex);
                 }
-                PostgreSqlSchemaInitializer.InsertHistoryRow(connection, transaction, history, history.RecordFor(migration, clock.ElapsedMilliseconds));
+                var record = history.RecordFor(migration, clock.ElapsedMilliseconds);
+                PostgreSqlSchemaInitializer.InsertHistoryRow(connection, transaction, history, record);
+                migrationAudit?.Applied(record, PostgreSqlSchemaInitializer.TableNames(connection, transaction, PostgreSqlSchemaInitializer.SchemasOf(model.Tables)));
                 applied.Add(migration);
             }
 
@@ -103,6 +114,7 @@ internal static partial class PostgreSqlMigrationRunner
             foreach (var (stream, version, hash) in history.Restamps(PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName)))
                 Restamp(connection, transaction, history, stream, version, hash);
             history.RequireCurrent(true, true, PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName));
+            migrationAudit?.Write(connection, transaction, PostgreSqlDialect.Instance, AuditParameter);
             Commit(connection, transaction, history, applied);
         }
         finally

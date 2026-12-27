@@ -65,6 +65,18 @@ public partial class DgLiteReferrer : SPOLiteObject<int>
     [SpoField(1), SpoAssociation("Dg-Lite")] public partial DgLiteTarget? Target { get; set; }
 }
 
+[SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b5200d")]
+[SpoMaxLength(32)]
+public partial class DgTextReferrer : SPOLiteObject<string>
+{
+    [SpoField(1), SpoAssociation("Dg-Text")] public partial DgLiteTarget? Target { get; set; }
+}
+
+public sealed class TextDeleteGuardModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [DgLiteTarget.SpoMetadata, DgTextReferrer.SpoMetadata];
+}
+
 /// <summary>A cycle of two classes: the reference of A is optional, the one of B required.</summary>
 [SpoEntity("cf8e9167-a2e3-4ec5-a0d7-d293a4b52008")]
 public partial class DgNodeA : SPOBaseObject
@@ -281,6 +293,32 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
 
         using var check = Open(model);
         Assert.False(check.GetObjectByKey<DgTarget>(id)!.IsDeleted); // nothing was written, not even the delete mark
+    }
+
+    [ConformanceFact]
+    public void ReferencedObjectErrorReportsTextKeysInStableOrder()
+    {
+        const string decomposed = "e\u0301";
+        const string composed = "\u00e9";
+        Assert.Equal(0, CultureInfo.GetCultureInfo("en-US").CompareInfo.Compare(decomposed, composed));
+
+        using var model = new SpoModelBuilder().AddModule<TextDeleteGuardModule>().Build(NewProvider());
+        using (var seed = Open(model))
+        {
+            var target = seed.CreateObject<DgLiteTarget>(1);
+            seed.CreateObject<DgTextReferrer>("a").Target = target;
+            seed.CreateObject<DgTextReferrer>("Z").Target = target;
+            seed.CreateObject<DgTextReferrer>(decomposed).Target = target;
+            seed.CreateObject<DgTextReferrer>(composed).Target = target;
+            seed.CommitChanges();
+        }
+
+        using var space = Open(model);
+        space.Delete(space.GetObjectByKey<DgLiteTarget>(1)!);
+
+        var refusal = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+        var referrer = Assert.Single(refusal.Referrers);
+        Assert.Equal(["Z", "a", decomposed, composed], referrer.Keys.Select(key => key.ValueAt(0)));
     }
 
     [ConformanceFact]

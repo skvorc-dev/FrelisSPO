@@ -11,6 +11,11 @@
     <EnablePackageValidation Condition="'$(EnablePackageValidation)' == '' and '$(IncludeBuildOutput)' != 'false' and '$(PackAsTool)' != 'true'">true</EnablePackageValidation>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(IsPackable)' == 'true' and Exists('$(MSBuildThisFileDirectory)docs/package-pages/$(MSBuildProjectName).md')">
+    <None Include="$(MSBuildThisFileDirectory)docs/package-pages/$(MSBuildProjectName).md"
+          Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+
   <Target Name="UsePublishedSpoSourceLink" AfterTargets="SourceControlManagerPublishTranslatedUrls"
           Condition="'$(RepositoryUrl)' != ''">
     <ItemGroup>

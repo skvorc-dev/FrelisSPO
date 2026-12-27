@@ -409,7 +409,7 @@
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
-    <value>Objekt '{0}' obrisan je prije nego što je ikad spremljen pa nikad neće biti pohranjen, ali objekti ovih klasa još se pozivaju na njega: {1} (SPO1110). Ništa nije spremljeno. Usmjerite njihove reference drugamo ili uklonite objekte koji se pozivaju na njega prije commita. Trajno obrišite spremljene objekte koji koriste meko brisanje. Iznimka navodi do pet ključeva po klasi.</value>
+    <value>Objekt '{0}' obrisan je prije nego što je ikad spremljen pa nikad neće biti pohranjen, ali objekti ovih klasa još se pozivaju na njega: {1} (SPO1110). Ništa nije spremljeno. Usmjerite njihove reference drugamo ili uklonite objekte koji se pozivaju na njega prije commita. Ako želite ukloniti spremljeni objekt koji koristi meko brisanje i ima referencu na taj objekt, trajno ga obrišite: meko obrisani redak zadržava svoju referencu. Iznimka navodi do pet ključeva po klasi.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">

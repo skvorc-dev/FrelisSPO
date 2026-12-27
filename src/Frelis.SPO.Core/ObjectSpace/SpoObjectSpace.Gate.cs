@@ -55,7 +55,7 @@ internal sealed partial class SpoObjectSpace
             return;
 
         // Existing reference targets, per target class: the distinct keys and the first change that refers to each.
-        Dictionary<EntityInfo, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)>>? targets = null;
+        Dictionary<EntityInfo, Dictionary<SpoKeyValue, (Tracked Referrer, SpoWriteOperation Operation)>>? targets = null;
         linked ??= LinkedEnds();
         // Card P1.F14.7: space-aware write gates (the security package's gate) run ahead of RowFilter/FieldNotGranted so every security
         // denial carries its structured explanation, with each row's company resolved beforehand.
@@ -93,7 +93,7 @@ internal sealed partial class SpoObjectSpace
                 targets = await CheckRulesAsync(async, tracked, operation, linked, seam, targets, ct);
         }
         if (seam is not null && linkChanges is { Count: > 0 })
-            targets = CheckLinkRules(seam, targets);
+            targets = await CheckLinkRulesAsync(async, seam, targets, ct);
         if (targets is not null)
             foreach (var (target, keys) in targets)
                 await CheckTargetsReadableAsync(async, target, keys, ct);
@@ -228,7 +228,7 @@ internal sealed partial class SpoObjectSpace
                     continue;
                 var result = spaceGate.Check(entry, Context, this, companyId, originalCompanyId);
                 if (!result.IsAllowed)
-                    throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, result.ReasonCode!, result.Explanation); // Safe: a denial always has a reason code
+                    throw DeniedOnRow(tracked, operation, result.ReasonCode!, originalCompanyId ?? companyId, result.Explanation); // Safe: a denial always has a reason code
             }
         }
         finally
@@ -255,12 +255,41 @@ internal sealed partial class SpoObjectSpace
                     continue;
                 var result = gates[g].Check(entry, Context);
                 if (!result.IsAllowed)
-                    throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, result.ReasonCode!, result.Explanation); // Safe: a denial always has a reason code
+                    throw DeniedOnRow(tracked, operation, result.ReasonCode!, originalCompanyId ?? companyId, result.Explanation); // Safe: a denial always has a reason code
             }
         }
         finally
         {
             EndUserCode(outer);
+        }
+    }
+
+    private SpoAccessDeniedException DeniedOnRow(Tracked tracked, SpoWriteOperation operation, string reason,
+        Guid? company = null, SpoDenialExplanation? explanation = null) =>
+        new(tracked.Info.Metadata.ClrName, operation, reason, explanation)
+        {
+            RowCompany = company ?? (TryGetCompany(tracked.Entity, out var stored) ? (Guid)stored : null),
+        };
+
+    // A row denial may precede the save's normal company lookup. Resolve it only on an audited refusal.
+    private async ValueTask<SpoAccessDeniedException> DeniedOnRowAsync(bool async, Tracked tracked, SpoWriteOperation operation,
+        string reason, CancellationToken ct, Guid? company = null) =>
+        DeniedOnRow(tracked, operation, reason, company ?? await CompanyOfRefusedRowAsync(async, tracked, ct));
+
+    // If the lookup cannot establish the company, the denial stays visible only to the system audit.
+    private async ValueTask<Guid?> CompanyOfRefusedRowAsync(bool async, Tracked tracked, CancellationToken ct)
+    {
+        if (tracked.Info.Table.CompanyColumn is null || model.AuditTable is null
+            || model.ResolveAuditLevel(tracked.Info.Metadata) < SpoAuditLevel.Security)
+            return null;
+        try
+        {
+            return await CompanyOfAsync(async, tracked.Info, tracked.Entity, 0, ct);
+        }
+        catch (Exception failure)
+        {
+            model.Trace?.Error(SpoTraceEvent.CommandFailed, null, failure.GetType());
+            return null;
         }
     }
 
@@ -272,12 +301,11 @@ internal sealed partial class SpoObjectSpace
         (operation == SpoWriteOperation.Restore || (operation == SpoWriteOperation.Delete && tracked.Info.HasSoftDelete))
         && (tracked.Entity.SpoHasChanges || ChangedBeforeBlock(tracked.Entity) is not null || linked?.Contains(tracked.Entity) == true);
 
-    private async ValueTask<Dictionary<EntityInfo, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)>>?> CheckRulesAsync(bool async,
+    private async ValueTask<Dictionary<EntityInfo, Dictionary<SpoKeyValue, (Tracked Referrer, SpoWriteOperation Operation)>>?> CheckRulesAsync(bool async,
         Tracked tracked, SpoWriteOperation operation, HashSet<SPOLiteObject>? linked, QueryFilterSeam? seam,
-        Dictionary<EntityInfo, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)>>? targets, CancellationToken ct)
+        Dictionary<EntityInfo, Dictionary<SpoKeyValue, (Tracked Referrer, SpoWriteOperation Operation)>>? targets, CancellationToken ct)
     {
         var (entity, info) = (tracked.Entity, tracked.Info);
-        var name = info.Metadata.ClrName;
         var writesOtherFields = WritesOtherFields(tracked, operation, linked);
 
         // The query filter of the operation, on the old values; an update (or a soft delete that changes fields, card P1.F14.17)
@@ -293,7 +321,7 @@ internal sealed partial class SpoObjectSpace
             foreach (var evaluator in evaluators)
                 if (!evaluator.Matches(entity, Context, original: true, GateCompany(evaluator, tracked))
                     || (filtered == SpoOperation.Update && !MatchesAsWritten(evaluator, tracked, insert: false)))
-                    throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.RowFilter);
+                    throw await DeniedOnRowAsync(async, tracked, operation, SpoAccessDeniedException.RowFilter, ct);
             if (writesOtherFields)
             {
                 var updateEvaluators = Evaluators(seam, info, SpoOperation.Update);
@@ -302,7 +330,7 @@ internal sealed partial class SpoObjectSpace
                 foreach (var evaluator in updateEvaluators)
                     if (!evaluator.Matches(entity, Context, original: true, GateCompany(evaluator, tracked))
                         || !MatchesAsWritten(evaluator, tracked, insert: false))
-                        throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.RowFilter);
+                        throw await DeniedOnRowAsync(async, tracked, operation, SpoAccessDeniedException.RowFilter, ct);
             }
         }
 
@@ -315,7 +343,7 @@ internal sealed partial class SpoObjectSpace
             var earlier = operation == SpoWriteOperation.Insert ? null : ChangedBeforeBlock(entity);
             for (var column = 0; column < answer.WriteDenied.Length; column++)
                 if (answer.WriteDenied[column] && slots[column] is var slot and >= 0 && (entity.SpoIsChanged(slot) || earlier?.IsChanged(slot) == true))
-                    throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.FieldNotGranted);
+                    throw await DeniedOnRowAsync(async, tracked, operation, SpoAccessDeniedException.FieldNotGranted, ct);
         }
 
         if (operation == SpoWriteOperation.Purge || (operation == SpoWriteOperation.Delete && !writesOtherFields))
@@ -364,21 +392,22 @@ internal sealed partial class SpoObjectSpace
                 // the classes above it), as a saved row of that class is read through them.
                 foreach (var evaluator in Evaluators(seam, known.Info, SpoOperation.Read))
                     if (!MatchesAsWritten(evaluator, known, insert: true))
-                        throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.ReferenceNotReadable);
+                        throw await DeniedOnRowAsync(async, tracked, operation, SpoAccessDeniedException.ReferenceNotReadable, ct);
                 continue;
             }
             targets ??= [];
             if (!targets.TryGetValue(target, out var keys))
                 targets[target] = keys = [];
-            keys.TryAdd(targetKey, (name, operation));
+            keys.TryAdd(targetKey, (tracked, operation));
         }
         return targets;
     }
 
     // Card P1.F10.11b: a link row of a many-to-many association refers to both of its ends, so an added link is a reference the commit
     // sets, and both ends must be readable through the query filters like any other reference. A removed link sets no reference.
-    private Dictionary<EntityInfo, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)>>? CheckLinkRules(QueryFilterSeam seam,
-        Dictionary<EntityInfo, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)>>? targets)
+    private async ValueTask<Dictionary<EntityInfo, Dictionary<SpoKeyValue, (Tracked Referrer, SpoWriteOperation Operation)>>?> CheckLinkRulesAsync(
+        bool async, QueryFilterSeam seam, Dictionary<EntityInfo, Dictionary<SpoKeyValue, (Tracked Referrer, SpoWriteOperation Operation)>>? targets,
+        CancellationToken ct)
     {
         foreach (var change in linkChanges!.All())
         {
@@ -389,18 +418,17 @@ internal sealed partial class SpoObjectSpace
                 var target = end.Info;
                 if (seam.Filters(target, SpoOperation.Read).Count == 0)
                     continue;
-                var name = other.Info.Metadata.ClrName;
                 if (end.IsNew)
                 {
                     foreach (var evaluator in Evaluators(seam, target, SpoOperation.Read))
                         if (!MatchesAsWritten(evaluator, end, insert: true))
-                            throw new SpoAccessDeniedException(name, SpoWriteOperation.Update, SpoAccessDeniedException.ReferenceNotReadable);
+                            throw await DeniedOnRowAsync(async, other, SpoWriteOperation.Update, SpoAccessDeniedException.ReferenceNotReadable, ct);
                     continue;
                 }
                 targets ??= [];
                 if (!targets.TryGetValue(target, out var keys))
                     targets[target] = keys = [];
-                keys.TryAdd(end.Key, (name, SpoWriteOperation.Update));
+                keys.TryAdd(end.Key, (other, SpoWriteOperation.Update));
             }
         }
         return targets;
@@ -415,7 +443,7 @@ internal sealed partial class SpoObjectSpace
         {
             // A system ObjectSpace has no active companies; its rules are card P1.F10.10.
             if (operation == SpoWriteOperation.Insert && !IsSystem && await CompanyOfAsync(async, info, entity, 0, ct) is { } company && !rowScope.IsActive(company))
-                throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, SpoAccessDeniedException.Company);
+                throw DeniedOnRow(tracked, operation, SpoAccessDeniedException.Company, company);
             return;
         }
         // A new owned row takes its owner's company; a saved one keeps its own, so a changed owner must be of the same company.
@@ -427,7 +455,7 @@ internal sealed partial class SpoObjectSpace
             ? await CompanyOfAsync(async, ownerInfo, ownerEntity, 0, ct)
             : await ReadCompanyAsync(async, ownerInfo, new SpoKeyValue(ownerKey!), null, ct); // Safe: OwnerOf gives the entity or its key
         if (own is { } a && owners is { } b && a != b)
-            throw new SpoAccessDeniedException(info.Metadata.ClrName, operation, SpoAccessDeniedException.Company);
+            throw DeniedOnRow(tracked, operation, SpoAccessDeniedException.Company, own);
     }
 
     // Whether the foreign key of an aggregated owner reference changed since load or the last commit.
@@ -449,7 +477,7 @@ internal sealed partial class SpoObjectSpace
     /// companies, query filters), without the target's global filters, which do not restrict writes (D-128). Fewer than the distinct keys means a target the context cannot read; only then a second
     /// statement finds which one, to name the change that refers to it.
     /// </summary>
-    private async ValueTask CheckTargetsReadableAsync(bool async, EntityInfo target, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)> keys,
+    private async ValueTask CheckTargetsReadableAsync(bool async, EntityInfo target, Dictionary<SpoKeyValue, (Tracked Referrer, SpoWriteOperation Operation)> keys,
         CancellationToken ct)
     {
         var columns = new string[target.KeyColumns.Count];
@@ -474,10 +502,10 @@ internal sealed partial class SpoObjectSpace
         var found = new HashSet<SpoKeyValue>(rows.Select(static r => new SpoKeyValue([.. r.Select(static v => v!)])));
         foreach (var (key, referrer) in keys)
             if (!found.Contains(key))
-                throw new SpoAccessDeniedException(referrer.Entity, referrer.Operation, SpoAccessDeniedException.ReferenceNotReadable);
+                throw await DeniedOnRowAsync(async, referrer.Referrer, referrer.Operation, SpoAccessDeniedException.ReferenceNotReadable, ct);
         // Counted fewer but found all: a key matched twice in type only; refuse rather than pass.
         var first = keys.Values.First();
-        throw new SpoAccessDeniedException(first.Entity, first.Operation, SpoAccessDeniedException.ReferenceNotReadable);
+        throw await DeniedOnRowAsync(async, first.Referrer, first.Operation, SpoAccessDeniedException.ReferenceNotReadable, ct);
     }
 
     /// <summary>

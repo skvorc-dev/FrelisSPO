@@ -64,6 +64,9 @@ public sealed class SpoAccessDeniedException : Exception
         Explanation = explanation;
     }
 
+    // The audit writer uses the refused row's scope without adding application data to the public error.
+    internal Guid? RowCompany { get; init; }
+
     /// <summary>The stable error code, <see cref="ErrorCode"/>.</summary>
     public string Code => ErrorCode;
 

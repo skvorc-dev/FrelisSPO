@@ -52,6 +52,7 @@ internal sealed partial class SpoObjectSpace
         if (plan.Projection is { } projection)
         {
             item = (T)projection.Build(plan.ProjectionCompanies?.Read(read) ?? read)!;
+            plan.ProjectionCompanies?.Count(read);
             return true;
         }
         if (plan.Project is { } project)
@@ -139,7 +140,7 @@ internal sealed partial class SpoObjectSpace
     }
 
     private async ValueTask RecordStreamEndAsync(bool async, StreamPlan plan, int count, IReadOnlyList<string>? keys,
-        List<(string? Key, Guid? Company)>? companyRows, bool completed)
+        ReadAuditGroups? companyRows, bool completed)
     {
         try
         {
@@ -147,7 +148,7 @@ internal sealed partial class SpoObjectSpace
             // follow the caller's token; it has a deadline of its own, so closing a stream cannot wait on a blocked insert for good.
             using var deadline = new CancellationTokenSource(callTimeout is { } timeout && timeout > TimeSpan.Zero ? timeout : StreamEndAuditTimeout,
                 CallTimeoutClock);
-            if (companyRows is { Count: > 0 })
+            if (companyRows is not null)
                 await RecordGroupedKeyReadAuditAsync(async, plan.Info, "stream", plan.Query.Where, companyRows, deadline.Token).ConfigureAwait(false);
             else
                 await RecordProjectionReadAuditAsync(async, plan.Info, plan.Projection, plan.Query, "stream", count, keys,
@@ -170,7 +171,7 @@ internal sealed partial class SpoObjectSpace
         var completed = false;
         var count = 0;
         List<string>? keys = null;
-        List<(string? Key, Guid? Company)>? companyRows = null;
+        ReadAuditGroups? companyRows = null;
         try
         {
             RefuseNestedStream(nested);
@@ -202,7 +203,7 @@ internal sealed partial class SpoObjectSpace
                                 var comp = raw[^1] as Guid?;
                                 if (comp is { } g)
                                     CompaniesW.AddOrUpdate(item, g);
-                                (companyRows ??= []).Add((k, comp));
+                                (companyRows ??= new ReadAuditGroups(model.AuditOptions.ReadKeyProbeLimit)).Add(k, comp);
                             }
                             else if ((keys?.Count ?? 0) <= cap && k is not null)
                                 (keys ??= []).Add(k);
@@ -238,7 +239,7 @@ internal sealed partial class SpoObjectSpace
         var completed = false;
         var count = 0;
         List<string>? keys = null;
-        List<(string? Key, Guid? Company)>? companyRows = null;
+        ReadAuditGroups? companyRows = null;
         try
         {
             RefuseNestedStream(nested);
@@ -266,7 +267,7 @@ internal sealed partial class SpoObjectSpace
                             var comp = read[^1] as Guid?;
                             if (comp is { } g)
                                 CompaniesW.AddOrUpdate(item, g);
-                            (companyRows ??= []).Add((k, comp));
+                            (companyRows ??= new ReadAuditGroups(model.AuditOptions.ReadKeyProbeLimit)).Add(k, comp);
                         }
                         else if ((keys?.Count ?? 0) <= cap && k is not null)
                             (keys ??= []).Add(k);

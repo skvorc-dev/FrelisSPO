@@ -37,7 +37,7 @@ internal sealed partial class SpoObjectSpace
     // A child shares its parent's model, context instance (the rules of step F10 stay those of the parent), options and, for a remote one, the seam.
     // It has no connection of its own: NestedOpener hands out the root's, and Dispose leaves that one alone.
     private SpoObjectSpace(SpoObjectSpace parent)
-        : this(parent.Model, null, parent.Context, parent.Options, parent.remote is null ? new NestedOpener(parent.RootSpace) : RemoteOpener.Instance,
+        : this(parent.Model, null, parent.Context, parent.Options, parent.remote is null ? new NestedOpener(parent.RootSpace, parent.InLinkedBranch()) : RemoteOpener.Instance,
             parent.IsSystem, parent.SystemReason)
     {
         this.parent = parent;
@@ -96,6 +96,25 @@ internal sealed partial class SpoObjectSpace
             return children is null ? [] : [.. children];
     }
 
+    private bool HasBorrowingChild(ISpoConnection link) =>
+        ChildrenNow().Any(child => ReferenceEquals(child.opened, link) || child.HasBorrowingChild(link));
+
+    private bool InLinkedBranch()
+    {
+        for (var space = this; space.parent is { } above; space = above)
+            if (space.inMemorySpace)
+                return true;
+        return false;
+    }
+
+    // Linked non-persistent branches are outside the root's child list, even when a nested descendant does the borrowing.
+    private ISpoConnection BorrowConnection()
+    {
+        var borrowed = connection;
+        (rare ??= new()).LinkedConnectionBorrowers++;
+        return borrowed;
+    }
+
     // The end of this ObjectSpace, behind the guard of Dispose or of its parent's: the children go with it, and it leaves its parent's list.
     private void Close()
     {
@@ -103,6 +122,12 @@ internal sealed partial class SpoObjectSpace
             child.Close();
         ReleaseAllStaged(); // staged file content goes with the ObjectSpace (card P1.F5d.3)
         disposed = true;
+        if (opened is not null && InLinkedBranch())
+        {
+            var root = RootSpace;
+            if (ReferenceEquals(opened, root.opened) && root.rare is { LinkedConnectionBorrowers: > 0 } state)
+                state.LinkedConnectionBorrowers--;
+        }
         if (parent is null)
             DiscardReadAuditDebt();
         DropLoadGroups();
@@ -114,14 +139,14 @@ internal sealed partial class SpoObjectSpace
     }
 
     // The root's connection, lent to a child. The child never disposes or releases it.
-    private sealed class NestedOpener(SpoObjectSpace root) : ISpoConnectionOpener
+    private sealed class NestedOpener(SpoObjectSpace root, bool linkedBranch) : ISpoConnectionOpener
     {
-        public ISpoConnection Open() => root.connection;
+        public ISpoConnection Open() => linkedBranch ? root.BorrowConnection() : root.connection;
 
         public async ValueTask<ISpoConnection> OpenAsync(CancellationToken cancellationToken)
         {
             await root.EnsureOpenAsync(true, cancellationToken);
-            return root.connection;
+            return Open();
         }
 
         public void Release()
@@ -171,6 +196,9 @@ internal sealed partial class SpoObjectSpace
         ChainSource(identity, key, out var hidden);
         return hidden;
     }
+
+    private bool CanCopyFromAncestor(EntityInfo info, IdKey key) =>
+        parent is not null && ChainSource(info.Identity, key, out _, includeNew: true) is { } source && ReferenceEquals(source.Info, info);
 
     private SPOLiteObject? CopyFromChain(EntityInfo info, IdKey key) => CopyFromChain(info, key, includeNew: false, out _);
 
@@ -309,7 +337,7 @@ internal sealed partial class SpoObjectSpace
 
     // The copy takes the ancestor's current values again, as when it was first made: its changes and marks are dropped, no load hook
     // runs, and it starts from the versions of this moment.
-    private void CopyAgain(NestedTracked held, Tracked from, List<Tracked>? marked = null)
+    private List<(SPOLiteObject Entity, List<string> Names)>? CopyAgain(NestedTracked held, Tracked from, List<Tracked>? marked = null)
     {
         var (info, entity) = (held.Info, held.Entity);
         var targets = ReferenceTargets(held);
@@ -328,13 +356,13 @@ internal sealed partial class SpoObjectSpace
         (held.PendingDelete, held.Purge, held.PendingRestore) = (false, false, false);
         ForgetCascadesOf(held);
         (held.Source, held.Stamp, held.Seen) = (from, ChangeVersionOf(from), null);
-        ResolveReferencesAfterReload(marked);
-        entity.SpoRaisePropertyChanged(string.Empty);
+        var restored = RepairReferencesAfterReload(marked);
         UnloadCollections(held);
         Ungroup(held);
         FollowReloadedReferences(held, targets);
         if (undeleted)
             RejoinUndeleted(held);
+        return restored;
     }
 
     // This ObjectSpace's tracked instance for a key, or a copy of what the chain holds, made as a first touch makes it; null when the object is

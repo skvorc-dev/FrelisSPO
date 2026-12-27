@@ -10,6 +10,9 @@ On the `0.1.0-alpha` line a change that replaces a locked API removes the old on
 
 ## Changed before 10.0.0-preview.1
 
+- The experimental `SpoAuditKind.SystemWork` enum member was removed. Its numeric value, 13, stays reserved.
+  Accepted raw SQL writes continue to record `RawWrite`.
+
 - Custom audit entries use `ISpoAudit.Stage` for the next ObjectSpace commit and `WriteNow` / `WriteNowAsync` for immediate writes.
 - `SpoFileBase.Sha256` returns the tracked file’s own buffer. Applications must treat it as read-only and copy it before editing.
 - `SpoHostingOptions.DataLayer` owns the data-layer settings. Assignments through its convenience aliases and through `DataLayer` affect the same settings in assignment order.
@@ -385,7 +388,7 @@ member, `[Obsolete]` comes first. At each published build the maintainer moves `
   - `Frelis.SPO.MiddleTier`: `SpoMiddleTierException.SecurityServiceMissing` (`SPO1370`); `RemotePipeline` delegates context sealing to the model's security service when `UseSecurity` is enabled; `POST {base}/v1/permissions` route and `Spo-Security-Version` response header.
   - `Frelis.SPO.MiddleTier.Client`: `SpoMiddleTierObjectSpaceFactory.GetPermissionsAsync`, `SpoPermissionSnapshot`, `SpoEntityPermissions`, `SpoFieldPermission`, and `SpoPermissionGrant` (`Denied`, `SomeRows`, `AllRows`), cached per user and company and invalidated on newer `Spo-Security-Version` headers.
   - The unshipped passkey API adds relying-party configuration, registration and sign-in continuations, and a request carrying browser options. The existing security interface members keep their signatures and the passkey members have default implementations.
-  - The unreleased Security package adds the `UseSecurity` password-policy overload and hashing options. The generated, unshipped `SpoUser.SpoSlotEnd` advances from 17 to 19. Existing databases can add credentials and tenant policy columns through the schema scaffolder.
+  - The Security package adds the `UseSecurity` password-policy overload and hashing options. The generated, unshipped `SpoUser.SpoSlotEnd` advances from 17 to 19. Existing databases can add credentials and tenant policy columns through the schema scaffolder.
 
 - Audit trail, experimental:
 - File and image classes, experimental and **not complete** (content, stores, ownership and uploads follow): additive. New `Frelis.SPO.Abstractions.Files.SpoFileBase`, `SpoFile` and `SpoImage` (system-set properties with protected setters; a commit refuses an application's value, `SPO1083`), `SpoModelBuilder.UseFileStorage<TStore>()` and `Frelis.SPO.Core.Files.SpoFileStorageBuilder` (`SoftDelete<TFile>`, `Versioning<TFile>`). A model that does not call `UseFileStorage` has no file table and is unchanged. The two tables are the built-in module `frankenspo.files`, whose migrations the application scaffolds; switching soft delete of a file table off while it holds soft-deleted rows is the new `SpoSoftDeletedRowsException` (`SPO1600`), from the schema check and from a migration run.
@@ -395,7 +398,7 @@ member, `[Obsolete]` comes first. At each published build the maintainer moves `
 - Database file store, experimental: additive `SpoFileStorageBuilder.AddDatabase`. A model that registers it has the tables `spo_file_content` and `spo_image_content` in the stream `frankenspo.files` (a migration); content is written and removed in the transaction of the file's row. Removing content frees space inside the database only: SQLite gives it back to the file system with `VACUUM` or `auto_vacuum`, PostgreSQL with its vacuum. `ExecuteDelete` of file classes is then refused.
 - File-system store, experimental: additive `SpoFileStorageBuilder.AddFileSystem`, `SpoTraceEvent.FileContentNotDeleted` (event 2600), codes `SPO1623` to `SPO1625`. No two models or databases may share a folder. Behavior: content a failed commit wrote to a store stays for the removal of orphans and is not written again by the next attempt; content of rows removed for good is deleted behind the commit.
 - File maintenance, experimental: additive `ISpoObjectSpace.Files` (a default member that throws), `ISpoFiles`, `SpoFileCleanupReport`, `SpoOrphanFileRows`, `SpoFileMoveReport`, `SpoObjectSpaceException.FileMaintenanceRefused` (`SPO1626`). Content only is removed, never a file row; none younger than one hour; transaction blocks must be shorter than the age a cleanup is given.
-- Orphan file-row purge, experimental and unreleased. Additive default member `ISpoFiles.PurgeOrphanFileRowsAsync`.
+- Orphan file-row purge, experimental. Additive default member `ISpoFiles.PurgeOrphanFileRowsAsync`.
   Existing implementations retain the default refusal. The runtime defaults to preview and requires a clean system ObjectSpace
   with Changes auditing or higher for execution. The separate content cleanup and orphan row report keep their existing behavior.
 - File scanning and reading, experimental: additive `ISpoFileScanner`, `ISpoSyncFileScanner`, `SpoFileScanContext`, `SpoFileScanResult`, `SpoFileStorageBuilder.UseScanner`, `SpoFileRejection.RefusedByScanner` / `ScannerFailed`, `SpoFileRejectedException.ScanReason`, codes `SPO1627` and `SPO1628`. Behavior: a new file reads from its staged content.
