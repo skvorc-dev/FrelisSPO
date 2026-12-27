@@ -660,15 +660,6 @@ internal sealed partial class SpoObjectSpace
             if (connection is not IBulkConnection)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused("PersonalData", "provider"));
 
-            // Load live restricted subjects for this tenant.
-            var restrictedRows = await SubjectStateStore.ReadTenantStatesAsync(async, model, connection, KeyTenant, SubjectStateKind.Restricted, ct);
-            var restrictedSet = new HashSet<(string Entity, string SubjectKey)>();
-            foreach (var r in restrictedRows)
-            {
-                var name = model.FindEntity(r.EntityId)?.Metadata.ClrName ?? r.EntityId.ToString("D");
-                restrictedSet.Add((name, r.SubjectKey));
-            }
-
             var overrideReason = CurrentRestrictionOverrideReason;
             int totalErased = 0, totalSkippedChanged = 0, totalSkippedRestricted = 0;
             var skippedItems = new List<SpoExpiredItem>();
@@ -684,6 +675,11 @@ internal sealed partial class SpoObjectSpace
                 int batchErased = 0, batchSkippedChanged = 0, batchSkippedRestricted = 0;
                 await RunWriteAsync(async, async transaction =>
                 {
+                    // Read inside each batch's transaction: a restriction set while the run goes on counts too.
+                    var restrictedRows = await SubjectStateStore.ReadTenantStatesAsync(async, model, connection, KeyTenant, SubjectStateKind.Restricted, ct);
+                    var restrictedSet = new HashSet<(string Entity, string SubjectKey)>();
+                    foreach (var r in restrictedRows)
+                        restrictedSet.Add((model.FindEntity(r.EntityId)?.Metadata.ClrName ?? r.EntityId.ToString("D"), r.SubjectKey));
                     (batchErased, batchSkippedChanged, batchSkippedRestricted) = await RetentionEraser.EraseBatchInTransactionAsync(
                         async, model, rowScope, connection, transaction, Context, SystemReason,
                         KeyTenant, batch, restrictedSet, overrideReason, cleaned, skippedItems, ct);

@@ -1,8 +1,10 @@
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
 using Xunit;
 
@@ -20,6 +22,7 @@ public abstract class ToSqlStringTests(ProviderFixture fixture) : ConformanceTes
     // A hostile text that no statement, parameter name or exception may ever contain.
     private const string Marker = "zz-marker'; DROP TABLE GfItem; --";
 
+    private readonly bool _remote = fixture.IsRemote;
     private readonly RecordingTrace trace = new();
 
     private sealed class OnlyAlice : ISpoQueryFilter
@@ -206,6 +209,33 @@ public abstract class ToSqlStringTests(ProviderFixture fixture) : ConformanceTes
     [ConformanceFact]
     public void AQueryThatIsNotOneOfAnObjectSpaceIsRefused() =>
         Assert.Throws<SpoQueryNotSupportedException>(() => new[] { "not a query of an ObjectSpace" }.AsQueryable().ToSqlString());
+
+    private sealed class NoReadOfItems : ISpoSpaceQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) => null;
+
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space) => null;
+
+        public bool GrantsRead(EntityMetadata type, ISpoExecutionContext context, ISpoObjectSpace space) => type.ClrName != GfItem.SpoMetadata.ClrName;
+    }
+
+    [ConformanceFact]
+    public void AClassWithoutAReadGrantHasNoStatementText()
+    {
+        if (_remote)
+            return; // ToSqlString is refused on a remote ObjectSpace
+        var model = new SpoModelBuilder().AddModule<GlobalFilterModule>().UseQueryFilter(new NoReadOfItems()).Build(NewProvider());
+        using var space = Db.OpenObjectSpace(model);
+        var direct = space.Query<GfItem>().Where(x => x.Level > 1);
+        var joined = space.Query<GfLine>().Join(space.Query<GfItem>(), l => l.Item!.Id, i => i.Id, (l, i) => new { l.Qty, i.Name });
+
+        foreach (var show in new Func<SpoSqlText>[] { () => direct.ToSqlString(), () => joined.ToSqlString() })
+        {
+            var denied = Assert.Throws<SpoAccessDeniedException>(show);
+            Assert.Equal(SpoAccessDeniedException.TypeNotGranted, denied.ReasonCode);
+        }
+        Assert.NotEmpty(space.Query<GfLine>().ToSqlString().Text);
+    }
 
     [ConformanceFact]
     public void ToSqlStringChangesNothingInTheObjectSpace()

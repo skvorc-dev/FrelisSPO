@@ -33,6 +33,10 @@ public static class DevelopmentModel
 {
     public static SpoModelDefinition DefineScoped() => new SpoModelBuilder().AddModule<DevelopmentModule>().UseTenantMode().Define();
 
+    // Classes from the source generator, and files with their content in the database.
+    public static SpoModelDefinition DefineGenerated() => new SpoModelBuilder().AddModule<SampleModule>()
+        .UseFileStorage<FixtureStores>(files => files.AddDatabase(FixtureStores.Database).Default(FixtureStores.Database)).Define();
+
     // SQLite has no schemas, so this model defines but cannot be bound to the provider.
     public static SpoModelDefinition DefineSchema() => new SpoModelBuilder().AddModule<DevelopmentModule>().UseSchema("app").Define();
 
@@ -51,6 +55,11 @@ public static class DevelopmentModel
         public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Development inspection checked a key.");
     }
+}
+
+public enum FixtureStores
+{
+    Database = 1,
 }
 
 public sealed class DevelopmentModule : ISpoModule

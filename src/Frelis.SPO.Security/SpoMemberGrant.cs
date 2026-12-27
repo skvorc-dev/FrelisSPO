@@ -18,6 +18,9 @@ internal partial class SpoMemberGrant : SPOBaseObject
     /// <summary>The role that holds the grant.</summary>
     [SpoField(1), SpoAssociation("SpoMemberGrant-Role")] public partial SpoRole Role { get; set; }
 
+    /// <summary>The stored key of <see cref="Role"/>.</summary>
+    [SpoKeyOf(nameof(Role))] public partial Guid RoleId { get; }
+
     /// <summary>The entity ID of the class that declares the field.</summary>
     [SpoField(2)] public Guid EntityId { get => field; set => SetPropertyValue(nameof(EntityId), ref field, value); }
 
@@ -37,7 +40,7 @@ internal partial class SpoMemberGrant : SPOBaseObject
             save.Reject(SpoSecurityException.RuleOperationsInvalid, SecurityMessages.RuleOperationsRejected, nameof(Operations));
         if (!save.IsNew)
             save.Space.Load(this, e => e.Role);
-        RuleRows.CheckOwner(save, Role);
+        RuleRows.CheckOwner(save, this, Role, nameof(RoleId));
         RuleRows.CheckView(save, EntityId, null);
         SecurityVersions.Raise(save.Space, save.ExecutionContext);
     }
@@ -52,7 +55,7 @@ internal partial class SpoMemberGrant : SPOBaseObject
             save.Reject(SpoSecurityException.RuleOperationsInvalid, SecurityMessages.RuleOperationsRejected, nameof(Operations));
         if (!save.IsNew)
             await save.Space.LoadAsync(this, e => e.Role, save.CancellationToken).ConfigureAwait(false);
-        RuleRows.CheckOwner(save, Role);
+        await RuleRows.CheckOwnerAsync(save, this, Role, nameof(RoleId)).ConfigureAwait(false);
         RuleRows.CheckView(save, EntityId, null);
         await SecurityVersions.RaiseAsync(save.Space, save.ExecutionContext, save.CancellationToken).ConfigureAwait(false);
     }
@@ -70,7 +73,7 @@ internal partial class SpoMemberGrant : SPOBaseObject
         if (!SecurityDataRules.Admits(delete, this))
             return;
         delete.Space.Load(this, e => e.Role);
-        RuleRows.CheckOwnerDelete(delete, Role);
+        RuleRows.CheckOwnerDelete(delete, this, Role, nameof(RoleId));
         SecurityVersions.Raise(delete.Space, delete.ExecutionContext);
         SecurityDataRules.OnDeleting(delete, this);
     }
@@ -82,7 +85,7 @@ internal partial class SpoMemberGrant : SPOBaseObject
         if (!await SecurityDataRules.AdmitsAsync(delete, this).ConfigureAwait(false))
             return;
         await delete.Space.LoadAsync(this, e => e.Role, delete.CancellationToken).ConfigureAwait(false);
-        RuleRows.CheckOwnerDelete(delete, Role);
+        await RuleRows.CheckOwnerDeleteAsync(delete, this, Role, nameof(RoleId)).ConfigureAwait(false);
         await SecurityVersions.RaiseAsync(delete.Space, delete.ExecutionContext, delete.CancellationToken).ConfigureAwait(false);
         await SecurityDataRules.OnDeletingAsync(delete, this).ConfigureAwait(false);
     }

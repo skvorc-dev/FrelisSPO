@@ -318,7 +318,7 @@
       "SignInTests covers password and external identity sign-in, lockout, concurrency, continuation expiry, tenant isolation, stamp-preserving credential upgrades and redacted failure audit events on SQLite. SecurityQueryFilterTests pins the internal sign-in state read grants and exclusions. Live PostgreSQL and SQL Server are left to the provider gate."
     ],
     "users_roles_login": [
-      "Umbrella for built-in users, roles and sign-in: the evidence of user_administration, password_external_signin, authenticator_recovery and passkey_sign_in. Not included: ASP.NET Core middleware for built-in mode, the security stamp check on the middle tier, and screens (site/security.md)."
+      "Umbrella for built-in users, roles and sign-in: the evidence of user_administration, password_external_signin, authenticator_recovery and passkey_sign_in. Not included: a public API to create or edit roles at runtime, and screens (site/security.md)."
     ],
     "user_administration": [
       "UserServiceTests covers the SQLite user lifecycle, scoped permission refusals including administrator assignments, write-only password clearing, login materialization boundaries, account lock preparation, deletion commit authorization, credential redaction and context revocation. FieldAccessMaskTests pins explicit default-value writes to withheld fields. Live PostgreSQL and SQL Server are left to the provider gate."

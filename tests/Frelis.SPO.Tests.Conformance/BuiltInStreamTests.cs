@@ -187,9 +187,12 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
         Db.ApplyMigrations(With().UseSchemaMode(SpoSchemaMode.Migrate).UseMigrations(migrations).Build(NewProvider()));
 
         Refused(stream, "SPO1648");
+        // The status does not call such a database newer than the application.
+        Assert.Equal(SpoMigrationState.FeatureOff, Status());
         // A later version of the stream was written by a newer application: that is what is said then.
         Db.Execute($"UPDATE \"spo_migrations\" SET \"version\" = 2 WHERE \"stream\" = '{stream}'");
         Refused(stream, "SPO1043");
+        Assert.Equal(SpoMigrationState.Newer, Status());
         Db.Execute($"UPDATE \"spo_migrations\" SET \"version\" = 1 WHERE \"stream\" = '{stream}'");
 
         // Turned on again, the application opens.
@@ -202,6 +205,8 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
             Db.Execute($"DELETE FROM \"spo_migrations\" WHERE \"stream\" = '{stream}'");
             Refused("frankenspo-tenant-keys", "SPO1648");
         }
+
+        SpoMigrationState Status() => Db.GetMigrationStatus(Without().UseSchemaMode(SpoSchemaMode.Migrate).UseMigrations(migrations).Build(NewProvider())).State;
 
         void Refused(string name, string code)
         {

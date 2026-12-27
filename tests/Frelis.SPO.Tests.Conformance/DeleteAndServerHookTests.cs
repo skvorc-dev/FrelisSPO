@@ -169,6 +169,8 @@ public sealed class MasklessDhModule : ISpoModule
 /// </summary>
 public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
+    private readonly bool remote = fixture.IsRemote;
+
     // A whole-second clock: the provider wrapper below hides the provider's own timestamp resolution from the model.
     private readonly FakeTime _time = new(new DateTimeOffset(2026, 11, 11, 14, 0, 0, TimeSpan.Zero));
 
@@ -260,15 +262,14 @@ public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : Confor
     [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AnObjectPendingDeleteGetsOnDeletingOnlyNeverOnSavingOrOnSavingServer(bool async)
+    public async Task AnUnchangedObjectAndARealDeleteGetOnDeletingOnly(bool async)
     {
         var model = Model();
         var (docId, itemId) = Seed(model);
         using var space = model.OpenObjectSpace(Db);
         var doc = space.GetObjectByKey<DhDoc>(docId)!;
         var item = space.GetObjectByKey<DhItem>(itemId)!;
-        // Changed and then deleted: a save rule must not block the delete (D-123).
-        doc.Note = "changed first";
+        // A real delete writes no value, so a save rule does not look at the change.
         item.Amount = -5;
         Script.Saving = (_, save) => save.Reject("RULE", "A save rule.");
         space.Delete(doc);
@@ -278,9 +279,118 @@ public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : Confor
 
         Assert.DoesNotContain(Trace, line => line.StartsWith("saving", StringComparison.Ordinal) || line.StartsWith("server", StringComparison.Ordinal));
         Assert.True(DocIsDeleted());
-        // The application's own change travels with the soft delete.
-        Assert.Equal("changed first", Db.Scalar("SELECT \"Note\" FROM \"DhDoc\""));
         Assert.Equal(0L, Count("DhItem"));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASoftDeleteThatSavesChangedValuesPassesTheSaveRulesFirst(bool async)
+    {
+        var model = Model();
+        var (docId, _) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        var doc = space.GetObjectByKey<DhDoc>(docId)!;
+        var total = doc.Total;
+        Script.Saving = (entity, save) =>
+        {
+            if (entity is DhDoc { Total: < 0 })
+                save.Reject("TOTAL", "The total must not be negative.", nameof(DhDoc.Total));
+        };
+        doc.Total = -999;
+        space.Delete(doc);
+
+        var refused = await Assert.ThrowsAsync<SpoCommitRejectedException>(() => Commit(space, async));
+
+        var rejection = Assert.Single(refused.Rejections);
+        Assert.Equal("TOTAL", rejection.Code);
+        Assert.Equal(nameof(DhDoc.Total), rejection.PropertyName);
+        Assert.False(DocIsDeleted());
+        Assert.Equal((long)total, Number("SELECT \"Total\" FROM \"DhDoc\""));
+
+        // The changes undone, the delete is free of the rule.
+        space.Rollback();
+        Assert.Equal(total, doc.Total);
+        space.Delete(doc);
+        await Commit(space, async);
+        Assert.True(DocIsDeleted());
+        Assert.Equal((long)total, Number("SELECT \"Total\" FROM \"DhDoc\""));
+    }
+
+    [ConformanceFact]
+    public void ASoftDeleteWithValidChangesGetsOnSavingThenOnDeletingThenOnSavingServer()
+    {
+        var model = Model();
+        var (docId, _) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        var doc = space.GetObjectByKey<DhDoc>(docId)!;
+        doc.Note = "changed first";
+        space.Delete(doc);
+        Trace.Clear();
+
+        space.CommitChanges();
+
+        Assert.Equal("changed first", Db.Scalar("SELECT \"Note\" FROM \"DhDoc\""));
+        Assert.True(DocIsDeleted());
+        Assert.StartsWith("saving", Trace[0], StringComparison.Ordinal);
+        Assert.StartsWith("deleting", Trace[1], StringComparison.Ordinal);
+        Assert.Single(Trace, line => line.StartsWith("saving", StringComparison.Ordinal));
+        if (!remote)
+            Assert.StartsWith("server", Trace[^1], StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void AServerRuleRefusesASoftDeleteThatSavesAForbiddenValue()
+    {
+        Db.ServerSharesTheTestFlow = true;
+        var model = Model();
+        var (docId, _) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        var doc = space.GetObjectByKey<DhDoc>(docId)!;
+        Script.Server = (entity, save) =>
+        {
+            if (entity is DhDoc { Total: < 0 })
+                save.Reject("TOTAL", "The total must not be negative.");
+        };
+        doc.Total = -1;
+        space.Delete(doc);
+
+        var rejection = Assert.Single(Assert.Throws<SpoCommitRejectedException>(() => space.CommitChanges()).Rejections);
+        if (!remote) // a server does not send the code of an application's rule
+            Assert.Equal("TOTAL", rejection.Code);
+        Assert.False(DocIsDeleted());
+    }
+
+    [ConformanceFact]
+    public void WhatOnDeletingSetsAsksForNoSaveRuleAlsoOnASecondTryAndFromAChild()
+    {
+        Db.ServerSharesTheTestFlow = true;
+        var model = Model();
+        var (docId, _) = Seed(model);
+        using var space = model.OpenObjectSpace(Db);
+        Script.Saving = (_, save) => save.Reject("RULE", "A save rule.");
+        Script.Server = (_, save) => save.Reject("RULE", "A save rule.");
+        var stop = true;
+        Script.Deleting = (entity, delete) =>
+        {
+            ((DhDoc)entity).Note = "reason";
+            if (stop)
+                delete.Reject("STOP", "Not yet.");
+        };
+        using (var child = space.CreateNestedObjectSpace())
+        {
+            stop = false;
+            child.Delete(child.GetObjectByKey<DhDoc>(docId)!);
+            child.CommitChanges();
+        }
+        stop = true;
+        Assert.Equal("STOP", Assert.Single(Assert.Throws<SpoCommitRejectedException>(() => space.CommitChanges()).Rejections).Code);
+        stop = false;
+
+        space.CommitChanges();
+
+        Assert.True(DocIsDeleted());
+        Assert.Equal("reason", Db.Scalar("SELECT \"Note\" FROM \"DhDoc\""));
     }
 
     [ConformanceFact]
@@ -876,7 +986,7 @@ public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : Confor
     }
 
     [ConformanceFact]
-    public void AnObjectAHookForgetsOrDeletesInTheSamePassDoesNotGetItsSavingHook()
+    public void AnObjectAHookForgetsGetsNoHookAndAChangedOneItDeletesGetsBoth()
     {
         var model = Model();
         var (docId, _) = Seed(model);
@@ -887,7 +997,7 @@ public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : Confor
         dropped.Number = "dropped";
         var loaded = space.GetObjectByKey<DhDoc>(docId)!;
         loaded.Total = 11;
-        // Both objects are listed for this pass when the first hook runs: one is new and is forgotten, one is saved and gets its delete hook later.
+        // Both objects are listed for this pass when the first hook runs: one is new and is forgotten, one is changed and gets its delete hook later.
         Script.Saving = (entity, save) =>
         {
             if (!ReferenceEquals(entity, first))
@@ -898,7 +1008,7 @@ public abstract class DeleteAndServerHookTests(ProviderFixture fixture) : Confor
 
         space.CommitChanges();
 
-        Assert.Equal(["saving first", "deleting D-1 soft=True", "begin", "server first"], Trace);
+        Assert.Equal(["saving first", "saving D-1", "deleting D-1 soft=True", "begin", "server first", "server D-1"], Trace);
         Assert.Equal(1L, Number("SELECT count(*) FROM \"DhDoc\" WHERE \"Number\" = 'first'"));
         Assert.Equal(0L, Number("SELECT count(*) FROM \"DhDoc\" WHERE \"Number\" = 'dropped'"));
         Assert.True(DocIsDeleted());

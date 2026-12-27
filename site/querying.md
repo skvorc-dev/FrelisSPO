@@ -734,6 +734,7 @@ foreach (var p in shown.Parameters)
 - **Same pipeline as execution.** The text comes from the same translation, row scope and renderer as the run: the tenant and company conditions, soft delete, global filters and the query filters of the context are in it. The tests compare it with the statement that the provider sends.
 - **No values by default.** `Parameters` holds the name and the .NET type of each parameter, so a filter value from a user, a tenant id or a user id cannot show up in the result. For finding a fault you can ask for the values, see [Parameter values](#parameter-values).
 - **For diagnostics only.** The text names the tables and columns of the model, so do not show it to callers who must not learn the model, and do not use it as raw SQL: it is not an input for `SqlQuery` or `ExecuteSql` (see [raw SQL](raw-sql.md)). Includes and other statements that follow the main read are not shown.
+- **With `UseSecurity`** the rights are loaded with the first read of an ObjectSpace. Before that read, `ToSqlString` answers as if the user had no rights (`SPO1168`), so ask after it.
 
 ### Parameter values
 

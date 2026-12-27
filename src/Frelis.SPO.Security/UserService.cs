@@ -107,6 +107,7 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
     {
         ArgumentNullException.ThrowIfNull(user);
         var local = CheckSpace(space);
+        // Refuses a user of another ObjectSpace as well (SpoObjectSpaceException.NotTracked).
         if (local.IsObjectToDelete(user))
             throw SpoSecurityException.UserServiceSpace();
         return local;
@@ -194,7 +195,7 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         List<SpoPasskey> credentials = [];
         List<SpoLoginState> enrollments = [];
         List<SpoRecoveryCode> codes = [];
-        using (PackageReads.Elevate(space))
+        using (PackageReads.ElevateRows(space))
         {
             if (passkeys)
             {
@@ -268,6 +269,12 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
 
     private sealed record LoginMatch(Guid Id, LoginKind Kind, string Provider, string SubjectId);
 
+    private static async ValueTask<SpoUserLogin?> LoginOfAsync(ISpoObjectSpace space, Guid id, bool async, CancellationToken cancellationToken)
+    {
+        using var elevated = PackageReads.ElevateRows(space);
+        return await FirstAsync(space.Query<SpoUserLogin>().Where(existing => existing.Id == id), async, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask SetLoginAsync(ISpoObjectSpace space, SpoUser user, string provider, string subjectId, bool remove,
         bool async, CancellationToken cancellationToken)
     {
@@ -296,7 +303,8 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
                     throw SpoSecurityException.LoginInvalid();
                 }
                 // Only materialize the target user's row; the projection also works when its tracked fields are withheld.
-                login ??= await FirstAsync(owned.Where(existing => existing.Id == match.Id), async, cancellationToken).ConfigureAwait(false);
+                if (login is null)
+                    login = await LoginOfAsync(space, match.Id, async, cancellationToken).ConfigureAwait(false);
                 if (login is null)
                 {
                     if (remove)

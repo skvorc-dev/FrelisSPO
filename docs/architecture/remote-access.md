@@ -120,7 +120,8 @@ client calls it with `RunServerActionAsync`.
   answers an action's id as committed with no rows.
 - **Retention:** results are kept for `RequestLogRetention` (24 hours by default) plus the hour a request id may run ahead
   of the server's clock, then purged. **Put no secrets in action results**: they are stored at rest in the request
-  log for that time.
+  log for that time. Erasing personal data (a person's erasure or a retention erase) does not reach the request log:
+  a result that holds personal data stays readable there until it is purged.
 - On a lost answer the client sends the same request again with the same request id, once. A caller can also
   repeat it with `SpoServerActionOptions.RequestId`.
 

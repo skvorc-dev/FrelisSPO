@@ -50,7 +50,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // Initializers run in order, so Context above has already refused a missing tenant; a system ObjectSpace has none (P1.F10.10).
     // Card P1.F10.7: with the query filters of the data layer, which render for the dialect of the connection, so the scope is made at
     // its first use, when the connection is open or opens.
-    private RowScope rowScope => elevation > 0 ? ElevatedScope : ignoringScope ?? BaseScope;
+    private RowScope rowScope => elevation > 0 ? ElevatedScope : rowElevation > 0 ? RowElevatedScope : ignoringScope ?? BaseScope;
 
     // A system ObjectSpace keeps its tenant (card P1.F10.10); the seam and field access read IsSystem and stay off for it.
     // A remote client has no seam and no grants of its own: every rule is the server's, and a field the server withholds is absent from the row (D-164).
@@ -115,7 +115,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         // Added and not yet committed.
         public bool IsNew { get => Has(Flag.IsNew); set => Set(Flag.IsNew, value); }
         public int SavingAttempt { get; set; } // the commit attempt in which its saving hook last ran (D-78)
-        public int DeletingAttempt { get; set; } // the commit attempt in which its deleting hook ran (D-123)
+        private int deleting; // the attempt below in the upper 31 bits, the state behind it in the lowest: no field of its own per tracked object
+        public int DeletingAttempt { get => deleting >> 1; set => deleting = (value << 1) | (deleting & 1); } // the commit attempt in which its deleting hook ran (D-123)
+        // Pending delete, and every changed value was set by its own deleting hook: such a change asks for no saving hook.
+        public bool ChangedByDeletingOnly { get => (deleting & 1) != 0; set => deleting = value ? deleting | 1 : deleting & ~1; }
         // Untracked again; a hook may forget an object the running pass still lists.
         public bool Forgotten { get => Has(Flag.Forgotten); set => Set(Flag.Forgotten, value); }
         // Left out of the running commit attempt by a Committing handler (P1.F5.7).
@@ -572,6 +575,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         tracked.PendingRestore = false; // the later call decides
         if (!tracked.PendingDelete)
             Note(SpoObjectsChangeKind.DeleteMarked, tracked.Entity);
+        if (!tracked.PendingDelete)
+            tracked.ChangedByDeletingOnly = false;
         tracked.PendingDelete = true;
         AddCandidate(tracked);
         Ungroup(tracked); // a batched load never loads for an object that is marked for delete (D-83)
@@ -588,10 +593,17 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 throw NotDeleted(tracked);
             if (tracked.PendingDelete)
                 Note(SpoObjectsChangeKind.Undeleted, tracked.Entity);
+            var wasMarked = tracked.PendingDelete;
             (tracked.PendingDelete, tracked.Purge) = (false, false);
             tracked.PendingRestore = true;
             AddCandidate(tracked);
             JoinCollections(tracked); // a restored child is back in its owner's loaded collection (D-83)
+            if (wasMarked)
+            {
+                List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
+                ResolveReferencesToUnmarked([tracked], ref restored);
+                RaisePropertiesChanged(restored);
+            }
             RaiseStateChanges();
         }
         finally
@@ -1015,6 +1027,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     if (group is not null)
                         Regroup(existing, group);
                 }
+                else
+                    (droppedForMark ??= []).Add(existing);
                 continue;
             }
             if (parent is not null && ChainHides(info.Identity, id)) // marked for delete in an ancestor: hidden here too (D-82)
@@ -1699,8 +1713,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // Never loaded and never committed: made with new, or still new in its own ObjectSpace. There is no row to find.
             if (!hasKey || (!obj.SpoIsCommitted && !above))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.NotSaved, CoreMessages.ObjectSpaceNotSaved(name));
+            // Asked before the read, which tracks the copy it makes.
+            var copied = parent is not null && ChainSource(info.Identity, key!, out _, includeNew: true) is { } held && ReferenceEquals(held.Info, info);
             var read = await ReadByKeyAsync(async, info, key!, ct)
                 ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(name), key);
+            // A row read from the database is a read by key like GetObjectByKey's; a copy of an ancestor's object, or a non-persistent object,
+            // read nothing.
+            if (!copied && !info.IsNonPersistent && AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf(info, read) is { } readKeyText)
+                await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [readKeyText], ct);
             if (Fills(info))
                 await FillAtLoadAsync(async, [read], ct); // D-180
             return (T)read;
@@ -3407,16 +3427,26 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     private int savingAttempt;
 
     // The one place that decides whether an object's saving hook is due in this pass: the class has the hook (the mask decides), the
-    // commit will insert or update the object (an object pending delete gets OnDeleting and never OnSaving, D-123), and the hook has
+    // commit will insert or update the object (an object pending delete only when it also saves changed values, D-123), and the hook has
     // not run in this attempt or a setter changed the object after its own hook ran (D-121: a rule is never checked against values
     // that change afterwards; what the object changes on itself in its own hook does not count, because the bit is cleared behind the hook).
     private bool IsDueForSaving(Tracked tracked, int attempt) =>
         ((HooksOf(tracked.Info) & SavingHooks) != 0 || ObjectSaving is not null) // the event is for every object, hook or not (D-79)
-        && !tracked.PendingDelete
+        && (!tracked.PendingDelete || SavesChangesWithDelete(tracked))
         && !tracked.Forgotten
         && !tracked.Excluded
         && (tracked.IsNew || tracked.PendingRestore || tracked.Entity.SpoHasChanges)
         && (tracked.SavingAttempt != attempt || tracked.Entity.SpoTouched);
+
+    // A soft delete writes the changed fields with the mark, and a restore brings them back, so they pass the same rules as an update: the
+    // saving hooks run. Not for a real delete, which writes no value, and not for what only the object's own OnDeleting set, unless
+    // something changed the object after that hook.
+    private static bool SavesChangesWithDelete(Tracked tracked) =>
+        tracked.PendingDelete
+        && !tracked.Purge
+        && tracked.Info.HasSoftDelete
+        && tracked.Entity.SpoHasChanges
+        && (!tracked.ChangedByDeletingOnly || tracked.Entity.SpoTouched);
 
     // The same for the deleting hook: the class has it, the object is saved and pending delete (soft or hard), and the hook has not
     // run in this attempt. It runs once per attempt (D-121 re-runs only OnSaving).
@@ -3465,10 +3495,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             {
                 if (tracked.IsNew)
                     continue;
-                if (IsDueForDeleting(tracked, attempt))
-                    (deleting ??= []).Add(tracked);
-                else if (IsDueForSaving(tracked, attempt))
+                // An object that is due for both gets OnSaving first, on the values as they were given, and OnDeleting in the next pass.
+                if (IsDueForSaving(tracked, attempt))
                     (saving ??= []).Add(tracked);
+                else if (IsDueForDeleting(tracked, attempt))
+                    (deleting ??= []).Add(tracked);
             }
 
             var (savingCount, deletingCount) = (saving?.Count ?? 0, deleting?.Count ?? 0);
@@ -3498,9 +3529,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 deleteContext ??= new SpoDeletingContext(this, Context, ct);
                 deleteContext.Reset(entity, tracked.Info.HasSoftDelete && !tracked.Purge, tracked.Purge);
                 tracked.DeletingAttempt = attempt;
+                var (changedBefore, touchedBefore) = (SavesChangesWithDelete(tracked), entity.SpoTouched);
                 if ((HooksOf(tracked.Info) & DeletingHooks) != 0)
                 {
-                    var deletingBefore = remote is null || parent is not null || inMemorySpace ? null : RemoteDeletingBefore(tracked);
+                    var deletingBefore = remote is null || parent is not null || inMemorySpace ? null : RemoteDeletingBefore(tracked, changedBefore);
                     var outer = BeginUserCode(UserCode.Passes, "OnDeleting");
                     try
                     {
@@ -3516,6 +3548,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     if (deletingBefore is not null)
                         RemoteDeletingAfter(tracked, deletingBefore);
                 }
+                // What the hook changed on its own object asks for no saving hook; a later change does, as for OnSaving.
+                tracked.ChangedByDeletingOnly = !changedBefore && entity.SpoHasChanges;
+                if (!changedBefore || !touchedBefore)
+                    entity.SpoClearTouched();
                 // The event right behind the object's own hook, with the same context (D-79).
                 RaiseObjectDeleting(ref deletingArgs, entity, deleteContext);
             }
@@ -3585,7 +3621,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     }
 
     /// <summary>
-    /// The objects that get <c>OnSavingServer</c>: every object the commit inserts or updates whose class has the hook (D-123). Called
+    /// The objects that get <c>OnSavingServer</c>: every object the commit inserts or updates, or soft-deletes with changed values, whose class has the hook (D-123). Called
     /// before the transaction starts, so an async-only override under a sync commit (SPO1082) opens none.
     /// </summary>
     private List<Tracked>? ServerHookTargets(bool async)
@@ -3597,7 +3633,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if ((HooksOf(added[i].Info) & ServerHooks) != 0 && !added[i].SkipsDatabase)
                 (targets ??= []).Add(added[i]);
         foreach (var tracked in PendingSnapshot())
-            if (!tracked.IsNew && !tracked.SkipsDatabase && !tracked.PendingDelete && (HooksOf(tracked.Info) & ServerHooks) != 0 && (tracked.PendingRestore || tracked.Entity.SpoHasChanges))
+            if (!tracked.IsNew && !tracked.SkipsDatabase && (HooksOf(tracked.Info) & ServerHooks) != 0
+                && (tracked.PendingDelete ? SavesChangesWithDelete(tracked) : tracked.PendingRestore || tracked.Entity.SpoHasChanges))
                 (targets ??= []).Add(tracked);
         if (!async && targets is not null)
             for (var i = 0; i < targets.Count; i++)

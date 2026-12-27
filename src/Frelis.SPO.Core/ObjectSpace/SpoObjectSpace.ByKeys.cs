@@ -153,6 +153,13 @@ internal sealed partial class SpoObjectSpace
                 if (row is not null)
                     found[info.KeyOf(row)] = (T)MaterializeView(info, row);
         }
+        // One entry for the rows read, as GetObjectByKey writes one for its row; a view has no identity map, so every call read them.
+        if (found.Count > 0 && AuditsReads(info))
+        {
+            var read = found.Keys.Take(model.AuditOptions.ReadKeyProbeLimit)
+                .Select(static key => Audit.AuditEntryBuilder.KeyTextOf([.. key.Values], key.Count)).OfType<string>().ToList();
+            await RecordReadAuditAsync(async, info, "get-by-key", null, found.Count, read, ct);
+        }
         var results = new List<T>(keys.Length);
         foreach (var key in keys)
             if (found.TryGetValue(key, out var item))

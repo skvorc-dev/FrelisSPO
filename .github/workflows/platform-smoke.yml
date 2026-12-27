@@ -30,7 +30,7 @@ jobs:
         run: |
           printf 'JAVA_HOME=%s\nSPO_PLATFORMS_WORK=%s\n' "$JAVA_HOME_21_X64" "$RUNNER_TEMP/spo-platform-smoke" >> "$GITHUB_ENV"
       - name: Install Android workload
-        run: dotnet workload install android
+        run: dotnet workload install android --version 10.0.112.1
       - name: Publish trimmed Android x64 APK
         run: bash tests/PlatformSmoke/run.sh android-build
       - name: Enable hardware acceleration for the emulator

@@ -31,7 +31,9 @@ Supported operators:
 
 Expressions outside this subset fail closed with `SpoQueryNotSupportedException` (`SPO1013`). The message says that the saved filter cannot hold it; a query's own `Where` may accept it, as it does for a value alias in a comparison.
 
-In the text and JSON forms an enum is written by its member name (`State in ('Open', 'Closed')`), so a value outside the declared names works in a filter built in code but `ToJson()` refuses it with `SPO1013`. A filter with an empty list, or with a list that holds only `null`, works, but its JSON is not read back (`SPO1230`): leave the condition out, or write the null check, before you save.
+A `double.NaN` compared with a field, alone or in a list, is `SPO1013` on SQLite and SQL Server, has no JSON form, and the predicate in memory refuses it; only a direct query on PostgreSQL, which can hold NaN, runs it (it is not sent through the middle tier). The predicate in memory refuses it the same way when it comes from a context value or out of a calculation.
+
+In the text and JSON forms an enum is written by its member name (`State in ('Open', 'Closed')`), so a value outside the declared names works in a filter built in code but `ToJson()` refuses it with `SPO1013`. An empty list, and a list that holds only `null`, are saved and read back (`"value": []`), also through the middle tier: `in []` is false for every row and `not` of it is true for every row, also for a null field, as in C#. The text form refuses `in ()`, as an empty list there is a typing mistake. A security rule is stricter: criteria with an empty list cannot be read, so the rule grants nothing and is reported.
 
 ## Conditions over children
 

@@ -59,7 +59,9 @@ internal sealed partial class SpoObjectSpace
                     LeaveBecauseRowIsGone(copy);
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.ReloadRowGone, CoreMessages.ObjectSpaceReloadRowGone(info.Metadata.ClrName), copy.Key);
                 }
+                var unmarking = hiddenByMark is not null && (copy.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
                 CopyAgain(copy, from);
+                ResolveReferencesAfterReload(unmarking);
                 TellReloaded(copy.Entity);
                 return;
             }
@@ -87,7 +89,9 @@ internal sealed partial class SpoObjectSpace
 
             if (AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf(info, tracked.Entity) is { } readKey)
                 await RecordReadAuditAsync(async, info, "refresh", null, 1, [readKey], ct);
+            var marked = hiddenByMark is not null && (tracked.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
             RefreshFromRow(tracked, row);
+            ResolveReferencesAfterReload(marked);
             // D-180: a row that names another target leaves the reference unloaded; its field is filled again.
             if (Fills(info))
                 await FillAtLoadAsync(async, [tracked.Entity], ct);
@@ -101,6 +105,15 @@ internal sealed partial class SpoObjectSpace
             objectChanges = null;
             Leave(nested);
         }
+    }
+
+    private void ResolveReferencesAfterReload(List<Tracked>? marked)
+    {
+        if (marked is null)
+            return;
+        List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
+        ResolveReferencesToUnmarked(marked, ref restored);
+        RaisePropertiesChanged(restored);
     }
 
     // The row of a tracked object is gone, or hidden: the object leaves the ObjectSpace, and the state events say so.

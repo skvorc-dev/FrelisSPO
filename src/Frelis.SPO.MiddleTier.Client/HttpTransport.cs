@@ -65,14 +65,8 @@ internal sealed class HttpTransport : ISpoRemoteTransport, IDisposable
             var status = (int)response.StatusCode;
             if (status is >= 300 and < 400)
                 throw SpoMiddleTierClientException.Redirect(status);
-            if (response.Content.Headers.ContentLength > maxResponseBytes)
-                throw SpoMiddleTierClientException.TooLarge(maxResponseBytes);
             var body = await ReadBoundedAsync(async, response.Content, deadline.Token).ConfigureAwait(false);
-            long? securityVersion = response.Headers.TryGetValues(SpoWireProtocol.SecurityVersionHeader, out var values)
-                && long.TryParse(values.FirstOrDefault(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
-                ? parsed
-                : null;
-            return new TransportAnswer(status, body, securityVersion);
+            return new TransportAnswer(status, body, SecurityVersionOf(response));
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
@@ -140,7 +134,7 @@ internal sealed class HttpTransport : ISpoRemoteTransport, IDisposable
             var status = (int)response.StatusCode;
             return status is >= 300 and < 400
                 ? throw SpoMiddleTierClientException.Redirect(status)
-                : new TransportAnswer(status, await ReadBoundedAsync(async, response.Content, deadline.Token).ConfigureAwait(false));
+                : new TransportAnswer(status, await ReadBoundedAsync(async, response.Content, deadline.Token).ConfigureAwait(false), SecurityVersionOf(response));
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
@@ -187,15 +181,30 @@ internal sealed class HttpTransport : ISpoRemoteTransport, IDisposable
         }
     }
 
+    private static long? SecurityVersionOf(HttpResponseMessage response) =>
+        response.Headers.TryGetValues(SpoWireProtocol.SecurityVersionHeader, out var values)
+            && long.TryParse(values.FirstOrDefault(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : null;
+
     private async ValueTask<byte[]> ReadBoundedAsync(bool async, HttpContent content, CancellationToken cancellationToken)
     {
+        if (content.Headers.ContentLength > maxResponseBytes)
+            throw SpoMiddleTierClientException.TooLarge(maxResponseBytes);
         var stream = async
             ? await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false)
             : content.ReadAsStream(cancellationToken);
-        await using (stream.ConfigureAwait(false))
+        try
         {
             return await BoundedWireBody.ReadAsync(stream, async, maxResponseBytes, cancellationToken).ConfigureAwait(false)
                 ?? throw SpoMiddleTierClientException.TooLarge(maxResponseBytes);
+        }
+        finally
+        {
+            if (async)
+                await stream.DisposeAsync().ConfigureAwait(false);
+            else
+                stream.Dispose();
         }
     }
 

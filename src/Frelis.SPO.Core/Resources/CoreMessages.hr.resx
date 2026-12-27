@@ -408,6 +408,10 @@
     <value>Objekt '{0}' ne može se trajno obrisati: objekti ovih klasa još se pozivaju na njega: {1} (SPO1110). Ništa nije spremljeno. Obrišite ih u istom commitu ili usmjerite njihove reference drugamo; iznimka navodi do pet ključeva po klasi.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
+  <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
+    <value>Objekt '{0}' obrisan je prije nego što je ikad spremljen pa nikad neće biti pohranjen, ali objekti ovih klasa još se pozivaju na njega: {1} (SPO1110). Ništa nije spremljeno. Usmjerite njihove reference drugamo ili ih obrišite prije commita; iznimka navodi do pet ključeva po klasi.</value>
+    <comment>Error codes: SPO1110</comment>
+  </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">
     <value>Entitet '{0}' deklarira indeks na polju {1}, koje u ovom modelu nema stupac (svojstvo mekog brisanja ili verzije dok je ta značajka isključena, ili polje koje entitet nema). Uklonite ga iz indeksa.</value>
     <comment>Error codes: SPO1118</comment>

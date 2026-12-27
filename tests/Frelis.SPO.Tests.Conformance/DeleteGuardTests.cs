@@ -505,6 +505,42 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
         }
     }
 
+    // A new object that was deleted again has no row, so the message does not speak of deleting a stored one.
+    [ConformanceFact]
+    public void TheMessageForADeletedNewObjectIsItsOwnInFourLanguages()
+    {
+        var model = DeletedReferences();
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var (culture, expected, stored) in new[]
+            {
+                ("en", "deleted before it was ever saved", "cannot be deleted for good"),
+                ("de", "gelöscht, bevor es je gespeichert wurde", "nicht endgültig gelöscht"),
+                ("hr", "obrisan je prije nego što je ikad spremljen", "ne može se trajno obrisati"),
+                ("es", "se eliminó antes de guardarse", "no se puede eliminar definitivamente"),
+            })
+            {
+                CultureInfo.CurrentUICulture = new CultureInfo(culture);
+                using var space = Open(model);
+                var target = space.CreateObject<DgTarget>();
+                var referrer = space.CreateObject<DgReferrer>();
+                (referrer.Number, referrer.First) = (1, target);
+                space.Delete(target);
+                var refused = Assert.Throws<SpoReferencedObjectException>(space.CommitChanges);
+                Assert.Equal("SPO1110", refused.Code);
+                Assert.Contains(expected, refused.Message, StringComparison.Ordinal);
+                Assert.Contains("SPO1110", refused.Message, StringComparison.Ordinal);
+                Assert.Contains("DgReferrer", refused.Message, StringComparison.Ordinal);
+                Assert.DoesNotContain(stored, refused.Message, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
     // ---- Cycles ----
 
     [ConformanceFact]
@@ -625,6 +661,166 @@ public abstract class DeleteGuardTests(ProviderFixture fixture) : ConformanceTes
         space.Rollback();
 
         Assert.Null(referrer.First);
+    }
+
+    // A referrer whose reference was read for the first time while the target was marked for delete.
+    private (ISpoObjectSpace Space, DgReferrer Referrer, DgTarget Target) ReadWhileMarked(SpoModel model)
+    {
+        var (targetId, referrerId) = SeedReference(model);
+        var space = Open(model);
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        var target = space.GetObjectByKey<DgTarget>(targetId)!;
+        space.Delete(target);
+        Assert.Null(referrer.First);
+        return (space, referrer, target);
+    }
+
+    [ConformanceTheory]
+    [InlineData("Discard")]
+    [InlineData("ReloadObject")]
+    [InlineData("Refresh")]
+    public void AReferenceReadWhileItsTargetIsMarkedGivesTheTargetAgainAfterTheMarkIsCleared(string how)
+    {
+        var model = DeletedReferences();
+        var (space, referrer, target) = ReadWhileMarked(model);
+        using var _ = space;
+        var changed = new List<string?>();
+        referrer.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        switch (how)
+        {
+            case "Discard": space.Discard(target); break;
+            case "ReloadObject": space.ReloadObject(target); break;
+            default: space.Refresh(); break;
+        }
+
+        Assert.Same(target, referrer.First);
+        Assert.False(referrer.SpoHasChanges);
+        if (how != "Refresh")
+            Assert.Contains(nameof(DgReferrer.First), changed);
+    }
+
+    [ConformanceFact]
+    public void AReferenceReadWhileItsTargetIsMarkedGivesTheTargetAgainAfterRestore()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using (var earlier = Open(model))
+        {
+            earlier.Delete(earlier.GetObjectByKey<DgTarget>(targetId)!);
+            earlier.CommitChanges();
+        }
+        using var space = Open(model);
+        var target = space.Query<DgTarget>().IncludeDeleted().Single();
+        space.Delete(target); // marked again: a delete of a deleted object is still a mark
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        Assert.Null(referrer.First);
+
+        space.Restore(target);
+
+        Assert.Same(target, referrer.First);
+        Assert.False(referrer.SpoHasChanges);
+    }
+
+    [ConformanceFact]
+    public void AReferenceToASoftDeletedTargetThatIsLoadedKeepsItOverRestore()
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using (var earlier = Open(model))
+        {
+            earlier.Delete(earlier.GetObjectByKey<DgTarget>(targetId)!);
+            earlier.CommitChanges();
+        }
+        using var space = Open(model);
+        var target = space.Query<DgTarget>().IncludeDeleted().Single();
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        Assert.Same(target, referrer.First);
+
+        space.Restore(target);
+
+        Assert.Same(target, referrer.First);
+    }
+
+    [ConformanceTheory]
+    [InlineData("Discard")]
+    [InlineData("Restore")]
+    public void AReferenceSetToNothingByTheApplicationStaysNothingAfterTheMarkIsCleared(string how)
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using (var earlier = Open(model))
+        {
+            earlier.GetObjectByKey<DgReferrer>(referrerId)!.First = null;
+            earlier.Delete(earlier.GetObjectByKey<DgTarget>(targetId)!);
+            earlier.CommitChanges();
+        }
+        using var space = Open(model);
+        var target = space.Query<DgTarget>().IncludeDeleted().Single();
+        var referrer = space.GetObjectByKey<DgReferrer>(referrerId)!;
+        space.Delete(target);
+        Assert.Null(referrer.First);
+
+        if (how == "Discard")
+            space.Discard(target);
+        else
+            space.Restore(target);
+
+        Assert.Null(referrer.First);
+        Assert.False(referrer.SpoHasChanges);
+    }
+
+    [ConformanceTheory]
+    [InlineData("Discard")]
+    [InlineData("ReloadObject")]
+    [InlineData("Refresh")]
+    [InlineData("Rollback")]
+    public void ANestedReferenceReadWhileItsTargetIsMarkedGivesTheTargetAgainAfterTheMarkIsCleared(string how)
+    {
+        var model = DeletedReferences();
+        var (targetId, referrerId) = SeedReference(model);
+        using var parent = Open(model);
+        using var child = parent.CreateNestedObjectSpace();
+        var referrer = child.GetObjectByKey<DgReferrer>(referrerId)!;
+        var target = child.GetObjectByKey<DgTarget>(targetId)!;
+        child.Delete(target);
+        Assert.Null(referrer.First);
+
+        switch (how)
+        {
+            case "Discard": child.Discard(target); break;
+            case "ReloadObject": child.ReloadObject(target); break;
+            case "Refresh": child.Refresh(); break;
+            default: child.Rollback(); break;
+        }
+
+        Assert.Same(target, referrer.First);
+    }
+
+    [ConformanceFact]
+    public void ALongLivedObjectSpaceDoesNotKeepADeletedTargetThatAQueryLeftOut()
+    {
+        var model = DeletedReferences();
+        SeedReference(model);
+        using var space = Open(model);
+        var target = DeleteAfterAQueryLeftItOut(space);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(target.IsAlive);
+        GC.KeepAlive(space);
+    }
+
+    // In a method of its own: no local of the test keeps the target alive.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference DeleteAfterAQueryLeftItOut(ISpoObjectSpace space)
+    {
+        space.Delete(space.Query<DgReferrer>().Single());
+        var target = space.Query<DgTarget>().Single();
+        space.Delete(target);
+        Assert.Empty(space.Query<DgTarget>().ToList());
+        space.CommitChanges();
+        return new(target);
     }
 
     private static void RefusedDeletedNewTarget(Action commit, DgTarget target, Guid? referrer)

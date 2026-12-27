@@ -108,6 +108,9 @@ internal sealed partial class SignInService
             return await FailAsync(space, ct).ConfigureAwait(false);
 
         // The recovery code's slow hash checks run before the write transaction opens; the transaction consumes only the row that matched.
+        // They are not paid for when the transaction would refuse the user anyway, or one handle could be repeated for them until it expires.
+        if (method == FactorMethod.Recovery && !await HashingWorthwhileAsync(space, found, passwordChange: false, ct).ConfigureAwait(false))
+            return await FailAsync(space, ct).ConfigureAwait(false);
         var proof = method == FactorMethod.Recovery
             ? await secondFactors.VerifyRecoveryAsync(space, found.UserId, code, ct).ConfigureAwait(false)
             : default;

@@ -10,7 +10,8 @@ namespace Frelis.SPO.Security;
 internal sealed class RuleChecker(RuleModel model)
 {
     /// <summary>The limits of stored criteria: nesting depth 32, 256 nodes, and a text of at most 64 KiB as UTF-8.</summary>
-    internal static readonly SpoFilterOptions CriteriaLimits = new() { MaxDepth = 32, MaxTerms = 256, MaxInputLength = 64 * 1024, AllowContextValues = true };
+    internal static readonly SpoFilterOptions CriteriaLimits = new() { MaxDepth = 32, MaxTerms = 256, MaxInputLength = 64 * 1024, AllowContextValues = true,
+        RefuseEmptyLists = true };
 
     private const SpoOperations MemberOperations = SpoOperations.Read | SpoOperations.Write;
 

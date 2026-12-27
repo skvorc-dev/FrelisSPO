@@ -408,6 +408,10 @@
     <value>The '{0}' object cannot be deleted for good: objects of these classes still refer to it: {1} (SPO1110). Nothing was saved. Delete them in the same commit or point their references elsewhere; the exception lists up to five keys per class.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
+  <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
+    <value>The '{0}' object was deleted before it was ever saved, so it will never be stored, but objects of these classes still refer to it: {1} (SPO1110). Nothing was saved. Point their references elsewhere or delete them before the commit; the exception lists up to five keys per class.</value>
+    <comment>Error codes: SPO1110</comment>
+  </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">
     <value>The entity '{0}' declares an index on field {1}, which has no column in this model (a soft-delete or version property while that feature is off, or a field the entity does not have). Remove it from the index.</value>
     <comment>Error codes: SPO1118</comment>

@@ -12,6 +12,8 @@ internal sealed record UserStampRow(Guid SecurityStamp);
 
 internal sealed record UserStampActiveRow(Guid SecurityStamp, bool IsActive);
 
+internal sealed record ContinuationUserRow(Guid SecurityStamp, bool IsActive, bool? IsLocked, bool? MustChangePassword);
+
 internal sealed record AttemptStateRow(int FailedAttempts, DateTime? LockedUntilUtc);
 
 internal sealed record FactorStateRow(Guid KeyId, byte[] EncryptedSecret, DateTime EnrollmentExpiresUtc, DateTime? ConfirmedUtc, long? LastAcceptedStep,

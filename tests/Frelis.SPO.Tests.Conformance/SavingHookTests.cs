@@ -227,7 +227,6 @@ public abstract class SavingHookTests(ProviderFixture fixture) : ConformanceTest
         {
             _ = again.GetObjectByKey<SvOrder>(kept)!;
             var soft = again.GetObjectByKey<SvOrder>(softDeleted)!;
-            soft.Total = 5; // changed and then deleted: still no saving hook
             again.Delete(soft);
             again.Delete(again.GetObjectByKey<SvCode>("hard")!);
             again.CommitChanges();

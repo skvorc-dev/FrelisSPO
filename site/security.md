@@ -59,8 +59,8 @@ var definition = new SpoModelBuilder()
 Create the security service once per data-layer factory:
 
 - **With `Frelis.SPO.Hosting`**: call `services.AddSpoSecurity()` alongside `services.AddSpo(...)`. This registers `ISpoSecurity` as a
-  singleton bound to the default data layer and wires `ISpoAuditAccess` (`SecurityAuditAccess`) so audit reads check `audit.read` and
-  privacy fields check `privacy.read`.
+  singleton bound to the default data layer and wires `ISpoAuditAccess` (`SecurityAuditAccess`) so reading the audit trail needs the
+  named operation `spo.audit.read`, and decrypting its protected values needs `spo.audit.decrypt`.
 - **Without Hosting**: call `var security = SpoSecurity.Create(definition, factory);`.
 
 `UseSecurity` automatically registers the security module's tables (`spo_role`, `spo_role_implies`, `spo_access_rule`, `spo_protected_field`,
@@ -138,7 +138,7 @@ services.AddSpoAuthentication(o =>
 ```
 
 On every request the middleware calls `CreateContextAsync(tenantId, userKey, securityStamp, ...)` with the mapped `SpoBuiltInIdentity`, like
-ASP.NET Core Identity's security stamp validation does for its cookie. The call re-checks the user and is cheap and cached, so deactivating or
+ASP.NET Core Identity's security stamp validation does for its cookie. The call reads the user from the database every time, so deactivating or
 locking a user, or anything that rotates the stamp, ends the session on its next request. The temporary lockout after failed passwords
 ends no session ([lockout](sign-in.md#lockout-and-continuations)).
 
@@ -222,10 +222,13 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
 - **Code roles**: declared via `o.Roles(...)` and seeded idempotently with `await security.SeedRolesAsync(tenantId, ct)` (also auto-seeded
   once per tenant on first async use). Code roles are immutable as data: attempts to edit, delete, or repoint their rules or implied edges
   are rejected (`SPO1301`–`SPO1303`). Role names differing only by case are refused at build time.
-- **Data roles**: created at runtime in `SpoRole` with `SpoAccessRule`, `SpoMemberGrant`, `SpoOperationGrant`, and `SpoRoleImplies` rows.
-  Rules are purely additive (grants only, no deny rules); multiple rules for the same class and operation combine with logical OR.
-- **Row-level criteria**: stored as `SpoFilter` JSON on `SpoAccessRule.Criteria`. A rule whose criteria cannot be parsed or references a
+- **Data roles**: roles stored only as rows of the security tables (`spo_role`, `spo_access_rule`, …). The permission check reads them, but
+  there is no public API yet to create or edit them: define roles in code, and assign them to users with `ISpoUserService.AssignRoleAsync`.
+- **Rules** are purely additive (grants only, no deny rules); multiple rules for the same class and operation combine with logical OR.
+- **Row-level criteria**: stored as `SpoFilter` JSON with the rule. A rule whose criteria cannot be parsed or references a
   removed field grants nothing, is reported by `security.CheckRulesAsync(...)`, and emits `SpoTraceEvent.SecurityRuleBroken`.
+  Criteria with an empty list (`"value": []`) count as unreadable too, although a [saved filter](filters.md) may hold one: under `not` it would
+  grant every row.
 - **A rule uses only fields of its own class.** Criteria that read through a reference (`x => x.Category.Region == "north"`) are refused with
   `SPO1649`: a rule in code at `SpoSecurity.Create`, a data rule when it is saved. A data rule of that kind stored by an earlier version keeps
   its class closed for the role's users (`SPO1649`, naming role, class and path) until it is changed; `CheckRulesAsync` reports it as
@@ -239,16 +242,18 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   it, so a user can neither take over a row outside the rule nor move one out of it.
 - **A reference to a row the user cannot see.** It loads as empty. A change of other fields of such an object is saved when the rules allow
   it, and the stored reference stays as it is. Setting a reference to a row the user cannot read is refused (`SPO1168`).
-- **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in data (`SpoProtectedField`). Code protections fail closed even
-  before seeding and walk the inheritance chain. A protected field requires a `SpoMemberGrant` for `Read` and/or `Write`; otherwise reads
+- **Protected fields**: declared in code (`o.ProtectField<T>(...)`) or in a row of `spo_protected_field`. Code protections fail closed even
+  before seeding and walk the inheritance chain. A protected field requires a field grant (`AllowField`) for `Read` and/or `Write`; otherwise reads
   throw `SpoFieldNotGrantedException` (`SPO1169`) through a guarded getter and writes throw `SpoAccessDeniedException` (`SPO1168`). Use the [guarded getter](security-seams.md#3-field-access-ispofieldaccess) for values that can be withheld. `SpoUser.SecurityStamp` is
   always withheld from non-system reads, omitted from subject exports, and excluded from audit values.
-- **Named operations**: lowercase names (`a-z`, `0-9`, `.`, `_`, `-`, max 128 chars) granted via `AllowOperation(...)` or
-  `SpoOperationGrant`, checked via `await security.HasPermissionAsync(context, "invoices.approve", ct)`. Administrative roles hold every
-  valid named operation. Built-in names:
+- **Named operations**: lowercase names (`a-z`, `0-9`, `.`, `_`, `-`, max 128 chars) granted via `AllowOperation(...)`,
+  checked via `await security.HasPermissionAsync(context, "invoices.approve", ct)`. Administrative roles hold every
+  valid named operation. The built-in names are constants of `SpoSecurityOperations`:
   - `security.manage` — delegated management of security data within the holder's company.
-  - `audit.read` — reading audit rows through `ISpoAuditAccess`.
-  - `privacy.read` — reading privacy-protected audit/personal-data fields.
+  - `spo.audit.read` — reading audit rows through `ISpoAuditAccess`.
+  - `spo.audit.decrypt` — decrypting protected values in audit rows.
+  - `spo.impersonate` — acting for another user in the audit trail.
+  - `privacy.export`, `privacy.erase`, `privacy.restrict`, `privacy.policy` — the operations of [privacy requests](privacy-requests.md).
 
 ---
 
@@ -263,7 +268,7 @@ builder.UseSecurity(o => o.Roles(r => r.Add("Sales.Reader")
     .AllowView<InvoiceOverview>(v => v.Total > 0)));
 ```
 
-A data role uses an `SpoAccessRule` row with the view's ID as `EntityId`, `SpoOperations.Read`, and optional criteria on the view's fields.
+A role stored as data uses a row of `spo_access_rule` with the view's ID as `EntityId`, `SpoOperations.Read`, and optional criteria on the view's fields.
 
 **What a grant shows** depends on what the view declares:
 
@@ -304,7 +309,7 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
   the active companies grant and is refused when none grants it.
 - **Company on the change entry** (since `0.1.0-alpha.7`): a public `ISpoWriteGate` reads `change.CompanyId` (the target company) and `change.OriginalCompanyId` (the company before an update, delete, restore or purge) from the `SpoChangeEntry`. Both are null outside company mode and for a class without a company, and equal what the security package's own gate decides on.
 - **Pre-flight checks (`CanAsync`)**: call `await security.CanAsync(context, SpoOperations.Delete, typeof(Invoice), ct)` (or pass a loaded
-  instance / field name) to ask the same compiled permission set whether an operation is allowed before offering a command.
+  instance) to ask the same compiled permission set whether an operation is allowed before offering a command.
 
 ---
 

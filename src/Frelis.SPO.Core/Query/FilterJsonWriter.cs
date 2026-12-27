@@ -385,7 +385,7 @@ internal static class FilterJsonWriter
                 case byte[] bytes:
                     json.WriteBase64StringValue(bytes);
                     return;
-                case int or long when field is not null && Field(field) is { Type.IsEnum: true } enumField:
+                case int or uint or long when field is not null && Field(field) is { Type.IsEnum: true } enumField:
                     // The tree holds an enum as its underlying value, as C# compares it; the form names the member.
                     var member = Enum.GetName(enumField.Type, Enum.ToObject(enumField.Type, value))
                         ?? throw SpoQueryNotSupportedException.ForColumn(field, enumField.Type.Name);

@@ -119,8 +119,10 @@ internal sealed partial class SpoObjectSpace
     private Dictionary<Tracked, (Dictionary<int, (object? Stored, SpoWireValue Wire)> Before, Dictionary<int, (object? Stored, SpoWireValue Wire)> After)>? remoteDeleting;
 
     // The changed fields of a soft-deleted object before its deleting hook, or null when the server does not run the hook again.
-    private Dictionary<int, (object? Stored, SpoWireValue Wire)>? RemoteDeletingBefore(Tracked tracked) =>
-        tracked.Info.HasSoftDelete && !tracked.Purge && (tracked.Info.HooksFor(SpoHookSide.Server) & DeletingHooks) != 0 ? ChangedValues(tracked) : null;
+    // Empty when an earlier run of the hook made every change: a second try after a failed commit, or a run in a nested ObjectSpace.
+    private Dictionary<int, (object? Stored, SpoWireValue Wire)>? RemoteDeletingBefore(Tracked tracked, bool changedBefore) =>
+        tracked.Info.HasSoftDelete && !tracked.Purge && (tracked.Info.HooksFor(SpoHookSide.Server) & DeletingHooks) != 0
+            ? changedBefore ? ChangedValues(tracked) : [] : null;
 
     private void RemoteDeletingAfter(Tracked tracked, Dictionary<int, (object? Stored, SpoWireValue Wire)> before) =>
         (remoteDeleting ??= [])[tracked] = (before, ChangedValues(tracked));

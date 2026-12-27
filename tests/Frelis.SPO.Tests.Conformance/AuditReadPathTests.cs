@@ -1,5 +1,6 @@
 using System.Globalization;
 using Frelis.SPO.Abstractions.Audit;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Audit;
@@ -109,6 +110,82 @@ public abstract class AuditReadPathTests(ProviderFixture fixture) : ConformanceT
         }
 
         Assert.Equal(1L, Count($"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" LIKE 'raw-read: hash=%'"));
+    }
+
+    private const string ByKey = $"SELECT COUNT(*) FROM \"{AuditTables.ReadName}\" WHERE \"filter_text\" = 'get-by-key'";
+
+    private async Task<ISpoObjectSpaceFactory> ReadsFactoryAsync<TModule>() where TModule : Frelis.SPO.Abstractions.Modules.ISpoModule, new()
+    {
+        var provider = NewProvider();
+        var definition = new SpoModelBuilder().AddModule<TModule>().UseAudit(SpoAuditLevel.Reads, o => o.NoSeals()).Define();
+        var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString));
+        await factory.ActivateAsync();
+        return factory;
+    }
+
+    private static SpoObjectSpaceOptions Nurse() => new() { Context = SpoExecutionContext.Create(b => b.UserId = "nurse") };
+
+    [ConformanceFact]
+    public async Task GetObjectWritesTheEntryOfAReadByKeyWhenItReadsTheRowAgain()
+    {
+        using var factory = await ReadsFactoryAsync<AuditReadsModule>();
+        using var owner = factory.CreateObjectSpace(Nurse());
+        var patient = owner.CreateObject<AuditPatient>();
+        patient.Code = "P-1";
+        await owner.CommitChangesAsync();
+
+        // Tracked here and copied from the parent: no read of the database, no entry.
+        Assert.Same(patient, owner.GetObject(patient));
+        using (var child = owner.CreateNestedObjectSpace())
+            Assert.NotNull(child.GetObject(patient));
+        Assert.Equal(0L, Count(ByKey));
+
+        using (var space = factory.CreateObjectSpace(Nurse()))
+        {
+            var mine = space.GetObject(patient);
+            Assert.Same(mine, space.GetObject(patient));
+        }
+        Assert.Equal(1L, Count(ByKey));
+        using (var space = factory.CreateObjectSpace(Nurse()))
+            Assert.NotNull(await space.GetObjectAsync(patient));
+        Assert.Equal(2L, Count(ByKey));
+
+        Db.Execute($"DROP TABLE \"{AuditTables.ReadName}\"");
+        using (var space = factory.CreateObjectSpace(Nurse()))
+            Assert.ThrowsAny<Exception>(() => space.GetObject(patient));
+        using (var space = factory.CreateObjectSpace(Nurse()))
+            await Assert.ThrowsAnyAsync<Exception>(() => space.GetObjectAsync(patient));
+    }
+
+    [ConformanceFact]
+    public async Task ViewRowsReadByKeysWriteOneEntryWithTheirCount()
+    {
+        using var factory = await ReadsFactoryAsync<ViewQueryModule>();
+        using (var seed = factory.CreateObjectSpace(Nurse()))
+        {
+            foreach (var id in new[] { 1, 2 })
+                seed.CreateObject<VqInvoice>(id).Number = "INV-" + id;
+            await seed.CommitChangesAsync();
+        }
+        SpoKeyValue[] keys = [new(1), new(2), new(1), new(999)];
+
+        using (var space = factory.CreateObjectSpace(Nurse()))
+        {
+            Assert.Empty(space.GetObjectsByKey<VqInvoiceView>([new SpoKeyValue(999)]));
+            Assert.Empty(space.GetObjectsByKey<VqInvoiceView>([]));
+            Assert.Equal(0L, Count(ByKey));
+            Assert.Equal(3, space.GetObjectsByKey<VqInvoiceView>(keys).Count);
+            Assert.Equal(1L, Count(ByKey));
+            Assert.Equal(3, (await space.GetObjectsByKeyAsync<VqInvoiceView>(keys)).Count);
+            Assert.Equal(2L, Count(ByKey));
+        }
+        Assert.Equal(2L, Count(ByKey + " AND \"row_count\" = 2"));
+
+        Db.Execute($"DROP TABLE \"{AuditTables.ReadName}\"");
+        using (var space = factory.CreateObjectSpace(Nurse()))
+            Assert.ThrowsAny<Exception>(() => space.GetObjectsByKey<VqInvoiceView>(keys));
+        using (var space = factory.CreateObjectSpace(Nurse()))
+            await Assert.ThrowsAnyAsync<Exception>(() => space.GetObjectsByKeyAsync<VqInvoiceView>(keys));
     }
 
     [ConformanceFact]

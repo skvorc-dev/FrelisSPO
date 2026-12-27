@@ -408,6 +408,10 @@
     <value>Das Objekt '{0}' kann nicht endgültig gelöscht werden: Objekte dieser Klassen verweisen noch darauf: {1} (SPO1110). Nichts wurde gespeichert. Löschen Sie sie im selben Commit oder lassen Sie ihre Referenzen auf etwas anderes zeigen; die Ausnahme nennt bis zu fünf Schlüssel je Klasse.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
+  <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
+    <value>Das Objekt '{0}' wurde gelöscht, bevor es je gespeichert wurde, und wird daher nie gespeichert, aber Objekte dieser Klassen verweisen noch darauf: {1} (SPO1110). Nichts wurde gespeichert. Lassen Sie ihre Referenzen auf etwas anderes zeigen oder löschen Sie sie vor dem Commit; die Ausnahme nennt bis zu fünf Schlüssel je Klasse.</value>
+    <comment>Error codes: SPO1110</comment>
+  </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">
     <value>Die Entität '{0}' deklariert einen Index auf Feld {1}, das in diesem Modell keine Spalte hat (eine Soft-Delete- oder Versionseigenschaft bei ausgeschalteter Funktion oder ein Feld, das die Entität nicht hat). Entfernen Sie es aus dem Index.</value>
     <comment>Error codes: SPO1118</comment>

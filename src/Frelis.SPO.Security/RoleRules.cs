@@ -26,7 +26,8 @@ internal static class RoleRules
 
     internal static void CheckRoleDelete(SpoDeletingContext delete, SpoRole role)
     {
-        if (role.IsCodeDefined && !SeedMarker.IsSeeding(delete.Space))
+        var stored = !delete.Space.IsNewObject(role) && delete.Space.GetOriginalValue(role, nameof(SpoRole.IsCodeDefined)) is true;
+        if ((role.IsCodeDefined || stored) && !SeedMarker.IsSeeding(delete.Space))
             delete.Reject(SpoSecurityException.CodeRoleLocked, SecurityMessages.CodeRoleLocked);
     }
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
@@ -22,6 +23,9 @@ internal sealed partial class SpoObjectSpace
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
         public bool ForgotNew;
+        public HashSet<Tracked>? DroppedForMark;
+        public RowScope? RowElevatedScope;
+        public HashSet<(SPOLiteObject Referrer, AssociationMetadata Association)>? HiddenByMark;
     }
 
     private RareState? rare;
@@ -135,6 +139,30 @@ internal sealed partial class SpoObjectSpace
             if (value is not null || rare is not null)
                 (rare ??= new()).CommitMarker = value;
         }
+    }
+
+    // The marked objects whose rows the reads of the running reference load brought and left out (LoadReferenceTargetsAsync).
+    private HashSet<Tracked>? droppedForMark
+    {
+        get => rare?.DroppedForMark;
+        set
+        {
+            if (value is not null || rare is not null)
+                (rare ??= new()).DroppedForMark = value;
+        }
+    }
+
+    // The references that read nothing only because their target was marked for delete: clearing the mark gives them the target.
+    // One that a filter or a rule hides is not among them, as its target's row never came back.
+    private HashSet<(SPOLiteObject Referrer, AssociationMetadata Association)>? hiddenByMark => rare?.HiddenByMark;
+
+    private void NoteHiddenByMark(SPOLiteObject referrer, AssociationMetadata association) => ((rare ??= new()).HiddenByMark ??= []).Add((referrer, association));
+
+    // Nothing is marked any more: a long-lived ObjectSpace does not keep the objects of marks that are done.
+    private void ForgetHiddenByMark()
+    {
+        if (rare is { } state)
+            (state.DroppedForMark, state.HiddenByMark) = (null, null);
     }
 
     // Whether a new object has left this ObjectSpace: only then a reference can hold an object that no commit will ever store.

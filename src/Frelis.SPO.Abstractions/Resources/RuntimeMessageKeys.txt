@@ -372,6 +372,7 @@ CoreMessages.ObjectSpaceRawSqlInvalid|{0}|SPO1179
 CoreMessages.ObjectSpaceRawSqlRefused|{0}|SPO1180
 CoreMessages.ObjectSpaceRawSqlResult|{0}|SPO1181
 CoreMessages.ObjectSpaceReferenceTypeMismatch|{0}{1}{2}{3}|SPO1191
+CoreMessages.ObjectSpaceReferencedNewObject|{0}{1}|SPO1110
 CoreMessages.ObjectSpaceReferencedObject|{0}{1}|SPO1110
 CoreMessages.ObjectSpaceReloadNewObject|{0}|
 CoreMessages.ObjectSpaceReloadRowGone|{0}|

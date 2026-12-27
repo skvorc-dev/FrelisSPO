@@ -196,6 +196,9 @@ public abstract class ProviderDatabase : IDisposable
     /// </summary>
     public virtual void ExecuteWithoutForeignKeys(string table, string sql) => throw new NotSupportedException();
 
+    /// <summary>The columns of each foreign key of a table as the catalog reports them, one comma-separated entry per key.</summary>
+    public virtual IReadOnlyList<string> ForeignKeyDescriptions(string table) => throw new NotSupportedException();
+
     /// <summary>The key columns and the condition text of an index, as the catalog reports them, or null when the table has no index of that name.</summary>
     public virtual IndexShape? IndexDescription(string table, string name) => throw new NotSupportedException();
 

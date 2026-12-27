@@ -112,6 +112,29 @@ public abstract class CollectionConditionTests(ProviderFixture fixture) : Confor
     }
 
     [ConformanceFact]
+    public void AnEmptyListOverChildrenMatchesNoChildAlsoAfterSaving()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var orders = space.Query<CqOrder>();
+        int[] none = [];
+
+        (SpoFilter Filter, int[] Ids)[] cases =
+        [
+            (SpoFilter.FromLambda<CqOrder>(o => o.Lines.Any(l => none.Contains(l.Amount))), []),
+            (SpoFilter.FromLambda<CqOrder>(o => o.Lines.Any(l => !none.Contains(l.Amount))), [1, 2]),
+            (SpoFilter.FromLambda<CqOrder>(o => o.Lines.All(l => none.Contains(l.Amount))), [3, 4]),
+            (SpoFilter.FromLambda<CqOrder>(o => !o.Lines.Any(l => none.Contains(l.Amount))), [1, 2, 3, 4]),
+        ];
+        foreach (var (filter, ids) in cases)
+        {
+            Assert.Equal(ids, Ids(orders.Where(filter)));
+            Assert.Equal(ids, Ids(orders.Where(SpoFilter.FromJson<CqOrder>(filter.ToJson()))));
+        }
+    }
+
+    [ConformanceFact]
     public void ChildAggregateComparisonsUseVisibleRowsAndRoundTripThroughJson()
     {
         var model = Model();

@@ -48,6 +48,11 @@ internal sealed class FilesModule : ISpoModule
     public static (EntityId File, EntityId Content)[] ContentClasses =>
         [(SpoFile.SpoMetadata.Id, SpoFileContent.SpoMetadata.Id), (SpoImage.SpoMetadata.Id, SpoImageContent.SpoMetadata.Id)];
 
+    /// <summary>Whether the rows of the class are written and read by the ORM itself: content in the database and uploads that are not saved yet.</summary>
+    public static bool IsInternal(EntityId entity) =>
+        entity == SpoFileContent.SpoMetadata.Id || entity == SpoImageContent.SpoMetadata.Id
+        || entity == SpoFileUpload.SpoMetadata.Id || entity == SpoFileUploadPiece.SpoMetadata.Id;
+
     // A piece is found by its file and its place, and there is one of each.
     private static EntityMetadata Pieces(EntityMetadata content, bool companyOwned = false) =>
         content.Configured(content.BaseObject, [.. content.Indexes, new IndexMetadata([ContentFileNumber, ContentSeqNumber], isUnique: true)], typeColumn: false, companyOwned);

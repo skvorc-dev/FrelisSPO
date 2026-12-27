@@ -739,7 +739,7 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             DatabaseSchema = databaseSchema,
             LegacyTypeExpression = legacyTypeAttribute is null || isBaseClass || isNonPersistent ? null : LegacyTypeExpression(legacyTypeAttribute),
             DatabaseKey = generatedKey && !isBaseClass && !isNonPersistent,
-            SecurityRelevant = symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == SecurityRelevantAttribute),
+            SecurityRelevant = IsSecurityRelevantHierarchy(symbol),
             IsDataSubject = !isBaseClass && IsDataSubject(symbol),
             AuditLevel = !isBaseClass ? AuditLevelOf(symbol) : null,
             DefaultProperty = defaultProperty,

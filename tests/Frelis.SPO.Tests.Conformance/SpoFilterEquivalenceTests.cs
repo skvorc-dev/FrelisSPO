@@ -67,6 +67,8 @@ public sealed class SpoFilterEquivalenceModule : ISpoModule
 /// <remarks>The suite runs the rendered predicate as the restriction of a query root.</remarks>
 public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
+    private readonly bool remote = fixture.IsRemote;
+
     private static readonly Guid BranchA = new("0199d000-0000-7000-8000-0000000000a1");
     private static readonly Guid BranchB = new("0199d000-0000-7000-8000-0000000000b2");
     private static readonly Guid BranchC = new("0199d000-0000-7000-8000-0000000000c3");
@@ -505,10 +507,11 @@ public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : Confo
         List<EqState?> onlyNull = [null];
         DateOnly?[] noDays = [];
         bool?[] noFlags = [];
+        int[] noNumbers = [];
         Expression<Func<EqRow, bool>>[] lambdas =
         [
             x => onlyNull.Contains(x.MaybeState), x => !onlyNull.Contains(x.MaybeState), x => noDays.Contains(x.OnDay), x => !noDays.Contains(x.OnDay),
-            x => noFlags.Contains(x.MaybeFlag),
+            x => noFlags.Contains(x.MaybeFlag), x => noNumbers.Contains(x.Small), x => !noNumbers.Contains(x.Small),
         ];
         foreach (var lambda in lambdas)
         {
@@ -517,7 +520,80 @@ public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : Confo
             var filter = SpoFilter.FromLambda(lambda);
             Assert.Equal(expected, space.Query<EqRow>().Where(filter).ToList().Select(r => r.Tag).Order());
             Assert.Equal(expected, Runner.Memory(filter, info, loaded, null));
+            // The saved form reads back as the same filter and selects the same rows.
+            var saved = SpoFilter.FromJson<EqRow>(filter.ToJson());
+            Assert.Equal(filter, saved);
+            Assert.Equal(expected, space.Query<EqRow>().Where(saved).ToList().Select(r => r.Tag).Order());
         }
+    }
+
+    // A database that cannot hold NaN refuses it in a list as in a single comparison; no database compares it as C# does, so
+    // the in-memory predicate refuses it too, and it has no JSON form.
+    [ConformanceFact]
+    public void ANaNInAListIsRefusedAsInASingleComparison()
+    {
+        var model = Model();
+        Seed(model, 14, Fill);
+        using var space = Open(model);
+        var loaded = space.Query<EqRow>().ToList();
+        var info = model.FindEntity(typeof(EqRow))!; // Safe: the module registers EqRow.
+        var nan = double.NaN;
+        double?[] list = [nan, 2.5];
+        Expression<Func<EqRow, bool>>[] lambdas = [x => x.Ratio == nan, x => x.Ratio > nan, x => list.Contains(x.Ratio), x => !list.Contains(x.Ratio)];
+        (SpoFilter Filter, Expression<Func<EqRow, bool>> Lambda)[] filters =
+        [
+            .. lambdas.Select(lambda => (SpoFilter.FromLambda(lambda), lambda)),
+            (SpoFilter.Parse<EqRow>("Ratio in (?, 2.5)", [nan]), lambdas[2]),
+        ];
+        foreach (var (filter, lambda) in filters)
+        {
+            Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => Runner.Memory(filter, info, loaded, null)).Code);
+            Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => filter.ToJson()).Code);
+            int[] Read(Func<IQueryable<EqRow>, IQueryable<EqRow>> where) => [.. where(space.Query<EqRow>()).ToList().Select(x => x.Tag).Order()];
+            if (model.Provider.Name == "PostgreSQL" && !remote)
+                Assert.Equal(Read(q => q.Where(lambda)), Read(q => q.Where(filter))); // the database holds NaN: the saved filter runs as the query does
+            else
+                Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => space.Query<EqRow>().Where(filter).ToList()).Code);
+        }
+    }
+
+    // The same for a NaN that is not written in the filter: it comes from the context or out of a calculation.
+    [ConformanceFact]
+    public void ANaNFromTheContextOrACalculationIsRefusedInMemoryAsALiteralIs()
+    {
+        var model = Model();
+        Seed(model, 14, Fill);
+        using var space = Open(model);
+        var loaded = space.Query<EqRow>().ToList();
+        var info = model.FindEntity(typeof(EqRow))!; // Safe: the module registers EqRow.
+        var context = SpoExecutionContext.Create(b => b.SetItem("nan", double.NaN));
+        var nan = double.NaN;
+        var infinity = double.PositiveInfinity;
+        SpoFilter[] fromContext =
+        [
+            SpoFilter.FromLambda<EqRow>(x => x.Ratio == SpoFilterContext.Item<double>("nan")),
+            SpoFilter.FromLambda<EqRow>(x => x.Ratio != SpoFilterContext.Item<double>("nan")),
+            SpoFilter.FromLambda<EqRow>(x => x.Ratio < SpoFilterContext.Item<double>("nan")),
+        ];
+        SpoFilter[] computed =
+        [
+            SpoFilter.FromLambda<EqRow>(x => x.Ratio + nan > 0),
+            SpoFilter.FromLambda<EqRow>(x => x.Ratio * infinity > 0), // zero times infinity
+        ];
+        foreach (var filter in fromContext.Concat(computed))
+            Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => Runner.Memory(filter, info, loaded, context)).Code);
+        // PostgreSQL holds NaN, so SQL can send it; a remote ObjectSpace takes no context value in a filter at all.
+        if (model.Provider.Name != "PostgreSQL" && !remote)
+        {
+            using var withContext = Db.OpenObjectSpace(model, context);
+            foreach (var filter in fromContext)
+                Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => withContext.Query<EqRow>().Where(filter).ToList()).Code);
+        }
+
+        // Nothing else changes: an ordinary context value and calculation answer as before.
+        var ordinary = SpoExecutionContext.Create(b => b.SetItem("nan", 1.5));
+        foreach (var filter in (SpoFilter[])[fromContext[0], SpoFilter.FromLambda<EqRow>(x => x.Ratio + 1 > 0)])
+            Assert.NotEmpty(Runner.Memory(filter, info, loaded, ordinary));
     }
 
     // An enum value outside the declared names works in a filter made in code, as in a query; it has no name, so no JSON or wire form.
@@ -530,11 +606,12 @@ public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : Confo
         List<EqState> states = [.. Enumerable.Range(2000, 900).Select(i => (EqState)i), EqState.One];
         List<EqState> camel = [.. states];
         EqState[] few = [(EqState)7, EqState.Minus];
-        Expression<Func<EqRow, bool>>[] lambdas =
+        (Expression<Func<EqRow, bool>> Lambda, bool ByName)[] lambdas =
         [
-            x => states.Contains(x.State), x => !states.Contains(x.State), x => camel.Contains(x.Camel), x => few.Contains(x.State), x => !few.Contains(x.State),
+            (x => states.Contains(x.State), false), (x => !states.Contains(x.State), false), (x => camel.Contains(x.Camel), true),
+            (x => few.Contains(x.State), false), (x => !few.Contains(x.State), false),
         ];
-        foreach (var lambda in lambdas)
+        foreach (var (lambda, byName) in lambdas)
         {
             var expected = created.Where(lambda.Compile()).Select(r => r.Tag).Order().ToArray();
             Assert.NotEmpty(expected);
@@ -542,6 +619,9 @@ public abstract class SpoFilterEquivalenceTests(ProviderFixture fixture) : Confo
             var filter = SpoFilter.FromLambda(lambda);
             var filtered = Outcome(() => space.Query<EqRow>().Where(filter).ToList());
             Assert.Equal(queried, filtered);
+            // Stored as a number, the value is just a number: the rows are those of the lambda. Only a name-stored column may refuse it.
+            if (!byName || !queried.StartsWith("Spo", StringComparison.Ordinal))
+                Assert.Equal(string.Join(",", expected), queried);
             Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => filter.ToJson()).Code);
         }
 

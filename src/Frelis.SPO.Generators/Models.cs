@@ -270,7 +270,7 @@ internal sealed record EntityModel(
     /// <summary>The schema of <c>[SpoEntity(Schema = …)]</c> (D-135), or null.</summary>
     public string? DatabaseSchema { get; init; }
 
-    /// <summary>Whether the class has <c>[SpoSecurityRelevant]</c> (card P1.F10.10).</summary>
+    /// <summary>Whether the class or a base class has <c>[SpoSecurityRelevant]</c> (card P1.F10.10).</summary>
     public bool SecurityRelevant { get; init; }
 
     /// <summary>Whether the objects of the class are data subjects (D-93).</summary>

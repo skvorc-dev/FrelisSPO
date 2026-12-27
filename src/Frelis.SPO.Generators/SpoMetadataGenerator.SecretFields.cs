@@ -8,7 +8,7 @@ public sealed partial class SpoMetadataGenerator
     private const string SecretFieldExemptionAttribute = "Frelis.SPO.Abstractions.Metadata.SpoSecretFieldExemptionAttribute";
     private static readonly string[] SecretFieldSuffixes = ["Hash", "Secret", "Token", "Stamp", "Key", "Salt", "Code"];
 
-    // The compile-time protection requirement applies to derived classes, independently of the entity's own change-sink metadata.
+    // A class derived from a security-relevant class holds its rows too: a commit that changes them tells the sinks, and its fields need the same protection.
     private static bool IsSecurityRelevantHierarchy(INamedTypeSymbol symbol)
     {
         for (var type = symbol; type is not null; type = type.BaseType)

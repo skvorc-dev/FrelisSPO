@@ -48,6 +48,8 @@
   href: value-types.md
 - name: Entity and migration tooling
   href: tooling.md
+- name: MCP server
+  href: mcp.md
 - name: Existing databases
   href: existing-databases.md
 - name: Migrations

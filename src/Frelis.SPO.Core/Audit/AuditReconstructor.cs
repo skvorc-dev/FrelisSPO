@@ -17,23 +17,37 @@ namespace Frelis.SPO.Core.Audit;
 /// </summary>
 internal static class AuditReconstructor
 {
-    internal sealed class PendingRevert(Guid transactionId)
+    internal sealed class PendingRevert(Guid transactionId, Dictionary<int, object?> values)
     {
         public Guid TransactionId { get; } = transactionId;
+
+        /// <summary>The values the revert set, by field number.</summary>
+        public Dictionary<int, object?> Values { get; } = values;
     }
 
     // Stored externally in a ConditionalWeakTable so SpoObjectSpace adds zero instance fields.
     private static readonly ConditionalWeakTable<SPOLiteObject, PendingRevert> PendingReverts = new();
 
-    internal static void MarkPendingRevert(SPOLiteObject entity, Guid transactionId) =>
-        PendingReverts.AddOrUpdate(entity, new PendingRevert(transactionId));
+    internal static void MarkPendingRevert(SPOLiteObject entity, Guid transactionId, Dictionary<int, object?> values) =>
+        PendingReverts.AddOrUpdate(entity, new PendingRevert(transactionId, values));
 
-    internal static bool TryConsumePendingRevert(SPOLiteObject entity, out Guid transactionId)
+    // A save is the revert only while it still writes a value the revert set. A reload, or a value set back by hand, leaves none.
+    internal static bool TryConsumePendingRevert(EntityInfo info, SPOLiteObject entity, out Guid transactionId)
     {
         if (PendingReverts.TryGetValue(entity, out var pending))
         {
-            transactionId = pending.TransactionId;
-            return true;
+            var slots = info.Slots(entity);
+            for (var column = 0; column < slots.Length; column++)
+            {
+                if (slots[column] >= 0 && entity.SpoIsChanged(slots[column])
+                    && info.PropertyAt(column) is var property && pending.Values.TryGetValue(property.Number, out var value)
+                    && Equals(property.GetValue!(entity), value))
+                {
+                    transactionId = pending.TransactionId;
+                    return true;
+                }
+            }
+            PendingReverts.Remove(entity);
         }
         transactionId = Guid.Empty;
         return false;
@@ -69,7 +83,7 @@ internal static class AuditReconstructor
 
         await RefuseHiddenCompanyHistoryAsync(async, model, connection, context, isSystem, tenantId, info, entityKeyText,
             targetUtc, includeBoundary: false, "GetStateAt", cancellationToken).ConfigureAwait(false);
-        await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, targetUtc, cancellationToken).ConfigureAwait(false);
+        await EnsureCompleteValueHistoryAsync(async, model, connection, info.Metadata, targetUtc, cancellationToken).ConfigureAwait(false);
 
         // Load all entries for this object ordered oldest -> newest so we can check Create time and walk backwards.
         SpoPredicate pred = new SpoAndPredicate(
@@ -289,7 +303,7 @@ internal static class AuditReconstructor
         if ((await RawWritesOfAsync(async, model, connection, context, isSystem, tenantId, info, target.OccurredAtUtc, target.Id, cancellationToken, space).ConfigureAwait(false)).Count > 0)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("a raw SQL write changed the table since, and recorded no values"));
 
-        await EnsureCompleteValueHistoryAsync(async, model, connection, tenantId, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
+        await EnsureCompleteValueHistoryAsync(async, model, connection, info.Metadata, target.OccurredAtUtc, cancellationToken).ConfigureAwait(false);
 
         if (target.Values.Count == 0)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditRevertRefused, CoreMessages.AuditRevertRefused("commit has no recorded field values"));
@@ -383,7 +397,7 @@ internal static class AuditReconstructor
         for (var i = 0; i < assignments.Count; i++)
             assignments[i].Property.SetValue!(obj, assignments[i].OldValue);
 
-        MarkPendingRevert(obj, transactionId);
+        MarkPendingRevert(obj, transactionId, assignments.ToDictionary(static a => a.Property.Number, a => a.Property.GetValue!(obj)));
     }
 
     // A bulk update (card P1.F22.3) loaded no row, so the entry cannot say what else it changed. Its value rows name the fields it set, and the
@@ -484,17 +498,14 @@ internal static class AuditReconstructor
         bool async,
         SpoModel model,
         ISpoConnection connection,
-        Guid tenantId,
         EntityMetadata metadata,
         DateTime atUtc,
         CancellationToken cancellationToken)
     {
         var auditTable = model.AuditTable!;
         SpoPredicate pred = new SpoAndPredicate(
-            new SpoComparisonPredicate(AuditTables.Kind, SpoComparisonOperator.Equal, (int)SpoAuditKind.LevelChanged),
+            AuditWriter.LevelEntries(model),
             new SpoComparisonPredicate(AuditTables.EntityId, SpoComparisonOperator.Equal, metadata.Id.Value));
-        if (model.TenantMode)
-            pred = new SpoAndPredicate(new SpoComparisonPredicate(AuditTables.TenantId, SpoComparisonOperator.Equal, tenantId), pred);
 
         var rows = async
             ? await connection.QueryAsync(new SpoQuery(auditTable, pred, [new SpoOrdering(AuditTables.OccurredAt, false)], null, null), cancellationToken).ConfigureAwait(false)

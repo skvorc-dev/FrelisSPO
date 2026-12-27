@@ -21,7 +21,8 @@ internal static class MigrationStatusBuilder
         }
         catch (SpoMigrationStateException ex)
         {
-            var state = ex.Kind switch
+            // A feature that is turned off keeps the kind Newer in the exception; the status says what is true for the database.
+            var state = ex.Code == SpoMigrationStateException.FeatureOffCode ? SpoMigrationState.FeatureOff : ex.Kind switch
             {
                 SpoMigrationStateKind.ChecksumMismatch => SpoMigrationState.ChecksumMismatch,
                 SpoMigrationStateKind.BelowOldestSupported => SpoMigrationState.BelowOldestSupported,
