@@ -153,6 +153,30 @@ public abstract class MigrationRunnerTests(ProviderFixture fixture) : Conformanc
     }
 
     [ConformanceFact]
+    public void MigrationsInOneUpgradeShareTheirAuditTransaction()
+    {
+        Go(AuditedModel(false));
+        var target = AuditedModel(true);
+        var column = target.Schema.Tables.Single(table => table.Name == "Dispatch").Columns.Single(column => column.Name == "CreatedBy");
+        var upgrade = AuditedModel(true,
+            Reg(1, CreateDispatch(target, c => c.Name != column.Name)),
+            Reg(2, migration => migration.AddColumn("Dispatch", new SpoMigrationColumn(column.Name, column.StorageType, column.IsNullable)
+            {
+                MaxLength = column.MaxLength,
+                Format = FormatOf(column),
+            })));
+
+        Db.ApplyMigrations(upgrade);
+
+        var rows = Db.Rows($"""
+            SELECT "id", "transaction_id" FROM "{AuditTables.AuditName}" WHERE "kind" = {(int)SpoAuditKind.Migration}
+            """);
+        Assert.Equal(2, rows.Count);
+        Assert.NotEqual(rows[0][0], rows[1][0]);
+        Assert.Equal(rows[0][1], rows[1][1]);
+    }
+
+    [ConformanceFact]
     public void AFailedUpgradeLeavesNoMigrationAuditEntry()
     {
         Go(AuditedModel(false));

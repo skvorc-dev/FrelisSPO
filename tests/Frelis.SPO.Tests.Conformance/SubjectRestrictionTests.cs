@@ -191,6 +191,36 @@ public sealed class SubjectRestrictionHierarchyModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [RestrSharedSubject.SpoMetadata, RestrLinkedFile.SpoMetadata];
 }
 
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51151"), SpoDataSubject]
+public sealed partial class AttachmentSubject : SPOBaseObject
+{
+    [SpoAssociation("AttachmentSubject-Correspondence"), SpoAggregated]
+    public partial SpoCollection<SubjectCorrespondence> Correspondence { get; }
+
+    [SpoAssociation("AttachmentSubject-Receipt"), SpoAggregated]
+    public partial SpoCollection<SubjectReceipt> Receipts { get; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51152"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectCorrespondence : SpoFile
+{
+    [SpoField(1000), SpoAssociation("AttachmentSubject-Correspondence")]
+    public partial AttachmentSubject? Recipient { get; set; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51153"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectReceipt : SpoFile
+{
+    [SpoField(1000), SpoAssociation("AttachmentSubject-Receipt")]
+    public partial AttachmentSubject? Buyer { get; set; }
+}
+
+public sealed class SubjectAttachmentModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+        [AttachmentSubject.SpoMetadata, SubjectCorrespondence.SpoMetadata, SubjectReceipt.SpoMetadata];
+}
+
 public sealed class SubjectRestrictionFilesModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -783,6 +813,27 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
             space.ExecuteInTransaction(_ => { Assert.Throws<SpoSubjectRestrictedException>(() => Write()); });
         }
         Assert.Equal(before + 1, starts);
+    }
+
+    [ConformanceFact]
+    public void SubjectMembershipKeepsEachAttachmentClassAndItsReference()
+    {
+        var model = new SpoModelBuilder().AddModule<SubjectAttachmentModule>()
+            .UseFileStorage<RestrFileStores>(files => files.AddDatabase(RestrFileStores.Database).Default(RestrFileStores.Database))
+            .Build(NewProvider());
+
+        var membership = model.SubjectPaths.MembershipOf(AttachmentSubject.SpoMetadata.Id);
+        Assert.Collection(membership,
+            correspondence =>
+            {
+                Assert.Equal(SubjectCorrespondence.SpoMetadata.Id, correspondence.Holder.Metadata.Id);
+                Assert.Equal("AttachmentSubject-Correspondence", Assert.Single(correspondence.Hops).Association.AssociationName);
+            },
+            receipt =>
+            {
+                Assert.Equal(SubjectReceipt.SpoMetadata.Id, receipt.Holder.Metadata.Id);
+                Assert.Equal("AttachmentSubject-Receipt", Assert.Single(receipt.Hops).Association.AssociationName);
+            });
     }
 
     private enum RestrFileStores { Database }

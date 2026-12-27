@@ -19,6 +19,10 @@ public sealed class RlHooks
 
     /// <summary>The hook that throws, or null.</summary>
     public string? Fault { get; set; }
+
+    public string? FaultItem { get; set; }
+
+    public bool Fails(string hook, string item) => Fault == hook && (FaultItem is null || FaultItem == item);
 }
 
 public static class RlScript
@@ -38,11 +42,16 @@ public partial class RlItem : SPOBaseObject
     protected override void OnLoading()
     {
         RlScript.Now.Trace.Add($"loading {Name}");
-        if (RlScript.Now.Fault == nameof(OnLoading))
+        if (RlScript.Now.Fails(nameof(OnLoading), Name))
             throw new InvalidOperationException("fault in OnLoading");
     }
 
-    protected override void OnLoaded() => RlScript.Now.Trace.Add($"loaded {Name} v{Version}");
+    protected override void OnLoaded()
+    {
+        RlScript.Now.Trace.Add($"loaded {Name} v{Version}");
+        if (RlScript.Now.Fails(nameof(OnLoaded), Name))
+            throw new InvalidOperationException("fault in OnLoaded");
+    }
 
     protected override void OnSaving(SpoSavingContext save) => RlScript.Now.Saving?.Invoke(save);
 }
@@ -53,9 +62,16 @@ public partial class RlTag : SPOLiteObject<int>
     [SpoField(1)] public string Label { get => field; set => SetPropertyValue(nameof(Label), ref field, value); } = "";
 }
 
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51154")]
+public partial class RlLink : SPOLiteObject<int>
+{
+    [SpoField(1), SpoAssociation("RlLink-Item")]
+    public partial RlItem? Item { get; set; }
+}
+
 public sealed class ReloadModule : ISpoModule
 {
-    public IEnumerable<EntityMetadata> Entities => [RlItem.SpoMetadata, RlTag.SpoMetadata];
+    public IEnumerable<EntityMetadata> Entities => [RlItem.SpoMetadata, RlTag.SpoMetadata, RlLink.SpoMetadata];
 }
 
 /// <summary><c>ReloadObject</c> (read first) and the space-wide <c>Refresh</c> (card P1.F5.5, D-80, D-106, D-110).</summary>
@@ -302,6 +318,55 @@ public abstract class ReloadTests(ProviderFixture fixture) : ConformanceTests(fi
         Script.Fault = null;
         space.ReloadObject(a);
         Assert.Equal(("db", 5), (a.Name, a.Rank));
+    }
+
+    [ConformanceFact]
+    public void RefreshNotifiesObjectsAppliedBeforeALaterLoadingHookThrows()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var first = space.GetObjectByKey<RlItem>(K(1))!;
+        var second = space.GetObjectByKey<RlItem>(K(2))!;
+        var notes = new List<string?>();
+        first.PropertyChanged += (_, e) => notes.Add(e.PropertyName);
+        ChangeItem(1, "changed", 5, 7);
+        Script.Fault = "OnLoading";
+        Script.FaultItem = second.Name;
+
+        var failure = Assert.Throws<InvalidOperationException>(space.Refresh);
+
+        Assert.Equal("fault in OnLoading", failure.Message);
+        Assert.Equal(("changed", 5), (first.Name, first.Rank));
+        Assert.Contains(string.Empty, notes);
+        Assert.Equal(("b", 2), (second.Name, second.Rank));
+    }
+
+    [ConformanceFact]
+    public void ReloadNotifiesReferencesRepairedBeforeALoadedHookThrows()
+    {
+        var model = Model();
+        Seed(model);
+        using (var seed = Open(model))
+        {
+            seed.CreateObject<RlLink>(1).Item = seed.GetObjectByKey<RlItem>(K(1));
+            seed.CommitChanges();
+        }
+
+        using var space = Open(model);
+        var item = space.GetObjectByKey<RlItem>(K(1))!;
+        space.Delete(item);
+        var link = space.GetObjectByKey<RlLink>(1)!;
+        Assert.Null(link.Item);
+        var notes = new List<string?>();
+        link.PropertyChanged += (_, e) => notes.Add(e.PropertyName);
+        Script.Fault = "OnLoaded";
+
+        var failure = Assert.Throws<InvalidOperationException>(() => space.ReloadObject(item));
+
+        Assert.Equal("fault in OnLoaded", failure.Message);
+        Assert.Same(item, link.Item);
+        Assert.Contains(nameof(RlLink.Item), notes);
     }
 
     // ---- Refresh ----

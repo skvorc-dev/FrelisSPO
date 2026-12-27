@@ -100,6 +100,65 @@ public abstract class SequentialAdminTests(ProviderFixture fixture) : Conformanc
         Assert.Equal(12L, NextNumber());
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APublicNumberProviderAdministersAndAuditsInTheSameTransaction(bool useAsync)
+    {
+        var provider = CommitFaultProvider.Wrap(NewProvider());
+        provider.ForwardsRowLocks = false;
+        var definition = new SpoModelBuilder().AddModule<SequentialModule>()
+            .UseAudit(SpoAuditLevel.Changes, audit => audit.NoSeals()).Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options => options.AllowSystemObjectSpace = true));
+        using var space = factory.CreateSystemObjectSpace("administer number series");
+        var series = SaInvoice.NumberSeries("DEV1", 2026);
+
+        if (useAsync)
+            await space.SetNextNumberAsync(series, 1);
+        else
+            space.SetNextNumber(series, 1);
+
+        Assert.Equal(1, NextNumber());
+        var start = Assert.Single(await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        Assert.Contains("new_next=1", start.Reason, StringComparison.Ordinal);
+
+        using (space.AcceptSuppliedNumbers())
+        {
+            Invoice(space, number: 9);
+            await space.CommitChangesAsync();
+        }
+
+        Assert.Equal(10, NextNumber());
+        var imported = Assert.Single(await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync(),
+            entry => entry.Id != start.Id);
+        Assert.Contains("old_next=1", imported.Reason, StringComparison.Ordinal);
+        Assert.Contains("new_next=10", imported.Reason, StringComparison.Ordinal);
+
+        Assert.Throws<InvalidOperationException>(() => space.ExecuteInTransaction(_ =>
+        {
+            space.SetNextNumber(series, 100);
+            throw new InvalidOperationException("discard transaction");
+        }));
+        Assert.Equal(10, NextNumber());
+        Assert.Equal(2, (await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync()).Count);
+    }
+
+    [ConformanceFact]
+    public void ASeriesAlreadyAtTheLargestStoredNumberRefusesAnExactSet()
+    {
+        using var factory = AuditedFactory();
+        using var space = factory.CreateSystemObjectSpace("administer number series");
+        Invoice(space);
+        space.CommitChanges();
+        Db.Execute($"UPDATE \"SaInvoice\" SET \"Number\" = {long.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        Db.Execute("""DELETE FROM "spo_sequence" WHERE "field_no" = 4""");
+
+        Assert.Equal(SpoObjectSpaceException.SequentialSeriesPast, Code(() => space.SetNextNumber(SaInvoice.NumberSeries("DEV1", 2026), 1)));
+        Assert.Empty(space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToList());
+        Assert.Equal(0L, Scalar("""SELECT COUNT(*) FROM "spo_sequence" WHERE "field_no" = 4"""));
+    }
+
     [ConformanceFact]
     public void ADiscardedNumberChangeDoesNotLeaveAnAuditEntry()
     {

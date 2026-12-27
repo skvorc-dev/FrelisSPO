@@ -695,6 +695,34 @@ public abstract class CommitRetryTests : ConformanceTests
     }
 
     [ConformanceFact]
+    public void UncertainBulkCommitKeepsTheBorrowedConnectionOfAChildOfALinkedSpace()
+    {
+        var native = Db.CreateProvider();
+        Action onBegin = static () => { };
+        var provider = native is IMicrosecondTimestamps
+            ? new MicrosecondWriteFaultProvider(native, onBegin)
+            : new WriteFaultProvider(native, onBegin);
+        var definition = new SpoModelBuilder().AddModule<CommitRetryModule>().Define();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString));
+        using (var seed = factory.CreateObjectSpace())
+        {
+            seed.CreateObject<CrNote>().Name = "initial";
+            seed.CommitChanges();
+        }
+
+        provider.BeforeCommit = () => throw LostConnection();
+        using var space = factory.CreateObjectSpace();
+        using var linked = space.CreateNonPersistentObjectSpace();
+        using var child = linked.CreateNestedObjectSpace();
+        Assert.Equal(1, child.Query<CrNote>().Count());
+
+        Assert.Throws<SpoCommitUncertainException>(() => space.Query<CrNote>().ExecuteUpdate(set => set.Set(note => note.Name, "changed")));
+        var refused = Assert.Throws<SpoObjectSpaceException>(() => space.Query<CrNote>().Count());
+        Assert.Equal(SpoObjectSpaceException.Discarded, refused.Code);
+    }
+
+    [ConformanceFact]
     public void StandaloneCommitRefusedBeforeSendingKeepsItsError()
     {
         var inner = Db.CreateProvider();

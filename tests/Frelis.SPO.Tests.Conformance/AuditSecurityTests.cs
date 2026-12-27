@@ -150,6 +150,124 @@ public abstract class AuditSecurityTests(ProviderFixture fixture) : ConformanceT
             """));
     }
 
+    private sealed class AllowAuditReads : ISpoAuditAccess
+    {
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(permission == SpoAuditPermission.Read);
+    }
+
+    [ConformanceFact]
+    public async Task ACompanyDenialWithoutRowScopeIsVisibleToSystemAuditOnly()
+    {
+        var definition = new SpoModelBuilder().AddModule<CompanyReadAuditModule>().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Security, o => o.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseAuditAccess(new AllowAuditReads());
+            }));
+        var model = definition.Bind(provider);
+        await factory.ActivateAsync();
+        var company = Guid.CreateVersion7();
+        var context = SpoExecutionContext.Create(b =>
+        {
+            b.UserId = "editor";
+            b.CurrentCompanyId = company;
+        });
+        var metadata = CompanyReadRecord.SpoMetadata;
+        using (var connection = Db.OpenConnection(provider))
+        {
+            var unknown = new AuditWriter.SecurityEvent(SpoAuditKind.Denied, metadata.Id.Value, metadata.ClrName,
+                null, null, "policy.scope-unknown", null);
+            var known = unknown with { CompanyId = company, ReasonCode = "policy.scope-known" };
+            await AuditWriter.WriteSecurityEventAsync(true, model, connection, context, null, unknown);
+            await AuditWriter.WriteSecurityEventAsync(true, model, connection, context, null, known);
+        }
+
+        using var system = factory.CreateSystemObjectSpace("administrative audit");
+        Assert.Equal(2, (await system.Audit.Query().ByKind(SpoAuditKind.Denied).ToListAsync()).Count);
+        using var scoped = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
+        var visible = Assert.Single(await scoped.Audit.Query().ByKind(SpoAuditKind.Denied).ToListAsync());
+        Assert.Equal(company, visible.CompanyId);
+    }
+
+    private sealed class DenyCompanyRecordCode : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == CompanyReadRecord.SpoMetadata.Id && field.ClrName == nameof(CompanyReadRecord.Code) && operation != SpoOperation.Read
+                ? SpoFieldGrant.Denied
+                : SpoFieldGrant.Granted;
+    }
+
+    [ConformanceFact]
+    public async Task ARefusedNewRowRecordsItsDefaultCompany()
+    {
+        var definition = new SpoModelBuilder().AddModule<CompanyReadAuditModule>().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Security, o => o.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o =>
+            {
+                o.AllowSystemObjectSpace = true;
+                o.UseFieldAccess(new DenyCompanyRecordCode());
+            }));
+        var company = Guid.CreateVersion7();
+        var context = SpoExecutionContext.Create(b =>
+        {
+            b.UserId = "editor";
+            b.CurrentCompanyId = company;
+        });
+
+        using (var edit = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context }))
+        {
+            edit.CreateObject<CompanyReadRecord>().Code = "draft";
+            var refused = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => edit.CommitChangesAsync());
+            Assert.Equal(SpoAccessDeniedException.FieldNotGranted, refused.ReasonCode);
+        }
+
+        using var system = factory.CreateSystemObjectSpace("administrative audit");
+        var entry = Assert.Single(await system.Audit.Query().ByKind(SpoAuditKind.Denied).ToListAsync());
+        Assert.Equal(company, entry.CompanyId);
+    }
+
+    private sealed class NumberAuditFieldAccess : ISpoFieldAccess
+    {
+        public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>
+            type.Id == VtCustomer.SpoMetadata.Id && field.ClrName.StartsWith("ShipTo.", StringComparison.Ordinal)
+                && operation == SpoOperation.Read && context.UserId == "limited"
+                ? SpoFieldGrant.Denied
+                : SpoFieldGrant.Granted;
+    }
+
+    [ConformanceTheory]
+    [InlineData("reader", "number series advanced")]
+    [InlineData("limited", "[denied]")]
+    public async Task NumberAuditReasonsUseTheGrantsOfComplexMembers(string user, string expectedReason)
+    {
+        var definition = new SpoModelBuilder().AddModule<ValueTypeModule>()
+            .UseAudit(SpoAuditLevel.Changes, o => o.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(d => d.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o =>
+            {
+                o.UseAuditAccess(new AllowAuditReads());
+                o.UseFieldAccess(new NumberAuditFieldAccess());
+            }));
+        var context = SpoExecutionContext.Create(b => b.UserId = user);
+        var model = definition.Bind(provider);
+        await factory.ActivateAsync();
+        var metadata = VtCustomer.SpoMetadata;
+        using (var connection = Db.OpenConnection(provider))
+            await AuditWriter.WriteAdminEntryAsync(true, model, connection, null, context, null, SpoAuditKind.NumberAdministration,
+                metadata.Id.Value, metadata.ClrName, null, "number series advanced", default);
+
+        using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context });
+        var entry = Assert.Single(await space.Audit.Query().ByKind(SpoAuditKind.NumberAdministration).ToListAsync());
+        Assert.Equal(expectedReason, entry.Reason);
+    }
+
     [ConformanceFact]
     public async Task DeniedSaveByGateAndFieldAccessWritesEntryOutsideRollbackAndInsideTransactionBlocks()
     {

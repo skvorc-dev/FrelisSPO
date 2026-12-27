@@ -33,6 +33,9 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     /// <summary>Whether the connection keeps what update scripts need, so a test can fail a write of a script (card CR-29).</summary>
     public bool ForwardsUpdates { get; set; }
 
+    /// <summary>Whether the test connection has the library's internal row-lock seam in addition to the public provider contract.</summary>
+    public bool ForwardsRowLocks { get; set; } = true;
+
     /// <summary>
     /// Whether the callbacks also see the statements on the middle tier's request log (spo_requests); false leaves them out (card P1.F26.24b).
     /// </summary>
@@ -70,16 +73,18 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     // With onRows the connection also has typed row access, so a test sees the batches of the object space and can make one fail (card P1.F6.10).
     private ISpoConnection Wrap(ISpoConnection opened)
     {
+        if (!ForwardsRowLocks)
+            return new Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock);
         if (ForwardsUpdates && opened is IUpdateTableConnection tables && opened is IMigrationStateConnection state)
             return new UpdateConnection(opened, tables, state, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog };
         if (onRows is not null && opened is ISpoRowConnection)
             return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
         if (opened is IRawReadConnection raw)
             return new RawReadConnection(opened, raw, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
-        return new Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
+        return new LockedConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
     }
 
-    private class Connection(ISpoConnection inner, Action? beforeCommit, Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock) : ISpoConnection, Frelis.SPO.Core.Data.IRowLockConnection
+    private class Connection(ISpoConnection inner, Action? beforeCommit, Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock) : ISpoConnection
     {
         protected static ISpoTransaction Unwrap(ISpoTransaction transaction) => ((Transaction)transaction).Inner;
 
@@ -326,9 +331,13 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     }
 
     // Preserve raw-read capability when the wrapped provider has it, so fault injection can also cover the audit write after a raw read.
+    private sealed class LockedConnection(ISpoConnection opened, Action? beforeCommit, Action? afterCommit,
+        Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock)
+        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IRowLockConnection;
+
     private sealed class RawReadConnection(ISpoConnection opened, IRawReadConnection raw, Action? beforeCommit, Action? afterCommit,
         Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock)
-        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IRawReadConnection
+        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IRawReadConnection, IRowLockConnection
     {
         public bool EnforcesReadOnly => raw.EnforcesReadOnly;
         public Task<IReadOnlyList<object?[]>> QueryRawAsync(bool async, IReadOnlyList<RawPart> parts,
@@ -339,7 +348,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     // Typed row access over the wrapped connection. Writes are reported as "insert", "update" or "delete" with the number of rows of the statement, and a
     // callback may throw to make that statement fail. A provider without batched updates and deletes is given them here, as single-row statements with
     // a row count each, so the object space's batch logic runs against any database.
-    private sealed class RowConnection : Connection, Frelis.SPO.Core.Data.ISpoRowConnection, Frelis.SPO.Core.Sql.ISqlDialectProvider
+    private sealed class RowConnection : Connection, Frelis.SPO.Core.Data.ISpoRowConnection, Frelis.SPO.Core.Sql.ISqlDialectProvider, IRowLockConnection
     {
         private readonly ISpoConnection wrapped;
         private readonly Action<string, int> onRows;
@@ -430,7 +439,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     private sealed class UpdateConnection(ISpoConnection opened, IUpdateTableConnection tables, IMigrationStateConnection state, Action? beforeCommit,
         Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint,
         Action<SpoKeyValue>? onLock)
-        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IUpdateTableConnection, IMigrationStateConnection
+        : Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock), IUpdateTableConnection, IMigrationStateConnection, IRowLockConnection
     {
         public bool UpdateTableExists(SchemaTable table) => tables.UpdateTableExists(table);
 
